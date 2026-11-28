@@ -298,10 +298,26 @@ jobs:
         run: >
           npx vitest run --project supabase
           --exclude 'tests/supabase/speed-accounts-phase*.real.test.ts'
+          --exclude 'tests/supabase/speed-deals-filters.real.test.ts'
           --reporter=default --reporter=json --outputFile.json=test-results/vitest-supabase.json
       - name: Annotate real-stack results
         if: always()
         run: node scripts/ci/annotate-test-results.mjs "supabase (real Auth/Data API)" test-results/vitest-supabase.json
+      - name: Deals work filters speed tests on the disposable stack with 10,000 synthetic Deals
+        # Same rule as the Accounts speed tests below (owner, 17 November 2026):
+        # they must run, and a missed 300 ms budget is a warning, not a
+        # failure. Wrong rows do fail (checked in "Required real suites").
+        continue-on-error: true
+        env:
+          DEALS_FILTERS_SPEED: '1'
+        run: |
+          # Fresh schema and fixtures first: the real-stack suites above change
+          # memberships. The Accounts step below resets again.
+          supabase db reset
+          DATABASE_URL="$TEST_DATABASE_URL" node scripts/seed-local.mjs
+          psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f scripts/perf/deals-filters-volume.sql
+          npx vitest run --project supabase tests/supabase/speed-deals-filters.real.test.ts \
+            --reporter=default --reporter=json --outputFile.json=test-results/vitest-supabase-deals-filters-speed.json
       - name: Accounts speed tests on the disposable stack with full synthetic volumes
         # Owner decision 17 November 2026: on the shared CI runner the speed
         # budgets are information only. They must run, and a missed budget is a
@@ -326,7 +342,7 @@ jobs:
           node --input-type=module -e '
             import { readFileSync } from "node:fs";
             const reports = {
-              "vitest-supabase": ["intake", "intake-routes", "intake-receiver", "finance-concurrency", "b1-journey", "b11-won-only", "booking-form", "booking", "booking-flow"],
+              "vitest-supabase": ["intake", "intake-routes", "intake-receiver", "finance-concurrency", "b1-journey", "b11-won-only", "booking-form", "booking", "booking-flow", "deals-work-list-api"],
             };
             // Speed suites must run, but a missed budget is only a warning (owner, 17 November 2026).
             const informational = {
@@ -363,6 +379,29 @@ jobs:
                   console.log(`::warning title=Speed budget missed on the CI runner::${file}: ${passed}/${tests.length} within budget (information only)`);
                 } else {
                   console.log(`::notice title=Speed suite::${file}: ${passed}/${tests.length} within budget`);
+                }
+              }
+            }
+            // Deals work filters speed: must run and its row checks must pass; a missed
+            // budget (test-results/speed-deals-filters.json) is only a warning.
+            {
+              let report = null;
+              try { report = JSON.parse(readFileSync("test-results/vitest-supabase-deals-filters-speed.json", "utf8")); }
+              catch { console.log("::error title=Speed suite::vitest-supabase-deals-filters-speed.json missing: the speed tests did not run"); failed = true; }
+              if (report) {
+                const suite = report.testResults.find((r) => r.name.endsWith("/tests/supabase/speed-deals-filters.real.test.ts"));
+                const tests = suite?.assertionResults ?? [];
+                const passed = tests.filter((t) => t.status === "passed").length;
+                if (tests.length === 0 || passed !== tests.length) {
+                  console.log(`::error title=Speed suite::speed-deals-filters: ${passed}/${tests.length} passed (missing, skipped or wrong rows)`);
+                  failed = true;
+                } else {
+                  let budget = null;
+                  try { budget = JSON.parse(readFileSync("test-results/speed-deals-filters.json", "utf8")); }
+                  catch { console.log("::error title=Speed suite::speed-deals-filters.json missing"); failed = true; }
+                  const missed = budget ? budget.results.filter((r) => !r.pass) : [];
+                  for (const r of missed) console.log(`::warning title=Speed budget missed on the CI runner::${r.measure}: p95 ${r.p95Ms} ms > ${r.targetMs} ms (information only)`);
+                  if (budget && missed.length === 0) console.log(`::notice title=Speed suite::speed-deals-filters: ${budget.results.length} reads within ${budget.budget.ms} ms p95`);
                 }
               }
             }
