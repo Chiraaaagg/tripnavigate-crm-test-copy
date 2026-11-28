@@ -25,7 +25,10 @@ import { PHONE_SEARCH } from '../contracts';
  *      no retry), through BitrixClient.findLeadIdsByMobile;
  *   5. the Bitrix Lead ids mapped to CRM Leads under the person's OWN
  *      session, so the Leads row policy decides. A Bitrix Lead the CRM has not
- *      synced, or the person cannot open, is silently absent.
+ *      synced, or the person cannot open, is silently absent. This read is a
+ *      GET whose query string carries the matched Bitrix Lead ids (never the
+ *      number), so the Supabase API log holds those ids, as it does for
+ *      today's search, which loads rows by id the same way (review P3-7).
  *
  * Any failure is 'unavailable' (Deals still show, with the one-line Leads
  * note). Nothing from Bitrix is stored: no row, no cache, no cookie, no

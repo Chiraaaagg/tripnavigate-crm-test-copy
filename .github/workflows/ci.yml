@@ -298,10 +298,26 @@ jobs:
         run: >
           npx vitest run --project supabase
           --exclude 'tests/supabase/speed-accounts-phase*.real.test.ts'
+          --exclude 'tests/supabase/speed-deals-filters.real.test.ts'
           --reporter=default --reporter=json --outputFile.json=test-results/vitest-supabase.json
       - name: Annotate real-stack results
         if: always()
         run: node scripts/ci/annotate-test-results.mjs "supabase (real Auth/Data API)" test-results/vitest-supabase.json
+      - name: Deals work filters speed tests on the disposable stack with 10,000 synthetic Deals
+        # Same rule as the Accounts speed tests below (owner, 17 November 2026):
+        # they must run, and a missed 300 ms budget is a warning, not a
+        # failure. Wrong rows do fail (checked in "Required real suites").
+        continue-on-error: true
+        env:
+          DEALS_FILTERS_SPEED: '1'
+        run: |
+          # Fresh schema and fixtures first: the real-stack suites above change
+          # memberships. The Accounts step below resets again.
+          supabase db reset
+          DATABASE_URL="$TEST_DATABASE_URL" node scripts/seed-local.mjs
+          psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f scripts/perf/deals-filters-volume.sql
+          npx vitest run --project supabase tests/supabase/speed-deals-filters.real.test.ts \
+            --reporter=default --reporter=json --outputFile.json=test-results/vitest-supabase-deals-filters-speed.json
       - name: Accounts speed tests on the disposable stack with full synthetic volumes
         # Owner decision 17 November 2026: on the shared CI runner the speed
         # budgets are information only. They must run, and a missed budget is a
@@ -326,7 +342,7 @@ jobs:
           node --input-type=module -e '
             import { readFileSync } from "node:fs";
             const reports = {
-              "vitest-supabase": ["intake", "intake-routes", "intake-receiver", "finance-concurrency", "b1-journey", "b11-won-only", "booking-form", "booking", "booking-flow"],
+              "vitest-supabase": ["intake", "intake-routes", "intake-receiver", "finance-concurrency", "b1-journey", "b11-won-only", "booking-form", "booking", "booking-flow", "deals-work-list-api"],
             };
             // Speed suites must run, but a missed budget is only a warning (owner, 17 November 2026).
             const informational = {
@@ -363,6 +379,29 @@ jobs:
                   console.log(`::warning title=Speed budget missed on the CI runner::${file}: ${passed}/${tests.length} within budget (information only)`);
                 } else {
                   console.log(`::notice title=Speed suite::${file}: ${passed}/${tests.length} within budget`);
+                }
+              }
+            }
+            // Deals work filters speed: must run and its row checks must pass; a missed
+            // budget (test-results/speed-deals-filters.json) is only a warning.
+            {
+              let report = null;
+              try { report = JSON.parse(readFileSync("test-results/vitest-supabase-deals-filters-speed.json", "utf8")); }
+              catch { console.log("::error title=Speed suite::vitest-supabase-deals-filters-speed.json missing: the speed tests did not run"); failed = true; }
+              if (report) {
+                const suite = report.testResults.find((r) => r.name.endsWith("/tests/supabase/speed-deals-filters.real.test.ts"));
+                const tests = suite?.assertionResults ?? [];
+                const passed = tests.filter((t) => t.status === "passed").length;
+                if (tests.length === 0 || passed !== tests.length) {
+                  console.log(`::error title=Speed suite::speed-deals-filters: ${passed}/${tests.length} passed (missing, skipped or wrong rows)`);
+                  failed = true;
+                } else {
+                  let budget = null;
+                  try { budget = JSON.parse(readFileSync("test-results/speed-deals-filters.json", "utf8")); }
+                  catch { console.log("::error title=Speed suite::speed-deals-filters.json missing"); failed = true; }
+                  const missed = budget ? budget.results.filter((r) => !r.pass) : [];
+                  for (const r of missed) console.log(`::warning title=Speed budget missed on the CI runner::${r.measure}: p95 ${r.p95Ms} ms > ${r.targetMs} ms (information only)`);
+                  if (budget && missed.length === 0) console.log(`::notice title=Speed suite::speed-deals-filters: ${budget.results.length} reads within ${budget.budget.ms} ms p95`);
                 }
               }
             }
@@ -423,6 +462,12 @@ jobs:
       LOCAL_FIXTURE_PASSWORD: ci-Synthetic-Only-Password-1
       MAILPIT_URL: http://127.0.0.1:54324
       NEXT_PUBLIC_SITE_URL: http://127.0.0.1:3100
+      # Phone search T-E-10 (tests/e2e/phone-search-bitrix.real.e2e.ts): the in-process
+      # FAKE Bitrix of that test listens on this synthetic loopback inbound-webhook
+      # address, and only the app that test starts itself (port 3102) gets it as
+      # BITRIX_WEBHOOK_BASE_URL. Not a credential; no real Bitrix portal is contacted
+      # (a loopback REST base URL is accepted only with APP_ENV=local).
+      PHONE_SEARCH_FAKE_BITRIX_URL: http://127.0.0.1:54391/rest/1/ciSyntheticPhoneSearchHook01/
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0 (= v5)
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0 (= v5)
@@ -457,7 +502,7 @@ jobs:
           rm "$RUNNER_TEMP/stack.env"
       - name: Real-stack configuration must be complete
         run: |
-          for name in SUPABASE_URL SUPABASE_PUBLISHABLE_KEY SUPABASE_SECRET_KEY TEST_DATABASE_URL LOCAL_FIXTURE_PASSWORD NEXT_PUBLIC_SUPABASE_URL NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY; do
+          for name in SUPABASE_URL SUPABASE_PUBLISHABLE_KEY SUPABASE_SECRET_KEY TEST_DATABASE_URL LOCAL_FIXTURE_PASSWORD NEXT_PUBLIC_SUPABASE_URL NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY PHONE_SEARCH_FAKE_BITRIX_URL; do
             if [ -z "${!name}" ]; then echo "::error title=real-stack config::$name is missing"; exit 1; fi
           done
           echo "::add-mask::$SUPABASE_SECRET_KEY"
@@ -494,7 +539,7 @@ jobs:
             const walk = (s) => { for (const spec of s.specs ?? []) for (const t of spec.tests) tests.push({ file: spec.file, status: t.status, results: t.results.map((r) => r.status) }); for (const c of s.suites ?? []) walk(c); };
             for (const s of report.suites ?? []) walk(s);
             let failed = false;
-            for (const file of ["accounts.real.e2e.ts", "journey.real.e2e.ts", "b11-journey.real.e2e.ts", "b12-quote-to-booking.real.e2e.ts", "b2-autofill.real.e2e.ts", "b3-referral.real.e2e.ts", "bookform-journey.real.e2e.ts"]) {
+            for (const file of ["accounts.real.e2e.ts", "journey.real.e2e.ts", "b11-journey.real.e2e.ts", "b12-quote-to-booking.real.e2e.ts", "b2-autofill.real.e2e.ts", "b3-referral.real.e2e.ts", "bookform-journey.real.e2e.ts", "phone-search-bitrix.real.e2e.ts"]) {
               const mine = tests.filter((t) => t.file.split("/").pop() === file);
               const passed = mine.filter((t) => t.status === "expected" && t.results.includes("passed")).length;
               if (mine.length === 0 || passed !== mine.length) { console.log(`::error title=real journey::${file}: ${passed}/${mine.length} passed (missing, skipped or failed)`); failed = true; }

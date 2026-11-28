@@ -21,6 +21,7 @@ import type { DealListFilter } from '@/modules/deals/workspace-contract';
 import { WORKFLOW_SETTING_KEYS, WORKFLOW_SETTING_LABEL } from '@/modules/fulfilment/contracts';
 import type { MyWorkCounts } from '@/modules/fulfilment/contracts';
 import { loadMyWorkList } from '@/modules/fulfilment/server/work-list';
+import { MY_WORK_LIST_TITLE_MAX, toMyWorkListPage, workListRowTitle } from '@/modules/fulfilment/work-list';
 import { WORKFLOW_SWITCH_KEYS } from '@/modules/access/settings-state';
 import { switchReasonRule } from '@/modules/settings/reason';
 import { SWITCH_WORDS } from '@/modules/settings/text';
@@ -248,6 +249,51 @@ describe('loaders', () => {
     expect(await loadDealWorkPage(staff({ data: null, error: { code: '22023' } }).staff, 'drafts', null)).toEqual({ state: 'unavailable' });
     expect(await loadDealWorkPage(staff({ data: null, error: { code: 'PGRST202' } }).staff, 'drafts', null)).toEqual({ state: 'unavailable' });
     expect(await loadDealWorkPage(staff({ data: { applies: 'x' }, error: null }).staff, 'drafts', null)).toEqual({ state: 'unavailable' });
+  });
+});
+
+describe('work list rows: one bad title never hides the page (review P2-3)', () => {
+  const row = (n: number, title: unknown) => ({ dealId: UUID(n), reference: `SYN-${n}`, title, branchId: UUID(91), since: '2026-11-20T00:00:00Z' });
+  const page = (rows: unknown[]) => ({ applies: true, available: true, rows, hasMore: false, next: null });
+
+  it('an empty, blank, missing or non-text title shows the Deal reference; the other rows are untouched', () => {
+    const missing = { dealId: UUID(4), reference: 'SYN-4', branchId: UUID(91), since: '2026-11-20T00:00:00Z' };
+    const parsed = toMyWorkListPage(page([row(1, 'Synthetic customer trip'), row(2, ''), row(3, '   '), missing, row(5, null), row(6, 42)]));
+    expect(parsed).not.toBeNull();
+    const rows = parsed && parsed.applies && parsed.available ? parsed.rows : [];
+    expect(rows.map((r) => [r.dealId, r.title])).toEqual([
+      [UUID(1), 'Synthetic customer trip'], [UUID(2), 'SYN-2'], [UUID(3), 'SYN-3'], [UUID(4), 'SYN-4'], [UUID(5), 'SYN-5'], [UUID(6), 'SYN-6'],
+    ]);
+  });
+
+  it('an over-long title is shortened to the limit with an ellipsis; a title at the limit is kept whole', () => {
+    const atLimit = 'a'.repeat(MY_WORK_LIST_TITLE_MAX);
+    const parsed = toMyWorkListPage(page([row(1, 'b'.repeat(5000)), row(2, atLimit)]));
+    const rows = parsed && parsed.applies && parsed.available ? parsed.rows : [];
+    expect(rows).toHaveLength(2);
+    expect(Array.from(rows[0]!.title)).toHaveLength(MY_WORK_LIST_TITLE_MAX);
+    expect(rows[0]!.title.endsWith('…')).toBe(true);
+    expect(rows[1]!.title).toBe(atLimit);
+    // Counted in characters, so an emoji is never cut in half.
+    const emoji = workListRowTitle('🙂'.repeat(MY_WORK_LIST_TITLE_MAX + 1), 'SYN-9');
+    expect(Array.from(emoji)).toHaveLength(MY_WORK_LIST_TITLE_MAX);
+    expect(emoji.startsWith('🙂')).toBe(true);
+  });
+
+  it('ids, reference, since and version are still checked: a malformed row still means "did not load", never a wrong row', () => {
+    expect(toMyWorkListPage(page([row(1, 'ok'), { ...row(2, 'ok'), dealId: 'x' }]))).toBeNull();
+    expect(toMyWorkListPage(page([{ ...row(1, 'ok'), branchId: 'x' }]))).toBeNull();
+    expect(toMyWorkListPage(page([{ ...row(1, 'ok'), reference: '' }]))).toBeNull();
+    expect(toMyWorkListPage(page([{ ...row(1, 'ok'), since: '' }]))).toBeNull();
+    expect(toMyWorkListPage(page([{ ...row(1, 'ok'), versionNo: 0 }]))).toBeNull();
+  });
+
+  it('the loader returns the page (not "did not load") when one row has a bad title', async () => {
+    const supabase = { rpc: async () => ({ data: page([row(1, ''), row(2, 'c'.repeat(600))]), error: null }) };
+    const result = await loadMyWorkList({ supabase } as never, 'drafts', { oldestFirst: true });
+    expect(result.state).toBe('ok');
+    const rows = result.state === 'ok' && result.page.applies && result.page.available ? result.page.rows : [];
+    expect(rows.map((r) => r.title === 'SYN-1' || r.title.endsWith('…'))).toEqual([true, true]);
   });
 });
 
