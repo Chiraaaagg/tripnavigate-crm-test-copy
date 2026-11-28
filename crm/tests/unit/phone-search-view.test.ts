@@ -59,8 +59,8 @@ const leadSearch = async () => ({
 describe('phone search switch provider (contract 7.3)', () => {
   it('is Off without a provider and follows the provider', () => {
     expect(renderToStaticMarkup(createElement(FlagProbe))).toBe('<output>off</output>');
-    expect(renderToStaticMarkup(createElement(PhoneSearchFlagProvider, { enabled: true, children: createElement(FlagProbe) }))).toBe('<output>on</output>');
-    expect(renderToStaticMarkup(createElement(PhoneSearchFlagProvider, { enabled: false, children: createElement(FlagProbe) }))).toBe('<output>off</output>');
+    expect(renderToStaticMarkup(createElement(PhoneSearchFlagProvider, { enabled: true }, createElement(FlagProbe)))).toBe('<output>on</output>');
+    expect(renderToStaticMarkup(createElement(PhoneSearchFlagProvider, { enabled: false }, createElement(FlagProbe)))).toBe('<output>off</output>');
   });
 
   it('carries a yes/no only', () => {
@@ -74,8 +74,8 @@ describe('phone search switch provider (contract 7.3)', () => {
     const html = renderToStaticMarkup(
       createElement(
         PhoneSearchFlagProvider,
-        // children in the props object: the provider's props require them (createElement's typing).
-        { enabled: true, children: createElement(LeadsListScreen, { rows: [lead], filters, freshness: { state: 'unknown' }, pager, search: leadSearch }) },
+        { enabled: true },
+        createElement(LeadsListScreen, { rows: [lead], filters, freshness: { state: 'unknown' }, pager, search: leadSearch }),
       ),
     );
     expect(html).toContain('id="leads-table"');

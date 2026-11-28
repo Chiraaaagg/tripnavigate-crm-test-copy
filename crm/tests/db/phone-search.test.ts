@@ -487,15 +487,16 @@ describe('scope: every hit is in the person list, every list row with the number
       await one(OWNER, 'select public.customer_party_create($1, $2::jsonb, $3) as r', [DEAL, JSON.stringify({
         partyType: 'personal', name: 'Synthetic Phone Party', phone: M, email: 'phone.party@example.test', addressLine1: '1 Synthetic Lane', addressLine2: null,
         city: 'Jodhpur', stateCode: '08', postalCode: '342001' }), rid()]);
-      const r = await ok(SUPER);
-      const deals = r.deals.map((x) => x.id);
-      const leads = r.leads.map((x) => x.id);
+      // Deals through Accounts (an entity-wide Deal grant opens every scenario Deal; the Super Admin here
+      // opens none of these Delhi and Ahmedabad Deals), Leads through the Super Admin (integration.manage).
+      const deals = (await ok(ACCOUNTS)).deals.map((x) => x.id);
+      const leads = (await ok(SUPER)).leads.map((x) => x.id);
       for (const n of [1, 2, 3, 5, 6, 7]) expect(deals, `D${n}`).toContain(s.d(n));
       for (const n of [4, 8, 9]) expect(deals, `D${n}`).not.toContain(s.d(n));
       expect(deals).not.toContain(DEAL);
       expect(leads).toEqual([s.l(4), s.l(3), s.l(2), s.l(1)]);
       // The current booking contact of D1 and D2 is OTHER: that number finds them too.
-      expect((await ok(SUPER, OTHER)).deals.map((x) => x.id)).toEqual([s.d(2), s.d(1)]);
+      expect((await ok(ACCOUNTS, OTHER)).deals.map((x) => x.id)).toEqual([s.d(2), s.d(1)]);
     });
   });
 
@@ -1002,7 +1003,9 @@ describe('volume and plans', () => {
         expect(plans.quotation).not.toMatch(/Seq Scan on quotation_version_contacts/);
         expect(plans.whatsapp).toContain('deal_message_prefs_whatsapp_idx');
         expect(plans.whatsapp).not.toMatch(/Seq Scan on deal_message_prefs/);
-        expect(plans.rateLimit).toContain('phone_search_log_user_time_idx');
+        // S3: an index look-up, never a scan. With few rows inside the hour the planner may prefer the time index
+        // (phone_search_log_time_idx, then a filter on the person) over the person-and-time index; both are bounded.
+        expect(plans.rateLimit).toMatch(/Index (Only )?Scan using phone_search_log_(user_time|time)_idx|Bitmap Index Scan on phone_search_log_(user_time|time)_idx/);
         expect(plans.rateLimit).not.toMatch(/Seq Scan on phone_search_log/);
         // The open rule runs on the candidate ids, looked up by primary key.
         expect(plans.openRule).toContain('deals_pkey');

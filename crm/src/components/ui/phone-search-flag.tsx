@@ -17,7 +17,8 @@ import { createContext, type ReactNode, useContext } from 'react';
 
 const PhoneSearchFlagContext = createContext(false);
 
-export function PhoneSearchFlagProvider({ enabled, children }: { enabled: boolean; children: ReactNode }) {
+/** `children` is optional in the type so createElement(Provider, { enabled }, child) type-checks. */
+export function PhoneSearchFlagProvider({ enabled, children }: { enabled: boolean; children?: ReactNode }) {
   return <PhoneSearchFlagContext.Provider value={enabled === true}>{children}</PhoneSearchFlagContext.Provider>;
 }
 
