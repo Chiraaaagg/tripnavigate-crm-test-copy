@@ -67,7 +67,7 @@ const Row = z.object({
   dealId: z.uuid(),
   reference: z.string().min(1).max(200),
   // Tolerant per row (see workListRowTitle); ids, reference and the rest stay strict.
-  title: z.unknown(),
+  title: z.unknown().optional(),
   branchId: z.uuid(),
   versionNo: z.number().int().min(1).optional(),
   since: z.string().min(1),
