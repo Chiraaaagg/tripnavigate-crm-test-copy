@@ -389,10 +389,16 @@ async function signInAndEnrol(browser: Browser, email: string): Promise<Page> {
   return page;
 }
 
+/** The find box is named for what the person may search: Sales gets Leads too, a desk person (no Leads) Deals only. */
+const FIND_LEADS = 'Find a Deal or Lead';
+const FIND_DEALS = 'Find a Deal';
+type FindLabel = typeof FIND_LEADS | typeof FIND_DEALS;
+
 /** Opens the find box, types the number, and waits until the answer (rows, nothing, or the Leads line) shows. */
-async function findByPhone(page: Page, typed: string): Promise<Locator> {
-  await page.getByRole('button', { name: 'Find a Deal or Lead' }).filter({ visible: true }).first().click();
-  const dialog = page.getByRole('dialog', { name: 'Find a Deal or Lead' });
+async function findByPhone(page: Page, typed: string, label: FindLabel = FIND_LEADS): Promise<Locator> {
+  // A short click timeout: a missing or renamed find box fails here, not at the 10-minute test timeout.
+  await page.getByRole('button', { name: label, exact: true }).filter({ visible: true }).first().click({ timeout: 30_000 });
+  const dialog = page.getByRole('dialog', { name: label, exact: true });
   await expect(dialog).toBeVisible();
   const box = dialog.getByRole('combobox', { name: 'Search' });
   await box.fill(typed);
@@ -402,9 +408,9 @@ async function findByPhone(page: Page, typed: string): Promise<Locator> {
   return dialog;
 }
 
-async function closeFind(page: Page) {
+async function closeFind(page: Page, label: FindLabel = FIND_LEADS) {
   await page.keyboard.press('Escape');
-  await expect(page.getByRole('dialog', { name: 'Find a Deal or Lead' })).toHaveCount(0);
+  await expect(page.getByRole('dialog', { name: label, exact: true })).toHaveCount(0);
 }
 
 const options = (dialog: Locator, group: 'Deals' | 'Leads') => dialog.getByRole('group', { name: group }).getByRole('option');
@@ -544,13 +550,16 @@ test.describe('Phone search through the real stack and a fake Bitrix on loopback
       await test.step('(b) Purchase finds the Deal they can open by its booking contact; nothing outside their list; Bitrix gets no request', async () => {
         const purchase = await signInAndEnrol(browser, fixture.purchaseEmail);
         const asked = fake.requests.length;
+        // A desk person searches Deals only: the find box says so, and there is no Lead search to open.
+        await expect(purchase.getByRole('button', { name: FIND_DEALS, exact: true }).filter({ visible: true }).first()).toBeVisible();
+        await expect(purchase.getByRole('button', { name: FIND_LEADS, exact: true })).toHaveCount(0);
         // The Sales Deal is not on Purchase's list: nothing, not even a hint that it exists.
-        let dialog = await findByPhone(purchase, SALES_MOBILE);
+        let dialog = await findByPhone(purchase, SALES_MOBILE, FIND_DEALS);
         await expect(dialog.locator('[data-slot="quick-search-empty"]')).toContainText(TEXT.ph4Find);
         await expect(dialog.getByRole('option')).toHaveCount(0);
         await expect(dialog).not.toContainText(TEXT.ph6);
-        await closeFind(purchase);
-        dialog = await findByPhone(purchase, DESK_MOBILE);
+        await closeFind(purchase, FIND_DEALS);
+        dialog = await findByPhone(purchase, DESK_MOBILE, FIND_DEALS);
         await expect(options(dialog, 'Deals')).toHaveCount(1);
         await expect(options(dialog, 'Deals')).toContainText(fixture.deskDeal.reference);
         await expect(dialog.getByRole('group', { name: 'Leads' })).toHaveCount(0);
