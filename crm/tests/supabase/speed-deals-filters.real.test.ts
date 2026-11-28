@@ -25,7 +25,9 @@ import { type Actor, FIXTURE_USERS as U, assertDatabaseUrlNotOperational, claims
  * which the intake prompt switch is on (needs_booking applies only then).
  * `explain (analyze, buffers)` of the Sales owner's first page is printed per
  * kind, with the plans of the statements inside the read when the database
- * allows auto_explain for this session.
+ * allows auto_explain for this session. Last, the Home numbers for drafts and
+ * missing details (my_work_counts) equal the full list lengths for both actors,
+ * and my_work_counts itself is timed against the same budget.
  *
  * Budget: 300 ms p95 per read. On the shared CI runner a miss is a WARNING,
  * not a failure (owner decision of 17 November 2026 for speed budgets): it is
@@ -40,7 +42,7 @@ const speed = process.env.DEALS_FILTERS_SPEED === '1' && url !== '';
 const RUNS = Number(process.env.SPEED_RUNS ?? 30);
 const BUDGET_MS = 300;
 const PAGE = 50;
-type Result = { measure: string; kind: MyWorkListKind; medianMs: number; p95Ms: number; targetMs: number; targetOn: 'p95'; pass: boolean; rows: number };
+type Result = { measure: string; kind: MyWorkListKind | 'home_counts'; medianMs: number; p95Ms: number; targetMs: number; targetOn: 'p95'; pass: boolean; rows: number };
 type Page = { applies: boolean; available?: boolean; rows?: Array<{ dealId: string; since: string }>; hasMore?: boolean; next?: { since: string; dealId: string } | null };
 const results: Result[] = [];
 const plans: Array<{ kind: MyWorkListKind; plan: string; nested: string }> = [];
@@ -51,6 +53,10 @@ const SALES: Actor = { userId: U.salesDelhiA };
 const MANAGER: Actor = { userId: U.managerDelhi };
 const OLDEST = 'select public.my_work_list($1, $2::jsonb, $3, true) as r';
 const NEWEST = 'select public.my_work_list($1, $2::jsonb, $3) as r';
+const COUNTS = 'select public.my_work_counts() as r';
+type Counts = Record<string, number | null>;
+/** The Home number each list mirrors (drafts and missing details: the kinds 20261211000150 speeds up). */
+const COUNT_KEY = { drafts: 'draftsToContinue', missing_details: 'missingDetails' } as const;
 
 const pct = (xs: number[], p: number) => {
   const s = [...xs].sort((a, b) => a - b);
@@ -76,8 +82,12 @@ async function asActor<T>(actor: Actor, fn: () => Promise<T>): Promise<T> {
 
 const read = (actor: Actor, sql: string, params: unknown[]) => asActor(actor, async () => (await c.query<{ r: Page }>(sql, params)).rows[0]!.r);
 
-/** 1 warm-up + RUNS timed runs, each in its own rolled-back transaction. */
-async function measure(name: string, kind: MyWorkListKind, actor: Actor, sql: string, params: unknown[]): Promise<Result> {
+/**
+ * 1 warm-up + RUNS timed runs, each in its own rolled-back transaction.
+ * `rowsOf` gives the recorded row number (a page length; for Home counts the drafts number).
+ */
+async function measure(name: string, kind: Result['kind'], actor: Actor, sql: string, params: unknown[],
+  rowsOf: (r: Page) => number = (r) => r.rows?.length ?? 0): Promise<Result> {
   const times: number[] = [];
   let rows = 0;
   for (let i = 0; i <= RUNS; i += 1) {
@@ -85,7 +95,7 @@ async function measure(name: string, kind: MyWorkListKind, actor: Actor, sql: st
       const t0 = performance.now();
       const r = await c.query<{ r: Page }>(sql, params);
       const elapsed = performance.now() - t0;
-      rows = r.rows[0]!.r.rows?.length ?? 0;
+      rows = rowsOf(r.rows[0]!.r);
       return elapsed;
     });
     if (i > 0) times.push(ms);
@@ -187,4 +197,28 @@ describe.skipIf(!speed)('Deals work filters speed (10,000 synthetic Deals, plan 
       expect(results.filter((r) => r.kind === kind).every((r) => r.rows === PAGE)).toBe(true);
     }, 900_000);
   }
+
+  it(`Home counts: drafts and missing details equal the full list lengths; my_work_counts within ${BUDGET_MS} ms p95 (a miss is a warning)`, async () => {
+    expect(seeded).toBeGreaterThanOrEqual(10_000);
+    for (const actor of [SALES, MANAGER]) {
+      const counts = await asActor(actor, async () => (await c.query<{ r: Counts }>(COUNTS)).rows[0]!.r);
+      for (const [kind, key] of Object.entries(COUNT_KEY) as Array<[keyof typeof COUNT_KEY, string]>) {
+        let n = 0;
+        let after: Page['next'] = null;
+        for (let i = 0; ; i += 1) {
+          expect(i, `${kind} pagination ends`).toBeLessThan(1000);
+          const p = await read(actor, OLDEST, [kind, after ? JSON.stringify(after) : null, PAGE]);
+          n += p.rows?.length ?? 0;
+          if (!p.hasMore) break;
+          after = p.next ?? null;
+        }
+        expect(n, `${kind} as ${actor.userId}`).toBeGreaterThan(PAGE);
+        expect({ actor: actor.userId, kind, n }).toEqual({ actor: actor.userId, kind, n: counts[key] });
+      }
+    }
+    for (const [actor, who] of [[SALES, 'Sales owner'], [MANAGER, 'branch Manager']] as const) {
+      const r = await measure(`Home counts · ${who} · my_work_counts()`, 'home_counts', actor, COUNTS, [], (x) => Number((x as unknown as Counts).draftsToContinue ?? 0));
+      expect(r.rows).toBeGreaterThan(PAGE);
+    }
+  }, 900_000);
 });
