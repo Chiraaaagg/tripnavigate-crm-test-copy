@@ -42,7 +42,7 @@ describe('Batch 4 wrappers', () => {
       expect(s.workflow).not.toBe('unreadable');
       expect(s.bitrix).not.toBe('unreadable');
       expect(s.live).not.toBe('unreadable');
-      expect(typeof s.workflow === 'object' && s.workflow!.switches).toHaveLength(5);
+      expect(typeof s.workflow === 'object' && s.workflow!.switches).toHaveLength(6);
       expect(await workflowVisaTaskPreview(rpcAs(() => db, SUPER))).toEqual({ switchState: 'off', wouldCreate: 0, skipped: 0, deals: 0 });
       const e = await caught(settingsSwitchStates(rpcAs(() => db, OWNER)));
       expect(e).toBeInstanceOf(SettingsReadError);
@@ -50,7 +50,7 @@ describe('Batch 4 wrappers', () => {
       // Missing workflow row: every state unknown, never off.
       await h.owner('delete from public.workflow_settings');
       const u = await settingsSwitchStates(rpcAs(() => db, SUPER));
-      expect(typeof u.workflow === 'object' && u.workflow!.switches.map((x) => x.state)).toEqual(Array(5).fill('unknown'));
+      expect(typeof u.workflow === 'object' && u.workflow!.switches.map((x) => x.state)).toEqual(Array(6).fill('unknown'));
     });
   });
 

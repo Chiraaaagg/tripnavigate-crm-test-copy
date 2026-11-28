@@ -6808,13 +6808,13 @@ isOneToOne: false
                   ]
                 },"workflow_settings": {
                   Row: {
-                    "id": boolean,"intake_prompt_enabled": boolean,"prefill_auto_fill": boolean,"referral_auto_close_resumed_at": string | null,"referral_drafts": boolean,"service_items_enabled": boolean,"updated_at": string,"visa_passport_tasks_enabled": boolean
+                    "deals_work_filters": boolean,"id": boolean,"intake_prompt_enabled": boolean,"prefill_auto_fill": boolean,"referral_auto_close_resumed_at": string | null,"referral_drafts": boolean,"service_items_enabled": boolean,"updated_at": string,"visa_passport_tasks_enabled": boolean
                   }
                   Insert: {
-                    "id"?: boolean,"intake_prompt_enabled"?: boolean,"prefill_auto_fill"?: boolean,"referral_auto_close_resumed_at"?: string | null,"referral_drafts"?: boolean,"service_items_enabled"?: boolean,"updated_at"?: string,"visa_passport_tasks_enabled"?: boolean
+                    "deals_work_filters"?: boolean,"id"?: boolean,"intake_prompt_enabled"?: boolean,"prefill_auto_fill"?: boolean,"referral_auto_close_resumed_at"?: string | null,"referral_drafts"?: boolean,"service_items_enabled"?: boolean,"updated_at"?: string,"visa_passport_tasks_enabled"?: boolean
                   }
                   Update: {
-                    "id"?: boolean,"intake_prompt_enabled"?: boolean,"prefill_auto_fill"?: boolean,"referral_auto_close_resumed_at"?: string | null,"referral_drafts"?: boolean,"service_items_enabled"?: boolean,"updated_at"?: string,"visa_passport_tasks_enabled"?: boolean
+                    "deals_work_filters"?: boolean,"id"?: boolean,"intake_prompt_enabled"?: boolean,"prefill_auto_fill"?: boolean,"referral_auto_close_resumed_at"?: string | null,"referral_drafts"?: boolean,"service_items_enabled"?: boolean,"updated_at"?: string,"visa_passport_tasks_enabled"?: boolean
                   }
                   Relationships: [
                     
@@ -7842,6 +7842,8 @@ isOneToOne: false
                            },
 "my_work_list":
 { Args: { "p_after": Json,"p_kind": string,"p_limit": number }; Returns: Json
+                           } |
+{ Args: { "p_after": Json,"p_kind": string,"p_limit": number,"p_oldest_first": boolean }; Returns: Json
                            },
 "notice_history":
 { Args: { "p_before_seq"?: number,"p_limit"?: number }; Returns: Json

@@ -212,7 +212,8 @@ test.describe('B1 admin workflow switches (Batch 4: Settings · Features)', () =
     // DEC-54: no text claims that switching off restores the previous behaviour.
     await expect(main).not.toContainText('restores the previous behaviour');
     const rows = page.locator('#feature-switches [data-slot="setting-row"]');
-    await expect(rows).toHaveText([/Book now \(service list\)/, /Count of won deals with no booking \(on Home\)/, /Visa and passport tasks/, /Fill new bookings and quotations from Bitrix/, /Referral drafts/]);
+    await expect(rows).toHaveText([/Book now \(service list\)/, /Count of won deals with no booking \(on Home\)/, /Visa and passport tasks/, /Fill new bookings and quotations from Bitrix/, /Referral drafts/,
+      /Work filters on the Deals list/]);
     for (const key of ['service_items_enabled', 'intake_prompt_enabled']) {
       const row = page.locator(`[data-slot="setting-row"][data-key="${key}"]`);
       await expect(row).toContainText('State: Off');

@@ -80,13 +80,14 @@ test.describe('Deals work filters: chips', () => {
     await expect(links).toHaveCount(7);
     await expect(nav.getByRole('radio')).toHaveCount(0);
     await expect(nav.locator('[aria-current="page"]')).toHaveCount(1);
-    const current = nav.getByRole('link', { name: /^Drafts: booking drafts you can continue$/ });
+    // The screen-reader words sit in a separate (block) sr-only span, so the computed name may hold a space before them (as in deals-list.e2e.ts).
+    const current = nav.getByRole('link', { name: /^Drafts\s*: booking drafts you can continue$/ });
     await expect(current).toHaveAttribute('aria-current', 'page');
     await expect(current.locator('svg')).toHaveCount(1);
-    await expect(nav.getByRole('link', { name: 'Returned: bookings returned by Accounts' })).toHaveAttribute('href', '/app/deals?filter=returned');
-    await expect(nav.getByRole('link', { name: 'Needs booking: confirmed deals with no booking yet' })).toHaveAttribute('href', '/app/deals?filter=needs_booking');
-    await expect(nav.getByRole('link', { name: 'Missing details: booking drafts missing details' })).toHaveAttribute('href', '/app/deals?filter=missing_details');
-    await expect(nav.getByRole('link', { name: 'Assigned to you, owned by someone else' })).toHaveAttribute('href', '/app/deals?filter=assigned');
+    await expect(nav.getByRole('link', { name: /^Returned\s*: bookings returned by Accounts$/ })).toHaveAttribute('href', '/app/deals?filter=returned');
+    await expect(nav.getByRole('link', { name: /^Needs booking\s*: confirmed deals with no booking yet$/ })).toHaveAttribute('href', '/app/deals?filter=needs_booking');
+    await expect(nav.getByRole('link', { name: /^Missing details\s*: booking drafts missing details$/ })).toHaveAttribute('href', '/app/deals?filter=missing_details');
+    await expect(nav.getByRole('link', { name: /^Assigned to you\s*, owned by someone else$/ })).toHaveAttribute('href', '/app/deals?filter=assigned');
     await expect(nav).not.toContainText(/\(\d+\)/);
     await expect(page.getByRole('main')).not.toContainText('Counts include all pages.');
   });

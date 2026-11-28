@@ -222,7 +222,7 @@ describe('settings_switch_states: last changed by, when, how and why', () => {
       );
       const s = await states();
       expect(s.workflow!.readable).toBe(false);
-      expect(s.workflow!.switches.map((x) => x.state)).toEqual(['unknown', 'unknown', 'unknown', 'unknown', 'unknown']);
+      expect(s.workflow!.switches.map((x) => x.state)).toEqual(['unknown', 'unknown', 'unknown', 'unknown', 'unknown', 'unknown']);
       expect(s.bitrix).toMatchObject({ readable: false, canSwitch: false, canManageSync: false, connectionEnabled: null });
       expect(s.bitrix!.switches.every((x) => x.state === 'unknown' && x.lastChange === null)).toBe(true);
       expect(s.bitrix!.syncSettings.autoSync).toBe('unknown');
