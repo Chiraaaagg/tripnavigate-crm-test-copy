@@ -244,7 +244,8 @@ describe('deals list filters (Batch 1 chips)', () => {
     };
     expect(await countDealFilters(staff)).toEqual({ owned: 10, assigned: null });
     const result = await loadDealsPage(staff, 1, 'id_desc', 'owned');
-    expect(result.counts).toEqual({ all: 10, owned: 10, assigned: null });
+    // Deals work filters: the counts record covers every filter; the work chips never carry a count (owner pick C13).
+    expect(result.counts).toEqual({ all: 10, owned: 10, assigned: null, needs_booking: null, drafts: null, missing_details: null, returned: null });
 
     // Only the shared count (a plain head count with no filter) fails.
     const { staff: failing, calls } = fakeStaff(10);

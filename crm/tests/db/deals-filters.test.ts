@@ -283,7 +283,7 @@ describe('my_work_list(kind, after, limit, p_oldest_first)', () => {
                 exists (select 1 from aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) a where a.grantee = 0) as pub
          from pg_proc p where p.oid in ('public.my_work_list(text, jsonb, integer)'::regprocedure,
                                         'public.my_work_list(text, jsonb, integer, boolean)'::regprocedure)
-         order by 1 collate "C"`);
+         order by p.oid::regprocedure::text collate "C"`);
       expect(fns).toEqual([
         { fn: 'my_work_list(text,jsonb,integer)', definer: true, config: ['search_path=""'], auth: true, svc: false, anon: false, pub: false },
         { fn: 'my_work_list(text,jsonb,integer,boolean)', definer: true, config: ['search_path=""'], auth: true, svc: false, anon: false, pub: false },
