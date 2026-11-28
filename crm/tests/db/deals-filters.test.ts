@@ -165,7 +165,7 @@ describe('my_work_list(kind, after, limit, p_oldest_first)', () => {
       expect((await all(MANAGER, 'drafts')).map((r) => r.reference)).toEqual(['SYN-DEL-001', 'SYN-DEL-002', 'SYN-DEL-0F1']);
       expect((await all(OWNER, 'drafts')).map((r) => r.reference)).toEqual(['SYN-DEL-001', 'SYN-DEL-0F1']);
       const amd = await all(MANAGER_AMD, 'drafts');
-      expect(amd.map((r) => r.dealId).some((id) => [DEAL, DEAL2].includes(id))).toBe(false);
+      expect(amd.map((r) => r.dealId).some((id) => id === DEAL || id === DEAL2)).toBe(false);
     });
   });
 
@@ -284,7 +284,7 @@ describe('my_work_list(kind, after, limit, p_oldest_first)', () => {
                 exists (select 1 from aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) a where a.grantee = 0) as pub
          from pg_proc p where p.oid in ('public.my_work_list(text, jsonb, integer)'::regprocedure,
                                         'public.my_work_list(text, jsonb, integer, boolean)'::regprocedure)
-         order by 1`);
+         order by p.oid::regprocedure::text collate "C"`);
       expect(fns).toEqual([
         { fn: 'my_work_list(text,jsonb,integer)', definer: true, config: ['search_path=""'], auth: true, svc: false, anon: false, pub: false },
         { fn: 'my_work_list(text,jsonb,integer,boolean)', definer: true, config: ['search_path=""'], auth: true, svc: false, anon: false, pub: false },
