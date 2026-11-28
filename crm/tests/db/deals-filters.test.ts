@@ -245,6 +245,27 @@ describe('my_work_list(kind, after, limit, p_oldest_first)', () => {
     });
   });
 
+  it('a sales assignee who is not the owner sees the draft; another assignment kind or an ended one does not; lists equal counts', async () => {
+    // 20261211000150: the Home counts call can_edit_booking_draft once per group of drafts sharing
+    // owner / assignment facts, and the list pre-filters on them; both must still match row by row.
+    await asOwner(db, async () => {
+      const { extra } = await drafts();
+      await h.addSalesAssignee(DEAL, U.salesDelhiB);
+      await owner(
+        `insert into public.deal_assignments (deal_id, legal_entity_id, user_id, assignment_kind, assigned_by)
+         select id, legal_entity_id, $2, 'accounts', $3 from public.deals where id = $1`, [extra, U.salesDelhiB, U.adminJodhpur]);
+      expect((await all(SALES_B, 'drafts')).map((r) => r.reference)).toEqual(['SYN-DEL-001', 'SYN-DEL-002']);
+      expect((await all(SALES_B, 'missing_details')).map((r) => r.reference)).toEqual(['SYN-DEL-001', 'SYN-DEL-002']);
+      for (const [actor, label] of [[SALES_B, 'sales assignee'], [OWNER, 'owner with an assignee'], [MANAGER, 'branch manager']] as const) {
+        await expectListsEqualCounts(actor, label);
+      }
+      await owner(`update public.deal_assignments set ended_at = now() where deal_id = $1 and user_id = $2 and assignment_kind = 'sales'`,
+        [DEAL, U.salesDelhiB]);
+      expect((await all(SALES_B, 'drafts')).map((r) => r.reference)).toEqual(['SYN-DEL-002']);
+      await expectListsEqualCounts(SALES_B, 'sales assignee after the assignment ended');
+    });
+  });
+
   it('removed Deals never appear', async () => {
     await asOwner(db, async () => {
       await drafts();
