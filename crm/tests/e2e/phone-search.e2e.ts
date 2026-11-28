@@ -252,7 +252,8 @@ test.describe('Find box, switch On (T-E-2 to T-E-6, T-E-8)', () => {
       await expect(box).toHaveAttribute('aria-activedescendant', (await second.getAttribute('id'))!);
       // Nothing animates under reduced motion.
       expect(await dialog.evaluate((el) => el.getAnimations({ subtree: true }).filter((a) => a.playState === 'running').length), `${size.width}: animations`).toBe(0);
-      expect(await dialog.evaluate((el) => getComputedStyle(el).animationName), `${size.width}: dialog animation`).toBe('none');
+      // The design system zeroes motion durations under reduced motion (tokens.css), as app-frame.e2e.ts checks.
+      expect(await dialog.evaluate((el) => getComputedStyle(el).animationDuration), `${size.width}: dialog animation`).toBe('0s');
       await noHorizontalScroll(page, `find box at ${size.width}`);
       if (size.width !== 640) expect(await axe(page), `find box at ${size.width}`).toEqual([]);
       // Escape closes; focus goes back to the opener.

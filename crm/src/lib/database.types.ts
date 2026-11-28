@@ -3885,6 +3885,25 @@ isOneToOne: false
                   Relationships: [
                     
                   ]
+                },"phone_search_log": {
+                  Row: {
+                    "crm_hits": number,"id": number,"kind": string,"searched_at": string,"user_id": string
+                  }
+                  Insert: {
+                    "crm_hits": number,"id"?: never,"kind": string,"searched_at"?: string,"user_id": string
+                  }
+                  Update: {
+                    "crm_hits"?: number,"id"?: never,"kind"?: string,"searched_at"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "phone_search_log_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "staff_profiles"
+      referencedColumns: ["user_id"]
+    }
+                  ]
                 },"prefill_field_history": {
                   Row: {
                     "cleared_at": string | null,"cleared_by": string | null,"field_code": string,"first_staff_write_at": string | null,"last_staff_write_at": string | null,"last_staff_write_by": string | null,"legal_entity_id": string,"target_id": string,"target_kind": string
@@ -6808,13 +6827,13 @@ isOneToOne: false
                   ]
                 },"workflow_settings": {
                   Row: {
-                    "id": boolean,"intake_prompt_enabled": boolean,"prefill_auto_fill": boolean,"referral_auto_close_resumed_at": string | null,"referral_drafts": boolean,"service_items_enabled": boolean,"updated_at": string,"visa_passport_tasks_enabled": boolean
+                    "deals_work_filters": boolean,"id": boolean,"intake_prompt_enabled": boolean,"phone_search": boolean,"prefill_auto_fill": boolean,"referral_auto_close_resumed_at": string | null,"referral_drafts": boolean,"service_items_enabled": boolean,"updated_at": string,"visa_passport_tasks_enabled": boolean
                   }
                   Insert: {
-                    "id"?: boolean,"intake_prompt_enabled"?: boolean,"prefill_auto_fill"?: boolean,"referral_auto_close_resumed_at"?: string | null,"referral_drafts"?: boolean,"service_items_enabled"?: boolean,"updated_at"?: string,"visa_passport_tasks_enabled"?: boolean
+                    "deals_work_filters"?: boolean,"id"?: boolean,"intake_prompt_enabled"?: boolean,"phone_search"?: boolean,"prefill_auto_fill"?: boolean,"referral_auto_close_resumed_at"?: string | null,"referral_drafts"?: boolean,"service_items_enabled"?: boolean,"updated_at"?: string,"visa_passport_tasks_enabled"?: boolean
                   }
                   Update: {
-                    "id"?: boolean,"intake_prompt_enabled"?: boolean,"prefill_auto_fill"?: boolean,"referral_auto_close_resumed_at"?: string | null,"referral_drafts"?: boolean,"service_items_enabled"?: boolean,"updated_at"?: string,"visa_passport_tasks_enabled"?: boolean
+                    "deals_work_filters"?: boolean,"id"?: boolean,"intake_prompt_enabled"?: boolean,"phone_search"?: boolean,"prefill_auto_fill"?: boolean,"referral_auto_close_resumed_at"?: string | null,"referral_drafts"?: boolean,"service_items_enabled"?: boolean,"updated_at"?: string,"visa_passport_tasks_enabled"?: boolean
                   }
                   Relationships: [
                     
@@ -7257,6 +7276,9 @@ isOneToOne: false
                            },
 "crm_search":
 { Args: { "p_after"?: Json,"p_kind": string,"p_limit"?: number,"p_query": string }; Returns: Json
+                           },
+"crm_search_phone":
+{ Args: { "p_kind"?: string,"p_limit"?: number,"p_phone": string }; Returns: Json
                            },
 "customer_document_authorize_download":
 { Args: { "p_document_id": string }; Returns: Json
@@ -7842,6 +7864,8 @@ isOneToOne: false
                            },
 "my_work_list":
 { Args: { "p_after": Json,"p_kind": string,"p_limit": number }; Returns: Json
+                           } |
+{ Args: { "p_after": Json,"p_kind": string,"p_limit": number,"p_oldest_first": boolean }; Returns: Json
                            },
 "notice_history":
 { Args: { "p_before_seq"?: number,"p_limit"?: number }; Returns: Json
@@ -7875,6 +7899,9 @@ isOneToOne: false
                            },
 "payment_claim_withdraw":
 { Args: { "p_claim_id": string,"p_expected_row_version": number,"p_reason": string,"p_request_id": string }; Returns: Json
+                           },
+"phone_search_enabled":
+{ Args: Record<PropertyKey, never>; Returns: boolean
                            },
 "prefill_fill_empty":
 { Args: { "p_expected_row_version": number,"p_target_id": string,"p_target_kind": string }; Returns: Json

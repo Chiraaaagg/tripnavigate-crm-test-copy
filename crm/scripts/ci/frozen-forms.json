@@ -6,7 +6,7 @@
     "'currentSlice' is the slice under way; the guard checks it when no --slice is given. Per slice, 'allow' lists frozen files the slice may add or edit, 'deletes' lists frozen files the slice may only delete (gone from the working tree; once the slice is on main the file is missing at the base too and the entry is history).",
     "Checked by scripts/ci/check-frozen-forms.mjs (CI, pull requests: base origin/main; the run prints the current slice's exceptions). The guard script and its unit test are frozen. Once this file exists at the base it may change in exactly two ways: 'currentSlice' may be set, and new slice entries may be added; every other key, and every slice entry that exists at the base, must stay as it is."
   ],
-  "currentSlice": "BF2",
+  "currentSlice": "PS",
   "frozen": [
     "src/views/booking-form/**",
     "src/views/b11/**",
@@ -189,6 +189,14 @@
         "src/views/booking-form/passenger-drawer.tsx",
         "src/views/booking-form/service-editor.tsx",
         "src/views/booking-form/services-step.tsx",
+        "tests/unit/check-frozen-forms.test.ts"
+      ],
+      "deletes": []
+    },
+    "PS": {
+      "note": "Phone search (redesign leftovers item 2; owner approved this one-line change on 28 November 2026, phone-search-contract.md owner answers and section 9, BT-1): on the approved Book now form only, the Bill To customer picker hint under the search box reads 'Name, company, full phone number or GSTIN. Type 2 letters.' instead of 'Name, company, phone or GSTIN. Type 2 letters.', because the register search now matches a full phone number only. No field, step, label, rule or behaviour code changed. The frozen-forms pictures of the Book now states that show the picker differ by this text only.",
+      "allow": [
+        "src/views/booking-form/bill-to-parties.tsx",
         "tests/unit/check-frozen-forms.test.ts"
       ],
       "deletes": []

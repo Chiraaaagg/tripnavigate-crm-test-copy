@@ -148,16 +148,20 @@ async function addLeads(rows: Array<{ n: number; owner: string; branch?: string 
   return new Map(out.map((r) => [Number(r.n), r.id]));
 }
 
-/** A new booking version of the Deal (draft, or discarded = an old version) with this contact mobile. */
+/**
+ * A new booking version of the Deal (draft, or discarded = an old version) with this contact mobile.
+ * Contact rows may be written only while the version is a draft (authz.b11_version_child_guard), so an
+ * old version is made as a draft, given its contact, then discarded (draft to discarded is allowed).
+ */
 async function bookingContact(deal: string, mobile: string, status: 'draft' | 'discarded' = 'draft'): Promise<void> {
   const [v] = await owner<{ id: string }>(
-    `insert into public.booking_versions (deal_id, legal_entity_id, branch_id, version_no, created_by, status, discarded_at)
+    `insert into public.booking_versions (deal_id, legal_entity_id, branch_id, version_no, created_by, status)
      select d.id, d.legal_entity_id, d.branch_id,
             coalesce((select max(x.version_no) from public.booking_versions x where x.deal_id = d.id), 0) + 1,
-            d.owner_user_id, $2::text, case when $2::text = 'discarded' then now() end
+            d.owner_user_id, 'draft'
      from public.deals d where d.id = $1
      returning id`,
-    [deal, status],
+    [deal],
   );
   await owner(
     `insert into public.booking_version_contacts (booking_version_id, legal_entity_id, deal_id, contact_name, mobile, booking_for, updated_by)
@@ -165,6 +169,12 @@ async function bookingContact(deal: string, mobile: string, status: 'draft' | 'd
      from public.booking_versions v where v.id = $1`,
     [v!.id, mobile],
   );
+  if (status === 'discarded') {
+    await owner(
+      `update public.booking_versions set status = 'discarded', discarded_at = now(), discarded_by = created_by where id = $1`,
+      [v!.id],
+    );
+  }
 }
 
 /** The Deal's WhatsApp number (customer message preferences). */
@@ -979,7 +989,7 @@ describe('volume and plans', () => {
            where l.user_id = '${U.managerDelhi}' and l.searched_at > now() - interval '1 hour'`),
         openRule: await plan(
           `select d.id from public.deals d
-           where d.id = any ((select array_agg(c.deal_id) from public.booking_version_contacts c where c.mobile = '${bookingNo}'))
+           where d.id = any (array(select c.deal_id from public.booking_version_contacts c where c.mobile = '${bookingNo}'))
              and d.removed_at is null`),
       };
       console.info(`[phone-search volume] budget p95 ${BUDGET_P95_MS} ms (real Postgres); worst p95 ${worst.toFixed(1)} ms; rows per source ${n}\n` +
