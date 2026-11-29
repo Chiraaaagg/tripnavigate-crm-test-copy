@@ -7,6 +7,7 @@ import { listPushDevicesAction, registerPushDeviceAction, removeCurrentPushDevic
 import { requireStaff } from '@/modules/identity/server/session';
 import { searchDealsAction, searchLeadsAction, searchPhoneAction } from '@/modules/search/server/actions';
 import { loadPhoneSearchEnabled } from '@/modules/search/server/phone-switch';
+import { WALKTHROUGH_OFF } from '@/modules/walkthrough/contracts';
 import { rememberedWalkthrough } from '@/modules/walkthrough/resolve';
 import { loadWalkthroughAction, markTourAction } from '@/modules/walkthrough/server/actions';
 import { loadWalkthrough } from '@/modules/walkthrough/server/load';
@@ -68,19 +69,22 @@ export default async function StaffLayout({ children }: { children: ReactNode })
       search={{ deals: searchDealsAction, leads: flags.canSeeLeads ? searchLeadsAction : undefined, phone: searchPhoneAction }}
       // Staff walkthrough (plan 5.2, 5.3): the person's tours, not awaited (the promise streams to the frame, so the page
       // never waits for it); any read error or switch Off shows nothing. The actions re-check the session.
-      // Once the sign-in remembers "nothing to show" there is no read at all: 'off' = no walkthrough;
-      // 'none' = the tours' pages only (for "Show me around", whose steps are read when it is pressed).
-      walkthrough={
-        walkthroughQuiet === 'off'
-          ? null
-          : {
-              data: walkthroughQuiet === 'none' ? rememberedWalkthrough(staff.access.memberships.map((m) => m.roleCode)) : loadWalkthrough(staff),
-              mark: markTourAction,
-              load: loadWalkthroughAction,
-              remembered: walkthroughQuiet === 'none',
-              rememberQuiet: true,
-            }
-      }
+      // Once the sign-in remembers "nothing to show" there is no read at all: 'off' = WALKTHROUGH_OFF (nothing,
+      // never posted again); 'none' = the tours' pages only (for "Show me around", whose steps are read when pressed).
+      // Always a config object, never null: the frame's component tree must be the same with or without the cookie,
+      // or the first refresh after it lands would draw the whole page again (re-review P1-R1).
+      walkthrough={{
+        data:
+          walkthroughQuiet === 'off'
+            ? WALKTHROUGH_OFF
+            : walkthroughQuiet === 'none'
+              ? rememberedWalkthrough(staff.access.memberships.map((m) => m.roleCode))
+              : loadWalkthrough(staff),
+        mark: markTourAction,
+        load: loadWalkthroughAction,
+        remembered: walkthroughQuiet === 'none',
+        rememberQuiet: true,
+      }}
     >
       {children}
     </StaffShell>

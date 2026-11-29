@@ -225,4 +225,40 @@ test.describe('Staff walkthrough (real local stack, production build)', () => {
       await setSwitch(before);
     }
   });
+
+  test('switch Off: the remembered "off" never draws the page again on a refresh (typed text, focus and the frame survive)', async ({ browser }, testInfo) => {
+    // Re-review P1-R1: the frame's component tree must be the same with or without the cookie.
+    test.setTimeout(240_000);
+    const fixtureFile = join(testInfo.project.testDir, '..', '..', 'supabase', 'fixtures', 'journeys', 'accounts_journey.sql');
+    const before = await readSwitch().catch(() => false);
+    await loadFixture(fixtureFile);
+    const tag = String(Date.now()).slice(-8);
+    await insertDeal(tag);
+    await setSwitch(false);
+    try {
+      const sales = await signInAndEnrol(await browser.newContext(), SALES.email);
+      await sales.goto('/app/deals');
+      // The first read answered Off: the sign-in remembers it.
+      await expect.poll(async () => (await quietCookie(sales))?.value ?? '', { timeout: 15_000 }).toMatch(/^off\.[A-Za-z0-9_-]{22}$/);
+      // Mark the frame's own element: a remount would replace it.
+      await sales.locator('[data-tour="account-menu"]').first().evaluate((el) => {
+        (el as HTMLElement & { __walkthroughMarker?: number }).__walkthroughMarker = 1;
+      });
+      const search = sales.locator('[data-tour="deals-search"] input[type="search"]');
+      await search.click();
+      await search.fill('Synthetic typed text');
+      await expect(search).toBeFocused();
+      // A frame refresh (router.refresh from the live list) after the cookie landed: change the synthetic Deal.
+      const refreshed = sales.waitForResponse((r) => new URL(r.url()).pathname === '/app/deals' && r.request().headers()['rsc'] === '1' && r.ok(), { timeout: 60_000 });
+      await db((client) => client.query('update public.deals set title = $1 where reference = $2', [`Synthetic walkthrough trip ${tag} (changed)`, `SYN-WT-${tag}`]));
+      await refreshed;
+      await sales.waitForLoadState('networkidle');
+      await expect(search).toHaveValue('Synthetic typed text');
+      await expect(search).toBeFocused();
+      expect(await sales.locator('[data-tour="account-menu"]').first().evaluate((el) => (el as HTMLElement & { __walkthroughMarker?: number }).__walkthroughMarker)).toBe(1);
+      await expect(card(sales)).toHaveCount(0);
+    } finally {
+      await setSwitch(before);
+    }
+  });
 });

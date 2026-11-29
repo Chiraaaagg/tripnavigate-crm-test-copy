@@ -203,10 +203,18 @@ function useReplay(): { replayHref: string | null; replay: () => void } | null {
   return store ? { replayHref, replay: store.replay } : null;
 }
 
+/** No walkthrough (absent config): nothing shows, nothing is read, marked or posted. */
+const NO_WALKTHROUGH: WalkthroughConfig = { data: WALKTHROUGH_OFF, mark: async () => ({ ok: false, code: 'switched_off' }) };
+
+/**
+ * Always the same component (re-review P1-R1): with or without a config, On
+ * or Off, remembered or read, the runner sits at this place in the tree, so
+ * a change of config on a refresh never makes React draw the frame and the
+ * page again (typed input, errors and focus stay).
+ */
 export function WalkthroughProvider({ config, currentPath, children }: { config?: WalkthroughConfig | null; currentPath?: string; children: ReactNode }) {
-  if (!config) return <>{children}</>;
   return (
-    <WalkthroughRunner config={config} currentPath={currentPath}>
+    <WalkthroughRunner config={config ?? NO_WALKTHROUGH} currentPath={currentPath}>
       {children}
     </WalkthroughRunner>
   );

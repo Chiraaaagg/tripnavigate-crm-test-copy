@@ -275,6 +275,21 @@ describe('the tour code is not in the frame bundle', () => {
   });
 });
 
+describe('the frame tree is the same with or without the remembered cookie (re-review P1-R1)', () => {
+  it('the layout always passes a config (Off remembered = WALKTHROUGH_OFF data), never null', () => {
+    const layout = read('app/app/layout.tsx');
+    expect(layout).toContain("walkthroughQuiet === 'off'\n            ? WALKTHROUGH_OFF");
+    expect(layout).not.toMatch(/walkthrough=\{\s*walkthroughQuiet[^}]*\?\s*null/);
+    expect(layout).toMatch(/walkthrough=\{\{/);
+  });
+
+  it('WalkthroughProvider always renders the runner, never a bare fragment', () => {
+    const runner = read('views/walkthrough/walkthrough.tsx');
+    expect(runner).toContain('<WalkthroughRunner config={config ?? NO_WALKTHROUGH} currentPath={currentPath}>');
+    expect(runner).not.toContain('if (!config) return <>{children}</>;');
+  });
+});
+
 describe('Content Security Policy: nothing of the tour in the server HTML', () => {
   it('ProductTour renders nothing on the server, even when open', () => {
     const html = renderToStaticMarkup(
