@@ -120,20 +120,9 @@ export type DealRowFact = { label: string; value: ReactNode };
  * (services in detail) come from the server list only; search results have
  * no service summary and leave both out.
  */
-export function DealListRow({
-  deal: d,
-  extraCells,
-  extraFacts = [],
-  tour,
-}: {
-  deal: DealListRowVM;
-  extraCells?: ReactNode;
-  extraFacts?: DealRowFact[];
-  /** Staff walkthrough: the `data-tour` name of this row (the first row of the Deals list). */
-  tour?: string;
-}) {
+export function DealListRow({ deal: d, extraCells, extraFacts = [] }: { deal: DealListRowVM; extraCells?: ReactNode; extraFacts?: DealRowFact[] }) {
   return (
-    <TableRow className="align-top" data-search={rowSearchText(d.reference, d.title)} data-tour={tour}>
+    <TableRow className="align-top" data-search={rowSearchText(d.reference, d.title)}>
       <TableCell label="Reference" className="align-top font-semibold whitespace-nowrap text-ink">
         {d.reference}
       </TableCell>

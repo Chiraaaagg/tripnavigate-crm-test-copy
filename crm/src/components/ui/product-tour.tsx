@@ -17,7 +17,7 @@ import { Tooltip, TooltipProvider } from './tooltip';
  * text, step dots, Back / Next / Done and a close cross, keyboard (arrows,
  * Tab kept inside the card), focus on the main button, framer-motion springs
  * and useReducedMotion. Departures:
- * - no localStorage: the caller (views/walkthrough) records the end through
+ * - no browser storage: the caller (views/walkthrough) records the end through
  *   the server ("done", "skipped", "later");
  * - the cross is named "Skip tour" (wording section 2) and ends as "skipped";
  *   a click outside the card or Escape ends as "later", never "next";
@@ -38,7 +38,8 @@ import { Tooltip, TooltipProvider } from './tooltip';
  *   the HTML; positions are set by React and framer-motion through the CSSOM
  *   (element.style), which style-src 'self' 'nonce-…' allows, the same way
  *   the live Radix tooltip and dropdown are positioned. No <style> tag is
- *   added: AnimatePresence (whose "popLayout" mode adds one) is not used;
+ *   added: framer-motion's exit-animation wrapper (whose pop-layout mode
+ *   adds one) is not used;
  *   each step's card simply replaces the last.
  */
 

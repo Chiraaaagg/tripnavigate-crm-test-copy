@@ -5537,6 +5537,25 @@ isOneToOne: true
       referencedColumns: ["user_id"]
     }
                   ]
+                },"staff_walkthrough_state": {
+                  Row: {
+                    "later_count": number,"later_session_at": string | null,"state": string,"tour_key": string,"tour_version": number,"updated_at": string,"user_id": string
+                  }
+                  Insert: {
+                    "later_count"?: number,"later_session_at"?: string | null,"state": string,"tour_key": string,"tour_version": number,"updated_at"?: string,"user_id": string
+                  }
+                  Update: {
+                    "later_count"?: number,"later_session_at"?: string | null,"state"?: string,"tour_key"?: string,"tour_version"?: number,"updated_at"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "staff_walkthrough_state_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "staff_profiles"
+      referencedColumns: ["user_id"]
+    }
+                  ]
                 },"supplier_beneficiary_revisions": {
                   Row: {
                     "account_holder": string,"account_number": string,"approved_at": string | null,"approved_by": string | null,"bank_name": string,"created_at": string,"created_by": string,"id": string,"ifsc": string,"legal_entity_id": string,"request_id": string,"revision_no": number,"status": string,"supplier_id": string
@@ -6827,13 +6846,13 @@ isOneToOne: false
                   ]
                 },"workflow_settings": {
                   Row: {
-                    "deals_work_filters": boolean,"id": boolean,"intake_prompt_enabled": boolean,"phone_search": boolean,"prefill_auto_fill": boolean,"referral_auto_close_resumed_at": string | null,"referral_drafts": boolean,"service_items_enabled": boolean,"updated_at": string,"visa_passport_tasks_enabled": boolean
+                    "deals_work_filters": boolean,"id": boolean,"intake_prompt_enabled": boolean,"phone_search": boolean,"prefill_auto_fill": boolean,"referral_auto_close_resumed_at": string | null,"referral_drafts": boolean,"service_items_enabled": boolean,"staff_walkthrough": boolean,"updated_at": string,"visa_passport_tasks_enabled": boolean
                   }
                   Insert: {
-                    "deals_work_filters"?: boolean,"id"?: boolean,"intake_prompt_enabled"?: boolean,"phone_search"?: boolean,"prefill_auto_fill"?: boolean,"referral_auto_close_resumed_at"?: string | null,"referral_drafts"?: boolean,"service_items_enabled"?: boolean,"updated_at"?: string,"visa_passport_tasks_enabled"?: boolean
+                    "deals_work_filters"?: boolean,"id"?: boolean,"intake_prompt_enabled"?: boolean,"phone_search"?: boolean,"prefill_auto_fill"?: boolean,"referral_auto_close_resumed_at"?: string | null,"referral_drafts"?: boolean,"service_items_enabled"?: boolean,"staff_walkthrough"?: boolean,"updated_at"?: string,"visa_passport_tasks_enabled"?: boolean
                   }
                   Update: {
-                    "deals_work_filters"?: boolean,"id"?: boolean,"intake_prompt_enabled"?: boolean,"phone_search"?: boolean,"prefill_auto_fill"?: boolean,"referral_auto_close_resumed_at"?: string | null,"referral_drafts"?: boolean,"service_items_enabled"?: boolean,"updated_at"?: string,"visa_passport_tasks_enabled"?: boolean
+                    "deals_work_filters"?: boolean,"id"?: boolean,"intake_prompt_enabled"?: boolean,"phone_search"?: boolean,"prefill_auto_fill"?: boolean,"referral_auto_close_resumed_at"?: string | null,"referral_drafts"?: boolean,"service_items_enabled"?: boolean,"staff_walkthrough"?: boolean,"updated_at"?: string,"visa_passport_tasks_enabled"?: boolean
                   }
                   Relationships: [
                     
@@ -8484,6 +8503,12 @@ isOneToOne: false
                            },
 "visa_workspace":
 { Args: { "p_task_id": string }; Returns: Json
+                           },
+"walkthrough_mark":
+{ Args: { "p_state": string,"p_tour_key": string,"p_tour_version": number }; Returns: Json
+                           },
+"walkthrough_state":
+{ Args: Record<PropertyKey, never>; Returns: Json
                            },
 "work_drafts_list":
 { Args: { "p_after": Json,"p_filter": Json,"p_kind": string,"p_limit": number }; Returns: Json

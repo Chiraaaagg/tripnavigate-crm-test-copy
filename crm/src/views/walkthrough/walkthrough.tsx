@@ -3,7 +3,7 @@
 import { Compass } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { createContext, type MouseEvent, type ReactNode, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { createContext, type MouseEvent, type ReactNode, useCallback, useContext, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { cn, focusRing } from '@/components/ui/cn';
 import { ProductTour, type ProductTourStep, type TourEnd } from '@/components/ui/product-tour';
 import { isPhoneViewport } from '@/components/ui/product-tour-placement';
@@ -109,13 +109,56 @@ interface ActiveTour {
   replay: boolean;
 }
 
-interface WalkthroughContextValue {
+/*
+ * "Show me around" reads the replay page from a small store, not from a
+ * context value that changes. The provider sits above every page, and a
+ * context change while the page's streamed part is still on its way makes
+ * React give up hydrating that part and draw it again in the browser, which
+ * leaves the server copy hidden in the page (two of every field, focus lost).
+ * The store object never changes, so the provider never signals a change;
+ * only the "Show me around" links re-render when the replay page changes.
+ */
+interface ReplayStore {
   /** The page "Show me around" opens (null: nothing to replay). */
-  replayHref: string | null;
+  href: () => string | null;
   replay: () => void;
+  subscribe: (listener: () => void) => () => void;
+  /** Set by the frame after each render; tells the links only when the page changes. */
+  set: (href: string | null, replay: () => void) => void;
 }
 
-const WalkthroughContext = createContext<WalkthroughContextValue | null>(null);
+function createReplayStore(): ReplayStore {
+  const listeners = new Set<() => void>();
+  let currentHref: string | null = null;
+  let currentReplay: () => void = () => undefined;
+  return {
+    href: () => currentHref,
+    replay: () => currentReplay(),
+    subscribe(listener) {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+    set(href, replay) {
+      currentReplay = replay;
+      if (href === currentHref) return;
+      currentHref = href;
+      for (const listener of listeners) listener();
+    },
+  };
+}
+
+const WalkthroughContext = createContext<ReplayStore | null>(null);
+const noSubscribe = () => () => undefined;
+const noHref = () => null;
+
+/** The replay page and action for "Show me around"; null outside the walkthrough. Server HTML and hydration: no page. */
+function useReplay(): { replayHref: string | null; replay: () => void } | null {
+  const store = useContext(WalkthroughContext);
+  const replayHref = useSyncExternalStore(store ? store.subscribe : noSubscribe, store ? store.href : noHref, noHref);
+  return store ? { replayHref, replay: store.replay } : null;
+}
 
 export function WalkthroughProvider({ config, currentPath, children }: { config?: WalkthroughConfig | null; currentPath?: string; children: ReactNode }) {
   if (!config) return <>{children}</>;
@@ -173,8 +216,15 @@ function WalkthroughRunner({ config, currentPath, children }: { config: Walkthro
     if (replayTour.page !== path) router.push(replayTour.page);
   }, [replayTour, path, router]);
 
+  // One store for the life of the frame (see ReplayStore): the provider value never changes.
+  const [store] = useState(createReplayStore);
+  const replayHref = replayTour?.page ?? null;
+  useEffect(() => {
+    store.set(replayHref, replay);
+  }, [store, replay, replayHref]);
+
   return (
-    <WalkthroughContext.Provider value={{ replayHref: replayTour?.page ?? null, replay }}>
+    <WalkthroughContext.Provider value={store}>
       {children}
       <ProductTour key={active ? `${active.tour.key}-${active.replay ? 'replay' : 'due'}` : 'none'} steps={active?.cards ?? []} open={!!active} onEnd={onEnd} />
     </WalkthroughContext.Provider>
@@ -187,7 +237,7 @@ function WalkthroughRunner({ config, currentPath, children }: { config: Walkthro
  * sheet closes as for any menu link; with script the tour starts there.
  */
 export function ShowMeAroundLink() {
-  const ctx = useContext(WalkthroughContext);
+  const ctx = useReplay();
   if (!ctx?.replayHref) return null;
   const onClick = (event: MouseEvent<HTMLAnchorElement>) => {
     event.preventDefault();

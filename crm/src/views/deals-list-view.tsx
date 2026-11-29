@@ -355,14 +355,14 @@ export function DealsListScreen({
             {workList ? `${plural(rows.length, 'deal')} shown, ${WORK_ORDER_TEXT.toLowerCase()}` : pagerRangeText(pager, 'deals')}
           </TableCaption>
           <DealsTableHeader showServices={showServices} />
-          <TableBody>
-            {rows.map((d, i) => {
+          {/* Staff walkthrough: the first row is the target, picked by data-tour-at so the row markup stays the shared list row. */}
+          <TableBody data-tour="deals-first-row" data-tour-at="first-row">
+            {rows.map((d) => {
               const summary = showServices ? services.get(d.id) : undefined;
               return (
                 <DealListRow
                   key={d.id}
                   deal={d}
-                  tour={i === 0 ? 'deals-first-row' : undefined}
                   extraCells={
                     showServices ? (
                       <>

@@ -18,6 +18,11 @@ import { isMenuTarget, type TourStep } from '@/modules/walkthrough/contracts';
  *    element (a table heading that phones hide, a Settings area list that
  *    phones show as a select): the first visible element with that name.
  *
+ * A list's first row is named on its table body with
+ * `data-tour-at="first-row"` (the Deals list), so the shared row markup is the
+ * same for a list row and a search result: the name stands for the body's
+ * first row, and an empty body counts as not on the screen.
+ *
  * Menu links in a folded menu group are not in the page; the group carries
  * `data-tour-has="nav:<key> …"` (NavLinks), so the group counts as the link's
  * place and the card points at the group heading.
@@ -81,7 +86,11 @@ function cssString(value: string): string {
 export function domTargets(root: ParentNode = document): TargetQuery<Element> {
   return {
     all(name) {
-      const own = [...root.querySelectorAll(`[data-tour="${cssString(name)}"]`)];
+      const own = [...root.querySelectorAll(`[data-tour="${cssString(name)}"]`)].flatMap((el) => {
+        if (el.getAttribute('data-tour-at') !== 'first-row') return [el];
+        const first = el.firstElementChild;
+        return first ? [first] : [];
+      });
       if (!name.startsWith('nav:')) return own;
       return [...own, ...root.querySelectorAll(`[data-tour-has~="${cssString(name)}"]`)];
     },

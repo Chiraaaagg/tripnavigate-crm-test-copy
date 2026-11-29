@@ -148,7 +148,9 @@ describe('markTour', () => {
 });
 
 describe('markTourAction', () => {
-  beforeEach(() => requireStaff.mockReset());
+  beforeEach(() => {
+    requireStaff.mockReset();
+  });
 
   it('runs requireStaff() first and marks under that session', async () => {
     const { staff, calls } = fakeStaff({ data: { status: 'ok', state: 'skipped' } });
