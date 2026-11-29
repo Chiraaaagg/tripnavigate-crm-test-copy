@@ -2,7 +2,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 import { BitrixClientError, createBitrixClient } from '@/modules/integration/bitrix/client';
 import { resolveBitrixRestTarget } from '@/modules/integration/bitrix/config';
 import { RESYNC_MAX_PAGES_PER_RUN } from '@/modules/integration/bitrix/resync';
-import { runBitrixSync, type SyncDeps } from '@/modules/integration/bitrix/sync';
+import { drainInbox, runBitrixSync, type SyncDeps } from '@/modules/integration/bitrix/sync';
 import { handleWorkerRequest, type WorkerEndpointDeps } from '@/modules/integration/bitrix/worker-endpoint';
 import { asRpcClient } from '@/modules/integration/commands';
 import type { IntakeConfig } from '@/modules/integration/intake-config';
@@ -329,5 +329,42 @@ describe('POST /api/integrations/bitrix/worker?task=sync', () => {
     const res = await handleWorkerRequest(req(`Bearer ${SECRET}`), deps());
     expect(res.status).toBe(503);
     expect(await res.json()).toMatchObject({ reconcileError: 'provider_auth_failed' });
+  });
+});
+
+describe('drainInbox (S4: the drain of a sync run, also the event run on its own)', () => {
+  it('drains in bounded batches with the given trigger and touches nothing else', async () => {
+    for (let i = 1; i <= 5; i += 1) {
+      mock.deals.set(String(i), syntheticDeal(i));
+      db.enqueueEvent(i, 1);
+    }
+    const r = await drainInbox({ rpc: rpc(), bitrix: client(), config: config(), now: () => db.now }, { deadline: db.now + 30_000, limit: 2, trigger: 'event' });
+    expect(r).toMatchObject({ batches: 3, released: 0, budgetReached: false, problems: false, claimFailure: null });
+    expect(r.worker).toMatchObject({ claimed: 5, created: 5 });
+    expect(db.workerRuns.map((w) => [w.kind, w.trigger])).toEqual([
+      ['worker', 'event'],
+      ['worker', 'event'],
+      ['worker', 'event'],
+    ]);
+    // No resync step, no update pass: one prefetch list per batch of two or
+    // more rows only; the last batch holds one row, read with crm.deal.get
+    // (prefetchDeals skips a single-row batch).
+    expect(db.calls.some((c) => c.fn === 'integration_resync_next')).toBe(false);
+    expect(calls('crm.deal.list')).toBe(2);
+    expect(calls('crm.deal.get')).toBe(1);
+  });
+
+  it('a deadline already passed starts no batch; a failed claim stops with claimFailure and never throws', async () => {
+    expect(await drainInbox({ rpc: rpc(), bitrix: client(), config: config(), now: () => db.now }, { deadline: db.now + 1_000 })).toMatchObject({
+      batches: 0,
+      budgetReached: true,
+      claimFailure: null,
+    });
+    const failing = asRpcClient({
+      rpc: (fn: string, args?: Record<string, unknown>) =>
+        fn === 'integration_claim_inbox' ? Promise.resolve({ data: null, error: { code: '57014', message: 'x' } }) : db.rpc(fn, args),
+    });
+    const r = await drainInbox({ rpc: failing, bitrix: client(), config: config(), now: () => db.now }, { deadline: db.now + 30_000 });
+    expect(r).toMatchObject({ batches: 0, claimFailure: 'internal_error' });
   });
 });

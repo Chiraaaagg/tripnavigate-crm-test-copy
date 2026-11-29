@@ -19,9 +19,52 @@ Read-only intake of eligible NEW Bitrix24 deals (contract:
 | `server/refresh-deal.ts` | Book now v2 "Refresh from Bitrix now" for one Deal (`refreshDealNow`, exported from the server-only entry `server.ts`; `index.ts` stays client-safe) |
 | `won-only.ts` / `server/won-only-actions.ts` | B1.1d Won-only Deal intake: command wrappers, refusal text, Super Admin actions (entry list, prune dry run, prune) |
 
-Scheduler: call `POST /api/integrations/bitrix/worker` with
-`Authorization: Bearer $INTAKE_WORKER_SECRET` (and `?task=reconcile`
-periodically). Metadata check: `scripts/bitrix-inspect-metadata.mjs`.
+## Scheduler and event runs (S4, background sync load)
+
+Every call is `POST /api/integrations/bitrix/worker` with
+`Authorization: Bearer $INTAKE_WORKER_SECRET`, made by the database through
+pg_net with the URL and bearer it keeps in Vault (no URL or secret in code,
+migrations or logs).
+
+```
+Bitrix event -> Edge Function bitrix-events (unchanged)
+            -> public.integration_receive_bitrix_event: records the inbox row;
+               if the row is pending and the kick switch is on
+               -> authz.kick_bitrix_sync('event')
+               -> POST ?task=batch&limit=25&source=event   (sent after commit)
+                    inbox drain only (drainInbox), heartbeat trigger 'event'
+
+pg_cron 'bitrix-sync' every 5 minutes (30 seconds before S4)
+            -> authz.run_scheduled_bitrix_sync()
+            -> POST ?task=sync   full run: resync step, pull, drain, ID-proof
+                                 copy, name read; alert check after the answer
+```
+
+- **Event run** (`?task=batch&source=event`): drains the inbox in batches of 25
+  for at most 30 s (`EVENT_DRAIN_BUDGET_MS`). No pull, no ID-proof copy, no name
+  read. `source` is read on `task=batch` only; a plain `?task=batch` or
+  `?limit=` (an operator's manual run) behaves as before.
+- **Full run** (`?task=sync`): the safety run. Its pull by `DATE_MODIFY` since the
+  watermark catches any event Bitrix never delivered, so the worst-case delay is
+  one interval plus one run.
+- **Follow-up runs**: a full run that stopped for time, was cut short by the page
+  limit, or advanced a resync that is still open requests one more full run
+  (`integration_sync_request_followup('chain')`); a full run whose ID-proof copy
+  step ran a job requests one (`'copy'`), so a Deal's next proof follows within
+  seconds. At most one request per run, `chain` first; the database rate-limits
+  them and a failed request is ignored. The answer carries `followUp`.
+- **Copy jobs**: a new ID-proof copy job asks the database for one full run
+  (`'copy'`, row trigger).
+- **Switches**: the pause switch (`integration_sync_schedule.enabled`) stops ticks
+  and kicks; the kick switch (`kick_enabled`, off by default, owner SQL
+  `authz.set_bitrix_sync_kick`) stops event, copy and chain calls only. The
+  cadence (`interval_seconds`, 30 or 300) is changed with
+  `authz.set_bitrix_sync_cadence`; the alert check and the admin page read it
+  (stopped = no successful full run for more than 3 intervals).
+- **Saved config read** (contract 10 §2.6 item 4, deviation accepted by the lead on 26 Nov 2026): `lead_reconciled_at` is read only by the worker's own config read (`selectIntakeConfig(..., { leadWatermark: true })`, list `WORKER_INTAKE_CONFIG_COLUMNS`), not added to the shared `INTAKE_CONFIG_COLUMNS`, so the other five callers and their tests are unchanged.
+- `?task=reconcile` and `?task=health` are unchanged.
+
+Metadata check: `scripts/bitrix-inspect-metadata.mjs`.
 
 ## Ownership (8 October 2026)
 
@@ -51,7 +94,7 @@ Freeze note `docs/implementation/frontend-first-plan-2026-10-10/b1.2/b1.2-freeze
 
 ## ID-proof copy to Bitrix (B1.2 DEC-43; the only Bitrix write)
 
-Owner decision DEC-43 (target: Deal field "Aadhar and Passports", `UF_CRM_1784359513`, multiple). Migration `20261120000700_b12_id_proof_bitrix_copy.sql`; code `bitrix/id-proof-copy.ts`, wiring `server/id-proof-copy-runtime.ts` (`runIdProofCopyBatch`; scheduled by the existing Bitrix worker: after the sync work of `?task=sync` (pg_cron + pg_net, every 30 s), only while the config's switch `bitrix_id_proof_copy` is on, at most ONE job runs if at least 75 s of the 85 s invocation budget remain (60 s worst case for the copy, with bounded timeouts: reads 10 s without rate-limit retry, download 10 s, write 20 s, file check 10 s over the `urlMachine` link and same-host redirects; plus 15 s kept for the sync-stopped alert check after the answer, review E11-2). Overlapping sync runs may each run one job; the claim still gives one job per Deal at a time (E11-1). Runbook: a sync run longer than about 10 s skips the copy (`not_enough_time`), so at busy hours copies can wait several minutes; a growing queue then is expected, not a fault (E11-5); the outcome is added to the worker's answer as codes and never changes the sync's status; switch off = no extra call, same answer; no new cron entry). Built and tested with a mock portal only; switch `bitrix_id_proof_copy` off; live use needs the owner's APPROVE (draft 3 in `b1.2/b12-approval-drafts.md`).
+Owner decision DEC-43 (target: Deal field "Aadhar and Passports", `UF_CRM_1784359513`, multiple). Migration `20261120000700_b12_id_proof_bitrix_copy.sql`; code `bitrix/id-proof-copy.ts`, wiring `server/id-proof-copy-runtime.ts` (`runIdProofCopyBatch`; scheduled by the existing Bitrix worker: after the sync work of `?task=sync` (pg_cron + pg_net, every 5 minutes since S4, 30 s before; S4: a new job and a run that copied a job each request one follow-up run), only while the config's switch `bitrix_id_proof_copy` is on, at most ONE job runs if at least 75 s of the 85 s invocation budget remain (60 s worst case for the copy, with bounded timeouts: reads 10 s without rate-limit retry, download 10 s, write 20 s, file check 10 s over the `urlMachine` link and same-host redirects; plus 15 s kept for the sync-stopped alert check after the answer, review E11-2). Overlapping sync runs may each run one job; the claim still gives one job per Deal at a time (E11-1). Runbook: a sync run longer than about 10 s skips the copy (`not_enough_time`), so at busy hours copies can wait several minutes; a growing queue then is expected, not a fault (E11-5); the outcome is added to the worker's answer as codes and never changes the sync's status; switch off = no extra call, same answer; no new cron entry). Built and tested with a mock portal only; switch `bitrix_id_proof_copy` off; live use needs the owner's APPROVE (draft 3 in `b1.2/b12-approval-drafts.md`).
 
 - **Write limits.** One method (`crm.item.update` with `entityTypeId` 2, the Deal) and one field (`ufCrm_1784359513`, the item-API key of `UF_CRM_1784359513`), checked on every request body; a separate credential `BITRIX_WRITE_WEBHOOK_BASE_URL` (server env only, never logged). No record or field is ever created.
 - **Append, never replace.** The field is read first through `crm.item.get` (`entityTypeId` 2, key `ufCrm_1784359513`, READ webhook; client `getDealItemField`, which keeps only that field and refuses an answer that does not show it, so a hidden field is never taken for an empty one); every file id it holds is sent back as `{id}` with exactly one new `[name, base64]` last; the reply (the whole item) must still list every prior file, and after the write the field is read again: a missing prior file stops the job (`prior_files_lost`), a new id completes it (`sent`). A 200 answer without the expected item, or for another record, is a lost answer (`unknown`, read back; review E9-1); only explicit Bitrix errors are refusals. File names are neutral (`traveller-<n>-id-<hash>.<ext>`).

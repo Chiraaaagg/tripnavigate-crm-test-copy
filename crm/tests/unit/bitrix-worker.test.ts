@@ -2,8 +2,16 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 import { createBitrixClient } from '@/modules/integration/bitrix/client';
 import { resolveBitrixRestTarget } from '@/modules/integration/bitrix/config';
 import { reconcileEligibleDeals } from '@/modules/integration/bitrix/reconcile';
-import { handleWorkerRequest, type WorkerEndpointDeps } from '@/modules/integration/bitrix/worker-endpoint';
-import { clampLimit, processInboxBatch, WORKER_LEASE_SECONDS } from '@/modules/integration/bitrix/worker';
+import type { SyncSummary } from '@/modules/integration/bitrix/sync';
+import {
+  EVENT_DRAIN_BUDGET_MS,
+  handleWorkerRequest,
+  runTriggerFor,
+  syncFollowupKind,
+  type IdProofCopyResult,
+  type WorkerEndpointDeps,
+} from '@/modules/integration/bitrix/worker-endpoint';
+import { clampLimit, emptySummary, processInboxBatch, WORKER_LEASE_SECONDS } from '@/modules/integration/bitrix/worker';
 import { asRpcClient, claimInbox } from '@/modules/integration/commands';
 import type { IntakeConfig } from '@/modules/integration/intake-config';
 import { FakeIntakeDb, startMockBitrix, syntheticDeal, type MockBitrix } from '../helpers/mock-bitrix';
@@ -434,5 +442,277 @@ describe('worker endpoint', () => {
     expect(everything).not.toContain(SECRET);
     for (const spy of spies) expect(spy).not.toHaveBeenCalled();
     spies.forEach((s) => s.mockRestore());
+  });
+});
+
+describe('S4 worker endpoint: event run and follow-up runs', () => {
+  const SECRET = 'synthetic-worker-secret-0123456789abcdef';
+  const rowFor = (over: Record<string, unknown> = {}) => ({
+    portal_domain: PORTAL,
+    portal_member_id: db.config.memberId,
+    category_id: '7',
+    eligible_stage_ids: ['C7:WON'],
+    cutoff_at: '2026-10-01T00:00:00+05:30',
+    enabled: true,
+    last_reconciled_at: db.config.lastReconciledAt,
+    ...over,
+  });
+  /** The fake command layer plus the S4 follow-up RPC (answer chosen per test). */
+  let followup: { data: unknown; error: { code?: string; message?: string } | null };
+  const s4rpc = () =>
+    asRpcClient({
+      rpc: (fn: string, args?: Record<string, unknown>) => {
+        if (fn === 'integration_sync_request_followup') {
+          db.calls.push({ fn, args: args ?? {} });
+          return Promise.resolve(followup);
+        }
+        return db.rpc(fn, args);
+      },
+    });
+  const deps = (over: Partial<WorkerEndpointDeps> = {}): WorkerEndpointDeps => ({
+    env: { bitrixWebhookBaseUrl: mock.baseUrl, bitrixEventApplicationToken: null, intakeWorkerSecret: SECRET, cronSecret: null },
+    appEnv: 'local',
+    loadConfigRows: async () => [rowFor()],
+    rpc: s4rpc,
+    heldDealIds: async (_member, ids) => new Set(ids.filter((id) => db.deals.has(String(id)))),
+    now: () => db.now,
+    ...over,
+  });
+  const post = (query: string) =>
+    new Request(`https://crm.example.test/api/integrations/bitrix/worker${query}`, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${SECRET}` },
+    });
+  const EVENT = '?task=batch&limit=25&source=event';
+  const followupCalls = () => db.calls.filter((c) => c.fn === 'integration_sync_request_followup');
+  const RAN: Extract<IdProofCopyResult, { status: 'ran' }> = { status: 'ran', claimed: 1, sent: 1, retried: 0, failed: 0, unknown: 0, stopped: false, errors: [] };
+  const IDLE: IdProofCopyResult = { ...RAN, claimed: 0, sent: 0 };
+
+  beforeEach(() => {
+    followup = { data: { dispatched: true }, error: null };
+  });
+
+  it('runTriggerFor: source=event on task=batch is the event run; anywhere else it is ignored', () => {
+    expect(runTriggerFor('manual', 'batch', 'event')).toBe('event');
+    expect(runTriggerFor('manual', 'batch', 'other')).toBe('manual');
+    expect(runTriggerFor('manual', 'batch', null)).toBe('manual');
+    expect(runTriggerFor('manual', 'sync', 'event')).toBe('cron');
+    expect(runTriggerFor('manual', 'reconcile', 'event')).toBe('manual');
+    expect(runTriggerFor('cron', 'batch')).toBe('cron');
+    expect(EVENT_DRAIN_BUDGET_MS).toBe(30_000);
+  });
+
+  it('event run: drains in batches of 25 until empty, heartbeat trigger event, counts only; no pull, no follow-up', async () => {
+    for (let i = 1; i <= 30; i += 1) {
+      mock.deals.set(String(i), syntheticDeal(i));
+      db.enqueueEvent(i, 1);
+    }
+    const res = await handleWorkerRequest(post(EVENT), deps());
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({
+      claimed: 30,
+      created: 30,
+      updated: 0,
+      ignored: 0,
+      needsReview: 0,
+      failed: 0,
+      deadLettered: 0,
+      batches: 2,
+      budgetReached: false,
+    });
+    expect(db.calls.filter((c) => c.fn === 'integration_claim_inbox').map((c) => c.args.p_limit)).toEqual([25, 25]);
+    expect(db.workerRuns.map((r) => [r.kind, r.trigger])).toEqual([
+      ['worker', 'event'],
+      ['worker', 'event'],
+    ]);
+    // Drain only: no resync step, no update pass, no reconcile heartbeat.
+    expect(db.calls.some((c) => c.fn === 'integration_resync_next' || c.fn === 'integration_record_reconcile_run')).toBe(false);
+    expect(followupCalls()).toHaveLength(0);
+    expect(db.inbox.every((r) => r.status === 'processed')).toBe(true);
+  });
+
+  it('event run: stops at the 30 s budget and hands unprocessed rows back', async () => {
+    mock.deals.set('5', syntheticDeal(5));
+    db.enqueueEvent(5, 1);
+    // The claim "takes" longer than the whole event budget.
+    const slow = asRpcClient({
+      rpc: (fn: string, args?: Record<string, unknown>) => {
+        if (fn === 'integration_claim_inbox') db.now += EVENT_DRAIN_BUDGET_MS + 1_000;
+        return db.rpc(fn, args);
+      },
+    });
+    const res = await handleWorkerRequest(post(EVENT), deps({ rpc: () => slow }));
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({ claimed: 1, created: 0, batches: 1, budgetReached: true });
+    expect(db.inbox[0]!.status).toBe('pending');
+    expect(db.workerRuns).toHaveLength(1);
+  });
+
+  it('event run: a failed claim is not a 200 and leaks nothing', async () => {
+    const failing = asRpcClient({
+      rpc: (fn: string, args?: Record<string, unknown>) =>
+        fn === 'integration_claim_inbox'
+          ? Promise.resolve({ data: null, error: { code: '57014', message: 'synthetic detail' } })
+          : db.rpc(fn, args),
+    });
+    const res = await handleWorkerRequest(post(EVENT), deps({ rpc: () => failing }));
+    expect(res.status).toBe(500);
+    const body = await res.text();
+    expect(JSON.parse(body)).toMatchObject({ claimed: 0, batches: 0, budgetReached: false });
+    expect(body).not.toContain('synthetic detail');
+  });
+
+  it('plain ?task=batch (operator) is unchanged: one batch, trigger manual, WorkerRunSummary only', async () => {
+    for (let i = 1; i <= 3; i += 1) {
+      mock.deals.set(String(i), syntheticDeal(i));
+      db.enqueueEvent(i, 1);
+    }
+    const res = await handleWorkerRequest(post('?task=batch&limit=2&source=other'), deps());
+    expect(await res.json()).toEqual({ claimed: 2, created: 2, updated: 0, ignored: 0, needsReview: 0, failed: 0, deadLettered: 0 });
+    expect(db.calls.filter((c) => c.fn === 'integration_claim_inbox')).toHaveLength(1);
+    expect(db.workerRuns.map((r) => r.trigger)).toEqual(['manual']);
+  });
+
+  it('source=event on task=sync is ignored: a full run with trigger cron', async () => {
+    mock.deals.set('7', syntheticDeal(7));
+    const res = await handleWorkerRequest(post('?task=sync&source=event'), deps());
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({ reconcileError: null, worker: { created: 1 }, followUp: null });
+    expect(db.workerRuns.every((r) => r.trigger === 'cron')).toBe(true);
+    expect(db.workerRuns.some((r) => r.kind === 'reconcile')).toBe(true);
+  });
+
+  it('the Lead watermark store gets the config this run already read (no second config read)', async () => {
+    mock.deals.set('7', syntheticDeal(7));
+    const at = '2026-10-05T00:00:00.000Z';
+    const leadWatermark = vi.fn<NonNullable<WorkerEndpointDeps['leadWatermark']>>(() => ({ read: async () => at, record: async () => undefined }));
+    const loadConfigRows = vi.fn(async () => [rowFor({ lead_reconciled_at: at })]);
+    await handleWorkerRequest(post('?task=sync'), deps({ loadConfigRows, leadWatermark }));
+    expect(loadConfigRows).toHaveBeenCalledTimes(1);
+    expect(leadWatermark).toHaveBeenCalledTimes(1);
+    expect(leadWatermark.mock.calls[0]![0]).toBe(db.config.memberId);
+    expect(leadWatermark.mock.calls[0]![1]).toMatchObject({ portalMemberId: db.config.memberId, leadReconciledAt: at });
+  });
+
+  it('a finished full run requests no follow-up', async () => {
+    mock.deals.set('7', syntheticDeal(7));
+    const res = await handleWorkerRequest(post('?task=sync'), deps());
+    expect(await res.json()).toMatchObject({ resync: { result: { inSync: true } }, followUp: null });
+    expect(followupCalls()).toHaveLength(0);
+  });
+
+  it('a full run that ran out of time requests one chain run, after its own work', async () => {
+    mock.deals.set('7', syntheticDeal(7));
+    const res = await handleWorkerRequest(post('?task=sync'), deps({ syncBudgetMs: 1_000 }));
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({ budgetReached: true, followUp: 'chain' });
+    expect(followupCalls().map((c) => c.args)).toEqual([{ p_kind: 'chain' }]);
+    // Requested after the run's own work (the alert check follows the answer).
+    const fns = db.calls.map((c) => c.fn);
+    expect(fns.indexOf('integration_sync_request_followup')).toBeGreaterThan(fns.lastIndexOf('integration_record_worker_run'));
+  });
+
+  it('a copy step that ran a job requests one copy run; one that claimed nothing does not', async () => {
+    mock.deals.set('7', syntheticDeal(7));
+    const on = () => [rowFor({ bitrix_id_proof_copy: true })];
+    const ran = await handleWorkerRequest(post('?task=sync'), deps({ loadConfigRows: async () => on(), idProofCopy: async () => RAN }));
+    expect(await ran.json()).toMatchObject({ idProofCopy: RAN, followUp: 'copy' });
+    expect(followupCalls().map((c) => c.args)).toEqual([{ p_kind: 'copy' }]);
+
+    db.calls.length = 0;
+    const idle = await handleWorkerRequest(post('?task=sync'), deps({ loadConfigRows: async () => on(), idProofCopy: async () => IDLE }));
+    expect(await idle.json()).toMatchObject({ followUp: null });
+    expect(followupCalls()).toHaveLength(0);
+  });
+
+  it('chain wins when both apply: exactly one request', async () => {
+    mock.deals.set('7', syntheticDeal(7));
+    const res = await handleWorkerRequest(
+      post('?task=sync'),
+      deps({ syncBudgetMs: 1_000, loadConfigRows: async () => [rowFor({ bitrix_id_proof_copy: true })], idProofCopy: async () => RAN }),
+    );
+    expect(await res.json()).toMatchObject({ followUp: 'chain' });
+    expect(followupCalls().map((c) => c.args)).toEqual([{ p_kind: 'chain' }]);
+  });
+
+  it('a failing or refused follow-up request does not change the answer', async () => {
+    mock.deals.set('7', syntheticDeal(7));
+    const answers: Array<Record<string, unknown>> = [];
+    for (const answer of [
+      { data: { dispatched: true }, error: null },
+      { data: { dispatched: false }, error: null },
+      { data: null, error: { code: 'PGRST202', message: 'synthetic: function not found' } },
+      { data: 'unexpected', error: null },
+    ]) {
+      db = new FakeIntakeDb();
+      mock.requests.length = 0;
+      followup = answer;
+      const res = await handleWorkerRequest(post('?task=sync'), deps({ syncBudgetMs: 1_000 }));
+      expect(res.status).toBe(200);
+      const text = await res.text();
+      expect(text).not.toContain('synthetic: function not found');
+      answers.push(JSON.parse(text.replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g, '<uuid>')) as Record<string, unknown>);
+    }
+    for (const a of answers.slice(1)) expect(a).toEqual(answers[0]);
+  });
+});
+
+describe('S4 syncFollowupKind (which follow-up a full run asks for)', () => {
+  const summary = (over: Partial<SyncSummary> = {}): SyncSummary => ({
+    resync: null,
+    reconcile: { truncated: false } as SyncSummary['reconcile'],
+    reconcileError: null,
+    batches: 1,
+    worker: emptySummary(),
+    released: 0,
+    budgetReached: false,
+    outcome: 'ok',
+    ...over,
+  });
+  const resync = (over: Partial<NonNullable<SyncSummary['resync']>> = {}): NonNullable<SyncSummary['resync']> => ({
+    jobId: '00000000-0000-4000-8000-000000000001',
+    scanned: 0,
+    bitrixTotal: null,
+    pages: 0,
+    listingDone: false,
+    result: null,
+    waiting: null,
+    withLeadId: 0,
+    leadLinkRequeued: 0,
+    ...over,
+  });
+  const RAN: Extract<IdProofCopyResult, { status: 'ran' }> = { status: 'ran', claimed: 1, sent: 1, retried: 0, failed: 0, unknown: 0, stopped: false, errors: [] };
+
+  it('chain: out of time, page limit hit, or an open resync that made progress', () => {
+    expect(syncFollowupKind(summary({ budgetReached: true }), null)).toBe('chain');
+    expect(syncFollowupKind(summary({ reconcile: { truncated: true } as SyncSummary['reconcile'] }), null)).toBe('chain');
+    expect(syncFollowupKind(summary({ resync: resync({ pages: 2 }) }), null)).toBe('chain');
+    expect(syncFollowupKind(summary({ resync: resync({ listingDone: true }), worker: { ...emptySummary(), claimed: 3 } }), null)).toBe('chain');
+  });
+
+  it('none: a finished run, item failures alone, a resync with no progress or already complete, a pull failure', () => {
+    expect(syncFollowupKind(summary(), null)).toBeNull();
+    expect(
+      syncFollowupKind(summary({ outcome: 'partial', released: 2, worker: { ...emptySummary(), claimed: 2, failed: 2 } }), null),
+    ).toBeNull();
+    expect(syncFollowupKind(summary({ resync: resync() }), null)).toBeNull();
+    expect(
+      syncFollowupKind(summary({ resync: resync({ pages: 3, result: { bitrix: 1, crm: 1 } as never }) }), null),
+    ).toBeNull();
+    expect(
+      syncFollowupKind(
+        summary({ reconcile: null, reconcileError: 'provider_unavailable', outcome: 'provider_error', resync: resync({ pages: 1 }) }),
+        null,
+      ),
+    ).toBeNull();
+  });
+
+  it('copy: the copy step ran a job; chain wins; skipped, failed or empty copy steps ask for nothing', () => {
+    expect(syncFollowupKind(summary(), RAN)).toBe('copy');
+    expect(syncFollowupKind(summary({ budgetReached: true }), RAN)).toBe('chain');
+    expect(syncFollowupKind(summary(), { ...RAN, claimed: 0 })).toBeNull();
+    expect(syncFollowupKind(summary(), { status: 'skipped', code: 'not_enough_time' })).toBeNull();
+    expect(syncFollowupKind(summary(), { status: 'error', code: 'copy_failed' })).toBeNull();
+    expect(syncFollowupKind(summary(), { status: 'not_configured', code: 'missing' })).toBeNull();
   });
 });

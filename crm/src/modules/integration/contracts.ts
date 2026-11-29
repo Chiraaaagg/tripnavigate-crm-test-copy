@@ -176,6 +176,11 @@ export interface AutoSyncView {
   lastSuccessAt: string | null;
   /** Heartbeats of the last 24 hours by outcome (null = older database without the counts). */
   runs24h?: RunCounts24h | null;
+  /**
+   * S4: the scheduler cadence (integration_sync_schedule.interval_seconds, 30 or
+   * 300). Absent = older database: the app assumes SYNC_INTERVAL_SECONDS.
+   */
+  intervalSeconds?: number;
 }
 
 export interface RunOutcomeCounts {

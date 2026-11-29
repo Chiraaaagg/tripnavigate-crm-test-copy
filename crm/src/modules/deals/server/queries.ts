@@ -12,8 +12,20 @@ import {
 } from '../dto';
 import { loadRecordOwnerNames as loadOwnerNames } from '@/modules/identity/server/staff-names';
 import { loadBitrixNameMap } from '@/modules/integration/server/name-map';
-import { BITRIX_NAMES_OFF, type BitrixNameLookup, bitrixNameKey, clampPage, type DealListSort, lastPage, parseListPage } from '../list-model';
-import type { DealListFilter } from '../workspace-contract';
+import { loadMyWorkList } from '@/modules/fulfilment/server/work-list';
+import type { MyWorkListCursor } from '@/modules/fulfilment/work-list';
+import {
+  BITRIX_NAMES_OFF,
+  type BitrixNameLookup,
+  bitrixNameKey,
+  clampPage,
+  type DealListSort,
+  isDealWorkFilter,
+  lastPage,
+  NO_WORK_COUNTS,
+  parseListPage,
+} from '../list-model';
+import type { DealListFilter, DealWorkFilter } from '../workspace-contract';
 
 // Header and read-only source fields. Never selects commercial values.
 const DEAL_COLUMNS =
@@ -153,8 +165,10 @@ export async function listVisibleDeals(
   page = 1,
   total?: number,
   sort: DealSort = DEFAULT_DEAL_SORT,
-  filter: DealListFilter = 'all',
+  requested: DealListFilter = 'all',
 ): Promise<DealPage> {
+  // Work filters are read by loadDealWorkPage (my_work_list), never here.
+  const filter = isDealWorkFilter(requested) ? 'all' : requested;
   const current = clampPage(page, total ?? null, PAGE_SIZE);
   const offset = (current - 1) * PAGE_SIZE;
   const columns = filter === 'assigned' ? `${DEAL_COLUMNS}, ${LIST_EMBEDS}, ${ASSIGNED_EMBED}` : `${DEAL_COLUMNS}, ${LIST_EMBEDS}`;
@@ -268,10 +282,46 @@ export async function loadDealsPage(
     countDealFilters(staff),
     listVisibleDeals(staff, page, undefined, sort, filter),
   ]);
-  const counts: Record<DealListFilter, number | null> = { all, owned: chips.owned, assigned: chips.assigned };
+  const counts: Record<DealListFilter, number | null> = { all, owned: chips.owned, assigned: chips.assigned, ...NO_WORK_COUNTS };
   const total = counts[filter];
   const list = total !== null && first.page > lastPage(total, PAGE_SIZE) ? await listVisibleDeals(staff, page, total, sort, filter) : first;
   return { filter, total, counts, list };
+}
+
+// ---------------------------------------------------------------------------
+// Deals work filters (redesign leftovers item 1, switch deals_work_filters)
+// ---------------------------------------------------------------------------
+
+/** One work list page: the Deal ids from my_work_list, then the list rows by id. */
+export type DealWorkPageResult =
+  | { state: 'ok'; items: DealListItem[]; next: MyWorkListCursor | null }
+  /** The read failed, the database has no such read, or (needs booking) the intake prompt is off: the screen falls back to All. */
+  | { state: 'unavailable' };
+
+/**
+ * One page (50) of a work filter, longest waiting first: the ids come from
+ * my_work_list (the same rule as the Home number, Sales and Manager only,
+ * checked by the database), then the rows through listVisibleDealsByIds (the
+ * list read, the person's own row rules and the same mapping as the list), in
+ * the list's order. A Deal the person can no longer see simply drops out.
+ * The read carries no customer data and nothing is logged.
+ */
+export async function loadDealWorkPage(staff: StaffContext, kind: DealWorkFilter, after: MyWorkListCursor | null): Promise<DealWorkPageResult> {
+  const result = await loadMyWorkList(staff, kind, { after, limit: PAGE_SIZE, oldestFirst: true });
+  if (result.state !== 'ok') return { state: 'unavailable' };
+  const page = result.page;
+  // Not Sales or Manager (the screen offers no work chip then): nothing waits for this person.
+  if (!page.applies) return { state: 'ok', items: [], next: null };
+  if (!page.available) return { state: 'unavailable' };
+  try {
+    const items = await listVisibleDealsByIds(
+      staff,
+      page.rows.map((r) => r.dealId),
+    );
+    return { state: 'ok', items, next: page.hasMore ? page.next : null };
+  } catch {
+    return { state: 'unavailable' };
+  }
 }
 
 // ---------------------------------------------------------------------------

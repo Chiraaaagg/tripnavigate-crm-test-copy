@@ -2,6 +2,7 @@
 
 import type { DealSearchResult, LeadSearchResult, SearchErrorCode } from '@/modules/search/contracts';
 import { normaliseSearchQuery, SEARCH_FIELD } from '@/modules/search/contracts';
+import { searchMessage } from '@/modules/search/text';
 import { PREVIEW_SEARCH_DEALS, PREVIEW_SEARCH_LEADS, previewSearchPage } from './batch5-search-fixtures';
 
 /*
@@ -27,18 +28,20 @@ const MESSAGE: Record<SearchErrorCode, string> = {
   not_installed: 'Searching all records is not installed in this CRM yet.',
   not_authorized: 'Not searched: your access does not include this list.',
   unexpected: 'Search did not finish. Nothing was changed.',
+  // Phone search (phone-search-contract.md 9, PH-7): answered by the phone stand-ins only.
+  rate_limited: searchMessage('deal', 'rate_limited', 21),
 };
 
 function leads(formData: FormData): LeadSearchResult {
   const page = previewSearchPage(PREVIEW_SEARCH_LEADS, formData.get(SEARCH_FIELD.query), formData.get(SEARCH_FIELD.after));
   if ('tooShort' in page) return { ok: false, kind: 'lead', query: page.query, code: 'too_short', message: MESSAGE.too_short };
-  return { ok: true, kind: 'lead', ...page };
+  return { ok: true, kind: 'lead', ...page, matchedBy: 'text', more: page.nextAfter !== null, leadCheck: 'not_needed' };
 }
 
 function deals(formData: FormData): DealSearchResult {
   const page = previewSearchPage(PREVIEW_SEARCH_DEALS, formData.get(SEARCH_FIELD.query), formData.get(SEARCH_FIELD.after));
   if ('tooShort' in page) return { ok: false, kind: 'deal', query: page.query, code: 'too_short', message: MESSAGE.too_short };
-  return { ok: true, kind: 'deal', ...page };
+  return { ok: true, kind: 'deal', ...page, matchedBy: 'text', more: page.nextAfter !== null };
 }
 
 function leadRefusal(formData: FormData, code: SearchErrorCode): LeadSearchResult {

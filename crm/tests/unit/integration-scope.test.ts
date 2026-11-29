@@ -1,4 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  B13_NAME_INTAKE_CONFIG_COLUMNS,
+  INTAKE_CONFIG_COLUMNS,
+  parseIntakeConfigRow,
+  selectIntakeConfig,
+  WORKER_INTAKE_CONFIG_COLUMNS,
+} from '@/modules/integration/intake-config';
 import { loadIntakeScope, parseIntakeScope } from '@/modules/integration/server/queries';
 
 /* Lead-screens contract §3: intake_scope_status() via the staff session, zod-validated, fail closed. */
@@ -76,5 +83,62 @@ describe('parseIntakeScope (zod rejection)', () => {
   it('accepts a closed manifest with closedAt', () => {
     const closed = { ...answer, manifest: { ...manifest, status: 'closed', closedAt: '2026-10-05T11:00:00+00:00' } };
     expect(parseIntakeScope(closed)).toEqual(closed);
+  });
+});
+
+describe('S4: the worker reads the Lead watermark with its one config read', () => {
+  const row = {
+    portal_domain: 'synthetic.bitrix24.example',
+    portal_member_id: 'synthetic-member-0001',
+    category_id: '7',
+    eligible_stage_ids: ['C7:WON'],
+    cutoff_at: '2026-10-01T00:00:00+05:30',
+    enabled: true,
+  };
+
+  it('opt-in: the first attempt adds lead_reconciled_at; a database without it falls back to the usual chain', async () => {
+    expect(WORKER_INTAKE_CONFIG_COLUMNS).toBe(`${INTAKE_CONFIG_COLUMNS}, lead_reconciled_at`);
+    const seen: string[] = [];
+    const missing = (has: (columns: string) => boolean) => async (columns: string) => {
+      seen.push(columns);
+      return has(columns) ? { data: [row], error: null } : { data: null, error: { code: '42703' } };
+    };
+    await selectIntakeConfig(missing(() => true), { leadWatermark: true });
+    expect(seen).toEqual([WORKER_INTAKE_CONFIG_COLUMNS]);
+    seen.length = 0;
+    await selectIntakeConfig(missing((c) => !c.includes('lead_reconciled_at') && !c.includes('bitrix_trip_details_read')), { leadWatermark: true });
+    expect(seen).toEqual([WORKER_INTAKE_CONFIG_COLUMNS, INTAKE_CONFIG_COLUMNS, B13_NAME_INTAKE_CONFIG_COLUMNS]);
+  });
+
+  it('the other callers (no option) read exactly as before', async () => {
+    const seen: string[] = [];
+    await selectIntakeConfig(async (columns) => {
+      seen.push(columns);
+      return { data: [], error: null };
+    });
+    expect(seen).toEqual([INTAKE_CONFIG_COLUMNS]);
+    // A refusal other than a missing column is returned at once, as before.
+    seen.length = 0;
+    const denied = await selectIntakeConfig(
+      async (columns) => {
+        seen.push(columns);
+        return { data: null, error: { code: '42501' } };
+      },
+      { leadWatermark: true },
+    );
+    expect(denied.error).toEqual({ code: '42501' });
+    expect(seen).toEqual([WORKER_INTAKE_CONFIG_COLUMNS]);
+  });
+
+  it('parse: the value is carried only when read; null and timestamps kept; anything else dropped without failing the row', () => {
+    expect(parseIntakeConfigRow(row)).not.toHaveProperty('leadReconciledAt');
+    expect(parseIntakeConfigRow({ ...row, lead_reconciled_at: null })).toMatchObject({ leadReconciledAt: null });
+    const at = '2026-11-26T14:45:00.123456+00:00';
+    expect(parseIntakeConfigRow({ ...row, lead_reconciled_at: at })).toMatchObject({ leadReconciledAt: at });
+    for (const bad of ['not a date', 42, {}]) {
+      const parsed = parseIntakeConfigRow({ ...row, lead_reconciled_at: bad });
+      expect(parsed).not.toBeNull();
+      expect(parsed).not.toHaveProperty('leadReconciledAt');
+    }
   });
 });

@@ -79,9 +79,9 @@ describe('integration_auto_sync_status().runs24h', () => {
         itemsDeadLettered: 1,
       });
       expect(typeof status.runs24h.lastFailedAt).toBe('string');
-      // Existing keys are unchanged.
+      // Existing keys are unchanged; S4 (20261208000120) adds intervalSeconds and kickEnabled.
       expect(Object.keys(status).sort()).toEqual(
-        ['cronInstalled', 'enabled', 'failingSince', 'job', 'lastCalls', 'lastOkCallAt', 'runs24h'].sort(),
+        ['cronInstalled', 'enabled', 'failingSince', 'intervalSeconds', 'job', 'kickEnabled', 'lastCalls', 'lastOkCallAt', 'runs24h'].sort(),
       );
     });
   });

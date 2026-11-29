@@ -36,9 +36,9 @@ import type { MembershipLine } from './staff-views';
 import type { FlightHomeCounts } from './flight/types';
 import { VISA_HOME_ROW_LABEL } from '@/modules/visa/contracts';
 import type { VisaHomeCounts } from './visa/types';
-import { type FlightMoneyHomeKey, type HomeRow, homeRowButtonText, homeRowsFor } from './home-rows';
+import { dealsWorkHref, type FlightMoneyHomeKey, type HomeDealsWork, type HomeDealsWorkFilter, type HomeRow, homeRowButtonText, homeRowsFor } from './home-rows';
 
-export { type FlightMoneyHomeKey, type HomeRow, homeRowButtonText, homeRowsFor } from './home-rows';
+export { dealsWorkHref, type FlightMoneyHomeKey, type HomeDealsWork, type HomeRow, homeRowButtonText, homeRowsFor } from './home-rows';
 
 const numberFormat = new Intl.NumberFormat('en-IN');
 
@@ -81,8 +81,14 @@ const ROLE_ORDER: Array<Exclude<keyof HomeRoles, 'branchManager' | 'quotations'>
  * applicable). The Manager "Requests to approve" placeholder is never shown
  * until that work exists. Every button opens an address that works today; no
  * new filter or read is needed.
+ *
+ * Deals work filters (switch deals_work_filters): with `dealsWork` the four
+ * Sales and Manager rows open the Deals list with the matching filter
+ * (dealsWorkHref), so the list shows exactly the deals behind the number.
+ * Without it (switch off, older callers) every row opens /app/deals as before.
  */
-export function homeRows(counts: MyWorkCounts, roles: HomeRoles): HomeRow[] {
+export function homeRows(counts: MyWorkCounts, roles: HomeRoles, dealsWork?: HomeDealsWork | null): HomeRow[] {
+  const deals = (filter: HomeDealsWorkFilter) => dealsWorkHref(filter, dealsWork);
   const rows: HomeRow[] = [];
   const num = (value: number | null | undefined): value is number => typeof value === 'number';
 
@@ -93,7 +99,7 @@ export function homeRows(counts: MyWorkCounts, roles: HomeRoles): HomeRow[] {
   const draftsSeparate = roles.bookings && num(counts.draftsToContinue);
   if (draftsSeparate) {
     const bookings = WAITING_BY_ROLE.bookings;
-    rows.push({ key: 'draftsToContinue', label: bookings.label, count: counts.draftsToContinue as number, href: bookings.href, action: bookings.action, icon: bookings.icon });
+    rows.push({ key: 'draftsToContinue', label: bookings.label, count: counts.draftsToContinue as number, href: deals('drafts'), action: bookings.action, icon: bookings.icon });
   }
   const allContributors = ROLE_ORDER.filter((r) => roles[r] && !(draftsSeparate && r === 'bookings'));
   // Flight build (20261201000150): waitingForMe no longer counts flight tasks; Flight work has its own
@@ -117,9 +123,9 @@ export function homeRows(counts: MyWorkCounts, roles: HomeRoles): HomeRow[] {
     // a Manager's also cover their branches' deals (my_work_counts decides).
     const scope = roles.branchManager ? 'your deals and branches' : 'your deals';
     rows.push(
-      { key: 'returnedToMe', label: `Returned by Accounts (${scope})`, count: counts.returnedToMe, href: '/app/deals', action: 'Open deals', icon: Undo2 },
-      { key: 'missingDetails', label: `Booking drafts missing details (${scope})`, count: counts.missingDetails, href: '/app/deals', action: 'Open deals', icon: ListChecks },
-      { key: 'intakeNeeded', label: `Confirmed deals needing a booking (${scope})`, count: counts.intakeNeeded, href: '/app/deals', action: 'Open deals', icon: Briefcase },
+      { key: 'returnedToMe', label: `Returned by Accounts (${scope})`, count: counts.returnedToMe, href: deals('returned'), action: 'Open deals', icon: Undo2 },
+      { key: 'missingDetails', label: `Booking drafts missing details (${scope})`, count: counts.missingDetails, href: deals('missing_details'), action: 'Open deals', icon: ListChecks },
+      { key: 'intakeNeeded', label: `Confirmed deals needing a booking (${scope})`, count: counts.intakeNeeded, href: deals('needs_booking'), action: 'Open deals', icon: Briefcase },
     );
   }
   if (roles.quotations) {
@@ -325,6 +331,7 @@ export function HomeView({
   purchaseChanges,
   adminPrimary,
   sections,
+  dealsWork,
 }: {
   /** Accounts phase: purchase_home_counts (null or absent = hidden, never zero). */
   purchaseChanges?: PurchaseChangeHomeCounts | null;
@@ -358,6 +365,8 @@ export function HomeView({
   myWork?: MyWorkCounts | null;
   /** The frame's menu flags (sections.ts): rows and the primary action only open addresses the menu offers. */
   sections?: SectionsViewer;
+  /** Deals work filters: the switches as read (null or absent = off: the rows open /app/deals as before). */
+  dealsWork?: HomeDealsWork | null;
 }) {
   const roles: HomeRoles = rolesProp ?? {
     bookings: !canUseAccounts && !canSeePurchaseTasks && !canSeeFlightTasks,
@@ -370,7 +379,7 @@ export function HomeView({
   const open = (href: string) => !sections || mayOpenAddress(sections, href);
   const rows = homeRowsFor(
     [
-      ...(myWork ? homeRows(myWork, roles) : []),
+      ...(myWork ? homeRows(myWork, roles, dealsWork) : []),
       ...(supplierMoney ? supplierMoneyRows(supplierMoney, roles) : []),
       ...flightRows(flight, supplierMoney, roles),
       ...visaRows(visa, roles),

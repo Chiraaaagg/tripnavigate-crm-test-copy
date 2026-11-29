@@ -136,8 +136,15 @@ export interface LeadLinkVM {
 /** Leads list filter chips in Batch 1 (lead decision 5): server filters with exact counts. */
 export type LeadListFilter = 'all' | 'mine';
 
+/**
+ * Deals work filters (redesign leftovers item 1, switch deals_work_filters): the Home work
+ * lists as Deals list filters, read from my_work_list (same rule as the Home number).
+ * Sales and branch Managers only; needs_booking only while the intake prompt is on.
+ */
+export type DealWorkFilter = 'needs_booking' | 'drafts' | 'missing_details' | 'returned';
+
 /** Deals list filter chips in Batch 1 (batch-1-backend-contract §3): All = countVisibleDeals; owned and assigned are disjoint. */
-export type DealListFilter = 'all' | 'owned' | 'assigned';
+export type DealListFilter = 'all' | 'owned' | 'assigned' | DealWorkFilter;
 
 /**
  * One filter chip. The count is exact over every record the viewer can see

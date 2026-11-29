@@ -43,6 +43,12 @@ export const ALLOWED_READ_METHODS = [
   // returns browser-session links. Answers are reduced to that one field
   // immediately (getDealItemField).
   'crm.item.get',
+  // Phone search (phone-search-contract.md section 6; owner answers 28 Nov 2026):
+  // Lead ids holding one full mobile, asked for at search time and never stored.
+  // A read: the guard in raw() allows only type PHONE, entity_type LEAD and 1 to
+  // 4 number values, so even call() cannot search e-mails, Contacts or Companies.
+  // Used only through findLeadIdsByMobile.
+  'crm.duplicate.findbycomm',
 ] as const;
 export type AllowedReadMethod = (typeof ALLOWED_READ_METHODS)[number];
 
@@ -103,6 +109,70 @@ const DEAL_ITEM_ENTITY_TYPE_ID = 2;
 const ITEM_USER_FIELD_KEY = /^ufCrm_\d{1,20}$/;
 
 export type BitrixCompanyGetResult = { kind: 'ok'; company: Partial<Record<CompanyBasicField, unknown>> } | { kind: 'not_found' };
+
+/** Phone search: Bitrix Lead ids (decimal strings, unique) holding the mobile; capped when Bitrix sent more than the cap. */
+export interface BitrixLeadIdsByMobile {
+  ids: string[];
+  capped: boolean;
+}
+const FIND_BY_COMM_METHOD = 'crm.duplicate.findbycomm';
+/** A full Indian mobile: the only input findLeadIdsByMobile accepts. */
+const FIND_MOBILE = /^[6-9][0-9]{9}$/;
+/** Each value sent to crm.duplicate.findbycomm. */
+const FIND_VALUE = /^\+?[0-9]{10,13}$/;
+const FIND_MAX_VALUES = 4;
+/** Most Lead ids kept from one answer (Bitrix returns at most 20 per value). */
+const FIND_MAX_IDS = 20;
+const BITRIX_ID = /^[1-9][0-9]{0,15}$/;
+
+/**
+ * Guard for crm.duplicate.findbycomm (also through call()): exactly
+ * { type: 'PHONE', entity_type: 'LEAD', values: 1 to 4 number strings }.
+ */
+function isLeadPhoneSearch(params: Record<string, unknown>): boolean {
+  const keys = Object.keys(params).sort();
+  if (keys.length !== 3 || keys[0] !== 'entity_type' || keys[1] !== 'type' || keys[2] !== 'values') return false;
+  if (params.type !== 'PHONE' || params.entity_type !== 'LEAD') return false;
+  const values = params.values;
+  return (
+    Array.isArray(values) &&
+    values.length >= 1 &&
+    values.length <= FIND_MAX_VALUES &&
+    values.every((v) => typeof v === 'string' && FIND_VALUE.test(v))
+  );
+}
+
+/**
+ * Reads the Lead ids from a crm.duplicate.findbycomm result (fail closed).
+ * Accepted: { LEAD: [ids] } (other keys such as CONTACT or COMPANY are never
+ * read), or an empty array / empty object (no match). Ids are numbers or
+ * decimal strings, returned as unique strings in Bitrix order, at most 20.
+ */
+export function parseLeadIdsByMobile(result: unknown): BitrixLeadIdsByMobile {
+  if (Array.isArray(result)) {
+    if (result.length === 0) return { ids: [], capped: false };
+    throw new BitrixClientError('provider_bad_response', 200);
+  }
+  if (!result || typeof result !== 'object') throw new BitrixClientError('provider_bad_response', 200);
+  const record = result as Record<string, unknown>;
+  if (!Object.prototype.hasOwnProperty.call(record, 'LEAD')) {
+    // An empty object means no match; any other object without LEAD is not an answer we know.
+    if (Object.keys(record).length === 0) return { ids: [], capped: false };
+    throw new BitrixClientError('provider_bad_response', 200);
+  }
+  const raw = record.LEAD;
+  if (!Array.isArray(raw)) throw new BitrixClientError('provider_bad_response', 200);
+  const ids: string[] = [];
+  const seen = new Set<string>();
+  for (const value of raw) {
+    const id = typeof value === 'number' && Number.isSafeInteger(value) ? String(value) : typeof value === 'string' ? value : null;
+    if (id === null || !BITRIX_ID.test(id)) throw new BitrixClientError('provider_bad_response', 200);
+    if (seen.has(id)) continue;
+    seen.add(id);
+    ids.push(id);
+  }
+  return ids.length > FIND_MAX_IDS ? { ids: ids.slice(0, FIND_MAX_IDS), capped: true } : { ids, capped: false };
+}
 
 /** Keeps only the Lead header keys; everything else in the provider answer is dropped. */
 export function pickLeadHeader(raw: Record<string, unknown>): Partial<Record<LeadHeaderField, unknown>> {
@@ -230,6 +300,8 @@ export function createBitrixClient(options: BitrixClientOptions) {
     if (!allowed.has(method)) throw new BitrixClientError('internal_error');
     // crm.item.get reads Deals only (DEC-43), also through call().
     if (method === 'crm.item.get' && params.entityTypeId !== DEAL_ITEM_ENTITY_TYPE_ID) throw new BitrixClientError('internal_error');
+    // Phone search: Lead ids by one phone number only, also through call().
+    if (method === FIND_BY_COMM_METHOD && !isLeadPhoneSearch(params)) throw new BitrixClientError('internal_error');
     for (let attempt = 0; ; attempt += 1) {
       const answer = await once(method, params);
       if (answer.status === 200 && answer.body && !('error' in answer.body)) return answer;
@@ -352,6 +424,22 @@ export function createBitrixClient(options: BitrixClientOptions) {
         throw new BitrixClientError('provider_bad_response', answer.status);
       }
       return { kind: 'ok', value: record[field] };
+    },
+
+    /**
+     * Phone search (contract phone-search-contract.md §6): Bitrix Lead ids that hold this mobile. Read only.
+     * `mobile` is ten digits (^[6-9][0-9]{9}$), else internal_error and no request. One request whose
+     * values are the mobile, +91, 91 and 0 forms (which stored formats Bitrix treats as equal is not
+     * documented). The number travels only in the POST body; it is never in an error or a log.
+     */
+    async findLeadIdsByMobile(mobile: string): Promise<BitrixLeadIdsByMobile> {
+      if (typeof mobile !== 'string' || !FIND_MOBILE.test(mobile)) throw new BitrixClientError('internal_error');
+      const { result } = await call<unknown>(FIND_BY_COMM_METHOD, {
+        type: 'PHONE',
+        entity_type: 'LEAD',
+        values: [mobile, `+91${mobile}`, `91${mobile}`, `0${mobile}`],
+      });
+      return parseLeadIdsByMobile(result);
     },
 
     async listDeals(params: {

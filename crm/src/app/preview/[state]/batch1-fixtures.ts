@@ -80,6 +80,11 @@ export function previewDealsProps(input: {
     all: filter === 'all' ? total : (input.counts?.all ?? total),
     owned: input.counts?.owned ?? items.filter((i) => i.relation === 'owner').length,
     assigned: input.counts?.assigned ?? items.filter((i) => i.relation === 'assigned').length,
+    // Deals work filters: the work chips carry no count (owner pick C13).
+    needs_booking: null,
+    drafts: null,
+    missing_details: null,
+    returned: null,
   };
   return {
     rows,

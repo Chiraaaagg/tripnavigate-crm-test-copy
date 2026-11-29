@@ -47,11 +47,27 @@ export type MyWorkListPage =
   | { applies: true; available: false; reason: 'switched_off' }
   | { applies: true; available: true; rows: MyWorkListRow[]; hasMore: boolean; next: MyWorkListCursor | null };
 
+/** Longest title kept on a row (characters); a longer one is shortened, never a reason to drop the page. */
+export const MY_WORK_LIST_TITLE_MAX = 500;
+
+/**
+ * deals.title has no length rule (it comes from Bitrix), so one row with an
+ * empty, missing or over-long title must not hide the whole page: an empty or
+ * missing title shows the Deal reference, an over-long one is shortened.
+ */
+export function workListRowTitle(title: unknown, reference: string): string {
+  const text = typeof title === 'string' ? title.trim() : '';
+  if (text === '') return reference;
+  const chars = Array.from(text);
+  return chars.length <= MY_WORK_LIST_TITLE_MAX ? text : `${chars.slice(0, MY_WORK_LIST_TITLE_MAX - 1).join('')}…`;
+}
+
 const Cursor = z.object({ since: z.string().min(1), dealId: z.uuid() });
 const Row = z.object({
   dealId: z.uuid(),
   reference: z.string().min(1).max(200),
-  title: z.string().min(1).max(500),
+  // Tolerant per row (see workListRowTitle); ids, reference and the rest stay strict.
+  title: z.unknown().optional(),
   branchId: z.uuid(),
   versionNo: z.number().int().min(1).optional(),
   since: z.string().min(1),
@@ -75,7 +91,7 @@ export function toMyWorkListPage(data: unknown): MyWorkListPage | null {
     rows: p.rows.map((r) => ({
       dealId: r.dealId,
       reference: r.reference,
-      title: r.title,
+      title: workListRowTitle(r.title, r.reference),
       branchId: r.branchId,
       ...(r.versionNo !== undefined ? { versionNo: r.versionNo } : {}),
       since: r.since,

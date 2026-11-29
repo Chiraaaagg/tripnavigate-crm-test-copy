@@ -63,8 +63,28 @@ const dealFilters: ListFiltersVM<DealListFilter> = {
   scopeText: 'Counts include all pages.',
 };
 
-const leadSearch = async () => ({ ok: true as const, kind: 'lead' as const, query: 'goa', rows: [lead], nextAfter: null, titlesSearched: true });
-const dealSearch = async () => ({ ok: true as const, kind: 'deal' as const, query: 'goa', rows: [deal], nextAfter: null, titlesSearched: true });
+// Phone search (phone-search-contract.md 7.1) added matchedBy, more and leadCheck to the result shapes.
+const leadSearch = async () => ({
+  ok: true as const,
+  kind: 'lead' as const,
+  query: 'goa',
+  rows: [lead],
+  nextAfter: null,
+  titlesSearched: true,
+  matchedBy: 'text' as const,
+  more: false,
+  leadCheck: 'not_needed' as const,
+});
+const dealSearch = async () => ({
+  ok: true as const,
+  kind: 'deal' as const,
+  query: 'goa',
+  rows: [deal],
+  nextAfter: null,
+  titlesSearched: true,
+  matchedBy: 'text' as const,
+  more: false,
+});
 
 /** One <tr …>…</tr> holding the given reference. */
 function rowOf(html: string, reference: string): string {

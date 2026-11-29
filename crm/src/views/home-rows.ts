@@ -1,6 +1,7 @@
 import type { LucideIcon } from 'lucide-react';
 import { mayOpenAddress, type SectionsViewer } from '@/app/app/sections';
 import { plural } from '@/lib/format';
+import type { DealWorkFilter } from '@/modules/deals/workspace-contract';
 import type { MyWorkCounts } from '@/modules/fulfilment/contracts';
 import type { SupplierMoneyHomeCounts } from '@/modules/supplier-money/contracts';
 import type { FlightHomeCounts } from './flight/types';
@@ -21,6 +22,31 @@ export interface HomeRow {
   href: string;
   action: string;
   icon: LucideIcon;
+}
+
+/**
+ * Deals work filters (switch deals_work_filters): the two switches Home needs
+ * to link its Sales and Manager rows to the filtered Deals list. Absent or
+ * null = off.
+ */
+export interface HomeDealsWork {
+  /** workflow_settings.deals_work_filters. */
+  on: boolean;
+  /** workflow_settings.intake_prompt_enabled: "Needs booking" exists only while it is on (same rule as its row). */
+  intakePrompt: boolean;
+}
+
+/** The Deals list filters a Home row may open. */
+export type HomeDealsWorkFilter = DealWorkFilter;
+
+/**
+ * Where a Sales or Manager row opens: `/app/deals?filter={kind}` while the
+ * switch is on (needs booking only while the intake prompt is on too), else
+ * the full list `/app/deals` exactly as before.
+ */
+export function dealsWorkHref(filter: HomeDealsWorkFilter, work: HomeDealsWork | null | undefined): string {
+  if (!work?.on || (filter === 'needs_booking' && !work.intakePrompt)) return '/app/deals';
+  return `/app/deals?filter=${filter}`;
 }
 
 /** Flight build: the flight payment keys Track B adds to supplier_money_home_counts (read defensively: absent = hidden). */

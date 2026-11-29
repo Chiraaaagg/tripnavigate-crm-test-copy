@@ -2,6 +2,8 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import type { MenuCounts } from '@/app/app/sections';
+import { previewSearchPhone } from '@/app/preview/[state]/phone-search-preview-actions';
+import { PhoneSearchFlagProvider } from '@/components/ui/phone-search-flag';
 import { isUiPreviewEnabled } from '@/lib/config';
 import { StaffShell, type ShellViewer } from '@/views/StaffShell';
 import { previewMenuSearchDeals, previewMenuSearchDealsError, previewMenuSearchLeads } from './actions';
@@ -15,7 +17,10 @@ import { previewMenuSearchDeals, previewMenuSearchDealsError, previewMenuSearchL
  *
  * Query: person=accounts|admin-accounts|manager|four-roles|purchase,
  * counts=known|unknown|none, search=closed|results|none|error, path=<the
- * address the menu should mark as current>.
+ * address the menu should mark as current>, phone=on (the phone_search switch
+ * On: the frame is wrapped in the switch provider and the find box gets the
+ * phone stand-in, phone-search-preview-actions.ts; absent = switch Off, as
+ * before).
  */
 
 export const dynamic = 'force-dynamic';
@@ -116,13 +121,16 @@ export default async function MenuGalleryPage({ searchParams }: { searchParams: 
   const person = PEOPLE[q.person ?? 'accounts'] ?? PEOPLE.accounts!;
   const counts = q.counts === 'none' ? undefined : q.counts === 'unknown' ? unknownOf(person.counts) : person.counts;
   const mode = q.search ?? 'closed';
+  const phoneOn = q.phone === 'on';
   const search = {
     deals: mode === 'error' ? previewMenuSearchDealsError : previewMenuSearchDeals,
     leads: person.viewer.canSeeLeads ? previewMenuSearchLeads : undefined,
     defaultOpen: mode !== 'closed',
     defaultQuery: mode === 'none' ? 'Nothing like this' : mode === 'closed' ? '' : 'BX-43',
+    phone: phoneOn ? previewSearchPhone : undefined,
   };
   return (
+    <PhoneSearchFlagProvider enabled={phoneOn}>
     <StaffShell viewer={person.viewer} currentPath={q.path ?? person.path} counts={counts} search={search}>
       <h1 className="m-0 text-2xl font-display text-ink">Staff frame preview</h1>
       <p className="mt-2 text-base text-quiet">Synthetic people and counts. The menu, the bell row and the quick search are the real frame.</p>
@@ -136,5 +144,6 @@ export default async function MenuGalleryPage({ searchParams }: { searchParams: 
         <Link href="/preview/ui-gallery/menu?person=four-roles">Four roles</Link>
       </p>
     </StaffShell>
+    </PhoneSearchFlagProvider>
   );
 }

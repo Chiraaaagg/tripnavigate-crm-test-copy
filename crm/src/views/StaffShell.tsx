@@ -6,7 +6,7 @@ import { PushSignOutForm } from '@/components/PushSignOutForm';
 import { buttonVariants } from '@/components/ui/button';
 import { cn, focusRing } from '@/components/ui/cn';
 import { MobileNav } from '@/components/ui/mobile-nav';
-import { type DealSearchAction, type LeadSearchAction, QuickSearchBox, QuickSearchButton, QuickSearchRoot } from '@/components/ui/quick-search';
+import { type DealSearchAction, type LeadSearchAction, type PhoneSearchAction, QuickSearchBox, QuickSearchButton, QuickSearchRoot } from '@/components/ui/quick-search';
 import { Wordmark } from '@/components/ui/sidebar-nav';
 import { signOutAction, signOutEverywhereAction } from '@/modules/identity/server/actions';
 import { NoticeBell } from './notices/bell';
@@ -248,14 +248,16 @@ export function StaffShell({
   /**
    * R1 (C9): the existing search actions for the quick search dialog; the
    * Leads one only for people who may open Leads. Absent = no find box.
+   * Phone search (phone-search-contract.md 7.3): `phone` is the one call for a
+   * full mobile number (both kinds); absent = the two actions route it.
    */
-  search?: { deals: DealSearchAction; leads?: LeadSearchAction; defaultOpen?: boolean; defaultQuery?: string };
+  search?: { deals: DealSearchAction; leads?: LeadSearchAction; phone?: PhoneSearchAction; defaultOpen?: boolean; defaultQuery?: string };
 }) {
   const links = sectionsFor(viewer);
   const scopeLine = frameScopeLine(viewer);
   return (
     <NoticesProvider config={notices ?? null}>
-    <QuickSearchRoot searchDeals={search?.deals} searchLeads={search?.leads} defaultOpen={search?.defaultOpen} defaultQuery={search?.defaultQuery}>
+    <QuickSearchRoot searchDeals={search?.deals} searchLeads={search?.leads} searchPhone={search?.phone} defaultOpen={search?.defaultOpen} defaultQuery={search?.defaultQuery}>
     <div className="staff-shell flex min-h-dvh bg-canvas">
       {/* The column carries the white background and border for the full page height; the menu inside stays in view while scrolling. */}
       <div className="hidden w-64 shrink-0 border-r border-line bg-card lg:block print:hidden">

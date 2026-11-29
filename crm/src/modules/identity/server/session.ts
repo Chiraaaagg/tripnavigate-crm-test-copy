@@ -95,20 +95,21 @@ export async function getMySessionStatus(): Promise<SessionStatus> {
   return fetchSessionStatus(supabase);
 }
 
+/** Outcome of the staff gate, shared by requireStaff() and staffForAction() so the decision cannot drift. */
+type StaffDecision = { kind: 'allow'; staff: StaffContext } | { kind: 'redirect'; to: string };
+
 /**
- * Authoritative gate for every protected page and server action. The single
- * decision is public.my_session_status() (aal2, auth time after the barrier,
- * absolute age, no open recovery case, active staff, active membership).
- * Identity comes only from verified claims, never from request parameters.
- * Cached per request.
+ * The staff gate decision itself. Same reads, same order and the same throws
+ * as requireStaff() always had; where requireStaff() redirects, this returns
+ * the destination instead. Cached per request (both gates share one decision).
  */
-export const requireStaff = cache(async (): Promise<StaffContext> => {
+const decideStaff = cache(async (): Promise<StaffDecision> => {
   const supabase = await createSupabaseServerClient();
   const hadCookie = await hasAuthCookie();
   const { data: claimsData } = await supabase.auth.getClaims();
   const userId = (claimsData?.claims as { sub?: string } | undefined)?.sub;
   if (!userId) {
-    redirect(hadCookie ? ROUTES.sessionExpired : ROUTES.signIn);
+    return { kind: 'redirect', to: hadCookie ? ROUTES.sessionExpired : ROUTES.signIn };
   }
 
   const status = await fetchSessionStatus(supabase);
@@ -119,7 +120,7 @@ export const requireStaff = cache(async (): Promise<StaffContext> => {
       factors = aal?.nextLevel === 'aal2' ? 1 : 0;
     }
     const decision = routeForSessionState(status.state, factors);
-    redirect(decision.kind === 'redirect' ? decision.to : ROUTES.sessionExpired);
+    return { kind: 'redirect', to: decision.kind === 'redirect' ? decision.to : ROUTES.sessionExpired };
   }
 
   // These reads run under the user's own session, so RLS applies (and would
@@ -150,7 +151,7 @@ export const requireStaff = cache(async (): Promise<StaffContext> => {
   const profile = profileRes.data;
   const memberships = membershipRes.data ?? [];
   if (profile?.status !== 'active' || memberships.length === 0) {
-    redirect(ROUTES.accessInactive);
+    return { kind: 'redirect', to: ROUTES.accessInactive };
   }
   for (const res of [branchesRes, entitiesRes, rolesRes, rolePermsRes, grantsRes]) {
     if (res.error) throw new Error('Could not load staff access. Please retry.');
@@ -160,10 +161,10 @@ export const requireStaff = cache(async (): Promise<StaffContext> => {
   const entityById = new Map((entitiesRes.data ?? []).map((e) => [e.id, e]));
   const roleByCode = new Map((rolesRes.data ?? []).map((r) => [r.code, r]));
 
-  return {
+  const staff: StaffContext = {
     userId,
-    email: profile!.work_email,
-    displayName: profile!.display_name,
+    email: profile.work_email,
+    displayName: profile.display_name,
     supabase,
     memberships: memberships.map((m) => ({
       legalEntityId: m.legal_entity_id,
@@ -191,4 +192,38 @@ export const requireStaff = cache(async (): Promise<StaffContext> => {
         .map((g) => ({ permissionCode: g.permission_code, legalEntityId: g.legal_entity_id, branchId: g.branch_id })),
     },
   };
+  return { kind: 'allow', staff };
 });
+
+/**
+ * Authoritative gate for every protected page and server action. The single
+ * decision is public.my_session_status() (aal2, auth time after the barrier,
+ * absolute age, no open recovery case, active staff, active membership).
+ * Identity comes only from verified claims, never from request parameters.
+ * Cached per request.
+ */
+export const requireStaff = cache(async (): Promise<StaffContext> => {
+  const decision = await decideStaff();
+  if (decision.kind === 'redirect') redirect(decision.to);
+  return decision.staff;
+});
+
+/** Returned by staffForAction() when the session has ended (booking reliability B1-8). */
+export const SESSION_ENDED = Symbol('session_ended');
+
+/** The destinations that mean "the session has ended": sign in again. */
+const SESSION_ENDED_ROUTES: ReadonlySet<string> = new Set([ROUTES.signIn, ROUTES.sessionExpired]);
+
+/**
+ * Same decision as requireStaff(), same order, same reads. The only difference:
+ * where requireStaff() redirects to sign-in or session-expired, this returns
+ * SESSION_ENDED, so a save action can answer `session` and the open form keeps
+ * what was typed. Every other outcome (inactive staff, MFA needed, recovery,
+ * onboarding, read failure) behaves exactly as requireStaff().
+ */
+export async function staffForAction(): Promise<StaffContext | typeof SESSION_ENDED> {
+  const decision = await decideStaff();
+  if (decision.kind === 'allow') return decision.staff;
+  if (SESSION_ENDED_ROUTES.has(decision.to)) return SESSION_ENDED;
+  redirect(decision.to);
+}

@@ -1,10 +1,12 @@
 import type { ReactNode } from 'react';
+import { PhoneSearchFlagProvider } from '@/components/ui/phone-search-flag';
 import { getAppConfig } from '@/lib/config';
 import { financeEnabledEntityIds } from '@/modules/finance/server/queries';
 import { markAllNoticesReadAction, markNoticeAction, setNoticePopupsAction, setNoticeSoundAction } from '@/modules/notices/server/actions';
 import { listPushDevicesAction, registerPushDeviceAction, removeCurrentPushDeviceAction, removePushDeviceAction, sendPushTestAction } from '@/modules/notices/server/push-actions';
 import { requireStaff } from '@/modules/identity/server/session';
-import { searchDealsAction, searchLeadsAction } from '@/modules/search/server/actions';
+import { searchDealsAction, searchLeadsAction, searchPhoneAction } from '@/modules/search/server/actions';
+import { loadPhoneSearchEnabled } from '@/modules/search/server/phone-switch';
 import { StaffShell } from '@/views/StaffShell';
 import { accountsDeskLinks, loadMenuCounts, shellPermissions } from './shell-permissions';
 
@@ -15,10 +17,13 @@ export default async function StaffLayout({ children }: { children: ReactNode })
   const staff = await requireStaff();
   const primary = staff.memberships.find((m) => m.isHeadOffice) ?? staff.memberships[0];
   // Navigation convenience only; every finance RPC re-checks access (phase-5a-contract.md §4).
-  const financeEntities = await financeEnabledEntityIds(staff);
+  // Phone search (phone-search-contract.md 7.3), read alongside: the switch decides hints and holding back
+  // an incomplete number only; every phone search is checked again by the database. Any read error is Off.
+  const [financeEntities, phoneSearchEnabled] = await Promise.all([financeEnabledEntityIds(staff), loadPhoneSearchEnabled(staff)]);
   const config = getAppConfig();
   const flags = shellPermissions(staff, financeEntities);
   return (
+    <PhoneSearchFlagProvider enabled={phoneSearchEnabled}>
     <StaffShell
       // Accounts phase (contract 9.4, 11.5): the bell on every page. Reads go through GET /api/notices
       // (notice_inbox re-checks access on every read; never a Server Action, so they never queue with
@@ -54,9 +59,11 @@ export default async function StaffLayout({ children }: { children: ReactNode })
       counts={loadMenuCounts(staff, financeEntities)}
       // UX redesign R1 (C9): the quick search uses the two existing search actions. The Leads one only for
       // people the Leads page lets in (same flag as the Leads link); the action re-checks on every call.
-      search={{ deals: searchDealsAction, leads: flags.canSeeLeads ? searchLeadsAction : undefined }}
+      // Phone search: one call for both kinds (one count); the database keeps only rows the person can open.
+      search={{ deals: searchDealsAction, leads: flags.canSeeLeads ? searchLeadsAction : undefined, phone: searchPhoneAction }}
     >
       {children}
     </StaffShell>
+    </PhoneSearchFlagProvider>
   );
 }

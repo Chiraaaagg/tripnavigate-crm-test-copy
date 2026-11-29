@@ -19,6 +19,10 @@ import {
  *                  an empty list or zero)
  *   not_installed  a database without the function: keep the R0 behaviour
  *                  (counts link to the existing pages)
+ *
+ * Deals work filters (migration 20261211000100): `oldestFirst` pages longest
+ * waiting first through my_work_list(kind, after, limit, p_oldest_first);
+ * without it the call is exactly the B1-3 three-argument read.
  */
 
 export type MyWorkListResult = { state: 'ok'; page: MyWorkListPage } | { state: 'error' } | { state: 'not_installed' };
@@ -31,7 +35,7 @@ type Rpc = { rpc(fn: string, args?: Record<string, unknown>): PromiseLike<{ data
 export async function loadMyWorkList(
   staff: Staff,
   kind: MyWorkListKind,
-  options: { after?: MyWorkListCursor | null; limit?: number } = {},
+  options: { after?: MyWorkListCursor | null; limit?: number; oldestFirst?: boolean } = {},
 ): Promise<MyWorkListResult> {
   if (!(MY_WORK_LIST_KINDS as readonly string[]).includes(kind)) return { state: 'error' };
   const limit = Math.min(MY_WORK_LIST_MAX_LIMIT, Math.max(1, Math.trunc(options.limit ?? MY_WORK_LIST_DEFAULT_LIMIT)));
@@ -41,6 +45,7 @@ export async function loadMyWorkList(
       p_kind: kind,
       p_after: options.after ? { since: options.after.since, dealId: options.after.dealId } : null,
       p_limit: limit,
+      ...(options.oldestFirst ? { p_oldest_first: true } : {}),
     });
     if (error) return FUNCTION_MISSING.has(error.code ?? '') ? { state: 'not_installed' } : { state: 'error' };
     const page = toMyWorkListPage(data);

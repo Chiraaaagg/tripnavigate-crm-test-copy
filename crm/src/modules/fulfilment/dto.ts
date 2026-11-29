@@ -546,6 +546,8 @@ export function toWorkflowSettingsView(record: WorkflowSettingsView): WorkflowSe
     intakePromptEnabled: record.intakePromptEnabled,
     serviceItemsEnabled: record.serviceItemsEnabled,
     visaPassportTasksEnabled: record.visaPassportTasksEnabled ?? false,
+    // Deals work filters: passed on only when the database reports it (absent = off for readers).
+    ...(record.dealsWorkFilters !== undefined ? { dealsWorkFilters: record.dealsWorkFilters } : {}),
     updatedAt: record.updatedAt,
   };
 }

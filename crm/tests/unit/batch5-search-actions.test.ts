@@ -301,3 +301,44 @@ describe('privacy: the words never leave in a message, an error or a log line', 
     await expect(actions.searchDealsAction(form({ [SEARCH_FIELD.query]: SECRET_WORDS }))).resolves.toMatchObject({ ok: false });
   });
 });
+
+describe('phone search additions (phone-search-contract.md 7.1): text results are marked as text', () => {
+  it('text results carry matchedBy text, more = nextAfter !== null, and Leads leadCheck not_needed', async () => {
+    runCrmSearch.mockResolvedValue(okOutcome('Synthetic', 'lead', [L1], 'cursor-2'));
+    leadRows = [lead(L1, 101, ME)];
+    await expect(actions.searchLeadsAction(form({ [SEARCH_FIELD.query]: 'Synthetic' }))).resolves.toMatchObject({
+      ok: true,
+      matchedBy: 'text',
+      more: true,
+      leadCheck: 'not_needed',
+    });
+    runCrmSearch.mockResolvedValue(okOutcome('BX-2', 'deal', [D1], null));
+    dealRows = [deal(D1, 1, ME)];
+    await expect(actions.searchDealsAction(form({ [SEARCH_FIELD.query]: 'BX-2' }))).resolves.toMatchObject({ ok: true, matchedBy: 'text', more: false });
+  });
+
+  it('a full mobile asks crm_search_phone first; switched off, it runs today\'s search unchanged', async () => {
+    rpc.mockImplementation((fn: string) =>
+      Promise.resolve(
+        fn === 'crm_search_phone'
+          ? { data: { status: 'switched_off' }, error: null }
+          : fn === 'bitrix_name_map'
+            ? { data: { enabled: false, readAt: null, names: [] }, error: null }
+            : { data: [], error: null },
+      ),
+    );
+    runCrmSearch.mockResolvedValue(okOutcome('9000000001', 'deal', []));
+    const result = await actions.searchDealsAction(form({ [SEARCH_FIELD.query]: '9000000001' }));
+    expect(rpc).toHaveBeenCalledWith('crm_search_phone', { p_phone: '9000000001', p_kind: 'deal', p_limit: 20 });
+    expect(runCrmSearch).toHaveBeenCalledWith(expect.anything(), 'deal', '9000000001', null);
+    expect(result).toMatchObject({ ok: true, query: '9000000001', matchedBy: 'text' });
+  });
+
+  it('references, words and short numbers never ask crm_search_phone', async () => {
+    for (const q of ['BX-1', 'Goa trip', '10101', SECRET_WORDS]) {
+      runCrmSearch.mockResolvedValue(okOutcome(q, 'deal', []));
+      await actions.searchDealsAction(form({ [SEARCH_FIELD.query]: q }));
+    }
+    expect(rpc.mock.calls.filter(([fn]) => fn === 'crm_search_phone')).toHaveLength(0);
+  });
+});

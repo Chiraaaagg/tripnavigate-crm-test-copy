@@ -6,7 +6,7 @@ import { Popover as PopoverPrimitive } from 'radix-ui';
 import { useEffect, useId, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { cn, focusRing } from '@/components/ui/cn';
-import { groupedText, isShownUrgent, isUnread, NOTICE_TEXT, noticeText, pushEnabledOf } from '@/modules/notices/contracts';
+import { groupedText, isShownUrgent, isUnread, NOTICE_ERROR_TEXT, NOTICE_TEXT, noticeText, pushEnabledOf } from '@/modules/notices/contracts';
 import type { NoticeEntry } from '@/modules/notices/group';
 import { noticeHref } from '@/modules/notices/href';
 import { DeviceAlertsSection } from './device-alerts';
@@ -135,8 +135,13 @@ export function NoticeBell({ id, placement = 'top' }: { id: string; placement?: 
           </div>
           {state.stale ? (
             <p role="status" className="m-0 flex items-start gap-2 border-b border-status-warning-line bg-status-warning-tint px-4 py-2 text-sm text-copy">
-              <RefreshCw aria-hidden="true" className="mt-0.5 size-3.5 shrink-0 text-status-warning motion-safe:animate-spin" />
-              {NOTICE_TEXT.outOfDate}. Your work lists and Home counts are not affected.
+              {/* S4: after an ended session the bell no longer retries, so no spinning icon and the session text. */}
+              {state.sessionEnded ? (
+                <TriangleAlert aria-hidden="true" className="mt-0.5 size-3.5 shrink-0 text-status-warning" />
+              ) : (
+                <RefreshCw aria-hidden="true" className="mt-0.5 size-3.5 shrink-0 text-status-warning motion-safe:animate-spin" />
+              )}
+              {state.sessionEnded ? NOTICE_ERROR_TEXT.session : `${NOTICE_TEXT.outOfDate}. Your work lists and Home counts are not affected.`}
             </p>
           ) : null}
           {state.audioLocked && inbox.soundOn ? (

@@ -57,6 +57,26 @@ describe('auto sync status (admin page)', () => {
     expect(v).toEqual({ cronInstalled: true, jobActive: true, enabled: true, lastCalls: [], failingSince: null, lastSuccessAt: ago(3), runs24h: null });
     expect(toAutoSync({ data: null, error: { code: '42501' } }, null)).toBeNull();
   });
+
+  it('S4: with the 5-minute cadence, 14 minutes since the last success is running and 16 is stopped', () => {
+    expect(autoSyncState(view({ intervalSeconds: 300, lastSuccessAt: ago(14 * 60) }), NOW)).toEqual({ kind: 'running', lastRunSecondsAgo: 840 });
+    expect(autoSyncState(view({ intervalSeconds: 300, lastSuccessAt: ago(15 * 60) }), NOW).kind).toBe('running');
+    expect(autoSyncState(view({ intervalSeconds: 300, lastSuccessAt: ago(16 * 60) }), NOW).kind).toBe('stopped');
+    // Without the key (older database) and with 30 s: the 90-second rule.
+    expect(autoSyncState(view({ lastSuccessAt: ago(91) }), NOW).kind).toBe('stopped');
+    expect(autoSyncState(view({ intervalSeconds: 30, lastSuccessAt: ago(90) }), NOW).kind).toBe('running');
+    expect(autoSyncState(view({ intervalSeconds: 30, lastSuccessAt: ago(91) }), NOW).kind).toBe('stopped');
+  });
+
+  it('S4: toAutoSync reads intervalSeconds 30 or 300 only; anything else is left out (30 s assumed)', () => {
+    const base = { cronInstalled: true, job: { schedule: '*/5 * * * *', active: true }, enabled: true, lastCalls: [], failingSince: null };
+    expect(toAutoSync({ data: { ...base, intervalSeconds: 300, kickEnabled: true }, error: null }, null)?.intervalSeconds).toBe(300);
+    expect(toAutoSync({ data: { ...base, intervalSeconds: 30 }, error: null }, null)?.intervalSeconds).toBe(30);
+    for (const bad of [60, '300', null, 0]) {
+      expect(toAutoSync({ data: { ...base, intervalSeconds: bad }, error: null }, null)).not.toHaveProperty('intervalSeconds');
+    }
+    expect(toAutoSync({ data: base, error: null }, null)).not.toHaveProperty('intervalSeconds');
+  });
 });
 
 describe('"Bitrix" next to "Available deals" uses a check made with the current settings only', () => {

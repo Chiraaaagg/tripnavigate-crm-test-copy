@@ -116,6 +116,17 @@ export const SWITCH_WORDS: Record<WorkflowSettingKey | BitrixSwitchKey, SwitchWo
     on: 'Sales and branch Managers can start quotations and itineraries for customers not in Bitrix yet. A draft with no changes for 90 days (India time) closes on its own, unless a quotation from it is already tied to a deal; it stays readable and can be reopened. Turning it on again starts the 90 days again for every open draft.',
     off: 'No new referral drafts, and nothing closes on its own; existing drafts keep working (change, link, close, reopen). The Quotations and Itineraries lists work either way.',
   },
+  deals_work_filters: {
+    title: 'Work filters on the Deals list',
+    on: 'Sales and branch Managers see the filters Needs booking, Drafts, Missing details and Returned on the Deals list, and the Home rows for those numbers open the list with that filter. Needs booking shows only while “Count of won deals with no booking (on Home)” is on.',
+    off: 'The Deals list shows All, Owned by you and Assigned to you as before, and the Home rows open the full list. Nothing else changes.',
+  },
+  // Phone search (phone-search-contract.md section 9: ST-1 title, ST-2 on, ST-3 off).
+  phone_search: {
+    title: 'Search by mobile number',
+    on: "Everyone can find a Deal or Lead by typing a customer's full 10-digit mobile number. A person only gets records they can already open, and the number is never shown. Lead numbers are checked in Bitrix at search time (read only). Each person can make 30 such searches an hour. Searches are counted, never the number.",
+    off: 'Search works by reference, Bitrix number and Customer and trip only, as before.',
+  },
   prefill_auto_fill: {
     title: 'Fill new bookings and quotations from Bitrix',
     on: 'When staff start a booking or create a quotation, empty fields get the Bitrix dates and contact details once, marked “From Bitrix”. Billing, GSTIN, ID consent and the contact check are never filled.',
@@ -168,7 +179,7 @@ export const SYNC_SCOPE_TEXT = {
   untickWarning: 'Unticking a stage or pipeline hides its deals from everyone in the CRM. Hidden deals are kept and come back if you tick it again.',
   dateLabel: 'Bring in deals created on or after',
   dateHint: 'Uses the Bitrix creation date, from 00:00 India time. Moving this date later hides older deals from everyone; moving it earlier brings them back.',
-  autoSync: 'Automatic updates from Bitrix (every 30 seconds)',
+  autoSync: 'Automatic updates from Bitrix',
   reviewButton: 'Review changes',
   counting: 'Counting the deals…',
   reviewTitle: 'Review: which deals come in from Bitrix',

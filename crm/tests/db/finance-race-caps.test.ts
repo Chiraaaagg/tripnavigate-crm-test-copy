@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { withDestination } from './finance-support';
+import { policyInForceFromTransactionStart, withDestination } from './finance-support';
 import {
   type Actor,
   FIXTURE_DEALS as D,
@@ -12,6 +12,7 @@ import {
   resetActor,
   setActor,
 } from '../helpers/db';
+import { CONFLICT_STATE } from '../helpers/sqlstates';
 
 /**
  * Phase 5A concurrency-sensitive rules on PGlite
@@ -136,12 +137,15 @@ const cheque = (branchId: string, micr: string, number: string, extra: Fields = 
 
 /** Policy manager sets caps effective now (same transaction timestamp). */
 async function setPolicy(fields: Fields): Promise<{ id: string; rowVersion: number }> {
-  return one(ADMIN, 'select public.finance_policy_update($1, $2::jsonb, null, $3, $4) as r', [
+  const result = await one<{ id: string; rowVersion: number }>(ADMIN, 'select public.finance_policy_update($1, $2::jsonb, null, $3, $4) as r', [
     await hcEntity(),
     JSON.stringify(fields),
     'Synthetic policy change for verification tests',
     rid(),
   ]);
+  // G19: in force for the receipts this same transaction records next.
+  await policyInForceFromTransactionStart(db, result.id);
+  return result;
 }
 
 let shaSeq = 0;
@@ -389,9 +393,9 @@ describe('retry identity and policy versions', () => {
       await setPolicy({ cashPayerDayCapPaise: '1000', cashTripCapPaise: '1000', receiptMaxPaise: '1000' });
       const again = await record(ACC, D.del001, fields, request);
       expect(again).toEqual({ ...first, outcome: 'existing' });
-      await refusedRecord(ACC, D.del001, { ...fields, amountPaise: '400001' }, '40001', 'request_conflict', request);
-      await refusedRecord(ACC2, D.del001, fields, '40001', 'request_conflict', request);
-      await refused(ACC, 'select public.receipt_verify($1, $2)', [first.id, request], '40001', 'request_conflict');
+      await refusedRecord(ACC, D.del001, { ...fields, amountPaise: '400001' }, CONFLICT_STATE, 'request_conflict', request);
+      await refusedRecord(ACC2, D.del001, fields, CONFLICT_STATE, 'request_conflict', request);
+      await refused(ACC, 'select public.receipt_verify($1, $2)', [first.id, request], CONFLICT_STATE, 'request_conflict');
       expect(await db.query('select id from public.customer_receipts where request_id = $1', [request])).toHaveLength(1);
     });
   });

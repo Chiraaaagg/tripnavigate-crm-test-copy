@@ -128,6 +128,7 @@ export function draftView(over: Partial<BookNowView> = {}): BookNowView {
   const checklist = over.checklist ?? [check('missing_acceptance_proof', true), check('billing_unverified', false)];
   const base: BookNowView = {
     dealId: DEAL_ID,
+    partsNotLoaded: [],
     dealReference: 'SYN-JOD-012',
     dealTitle: 'Synthetic family trip to Udaipur',
     stage: { stageId: 'UC_AD0SLH', label: 'Won - Payment Received', isTriggerStage: true },

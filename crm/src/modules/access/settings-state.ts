@@ -27,6 +27,8 @@ export const WORKFLOW_SWITCH_KEYS = [
   'visa_passport_tasks_enabled',
   'prefill_auto_fill',
   'referral_drafts',
+  'deals_work_filters',
+  'phone_search',
 ] as const;
 export type WorkflowSwitchKey = (typeof WORKFLOW_SWITCH_KEYS)[number];
 

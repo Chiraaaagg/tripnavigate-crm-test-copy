@@ -743,26 +743,26 @@ export function renderB1State(state: string): ReactNode | null {
     case 'admin-workflow-off':
       return (
         <SettingsShell viewer={admin} currentPath="/app/admin/workflow">
-          <FeaturesSettingsView model={featuresPreview({ service_items_enabled: 'off', intake_prompt_enabled: 'off', visa_passport_tasks_enabled: 'off', prefill_auto_fill: 'off', referral_drafts: 'off' })} actions={{ change: previewSwitchSavedAction, previewVisa: previewVisaCountAction }} bitrixHref="/app/admin/integration" />
+          <FeaturesSettingsView model={featuresPreview({ service_items_enabled: 'off', intake_prompt_enabled: 'off', visa_passport_tasks_enabled: 'off', prefill_auto_fill: 'off', referral_drafts: 'off', deals_work_filters: 'off', phone_search: 'off' })} actions={{ change: previewSwitchSavedAction, previewVisa: previewVisaCountAction }} bitrixHref="/app/admin/integration" />
         </SettingsShell>
       );
     case 'admin-workflow-on':
       return (
         <SettingsShell viewer={admin} currentPath="/app/admin/workflow">
-          <FeaturesSettingsView model={featuresPreview({ service_items_enabled: 'on', intake_prompt_enabled: 'on', visa_passport_tasks_enabled: 'on', prefill_auto_fill: 'on', referral_drafts: 'on' })} actions={{ change: previewSwitchSavedAction }} bitrixHref="/app/admin/integration" />
+          <FeaturesSettingsView model={featuresPreview({ service_items_enabled: 'on', intake_prompt_enabled: 'on', visa_passport_tasks_enabled: 'on', prefill_auto_fill: 'on', referral_drafts: 'on', deals_work_filters: 'on', phone_search: 'on' })} actions={{ change: previewSwitchSavedAction }} bitrixHref="/app/admin/integration" />
         </SettingsShell>
       );
     case 'admin-workflow-refused':
       // The database refuses the save (not a Super Admin at aal2): the reason and choice stay on screen.
       return (
         <SettingsShell viewer={admin} currentPath="/app/admin/workflow">
-          <FeaturesSettingsView model={featuresPreview({ service_items_enabled: 'off', intake_prompt_enabled: 'off', visa_passport_tasks_enabled: 'off', prefill_auto_fill: 'off', referral_drafts: 'off' })} actions={{ change: previewSwitchNotAuthorizedAction }} bitrixHref={null} />
+          <FeaturesSettingsView model={featuresPreview({ service_items_enabled: 'off', intake_prompt_enabled: 'off', visa_passport_tasks_enabled: 'off', prefill_auto_fill: 'off', referral_drafts: 'off', deals_work_filters: 'off', phone_search: 'off' })} actions={{ change: previewSwitchNotAuthorizedAction }} bitrixHref={null} />
         </SettingsShell>
       );
     case 'admin-workflow-changed':
       return (
         <SettingsShell viewer={admin} currentPath="/app/admin/workflow">
-          <FeaturesSettingsView model={featuresPreview({ service_items_enabled: 'off', intake_prompt_enabled: 'on', visa_passport_tasks_enabled: 'off', prefill_auto_fill: 'off', referral_drafts: 'off' })} actions={{ change: previewSwitchSavedAction }} bitrixHref="/app/admin/integration" />
+          <FeaturesSettingsView model={featuresPreview({ service_items_enabled: 'off', intake_prompt_enabled: 'on', visa_passport_tasks_enabled: 'off', prefill_auto_fill: 'off', referral_drafts: 'off', deals_work_filters: 'off', phone_search: 'off' })} actions={{ change: previewSwitchSavedAction }} bitrixHref="/app/admin/integration" />
         </SettingsShell>
       );
     case 'admin-workflow-no-permission':

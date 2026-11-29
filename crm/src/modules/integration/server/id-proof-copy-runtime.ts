@@ -28,7 +28,8 @@ import { selectActiveConfig, selectIntakeConfig, type IntakeConfig } from '../in
  * for crm.item.update (Deal, one field) only. Neither value, and no urlMachine
  * link, is ever logged or returned; errors are fixed codes.
  *
- * Several sync runs may overlap (pg_cron every 30 s, up to 90 s each), so
+ * Several sync runs may overlap (pg_cron every 5 minutes, 30 s before S4,
+ * plus S4 follow-up runs; up to 90 s each), so
  * several invocations may each run one job: safe, because the database hands
  * out at most one job per Deal at a time and the 180 s lease outlives any
  * invocation (review E7-2/E7-6, E11-1).

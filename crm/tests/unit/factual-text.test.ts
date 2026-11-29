@@ -20,7 +20,7 @@ vi.mock('server-only', () => ({}));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh() {}, push() {}, replace() {} }), usePathname: () => '/app/admin/workflow' }));
 
 const actions = { change: async () => ({ ok: true }) as never, previewVisa: async () => ({ state: 'uncounted', lines: [], canConfirm: false }) as never };
-type Key = 'service_items_enabled' | 'intake_prompt_enabled' | 'visa_passport_tasks_enabled' | 'prefill_auto_fill' | 'referral_drafts';
+type Key = 'service_items_enabled' | 'intake_prompt_enabled' | 'visa_passport_tasks_enabled' | 'prefill_auto_fill' | 'referral_drafts' | 'deals_work_filters' | 'phone_search';
 const states = (switches: Partial<Record<Key, 'on' | 'off'>>): SettingsSwitchStates => ({
   workflow: { readable: true, canSwitch: true, switches: Object.entries(switches).map(([key, state]) => ({ key: key as Key, state: state!, lastChange: null })) },
   bitrix: null,
@@ -31,36 +31,36 @@ const changeButtons = (html: string) => html.match(/>Change [^<]+</g) ?? [];
 
 describe('Settings · Features (was the Workflow switches page)', () => {
   it('every switch is named and nothing claims a default state', () => {
-    const html = render(states({ service_items_enabled: 'on', intake_prompt_enabled: 'off', visa_passport_tasks_enabled: 'off', prefill_auto_fill: 'off', referral_drafts: 'off' }));
-    for (const key of ['service_items_enabled', 'intake_prompt_enabled', 'visa_passport_tasks_enabled', 'prefill_auto_fill', 'referral_drafts'] as const) {
+    const html = render(states({ service_items_enabled: 'on', intake_prompt_enabled: 'off', visa_passport_tasks_enabled: 'off', prefill_auto_fill: 'off', referral_drafts: 'off', deals_work_filters: 'off', phone_search: 'off' }));
+    for (const key of ['service_items_enabled', 'intake_prompt_enabled', 'visa_passport_tasks_enabled', 'prefill_auto_fill', 'referral_drafts', 'deals_work_filters', 'phone_search'] as const) {
       expect(html).toContain(SWITCH_WORDS[key].title.replace('&', '&amp;'));
     }
     expect(html).not.toMatch(/by default|Both switches|restores the previous behaviour/);
-    expect(changeButtons(html)).toHaveLength(5);
+    expect(changeButtons(html)).toHaveLength(7);
   });
 
   it('a switch the database did not return shows Unknown with no change form; known switches keep theirs', () => {
-    const html = render(states({ service_items_enabled: 'on', intake_prompt_enabled: 'off', prefill_auto_fill: 'off', referral_drafts: 'off' }));
+    const html = render(states({ service_items_enabled: 'on', intake_prompt_enabled: 'off', prefill_auto_fill: 'off', referral_drafts: 'off', deals_work_filters: 'off', phone_search: 'off' }));
     expect(html.match(/data-state="unknown"/g)).toHaveLength(1);
-    expect(html.match(/data-state="off"/g)).toHaveLength(3);
+    expect(html.match(/data-state="off"/g)).toHaveLength(5);
     expect(html.match(/data-state="on"/g)).toHaveLength(1);
     expect(html).toContain(SETTINGS_TEXT.unknownOne);
-    expect(changeButtons(html)).toHaveLength(4);
+    expect(changeButtons(html)).toHaveLength(6);
     expect(html).not.toContain(`Change ${SWITCH_WORDS.visa_passport_tasks_enabled.title}`);
   });
 
   it('Batch 2: a database without the automatic-fill switch shows it as Unknown, never Off', () => {
-    const html = render(states({ service_items_enabled: 'on', intake_prompt_enabled: 'on', visa_passport_tasks_enabled: 'on', referral_drafts: 'on' }));
+    const html = render(states({ service_items_enabled: 'on', intake_prompt_enabled: 'on', visa_passport_tasks_enabled: 'on', referral_drafts: 'on', deals_work_filters: 'on', phone_search: 'on' }));
     expect(html.match(/data-state="unknown"/g)).toHaveLength(1);
     expect(html).not.toMatch(/data-state="off"/);
     expect(html).not.toContain(`Change ${SWITCH_WORDS.prefill_auto_fill.title}`);
   });
 
   it('Batch 3: the referral drafts row reads its own switch (never another switch, never Off when not reported)', () => {
-    const unknown = render(states({ service_items_enabled: 'on', intake_prompt_enabled: 'on', visa_passport_tasks_enabled: 'on', prefill_auto_fill: 'on' }));
+    const unknown = render(states({ service_items_enabled: 'on', intake_prompt_enabled: 'on', visa_passport_tasks_enabled: 'on', prefill_auto_fill: 'on', deals_work_filters: 'on', phone_search: 'on' }));
     expect(unknown).not.toContain(`Change ${SWITCH_WORDS.referral_drafts.title}`);
-    const off = render(states({ service_items_enabled: 'on', intake_prompt_enabled: 'on', visa_passport_tasks_enabled: 'on', prefill_auto_fill: 'on', referral_drafts: 'off' }));
-    expect(off.match(/data-state="on"/g)).toHaveLength(4);
+    const off = render(states({ service_items_enabled: 'on', intake_prompt_enabled: 'on', visa_passport_tasks_enabled: 'on', prefill_auto_fill: 'on', referral_drafts: 'off', deals_work_filters: 'on', phone_search: 'on' }));
+    expect(off.match(/data-state="on"/g)).toHaveLength(6);
     expect(off.match(/data-state="off"/g)).toHaveLength(1);
     expect(off).toContain(`Change ${SWITCH_WORDS.referral_drafts.title}`);
   });

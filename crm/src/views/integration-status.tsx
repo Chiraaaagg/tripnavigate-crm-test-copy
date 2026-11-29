@@ -585,7 +585,7 @@ export function FullCheck({ check, crmDeals }: { check: FullCheckView | null | u
             ? `Full sync in progress (${CHECK_REASON[running.reason]}): all ${running.scanned} Bitrix deals listed, saving the last ones.`
             : `Full sync in progress (${CHECK_REASON[running.reason]}): ${running.scanned}${
                 running.bitrixTotal !== null ? ` of ${running.bitrixTotal}` : ''
-              } Bitrix deals checked. It continues automatically every 30 seconds.`}
+              } Bitrix deals checked. It continues automatically.`}
         </p>
       ) : null}
       {last ? (

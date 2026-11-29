@@ -162,3 +162,115 @@ describe('Bitrix REST client', () => {
     expect(redact('https://x.example/rest/12/abcDEF123/crm.deal.get', [])).toBe('https://x.example/rest/[redacted]/crm.deal.get');
   });
 });
+
+describe('phone search: crm.duplicate.findbycomm (phone-search-contract.md §6; T-U-5, T-U-9)', () => {
+  const M = '9000000001';
+  const target = { baseUrl: 'https://synthetic.bitrix24.example/rest/1/synthcode1234/', host: 'synthetic.bitrix24.example' };
+
+  function fakeBitrix(answers: Array<{ status: number; body: unknown }>) {
+    const requests: Array<{ url: string; init: RequestInit }> = [];
+    const fetchImpl = vi.fn(async (url: string, init: RequestInit) => {
+      requests.push({ url, init });
+      const answer = answers.shift() ?? { status: 200, body: { result: [] } };
+      return new Response(JSON.stringify(answer.body), { status: answer.status });
+    });
+    const c = createBitrixClient({ target, fetchImpl: fetchImpl as unknown as typeof fetch, sleep, maxRateLimitRetries: 0 });
+    return { c, requests, fetchImpl };
+  }
+
+  it('is allow-listed; no allow-listed method looks like a write', async () => {
+    const { ALLOWED_READ_METHODS } = await import('@/modules/integration/bitrix/client');
+    expect(ALLOWED_READ_METHODS).toContain('crm.duplicate.findbycomm');
+    expect(ALLOWED_READ_METHODS).toHaveLength(12);
+    for (const m of ALLOWED_READ_METHODS) expect(m).not.toMatch(/\.(add|update|delete|set)$/);
+  });
+
+  it('one POST to …/crm.duplicate.findbycomm.json with PHONE, LEAD and the four number forms in the body only', async () => {
+    const { c, requests } = fakeBitrix([{ status: 200, body: { result: { LEAD: [303, '101'] }, time: {} } }]);
+    expect(await c.findLeadIdsByMobile(M)).toEqual({ ids: ['303', '101'], capped: false });
+    expect(requests).toHaveLength(1);
+    expect(requests[0]!.url).toBe(`${target.baseUrl}crm.duplicate.findbycomm.json`);
+    expect(requests[0]!.url).not.toContain(M);
+    expect(requests[0]!.init.method).toBe('POST');
+    expect(requests[0]!.init.redirect).toBe('error');
+    expect(JSON.parse(String(requests[0]!.init.body))).toEqual({ type: 'PHONE', entity_type: 'LEAD', values: [M, `+91${M}`, `91${M}`, `0${M}`] });
+  });
+
+  it.each([
+    ['no match (empty array, U1)', { result: [] }, { ids: [], capped: false }],
+    ['no match (empty object)', { result: {} }, { ids: [], capped: false }],
+    ['an empty LEAD list', { result: { LEAD: [] } }, { ids: [], capped: false }],
+    ['duplicates', { result: { LEAD: [5, '5', 6] } }, { ids: ['5', '6'], capped: false }],
+    ['CONTACT and COMPANY keys are ignored', { result: { LEAD: [7], CONTACT: [1, 2], COMPANY: ['x'] } }, { ids: ['7'], capped: false }],
+    ['more than 20 ids', { result: { LEAD: Array.from({ length: 25 }, (_, i) => i + 1) } }, { ids: Array.from({ length: 20 }, (_, i) => String(i + 1)), capped: true }],
+  ])('reply shape: %s', async (_label, body, expected) => {
+    const { c } = fakeBitrix([{ status: 200, body }]);
+    expect(await c.findLeadIdsByMobile(M)).toEqual(expected);
+  });
+
+  it.each([
+    ['a non-empty array', { result: [1] }],
+    ['LEAD not an array', { result: { LEAD: '5' } }],
+    ['an id that is not a number', { result: { LEAD: ['abc'] } }],
+    ['a zero id', { result: { LEAD: [0] } }],
+    ['a negative id', { result: { LEAD: [-3] } }],
+    ['a fractional id', { result: { LEAD: [1.5] } }],
+    ['only CONTACT', { result: { CONTACT: [1] } }],
+    ['a string result', { result: 'none' }],
+    ['a null result', { result: null }],
+    ['no result key', { time: {} }],
+  ])('bad shape: %s is provider_bad_response', async (_label, body) => {
+    const { c } = fakeBitrix([{ status: 200, body }]);
+    await expect(c.findLeadIdsByMobile(M)).rejects.toMatchObject({ code: 'provider_bad_response' });
+  });
+
+  it('documented errors fail closed with fixed codes; a rate limit is not retried; nothing carries the number', async () => {
+    for (const [answer, code] of [
+      [{ status: 400, body: { error: 'ACCESS_DENIED', error_description: 'Access denied.' } }, 'provider_auth_failed'],
+      [{ status: 503, body: { error: 'QUERY_LIMIT_EXCEEDED', error_description: 'Too many requests' } }, 'provider_rate_limited'],
+      [{ status: 429, body: { error: 'OPERATION_TIME_LIMIT', error_description: 'blocked' } }, 'provider_rate_limited'],
+      [{ status: 500, body: { error: 'INTERNAL_SERVER_ERROR', error_description: 'x' } }, 'provider_unavailable'],
+    ] as const) {
+      const { c, fetchImpl } = fakeBitrix([answer]);
+      const error = (await c.findLeadIdsByMobile(M).catch((e: unknown) => e)) as BitrixClientError;
+      expect(error).toBeInstanceOf(BitrixClientError);
+      expect(error.code).toBe(code);
+      expect(fetchImpl).toHaveBeenCalledTimes(1);
+      expect(`${error.message}${error.stack}${JSON.stringify(error)}`).not.toContain(M);
+    }
+    expect(sleep).not.toHaveBeenCalled();
+  });
+
+  it('the method refuses anything but ten mobile digits, without a request', async () => {
+    const { c, fetchImpl } = fakeBitrix([]);
+    for (const bad of ['900000000', '+919000000001', '5000000001', '90000 00001', '', 9000000001 as never]) {
+      await expect(c.findLeadIdsByMobile(bad)).rejects.toMatchObject({ code: 'internal_error' });
+    }
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+
+  it('the guard holds through call(): PHONE and LEAD only, 1 to 4 number values, no other keys', async () => {
+    const { c, fetchImpl } = fakeBitrix([]);
+    const refused: Array<Record<string, unknown>> = [
+      { type: 'EMAIL', entity_type: 'LEAD', values: ['a@example.test'] },
+      { type: 'PHONE', entity_type: 'CONTACT', values: [M] },
+      { type: 'PHONE', entity_type: 'COMPANY', values: [M] },
+      { type: 'PHONE', values: [M] },
+      { type: 'PHONE', entity_type: 'LEAD', values: [M, M, M, M, M] },
+      { type: 'PHONE', entity_type: 'LEAD', values: [] },
+      { type: 'PHONE', entity_type: 'LEAD', values: ['not-a-number'] },
+      { type: 'PHONE', entity_type: 'LEAD', values: ['900000000'] },
+      { type: 'PHONE', entity_type: 'LEAD', values: [9000000001] },
+      { type: 'PHONE', entity_type: 'LEAD', values: M },
+      { type: 'PHONE', entity_type: 'LEAD', values: [M], extra: 1 },
+      {},
+    ];
+    for (const params of refused) {
+      await expect(c.call('crm.duplicate.findbycomm', params)).rejects.toMatchObject({ code: 'internal_error' });
+    }
+    expect(fetchImpl).not.toHaveBeenCalled();
+    // The exact shape passes the guard.
+    await c.call('crm.duplicate.findbycomm', { type: 'PHONE', entity_type: 'LEAD', values: [M] });
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+  });
+});

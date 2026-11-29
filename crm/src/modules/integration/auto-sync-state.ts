@@ -1,6 +1,11 @@
 import type { AutoSyncView } from './contracts';
 
-/** pg_cron calls the CRM every 30 seconds (20261006000100). */
+/**
+ * pg_cron called the CRM every 30 seconds before S4 (20261006000100). S4 keeps
+ * the cadence in the database (integration_sync_schedule.interval_seconds, 30
+ * or 300, read as AutoSyncView.intervalSeconds); this constant is the fallback
+ * for an older database that does not report it.
+ */
 export const SYNC_INTERVAL_SECONDS = 30;
 /** No successful run for more than this many intervals = stopped. */
 export const STOPPED_AFTER_INTERVALS = 3;
@@ -13,8 +18,8 @@ export type AutoSyncState =
 
 /**
  * Plain status of the automatic sync for the admin page. Stopped means no
- * successful sync run (any trigger) for more than 3 intervals while the
- * switch is on. The reason comes from the cron job state or the last
+ * successful sync run (any trigger) for more than 3 intervals (the database's
+ * cadence, else 30 s) while the switch is on. The reason comes from the cron job state or the last
  * scheduler call (integration_sync_dispatches), in that order.
  */
 export function autoSyncState(view: AutoSyncView | null | undefined, nowMs: number): AutoSyncState {
@@ -22,7 +27,8 @@ export function autoSyncState(view: AutoSyncView | null | undefined, nowMs: numb
   if (view.enabled === false) return { kind: 'paused' };
   const last = view.lastSuccessAt ? Date.parse(view.lastSuccessAt) : NaN;
   const ago = Number.isNaN(last) ? Infinity : Math.max(0, Math.round((nowMs - last) / 1000));
-  if (ago <= SYNC_INTERVAL_SECONDS * STOPPED_AFTER_INTERVALS && view.cronInstalled && view.jobActive) {
+  const interval = view.intervalSeconds ?? SYNC_INTERVAL_SECONDS;
+  if (ago <= interval * STOPPED_AFTER_INTERVALS && view.cronInstalled && view.jobActive) {
     return { kind: 'running', lastRunSecondsAgo: ago };
   }
   const since = view.lastSuccessAt ?? view.failingSince;

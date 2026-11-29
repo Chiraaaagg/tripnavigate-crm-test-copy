@@ -23,7 +23,10 @@ import { nextServerTestEnv } from './tests/helpers/test-env.mjs';
  * B1.1/B1.2: b11-journey.real.e2e.ts (Book now three steps) and
  * b12-quote-to-booking.real.e2e.ts (Lead quotation to submitted booking).
  * Mailpit: MAILPIT_URL (default http://127.0.0.1:54324). Fixture password:
- * LOCAL_FIXTURE_PASSWORD.
+ * LOCAL_FIXTURE_PASSWORD. Phone search T-E-10 (phone-search-bitrix.real.e2e.ts)
+ * starts its own `next start` on 127.0.0.1:3102 with BITRIX_WEBHOOK_BASE_URL
+ * pointed at its in-process fake Bitrix (PHONE_SEARCH_FAKE_BITRIX_URL), so the
+ * server below never has a Bitrix address.
  *
  * Isolation (Milestone A section 6): every URL above must be a loopback
  * address (checked here, before any test runs), the server gets its Supabase

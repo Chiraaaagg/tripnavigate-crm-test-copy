@@ -6,7 +6,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import { isShownUrgent, isUnread, noticeText, type NoticeInboxDTO, type NoticeItemDTO, type NoticeMarkAction } from '@/modules/notices/contracts';
 import { fetchNoticeHistory, fetchNoticeInbox, fetchRealtimeToken } from '@/modules/notices/feed-client';
 import { groupNotices, type GroupedNotices } from '@/modules/notices/group';
-import { startNoticeLive, type NoticeLiveHandle } from '@/modules/notices/live';
+import { NoticeSessionEnded, startNoticeLive, startNoticeReadOkSignal, type NoticeLiveHandle, type NoticeReadOkSignal } from '@/modules/notices/live';
 import { announcement, decideSound } from '@/modules/notices/sound-policy';
 import { askPopupPermission, popupAlreadyAsked, popupPermission, popupsSupported, showPopups } from '@/modules/notices/popup-browser';
 import { decidePopup, nextPoppedSeq, type PopupPermission } from '@/modules/notices/popup-policy';
@@ -26,6 +26,17 @@ import type { NoticeHistory, NoticesConfig } from './types';
  * are announced to screen readers (urgent assertively, at most one every
  * 10 s) and play a sound when the person turned it on (sound-policy).
  *
+ * S4 (contract 2.6 items 9-10): a refusal because the session ended throws
+ * NoticeSessionEnded. After two such refusals in a row, at least 5 s apart,
+ * the live state is 'ended': no 30-second poll and no Realtime channel, only
+ * slow probes. `sessionEnded` is then true (and `stale` stays true), so the
+ * bell's stale line can show "Your session has ended. Sign in again." instead
+ * of the "retrying" text; the first successful probe clears both. Every
+ * successful read posts a cross-tab "read ok" signal; an ended tab receiving
+ * it probes at once (review 10b finding 1: the person signed in again in
+ * another tab, and the ended tab may be the sound / pop-up leader). A tab
+ * coming back to view (focus or visibilitychange) probes at once too.
+ *
  * Accounts phase 2 (contract 8.4, 8.5): urgent notices also show a desktop
  * pop-up from the same leader tab when the CRM tab is not in front. Sound
  * and pop-ups are on by default (owner, Q12); each person turns them off in
@@ -37,6 +48,12 @@ export interface NoticesState {
   loaded: boolean;
   inbox: NoticeInboxDTO | null;
   stale: boolean;
+  /**
+   * Two consecutive session refusals: the bell stopped polling and shows
+   * NOTICE_ERROR_TEXT.session in its stale line (stale is true as well).
+   * Cleared by the first successful probe.
+   */
+  sessionEnded: boolean;
   /** Sound is on but the browser has not allowed audio since the page loaded. */
   audioLocked: boolean;
   /** Notice ids whose mark failed twice: "Could not save — try again". */
@@ -115,6 +132,7 @@ function NoticesHost({ config }: { config: NoticesConfig }) {
     loaded: !!preview,
     inbox: preview?.inbox ?? null,
     stale: !!preview?.outOfDate,
+    sessionEnded: false,
     audioLocked: !!preview?.audioLocked,
     saveFailed: new Set(),
     popupsOn: preview?.popupsOn ?? popupsOnOf(preview?.inbox),
@@ -180,6 +198,7 @@ function NoticesHost({ config }: { config: NoticesConfig }) {
     if (!hasApi || preview) return;
     startSoundLeader();
     let client: ReturnType<typeof createClient> | null = null;
+    let readOk: NoticeReadOkSignal | null = null;
     const handle = startNoticeLive({
       read: async (afterSeq) => {
         const current = apiRef.current;
@@ -187,8 +206,14 @@ function NoticesHost({ config }: { config: NoticesConfig }) {
         // Track C: reads go through GET /api/notices, never a Server Action, so the
         // poll and catch-up never queue with the page's own actions.
         const r = await (current.inbox ?? fetchNoticeInbox)(afterSeq);
-        if (r.ok) return r.data;
-        // Any refusal (also an ended session) keeps the last list and retries with back-off.
+        if (r.ok) {
+          // Tells ended tabs (signed out, then signed in again here) to probe now.
+          readOk?.post();
+          return r.data;
+        }
+        // An ended session: the live state machine stops polling after a second one in a row.
+        if (r.code === 'session') throw new NoticeSessionEnded();
+        // Any other refusal keeps the last list and retries with back-off.
         throw new Error(r.message);
       },
       onState: (s) => {
@@ -198,6 +223,7 @@ function NoticesHost({ config }: { config: NoticesConfig }) {
           loaded: prev.loaded || s.inbox !== null,
           inbox: s.inbox ?? prev.inbox,
           stale: s.stale,
+          sessionEnded: s.mode === 'ended',
           audioLocked: !!(s.inbox ?? prev.inbox)?.soundOn && !audioUnlocked(),
           // The first read carries the saved pop-up choice; a later local change wins until the next read.
           popupsOn: s.inbox ? popupsOnOf(s.inbox) : prev.popupsOn,
@@ -206,17 +232,24 @@ function NoticesHost({ config }: { config: NoticesConfig }) {
       subscribe: ({ onChange, onStatus }) => {
         const rt = rtRef.current;
         if (!rt || !rtKey) throw new Error('no realtime');
-        client = createClient(rt.supabaseUrl, rt.supabasePublishableKey, { accessToken: async () => (await ((rtRef.current ?? rt).getToken ?? fetchRealtimeToken)().catch(() => null)) ?? '' });
+        // Opened again after an ended session: reuse this tab's client (one auth client per tab).
+        client ??= createClient(rt.supabaseUrl, rt.supabasePublishableKey, { accessToken: async () => (await ((rtRef.current ?? rt).getToken ?? fetchRealtimeToken)().catch(() => null)) ?? '' });
         const channel = client
           .channel(`notices-${rt.userId}`)
           .on('postgres_changes', { event: '*', schema: 'public', table: 'staff_notices', filter: `recipient_user_id=eq.${rt.userId}` }, () => onChange())
           .subscribe((status) => onStatus(status as Parameters<typeof onStatus>[0]));
+        // Removing the last channel closes the socket too (realtime-js 2.117.2:
+        // channel close -> RealtimeClient._remove -> disconnect after
+        // disconnectOnEmptyChannelsAfterMs, default 2 x 25 s heartbeat), so an
+        // ended tab sends no heartbeats and asks for no token. Library code only;
+        // not covered by a test here (review 10b finding 6: check the request logs on day 1).
         return () => {
           void client?.removeChannel(channel);
         };
       },
     });
     live.current = handle;
+    readOk = startNoticeReadOkSignal(() => handle.sessionOk());
     const onFocus = () => handle.focus();
     const onVisible = () => {
       if (document.visibilityState === 'visible') handle.focus();
@@ -226,6 +259,8 @@ function NoticesHost({ config }: { config: NoticesConfig }) {
     return () => {
       window.removeEventListener('focus', onFocus);
       document.removeEventListener('visibilitychange', onVisible);
+      readOk?.stop();
+      readOk = null;
       handle.stop();
       live.current = null;
       void client?.removeAllChannels();

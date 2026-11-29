@@ -153,7 +153,7 @@ export async function runReconcileNowAction(_prev: FormState, _formData: FormDat
   const scope = r.manifest.deal.scoped ? 'on the approved deal list' : 'in the pipeline';
   const more =
     summary.budgetReached || r.truncated || (rs && !rs.result)
-      ? ' More work remains; the automatic sync continues it every 30 seconds.'
+      ? ' More work remains; the automatic sync continues it.'
       : '';
   return {
     status: summary.outcome === 'ok' || summary.outcome === 'partial' ? 'success' : 'error',

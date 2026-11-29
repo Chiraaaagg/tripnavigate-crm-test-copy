@@ -44,8 +44,8 @@ const sales: ShellViewer = {
 /** The list page shows the first 8 rows of the pool; 44 can be found. */
 const LEAD_PAGE: LeadListRowVM[] = PREVIEW_SEARCH_LEADS.slice(0, 8);
 
-/** The Deals list fixture takes the older list item; built from the same pool rows. */
-const DEAL_PAGE: DealListItem[] = PREVIEW_SEARCH_DEALS.slice(0, 8).map((d): DealListItem => ({
+/** The Deals list fixture takes the older list item; built from the same pool rows (also used by phone-search-states.tsx). */
+export const PREVIEW_DEAL_PAGE: DealListItem[] = PREVIEW_SEARCH_DEALS.slice(0, 8).map((d): DealListItem => ({
   id: d.id,
   reference: d.reference,
   title: d.title,
@@ -81,7 +81,7 @@ function leads(action: LeadAction | undefined, extra: { rows?: LeadListRowVM[]; 
 function deals(action: DealAction | undefined, extra: { refresh?: boolean } = {}): ReactNode {
   return (
     <StaffShell viewer={sales} currentPath="/app/deals">
-      <DealsListScreen {...previewDealsProps({ items: DEAL_PAGE, total: 44, pageSize: 8 })} live={<PreviewLiveIndicator />} now={NOW} search={action} />
+      <DealsListScreen {...previewDealsProps({ items: PREVIEW_DEAL_PAGE, total: 44, pageSize: 8 })} live={<PreviewLiveIndicator />} now={NOW} search={action} />
       {extra.refresh ? <PreviewRefreshButton /> : null}
     </StaffShell>
   );

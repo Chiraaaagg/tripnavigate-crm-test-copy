@@ -40,8 +40,12 @@ const facts: BookingFacts = {
   purchaseBudgetPaise: '1500000',
 };
 
+/** Every state a token may arrive with (a conflict token has two: build contract B1-1). */
+const statesOf = (allowed: string | readonly string[]): string[] => (typeof allowed === 'string' ? [allowed] : [...allowed]);
+const TOKEN_STATES = Object.entries(BOOKING_ERROR_STATES).flatMap(([token, allowed]) => statesOf(allowed).map((state) => [token, state] as const));
+
 describe('mapBookingError', () => {
-  it.each(Object.entries(BOOKING_ERROR_STATES))('maps %s only with its SQLSTATE %s', (token, state) => {
+  it.each(TOKEN_STATES)('maps %s only with its SQLSTATE %s', (token, state) => {
     expect(mapBookingError({ code: state, message: token })).toBe(token);
   });
 
@@ -113,7 +117,7 @@ describe('command wrappers', () => {
     ['booking_disabled', 'booking_disabled'],
     ['environment_unset', 'environment_unset'],
   ])('confirm refusal %s', async (message, code) => {
-    const { client: c } = client(null, { code: BOOKING_ERROR_STATES[code], message });
+    const { client: c } = client(null, { code: statesOf(BOOKING_ERROR_STATES[code])[0], message });
     await expect(confirmBooking(c, { versionId: V, expectedContentHash: HASH })).rejects.toMatchObject({ code });
   });
 

@@ -5,7 +5,7 @@ import { BitrixClientError, type BitrixClient } from './client';
 import type { ReconcileDeps, ReconcileSummary } from './reconcile';
 import { finishResyncIfDrained, runResyncListing } from './resync';
 import { runReconcileWithHeartbeat, runWorkerWithHeartbeat } from './runs';
-import { emptySummary, WORKER_MAX_LIMIT } from './worker';
+import { emptySummary, WORKER_MAX_LIMIT, type WorkerDeps } from './worker';
 
 /**
  * One automatic Bitrix -> CRM sync run (the scheduler, the worker route with
@@ -17,7 +17,7 @@ import { emptySummary, WORKER_MAX_LIMIT } from './worker';
  *      runs until complete; never truncates.
  *   2. Pull changes: reconcile UPDATE pass (>DATE_MODIFY since the watermark,
  *      every pipeline). A poll with no changes costs one crm.deal.list call.
- *   3. Drain the inbox: bounded worker batches (claim with lease + SKIP LOCKED
+ *   3. Drain the inbox (drainInbox): bounded worker batches (claim with lease + SKIP LOCKED
  *      -> one crm.deal.list per batch, crm.deal.get for anything it did not
  *      return -> apply) until it is empty, Bitrix pushes back, or the time
  *      budget is used up. Unprocessed leased rows are released.
@@ -97,16 +97,94 @@ function pullFailure(error: unknown): RunOutcome {
   return error instanceof BitrixClientError && error.code !== 'internal_error' ? 'provider_error' : 'internal_error';
 }
 
+export interface DrainDeps {
+  rpc: RpcClient;
+  bitrix: WorkerDeps['bitrix'];
+  config: IntakeConfig;
+  now?: () => number;
+}
+
+export interface DrainOptions {
+  /** Absolute time (ms, same clock as `now`) after which no new batch starts. */
+  deadline: number;
+  /** Items per batch, clamped to 1..WORKER_MAX_LIMIT (default WORKER_MAX_LIMIT). */
+  limit?: number;
+  /** Recorded on every batch heartbeat. */
+  trigger?: RunTrigger;
+}
+
+export interface DrainResult {
+  batches: number;
+  /** Counts summed over the batches. */
+  worker: WorkerRunSummary;
+  released: number;
+  /** Stopped because the deadline was reached (more work may remain). */
+  budgetReached: boolean;
+  /** A batch ended other than 'ok' (items failed, released or Bitrix pushed back). */
+  problems: boolean;
+  /** Set when a claim failed: the drain stopped there; leases expire on their own. */
+  claimFailure: RunOutcome | null;
+}
+
+/**
+ * The inbox drain of a sync run (step 3 above), also used alone by the event
+ * run (S4: `?task=batch&source=event`): bounded worker batches (claim with
+ * lease + SKIP LOCKED, one crm.deal.list per batch, apply) until the inbox is
+ * empty, Bitrix pushes back, or the deadline is reached. Never throws: a
+ * failed claim ends the drain with `claimFailure` set.
+ */
+export async function drainInbox(deps: DrainDeps, options: DrainOptions): Promise<DrainResult> {
+  const now = deps.now ?? Date.now;
+  const limit = Math.min(Math.max(1, options.limit ?? WORKER_MAX_LIMIT), WORKER_MAX_LIMIT);
+  const worker = emptySummary();
+  const result: DrainResult = { batches: 0, worker, released: 0, budgetReached: false, problems: false, claimFailure: null };
+  for (;;) {
+    const remaining = options.deadline - now();
+    if (remaining < MIN_BATCH_MS) {
+      result.budgetReached = true;
+      break;
+    }
+    let stats;
+    try {
+      stats = await runWorkerWithHeartbeat(
+        {
+          rpc: deps.rpc,
+          bitrix: deps.bitrix,
+          config: deps.config,
+          limit,
+          deadlineMs: remaining,
+          prefetch: true,
+          now,
+        },
+        { trigger: options.trigger },
+      );
+    } catch (error) {
+      result.claimFailure = errorCodeOf(error) === 'internal_error' ? 'internal_error' : 'provider_error';
+      return result;
+    }
+    result.batches += 1;
+    for (const key of Object.keys(worker) as Array<keyof WorkerRunSummary>) worker[key] += stats.summary[key];
+    result.released += stats.released;
+    if (stats.outcome !== 'ok') result.problems = true;
+    if (stats.deadlineReached) {
+      result.budgetReached = true;
+      break;
+    }
+    // Drained, or Bitrix pushed back (rate limit / outage): stop for this run.
+    if (stats.summary.claimed < limit || stats.providerErrors > 0) break;
+  }
+  return result;
+}
+
 export async function runBitrixSync(deps: SyncDeps): Promise<SyncSummary> {
   const now = deps.now ?? Date.now;
   const deadline = now() + (deps.budgetMs ?? SYNC_BUDGET_MS);
-  const worker = emptySummary();
   const result: SyncSummary = {
     resync: null,
     reconcile: null,
     reconcileError: null,
     batches: 0,
-    worker,
+    worker: emptySummary(),
     released: 0,
     budgetReached: false,
     outcome: 'ok',
@@ -155,44 +233,17 @@ export async function runBitrixSync(deps: SyncDeps): Promise<SyncSummary> {
     return result;
   }
 
-  const limit = Math.min(Math.max(1, deps.batchLimit ?? WORKER_MAX_LIMIT), WORKER_MAX_LIMIT);
-  let problems = false;
-  for (;;) {
-    const remaining = deadline - now();
-    if (remaining < MIN_BATCH_MS) {
-      result.budgetReached = true;
-      break;
-    }
-    let stats;
-    try {
-      stats = await runWorkerWithHeartbeat(
-        {
-          rpc: deps.rpc,
-          bitrix: deps.bitrix,
-          config: deps.config,
-          limit,
-          deadlineMs: remaining,
-          prefetch: true,
-          now,
-        },
-        { trigger: deps.trigger },
-      );
-    } catch (error) {
-      // Claim failed (database refusal or unavailable). Leases expire on their own.
-      result.outcome = errorCodeOf(error) === 'internal_error' ? 'internal_error' : 'provider_error';
-      return result;
-    }
-    result.batches += 1;
-    for (const key of Object.keys(worker) as Array<keyof WorkerRunSummary>) worker[key] += stats.summary[key];
-    result.released += stats.released;
-    if (stats.outcome !== 'ok') problems = true;
-    if (stats.deadlineReached) {
-      result.budgetReached = true;
-      break;
-    }
-    // Drained, or Bitrix pushed back (rate limit / outage): stop for this run.
-    if (stats.summary.claimed < limit || stats.providerErrors > 0) break;
+  const drain = await drainInbox(deps, { deadline, limit: deps.batchLimit, trigger: deps.trigger });
+  result.batches = drain.batches;
+  result.worker = drain.worker;
+  result.released = drain.released;
+  result.budgetReached = drain.budgetReached;
+  if (drain.claimFailure) {
+    // Claim failed (database refusal or unavailable). Leases expire on their own.
+    result.outcome = drain.claimFailure;
+    return result;
   }
+  let problems = drain.problems;
 
   if (job && result.resync?.listingDone) {
     try {

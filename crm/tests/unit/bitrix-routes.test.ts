@@ -254,6 +254,19 @@ describe('startOfTodayIst', () => {
   });
 });
 
+describe('S4: Lead watermark store reuses the value the config read returned', () => {
+  it('a loaded value (timestamp or null) is returned without a database read; absent, it reads as before', async () => {
+    const { leadWatermarkStore } = await import('@/modules/integration/server/runtime');
+    const at = '2026-11-26T14:45:00.123456+00:00';
+    await expect(leadWatermarkStore(MEMBER, at).read()).resolves.toBe(at);
+    await expect(leadWatermarkStore(MEMBER, null).read()).resolves.toBeNull();
+    expect(adminFactory).not.toHaveBeenCalled();
+    // Not loaded (older database, or an unreadable value): one read, same failure rule as before.
+    await expect(leadWatermarkStore(MEMBER).read()).rejects.toThrow('lead watermark unavailable');
+    expect(adminFactory).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe('admin actions and status loader', () => {
   const idle = { status: 'idle' as const };
   const form = (fields: Record<string, string>) => {

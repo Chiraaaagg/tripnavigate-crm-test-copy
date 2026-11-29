@@ -1,9 +1,11 @@
 import type { ViewerAccess } from '@/modules/access/policy';
+import { type MyWorkListCursor, parseMyWorkListCursor } from '@/modules/fulfilment/work-list';
 import { type LeadRow, leadRelation, toLeadSourceView } from '@/modules/leads/dto';
 import type { DealListItem, ViewerRelation } from './dto';
 import type {
   BitrixNameVM,
   DealListFilter,
+  DealWorkFilter,
   LeadListFilter,
   ListFiltersVM,
   ListFreshnessVM,
@@ -57,10 +59,88 @@ export function parseLeadListFilter(params: { filter?: unknown; mine?: unknown }
   return mine === '' || mine === '1' || mine === 'true' ? 'mine' : 'all';
 }
 
-/** Deals filter from `?filter=owned|assigned`; anything else is All. */
-export function parseDealListFilter(raw: unknown): DealListFilter {
+// ---------------------------------------------------------------------------
+// Deals work filters (redesign leftovers item 1, switch deals_work_filters)
+// ---------------------------------------------------------------------------
+
+/** The work chips in screen order, after All / Owned / Assigned. Each is a my_work_list kind. */
+export const DEAL_WORK_FILTERS = ['needs_booking', 'drafts', 'missing_details', 'returned'] as const satisfies readonly DealWorkFilter[];
+
+export function isDealWorkFilter(value: unknown): value is DealWorkFilter {
+  return typeof value === 'string' && (DEAL_WORK_FILTERS as readonly string[]).includes(value);
+}
+
+/** `?filter=` names a work filter (before the switch and role are known); null otherwise. */
+export function requestedDealWorkFilter(raw: unknown): DealWorkFilter | null {
   const value = single(raw);
-  return value === 'owned' || value === 'assigned' ? value : 'all';
+  return isDealWorkFilter(value) ? value : null;
+}
+
+/** Holds Sales or Manager (the roles my_work_list serves). Display only; the database decides the rows. */
+export function holdsDealWorkRole(viewer: Pick<ViewerAccess, 'memberships'>): boolean {
+  return viewer.memberships.some((m) => m.roleCode === 'sales' || m.roleCode === 'manager');
+}
+
+/**
+ * The work chips this person gets: none while the switch is off or for anyone
+ * without Sales or Manager (they keep today's chips); "Needs booking" only
+ * while the intake prompt switch is on (same rule as its Home row).
+ */
+export function dealWorkFiltersFor(input: {
+  switchOn: boolean;
+  intakePromptOn: boolean;
+  viewer: Pick<ViewerAccess, 'memberships'>;
+}): DealWorkFilter[] {
+  if (!input.switchOn || !holdsDealWorkRole(input.viewer)) return [];
+  return DEAL_WORK_FILTERS.filter((f) => f !== 'needs_booking' || input.intakePromptOn);
+}
+
+/**
+ * Deals filter from `?filter=owned|assigned`, or a work filter this person
+ * has (`work`, from dealWorkFiltersFor); anything else is All. Without
+ * `work` (switch off, other roles) this is exactly the Batch 1 parser.
+ */
+export function parseDealListFilter(raw: unknown, work: readonly DealWorkFilter[] = []): DealListFilter {
+  const value = single(raw);
+  if (value === 'owned' || value === 'assigned') return value;
+  return isDealWorkFilter(value) && work.includes(value) ? value : 'all';
+}
+
+/** Longest a `?after=` marker may be (a time and a Deal id, base64url). */
+const WORK_CURSOR_MAX = 160;
+
+function toBase64Url(text: string): string {
+  return btoa(text).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+function fromBase64Url(token: string): string | null {
+  try {
+    const padded = token.replace(/-/g, '+').replace(/_/g, '/');
+    return atob(padded + '='.repeat((4 - (padded.length % 4)) % 4));
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The opaque `?after=` marker of a work list page: the last row's waiting
+ * time and Deal id from my_work_list, never customer data.
+ */
+export function encodeDealWorkCursor(cursor: MyWorkListCursor): string {
+  return toBase64Url(`${cursor.since}~${cursor.dealId}`);
+}
+
+/** `?after=` back to a cursor; anything malformed is null (the first page). */
+export function parseDealWorkCursor(raw: unknown): MyWorkListCursor | null {
+  const value = single(raw);
+  if (!value || value.length > WORK_CURSOR_MAX || !/^[A-Za-z0-9_-]+$/.test(value)) return null;
+  const text = fromBase64Url(value);
+  if (text === null) return null;
+  const cut = text.lastIndexOf('~');
+  if (cut <= 0) return null;
+  const since = text.slice(0, cut);
+  if (Number.isNaN(Date.parse(since))) return null;
+  return parseMyWorkListCursor({ since, dealId: text.slice(cut + 1) });
 }
 
 /** `/app/leads` with the filter and page (defaults left out). */
@@ -74,10 +154,17 @@ export function leadsListHref(filter: LeadListFilter, page = 1): string {
 
 /**
  * `/app/deals` with order, filter and page (defaults left out). With the
- * default filter the address equals today's `dealsHref(page, sort)`.
+ * default filter the address equals today's `dealsHref(page, sort)`. A work
+ * filter has its own order (longest waiting first) and pages by `after`
+ * marker, so its address carries only the filter and that marker.
  */
-export function dealsListHref(filter: DealListFilter, page = 1, sort: DealListSort = 'id_desc'): string {
+export function dealsListHref(filter: DealListFilter, page = 1, sort: DealListSort = 'id_desc', after: MyWorkListCursor | null = null): string {
   const q = new URLSearchParams();
+  if (isDealWorkFilter(filter)) {
+    q.set('filter', filter);
+    if (after) q.set('after', encodeDealWorkCursor(after));
+    return `${DEALS_PATH}?${q.toString()}`;
+  }
   if (sort === 'id_asc') q.set('sort', sort);
   if (filter !== 'all') q.set('filter', filter);
   if (page > 1) q.set('page', String(page));
@@ -137,7 +224,24 @@ export const DEAL_FILTER_LABEL: Record<DealListFilter, string> = {
   owned: 'Owned by you',
   // DA-132: "Assigned to you"; the screen adds ", owned by someone else" for screen readers.
   assigned: 'Assigned to you',
+  // Deals work filters (plan 3.1); the screen adds DEAL_FILTER_SR_SUFFIX for screen readers.
+  needs_booking: 'Needs booking',
+  drafts: 'Drafts',
+  missing_details: 'Missing details',
+  returned: 'Returned',
 };
+
+/** Screen-reader words after a chip label: what the chip holds (the Home row's wording). */
+export const DEAL_FILTER_SR_SUFFIX: Partial<Record<DealListFilter, string>> = {
+  assigned: ', owned by someone else',
+  needs_booking: ': confirmed deals with no booking yet',
+  drafts: ': booking drafts you can continue',
+  missing_details: ': booking drafts missing details',
+  returned: ': bookings returned by Accounts',
+};
+
+/** No counts for the work chips (owner pick C13: the chip row shows no numbers). */
+export const NO_WORK_COUNTS: Record<DealWorkFilter, null> = { needs_booking: null, drafts: null, missing_details: null, returned: null };
 
 /** DA-132: one small line on the chip row. */
 export const LEAD_COUNT_SCOPE = 'Counts include all pages.';
@@ -158,22 +262,39 @@ export function leadFilters(counts: Record<LeadListFilter, number | null>, curre
   };
 }
 
-/** Chips All (countVisibleDeals) / Owned by you / Assigned to you, owned by someone else. Owned and assigned are disjoint. */
+/**
+ * Chips All (countVisibleDeals) / Owned by you / Assigned to you, owned by
+ * someone else, then the work chips this person has (`work`, from
+ * dealWorkFiltersFor; empty = exactly the Batch 1 chips). Owned and assigned
+ * are disjoint.
+ */
 export function dealFilters(
-  counts: Record<DealListFilter, number | null>,
+  counts: Record<'all' | 'owned' | 'assigned', number | null> & Partial<Record<DealWorkFilter, number | null>>,
   current: DealListFilter,
   sort: DealListSort = 'id_desc',
+  work: readonly DealWorkFilter[] = [],
 ): ListFiltersVM<DealListFilter> {
-  const order: DealListFilter[] = ['all', 'owned', 'assigned'];
+  const order: DealListFilter[] = ['all', 'owned', 'assigned', ...work];
   return {
     chips: order.map((filter) => ({
       filter,
       label: DEAL_FILTER_LABEL[filter],
-      count: counts[filter],
+      count: counts[filter] ?? null,
       href: dealsListHref(filter, 1, sort),
       current: filter === current,
     })),
     scopeText: DEAL_COUNT_SCOPE,
+  };
+}
+
+/**
+ * The end of a work list page: "Show more" opens the next 50 after the last
+ * row (null when there are no more); "Back to the start" only on a later page.
+ */
+export function dealWorkMore(filter: DealWorkFilter, next: MyWorkListCursor | null, after: MyWorkListCursor | null): { moreHref: string | null; startHref: string | null } {
+  return {
+    moreHref: next ? dealsListHref(filter, 1, 'id_desc', next) : null,
+    startHref: after ? dealsListHref(filter) : null,
   };
 }
 

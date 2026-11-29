@@ -46,6 +46,8 @@ import { renderBatch4AccountsState } from './batch4-accounts-states';
 import { renderBatch4DeptState } from './batch4-dept-states';
 import { renderBatch4SettingsState } from './batch4-settings-states';
 import { renderBatch5SearchState } from './batch5-search-states';
+import { renderDealsFiltersState } from './deals-filters-states';
+import { renderPhoneSearchState } from './phone-search-states';
 import { renderB11WorkState } from './b11-work-states';
 import { renderBookingState } from './booking-states';
 import { renderFinanceState } from './finance-states';
@@ -892,7 +894,7 @@ async function render(state: string): Promise<ReactNode> {
       // Phase 6: approved import list and Bitrix Lead provenance.
       // B1: intake, services, Flight queue, Home counts and workflow switches.
       // B1.1: Book now, claims, department forms, Visa & Passport desk.
-      return renderAcc3MessagesState(state) ?? renderAcc3BillsState(state) ?? renderAcc3WriteoffState(state) ?? renderAcc3TallyState(state) ?? renderAcc3AlertsState(state) ?? renderAcc3RatesState(state) ?? renderAcc3ChangesState(state) ?? renderAcc2DocsState(state) ?? renderAcc2RefundState(state) ?? renderAcc2SupplierState(state) ?? renderAcc2SettingsState(state) ?? renderAcc2CancelState(state) ?? renderAccState(state) ?? renderVisaState(state) ?? renderFlightState(state) ?? renderPbState(state) ?? renderPurchaseMoneyState(state) ?? renderVnState(state) ?? renderBatch5SearchState(state) ?? renderBatch4SettingsState(state) ?? renderBatch4DeptState(state) ?? renderBatch4AccountsState(state) ?? renderBookformState(state) ?? renderDealWorkspaceState(state) ?? renderBatch3State(state) ?? renderB12QuoteState(state) ?? renderB12ItinState(state) ?? renderB11BookState(state) ?? renderB11WorkState(state) ?? renderB1State(state) ?? renderBookingState(state) ?? renderProcurementState(state) ?? renderIntakeState(state) ?? renderLeadIntakeState(state) ?? renderFinanceState(state);
+      return renderPhoneSearchState(state) ?? renderDealsFiltersState(state) ?? renderAcc3MessagesState(state) ?? renderAcc3BillsState(state) ?? renderAcc3WriteoffState(state) ?? renderAcc3TallyState(state) ?? renderAcc3AlertsState(state) ?? renderAcc3RatesState(state) ?? renderAcc3ChangesState(state) ?? renderAcc2DocsState(state) ?? renderAcc2RefundState(state) ?? renderAcc2SupplierState(state) ?? renderAcc2SettingsState(state) ?? renderAcc2CancelState(state) ?? renderAccState(state) ?? renderVisaState(state) ?? renderFlightState(state) ?? renderPbState(state) ?? renderPurchaseMoneyState(state) ?? renderVnState(state) ?? renderBatch5SearchState(state) ?? renderBatch4SettingsState(state) ?? renderBatch4DeptState(state) ?? renderBatch4AccountsState(state) ?? renderBookformState(state) ?? renderDealWorkspaceState(state) ?? renderBatch3State(state) ?? renderB12QuoteState(state) ?? renderB12ItinState(state) ?? renderB11BookState(state) ?? renderB11WorkState(state) ?? renderB1State(state) ?? renderBookingState(state) ?? renderProcurementState(state) ?? renderIntakeState(state) ?? renderLeadIntakeState(state) ?? renderFinanceState(state);
   }
 }
 

@@ -56,6 +56,7 @@ import {
   VISA_KINDS,
   type VisaServiceFacts,
 } from './contracts';
+import { CONFLICT_STATES, stateMatches } from '@/lib/sqlstate';
 import { CAR_KINDS, REQUEST_ITEMS_MAX, REQUEST_TEXT_MAX } from './booking-form-contract';
 
 /**
@@ -85,11 +86,15 @@ export function asRpcClient(client: { rpc: (...args: never[]) => unknown }): Rpc
   return client as unknown as RpcClient;
 }
 
-/** Contract §5: each refusal token and the only SQLSTATE it may arrive with. */
-export const BOOKING_ERROR_STATES: Record<BookingErrorCode, string> = {
+/**
+ * Contract §5: each refusal token and the SQLSTATE(s) it may arrive with. A
+ * conflict token may arrive with 40001 or PT409 (booking reliability B1-1);
+ * every other token has exactly one state.
+ */
+export const BOOKING_ERROR_STATES: Record<BookingErrorCode, string | readonly string[]> = {
   not_authorized: '42501',
-  version_changed: '40001',
-  task_conflict: '40001',
+  version_changed: CONFLICT_STATES,
+  task_conflict: CONFLICT_STATES,
   booking_disabled: '55000',
   not_ready: '55000',
   environment_unset: '55000',
@@ -120,7 +125,7 @@ export const BOOKING_ERROR_STATES: Record<BookingErrorCode, string> = {
   cost_locked: '55000',
   receipt_required: '55000',
   direct_payment_over_limit: '22023',
-  request_conflict: '40001',
+  request_conflict: CONFLICT_STATES,
   wrong_state: '55000',
   // B1.2 traveller identity proof (0100)
   id_proof_limit: '55000',
@@ -176,12 +181,12 @@ export class BookingCommandError extends Error {
 export function mapBookingError(error: RpcError): BookingErrorCode | 'session' | null {
   const state = error.code ?? '';
   const token = (error.message ?? '').trim();
-  if (Object.hasOwn(BOOKING_ERROR_STATES, token) && BOOKING_ERROR_STATES[token as BookingErrorCode] === state) {
+  if (Object.hasOwn(BOOKING_ERROR_STATES, token) && stateMatches(BOOKING_ERROR_STATES[token as BookingErrorCode], state)) {
     return token as BookingErrorCode;
   }
   if (SESSION_STATES.has(state)) return 'session';
   // Without an exact token, only the unambiguous states map (fail closed: a
-  // 55000/40001 without its token is NOT guessed into a specific refusal).
+  // 55000/40001/PT409 without its token is NOT guessed into a specific refusal).
   if (state === '42501') return 'not_authorized';
   if (state === 'P0002') return 'not_found';
   if (INPUT_STATES.has(state)) return 'invalid_input';
@@ -1037,6 +1042,10 @@ const WorkflowSettingsSchema = z.object({
   prefillAutoFill: z.boolean().optional(),
   /** Batch 3: absent before migration B (Unknown, never Off). */
   referralDrafts: z.boolean().optional(),
+  /** Deals work filters: absent before migration 20261211000100 (Unknown, never Off). */
+  dealsWorkFilters: z.boolean().optional(),
+  /** Phone search: absent before migration 20261211000200 (Unknown, never Off). */
+  phoneSearch: z.boolean().optional(),
   updatedAt: optionalNull(timestamp),
 }) satisfies z.ZodType<WorkflowSettingsView, unknown>;
 

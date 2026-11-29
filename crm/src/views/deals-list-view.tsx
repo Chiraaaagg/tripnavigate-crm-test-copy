@@ -1,8 +1,9 @@
-import { Briefcase, Check, Info } from 'lucide-react';
+import { Briefcase, Check, ChevronDown, ChevronLeft, Hourglass, Info } from 'lucide-react';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { buttonVariants } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import { ChipFilter } from '@/components/ui/chip-filter';
 import { cn, focusRing } from '@/components/ui/cn';
 import { EmptyState } from '@/components/ui/empty-state';
 import { FilterChips } from '@/components/ui/filter-chips';
@@ -10,6 +11,8 @@ import { ListPager, pagerRangeText } from '@/components/ui/list-pager';
 import { PageHeader } from '@/components/ui/page-header';
 import { Table, TableBody, TableCaption, TableCell } from '@/components/ui/table';
 import type { ViewerRelation } from '@/modules/deals/dto';
+import { DEAL_FILTER_SR_SUFFIX, isDealWorkFilter } from '@/modules/deals/list-model';
+import { plural } from '@/lib/format';
 import type { BitrixNameVM, DealListFilter, ListFiltersVM, ListFreshnessVM, ListPagerVM, RecordOwnerVM } from '@/modules/deals/workspace-contract';
 import { type DealProgress, type DealServiceSummaryView, progressText } from '@/modules/fulfilment/contracts';
 import { FreshnessLine, ListLoading, ListToolbar, namesSwitchedOff, nothingVisible } from './list-parts';
@@ -113,7 +116,23 @@ export interface DealsListScreenProps {
    * Omitted: today's "Search this page" box.
    */
   search?: DealSearchAction;
+  /**
+   * Deals work filters (switch deals_work_filters on, Sales and branch Managers): 'pills' shows
+   * the chip row in the owner's C13 look (single-select pills, no counts) for every chip, so the
+   * row is consistent. Omitted or 'counts': today's chips with counts.
+   */
+  chipRow?: 'counts' | 'pills';
+  /** A work filter's page (longest waiting first): "Show more" and "Back to the start" replace the pager and the order control. */
+  workList?: { moreHref: string | null; startHref: string | null };
+  /** One line when a work filter could not be read; the list then shows All (plan 3.1). */
+  notice?: string;
 }
+
+/** C8 empty text of a work filter. */
+export const NOTHING_WAITING_TEXT = 'Nothing waiting';
+
+/** Under a work filter's rows: what the order is. */
+export const WORK_ORDER_TEXT = 'Longest waiting first';
 
 /** DL-03 reason, moved to Details (list-seen-because.ts, shared with search results). */
 export { DEAL_SEEN_BECAUSE };
@@ -164,7 +183,7 @@ function DealsOrderToggle({ sort }: { sort: DealsListScreenProps['sort'] }) {
   );
 }
 
-function DealsEmpty({ filters, pager, emptyFor }: Pick<DealsListScreenProps, 'filters' | 'pager' | 'emptyFor'>) {
+function DealsEmpty({ filters, pager, emptyFor, workList }: Pick<DealsListScreenProps, 'filters' | 'pager' | 'emptyFor' | 'workList'>) {
   const all = filters.chips.find((c) => c.filter === 'all');
   const current = filters.chips.find((c) => c.current);
   const back = (label: string) =>
@@ -173,6 +192,37 @@ function DealsEmpty({ filters, pager, emptyFor }: Pick<DealsListScreenProps, 'fi
         {label}
       </Link>
     ) : undefined;
+  if (current && isDealWorkFilter(current.filter)) {
+    // A later page of a work filter can come back empty when deals moved on between pages.
+    if (workList?.startHref) {
+      return (
+        <Card role="status">
+          <EmptyState
+            icon={Hourglass}
+            headingLevel={2}
+            title="No more waiting deals"
+            description="The deals after this point have moved on since the list was opened."
+            action={
+              <Link href={workList.startHref} className={buttonVariants({ variant: 'secondary' })}>
+                Back to the start
+              </Link>
+            }
+          />
+        </Card>
+      );
+    }
+    return (
+      <Card role="status">
+        <EmptyState
+          icon={Hourglass}
+          headingLevel={2}
+          title={NOTHING_WAITING_TEXT}
+          description={`No deal is in ${current.label} for you right now. Other deals you can see are under All deals.`}
+          action={back('Show all deals')}
+        />
+      </Card>
+    );
+  }
   if (pager.previousHref) {
     return (
       <Card role="status">
@@ -212,8 +262,55 @@ function DealsEmpty({ filters, pager, emptyFor }: Pick<DealsListScreenProps, 'fi
   );
 }
 
+/**
+ * End of a work filter's page (plan 3.1): how many are shown and in which
+ * order, "Show more" for the next 50 and, on a later page, "Back to the
+ * start". Links, so they work without script and keep the Back button.
+ */
+function WorkListFooter({ shown, workList }: { shown: number; workList: NonNullable<DealsListScreenProps['workList']> }) {
+  // 44 px touch targets on phones, as the pager (Echo M9).
+  const button = cn(buttonVariants({ variant: 'secondary', size: 'sm' }), 'max-sm:h-11 max-sm:px-3.5');
+  return (
+    <nav aria-label="More waiting deals" className="flex flex-wrap items-center justify-between gap-3 border-t border-line px-4.5 py-3 font-sans" data-slot="work-list-more">
+      {workList.startHref ? (
+        <Link href={workList.startHref} className={button}>
+          <ChevronLeft aria-hidden="true" />
+          Back to the start
+        </Link>
+      ) : (
+        <span aria-hidden="true" />
+      )}
+      <span className="text-sm text-quiet tabular-nums">{`${plural(shown, 'deal')} shown, ${WORK_ORDER_TEXT.toLowerCase()}`}</span>
+      {workList.moreHref ? (
+        <Link href={workList.moreHref} className={button} data-slot="work-list-show-more">
+          Show more
+          <span className="sr-only"> waiting deals</span>
+          <ChevronDown aria-hidden="true" />
+        </Link>
+      ) : (
+        <span aria-hidden="true" />
+      )}
+    </nav>
+  );
+}
+
 /** Deals list (DE-01): freshness line + live indicator, chips with exact counts, search, compact table, true pager. */
-export function DealsListScreen({ rows, filters, freshness, pager, sort, services, live, emptyFor, now, namesSwitchable = false, search }: DealsListScreenProps) {
+export function DealsListScreen({
+  rows,
+  filters,
+  freshness,
+  pager,
+  sort,
+  services,
+  live,
+  emptyFor,
+  now,
+  namesSwitchable = false,
+  search,
+  chipRow = 'counts',
+  workList,
+  notice,
+}: DealsListScreenProps) {
   const showServices = services instanceof Map;
   const namesOff = namesSwitchable && namesSwitchedOff(rows.map((r) => r.stage));
   const servicesNotice =
@@ -223,18 +320,40 @@ export function DealsListScreen({ rows, filters, freshness, pager, sort, service
         <span>{SERVICES_DID_NOT_LOAD_TEXT}</span>
       </p>
     ) : null;
+  const workNotice = notice ? (
+    <p className="m-0 flex items-start gap-2 text-sm text-copy" role="status" data-slot="work-filter-notice">
+      <Info aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-status-warning" />
+      <span>{notice}</span>
+    </p>
+  ) : null;
+  const chips =
+    chipRow === 'pills' ? (
+      <ChipFilter filters={filters} label="Filter deals" srSuffix={DEAL_FILTER_SR_SUFFIX} />
+    ) : (
+      <FilterChips filters={filters} label="Filter deals" srSuffix={{ assigned: ', owned by someone else' }} />
+    );
+  const order = workList ? (
+    <p className="m-0 inline-flex items-center gap-1.5 text-sm text-quiet" data-slot="work-order">
+      <Hourglass aria-hidden="true" className="size-3.5 shrink-0 text-faint" />
+      {`Order: ${WORK_ORDER_TEXT.toLowerCase()}`}
+    </p>
+  ) : (
+    <DealsOrderToggle sort={sort} />
+  );
   const list =
     rows.length === 0 ? (
       <>
-        <DealsEmpty filters={filters} pager={pager} emptyFor={emptyFor} />
-        {pager.previousHref || pager.nextHref ? (
+        <DealsEmpty filters={filters} pager={pager} emptyFor={emptyFor} workList={workList} />
+        {!workList && (pager.previousHref || pager.nextHref) ? (
           <ListPager pager={pager} noun="deals" label="Deal pages" className="mt-3 rounded-card border border-line bg-card" />
         ) : null}
       </>
     ) : (
       <Card>
         <Table stackOnMobile label="Deals table" wrapperClassName="rounded-card" id="deals-table">
-          <TableCaption className="sr-only">{pagerRangeText(pager, 'deals')}</TableCaption>
+          <TableCaption className="sr-only">
+            {workList ? `${plural(rows.length, 'deal')} shown, ${WORK_ORDER_TEXT.toLowerCase()}` : pagerRangeText(pager, 'deals')}
+          </TableCaption>
           <DealsTableHeader showServices={showServices} />
           <TableBody>
             {rows.map((d) => {
@@ -261,7 +380,7 @@ export function DealsListScreen({ rows, filters, freshness, pager, sort, service
             })}
           </TableBody>
         </Table>
-        <ListPager pager={pager} noun="deals" label="Deal pages" />
+        {workList ? <WorkListFooter shown={rows.length} workList={workList} /> : <ListPager pager={pager} noun="deals" label="Deal pages" />}
       </Card>
     );
   return (
@@ -282,11 +401,12 @@ export function DealsListScreen({ rows, filters, freshness, pager, sort, service
           <DealsServerSearch
             action={search}
             tableId="deals-table"
-            chips={<FilterChips filters={filters} label="Filter deals" srSuffix={{ assigned: ', owned by someone else' }} />}
+            chips={chips}
             filterActive={filters.chips.some((c) => c.current && c.filter !== 'all')}
-            aside={rows.length > 0 ? <DealsOrderToggle sort={sort} /> : undefined}
+            aside={rows.length > 0 ? order : undefined}
             list={
               <div className="flex flex-col gap-4">
+                {workNotice}
                 {servicesNotice}
                 <div>{list}</div>
               </div>
@@ -303,15 +423,10 @@ export function DealsListScreen({ rows, filters, freshness, pager, sort, service
                   <ListSearch tableId="deals-table" noun="deals" />
                 </div>
               ) : null}
-              <div className={cn('min-w-0', rows.length > 0 && 'lg:pt-6')}>
-                <FilterChips filters={filters} label="Filter deals" srSuffix={{ assigned: ', owned by someone else' }} />
-              </div>
-              {rows.length > 0 ? (
-                <div className="lg:ml-auto lg:pt-6">
-                  <DealsOrderToggle sort={sort} />
-                </div>
-              ) : null}
+              <div className={cn('min-w-0', rows.length > 0 && 'lg:pt-6')}>{chips}</div>
+              {rows.length > 0 ? <div className="lg:ml-auto lg:pt-6">{order}</div> : null}
             </ListToolbar>
+            {workNotice}
             {servicesNotice}
           </div>
           {list}

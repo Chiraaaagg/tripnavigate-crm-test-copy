@@ -1,7 +1,14 @@
 import 'server-only';
 import { intakeRuntimeRefusal, type IntegrationEnv } from '@/lib/config';
-import { IntakeCommandError, loadActiveManifest, type RpcClient, type RunTrigger } from '../commands';
-import type { SourceObject } from '../contracts';
+import {
+  IntakeCommandError,
+  loadActiveManifest,
+  requestSyncFollowup,
+  type RpcClient,
+  type RunTrigger,
+  type SyncFollowupKind,
+} from '../commands';
+import type { SourceObject, WorkerRunSummary } from '../contracts';
 import { selectActiveConfig, type IntakeConfig } from '../intake-config';
 import { runSyncAlerts, type SyncAlertDeps } from '../sync-alerts';
 import { checkBearer } from './auth';
@@ -11,7 +18,8 @@ import { runBitrixNameRefresh, type NameRefreshResult } from './name-refresh';
 import { json } from './receiver';
 import type { LeadWatermarkStore } from './reconcile';
 import { runReconcileWithHeartbeat, runWorkerWithHeartbeat } from './runs';
-import { runBitrixSync } from './sync';
+import { drainInbox, runBitrixSync, type SyncSummary } from './sync';
+import { WORKER_MAX_LIMIT } from './worker';
 
 /**
  * /api/integrations/bitrix/worker, two triggers with separate secrets:
@@ -20,9 +28,24 @@ import { runBitrixSync } from './sync';
  *         Vercel sends GET with this header when CRON_SECRET is set)
  * Both (constant-time bearer check):
  *   ?limit=1..25        one bounded batch, run synchronously; returns WorkerRunSummary
+ *                       (an operator's manual run; unchanged by S4)
+ *   ?task=batch&limit=25&source=event
+ *                       S4 event run: the database calls this after it recorded a
+ *                       pending Bitrix event (authz.kick_bitrix_sync). Inbox drain
+ *                       only (drainInbox: batches of 25 until drained, Bitrix
+ *                       pushes back, or EVENT_DRAIN_BUDGET_MS), heartbeat trigger
+ *                       'event'; returns the summed WorkerRunSummary plus batches
+ *                       and budgetReached. `source` is read on task=batch only.
  *   ?task=reconcile     missed-event reconciliation instead; returns ReconcileSummary
  *   ?task=sync          pull changes + drain the inbox within ~45 s (runBitrixSync);
- *                       what the Supabase pg_cron job calls every 30 s. B1.2
+ *                       what the Supabase pg_cron job calls every 5 minutes (30 s
+ *                       before S4). S4: a run that stopped for time, was cut short
+ *                       by the page limit, or advanced a resync that is still open
+ *                       asks the database for one follow-up run ('chain'); a run
+ *                       whose ID-proof copy step ran a job asks for one ('copy');
+ *                       at most one request per run, 'chain' first; a failed
+ *                       request is ignored (the next scheduled run continues).
+ *                       The answer carries followUp: 'chain' | 'copy' | null. B1.2
  *                       DEC-43: afterwards, ONLY when the config's switch
  *                       bitrix_id_proof_copy is on, at most one ID-proof copy
  *                       job runs within the remaining time (idProofCopy); its
@@ -61,8 +84,12 @@ export interface WorkerEndpointDeps {
   heldDealIds?: (memberId: string, ids: number[]) => Promise<Set<number>>;
   /** Phase 6: last_verified_at of manifest records CRM holds (bounded reconcile order). */
   manifestVerifiedAt?: (memberId: string, sourceObject: SourceObject, ids: string[]) => Promise<Map<string, number>>;
-  /** Sync completion §2: Lead watermark for the Lead scope pass (omitted = pass skipped). */
-  leadWatermark?: (memberId: string) => LeadWatermarkStore;
+  /**
+   * Sync completion §2: Lead watermark for the Lead scope pass (omitted = pass
+   * skipped). S4: `config` is the active config this run already read, so the
+   * store can reuse its lead_reconciled_at instead of reading it again.
+   */
+  leadWatermark?: (memberId: string, config?: IntakeConfig) => LeadWatermarkStore;
 
   fetchImpl?: typeof fetch;
   now?: () => number;
@@ -91,6 +118,9 @@ export type IdProofCopyResult =
   | { status: 'not_configured'; code: string };
 
 export type IdProofCopyAnswer = IdProofCopyResult | { status: 'skipped'; code: 'not_enough_time' } | { status: 'error'; code: 'copy_failed' };
+
+/** S4: time an event run (?task=batch&source=event) may drain the inbox. */
+export const EVENT_DRAIN_BUDGET_MS = 30_000;
 
 /** Route maxDuration (90 s) minus a 5 s margin. */
 export const WORKER_INVOCATION_BUDGET_MS = 85_000;
@@ -151,13 +181,50 @@ export async function handleWorkerRequest(request: Request, deps: WorkerEndpoint
 }
 
 /**
- * Heartbeat trigger (§7): GET is Vercel Cron; POST ?task=sync is the Supabase
- * pg_cron job's call; any other POST is an operator's manual run.
+ * Heartbeat trigger (§7): S4 ?task=batch&source=event is the database's event
+ * run; GET is Vercel Cron; POST ?task=sync is the Supabase pg_cron job's call
+ * (and its follow-up runs); any other POST is an operator's manual run.
+ * `source` means something on task=batch only.
  */
-export function runTriggerFor(endpointTrigger: WorkerTrigger, task: string): RunTrigger {
+export function runTriggerFor(endpointTrigger: WorkerTrigger, task: string, source?: string | null): RunTrigger {
+  if (isEventRun(task, source)) return 'event';
   if (endpointTrigger === 'cron' || task === 'sync') return 'cron';
   return 'manual';
 }
+
+function isEventRun(task: string, source: string | null | undefined): boolean {
+  return task === 'batch' && source === 'event';
+}
+
+/**
+ * S4: the one follow-up request a ?task=sync run makes, or null. 'chain' when
+ * the run stopped for time, the pull was cut short by the page limit, or an
+ * open resync made progress (pages listed or rows drained); never for item
+ * problems alone and never after a pull failure. Otherwise 'copy' when the
+ * ID-proof copy step ran a job (a Deal's next proof is due).
+ */
+export function syncFollowupKind(summary: SyncSummary, copy: IdProofCopyAnswer | null): SyncFollowupKind | null {
+  if (!summary.reconcileError) {
+    const resyncProgressed =
+      summary.resync !== null && summary.resync.result === null && (summary.resync.pages > 0 || summary.worker.claimed > 0);
+    if (summary.budgetReached || summary.reconcile?.truncated === true || resyncProgressed) return 'chain';
+  }
+  if (copy?.status === 'ran' && copy.claimed > 0) return 'copy';
+  return null;
+}
+
+/** Requests the follow-up run; never throws (the next scheduled run continues the work). */
+async function requestFollowup(rpc: RpcClient, kind: SyncFollowupKind | null): Promise<void> {
+  if (!kind) return;
+  try {
+    await requestSyncFollowup(rpc, kind);
+  } catch {
+    // Older database (no RPC), refusal or outage: nothing to do here.
+  }
+}
+
+/** S4 event run answer: counts only. */
+export type EventRunAnswer = WorkerRunSummary & { batches: number; budgetReached: boolean };
 
 async function prepareAndRun(deps: WorkerEndpointDeps, task: 'batch' | 'reconcile' | 'sync', url: URL, startedAt: number): Promise<Response> {
   let rows: unknown[];
@@ -228,8 +295,9 @@ async function runTask(
   bitrix: BitrixClient,
   startedAt: number,
 ): Promise<Response> {
-  const trigger = runTriggerFor(deps.trigger ?? 'manual', task);
-  const leadWatermark = deps.leadWatermark?.(config.portalMemberId);
+  const source = url.searchParams.get('source');
+  const trigger = runTriggerFor(deps.trigger ?? 'manual', task, source);
+  const leadWatermark = deps.leadWatermark?.(config.portalMemberId, config);
   try {
     const held = deps.heldDealIds;
     if (task === 'sync') {
@@ -253,12 +321,28 @@ async function runTask(
       const copy = await maybeCopyIdProof(deps, config, startedAt);
       // Batch 1 B1-1: the daily name read (switch on only).
       const names = await maybeRefreshNames(deps, config, bitrix, startedAt);
+      // S4: at most one follow-up run, requested after this run's own work.
+      const followUp = syncFollowupKind(summary, copy);
+      await requestFollowup(rpc, followUp);
       // Counts and codes only; a pull failure is a 503 so schedulers see it.
       return json(summary.reconcileError ? 503 : 200, {
         ...summary,
         ...(copy ? { idProofCopy: copy } : {}),
         ...(names ? { bitrixNames: names } : {}),
+        followUp,
       });
+    }
+    if (isEventRun(task, source)) {
+      // S4 event run: inbox drain only, no pull, no copy, no name read.
+      const now = deps.now ?? Date.now;
+      const drain = await drainInbox(
+        { rpc: deps.rpc(), bitrix, config, now },
+        { deadline: now() + EVENT_DRAIN_BUDGET_MS, limit: WORKER_MAX_LIMIT, trigger },
+      );
+      const answer: EventRunAnswer = { ...drain.worker, batches: drain.batches, budgetReached: drain.budgetReached };
+      // A failed claim is not a success for the database's call record.
+      const status = drain.claimFailure === null ? 200 : drain.claimFailure === 'provider_error' ? 503 : 500;
+      return json(status, { ...answer });
     }
     if (task === 'reconcile') {
       const rpc = deps.rpc();

@@ -1,26 +1,29 @@
 'use client';
 
 import { CircleAlert } from 'lucide-react';
-import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
+import { cn, focusRing } from '@/components/ui/cn';
 import { Drawer, DrawerBody, DrawerContent, DrawerDescription, DrawerFooter, DrawerHeader, DrawerTitle } from '@/components/ui/drawer';
 import { SuggestMultiSelect, type SuggestItem } from '@/components/ui/suggest-multiselect';
 import { TravellerChips, type ChipPerson } from '@/components/ui/traveller-chips';
 import { VISA_DOCUMENT_CATALOGUE } from '@/modules/visa/contracts';
 import type { BookingFormServiceItemView } from '@/modules/fulfilment/booking-form-contract';
 import { isIsoDate } from '@/modules/fulfilment/booking-form-model';
-import type { BookTravellerView, ServiceType } from '@/modules/fulfilment/contracts';
+import { BOOK_BATCH2_TEXT, BOOK_RELIABILITY_TEXT, ERROR_TEXT, type BookTravellerView, type ServiceType } from '@/modules/fulfilment/contracts';
+import { ROUTES } from '@/modules/identity/contracts';
 import { AreaField, SelectField, TextField } from '../b11/controls';
-import { useSectionForm } from '../b11/draft-sync';
+import { useSectionForm, type LatestOutcome } from '../b11/draft-sync';
 import { newRequestId, type UiResult } from '../b11/form-kit';
+import { requestIdFor } from '../b11/result';
 import type { B11Action, BookNowView } from '../b11/shapes';
-import { refusalReason, useSaveQueue } from './autosave-queue';
+import { refusalReason, useKeepFocus, useSaveQueue } from './autosave-queue';
 import { changeModeEditable, useChangeMode } from './change-mode-context';
 import { useFormToast } from './form-toast';
 import { CarEditor } from './car-editor';
 import { FlightEditor, type FlightEditorStart } from './flight-editor';
 import { HotelEditor } from './hotel-editor';
-import { str } from './service-model';
+import { sameServiceItem, str } from './service-model';
 import { SERVICE_KIND_LABEL } from './service-labels';
 import type { HotelOption, SearchAction } from './vn-types';
 
@@ -41,6 +44,18 @@ export function escapeClosesListFirst(e: KeyboardEvent) {
   const el = document.activeElement;
   if (el instanceof HTMLElement && el.getAttribute('role') === 'combobox' && el.getAttribute('aria-expanded') === 'true') e.preventDefault();
 }
+
+/**
+ * Booking reliability (B1-5, B1-8) for one drawer: the last answer of its save
+ * and "Load the latest and keep my entries". EditorShell shows the controls
+ * under the problem line, so the editors themselves are unchanged.
+ */
+interface DrawerRecovery {
+  code: string | null;
+  latest: LatestOutcome;
+  onLoadLatest: () => void;
+}
+const DrawerRecoveryCtx = createContext<DrawerRecovery | null>(null);
 
 /** What every editor gets from step 2. */
 export interface EditorEnv {
@@ -66,6 +81,12 @@ export interface EditorEnv {
   /** Item files (flight screenshots). */
   fileActions: { upload: B11Action; remove: B11Action };
   filesEditable: boolean;
+  /**
+   * Booking reliability B2-2: a NEW passport service may name several applicants
+   * (one passport service each, booking_passport_items_add). False when editing
+   * a saved one, or when the booking form has no batch action.
+   */
+  passportBatch: boolean;
   onClose: () => void;
 }
 
@@ -104,9 +125,16 @@ export function EditorShell({
     });
     return () => cancelAnimationFrame(t);
   }, []);
+  const recovery = useContext(DrawerRecoveryCtx);
+  const latestNote = recovery?.latest === 'rebased' ? BOOK_RELIABILITY_TEXT.latestLoadedKeepEntries : recovery?.latest === 'changed' ? BOOK_RELIABILITY_TEXT.sameItemChanged : null;
+  // When the button goes away (re-based, or the same item changed), focus moves to that line.
+  const keepFocus = useKeepFocus('svc-latest');
+  // B1-5: after a re-base the refusal is cleared and the drawer says to press Save.
+  const rebased = recovery?.latest === 'rebased';
+  const shownProblem = rebased && problem === ERROR_TEXT.version_changed ? null : problem;
   useEffect(() => {
-    if (problem) bodyRef.current?.querySelector('#svc-problem')?.scrollIntoView({ block: 'nearest' });
-  }, [problem]);
+    if (shownProblem) bodyRef.current?.querySelector('#svc-problem')?.scrollIntoView({ block: 'nearest' });
+  }, [shownProblem]);
   // Change 4: a synchronous in-flight flag, so a double press never sends twice (state updates arrive a render later).
   const inflight = useRef(false);
   const submit = (e: FormEvent) => {
@@ -142,12 +170,26 @@ export function EditorShell({
           <DrawerBody className="flex flex-col gap-4">
             <div ref={bodyRef} className="flex flex-col gap-4">
               {children}
-              {problem ? (
+              {shownProblem ? (
                 <div id="svc-problem" role="alert" className="flex scroll-mb-24 gap-2.5 rounded-control border border-status-danger-line bg-status-danger-tint px-3.5 py-3 text-sm text-status-danger-strong">
                   <CircleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
-                  <span>{problem}</span>
+                  <span>{shownProblem}</span>
                 </div>
               ) : null}
+              {editable && recovery && shownProblem && recovery.code === 'session' ? (
+                <a href={ROUTES.signIn} target="_blank" rel="noopener noreferrer" className={cn('self-start rounded-chip text-sm font-semibold text-brand-strong underline underline-offset-4', focusRing)}>
+                  {BOOK_RELIABILITY_TEXT.signInNewTab}
+                </a>
+              ) : null}
+              {editable && recovery && shownProblem === ERROR_TEXT.version_changed && recovery.latest !== 'changed' ? (
+                <Button size="sm" className="self-start" data-recovery="load-latest" loading={recovery.latest === 'waiting'} aria-describedby="svc-problem" onClick={keepFocus(recovery.onLoadLatest)}>
+                  {BOOK_RELIABILITY_TEXT.loadLatestKeepEntries}
+                </Button>
+              ) : null}
+              {/* Always in the drawer (empty until needed), so W9b and W9c are announced; focus lands here. */}
+              <p id="svc-latest" role="status" tabIndex={-1} className={latestNote ? 'm-0 text-sm text-copy outline-none' : 'sr-only'}>
+                {latestNote ?? ''}
+              </p>
             </div>
           </DrawerBody>
           <DrawerFooter className="sticky bottom-0 bg-card" data-drawer-footer="">
@@ -192,8 +234,26 @@ export function useLiveProblem(check: () => string) {
 }
 
 /** The chips line used by every editor. */
-export function WhoChips({ env, label, value, onChange, single = false, error }: { env: EditorEnv; label: string; value: string[]; onChange: (v: string[]) => void; single?: boolean; error?: string | null }) {
-  return <TravellerChips id="svc-who" label={label} people={env.people} selected={value} onChange={onChange} single={single} disabled={!env.editable} note={env.unnamed} error={error} />;
+export function WhoChips({
+  env,
+  label,
+  value,
+  onChange,
+  single = false,
+  error,
+  help,
+}: {
+  env: EditorEnv;
+  label: string;
+  value: string[];
+  onChange: (v: string[]) => void;
+  single?: boolean;
+  error?: string | null;
+  /** A quiet helper line, shown before the "not named yet" note (B2-2: W11b). */
+  help?: string | null;
+}) {
+  const note = [help, env.unnamed].filter(Boolean).join(' ') || null;
+  return <TravellerChips id="svc-who" label={label} people={env.people} selected={value} onChange={onChange} single={single} disabled={!env.editable} note={note} error={error} />;
 }
 
 /** Hidden participant inputs. */
@@ -245,6 +305,22 @@ const APPLICATION_TYPES = [
   { value: 'minor', label: 'Minor' },
 ];
 
+/** B2-2: how many passport services a batch answer added (the answer's lines; else the applicants posted). */
+export function passportsAddedCount(result: UiResult, posted: number): number {
+  const items = result.ok ? (result as unknown as { data?: { items?: unknown } }).data?.items : undefined;
+  return Array.isArray(items) && items.length > 0 ? items.length : posted;
+}
+
+/**
+ * B2-2: the action a drawer post goes to. A NEW passport service with two or
+ * more applicants goes to the batch action (one passport service each); every
+ * other post, including one applicant, goes to the service save as before.
+ */
+export function actionForPost(fd: FormData, single: B11Action, batch: B11Action | null): B11Action {
+  const several = fd.get('serviceType') === 'passport' && !fd.get('itemId') && fd.getAll('participantSeq').length > 1;
+  return several && batch ? batch : single;
+}
+
 /** Activity, visa and passport (prototype: same fields as live, traveller chips added). */
 function OtherEditor({ env, type }: { env: EditorEnv; type: 'activity' | 'visa' | 'passport' }) {
   const toast = useFormToast();
@@ -267,6 +343,8 @@ function OtherEditor({ env, type }: { env: EditorEnv; type: 'activity' | 'visa' 
   }));
   const set = <K extends keyof typeof v>(k: K, x: (typeof v)[K]) => setV((s) => ({ ...s, [k]: x }));
   const [busy, setBusy] = useState(false);
+  // B2-2: a new passport service may name several applicants (one passport service is added for each).
+  const severalApplicants = type === 'passport' && env.passportBatch;
   const live = useLiveProblem(() =>
     type === 'activity' && (!v.name.trim() || !v.city.trim() || !isIsoDate(v.date))
       ? 'Add the activity, city and date.'
@@ -306,7 +384,8 @@ function OtherEditor({ env, type }: { env: EditorEnv; type: 'activity' | 'visa' 
     }, v);
     setBusy(false);
     if (r.ok) {
-      toast(type === 'activity' ? 'Activity saved.' : 'Requirements saved.');
+      const added = severalApplicants && v.who.length > 1 ? passportsAddedCount(r, v.who.length) : null;
+      toast(added !== null ? BOOK_BATCH2_TEXT.passportsAdded(added) : type === 'activity' ? 'Activity saved.' : 'Requirements saved.');
       env.onClose();
     } else live.setServer(refusalReason(r));
   };
@@ -372,7 +451,14 @@ function OtherEditor({ env, type }: { env: EditorEnv; type: 'activity' | 'visa' 
           disabled={!env.editable}
         />
       ) : null}
-      <WhoChips env={env} label={type === 'passport' ? 'Applicant' : type === 'activity' ? 'Who takes part' : 'Who needs a visa'} value={v.who} onChange={(x) => set('who', x)} single={type === 'passport'} />
+      <WhoChips
+        env={env}
+        label={severalApplicants ? BOOK_BATCH2_TEXT.applicantsLabel : type === 'passport' ? 'Applicant' : type === 'activity' ? 'Who takes part' : 'Who needs a visa'}
+        help={severalApplicants ? BOOK_BATCH2_TEXT.applicantsHelp : null}
+        value={v.who}
+        onChange={(x) => set('who', x)}
+        single={type === 'passport' && !severalApplicants}
+      />
       <AreaField id="svc-notes" name="notes" label="Requirements" optional rows={3} maxLength={2000} value={v.notes} onChange={(x) => set('notes', x)} disabled={!env.editable} />
     </EditorShell>
   );
@@ -393,6 +479,8 @@ export interface ServiceEditorProps {
   items: BookingFormServiceItemView[];
   searchHotels: SearchAction<HotelOption> | null;
   action: B11Action;
+  /** B2-2: booking_passport_items_add (a new passport service for several applicants); null = one applicant only. */
+  batchAction?: B11Action | null;
   fileActions: { upload: B11Action; remove: B11Action };
   filesEditable: boolean;
   onClose: () => void;
@@ -414,19 +502,32 @@ export function ServiceEditorDrawer(p: ServiceEditorProps) {
         .map(([k, v]) => `${k}=${typeof v === 'string' ? v : `${v.name}:${v.size}`}`)
         .join('&');
       const last = lastSend.current;
-      const id = last && last.unknown && last.key === key ? last.id : newRequestId();
+      const id = requestIdFor(last, key, newRequestId);
       fd.set('requestId', id);
       lastSend.current = { key, id, unknown: true };
-      const r = await (p.action as (prev: never, fd: FormData) => Promise<{ ok: boolean; code?: string }>)(prev, fd);
+      const target = actionForPost(fd, p.action, p.batchAction ?? null);
+      const r = await (target as (prev: never, fd: FormData) => Promise<{ ok: boolean; code?: string }>)(prev, fd);
       lastSend.current = { key, id, unknown: !r.ok && r.code === 'unexpected' };
       return r;
     },
-    [p.action],
+    [p.action, p.batchAction],
   );
   // Stable for the drawer's life (a new item bound after its first save keeps the same form).
   const [formId] = useState(() => (p.item ? `svc-${p.item.itemId}` : `svc-new-${p.type}`));
   const [formLabel] = useState(() => (p.item ? `${SERVICE_KIND_LABEL[p.type]} ${p.item.itemNo}` : `New ${SERVICE_KIND_LABEL[p.type].toLowerCase()}`));
+  // B1-5: what the drawer was opened on (taken again after one of its own saves lands). The
+  // "same item?" answer is worked out on every render from this render's item, and the
+  // section form decides with it in the same commit (independent review P1-2). A new item
+  // has nothing to overwrite: it re-bases (the database decides on Save).
+  const [openedOn, setOpenedOn] = useState(p.item);
+  const retake = useRef(false);
+  useEffect(() => {
+    if (!retake.current) return;
+    retake.current = false;
+    setOpenedOn(p.item);
+  }, [p.item]);
   const f = useSectionForm<unknown>({
+    latestSame: sameServiceItem(openedOn, p.item),
     id: formId,
     section: 'services',
     label: formLabel,
@@ -439,6 +540,12 @@ export function ServiceEditorDrawer(p: ServiceEditorProps) {
     tracksDirty: false,
   });
   const { setValues, post } = f;
+  const loadLatest = f.loadLatest;
+  const recovery: DrawerRecovery = {
+    code: f.state && !f.state.ok ? f.state.code : null,
+    latest: f.latest,
+    onLoadLatest: () => loadLatest(),
+  };
   const env: EditorEnv = {
     view: p.view,
     item: p.item,
@@ -454,6 +561,7 @@ export function ServiceEditorDrawer(p: ServiceEditorProps) {
     searchHotels: p.searchHotels,
     fileActions: p.fileActions,
     filesEditable: p.filesEditable,
+    passportBatch: p.type === 'passport' && !p.item && Boolean(p.batchAction),
     onClose: p.onClose,
     bind: p.onBound,
     save: (build, values) =>
@@ -468,11 +576,13 @@ export function ServiceEditorDrawer(p: ServiceEditorProps) {
         if (p.item) fd.set('itemId', p.item.itemId);
         build(fd);
         setValues(values);
-        return post(fd);
+        return post(fd).then((r) => {
+          if (r.ok) retake.current = true;
+          return r;
+        });
       }),
   };
-  if (p.type === 'hotel') return <HotelEditor env={env} />;
-  if (p.type === 'transfer') return <CarEditor env={env} />;
-  if (p.type === 'flight') return <FlightEditor env={env} start={p.flightStart ?? null} />;
-  return <OtherEditor env={env} type={p.type} />;
+  const editor =
+    p.type === 'hotel' ? <HotelEditor env={env} /> : p.type === 'transfer' ? <CarEditor env={env} /> : p.type === 'flight' ? <FlightEditor env={env} start={p.flightStart ?? null} /> : <OtherEditor env={env} type={p.type} />;
+  return <DrawerRecoveryCtx.Provider value={recovery}>{editor}</DrawerRecoveryCtx.Provider>;
 }

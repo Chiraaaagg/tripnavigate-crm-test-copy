@@ -668,6 +668,27 @@ export async function markSyncAlertSent(client: RpcClient, incidentId: string, k
 }
 
 // ---------------------------------------------------------------------------
+// S4 follow-up run (background sync load). Service role only.
+// ---------------------------------------------------------------------------
+
+/** What a follow-up run is for: a full run that ran out of time or has a resync still listing, or one that copied an ID proof. */
+export type SyncFollowupKind = 'chain' | 'copy';
+
+const FollowupSchema = z.object({ dispatched: z.boolean() });
+
+/**
+ * S4: asks the database to call the worker once more (`?task=sync`) through
+ * `integration_sync_request_followup(p_kind)`. The database rate-limits these
+ * calls and sends nothing while the sync or its kick switch is off. True only
+ * when a call was queued (`dispatched === true`); throws on a refusal or an
+ * unexpected answer (the caller swallows it: the next scheduled run continues).
+ */
+export async function requestSyncFollowup(client: RpcClient, kind: SyncFollowupKind): Promise<boolean> {
+  const fn = 'integration_sync_request_followup';
+  return parse(fn, FollowupSchema, await invoke(client, fn, { p_kind: kind })).dispatched === true;
+}
+
+// ---------------------------------------------------------------------------
 // B1.2 DEC-43: ID-proof copy to Bitrix (migration 20261120000700)
 // ---------------------------------------------------------------------------
 

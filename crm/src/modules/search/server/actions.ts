@@ -1,8 +1,8 @@
 'use server';
 
 import { requireStaff } from '@/modules/identity/server/session';
-import type { DealSearchResult, LeadSearchResult } from '../contracts';
-import { searchDeals, searchLeads } from './search';
+import type { DealSearchResult, LeadSearchResult, PhoneSearchResult } from '../contracts';
+import { searchByPhone, searchDeals, searchLeads } from './search';
 
 /*
  * Batch 5 search actions (contracts.md §E; view shape luna-batch5-props.md:
@@ -13,6 +13,11 @@ import { searchDeals, searchLeads } from './search';
  * has one kind), after (cursor from the previous result, "Show more" only).
  * The words travel only in this POST body: never in an address, a log line,
  * an audit row or an error message.
+ *
+ * Phone search (phone-search-contract.md 7.2): a full 10-digit mobile posted
+ * to the two list actions is routed to the phone search by the server;
+ * searchPhoneAction is the find box's one call for both kinds (one count).
+ * The number is posted in the same `q` field and is never echoed back.
  */
 
 export async function searchLeadsAction(formData: FormData): Promise<LeadSearchResult> {
@@ -23,4 +28,9 @@ export async function searchLeadsAction(formData: FormData): Promise<LeadSearchR
 export async function searchDealsAction(formData: FormData): Promise<DealSearchResult> {
   const staff = await requireStaff();
   return searchDeals(staff, formData);
+}
+
+export async function searchPhoneAction(formData: FormData): Promise<PhoneSearchResult> {
+  const staff = await requireStaff();
+  return searchByPhone(staff, formData);
 }

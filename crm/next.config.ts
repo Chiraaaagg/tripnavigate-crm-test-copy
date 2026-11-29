@@ -16,6 +16,12 @@ const nextConfig: NextConfig = {
   // invitation links point) at 127.0.0.1:3000. Without this the dev HMR socket
   // is refused and client components never hydrate. Development only.
   allowedDevOrigins: ['127.0.0.1'],
+  // Phone search (phone-search-contract.md section 10, U6): `next dev` logs each
+  // Server Function call with its arguments by default, which would print a
+  // searched mobile number to the terminal. Production does not log them.
+  // Option checked in the Next 16.3.8 docs (next-config-js/logging.md) and
+  // types (LoggingConfig.serverFunctions).
+  logging: { serverFunctions: false },
   // B1.2 online PDF maker (switched off unless PDF_RENDER_ONLINE=on): the
   // serverless Chromium binary is loaded at run time, so the build trace must
   // include it for the render worker route only.

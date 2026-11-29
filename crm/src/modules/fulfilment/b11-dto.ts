@@ -31,6 +31,7 @@ import {
   type BookingIssueCode,
   type BookingTrip,
   type BookingVersionHistoryEntry,
+  type BookNowPart,
   type BookNowVersion,
   type BookNowView,
   type BookSection,
@@ -468,6 +469,8 @@ export interface BookNowInputs {
   /** undefined = not available (not installed, not allowed); never fabricated. */
   claims?: SalesPaymentClaims | null;
   history?: HistoryRowRecord[] | null;
+  /** Booking reliability B1-3: optional parts that failed to load on this render (default: none). */
+  partsNotLoaded?: readonly BookNowPart[];
 }
 
 export function toBookNowView(input: BookNowInputs): BookNowView {
@@ -637,6 +640,7 @@ export function toBookNowView(input: BookNowInputs): BookNowView {
     sectionStatus: bookSectionStatus(merged, v !== null),
     progress: computeProgress(items),
     ...(history ? { history: copyHistory(history, commercialAllowed) } : {}),
+    partsNotLoaded: [...(input.partsNotLoaded ?? [])],
     ...(form.sourceQuotation
       ? {
           quotationSource: {

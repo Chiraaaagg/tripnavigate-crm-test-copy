@@ -89,7 +89,7 @@ export function PartyPicker({ parties, onPick, onAdd, label = 'Find customer' }:
       ) : null}
     </div>
     <p id="bf-party-search-hint" className="m-0 text-sm text-quiet">
-      Name, company, phone or GSTIN. Type 2 letters.
+      Name, company, full phone number or GSTIN. Type 2 letters.
     </p>
     </div>
   );

@@ -168,7 +168,8 @@ test.describe('Switch rows (DA-253 to DA-256, R1 C6)', () => {
   test('state in words with an icon, the last change per switch (person, system, none), and Change on the right', async ({ page }) => {
     await open(page, 'settings-features');
     const rows = page.locator('#feature-switches [data-slot="setting-row"]');
-    await expect(rows).toHaveCount(5);
+    // Deals work filters (20261211000100) the sixth workflow switch, phone search (20261211000200) the seventh.
+    await expect(rows).toHaveCount(7);
     await expect(rows.nth(0)).toContainText('Book now (service list)');
     await expect(rows.nth(0)).toContainText('State: On');
     await expect(rows.nth(0)).toContainText('Last change: Synthetic Owner Jodhpur');
@@ -185,7 +186,7 @@ test.describe('Switch rows (DA-253 to DA-256, R1 C6)', () => {
     // It is not a toggle: no switch or checkbox role, one "Change" per row.
     await expect(page.locator('#feature-switches').getByRole('switch')).toHaveCount(0);
     await expect(page.locator('#feature-switches').getByRole('checkbox')).toHaveCount(0);
-    await expect(page.locator('#feature-switches').getByRole('button', { name: /^Change ./ })).toHaveCount(5);
+    await expect(page.locator('#feature-switches').getByRole('button', { name: /^Change ./ })).toHaveCount(7);
     // Big switches: read only, no Change at all, the "not here" line.
     const live = page.locator('#feature-read-only [data-slot="setting-row"]');
     await expect(live).toHaveCount(2);
@@ -289,7 +290,8 @@ test.describe('Switch rows (DA-253 to DA-256, R1 C6)', () => {
   test('D12: the staff notices switch is a row on Features (Super Admin), with its own dialog and an optional reason', async ({ page }) => {
     await open(page, 'acc2-settings-features');
     const row = page.locator('[data-slot="setting-row"][data-key="staff_notices"]');
-    await expect(page.locator('#feature-switches [data-slot="setting-row"]')).toHaveCount(6);
+    // Seven workflow switches (Deals work filters the sixth, phone search the seventh) plus the staff notices row.
+    await expect(page.locator('#feature-switches [data-slot="setting-row"]')).toHaveCount(8);
     await expect(row).toContainText('Staff notices (the bell)');
     await expect(row).toContainText('State: On');
     await row.getByRole('button', { name: 'Change Staff notices (the bell)' }).click();
@@ -483,7 +485,7 @@ test.describe('Bitrix connection: switches and which deals come in (DA-257, DA-2
     await expect(auto).toContainText('Automatic updates: Unknown');
     await expect(auto).not.toContainText('Automatic updates: Off');
     // Echo-A L4: no default when Unknown; Review asks for a choice first.
-    const group = auto.getByRole('group', { name: 'Automatic updates from Bitrix (every 30 seconds)' });
+    const group = auto.getByRole('group', { name: 'Automatic updates from Bitrix' });
     await expect(group.getByRole('radio', { name: 'On' })).not.toBeChecked();
     await expect(group.getByRole('radio', { name: 'Off' })).not.toBeChecked();
     await waitForHydration(page);

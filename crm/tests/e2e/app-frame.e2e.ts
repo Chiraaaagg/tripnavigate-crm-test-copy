@@ -596,7 +596,8 @@ test.describe('R1 quick search (C9)', () => {
     await page.keyboard.press('/');
     const dialog = page.getByRole('dialog', { name: 'Find a Deal or Lead' });
     await expect(dialog).toBeVisible();
-    await expect(dialog.getByRole('combobox', { name: 'Find a Deal or Lead' })).toBeFocused();
+    // Phone search C12 (QS-1): the field has its own visible label, 'Search'; the dialog keeps its title.
+    await expect(dialog.getByRole('combobox', { name: 'Search' })).toBeFocused();
     await expect(dialog.getByRole('combobox')).toHaveValue('');
     await page.keyboard.press('Escape');
     await expect(dialog).toHaveCount(0);

@@ -401,7 +401,8 @@ export const ISSUE_TEXT: Record<BookingIssueCode, string> = {
   billing_missing: 'Add the Bill To details: name, address, city, state and PIN code.',
   gstin_missing: 'This business is GST registered. Add the GSTIN.',
   trip_missing: 'Add the destination, whether the trip is domestic or international, and the trip dates.',
-  child_age_missing: 'Add the age of every child and infant.',
+  // Booking reliability W10c (fix batch 2, B2-1): a date of birth now counts.
+  child_age_missing: 'Add the date of birth, or the age, of every child and infant.',
   participation_missing: 'Every service needs at least one traveller taking part.',
   identity_missing: 'Add the date of birth and nationality of each traveller on an international flight, visa or passport service.',
   plan_missing: 'Add the payment plan (at least one instalment).',
@@ -449,6 +450,84 @@ export const DEAL_NOT_ACTIVE_NEXT_TEXT = 'Bookings can’t be started on this de
 /** Shown when a command's outcome is unknown (e.g. the response was lost). */
 // G-05 (HandForm keeps typed values since PR 37)
 export const UNKNOWN_OUTCOME_TEXT = 'We could not confirm this was saved. Reload the page to check before you try again. Your typed details are still here.';
+
+/**
+ * Booking reliability fix batch 1: new texts W2 to W9 and W12 (build contract
+ * section 9 and addendum 1). Owner: OK to build; checked by the owner before
+ * go-live. Existing texts stay in use: ERROR_TEXT.version_changed,
+ * ERROR_TEXT.session, UNKNOWN_OUTCOME_TEXT and the unsaved-changes confirm.
+ */
+export const BOOK_RELIABILITY_TEXT = {
+  /** W2: top of the booking form after a failed refresh. */
+  refreshFailed: 'Could not refresh this page. Your entries are still here.',
+  /** W2 button. */
+  refreshAgain: 'Refresh again',
+  /** W3: in place of a part that did not load (the checklist uses checklistNotLoaded). */
+  partNotLoaded: {
+    claims: 'Payment history did not load.',
+    history: 'Booking history did not load.',
+    idProofCopies: 'ID proof copy status did not load.',
+  } satisfies Record<Exclude<BookNowPart, 'checklist'>, string>,
+  /** W3: follows each partNotLoaded line. */
+  partNotLoadedTail: 'Your booking is not affected. Refresh to see it.',
+  /** W3b: before you submit, when the checklist did not load. */
+  checklistNotLoaded: 'The checklist did not load, so Submit is not available yet. Refresh the page.',
+  /** W4: the "Booking did not load" page (replaces "Nothing was changed"). */
+  bookingDidNotLoad:
+    'The booking did not load. Reload the page. If you had just saved something, check it after reloading. If it keeps happening, tell your admin.',
+  /** W5: passengers card after a lost answer, when the save is found stored. */
+  passengersFoundSaved: 'We could not confirm the last save, so we checked. These passengers are saved. You can carry on.',
+  /** W6a: any card, the save could not be sent. */
+  offlineNotSaved: 'You are offline. Not saved yet.',
+  /** W6a and W6b button. */
+  tryAgain: 'Try again',
+  /** W6b: passengers card after a lost answer, when the save is not stored. */
+  passengersNotStored: 'The last save did not go through. Your entries are still here.',
+  /** W6c: passengers card when the check itself is unclear. */
+  passengersCheckUnclear:
+    'We could not check what was saved. Your entries are still here. Reload the page to see the saved passengers before you try again.',
+  /** W8: link shown with ERROR_TEXT.session; opens sign-in in a new tab. */
+  signInNewTab: 'Sign in (opens in a new tab)',
+  /** W9a: button under a conflict refusal. */
+  loadLatestKeepEntries: 'Load the latest and keep my entries',
+  /** W9b: after a successful re-base. */
+  latestLoadedKeepEntries: 'Latest details loaded. Your entries are kept. Press Save.',
+  /** W9c: when a colleague changed the same item or card. */
+  sameItemChanged:
+    'Someone else changed this same part. Your entries cannot be saved over theirs. Note what you typed, then cancel and open it again.',
+  /** W12 (proposed, addendum 1, B1-9): confirm before a rename removes that passenger's ID proofs. */
+  renameRemovesIdProofs: 'Changing this name removes the ID proofs attached to this passenger. Change the name?',
+  /** W12 confirm button. */
+  renameConfirm: 'Change name',
+  /** W12 cancel button. */
+  renameKeep: 'Keep the old name',
+} as const;
+
+/**
+ * Booking reliability fix batch 2: new texts W10a, W10b, W10d, W10e and W11a
+ * to W11d (build contract section 9 and addendum 1). W10c replaces
+ * ISSUE_TEXT.child_age_missing. Owner: OK to build; checked before go-live 2.
+ */
+export const BOOK_BATCH2_TEXT = {
+  /** W10a: passenger drawer, date of birth saved. */
+  ageAtTravel: (years: number) => `Age at travel: ${years} (from the date of birth, on the trip start date)`,
+  /** W10b: passenger drawer, date of birth saved, no trip dates yet. */
+  ageAfterTripDates: 'Age at travel is worked out once the trip dates are saved.',
+  /** W10d: warning (never a refusal; owner "warn and allow") when a child's or infant's age on the trip start is 18 or more. */
+  ageTooHigh:
+    'This date of birth makes the passenger 18 or older on the trip start date. Check the date, or change the passenger type. The booking can still be saved.',
+  /** W10e (proposed, addendum 1, owner Q4 "warn and allow"): never blocks the save. */
+  ageTypeMismatch:
+    'This date of birth does not match the passenger type on the trip start date (for example, an infant aged 3). Check the type. The booking can still be saved.',
+  /** W11a: passport drawer, new service: label of the applicant chips. */
+  applicantsLabel: 'Applicants',
+  /** W11b: passport drawer, new service: helper line. */
+  applicantsHelp: 'One passport service is added for each person you choose.',
+  /** W11c: after a batch add. */
+  passportsAdded: (count: number) => `${count} passport services added, one for each applicant.`,
+  /** W11d: limit refusal (nothing is added). */
+  passportLimit: 'A Deal can hold 20 services. Choose fewer applicants, or remove a service first. Nothing was added.',
+} as const;
 
 /** Shown instead of the proof list to readers who may not see proof files. */
 export const PROOF_HIDDEN_TEXT =
@@ -713,7 +792,10 @@ export interface VisaServiceFacts {
   /** Document labels (not codes), 0..30, trimmed with single spaces, distinct ignoring case. */
   documentsNeeded?: string[] | null;
 }
-/** B1.1: passport service (Visa & Passport desk). Exactly one participant (readiness). */
+/**
+ * B1.1: passport service (Visa & Passport desk). Exactly one participant (readiness);
+ * several applicants are added as several items (booking_passport_items_add).
+ */
 export interface PassportServiceFacts {
   applicationType: PassportApplicationType;
   officeCity: string;
@@ -822,13 +904,24 @@ export interface WorkflowSettingResult {
 
 /** B1.1 adds visa_passport_tasks_enabled (off; settable from migration 0500). Batch 2 adds prefill_auto_fill (off; migration 20261122000100, lead ruling D2). */
 /** Batch 3 adds referral_drafts (off; migration 20261123000100, atlas-batch3-shapes §0). */
-export type WorkflowSettingKey = 'intake_prompt_enabled' | 'service_items_enabled' | 'visa_passport_tasks_enabled' | 'prefill_auto_fill' | 'referral_drafts';
+/** Deals work filters add deals_work_filters (off; migration 20261211000100, redesign leftovers item 1). */
+/** Phone search adds phone_search (off; migration 20261211000200, redesign leftovers item 2). */
+export type WorkflowSettingKey =
+  | 'intake_prompt_enabled'
+  | 'service_items_enabled'
+  | 'visa_passport_tasks_enabled'
+  | 'prefill_auto_fill'
+  | 'referral_drafts'
+  | 'deals_work_filters'
+  | 'phone_search';
 export const WORKFLOW_SETTING_KEYS = [
   'intake_prompt_enabled',
   'service_items_enabled',
   'visa_passport_tasks_enabled',
   'prefill_auto_fill',
   'referral_drafts',
+  'deals_work_filters',
+  'phone_search',
 ] as const satisfies readonly WorkflowSettingKey[];
 export interface WorkflowSettingsView {
   intakePromptEnabled: boolean;
@@ -842,6 +935,10 @@ export interface WorkflowSettingsView {
    * without migration B (Unknown, never Off).
    */
   referralDrafts?: boolean;
+  /** Deals work filters (migration 20261211000100): absent on an older database (Unknown on Settings, treated as off elsewhere). */
+  dealsWorkFilters?: boolean;
+  /** Phone search (migration 20261211000200): absent on an older database (Unknown on Settings). Screens read the switch through phone_search_enabled(). */
+  phoneSearch?: boolean;
   updatedAt: string | null;
 }
 export const WORKFLOW_SETTING_LABEL: Record<WorkflowSettingKey, { title: string; detail: string }> = {
@@ -865,6 +962,18 @@ export const WORKFLOW_SETTING_LABEL: Record<WorkflowSettingKey, { title: string;
     // DA-239 (copy-catalogue §16.12).
     detail:
       'On: Sales and branch Managers can start quotations and itineraries for customers not in Bitrix yet. Until a draft is linked to a Bitrix lead or deal, only its owner and the branch Manager can open it; a booking starts only from a linked, confirmed deal. A draft with no changes for 90 days (India time) closes on its own, unless a quotation from it is already tied to a deal; it stays readable and can be reopened, and nothing is deleted. Off: no new referral drafts, and nothing closes on its own; existing drafts keep working (change, link, close, reopen). Turning it on again starts the 90 days again for every open draft. The Quotations and Itineraries lists work either way.',
+  },
+  // Redesign leftovers item 1 (plan section 3.1).
+  deals_work_filters: {
+    title: 'Work filters on the Deals list',
+    detail:
+      'On: Sales and branch Managers see the filters Needs booking, Drafts, Missing details and Returned on the Deals list, each showing exactly the deals behind the same number on Home, longest waiting first. The Home rows for those numbers open the Deals list with that filter. Needs booking shows only while “Count of won deals with no booking (on Home)” is on. Other roles see the list as before. Off: the Deals list shows All, Owned by you and Assigned to you as before, and the Home rows open the full list. Nothing is created, changed or deleted either way.',
+  },
+  // Redesign leftovers item 2 (phone-search-contract.md section 9, ST-1 to ST-3).
+  phone_search: {
+    title: 'Search by mobile number',
+    detail:
+      "On: everyone can find a Deal or Lead by typing a customer's full 10-digit mobile number. A person only gets records they can already open, and the number is never shown. Lead numbers are checked in Bitrix at search time (read only). Each person can make 30 such searches an hour. Searches are counted, never the number. Off: search works by reference, Bitrix number and Customer and trip only, as before.",
   },
   // DA-171 / DA-172 (copy-catalogue §16.11).
   prefill_auto_fill: {
@@ -1618,6 +1727,23 @@ export interface DraftSaveResult {
   contentHash: string;
 }
 
+/**
+ * Book now travellers save answer (booking reliability B1-4;
+ * saveBookingTravellersAction). `index` is the position among the named rows
+ * posted in this save (0-based, in posted order); `seq` is the passenger
+ * number the database stored for that row. Named BookingTravellersSaveResult
+ * because TravellersSaveResult already exists (the B1 intake save, above).
+ */
+export interface BookingTravellersSaveResult extends DraftSaveResult {
+  travellers: ReadonlyArray<{ index: number; seq: number; fullName: string; type: TravellerType }>;
+}
+
+/** Read of the saved passengers after an unknown outcome (B1-4). Never sends anything. */
+export interface SavedTravellersRead {
+  rowVersion: number;
+  travellers: ReadonlyArray<{ seq: number; fullName: string; type: TravellerType }>;
+}
+
 // ---------------------------------------------------------------------------
 // Travellers: extra details, identity (restricted) and participation
 // ---------------------------------------------------------------------------
@@ -1683,8 +1809,27 @@ export interface TravellerIdentityFields {
 }
 export interface TravellerIdentitySaveResult {
   seq: number;
+  /** The identity row's version, as today. */
   rowVersion: number;
+  /**
+   * Booking reliability B2-1: the stored age (whole years at the trip start)
+   * after this save. Absent on a database without the change.
+   */
+  ageYears?: number | null;
+  /**
+   * B2-1: set when this save changed the stored age, which moves the draft's
+   * version; the screen records it as its own save (recordSave(from, to)).
+   */
+  draftRowVersion?: { from: number; to: number } | null;
 }
+
+/** booking_passport_items_add answer (booking reliability B2-2): one passport service per applicant. */
+export interface PassportBatchResult extends DraftSaveResult {
+  items: ReadonlyArray<{ itemId: string; itemNo: number; travellerSeq: number }>;
+}
+
+/** Most applicants one passport batch may add (the Deal limit of 20 services still applies). */
+export const PASSPORT_BATCH_MAX = 20;
 
 /** "K1234567" → "••••4567"; null/short → as is (never more than the last 4). */
 export function maskPassportNumber(value: string | null | undefined): string | null {
@@ -2162,6 +2307,32 @@ export interface BookNowView {
    * off or nothing was read yet.
    */
   prefill?: PrefillView;
+  /**
+   * Booking reliability B1-3: optional Book now parts that failed to load on
+   * this render. Empty = all loaded. A part listed here shows BOOK_RELIABILITY_TEXT
+   * in its place; a missing checklist never reads as "ready".
+   */
+  partsNotLoaded: readonly BookNowPart[];
+}
+
+/** Optional Book now parts that failed to load on this render (booking reliability B1-3). Empty = all loaded. */
+export type BookNowPart = 'checklist' | 'claims' | 'history' | 'idProofCopies';
+
+/**
+ * What the booking form layout hands to the screen host (booking reliability
+ * B1-3). `Props` is today's props of BookingFormScreen, unchanged (the view
+ * type lives in src/views; this module does not import it).
+ */
+export type BookingFormLoad<Props extends object> = ({ status: 'ok' } & Props) | { status: 'refresh_failed' };
+
+/**
+ * Props of BookingFormHost (src/views/booking-form/booking-form-host.tsx, B1-3).
+ * The host keeps the last good `ok` load in page memory: on `refresh_failed`
+ * with a last good load it keeps the form mounted and shows refreshFailed;
+ * without one (first load) it shows the unavailable view.
+ */
+export interface BookingFormHostProps<Props extends object> {
+  load: BookingFormLoad<Props>;
 }
 
 /** Where a converted booking version came from (Book now review and submitted views). */

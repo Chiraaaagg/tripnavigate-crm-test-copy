@@ -51,6 +51,14 @@ export interface IntakeConfig {
    * (switch bitrix_trip_details_read). Absent (older database) = off.
    */
   tripDetailsRead?: boolean;
+  /**
+   * S4: the Lead scope pass watermark (lead_reconciled_at), present only when
+   * the row was read with WORKER_INTAKE_CONFIG_COLUMNS (the worker's config
+   * read), so the sync does not read it a second time. null = never
+   * reconciled. Absent = not read here, or not a readable timestamp: the
+   * watermark store then reads it itself, as before.
+   */
+  leadReconciledAt?: string | null;
 }
 
 export type IntakeMode = 'manifest' | 'scope';
@@ -77,6 +85,13 @@ export const B13_NAME_INTAKE_CONFIG_COLUMNS = `${B12_COPY_INTAKE_CONFIG_COLUMNS}
 /** Voice-note batch (20261128000100): the trip details switch is read with the config too. */
 export const INTAKE_CONFIG_COLUMNS = `${B13_NAME_INTAKE_CONFIG_COLUMNS}, bitrix_trip_details_read`;
 
+/**
+ * S4: the worker's config read adds the Lead watermark, saving one Data API
+ * call per sync run. Only callers that ask for it (selectIntakeConfig with
+ * `leadWatermark: true`) use this list; every other reader is unchanged.
+ */
+export const WORKER_INTAKE_CONFIG_COLUMNS = `${INTAKE_CONFIG_COLUMNS}, lead_reconciled_at`;
+
 /** PostgREST / Postgres answer for a column the database does not have. */
 export function isMissingColumnError(error: { code?: string } | null | undefined): boolean {
   return error?.code === '42703' || error?.code === 'PGRST204';
@@ -87,12 +102,25 @@ export function isMissingColumnError(error: { code?: string } | null | undefined
  * does not have the Batch 1, B1.2 or B1.1d columns yet, again with the next older column
  * list, so a new app on an older database never stops the sync (the missing
  * switches read as off). `select` runs the query for the given column list.
+ * S4: with `leadWatermark: true` the first attempt is WORKER_INTAKE_CONFIG_COLUMNS
+ * (adds lead_reconciled_at); a database without that column falls back to the
+ * same chain as every other caller.
  */
 export async function selectIntakeConfig<R extends { error: { code?: string } | null }>(
   select: (columns: string) => PromiseLike<R>,
+  options: { leadWatermark?: boolean } = {},
 ): Promise<R> {
-  let result = await select(INTAKE_CONFIG_COLUMNS);
-  for (const older of [B13_NAME_INTAKE_CONFIG_COLUMNS, B12_COPY_INTAKE_CONFIG_COLUMNS, B12_INTAKE_CONFIG_COLUMNS, B11_INTAKE_CONFIG_COLUMNS, LEGACY_INTAKE_CONFIG_COLUMNS]) {
+  const lists = [
+    ...(options.leadWatermark === true ? [WORKER_INTAKE_CONFIG_COLUMNS] : []),
+    INTAKE_CONFIG_COLUMNS,
+    B13_NAME_INTAKE_CONFIG_COLUMNS,
+    B12_COPY_INTAKE_CONFIG_COLUMNS,
+    B12_INTAKE_CONFIG_COLUMNS,
+    B11_INTAKE_CONFIG_COLUMNS,
+    LEGACY_INTAKE_CONFIG_COLUMNS,
+  ];
+  let result = await select(lists[0]!);
+  for (const older of lists.slice(1)) {
     if (!(result.error && isMissingColumnError(result.error))) return result;
     result = await select(older);
   }
@@ -140,7 +168,15 @@ const Row = z.object({
   bitrix_id_proof_copy: z.boolean().nullable().optional().transform((v) => v === true),
   bitrix_name_read: z.boolean().nullable().optional().transform((v) => v === true),
   bitrix_trip_details_read: z.boolean().nullable().optional().transform((v) => v === true),
+  // S4: never fails the row; anything but null or a readable timestamp is dropped.
+  lead_reconciled_at: z.unknown().optional(),
 });
+
+function leadWatermarkOf(value: unknown): { leadReconciledAt: string | null } | Record<string, never> {
+  if (value === null) return { leadReconciledAt: null };
+  if (typeof value === 'string' && !Number.isNaN(Date.parse(value))) return { leadReconciledAt: value };
+  return {};
+}
 
 export function parseIntakeConfigRow(row: unknown): IntakeConfig | null {
   const parsed = Row.safeParse(row);
@@ -165,6 +201,7 @@ export function parseIntakeConfigRow(row: unknown): IntakeConfig | null {
     idProofCopy: r.bitrix_id_proof_copy,
     bitrixNameRead: r.bitrix_name_read,
     tripDetailsRead: r.bitrix_trip_details_read,
+    ...leadWatermarkOf(r.lead_reconciled_at),
   };
 }
 

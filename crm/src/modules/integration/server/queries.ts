@@ -182,7 +182,10 @@ export function toAutoSync(auto: Res, okRun: Res): AutoSyncView | null {
     lastCalls?: Array<{ at: string; statusCode: number | null; ok: boolean | null; reason: string | null }>;
     failingSince?: string | null;
     runs24h?: unknown;
+    intervalSeconds?: unknown;
   };
+  // S4: only the two cadences the database allows; anything else = older database (30 s assumed).
+  const interval = d.intervalSeconds === 30 || d.intervalSeconds === 300 ? d.intervalSeconds : undefined;
   const ok = okRun && !okRun.error ? (okRun.data as { finished_at?: string } | null) : null;
   return {
     cronInstalled: d.cronInstalled === true && !!d.job,
@@ -192,6 +195,7 @@ export function toAutoSync(auto: Res, okRun: Res): AutoSyncView | null {
     failingSince: d.failingSince ?? null,
     lastSuccessAt: ok?.finished_at ?? null,
     runs24h: toRuns24h(d.runs24h),
+    ...(interval !== undefined ? { intervalSeconds: interval } : {}),
   };
 }
 

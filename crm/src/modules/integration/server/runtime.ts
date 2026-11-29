@@ -26,8 +26,10 @@ function adminClient() {
 
 async function loadConfigRows(): Promise<unknown[]> {
   // B1.1d: falls back to the legacy columns on a database without deal_entry_stage_ids.
-  const { data, error } = await selectIntakeConfig((columns) =>
-    adminClient().from('integration_intake_config').select(columns).eq('source_system', 'bitrix'),
+  // S4: also reads lead_reconciled_at, so the sync run does not read it again.
+  const { data, error } = await selectIntakeConfig(
+    (columns) => adminClient().from('integration_intake_config').select(columns).eq('source_system', 'bitrix'),
+    { leadWatermark: true },
   );
   if (error) throw new Error('intake config unavailable');
   return data ?? [];
@@ -88,10 +90,16 @@ interface WatermarkQuery {
  *   public.integration_record_lead_reconcile_run(p_member_id text, p_started_at timestamptz, p_ok boolean)
  * Until both exist the read fails and the reconcile skips the Lead scope pass
  * (summary.leadScope.unavailable); nothing else changes.
+ *
+ * S4: `loaded` is the value the run's own config read already returned for this
+ * portal (IntakeConfig.leadReconciledAt). When given (null or a timestamp),
+ * read() returns it without another query; absent, read() queries as before.
  */
-export function leadWatermarkStore(memberId: string): LeadWatermarkStore {
+export function leadWatermarkStore(memberId: string, loaded?: string | null): LeadWatermarkStore {
   return {
     async read() {
+      if (loaded === null) return null;
+      if (typeof loaded === 'string' && !Number.isNaN(Date.parse(loaded))) return loaded;
       const table = adminClient().from('integration_intake_config') as unknown as WatermarkQuery;
       const { data, error } = await table
         .select('lead_reconciled_at')
@@ -182,7 +190,8 @@ export function runIntakeWorker(request: Request, trigger: WorkerTrigger = 'manu
     rpc: () => asRpcClient(adminClient()),
     heldDealIds,
     manifestVerifiedAt,
-    leadWatermark: leadWatermarkStore,
+    // S4: reuse the lead_reconciled_at the config read above returned.
+    leadWatermark: (memberId, config) => leadWatermarkStore(memberId, config?.leadReconciledAt),
     // Sync completion §4: the post-run alert check runs after the response.
     schedule: (task) => after(task),
     // B1.2 DEC-43: one ID-proof copy job after ?task=sync, only while the switch is on.

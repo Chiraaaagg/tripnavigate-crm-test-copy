@@ -9,16 +9,20 @@ import { cn } from '@/components/ui/cn';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Input } from '@/components/ui/input';
 import { Notice } from '@/components/ui/notice';
+import { usePhoneSearchEnabled } from '@/components/ui/phone-search-flag';
 import { Table, TableBody, TableCaption } from '@/components/ui/table';
 import type { DealListRowModel, LeadListRowModel } from '@/modules/deals/list-model';
 import {
   type DealSearchResult,
+  type LeadCheck,
   type LeadSearchResult,
   normaliseSearchQuery,
+  queryShape,
   SEARCH_FIELD,
   SEARCH_LIMITS,
   type SearchErrorCode,
   type SearchKind,
+  type SearchMatchedBy,
   searchQueryLength,
 } from '@/modules/search/contracts';
 import { ListToolbar } from './list-parts';
@@ -44,6 +48,14 @@ import { SEARCH_TEXT, type SearchNoun } from './list-search-text';
  *
  * Without script neither box is shown (it could not work), as before; the
  * list itself always renders.
+ *
+ * Phone search (phone-search-contract.md section 8.1), only while the
+ * `phone_search` switch is On (usePhoneSearchEnabled): a number that is not a
+ * complete 10-digit mobile is not sent and the box says why; a full mobile is
+ * sent as today and the server routes it. Phone results use their own words
+ * (PH-2 to PH-6) and never show or keep the number: the view keeps an empty
+ * query, and the number stays only in the field's own value. With the switch
+ * Off the box is as before.
  */
 const noop = () => () => {};
 
@@ -154,21 +166,35 @@ type SearchReply<R> =
       rows: R[];
       nextAfter: string | null;
       titlesSearched: boolean;
+      matchedBy: SearchMatchedBy;
+      more: boolean;
+      /** Leads only. */
+      leadCheck?: LeadCheck;
     }
-  | { ok: false; query: string; code: SearchErrorCode; message: string };
+  | { ok: false; query: string; code: SearchErrorCode; message: string; retryAfterMinutes?: number };
 
 /** What the area below the box shows. "Searching" is a flag on top (the last answer stays visible while the next loads). */
 type SearchView<R> =
   | { state: 'idle' }
   | { state: 'too_short' }
+  /** Phone search only: not a complete mobile (MI-1) or not a mobile (MI-2). Nothing was sent. */
+  | { state: 'mobile_hint'; shape: 'mobile_incomplete' | 'mobile_invalid' }
   | { state: 'refused'; code: 'not_authorized' | 'unexpected' }
+  /** Phone search only: the hourly limit was reached (PH-7). */
+  | { state: 'rate_limited'; minutes: number }
   | {
       state: 'results';
+      /** '' for phone results: the number is never kept outside the field. */
       query: string;
       rows: R[];
       nextAfter: string | null;
       titlesSearched: boolean;
       moreFailed: boolean;
+      matchedBy: SearchMatchedBy;
+      /** Phone results: more than PHONE_SEARCH.maxHits matched. */
+      more: boolean;
+      /** Leads phone results: Leads could not be checked in Bitrix (PH-6). */
+      leadsUnchecked: boolean;
     };
 
 interface ServerSearchProps {
@@ -222,6 +248,7 @@ function ServerSearch<R extends SearchRow>({
 }) {
   const id = useId();
   const mounted = useMounted();
+  const phoneOn = usePhoneSearchEnabled();
   const [query, setQuery] = useState('');
   const [mode, setMode] = useState<'server' | 'page'>('server');
   const [view, setView] = useState<SearchView<R>>({ state: 'idle' });
@@ -280,7 +307,18 @@ function ServerSearch<R extends SearchRow>({
     if (mode === 'page') return;
     // A press while a search runs is ignored (the button says "Searching…", aria-busy); Clear search ends the wait.
     if (searching) return;
-    if (searchQueryLength(normaliseSearchQuery(query)) < SEARCH_LIMITS.minLength) {
+    const normalised = normaliseSearchQuery(query);
+    // Switch Off: queryShape is never consulted (contract 8.2).
+    const shape = phoneOn && normalised !== '' ? queryShape(normalised) : 'text';
+    if (shape === 'mobile_incomplete' || shape === 'mobile_invalid') {
+      ticket.current += 1;
+      setSearching(false);
+      setView({ state: 'mobile_hint', shape });
+      setAnnounce(shape === 'mobile_invalid' ? SEARCH_TEXT.phone.invalid : SEARCH_TEXT.phone.incomplete);
+      inputRef.current?.focus();
+      return;
+    }
+    if (searchQueryLength(normalised) < SEARCH_LIMITS.minLength) {
       ticket.current += 1;
       setSearching(false);
       setView({ state: 'too_short' });
@@ -301,6 +339,10 @@ function ServerSearch<R extends SearchRow>({
     } else if (code === 'too_short') {
       setView({ state: 'too_short' });
       setAnnounce(SEARCH_TEXT.tooShort);
+    } else if (code === 'rate_limited') {
+      const minutes = reply?.retryAfterMinutes ?? 60;
+      setView({ state: 'rate_limited', minutes });
+      setAnnounce(SEARCH_TEXT.phone.rateLimited(minutes));
     } else {
       setView({ state: 'refused', code });
       setAnnounce(code === 'not_authorized' ? SEARCH_TEXT.notAuthorized(noun) : SEARCH_TEXT.failed);
@@ -319,7 +361,25 @@ function ServerSearch<R extends SearchRow>({
     }
     if (mine !== ticket.current) return;
     setSearching(false);
-    if (reply?.ok) {
+    if (reply?.ok && reply.matchedBy === 'phone') {
+      // Phone results: no query kept, no Show more, PH words (contract 8.1).
+      setView({
+        state: 'results',
+        query: '',
+        rows: reply.rows,
+        nextAfter: null,
+        titlesSearched: false,
+        moreFailed: false,
+        matchedBy: 'phone',
+        more: reply.more,
+        leadsUnchecked: reply.leadCheck === 'unavailable',
+      });
+      setAnnounce(
+        reply.rows.length === 0
+          ? `${SEARCH_TEXT.phone.noResultsTitle(noun)} ${SEARCH_TEXT.phone.noResultsBody}`
+          : SEARCH_TEXT.phone.found(reply.rows.length, reply.more),
+      );
+    } else if (reply?.ok) {
       setView({
         state: 'results',
         query: reply.query,
@@ -327,6 +387,9 @@ function ServerSearch<R extends SearchRow>({
         nextAfter: reply.nextAfter,
         titlesSearched: reply.titlesSearched,
         moreFailed: false,
+        matchedBy: 'text',
+        more: reply.nextAfter !== null,
+        leadsUnchecked: false,
       });
       setAnnounce(
         reply.rows.length === 0
@@ -342,7 +405,7 @@ function ServerSearch<R extends SearchRow>({
     // The results this press belongs to. A new search or Clear search bumps the ticket, so a late answer is dropped.
     const current = view;
     const mine = ticket.current;
-    if (current.state !== 'results') return;
+    if (current.state !== 'results' || current.matchedBy === 'phone') return;
     let reply: SearchReply<R> | null;
     try {
       reply = await action(formData);
@@ -370,6 +433,9 @@ function ServerSearch<R extends SearchRow>({
   };
 
   const tooShort = view.state === 'too_short';
+  const mobileHint = view.state === 'mobile_hint' ? view.shape : null;
+  const fieldError = tooShort || mobileHint !== null;
+  const byPhone = results?.matchedBy === 'phone';
   const label = mode === 'page' ? 'Search this page' : SEARCH_TEXT.label(noun);
 
   return (
@@ -395,7 +461,7 @@ function ServerSearch<R extends SearchRow>({
                   type="search"
                   value={query}
                   maxLength={SEARCH_LIMITS.maxLength}
-                  invalid={tooShort}
+                  invalid={fieldError}
                   onChange={(event) => {
                     const next = event.target.value;
                     // Emptying the box (the browser's own × or deleting every character) is Clear search (Echo-B L3).
@@ -408,6 +474,12 @@ function ServerSearch<R extends SearchRow>({
                     else if (tooShort && searchQueryLength(normaliseSearchQuery(next)) >= SEARCH_LIMITS.minLength) {
                       setView({ state: 'idle' });
                       setAnnounce('');
+                    } else if (mobileHint) {
+                      const shape = queryShape(normaliseSearchQuery(next));
+                      if (shape === 'text' || shape === 'mobile') {
+                        setView({ state: 'idle' });
+                        setAnnounce('');
+                      }
                     }
                   }}
                   onKeyDown={(event) => {
@@ -418,8 +490,12 @@ function ServerSearch<R extends SearchRow>({
                     }
                   }}
                   placeholder={mode === 'page' ? 'Name, trip or reference' : SEARCH_TEXT.placeholder}
-                  aria-describedby={tooShort ? `${errorId} ${hintId}` : hintId}
+                  aria-describedby={fieldError ? `${errorId} ${hintId}` : hintId}
                   autoComplete="off"
+                  inputMode="search"
+                  spellCheck={false}
+                  autoCorrect="off"
+                  autoCapitalize="off"
                   enterKeyHint="search"
                   // The legacy stylesheet pads every input; the icon needs the wider left padding.
                   className="pl-9!"
@@ -433,15 +509,15 @@ function ServerSearch<R extends SearchRow>({
                 </Button>
               ) : null}
             </div>
-            {tooShort ? (
-              <p id={errorId} className="m-0 flex items-start gap-1.5 text-sm font-medium text-status-danger">
+            {fieldError ? (
+              <p id={errorId} className="m-0 flex items-start gap-1.5 text-sm font-medium text-status-danger" data-slot="search-error">
                 <CircleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
-                <span>{SEARCH_TEXT.tooShort}</span>
+                <span>{mobileHint === 'mobile_invalid' ? SEARCH_TEXT.phone.invalid : mobileHint === 'mobile_incomplete' ? SEARCH_TEXT.phone.incomplete : SEARCH_TEXT.tooShort}</span>
               </p>
             ) : null}
             {/* DA-302 visible hint; in the page-only fallback, DA-101a as today (the label names the scope). */}
             <p id={hintId} className={mode === 'page' ? 'sr-only' : 'm-0 text-sm text-quiet'}>
-              {mode === 'page' ? 'Searches this page only.' : SEARCH_TEXT.hint(noun)}
+              {mode === 'page' ? 'Searches this page only.' : phoneOn ? SEARCH_TEXT.phone.listHint(noun) : SEARCH_TEXT.hint(noun)}
             </p>
             {mode === 'page' && pageResult ? <p className="m-0 text-sm text-copy">{pageResultText(noun, pageResult)}</p> : null}
             {/* One polite live region for every change: searching, counts, refusals, clearing. */}
@@ -464,6 +540,11 @@ function ServerSearch<R extends SearchRow>({
           {view.code === 'not_authorized' ? SEARCH_TEXT.notAuthorized(noun) : SEARCH_TEXT.failed}
         </Notice>
       ) : null}
+      {view.state === 'rate_limited' ? (
+        <Notice tone="info" role="none">
+          {SEARCH_TEXT.phone.rateLimited(view.minutes)}
+        </Notice>
+      ) : null}
 
       {results ? (
         <section ref={resultsRef} aria-labelledby={headingId} aria-busy={searching || undefined} data-slot="search-results">
@@ -473,14 +554,14 @@ function ServerSearch<R extends SearchRow>({
             </h2>
             {results.rows.length > 0 ? (
               <p className="m-0 text-sm font-semibold wrap-anywhere text-ink" data-slot="search-count">
-                {SEARCH_TEXT.found(results.rows.length, results.query, results.nextAfter !== null)}
+                {byPhone ? SEARCH_TEXT.phone.found(results.rows.length, results.more) : SEARCH_TEXT.found(results.rows.length, results.query, results.nextAfter !== null)}
               </p>
             ) : null}
             <p className="m-0 text-sm text-copy" data-slot="search-filters-note">
               {SEARCH_TEXT.filtersNote(filterActive)}
             </p>
             {/* DA-305 (or its number / "@" variant); with no results the DA-310 text already says it. */}
-            {results.titlesSearched || results.rows.length === 0 ? null : (
+            {byPhone || results.titlesSearched || results.rows.length === 0 ? null : (
               <p className="m-0 flex items-start gap-1.5 text-sm text-quiet">
                 <Info aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
                 <span>{SEARCH_TEXT.referencesOnly(results.query)}</span>
@@ -488,19 +569,28 @@ function ServerSearch<R extends SearchRow>({
             )}
             {noun === 'deals' && results.rows.length > 0 ? <p className="m-0 text-sm text-quiet">{SEARCH_TEXT.dealsNoServices}</p> : null}
           </div>
+          {byPhone && results.leadsUnchecked ? (
+            <Notice tone="info" role="none" className="mb-3">
+              {SEARCH_TEXT.phone.leadsUnavailable}
+            </Notice>
+          ) : null}
           {results.rows.length === 0 ? (
             <Card>
               <EmptyState
                 icon={SearchX}
                 headingLevel={3}
-                title={<span className="wrap-anywhere">{SEARCH_TEXT.noResultsTitle(results.query, noun, results.titlesSearched)}</span>}
-                description={SEARCH_TEXT.noResultsBody(results.query, noun, results.titlesSearched)}
+                title={
+                  <span className="wrap-anywhere">
+                    {byPhone ? SEARCH_TEXT.phone.noResultsTitle(noun) : SEARCH_TEXT.noResultsTitle(results.query, noun, results.titlesSearched)}
+                  </span>
+                }
+                description={byPhone ? SEARCH_TEXT.phone.noResultsBody : SEARCH_TEXT.noResultsBody(results.query, noun, results.titlesSearched)}
               />
             </Card>
           ) : (
             <Card>
-              {renderRows(results.rows, SEARCH_TEXT.caption(results.query, noun))}
-              {results.nextAfter !== null ? (
+              {renderRows(results.rows, byPhone ? SEARCH_TEXT.phone.caption(noun) : SEARCH_TEXT.caption(results.query, noun))}
+              {!byPhone && results.nextAfter !== null ? (
                 <div className="flex flex-col gap-2 border-t border-line px-4.5 py-3">
                   <HandForm action={runMore} className="flex">
                     <input type="hidden" name={SEARCH_FIELD.query} value={results.query} />
