@@ -170,9 +170,37 @@ export interface WalkthroughForViewer {
   due: readonly TourKey[];
   /** Why each due tour shows. */
   dueReasons: Partial<Record<TourKey, DueReason>>;
+  /**
+   * True when the database answered (switch On or Off); absent after an error,
+   * a missing function or an unreadable reply. Only an answered "nothing to
+   * show" is remembered for the sign-in (WALKTHROUGH_QUIET_PATH), so a passing
+   * error never hides the tours for a whole session.
+   */
+  answered?: boolean;
 }
 
 export const WALKTHROUGH_OFF: WalkthroughForViewer = { enabled: false, tours: [], due: [], dueReasons: {} };
+
+/**
+ * Plan 5.3 ("one small read per sign-in for people with unfinished tours,
+ * none afterwards"): once the read says there is nothing to show, the frame
+ * tells the server, which keeps that in a small cookie for this sign-in, and
+ * the frame then skips the read.
+ * - 'off': the switch was Off at the read (no tour, no "Show me around");
+ * - 'none': the switch was On and no tour shows by itself any more ("Show me
+ *   around" stays; its steps are read when it is pressed).
+ * The cookie holds only this word and a one-way tag of the tour versions and
+ * the sign-in (server/quiet.ts): no name, no id, no role. A new sign-in or a
+ * changed tour makes it count for nothing; signing out removes it.
+ */
+export const WALKTHROUGH_QUIET = ['off', 'none'] as const;
+export type WalkthroughQuiet = (typeof WALKTHROUGH_QUIET)[number];
+
+/** Route handler that stores the remembered "nothing to show" (POST {"state":"off"|"none"}; app/api/walkthrough/quiet). */
+export const WALKTHROUGH_QUIET_PATH = '/api/walkthrough/quiet';
+
+/** Reads the person's tours on demand ("Show me around" after a remembered 'none'); loadWalkthroughAction in server/actions.ts. */
+export type LoadWalkthroughAction = () => Promise<WalkthroughForViewer>;
 
 /** Input of the mark action: the tour key and version shown, and what the person did. */
 export interface MarkTourInput {

@@ -3,9 +3,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const requireStaff = vi.fn();
 vi.mock('@/modules/identity/server/session', () => ({ requireStaff: () => requireStaff() }));
 
-import { markTourAction } from '@/modules/walkthrough/server/actions';
+import { rememberedWalkthrough } from '@/modules/walkthrough/resolve';
+import { loadWalkthroughAction, markTourAction } from '@/modules/walkthrough/server/actions';
 import { loadDueTour, loadWalkthrough, loadWalkthroughEnabled, parseWalkthroughState } from '@/modules/walkthrough/server/load';
 import { acceptMarkInput, mapMarkError, markTour } from '@/modules/walkthrough/server/mark';
+import { dueTourForPage, replayTourForPage } from '@/modules/walkthrough/contracts';
 import { TOURS } from '@/modules/walkthrough/tours';
 
 /*
@@ -39,8 +41,8 @@ function fakeStaff(reply: Reply, roles: string[] = ['sales']) {
 const ON = (tours: unknown[] = [], over: Record<string, unknown> = {}) => ({ data: { enabled: true, dealsWorkFilters: true, intakePrompt: true, phoneSearch: true, tours, ...over } });
 
 describe('parseWalkthroughState', () => {
-  it('Off for anything that is not a full reply with enabled true', () => {
-    const off = { enabled: false, dealsWorkFilters: false, intakePrompt: false, phoneSearch: false, stored: [] };
+  it('Off for anything that is not a full reply with enabled true (not answered: never remembered)', () => {
+    const off = { answered: false, enabled: false, dealsWorkFilters: false, intakePrompt: false, phoneSearch: false, stored: [] };
     for (const data of [null, true, 'on', {}, { enabled: true }, { enabled: 'true', dealsWorkFilters: true, intakePrompt: true, tours: [] },
       { enabled: true, dealsWorkFilters: true, intakePrompt: true, tours: 'x' }, { enabled: false, dealsWorkFilters: true, intakePrompt: true, tours: [] },
       { enabled: true, dealsWorkFilters: true, intakePrompt: true, phoneSearch: true, tours: Array(9).fill({}) },
@@ -52,7 +54,18 @@ describe('parseWalkthroughState', () => {
   it('keeps readable rows and drops an unreadable one (that tour counts as never seen)', () => {
     const good = { tourKey: 'sales', tourVersion: 1, state: 'later', laterCount: 1, laterThisSession: false };
     const r = parseWalkthroughState(ON([good, { ...good, tourKey: 'admin' }, { ...good, state: 'seen' }, { ...good, tourVersion: 0 }]).data);
-    expect(r).toEqual({ enabled: true, dealsWorkFilters: true, intakePrompt: true, phoneSearch: true, stored: [good] });
+    expect(r).toEqual({ answered: true, enabled: true, dealsWorkFilters: true, intakePrompt: true, phoneSearch: true, stored: [good] });
+  });
+
+  it('a readable reply with the switch Off is Off and answered (may be remembered for the sign-in)', () => {
+    expect(parseWalkthroughState({ enabled: false, dealsWorkFilters: true, intakePrompt: false, phoneSearch: true, tours: [] })).toEqual({
+      answered: true,
+      enabled: false,
+      dealsWorkFilters: false,
+      intakePrompt: false,
+      phoneSearch: false,
+      stored: [],
+    });
   });
 });
 
@@ -64,6 +77,18 @@ describe('loadWalkthrough and the switch reader', () => {
       expect(await loadWalkthrough(staff)).toEqual({ enabled: false, tours: [], due: [], dueReasons: {} });
       expect(calls.every((c) => c.fn === 'walkthrough_state' && c.args === undefined)).toBe(true);
     }
+  });
+
+  it('answered: true after a real answer (On or Off), absent after an error', async () => {
+    expect((await loadWalkthrough(fakeStaff(ON()).staff)).answered).toBe(true);
+    expect(await loadWalkthrough(fakeStaff({ data: { enabled: false, dealsWorkFilters: false, intakePrompt: false, phoneSearch: false, tours: [] } }).staff)).toEqual({
+      enabled: false,
+      tours: [],
+      due: [],
+      dueReasons: {},
+      answered: true,
+    });
+    expect('answered' in (await loadWalkthrough(fakeStaff({ error: { code: '40001' } }).staff))).toBe(false);
   });
 
   it('roles come from the session memberships: a Sales person gets the shared and Sales tours', async () => {
@@ -165,5 +190,52 @@ describe('markTourAction', () => {
     requireStaff.mockRejectedValue(new Error('NEXT_REDIRECT'));
     await expect(markTourAction({ tourKey: 'sales', tourVersion: TOURS.sales.version, state: 'done' })).rejects.toThrow('NEXT_REDIRECT');
     expect(calls).toEqual([]);
+  });
+});
+
+describe('loadWalkthroughAction ("Show me around" after a remembered "nothing to show")', () => {
+  beforeEach(() => {
+    requireStaff.mockReset();
+  });
+
+  it('runs requireStaff() first, then the one walkthrough read under that session', async () => {
+    const { staff, calls } = fakeStaff(ON(), ['sales']);
+    requireStaff.mockResolvedValue(staff);
+    const w = await loadWalkthroughAction();
+    expect(requireStaff).toHaveBeenCalledTimes(1);
+    expect(calls.map((c) => c.fn)).toEqual(['walkthrough_state']);
+    expect(w.tours.map((t) => t.key)).toEqual(['everyone', 'sales']);
+    expect(w.tours.every((t) => t.steps.length > 0)).toBe(true);
+  });
+
+  it('nothing is read when requireStaff() refuses', async () => {
+    const { calls } = fakeStaff(ON());
+    requireStaff.mockRejectedValue(new Error('NEXT_REDIRECT'));
+    await expect(loadWalkthroughAction()).rejects.toThrow('NEXT_REDIRECT');
+    expect(calls).toEqual([]);
+  });
+});
+
+describe('rememberedWalkthrough (the frame with a remembered "nothing to show": no read)', () => {
+  it('the tours the roles hold, with page and version and no steps; nothing due; never answered', () => {
+    const w = rememberedWalkthrough(['sales', 'flight', 'viewer']);
+    expect(w).toEqual({
+      enabled: true,
+      tours: [
+        { key: 'everyone', version: TOURS.everyone.version, page: TOURS.everyone.page, steps: [] },
+        { key: 'sales', version: TOURS.sales.version, page: TOURS.sales.page, steps: [] },
+        { key: 'flight', version: TOURS.flight.version, page: TOURS.flight.page, steps: [] },
+      ],
+      due: [],
+      dueReasons: {},
+    });
+    expect('answered' in w).toBe(false);
+  });
+
+  it('"Show me around" can still name its page: the role tour of this page, else the shared tour on Home', () => {
+    const w = rememberedWalkthrough(['sales']);
+    expect(replayTourForPage(w, '/app/deals')?.key).toBe('sales');
+    expect(replayTourForPage(w, '/app/approvals')?.page).toBe('/app');
+    expect(dueTourForPage(w, '/app')).toBeNull();
   });
 });

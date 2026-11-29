@@ -1,14 +1,17 @@
 'use client';
 
 import { Compass } from 'lucide-react';
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { createContext, type MouseEvent, type ReactNode, useCallback, useContext, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { createContext, type MouseEvent, type ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { cn, focusRing } from '@/components/ui/cn';
-import { ProductTour, type ProductTourStep, type TourEnd } from '@/components/ui/product-tour';
+// Types only (erased): the tour card and framer-motion are not in the frame's bundle; see ProductTour below.
+import type { ProductTourStep, TourEnd } from '@/components/ui/product-tour';
 import { isPhoneViewport } from '@/components/ui/product-tour-placement';
 import {
   dueTourForPage,
+  type LoadWalkthroughAction,
   type MarkTourAction,
   replayTourForPage,
   type Tour,
@@ -16,9 +19,12 @@ import {
   TOUR_TEXT,
   tourPath,
   WALKTHROUGH_OFF,
+  WALKTHROUGH_QUIET_PATH,
   type WalkthroughForViewer,
+  type WalkthroughQuiet,
   withoutDue,
 } from '@/modules/walkthrough/contracts';
+import { anotherDialogOpen, isFrozenFormPath } from './guards';
 import { domTargets, resolveTarget, stepIsOnScreen } from './targets';
 
 /*
@@ -38,19 +44,54 @@ import { domTargets, resolveTarget, stepIsOnScreen } from './targets';
  * "Show me around" (account menu, only while the switch is On) replays the
  * tour of this page, or the shared tour on Home. A replay that ends with a
  * click outside stores nothing, so a finished tour never comes back by itself.
+ *
+ * Speed (plan 5.3; review-walkthrough.md P2-1, P2-2):
+ * - The tour card (ProductTour, with framer-motion) is loaded only when a
+ *   tour is about to start (due here, or "Show me around"); never in the
+ *   frame's own bundle, never on the server.
+ * - When the read says there is nothing to show (switch Off, or no tour left
+ *   to show by itself), the frame tells the server once
+ *   (WALKTHROUGH_QUIET_PATH); for the rest of the sign-in the layout skips
+ *   the read. With 'none' remembered, "Show me around" reads the steps when
+ *   pressed (config.load).
+ * Also (P3): a tour closes, storing nothing, when the address changes under
+ * it, and does not start while another dialog is open (it waits).
  */
 
 export interface WalkthroughConfig {
   /** Resolved on the server for the signed-in person; a promise never holds the page back. */
   data: WalkthroughForViewer | PromiseLike<WalkthroughForViewer>;
   mark: MarkTourAction;
+  /**
+   * The sign-in remembers "nothing shows by itself" ('none'): `data` holds the
+   * tours' pages without steps (resolve.ts rememberedWalkthrough) and no read
+   * was made. "Show me around" then reads the steps with `load`.
+   */
+  remembered?: boolean;
+  /** Reads the person's tours on demand (server/actions.ts loadWalkthroughAction). */
+  load?: LoadWalkthroughAction;
+  /** Tell the server once when the read says there is nothing to show (the layout only; never in the preview gallery). */
+  rememberQuiet?: boolean;
 }
 
-/** Addresses of the frozen forms: a tour never starts there (second guard; tours run only on their own list page). */
-const FROZEN_FORM_PATH = /^\/app\/(?:deals\/[^/]+\/book(?:\/|$)|purchase\/(?!suppliers(?:\/|$)|rate-contracts(?:\/|$)|payments(?:\/|$)|files(?:\/|$))[^/]+|flight\/[^/]+|visa\/[^/]+)/;
+/** The tour card, loaded only when a tour is about to start (its own chunk with framer-motion; never server-rendered). */
+const loadProductTour = () => import('@/components/ui/product-tour');
+const ProductTour = dynamic(() => loadProductTour().then((m) => m.ProductTour), { ssr: false });
 
-export function isFrozenFormPath(path: string): boolean {
-  return FROZEN_FORM_PATH.test(path);
+/** Remembers "nothing to show" for this sign-in (server/quiet.ts). Fire and forget: a failure only means the next page reads again. */
+function tellServerQuiet(state: WalkthroughQuiet): void {
+  try {
+    void fetch(WALKTHROUGH_QUIET_PATH, {
+      method: 'POST',
+      credentials: 'same-origin',
+      cache: 'no-store',
+      keepalive: true,
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ state }),
+    }).catch(() => undefined);
+  } catch {
+    // No fetch here: nothing remembered.
+  }
 }
 
 /** Wait after the page paints (and after a closing menu sheet hands focus back) before a tour starts. */
@@ -107,6 +148,8 @@ interface ActiveTour {
   tour: Tour;
   cards: ProductTourStep[];
   replay: boolean;
+  /** The address it started on: when the address changes under it, the tour closes and stores nothing. */
+  at: string | null;
 }
 
 /*
@@ -173,28 +216,61 @@ function WalkthroughRunner({ config, currentPath, children }: { config: Walkthro
   const pathname = usePathname();
   const router = useRouter();
   const path = tourPath(currentPath ?? pathname ?? '/');
-  const data = useWalkthroughData(config.data);
+  const initial = useWalkthroughData(config.data);
+  // "Show me around" after a remembered 'none': the tours read on demand, for this frame's data only.
+  const [loaded, setLoaded] = useState<{ source: WalkthroughConfig['data']; value: WalkthroughForViewer } | null>(null);
+  const fresh = loaded && loaded.source === config.data ? loaded.value : null;
+  const data = fresh ?? initial;
+  /** The tours' pages without steps (config.remembered) until "Show me around" reads them. */
+  const outline = !!config.remembered && !fresh;
   // Tours this page session has already marked, taken off the due list without a new read (contracts.ts withoutDue).
   const [marked, setMarked] = useState<{ source: WalkthroughForViewer; keys: readonly TourKey[] }>({ source: data, keys: [] });
   const keys = marked.source === data ? marked.keys : NO_KEYS;
   const w = useMemo(() => keys.reduce<WalkthroughForViewer>((acc, key) => withoutDue(acc, key), data), [keys, data]);
   const [active, setActive] = useState<ActiveTour | null>(null);
-  // A replay waiting for its page (the shared tour opens Home first).
+  // A replay waiting for its page (the shared tour opens Home first), or for its steps (remembered 'none').
   const [pending, setPending] = useState<TourKey | null>(null);
+  const loading = useRef(false);
+
+  // The address changed under an open tour (browser Back, a shortcut): close it and store nothing (it stays due).
+  if (active && active.at !== (pathname ?? null)) setActive(null);
 
   useEffect(() => {
     if (active || !w.enabled || isFrozenFormPath(path)) return;
     const replayKey = pending;
+    // A replay of remembered tours waits for their steps.
+    if (replayKey && outline) return;
     const tour = replayKey ? (w.tours.find((t) => t.key === replayKey && t.page === path) ?? null) : dueTourForPage(w, path);
     if (!tour) return;
-    const timer = window.setTimeout(() => {
+    // A tour is due here: fetch the card's code now, while the page settles.
+    void loadProductTour().catch(() => undefined);
+    let timer = 0;
+    const start = () => {
+      // Never on top of another dialog (quick search, the phone Menu sheet, a confirm box): wait until it closes.
+      if (anotherDialogOpen()) {
+        timer = window.setTimeout(start, START_DELAY_MS);
+        return;
+      }
       setPending(null);
       const cards = cardsFor(tour);
       // No part of this tour is on this screen: show nothing and store nothing.
-      if (cards.length > 0) setActive({ tour, cards, replay: !!replayKey });
-    }, START_DELAY_MS);
+      if (cards.length > 0) setActive({ tour, cards, replay: !!replayKey, at: pathname ?? null });
+    };
+    timer = window.setTimeout(start, START_DELAY_MS);
     return () => window.clearTimeout(timer);
-  }, [w, path, active, pending]);
+  }, [w, path, pathname, active, pending, outline]);
+
+  // Plan 5.3: an answered "nothing to show" is remembered for the sign-in, once per word.
+  const told = useRef<WalkthroughQuiet | null>(config.remembered ? 'none' : null);
+  // Only a real answer counts (not the outline, not a stream still on its way, not an error).
+  const answered = !!data.answered;
+  useEffect(() => {
+    if (!config.rememberQuiet || !answered) return;
+    const quiet: WalkthroughQuiet | null = !w.enabled ? 'off' : w.due.length === 0 ? 'none' : null;
+    if (!quiet || told.current === quiet) return;
+    told.current = quiet;
+    tellServerQuiet(quiet);
+  }, [config.rememberQuiet, answered, w]);
 
   const onEnd = useCallback(
     (how: TourEnd) => {
@@ -211,10 +287,28 @@ function WalkthroughRunner({ config, currentPath, children }: { config: Walkthro
   const replayTour = w.enabled ? replayTourForPage(w, path) : null;
   const replay = useCallback(() => {
     if (!replayTour) return;
+    const load = config.load;
+    if (outline && !load) return;
     setActive(null);
     setPending(replayTour.key);
+    void loadProductTour().catch(() => undefined);
+    if (outline && load && !loading.current) {
+      // Remembered 'none': read the steps now (one read, on demand). Switched Off since: nothing shows and the link goes.
+      loading.current = true;
+      const source = config.data;
+      load().then(
+        (value) => {
+          loading.current = false;
+          setLoaded({ source, value });
+        },
+        () => {
+          loading.current = false;
+          setPending(null);
+        },
+      );
+    }
     if (replayTour.page !== path) router.push(replayTour.page);
-  }, [replayTour, path, router]);
+  }, [replayTour, outline, config.load, config.data, path, router]);
 
   // One store for the life of the frame (see ReplayStore): the provider value never changes.
   const [store] = useState(createReplayStore);
@@ -226,7 +320,9 @@ function WalkthroughRunner({ config, currentPath, children }: { config: Walkthro
   return (
     <WalkthroughContext.Provider value={store}>
       {children}
-      <ProductTour key={active ? `${active.tour.key}-${active.replay ? 'replay' : 'due'}` : 'none'} steps={active?.cards ?? []} open={!!active} onEnd={onEnd} />
+      {active ? (
+        <ProductTour key={`${active.tour.key}-${active.replay ? 'replay' : 'due'}`} steps={active.cards} open onEnd={onEnd} />
+      ) : null}
     </WalkthroughContext.Provider>
   );
 }

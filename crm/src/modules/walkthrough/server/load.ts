@@ -38,6 +38,8 @@ const ReplySchema = z.object({
 });
 
 export interface WalkthroughRead {
+  /** The database answered with a readable reply (On or Off); false after any error. */
+  answered: boolean;
   enabled: boolean;
   dealsWorkFilters: boolean;
   intakePrompt: boolean;
@@ -45,18 +47,24 @@ export interface WalkthroughRead {
   stored: StoredTourState[];
 }
 
-const OFF_READ: WalkthroughRead = { enabled: false, dealsWorkFilters: false, intakePrompt: false, phoneSearch: false, stored: [] };
+const OFF_READ: WalkthroughRead = { answered: false, enabled: false, dealsWorkFilters: false, intakePrompt: false, phoneSearch: false, stored: [] };
+const ANSWERED_OFF: WalkthroughRead = { ...OFF_READ, answered: true };
 
-/** Parses the database reply; anything unreadable is Off. A single unreadable row is dropped (that tour counts as never seen). */
+/**
+ * Parses the database reply; anything unreadable is Off (not answered). A
+ * readable reply with the switch Off is Off and answered. A single unreadable
+ * row is dropped (that tour counts as never seen).
+ */
 export function parseWalkthroughState(data: unknown): WalkthroughRead {
   const reply = ReplySchema.safeParse(data);
-  if (!reply.success || !reply.data.enabled) return OFF_READ;
+  if (!reply.success) return OFF_READ;
+  if (!reply.data.enabled) return ANSWERED_OFF;
   const stored: StoredTourState[] = [];
   for (const row of reply.data.tours) {
     const parsed = StoredSchema.safeParse(row);
     if (parsed.success) stored.push(parsed.data);
   }
-  return { enabled: true, dealsWorkFilters: reply.data.dealsWorkFilters, intakePrompt: reply.data.intakePrompt, phoneSearch: reply.data.phoneSearch, stored };
+  return { answered: true, enabled: true, dealsWorkFilters: reply.data.dealsWorkFilters, intakePrompt: reply.data.intakePrompt, phoneSearch: reply.data.phoneSearch, stored };
 }
 
 /** One read per request: the switch, the switch facts of the wording, and the person's own rows. */
@@ -78,14 +86,16 @@ export async function loadWalkthroughEnabled(staff: Pick<StaffContext, 'supabase
 /**
  * Everything the frame needs for this person: their tours (steps resolved for
  * their roles and the switches), which show by themselves, and why. Used by
- * the lead in app/app/layout.tsx; the frame picks the page with
+ * the lead in app/app/layout.tsx (skipped there once the sign-in remembers
+ * "nothing to show", server/quiet.ts) and by loadWalkthroughAction ("Show me
+ * around" after that); the frame picks the page with
  * dueTourForPage() / replayTourForPage() from contracts.ts.
  */
 export async function loadWalkthrough(staff: Pick<StaffContext, 'supabase' | 'access'>): Promise<WalkthroughForViewer> {
   const read = await readWalkthroughState(staff);
-  if (!read.enabled) return WALKTHROUGH_OFF;
+  if (!read.enabled) return read.answered ? { ...WALKTHROUGH_OFF, answered: true } : WALKTHROUGH_OFF;
   const ctx = contextFor({ access: staff.access, dealsWorkFilters: read.dealsWorkFilters, intakePrompt: read.intakePrompt, phoneSearch: read.phoneSearch });
-  return buildWalkthrough({ enabled: true, ctx, stored: read.stored });
+  return { ...buildWalkthrough({ enabled: true, ctx, stored: read.stored }), answered: true };
 }
 
 /** The tour due for this person on this page now (pathname, query ignored), or null. */

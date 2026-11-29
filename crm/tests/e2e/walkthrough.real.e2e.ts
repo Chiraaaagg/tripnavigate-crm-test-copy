@@ -16,9 +16,14 @@ import { isLoopbackDatabaseUrl, isLoopbackUrl } from '../helpers/test-env.mjs';
  *      highlight moves (framer-motion through the CSSOM) and Done stores
  *      'done' for that person only.
  *   3. On Deals the Sales tour starts; "Skip tour" stores 'skipped'.
- *   4. A reload shows neither tour again; "Show me around" replays.
+ *   4. Nothing left to show: the sign-in remembers it in one small cookie
+ *      (plan 5.3; HttpOnly, SameSite=Lax, only 'none' and a one-way tag), so
+ *      later pages make no walkthrough read. A reload shows neither tour
+ *      again; "Show me around" reads the steps when pressed and replays.
  *   5. Zero Content Security Policy violations throughout.
- *   6. Switch Off: no tour, no "Show me around".
+ *   6. Switch Off: no tour. For this sign-in (remembered 'none'), "Show me
+ *      around" finds the switch Off when pressed, shows nothing and goes away;
+ *      after that the sign-in remembers 'off': no link, no read.
  *
  * Fixture (synthetic, local only): the Accounts-journey entity and its Sales
  * user (accounts_journey.sql) and one plain synthetic Deal owned by Sales
@@ -118,6 +123,11 @@ async function signInAndEnrol(context: BrowserContext, email: string): Promise<P
 
 const card = (p: Page) => p.getByRole('dialog');
 
+/** The walkthrough's remembered "nothing to show" (src/modules/walkthrough/server/quiet.ts). */
+async function quietCookie(p: Page) {
+  return (await p.context().cookies()).find((c) => c.name === 'tn_walkthrough');
+}
+
 test.describe('Staff walkthrough (real local stack, production build)', () => {
   test.skip(!configured, 'Real local Supabase stack not configured (LOCAL_FIXTURE_PASSWORD, TEST_DATABASE_URL, Supabase URL and secret key).');
   test.describe.configure({ mode: 'serial' });
@@ -149,11 +159,24 @@ test.describe('Staff walkthrough (real local stack, production build)', () => {
       });
 
       await test.step('Deals: the Sales tour starts; "Skip tour" stores skipped', async () => {
+        // The shared tour is done, but the Sales tour is still due: nothing is remembered yet.
+        expect(await quietCookie(sales)).toBeUndefined();
         await sales.goto('/app/deals');
         await expect(card(sales)).toBeVisible({ timeout: 20_000 });
         await card(sales).getByRole('button', { name: 'Skip tour' }).click();
         await expect(card(sales)).toHaveCount(0);
         await expect.poll(() => stateOf('sales'), { timeout: 15_000 }).toBe('skipped');
+      });
+
+      await test.step('nothing left to show: remembered for this sign-in in one small cookie without personal data', async () => {
+        await expect.poll(async () => (await quietCookie(sales))?.value ?? '', { timeout: 15_000 }).toMatch(/^none\.[A-Za-z0-9_-]{22}$/);
+        const cookie = (await quietCookie(sales))!;
+        expect(cookie.httpOnly).toBe(true);
+        expect(cookie.sameSite).toBe('Lax');
+        expect(cookie.path).toBe('/');
+        // A browser-session cookie: no expiry date.
+        expect(cookie.expires).toBe(-1);
+        for (const personal of [SALES.id, SALES.email, 'sales']) expect(cookie.value).not.toContain(personal);
       });
 
       await test.step('a reload shows neither tour again; "Show me around" replays the tour of this page', async () => {
@@ -173,14 +196,28 @@ test.describe('Staff walkthrough (real local stack, production build)', () => {
         expect(await stateOf('sales')).toBe('skipped');
       });
 
-      await test.step('switch Off: no tour and no "Show me around"', async () => {
+      await test.step('switch Off: no tour; "Show me around" finds it Off when pressed and goes; then no link at all', async () => {
         await setSwitch(false);
         await db((client) => client.query('delete from public.staff_walkthrough_state where user_id = $1', [SALES.id]));
         await sales.goto('/app');
         await sales.waitForTimeout(2_000);
         await expect(card(sales)).toHaveCount(0);
+        // This sign-in still remembers 'none' (no read was made), so the link is offered once more.
+        await sales.locator('[data-tour="account-menu"]').click();
+        await sales.getByRole('link', { name: 'Show me around' }).first().click();
+        await sales.waitForTimeout(2_000);
+        await expect(card(sales)).toHaveCount(0);
+        // The read on press answered Off: remembered as 'off', the link is gone.
+        await expect.poll(async () => (await quietCookie(sales))?.value ?? '', { timeout: 15_000 }).toMatch(/^off\.[A-Za-z0-9_-]{22}$/);
         await sales.locator('[data-tour="account-menu"]').click();
         await expect(sales.getByRole('link', { name: 'Show me around' })).toHaveCount(0);
+        await sales.goto('/app');
+        await sales.waitForTimeout(1_000);
+        await expect(card(sales)).toHaveCount(0);
+        await sales.locator('[data-tour="account-menu"]').click();
+        await expect(sales.getByRole('link', { name: 'Show me around' })).toHaveCount(0);
+        // Nothing was stored while Off.
+        expect(await stateOf('everyone')).toBeNull();
       });
 
       expect(csp.violations).toEqual([]);

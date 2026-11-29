@@ -9,7 +9,7 @@ import { overlapArea, placeTourCard, spotlightOf, TOUR_EDGE, TOUR_PHONE_MAX_WIDT
 import { TOUR_TARGETS, type TourStep } from '@/modules/walkthrough/contracts';
 import { TOURS } from '@/modules/walkthrough/tours';
 import { resolveTarget, stepIsOnScreen, type TargetQuery } from '@/views/walkthrough/targets';
-import { isFrozenFormPath } from '@/views/walkthrough/walkthrough';
+import { anotherDialogOpen, isFrozenFormPath, OPEN_DIALOG_SELECTOR } from '@/views/walkthrough/guards';
 
 /**
  * Staff walkthrough, screen side (plan 5.4; walkthrough-wording.md section 2):
@@ -186,6 +186,92 @@ describe('frozen forms', () => {
       expect(isFrozenFormPath(path), path).toBe(false);
     }
     for (const tour of Object.values(TOURS)) expect(isFrozenFormPath(tour.page), tour.key).toBe(false);
+  });
+});
+
+describe('another dialog open: the tour waits (review P3)', () => {
+  const doc = (match: string | null) => ({ querySelector: (sel: string) => (match && sel === OPEN_DIALOG_SELECTOR ? ({} as Element) : null) });
+
+  it('waits for an open Radix dialog, alert dialog, popover or sheet, and a native <dialog open>', () => {
+    expect(OPEN_DIALOG_SELECTOR).toBe('[role="dialog"][data-state="open"], [role="alertdialog"][data-state="open"], dialog[open]');
+    expect(anotherDialogOpen(doc('open'))).toBe(true);
+    expect(anotherDialogOpen(doc(null))).toBe(false);
+    // The same test the quick search uses for its "/" key.
+    expect(read('components/ui/quick-search.tsx')).toContain('[role="dialog"][data-state="open"], [role="alertdialog"][data-state="open"]');
+  });
+
+  it('the start checks it right before the tour opens, and tries again later', () => {
+    const runner = read('views/walkthrough/walkthrough.tsx');
+    expect(runner).toMatch(/if \(anotherDialogOpen\(\)\) \{\s*timer = window\.setTimeout\(start, START_DELAY_MS\);/);
+  });
+});
+
+describe('the address changes under an open tour (review P3)', () => {
+  it('the tour closes and stores nothing (no mark is sent)', () => {
+    const runner = read('views/walkthrough/walkthrough.tsx');
+    expect(runner).toContain('if (active && active.at !== (pathname ?? null)) setActive(null);');
+    expect(runner).toContain('at: pathname ?? null');
+  });
+});
+
+/*
+ * Review P2-1 (plan 5.3 "the tour code loads only when a tour is due"): the
+ * tour card and framer-motion must not be in the bundle of every staff page.
+ * Follows the STATIC imports (not `import type`, not `import()`) from the
+ * staff frame and checks neither is reached.
+ */
+describe('the tour code is not in the frame bundle', () => {
+  const STATIC_IMPORT = /^\s*(?:import|export)\s+(?!type\s)(?:[^'";]*?\sfrom\s+)?['"]([^'"]+)['"]/gm;
+
+  function resolveModule(spec: string, fromFile: string): string | null {
+    let base: string;
+    if (spec.startsWith('@/')) base = resolve(src, spec.slice(2));
+    else if (spec.startsWith('.')) base = resolve(dirname(fromFile), spec);
+    else return null;
+    for (const candidate of [base, `${base}.ts`, `${base}.tsx`, join(base, 'index.ts'), join(base, 'index.tsx')]) {
+      try {
+        if (statSync(candidate).isFile()) return candidate;
+      } catch {
+        // try the next one
+      }
+    }
+    return null;
+  }
+
+  function staticClosure(entry: string): { files: Set<string>; packages: Set<string> } {
+    const files = new Set<string>();
+    const packages = new Set<string>();
+    const queue = [resolve(src, entry)];
+    while (queue.length > 0) {
+      const file = queue.pop()!;
+      if (files.has(file)) continue;
+      files.add(file);
+      for (const m of readFileSync(file, 'utf8').matchAll(STATIC_IMPORT)) {
+        const spec = m[1]!;
+        const target = resolveModule(spec, file);
+        if (target) queue.push(target);
+        else if (!spec.startsWith('.') && !spec.startsWith('@/')) packages.add(spec);
+      }
+    }
+    return { files, packages };
+  }
+
+  it('neither the staff frame nor its layout reaches ProductTour or framer-motion through a static import', () => {
+    for (const entry of ['views/StaffShell.tsx', 'app/app/layout.tsx']) {
+      const { files, packages } = staticClosure(entry);
+      // The walk really follows the frame into the walkthrough runner.
+      expect(files.has(resolve(src, 'views/walkthrough/walkthrough.tsx')), entry).toBe(true);
+      expect(files.has(resolve(src, 'components/ui/product-tour.tsx')), `${entry} imports product-tour.tsx statically`).toBe(false);
+      expect([...packages].filter((p) => p === 'framer-motion' || p.startsWith('framer-motion/') || p.startsWith('motion')), entry).toEqual([]);
+    }
+  });
+
+  it('the runner loads the card with a dynamic import, client only, and only renders it while a tour is open', () => {
+    const runner = read('views/walkthrough/walkthrough.tsx');
+    expect(runner).toContain("import type { ProductTourStep, TourEnd } from '@/components/ui/product-tour';");
+    expect(runner).toContain("const loadProductTour = () => import('@/components/ui/product-tour');");
+    expect(runner).toContain('dynamic(() => loadProductTour().then((m) => m.ProductTour), { ssr: false })');
+    expect(runner).toMatch(/\{active \? \(\s*<ProductTour /);
   });
 });
 

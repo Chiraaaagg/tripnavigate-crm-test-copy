@@ -150,6 +150,38 @@ test.describe('Walkthrough: the shared tour on Home', () => {
     await expect.poll(() => marks).toEqual(['everyone v1 later']);
   });
 
+  test('another dialog is open: the tour waits, then starts once it closes (review P3)', async ({ page }) => {
+    // A stand-in for an open dialog (quick search, the phone Menu sheet, a confirm box), there before the page script runs.
+    await page.addInitScript(() => {
+      document.addEventListener('DOMContentLoaded', () => {
+        const box = document.createElement('div');
+        box.setAttribute('role', 'dialog');
+        box.setAttribute('data-state', 'open');
+        box.setAttribute('aria-label', 'Synthetic open dialog');
+        box.id = 'synthetic-open-dialog';
+        document.body.appendChild(box);
+      });
+    });
+    await open(page, 'wt-home');
+    await page.waitForTimeout(1500);
+    await expect(page.locator('[data-slot="product-tour-card"]')).toHaveCount(0);
+    await page.evaluate(() => document.getElementById('synthetic-open-dialog')?.remove());
+    await expectStep(page, 'Welcome to TripNavigate', 1, 5);
+  });
+
+  test('the address changes under an open tour: it closes and stores nothing (review P3)', async ({ page }) => {
+    const marks = recordMarks(page);
+    await open(page, 'wt-home');
+    await expectStep(page, 'Welcome to TripNavigate', 1, 5);
+    await next(page).click();
+    await expectStep(page, 'Your menu', 2, 5);
+    // As browser Back or a shortcut would: the address changes without a click on the card.
+    await page.evaluate(() => window.history.pushState(null, '', '/preview/wt-home-elsewhere'));
+    await expect(page.locator('[data-slot="product-tour-card"]')).toHaveCount(0);
+    await page.waitForTimeout(800);
+    expect(marks).toEqual([]);
+  });
+
   test('Tab and Shift+Tab stay inside the card', async ({ page }) => {
     await open(page, 'wt-home');
     await expectStep(page, 'Welcome to TripNavigate', 1, 5);
@@ -358,6 +390,25 @@ test.describe('Walkthrough: "Show me around", switch Off and frozen forms', () =
     await expectStep(page, 'Welcome to TripNavigate', 1, 5);
     await skip(page).click();
     await expect.poll(() => marks).toEqual(['everyone v1 skipped']);
+  });
+
+  test('nothing due or switch Off: the tour code is never fetched; a due tour fetches it once (review P2-1)', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    // Only the card's own module (product-tour.tsx, with framer-motion) holds the name "product-tour-card".
+    const tourCode: string[] = [];
+    page.on('response', async (response) => {
+      if (response.request().resourceType() !== 'script') return;
+      const body = await response.text().catch(() => '');
+      if (body.includes('product-tour-card')) tourCode.push(response.url());
+    });
+    for (const state of ['wt-off', 'wt-replay']) {
+      await open(page, state);
+      await page.waitForTimeout(1500);
+      expect(tourCode, state).toEqual([]);
+    }
+    await open(page, 'wt-home');
+    await expectStep(page, 'Welcome to TripNavigate', 1, 5);
+    expect(tourCode.length).toBeGreaterThan(0);
   });
 
   test('switch Off: no tour and no "Show me around"', async ({ page }) => {

@@ -115,7 +115,8 @@ describe('switch Off: nothing shows and nothing is stored', () => {
       await fresh(false);
       const staff = staffAs(() => db, OWNER, [{ legalEntityId: 'e', branchId: 'b', roleCode: 'sales' }]) as never;
       expect(await loadWalkthroughEnabled(staff)).toBe(false);
-      expect(await loadWalkthrough(staff)).toEqual({ enabled: false, tours: [], due: [], dueReasons: {} });
+      // A real answer (Off): the frame may remember "nothing to show" for the sign-in (plan 5.3).
+      expect(await loadWalkthrough(staff)).toEqual({ enabled: false, tours: [], due: [], dueReasons: {}, answered: true });
       expect(await markTour(staff, { tourKey: 'sales', tourVersion: TOURS.sales.version, state: 'done' })).toEqual({ ok: false, code: 'switched_off' });
     });
   });
@@ -384,7 +385,8 @@ describe('TS wrappers (server/load.ts and server/mark.ts)', () => {
     await asOwner(db, async () => {
       await fresh();
       const former = staffAs(() => db, FORMER, SALES_M) as never;
-      expect(await readWalkthroughState(former)).toEqual({ enabled: false, dealsWorkFilters: false, intakePrompt: false, phoneSearch: false, stored: [] });
+      // Not answered: never remembered, so a passing error does not hide the tours for the sign-in.
+      expect(await readWalkthroughState(former)).toEqual({ answered: false, enabled: false, dealsWorkFilters: false, intakePrompt: false, phoneSearch: false, stored: [] });
       expect(await markTour(former, { tourKey: 'sales', tourVersion: TOURS.sales.version, state: 'done' })).toEqual({ ok: false, code: 'not_authorized' });
     });
   });

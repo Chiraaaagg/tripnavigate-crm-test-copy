@@ -16,6 +16,7 @@ import {
 } from '../session-policy';
 import { requireSignedIn } from './session';
 import { removeAllPushDevicesOnSignOut, removePushDeviceOnSignOut } from '@/modules/notices/server/push-signout';
+import { forgetWalkthroughQuiet } from '@/modules/walkthrough/server/quiet';
 
 const GENERIC_SIGN_IN_ERROR =
   'Email or password is incorrect, or this account is not active. Contact your administrator if you need help.';
@@ -74,6 +75,8 @@ export async function signOutAction(formData: FormData): Promise<void> {
   } catch {
     failed = true;
   }
+  // Staff walkthrough (plan 5.3): the remembered "nothing to show" ends with the sign-in. Never throws.
+  if (!failed) await forgetWalkthroughQuiet();
   redirect(failed ? `${ROUTES.signedOut}?provider=failed` : ROUTES.signedOut);
 }
 
@@ -104,6 +107,8 @@ export async function signOutEverywhereAction(formData: FormData): Promise<void>
   } catch {
     providerFailed = true;
   }
+  // Staff walkthrough (plan 5.3): the remembered "nothing to show" ends with the sign-in. Never throws.
+  await forgetWalkthroughQuiet();
   redirect(`${ROUTES.signedOut}?scope=global${providerFailed ? '&provider=failed' : ''}`);
 }
 

@@ -161,3 +161,15 @@ export function buildWalkthrough(input: { enabled: boolean; ctx: TourContext; st
   }
   return { enabled: true, tours, due, dueReasons };
 }
+
+/**
+ * The frame's walkthrough when the sign-in already remembers "nothing shows
+ * by itself" (contracts.ts WALKTHROUGH_QUIET 'none'), built without any read:
+ * the tours this person holds with their page and version but no steps, and
+ * nothing due. "Show me around" can name its page from it; the steps are read
+ * when it is pressed (loadWalkthroughAction). Never `answered`.
+ */
+export function rememberedWalkthrough(roleCodes: Iterable<string>): WalkthroughForViewer {
+  const tours = toursFor(roleCodes).map((k): Tour => ({ key: k, version: TOURS[k].version, page: TOURS[k].page, steps: [] }));
+  return { enabled: true, tours, due: [], dueReasons: {} };
+}

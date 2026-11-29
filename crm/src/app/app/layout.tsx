@@ -7,8 +7,10 @@ import { listPushDevicesAction, registerPushDeviceAction, removeCurrentPushDevic
 import { requireStaff } from '@/modules/identity/server/session';
 import { searchDealsAction, searchLeadsAction, searchPhoneAction } from '@/modules/search/server/actions';
 import { loadPhoneSearchEnabled } from '@/modules/search/server/phone-switch';
-import { markTourAction } from '@/modules/walkthrough/server/actions';
+import { rememberedWalkthrough } from '@/modules/walkthrough/resolve';
+import { loadWalkthroughAction, markTourAction } from '@/modules/walkthrough/server/actions';
 import { loadWalkthrough } from '@/modules/walkthrough/server/load';
+import { rememberedQuiet } from '@/modules/walkthrough/server/quiet';
 import { StaffShell } from '@/views/StaffShell';
 import { accountsDeskLinks, loadMenuCounts, shellPermissions } from './shell-permissions';
 
@@ -21,7 +23,8 @@ export default async function StaffLayout({ children }: { children: ReactNode })
   // Navigation convenience only; every finance RPC re-checks access (phase-5a-contract.md §4).
   // Phone search (phone-search-contract.md 7.3), read alongside: the switch decides hints and holding back
   // an incomplete number only; every phone search is checked again by the database. Any read error is Off.
-  const [financeEntities, phoneSearchEnabled] = await Promise.all([financeEnabledEntityIds(staff), loadPhoneSearchEnabled(staff)]);
+  // Staff walkthrough (plan 5.3): what this sign-in remembers ("nothing to show"), from one small cookie; no read.
+  const [financeEntities, phoneSearchEnabled, walkthroughQuiet] = await Promise.all([financeEnabledEntityIds(staff), loadPhoneSearchEnabled(staff), rememberedQuiet(staff.sessionId)]);
   const config = getAppConfig();
   const flags = shellPermissions(staff, financeEntities);
   return (
@@ -63,9 +66,21 @@ export default async function StaffLayout({ children }: { children: ReactNode })
       // people the Leads page lets in (same flag as the Leads link); the action re-checks on every call.
       // Phone search: one call for both kinds (one count); the database keeps only rows the person can open.
       search={{ deals: searchDealsAction, leads: flags.canSeeLeads ? searchLeadsAction : undefined, phone: searchPhoneAction }}
-      // Staff walkthrough (plan 5.2): the person's tours, not awaited (the promise streams to the frame, so the page
-      // never waits for it); any read error or switch Off shows nothing. The mark action re-checks the session.
-      walkthrough={{ data: loadWalkthrough(staff), mark: markTourAction }}
+      // Staff walkthrough (plan 5.2, 5.3): the person's tours, not awaited (the promise streams to the frame, so the page
+      // never waits for it); any read error or switch Off shows nothing. The actions re-check the session.
+      // Once the sign-in remembers "nothing to show" there is no read at all: 'off' = no walkthrough;
+      // 'none' = the tours' pages only (for "Show me around", whose steps are read when it is pressed).
+      walkthrough={
+        walkthroughQuiet === 'off'
+          ? null
+          : {
+              data: walkthroughQuiet === 'none' ? rememberedWalkthrough(staff.access.memberships.map((m) => m.roleCode)) : loadWalkthrough(staff),
+              mark: markTourAction,
+              load: loadWalkthroughAction,
+              remembered: walkthroughQuiet === 'none',
+              rememberQuiet: true,
+            }
+      }
     >
       {children}
     </StaffShell>
