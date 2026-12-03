@@ -177,7 +177,8 @@ begin
     select * into v from public.finance_evidence e where e.id = v_proof for update;
     if v.id is null or v.staged_deal_id is distinct from p_deal or v.receipt_id is not null
        or v.uploaded_by is distinct from (select auth.uid())
-       or v.kind <> case when v_mode = 'cheque' then 'cheque_image' else 'bank_proof' end then
+       -- (CASE in parentheses: PL/pgSQL ends an IF condition at the first THEN.)
+       or v.kind <> (case when v_mode = 'cheque' then 'cheque_image' else 'bank_proof' end) then
       perform authz.finance_invalid();
     end if;
     if v.status <> 'stored' then
