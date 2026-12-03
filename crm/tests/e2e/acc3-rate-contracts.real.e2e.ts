@@ -165,10 +165,10 @@ test('6. rate contracts (closed area): sheet → drafts → Manager approves in 
   // row of the "Costs above budget" table ("Differs from contract" under the amount); the contract total and Purchase's
   // reason are in the row's Details drawer.
   await mgr.page.goto(ROUTES.approvals);
-  const row = mgr.page.locator('main section[data-group="costs"]').getByRole('row').filter({ hasText: `E2E Rate Hotel ${stamp}` }).first();
-  await expect(row).toBeVisible();
-  await expect(row.getByText(/[Dd]iffers from contract/).first()).toBeVisible();
-  await row.getByRole('button', { name: /^Details\b/ }).click();
+  const costRow = mgr.page.locator('main section[data-group="costs"]').getByRole('row').filter({ hasText: `E2E Rate Hotel ${stamp}` }).first();
+  await expect(costRow).toBeVisible();
+  await expect(costRow.getByText(/[Dd]iffers from contract/).first()).toBeVisible();
+  await costRow.getByRole('button', { name: /^Details\b/ }).click();
   const details = mgr.page.getByRole('dialog');
   await expect(details).toBeVisible();
   const rupees = (BigInt(look.totalPaise) / 100n).toLocaleString('en-IN');

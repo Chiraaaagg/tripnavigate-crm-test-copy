@@ -127,7 +127,11 @@ try {
 // (switches Off) and turn them on with tests/db/dc-switches-on.ts.
 const DC_SWITCHES = ['package_single_approval', 'payments_tracking', 'receipt_one_person'];
 const SEED_SUPER_ADMIN = 'a0000000-0000-4000-8000-000000000007';
-{
+// SEED_DC_SWITCHES=off leaves the switches as the migrations made them (Off): the database and real-stack
+// suites that run right after this seed expect that, and turn them on themselves where they test the On path.
+if (process.env.SEED_DC_SWITCHES === 'off') {
+  console.log('seed-local: declutter switches left as they are (SEED_DC_SWITCHES=off).');
+} else {
   const switches = new pg.Client({ connectionString: databaseUrl });
   await switches.connect();
   try {

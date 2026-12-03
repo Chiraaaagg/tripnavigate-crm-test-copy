@@ -112,7 +112,9 @@ test.describe('Phase 5A previews: accessibility and the disclaimer on desktop an
       if (MONEY_RULES_STATES.has(state)) {
         // Declutter (DC6, integration 85830974): the policy states render MoneyRulesView, as the live Money rules page
         // does: its own heading and no receipt disclaimer (receipts are not on this page).
-        await expect(scope.getByRole('heading', { level: 2, name: 'Money rules' })).toBeVisible();
+        // With the refused-change dialog open the page is aria-hidden, so the heading is found in the markup.
+        if (dialogOpen) await expect(scope.locator('h2').filter({ hasText: /^Money rules$/ })).toHaveCount(1);
+        else await expect(scope.getByRole('heading', { level: 2, name: 'Money rules' })).toBeVisible();
         await expect(scope.getByText(DISCLAIMER)).toHaveCount(0);
       } else {
         await expect(scope.getByText(DISCLAIMER)).toBeVisible();
