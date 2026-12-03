@@ -886,9 +886,12 @@ test.describe('Purchase department: real end-to-end flow (Purchase build, declut
         expect(rows).toHaveLength(1);
         expect(rows[0]).toMatchObject({ dept: 'purchase', supplier: seeded.supplierB.id, amount: String(DEPOSIT * 100), mode: 'bank_transfer', by: USERS.purchase.id, proof: 'stored', voided: false });
         depositId = rows[0]!.id;
-        // Audit rows of payments made never carry an amount.
+        // Audit rows of payments made never carry an amount. supplier_payment_made_record (20261214000310) writes the row
+        // against the task (target 'fulfilment_task') and names the payment made in details.paymentMadeId.
         const audit = await db(async (c) => (await c.query<{ details: string }>(
-          `select details::text as details from public.audit_events where action = 'supplier.payment_made_recorded' and target_id = $1`, [depositId])).rows);
+          `select details::text as details from public.audit_events
+           where action = 'supplier.payment_made_recorded' and target_type = 'fulfilment_task' and target_id = $1
+             and details ->> 'paymentMadeId' = $2`, [seeded.taskId, depositId])).rows);
         expect(audit).toHaveLength(1);
         expect(audit[0]!.details).not.toContain(String(DEPOSIT * 100));
         await shot(page, 'purchase-part-paid');

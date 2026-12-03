@@ -62,7 +62,9 @@ beforeEach(() => {
 });
 
 describe('Deal page reads (speed plan C4)', () => {
-  it('starts the booking, Book now, quotation and Lead link reads before the deal read has answered', async () => {
+  // Declutter DC1 (dc1-brief "Documents": the Quotations, Referral drafts and Branded itineraries cards left the Deal page;
+  // deals/[id]/page.tsx "no quotation or itinerary read on any tab"): the quotation read is no longer started.
+  it('starts the booking, Book now and Lead link reads before the deal read has answered; no quotation read (DC1)', async () => {
     const deal = deferred<unknown>();
     getVisibleDeal.mockImplementation(() => {
       order.push('deal');
@@ -86,7 +88,8 @@ describe('Deal page reads (speed plan C4)', () => {
     });
     const rendering = DealPage({ params: Promise.resolve({ id: DEAL_ID }) });
     await new Promise((r) => setTimeout(r, 0));
-    expect(order.sort()).toEqual(['book', 'booking', 'deal', 'lead', 'quotations']);
+    expect(order.sort()).toEqual(['book', 'booking', 'deal', 'lead']);
+    expect(loadQuotationsForDeal).not.toHaveBeenCalled();
     deal.resolve({ id: DEAL_ID, title: 'Synthetic trip', reference: 'BX-1', branchName: 'Jodhpur', relation: 'owner', createdOn: '2026-10-06', assignments: [], commercial: { visible: false }, commercialAbsence: 'withheld' });
     expect(isValidElement(await rendering)).toBe(true);
     expect(loadBookingForDeal).toHaveBeenCalledWith(staff, DEAL_ID);

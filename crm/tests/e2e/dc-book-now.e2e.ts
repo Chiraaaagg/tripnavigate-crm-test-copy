@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { LOCAL_NETWORK_ACCESS_OFF } from '../helpers/production-style-policy';
 import { noHorizontalScroll, open } from './b11-helpers';
+import { waitForHydration } from './hydration';
 
 /**
  * Book now declutter (slice DC2, 3 December 2026; build contract section 7;
@@ -61,6 +62,30 @@ async function rowsOf(page: Page): Promise<RowFacts[]> {
     );
 }
 
+/**
+ * The rows once the screen has settled. Before the passengers card reports its rows (an effect after hydration) the
+ * list counts the Deal's traveller rows; after it, only named passengers (vn-gaps: "Name 1 passenger"). CI run
+ * 47201633246 read the first state and then found the row changed, so read only after hydration and two equal reads.
+ */
+async function settledRows(page: Page): Promise<RowFacts[]> {
+  await waitForHydration(page);
+  let previous = '';
+  let rows: RowFacts[] = [];
+  await expect
+    .poll(
+      async () => {
+        rows = await rowsOf(page);
+        const now = JSON.stringify(rows);
+        const same = now === previous;
+        previous = now;
+        return same;
+      },
+      { intervals: [250], timeout: 10_000 },
+    )
+    .toBe(true);
+  return rows;
+}
+
 function leftLine(rows: RowFacts[]): string {
   const todo = rows.filter((r) => !r.done).map((r) => r.label);
   if (todo.length === 0) return 'All checks are done.';
@@ -86,7 +111,7 @@ test.describe('"Before you submit": every checklist state of the gallery', () =>
   for (const scenario of SCENARIOS) {
     test(`rows, count, bar, plain line and heading agree: ${scenario}`, async ({ page }) => {
       await open(page, `bookform-${scenario}--finish`);
-      const rows = await rowsOf(page);
+      const rows = await settledRows(page);
       expect(rows.length, scenario).toBeGreaterThanOrEqual(7);
       expect(rows.length, scenario).toBeLessThanOrEqual(8);
       expect(rows.slice(0, 4).map((r) => r.key), scenario).toEqual(['passengers', 'id-proofs', 'services', 'package-price']);
@@ -122,9 +147,10 @@ test.describe('"Before you submit": every checklist state of the gallery', () =>
     test(`each row still to do opens its step with the cursor on its field: ${scenario}`, async ({ page }) => {
       test.setTimeout(180_000);
       await open(page, `bookform-${scenario}--finish`);
-      const keys = (await rowsOf(page)).filter((r) => !r.done).map((r) => r.key);
+      const keys = (await settledRows(page)).filter((r) => !r.done).map((r) => r.key);
       for (const key of keys) {
         await open(page, `bookform-${scenario}--finish`);
+        await settledRows(page);
         const targets = await targetsOf(page, key);
         await ready(page).locator(`button[data-ready-key="${key}"]`).click();
         await expect(page, `${scenario}: ${key}`).toHaveURL(new RegExp(`bookform-${scenario}--${STEP_OF[key]}$`));
@@ -162,7 +188,7 @@ test.describe('Step bar marks (fixes-booknow.md "Step bar")', () => {
   for (const scenario of SCENARIOS) {
     test(`marks follow the list and are said in words: ${scenario}`, async ({ page }) => {
       await open(page, `bookform-${scenario}--finish`);
-      const rows = await rowsOf(page);
+      const rows = await settledRows(page);
       const isDone = (key: string) => rows.find((r) => r.key === key)?.done === true;
       const steps = page.locator('main').getByRole('navigation', { name: 'Booking steps' }).getByRole('button');
       await expect(steps).toHaveCount(3);

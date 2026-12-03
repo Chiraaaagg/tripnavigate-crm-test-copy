@@ -26,6 +26,20 @@ vi.mock('@/lib/config', async (importOriginal) => ({
   getAppConfig: () => ({ supabaseUrl: 'http://127.0.0.1:54321', supabasePublishableKey: 'sb_publishable_test' }),
 }));
 
+// Declutter (build contract section 2, "Hidden areas"): Quotations (`quotations`, /app/quotations) are closed in release 1. Pages answer not found and
+// server actions refuse ("This part of the CRM is not available.") before any read; the code stays for later (hide, not
+// delete). The tests below keep that kept code covered with the area reopened for this file only (as a rollback would);
+// the "closed area" test checks the release 1 behaviour.
+const gate = vi.hoisted(() => ({ reopen: true }));
+vi.mock('@/app/app/hidden-areas', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/app/app/hidden-areas')>();
+  const keys: readonly string[] = ['quotations'];
+  return {
+    ...actual,
+    isHiddenArea: (key: Parameters<typeof actual.isHiddenArea>[0]) => (gate.reopen && keys.includes(key) ? false : actual.isHiddenArea(key)),
+  };
+});
+
 const actions = await import('@/modules/quotations/server/actions');
 const money = await import('@/modules/quotations/server/money-actions');
 const queries = await import('@/modules/quotations/server/queries');
@@ -73,11 +87,25 @@ const staff = { supabase: { rpc } } as never;
 
 beforeEach(() => {
   vi.clearAllMocks();
+  gate.reopen = true;
   requireStaff.mockResolvedValue({ userId: USER, supabase: { rpc } });
   storageFrom.mockReturnValue({ upload, createSignedUrl });
   adminFactory.mockReturnValue({ storage: { from: storageFrom } });
   upload.mockResolvedValue({ data: { path: PATH }, error: null });
   createSignedUrl.mockResolvedValue({ data: { signedUrl: 'http://127.0.0.1:54321/storage/v1/object/sign/quotation-evidence/x?token=synthetic' }, error: null });
+});
+
+describe('declutter: the quotations area is closed', () => {
+  it('create, convert, lines and evidence refuse in plain words; no database or storage call', async () => {
+    gate.reopen = false;
+    const closed = { ok: false, code: 'not_authorized', message: 'This part of the CRM is not available.' };
+    await expect(actions.createQuotationAction(null, form({ subjectKind: 'deal', subjectId: DEAL, title: 'x', requestId: REQ }))).resolves.toMatchObject(closed);
+    await expect(actions.convertQuotationAction(null, form({ versionId: V, contentHash: HASH, requestId: REQ }))).resolves.toMatchObject(closed);
+    await expect(money.saveQuotationLinesAction(null, form({ versionId: V, rowVersion: '1' }))).resolves.toMatchObject(closed);
+    await expect(actions.uploadQuotationEvidenceAction(null, form({ versionId: V, evidenceKind: 'acceptance_message', file: new File([PDF], 'ok.pdf', { type: 'application/pdf' }) }))).resolves.toMatchObject(closed);
+    expect(rpc).not.toHaveBeenCalled();
+    expect(adminFactory).not.toHaveBeenCalled();
+  });
 });
 
 describe('session gate', () => {

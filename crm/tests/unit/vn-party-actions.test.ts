@@ -17,6 +17,17 @@ const upload = vi.fn();
 vi.mock('@/modules/identity/server/session', () => ({ requireStaff: () => requireStaff(), staffForAction: () => requireStaff(), SESSION_ENDED: Symbol('session_ended') }));
 vi.mock('next/cache', () => ({ revalidatePath: () => undefined, refresh: () => undefined }));
 vi.mock('@/lib/supabase/admin', () => ({ createSupabaseAdminClient: () => ({ storage: { from: () => ({ upload: (...a: unknown[]) => upload(...a) }) } }) }));
+// Declutter (build contract section 2): the Accounts customer check (`accounts_customers`) is a closed area in release 1;
+// its actions refuse before any read. The code stays for later, so the "Accounts check" tests run with the area
+// reopened for this file only (as a rollback would); one test checks the closed area.
+const gate = vi.hoisted(() => ({ reopenCustomers: true }));
+vi.mock('@/app/app/hidden-areas', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/app/app/hidden-areas')>();
+  return {
+    ...actual,
+    isHiddenArea: (key: Parameters<typeof actual.isHiddenArea>[0]) => (key === 'accounts_customers' && gate.reopenCustomers ? false : actual.isHiddenArea(key)),
+  };
+});
 
 const parties = await import('@/modules/parties/server/party-actions');
 const checks = await import('@/modules/parties/server/party-check-actions');
@@ -53,6 +64,7 @@ const sent = (fn: string) => rpc.mock.calls.find((c) => c[0] === fn)?.[1] as Rec
 
 beforeEach(() => {
   vi.clearAllMocks();
+  gate.reopenCustomers = true;
   requireStaff.mockResolvedValue({ userId: USER, supabase: { rpc }, access: { userId: USER, memberships: [], rolePermissions: [], grants: [] } });
 });
 
@@ -167,6 +179,14 @@ describe('Accounts check screen read', () => {
 
 describe('Accounts check', () => {
   const base = { partyId: PARTY, partyRowVersion: '3', requestId: REQUEST };
+  it('declutter: while the area is closed, check, return and save refuse in plain words and send nothing', async () => {
+    gate.reopenCustomers = false;
+    const closed = { ok: false, code: 'not_authorized', message: 'This part of the CRM is not available.' };
+    expect(await checks.checkPartyAction(null, form(base))).toEqual(closed);
+    expect(await checks.returnPartyAction(null, form({ ...base, reason: 'PIN does not match the city' }))).toEqual(closed);
+    expect(await checks.saveCheckedPartyAction(null, form({ ...base, partyType: 'personal', name: 'Test Person' }))).toEqual(closed);
+    expect(rpc).not.toHaveBeenCalled();
+  });
   it('check and return send the decision; return needs a reason of 10 to 500', async () => {
     rpcReplies({ customer_party_check: { data: { rowVersion: 4, checkStatus: 'checked', outcome: 'updated' } } });
     expect(await checks.checkPartyAction(null, form(base))).toMatchObject({ ok: true, data: { checkStatus: 'checked' } });

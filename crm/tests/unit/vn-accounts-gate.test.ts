@@ -18,6 +18,17 @@ vi.mock('next/navigation', () => ({
 }));
 vi.mock('@/lib/supabase/admin', () => ({ createSupabaseAdminClient: () => ({}) }));
 vi.mock('@/lib/config', () => ({ getAppConfig: () => ({ supabaseUrl: 'http://127.0.0.1:54321' }) }));
+// Declutter (build contract section 2): the Accounts customer check (`accounts_customers`, /app/accounts/customers) is a
+// closed area in release 1; its pages answer not found for everyone. The code stays for later, so the role rules below
+// run with the area reopened for this file only (as a rollback would); the first test checks the closed area.
+const gate = vi.hoisted(() => ({ reopenCustomers: true }));
+vi.mock('@/app/app/hidden-areas', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/app/app/hidden-areas')>();
+  return {
+    ...actual,
+    isHiddenArea: (key: Parameters<typeof actual.isHiddenArea>[0]) => (key === 'accounts_customers' && gate.reopenCustomers ? false : actual.isHiddenArea(key)),
+  };
+});
 
 const { partyFileDownloadResponse } = await import('@/modules/parties/server/party-file-download');
 const page = (await import('@/app/app/accounts/customers/[id]/page')).default;
@@ -39,9 +50,21 @@ const as = (roles: string[]) =>
 
 beforeEach(() => {
   vi.clearAllMocks();
+  gate.reopenCustomers = true;
 });
 
-describe('Accounts-only customer check', () => {
+describe('Declutter: the Accounts customer check is a closed area', () => {
+  it('Accounts too gets not found on the list and the customer page, with no database read', async () => {
+    gate.reopenCustomers = false;
+    as(['accounts']);
+    rpc.mockResolvedValue({ data: { items: [], hasMore: false }, error: null });
+    await expect(listPage({ searchParams: Promise.resolve({}) })).rejects.toThrow('NEXT_NOT_FOUND');
+    await expect(page({ params: Promise.resolve({ id: PARTY }) })).rejects.toThrow('NEXT_NOT_FOUND');
+    expect(rpc).not.toHaveBeenCalled();
+  });
+});
+
+describe('Accounts-only customer check (area reopened, code kept for later)', () => {
   it('Sales and Managers get not found on the page and 404 on a document, with no database read', async () => {
     for (const role of ['sales', 'manager', 'purchase']) {
       as([role]);
