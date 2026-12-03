@@ -1,30 +1,39 @@
+import { randomUUID } from 'node:crypto';
 import { mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { type BrowserContext, expect, type Page, test } from '@playwright/test';
 import { createClient } from '@supabase/supabase-js';
-import { cspRecorder, enrolTotpViaUi, istToday, signInViaUi, withDb } from '../helpers/browser-journey';
+import { cspRecorder, enrolTotpViaUi, signInViaUi, withDb } from '../helpers/browser-journey';
 import { isLoopbackDatabaseUrl, isLoopbackUrl } from '../helpers/test-env.mjs';
 
 /**
- * Direction A Batch 3 browser journey: a referral draft (a customer not in
- * Bitrix yet) from the sidebar to a booking, against a REAL local Supabase
- * stack served by the production build (playwright.real.config.ts, project
- * real-journey). The lead runs it at the gate; never against a hosted database.
+ * Direction A Batch 3 browser journey, declutter DC1 form (build contract
+ * section 8), against a REAL local Supabase stack served by the production
+ * build (playwright.real.config.ts, project real-journey). The lead runs it at
+ * the gate; never against a hosted database. The file keeps its name because
+ * ci.yml lists it as a required journey.
  *
- * Sales opens Quotations → New quotation → Referral (no Bitrix record yet),
- * types only the customer's name, a mobile and a title, and lands in the
- * editor of the new quotation (TD-n draft, TQ-n quotation). Sales fills the
- * trip, a hotel and the price, marks it ready and shared, uploads the
- * written acceptance and marks it accepted. Booking waits: the quotation says
- * to link the draft to the confirmed Bitrix Deal. A Bitrix stand-in (SQL only)
- * stores a Won Deal in the same branch; Sales links the draft to it on the
- * draft page (pick, confirm; nothing preselected), then presses "Start
- * booking from this quotation" (bind to the draft's Deal, then convert).
+ * Before the declutter Sales opened Quotations → New quotation → Referral (a
+ * customer not in Bitrix yet), priced and accepted the quotation, linked the
+ * referral draft to the Won Bitrix Deal and started the booking from the
+ * quotation; with the switch off no new draft was offered, and a closed draft
+ * stayed openable by its reference. Quotations, itineraries and referral
+ * drafts are now a hidden area (owner, 3 December 2026): off the menu, every
+ * address answers "Page not found" and every action refuses. So this journey
+ * proves what the contract names for after the change:
  *
- * Then: with the switch off, a new referral draft is not offered, while the
- * existing draft still saves; a second draft closed by hand is hidden from the
- * normal list, shows under "Closed drafts" and opens by its TD-n reference
- * with Reopen. A Purchase user reaches none of it.
+ *   - Sales has no Quotations or Itineraries menu link, and every referral,
+ *     quotation and itinerary address answers "Page not found", with the
+ *     referral drafts switch On and again with it Off;
+ *   - a Won Deal from Bitrix (SQL stand-in, as the sync stores it, no Lead
+ *     behind it) starts a booking: "Start booking" on the Deal opens step 1 of
+ *     an EMPTY booking (a draft version exists, nothing came from a
+ *     quotation); the Deal's Documents tab (also under the retired
+ *     ?tab=quotations address) has no "Referral drafts for this deal" part;
+ *     no quotation is linked to the Deal;
+ *   - a Purchase user has no such menu link and gets "Page not found" too.
+ *
+ * The old referral rules stay covered by tests/db/batch3-referral-*.
  *
  * Fixture steps (synthetic, local only, audited reasons): the synthetic
  * entity and users of the Accounts journey, one run Purchase user, the
@@ -149,41 +158,34 @@ async function signInAndEnrol(context: BrowserContext, email: string): Promise<P
   return page;
 }
 
-type PartKey = 'details' | 'contact' | 'services' | 'narrative' | 'money' | 'plan';
-const openPart = async (page: Page, part: PartKey) => {
-  const toggle = page.locator(`button[aria-controls="${part}-body"]`);
-  if ((await toggle.getAttribute('aria-expanded')) !== 'true') await toggle.click();
-  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
-};
-const syntheticPdf = (label: string) => Buffer.from(`%PDF-1.4\n% ${label}\n%%EOF\n`);
-const savedPart = (page: Page, section: string) => page.locator(`section#${section}`).getByRole('status').filter({ hasText: 'Saved. Nothing has been sent or booked.' });
-
-/** Quotations → New quotation → the referral form (only the name is required). Returns the new version id. */
-async function createReferralQuotation(page: Page, input: { name: string; mobile?: string; title: string }): Promise<string> {
-  await page.goto('/app/quotations');
-  await page.getByRole('link', { name: 'New quotation' }).click();
-  await expect(page).toHaveURL(/\/app\/quotations\/new$/, { timeout: 30_000 });
-  const form = page.getByRole('form', { name: 'New referral quotation' });
-  await form.getByLabel('Customer name').fill(input.name);
-  if (input.mobile) await form.getByLabel(/^Mobile/).fill(input.mobile);
-  await form.getByLabel(/^Title/).fill(input.title);
-  await form.getByRole('button', { name: 'Create referral quotation' }).click();
-  await expect(page).toHaveURL(/\/app\/quotations\/[0-9a-f-]{36}$/, { timeout: 30_000 });
-  return page.url().split('/').pop()!;
+/** Declutter (contract section 2): a hidden address shows the "Page not found" screen and never sends to sign-in. */
+async function expectNotFound(page: Page, path: string) {
+  await page.goto(path);
+  await expect(page.getByText('Page not found', { exact: true }), path).toBeVisible();
+  await expect(page, path).not.toHaveURL(/\/sign-in/);
 }
 
-const draftOf = (versionId: string) =>
-  db(async (client) => {
-    const { rows } = await client.query<{ draft_id: string; reference: string }>(
-      `select d.id as draft_id, d.reference from public.quotation_versions v
-       join public.quotations q on q.id = v.quotation_id join public.referral_drafts d on d.id = q.referral_draft_id where v.id = $1`,
-      [versionId],
-    );
-    expect(rows, 'the quotation belongs to a referral draft').toHaveLength(1);
-    return { draftId: rows[0]!.draft_id, reference: rows[0]!.reference };
-  });
+/** No menu link to Quotations or Itineraries (by name or by address). */
+async function expectNoReferralMenu(page: Page) {
+  const nav = page.getByRole('navigation', { name: 'Main' });
+  await expect(nav).toBeVisible();
+  await expect(nav.getByRole('link', { name: 'Quotations' })).toHaveCount(0);
+  await expect(nav.getByRole('link', { name: 'Itineraries' })).toHaveCount(0);
+  await expect(nav.locator('a[href^="/app/quotations"], a[href^="/app/itineraries"]')).toHaveCount(0);
+}
 
-test.describe('Batch 3 referral draft journey (real local stack)', () => {
+/** The referral, quotation and itinerary addresses a person used to open (synthetic ids; the gate answers before any read). */
+const REFERRAL_ADDRESSES = [
+  '/app/quotations',
+  '/app/quotations?filter=closed_drafts&scope=all',
+  '/app/quotations/new',
+  `/app/quotations/drafts/${randomUUID()}`,
+  `/app/quotations/drafts/${randomUUID()}?tab=link`,
+  `/app/quotations/${randomUUID()}`,
+  '/app/itineraries',
+] as const;
+
+test.describe('Batch 3 referral journey, referral hidden (real local stack)', () => {
   test.skip(!configured, 'Real local Supabase stack not configured (LOCAL_FIXTURE_PASSWORD, TEST_DATABASE_URL, Supabase URL and secret key).');
   test.describe.configure({ mode: 'serial' });
 
@@ -192,16 +194,12 @@ test.describe('Batch 3 referral draft journey (real local stack)', () => {
     await setSwitches(saved, 'restore the switches after the run');
   });
 
-  test('referral quotation without Bitrix → accepted → draft linked to the Won Deal → booking started; switch off; closed hidden but openable; Purchase sees nothing', async ({ browser }, testInfo) => {
-    test.setTimeout(900_000);
+  test('referral addresses cannot be opened (switch on or off) → a Won Deal starts an empty booking; no referral draft on the Deal; Purchase sees nothing', async ({ browser }, testInfo) => {
+    test.setTimeout(600_000);
     mkdirSync(shotDir, { recursive: true });
     const tag = String(Date.now()).slice(-8);
-    // Accounts phase final run (lead, 10 Nov): the mobile is unique per run so the referral never matches an earlier
-    // run's customer on a stack that is not reset between runs.
     const csp = cspRecorder();
     const sourceDealId = 710_000_000 + Number(tag.slice(-6)) * 10;
-    const start = istToday(30);
-    const end = istToday(33);
     const fixtureFile = join(testInfo.project.testDir, '..', '..', 'supabase', 'fixtures', 'journeys', 'accounts_journey.sql');
 
     await test.step('fixture: synthetic entity and users; referral drafts on for the run (audited reason)', async () => loadFixture(fixtureFile));
@@ -209,185 +207,65 @@ test.describe('Batch 3 referral draft journey (real local stack)', () => {
     const salesContext = await csp.track(browser, 'sales');
     const sales = await signInAndEnrol(salesContext, USERS.sales.email);
 
-    await test.step('sidebar: Quotations for Sales; Itineraries is a tab of that page (R2)', async () => {
-      const nav = sales.getByRole('navigation', { name: 'Main' });
-      await expect(nav.getByRole('link', { name: 'Quotations' })).toHaveAttribute('href', '/app/quotations');
-      await expect(nav.getByRole('link', { name: 'Itineraries' })).toHaveCount(0);
-      await sales.goto('/app/quotations');
-      const tabs = sales.locator('main').getByRole('navigation', { name: 'Quotations and itineraries' });
-      await expect(tabs.getByRole('link', { name: 'Itineraries' })).toHaveAttribute('href', '/app/itineraries');
+    await test.step('Sales menu: no Quotations or Itineraries link', async () => expectNoReferralMenu(sales));
+
+    await test.step('referral drafts switch On: every referral, quotation and itinerary address answers "Page not found"', async () => {
+      for (const path of REFERRAL_ADDRESSES) await expectNotFound(sales, path);
+      await sales.screenshot({ path: `${shotDir}/01-not-found.png`, fullPage: true });
     });
 
-    const versionId = await test.step('New quotation → Referral (no Bitrix record yet): name, mobile, title → the editor', async () =>
-      createReferralQuotation(sales, { name: `Synthetic Referral Customer ${tag}`, mobile: `98765 ${tag.slice(-5)}`, title: `Kerala for the synthetic couple ${tag}` }),
-    );
-    const draft = await draftOf(versionId);
-    await expect(sales.locator('main')).toContainText(`Referral draft ${draft.reference}`);
-    // The referral form already saved the customer's details, so the quotation is a started draft (not "Not started").
-    await expect(sales.locator('main')).toContainText('Quotation status: Draft');
-    await expect(sales.locator('main')).toContainText('2. CustomerSaved');
-
-    await test.step('editor: trip, travellers, a hotel, the option name, a priced line and the total', async () => {
-      await openPart(sales, 'details');
-      await sales.locator('#q-details-destination').fill('Kerala');
-      await sales.locator('#q-details-tripScope').selectOption('domestic');
-      await sales.locator('#q-details-tripStart').fill(start);
-      await sales.locator('#q-details-tripEnd').fill(end);
-      await sales.locator('#q-details-adults').fill('2');
-      await sales.getByRole('button', { name: 'Save trip and travellers' }).click();
-      await expect(savedPart(sales, 'details')).toBeVisible({ timeout: 30_000 });
-
-      await openPart(sales, 'services');
-      await sales.locator('#q-services-add-type').selectOption('hotel');
-      await sales.getByRole('button', { name: 'Add hotel' }).click();
-      const hotel = sales.getByRole('form', { name: 'New hotel service' });
-      await hotel.getByLabel('Requested hotel').fill('Synthetic Backwater Resort');
-      await hotel.getByLabel('City', { exact: true }).fill('Alleppey');
-      await hotel.getByLabel('Check-in').fill(start);
-      await hotel.getByLabel('Check-out').fill(end);
-      await hotel.getByLabel('Rooms').fill('1');
-      await hotel.getByLabel('Adults', { exact: true }).fill('2');
-      await hotel.getByRole('button', { name: 'Add this hotel' }).click();
-      await expect(sales.locator('section#services')).toContainText('Service 1 · Hotel', { timeout: 30_000 });
-
-      await openPart(sales, 'money');
-      const money = sales.locator('section#money');
-      await sales.locator('#q-tier-quoted').fill('Lake view room');
-      await sales.locator('#q-line-1-lineItemId').selectOption({ label: 'Service 1 · Hotel' });
-      await sales.locator('#q-line-1-lineUnitSellRupees').fill('12000');
-      await sales.locator('#q-total-quoted').fill('36000');
-      await money.getByRole('button', { name: 'Save prices' }).click();
-      await expect(money.getByRole('status').filter({ hasText: /^Saved:/ })).toBeVisible({ timeout: 30_000 });
-    });
-
-    await test.step('check and mark ready, mark as shared, written acceptance, accepted; booking waits for the deal link', async () => {
-      await sales.reload();
-      await sales.getByRole('button', { name: 'Check and mark ready' }).click();
-      await expect(sales.locator('main')).toContainText('Quotation status: Ready to share', { timeout: 30_000 });
-      await sales.getByRole('button', { name: 'Mark as shared' }).click();
-      const dialog = sales.getByRole('dialog', { name: 'Mark version 1 as shared?' });
-      await dialog.getByLabel('How did you share it?').selectOption('whatsapp');
-      await dialog.getByRole('button', { name: 'Mark as shared', exact: true }).click();
-      await expect(sales.locator('main')).toContainText('Quotation status: Shared with customer', { timeout: 30_000 });
-      await sales.locator('#quote-evidence-file').setInputFiles({ name: 'synthetic-acceptance.pdf', mimeType: 'application/pdf', buffer: syntheticPdf(`Synthetic acceptance ${tag}`) });
-      await sales.getByRole('button', { name: 'Upload file' }).click();
-      await expect(sales.getByRole('list', { name: 'Files of this version' })).toContainText('synthetic-acceptance.pdf', { timeout: 30_000 });
-      await sales.getByRole('button', { name: 'Mark accepted' }).click();
-      await expect(sales.locator('main')).toContainText('Quotation status: Accepted', { timeout: 30_000 });
-      await expect(sales.locator('main')).toContainText('Next: link the referral draft to the confirmed Bitrix deal');
-      await expect(sales.getByRole('button', { name: 'Start booking from this quotation' })).toHaveCount(0);
-      // DA-232: step 1 is the draft's link, opened from the quotation.
-      await expect(sales.getByRole('link', { name: 'Link to Bitrix deal' })).toHaveAttribute('href', `/app/quotations/drafts/${draft.draftId}?tab=link`);
-      await sales.screenshot({ path: `${shotDir}/01-accepted-waiting.png`, fullPage: true });
-    });
-
-    const dealId = await test.step('Bitrix stand-in: a Won Deal arrives in the same branch', async () => bitrixWonDeal(sourceDealId, `Synthetic Kerala couple ${tag}`));
-
-    await test.step('draft page: Link to Bitrix → pick the deal (nothing preselected) → confirm → linked; nothing changed in Bitrix', async () => {
-      await sales.goto(`/app/quotations/drafts/${draft.draftId}?tab=link&kind=deal&query=BX-${sourceDealId}`);
-      const form = sales.getByRole('form', { name: 'Link to a Bitrix deal' });
-      const choice = form.getByRole('radio', { name: new RegExp(`BX-${sourceDealId}`) });
-      await expect(choice).not.toBeChecked();
-      await choice.check();
-      await form.getByRole('button', { name: `Link to BX-${sourceDealId}` }).click();
-      const dialog = sales.getByRole('dialog', { name: `Link this draft to BX-${sourceDealId}?` });
-      await expect(dialog).toContainText('Nothing changes in Bitrix.');
-      await dialog.getByRole('button', { name: 'Link', exact: true }).click();
-      // Echo-B H1(a) / M1: the result line (DA-64) sits above the tabs, outside the form the new link replaces;
-      // the links card lists the active link.
-      await expect(sales.locator('main')).toContainText(`Linked to BX-${sourceDealId}. Nothing changed in Bitrix.`, { timeout: 30_000 });
-      await expect(sales.locator('main').locator('[data-slot="referral-link"]').filter({ hasText: `Active link: Deal BX-${sourceDealId}` })).toHaveCount(1);
-    });
-
-    await test.step('Deal page: "Referral drafts for this deal" lists the draft (Documents tab; the old Quotations address opens it too)', async () => {
-      // R2: the old Quotations tab is part of Documents; ?tab=quotations is the retired address and must still work.
-      for (const tab of ['documents', 'quotations']) {
-        await sales.goto(`/app/deals/${dealId}?tab=${tab}`);
-        await expect(sales.getByRole('navigation', { name: 'Deal sections' }).getByRole('link', { name: 'Documents' })).toHaveAttribute('aria-current', 'page');
-        // Echo-B H1(b): the section region carries the heading name (the table itself has none).
-        await expect(sales.getByRole('region', { name: 'Referral drafts for this deal' })).toContainText(draft.reference, { timeout: 30_000 });
+    await test.step('referral drafts switch Off: still "Page not found" (the hidden area does not depend on the switch)', async () => {
+      await setSwitches({ referral: false }, 'referral drafts off to check the hidden area with the switch off');
+      try {
+        for (const path of ['/app/quotations', '/app/quotations/new']) await expectNotFound(sales, path);
+      } finally {
+        await setSwitches({ referral: true }, 'referral drafts on again for the rest of the run');
       }
     });
 
-    await test.step('quotation: Start booking from this quotation binds to the linked deal, then opens the booking', async () => {
-      // Echo M4: the draft's primary says what it does and opens the accepted quotation.
-      await sales.goto(`/app/quotations/drafts/${draft.draftId}`);
-      await sales.getByRole('link', { name: /^Open TQ-\d+ to start booking$/ }).click();
-      await expect(sales).toHaveURL(new RegExp(`/app/quotations/${versionId}$`), { timeout: 30_000 });
-      await sales.getByRole('button', { name: 'Start booking from this quotation' }).click();
-      await expect(sales).toHaveURL(new RegExp(`/app/deals/${dealId}/book/travellers`), { timeout: 60_000 });
-      const bound = await db(async (client) => {
-        const { rows } = await client.query<{ linked: string | null; converted: boolean }>(
-          `select q.linked_deal_id::text as linked, q.converted_at is not null as converted from public.quotation_versions v join public.quotations q on q.id = v.quotation_id where v.id = $1`,
-          [versionId],
-        );
-        return rows[0]!;
-      });
-      expect(bound).toEqual({ linked: dealId, converted: true });
+    const dealId = await test.step('Bitrix stand-in: a Won Deal arrives in the branch (no Lead, no referral draft)', async () => bitrixWonDeal(sourceDealId, `Synthetic Kerala couple ${tag}`));
+
+    await test.step('Deal page: Documents (also under ?tab=quotations) has no referral drafts part', async () => {
+      for (const tab of ['documents', 'quotations']) {
+        await sales.goto(`/app/deals/${dealId}?tab=${tab}`);
+        // Not vacuous: the Deal is open and the Documents tab is the current one.
+        await expect(sales.locator('main')).toContainText(`BX-${sourceDealId}`);
+        await expect(sales.getByRole('navigation', { name: 'Deal sections' }).getByRole('link', { name: 'Documents' })).toHaveAttribute('aria-current', 'page');
+        await expect(sales.getByRole('region', { name: 'Referral drafts for this deal' })).toHaveCount(0);
+        await expect(sales.locator('main')).not.toContainText('Referral draft');
+        await expect(sales.locator('main a[href^="/app/quotations"]')).toHaveCount(0);
+      }
     });
 
-    await test.step('switch off: no new referral draft is offered; the existing draft still saves', async () => {
-      await setSwitches({ referral: false }, 'referral drafts off to check the switch-off states');
-      await sales.goto('/app/quotations/new');
-      await expect(sales.locator('main')).toContainText('Referral drafts are switched off, so you cannot start a new one. Existing drafts keep working.');
-      await expect(sales.getByRole('button', { name: 'Create referral quotation' })).toHaveCount(0);
-      await sales.goto(`/app/quotations/drafts/${draft.draftId}`);
-      // Echo-B H1(c): "Edit customer details" is a <summary> (no implicit role in Playwright).
-      await sales.locator('summary', { hasText: 'Edit customer details' }).click();
-      const edit = sales.getByRole('form', { name: 'Edit customer details' });
-      await edit.getByLabel(/^Company/).fill('Synthetic Couple Travels');
-      await edit.getByRole('button', { name: 'Save customer details' }).click();
-      await expect(sales.locator('main')).toContainText('Customer details saved.', { timeout: 30_000 });
-      // The saved value is on the Overview after the refresh (the existing draft keeps working while the switch is off, DEC-54).
-      await sales.reload();
-      await expect(sales.locator('main')).toContainText('Synthetic Couple Travels');
-      await setSwitches({ referral: true }, 'referral drafts on again for the closed-draft check');
+    await test.step('Deal page: "Start booking" opens step 1 of an empty booking', async () => {
+      await sales.goto(`/app/deals/${dealId}`);
+      const startBooking = sales.getByRole('button', { name: 'Start booking', exact: true });
+      await expect(startBooking).toHaveCount(1);
+      await expect(sales.getByRole('button', { name: 'Start booking from this quotation' })).toHaveCount(0);
+      await startBooking.click();
+      await expect(sales).toHaveURL(new RegExp(`/app/deals/${dealId}/book/travellers(#customer|\\?at=customer)?$`), { timeout: 60_000 });
+      // Nothing came from a quotation: the customer card starts empty.
+      await expect(sales.locator('main').getByLabel('Name', { exact: true })).toHaveValue('');
+      await expect.poll(() => db(async (client) => (await client.query<{ n: string }>(
+        `select count(*)::text as n from public.booking_versions where deal_id = $1 and status = 'draft'`, [dealId])).rows[0]!.n), { timeout: 30_000 }).toBe('1');
+      await sales.screenshot({ path: `${shotDir}/02-booking-started.png`, fullPage: true });
     });
 
-    const closed = await test.step('a second draft, closed by hand as a duplicate', async () => {
-      const second = await createReferralQuotation(sales, { name: `Synthetic Duplicate Customer ${tag}`, title: `Duplicate enquiry ${tag}` });
-      const d = await draftOf(second);
-      const quote = await db(async (client) => (await client.query<{ reference: string }>('select q.reference from public.quotation_versions v join public.quotations q on q.id = v.quotation_id where v.id = $1', [second])).rows[0]!.reference);
-      await sales.goto(`/app/quotations/drafts/${d.draftId}`);
-      await sales.getByRole('button', { name: 'Close draft' }).first().click();
-      const form = sales.getByRole('form', { name: 'Close draft' });
-      await form.getByLabel('Duplicate').check();
-      await form.getByRole('button', { name: 'Close draft' }).click();
-      // Echo-B H1(d): the answer is the page-level result line (outside the dialog, survives the refresh); the page says it is closed.
-      await expect(sales.locator('[data-slot="draft-result"]')).toContainText('Draft closed. Closed drafts stay readable and can be reopened.', { timeout: 30_000 });
-      await expect(sales.locator('main')).toContainText('This draft is closed. Reopen it to make changes.');
-      await expect(sales.getByRole('button', { name: 'Reopen draft' }).first()).toBeVisible();
-      return { ...d, quote };
-    });
-
-    await test.step('closed and never linked: hidden from the list, shown under Closed drafts, opens by its reference with Reopen', async () => {
-      await sales.goto('/app/quotations?scope=all');
-      await expect(sales.locator('main')).not.toContainText(closed.quote);
-      await expect(sales.locator('main')).toContainText('Closed drafts that were never linked are not in this list. Choose “Closed drafts” or open one by its reference.');
-      await sales.goto('/app/quotations?filter=closed_drafts&scope=all');
-      await expect(sales.locator('main')).toContainText(closed.quote);
-      await sales.goto(`/app/quotations?reference=${closed.reference}`);
-      await expect(sales).toHaveURL(new RegExp(`/app/quotations/drafts/${closed.draftId}$`), { timeout: 30_000 });
-      await expect(sales.getByRole('button', { name: 'Reopen draft' }).first()).toBeVisible();
-      await sales.screenshot({ path: `${shotDir}/02-closed-draft.png`, fullPage: true });
+    await test.step('no quotation is linked to the Deal', async () => {
+      const quotations = await db(async (client) => (await client.query<{ n: string }>(
+        'select count(*)::text as n from public.quotations where deal_id = $1 or linked_deal_id = $1', [dealId])).rows[0]!.n);
+      expect(quotations).toBe('0');
     });
 
     const purchase = await runPurchaseUser(tag);
     const purchaseContext = await csp.track(browser, 'purchase');
     const buyer = await signInAndEnrol(purchaseContext, purchase.email);
-    await test.step('Purchase: no menu item, no rows, the draft and the quotation are not available', async () => {
-      const nav = buyer.getByRole('navigation', { name: 'Main' });
-      await expect(nav.getByRole('link', { name: 'Quotations' })).toHaveCount(0);
-      await expect(nav.getByRole('link', { name: 'Itineraries' })).toHaveCount(0);
-      await buyer.goto('/app/quotations');
-      await expect(buyer.locator('main')).not.toContainText(draft.reference);
-      await buyer.goto(`/app/quotations/drafts/${draft.draftId}`);
-      await expect(buyer.locator('main')).toContainText('This referral draft is not available.');
-      await buyer.goto(`/app/quotations/${versionId}`);
-      await expect(buyer.locator('main')).toContainText('This quotation is not available to you.');
-      await expect(buyer.locator('main')).not.toContainText('₹');
+    await test.step('Purchase: no menu link; the referral and quotation addresses answer "Page not found"', async () => {
+      await expectNoReferralMenu(buyer);
+      for (const path of REFERRAL_ADDRESSES) await expectNotFound(buyer, path);
     });
 
-    expect(csp.violations, 'no CSP violations on the referral screens').toEqual([]);
+    expect(csp.violations, 'no CSP violations on the screens walked').toEqual([]);
+    await Promise.all([salesContext.close(), purchaseContext.close()]);
   });
 });

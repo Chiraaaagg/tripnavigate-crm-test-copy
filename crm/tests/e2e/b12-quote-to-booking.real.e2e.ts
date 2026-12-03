@@ -447,6 +447,7 @@ test.describe('B1.2 Lead to booking journey, no quotation (real local stack)', (
       'quotation_acceptance',
       'Came from Lead',
       'From lead',
+      'from lead',
       'sellingTotal',
       'estimatedMargin',
       'amountPaise',
@@ -454,11 +455,17 @@ test.describe('B1.2 Lead to booking journey, no quotation (real local stack)', (
     // R2 tabs: Overview · Services and tasks · Money · Documents · Messages · History; the retired ?tab=quotations opens Documents.
     const DEAL_TABS = ['', '?tab=overview', '?tab=services', '?tab=quotations', '?tab=documents', '?tab=money', '?tab=messages', '?tab=history', '?tab=not-a-tab'];
 
-    await test.step('control: Sales sees the Money tab, the Lead link and the written acceptance in Documents', async () => {
+    await test.step('control: Sales sees the Money tab, the Lead link on Overview and the written acceptance in Documents', async () => {
       await sales.goto(`/app/deals/${dealId}`);
       const tabs = sales.getByRole('navigation', { name: 'Deal sections' });
       await expect(tabs.getByRole('link', { name: 'Money' })).toHaveCount(1);
-      await expect(sales.locator('main')).toContainText('From lead');
+      // Declutter DC1: the header has no "From lead"; the Overview Bitrix row reads "Deal #… · stage · from lead BXL-…".
+      // The Sales owner of a Deal with services lands on Services, so Overview is opened by its address.
+      await sales.goto(`/app/deals/${dealId}?tab=overview`);
+      const bitrixRow = sales.locator('main [data-slot="overview-bitrix"]');
+      await expect(bitrixRow).toContainText(`Deal #${sourceDealId}`);
+      await expect(bitrixRow).toContainText(`from lead BXL-${sourceLeadId}`);
+      await expect(bitrixRow.getByRole('link', { name: `BXL-${sourceLeadId}` })).toHaveAttribute('href', `/app/leads/${leadId}`);
       await sales.goto(`/app/deals/${dealId}?tab=money`);
       await expect(sales.locator('main')).toContainText('₹30,000.00');
       await sales.goto(`/app/deals/${dealId}?tab=documents`);

@@ -229,7 +229,7 @@ describe('deal workspace page', () => {
   });
 
   it('Money: a refused receipts read (42501) shows no receipts section; any other failure is "could not be loaded"', async () => {
-    const rpc = vi.fn(async () => ({ data: null, error: { code: '42501' } }));
+    const rpc = vi.fn(async (): Promise<{ data: unknown; error: { code: string } | null }> => ({ data: null, error: { code: '42501' } }));
     requireStaff.mockResolvedValue({ userId: 'u1', supabase: { rpc } });
     expect((await render('money')).workspace.money).not.toHaveProperty('receipts');
     rpc.mockResolvedValue({ data: null, error: { code: 'XX000' } });
