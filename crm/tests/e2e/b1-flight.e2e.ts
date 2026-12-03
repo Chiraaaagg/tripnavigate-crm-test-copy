@@ -201,7 +201,9 @@ test.describe('B1 Purchase: service type and facts per type', () => {
     await expect(page.getByRole('table', { name: '3 hotel tasks' })).toContainText('₹45,000.00');
     await open(page, 'purchase-task-open');
     await expect(page.getByRole('region', { name: 'Stay' })).toContainText('Check-in');
-    await expect(page.locator('main')).toContainText('Internal task — the hotel is not booked yet.');
+    // Declutter DC3 (Purchase task header): the "Internal task — …" line is removed; the take help sentence says it instead.
+    await expect(page.locator('main')).not.toContainText('Internal task');
+    await expect(page.locator('main')).toContainText('Shows colleagues you are handling it. It does not book the hotel.');
   });
 });
 
@@ -216,8 +218,9 @@ test.describe('B1 admin workflow switches (Batch 4: Settings · Features)', () =
     // DEC-54: no text claims that switching off restores the previous behaviour.
     await expect(main).not.toContainText('restores the previous behaviour');
     const rows = page.locator('#feature-switches [data-slot="setting-row"]');
-    // Deals work filters (20261211000100), phone search (20261211000200) and staff walkthrough (20261211000300) follow the earlier five.
-    await expect(rows).toHaveText([/Book now \(service list\)/, /Count of won deals with no booking \(on Home\)/, /Visa and passport tasks/, /Fill new bookings and quotations from Bitrix/, /Referral drafts/, /Work filters on the Deals list/, /Search by mobile number/, /Staff walkthrough/]);
+    // Deals work filters (20261211000100), phone search (20261211000200) and staff walkthrough (20261211000300) follow the earlier five;
+    // the three declutter change-over switches (DC0, 20261214000100) come last.
+    await expect(rows).toHaveText([/Book now \(service list\)/, /Count of won deals with no booking \(on Home\)/, /Visa and passport tasks/, /Fill new bookings and quotations from Bitrix/, /Referral drafts/, /Work filters on the Deals list/, /Search by mobile number/, /Staff walkthrough/, /One approval per package/, /Payments made tracking/, /One-person payment check/]);
     for (const key of ['service_items_enabled', 'intake_prompt_enabled']) {
       const row = page.locator(`[data-slot="setting-row"][data-key="${key}"]`);
       await expect(row).toContainText('State: Off');

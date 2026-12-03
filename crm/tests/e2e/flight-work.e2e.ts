@@ -107,7 +107,9 @@ test.describe('R3 Flight Work tab (O9, O10)', () => {
     await expect(alert).toContainText('The flight cannot be marked done yet.');
     await expect(alert).toContainText('The fare payment is recorded: ');
     await expect(page.getByRole('dialog')).toHaveCount(0);
-    await expect(page.locator('#finish [tabindex="-1"]').filter({ has: alert })).toBeFocused();
+    // Focus moves to the wrapper of the alert (tabindex -1). A `has` locator is matched inside the outer element, so it
+    // must not start from #finish again.
+    await expect(page.locator('#finish [tabindex="-1"]').filter({ has: page.getByRole('alert') })).toBeFocused();
   });
 
   test('DC3: once a payment is made and every ticket is in, the line under "Mark flight done" is the plain done text', async ({ page }) => {
