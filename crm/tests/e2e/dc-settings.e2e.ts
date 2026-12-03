@@ -149,13 +149,13 @@ test.describe('Bell', () => {
     await expect(panel).toContainText('Accounts returned package SYN-JOD-215');
     await expect(panel).toContainText('Accounts approved package SYN-JOD-213');
     await expect(panel).toContainText('Package approved. You may book all 3 hotels.');
-    await expect(panel.getByRole('link', { name: 'Open: Package approved. You may book all 3 hotels.' })).toHaveAttribute('href', /^\/app\/purchase\/[0-9a-f-]+$/);
-    await expect(panel.getByRole('link', { name: 'Open: Accounts returned package SYN-JOD-215' })).toHaveAttribute('href', /^\/app\/deals\//);
+    await expect(panel.getByRole('link', { name: /^Open\W+Package approved\. You may book all 3 hotels\.$/ })).toHaveAttribute('href', /^\/app\/purchase\/[0-9a-f-]+$/);
+    await expect(panel.getByRole('link', { name: /^Open\W+Accounts returned package SYN-JOD-215$/ })).toHaveAttribute('href', /^\/app\/deals\//);
     // Older notices of closed areas: the text stays, there is no Open link and no link to a closed page.
     await expect(panel).toContainText('Payment request SP-2026-000043 approved — record the payment');
     await expect(panel).toContainText('Go-ahead on SYN-JOD-211 approved');
-    await expect(panel.getByRole('link', { name: /^Open: Payment request SP-2026-000043/ })).toHaveCount(0);
-    await expect(panel.getByRole('link', { name: /^Open: Go-ahead on SYN-JOD-211/ })).toHaveCount(0);
+    await expect(panel.getByRole('link', { name: /^Open\W+Payment request SP-2026-000043/ })).toHaveCount(0);
+    await expect(panel.getByRole('link', { name: /^Open\W+Go-ahead on SYN-JOD-211/ })).toHaveCount(0);
     await expect(panel.locator('a[href^="/app/accounts/"]')).toHaveCount(0);
   });
 
