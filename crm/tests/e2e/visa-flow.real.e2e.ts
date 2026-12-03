@@ -406,6 +406,9 @@ test.describe('Visa and Passport desk: real end-to-end flow (Visa build)', () =>
   test.beforeAll(async () => {
     switchesBefore = (await q<{ service_items_enabled: boolean; visa_passport_tasks_enabled: boolean; payments_tracking: boolean }>(
       'select service_items_enabled, visa_passport_tasks_enabled, payments_tracking from public.workflow_settings where id'))[0];
+    // SYNTHETIC FIXTURE STEP: scripts/seed-local.mjs switches every DC switch On. This journey starts from the state before
+    // the owner's release step (payments_tracking Off), so the old Accounts fee commands in 2b and 3 still run; 3b turns it On.
+    await q('update public.workflow_settings set payments_tracking = false where id');
   });
   test.afterAll(async () => {
     if (!switchesBefore) return;
@@ -715,8 +718,13 @@ test.describe('Visa and Passport desk: real end-to-end flow (Visa build)', () =>
 
       await stepRun('3b · payments made: the desk records a fee payment on the card after the passenger tables (switch On)', async () => {
         // SYNTHETIC FIXTURE STEP: the owner's release step switches payments_tracking On. The Accounts fee commands above ran
-        // while it was Off (with it On they refuse); afterAll puts the switch back as found.
+        // while it was Off (with it On they refuse, checked below); afterAll puts the switch back as found.
         await q('update public.workflow_settings set payments_tracking = true where id');
+        // With the switch On the old Accounts fee commands are closed (build contract 6.2, 20261214000330).
+        const closed = (await q<{ id: string; row_version: number }>(
+          'select id, row_version from public.department_cost_entries where task_id = $1 order by created_at limit 1', [b.sticker]))[0]!;
+        await expect(asUser(USERS.accB.id, 'select public.expense_record_accept($1, $2, $3) as r', [closed.id, closed.row_version, randomUUID()]))
+          .rejects.toThrow(/feature_off/);
         const page = V.page;
         await page.goto(taskUrl(b.sticker));
         const card = page.getByRole('region', { name: 'Payments made' });
