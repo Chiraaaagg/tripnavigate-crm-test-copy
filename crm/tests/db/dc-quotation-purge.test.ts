@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { type Actor, type TestDb, asOwner, createTestDb, expectDbError } from '../helpers/db';
 import { DEAL, OWNER, REASON, SUPER } from './b1-support';
+import { accHelpers } from './acc-support';
 import { batch3Helpers } from './batch3-support';
 
 /**
@@ -32,6 +33,8 @@ afterAll(async () => {
 });
 
 const h = batch3Helpers(() => db);
+/** Savepoint runner from the Accounts helpers (batch3 helpers have none). */
+const attempt = accHelpers(() => db).attempt;
 const { one, owner } = h;
 
 const PURGE = 'select public.admin_purge_quotations($1, $2, $3) as r';
@@ -64,7 +67,7 @@ async function counts(tables: readonly string[]): Promise<Record<string, number>
 
 /** The refusal of a call: SQLSTATE, message and hint (the transaction stays usable). */
 async function failure(actor: Actor, sql: string, params: unknown[]): Promise<{ code?: string; message?: string; hint?: string }> {
-  const r = await h.attempt(actor, sql, params);
+  const r = await attempt(actor, sql, params);
   if (r.ok) throw new Error('expected a database error, but the statement succeeded');
   return { code: r.code, message: r.error, hint: r.hint };
 }
@@ -97,8 +100,8 @@ describe('admin_purge_quotations: refusals', () => {
       for (const reason of [null, '', '   short   ', 'x'.repeat(301)]) {
         expect(await failure(SUPER, PURGE, [WORDS, reason, true]), String(reason)).toEqual({ code: '22023', message: 'invalid_input', hint: 'reason' });
       }
-      await expect(h.attempt({ userId: null }, PURGE, [WORDS, REASON, true])).resolves.toMatchObject({ ok: false, code: '42501' });
-      await expect(h.attempt({ userId: null, role: 'service_role' }, PURGE, [WORDS, REASON, true])).resolves.toMatchObject({ ok: false, code: '42501' });
+      await expect(attempt({ userId: null }, PURGE, [WORDS, REASON, true])).resolves.toMatchObject({ ok: false, code: '42501' });
+      await expect(attempt({ userId: null, role: 'service_role' }, PURGE, [WORDS, REASON, true])).resolves.toMatchObject({ ok: false, code: '42501' });
       expect((await counts(['quotations']))['quotations']).toBeGreaterThan(0);
     });
   });
