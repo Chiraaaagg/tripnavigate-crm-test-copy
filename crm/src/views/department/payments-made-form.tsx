@@ -161,7 +161,11 @@ export function PaymentMadeDrawer({
       up.set(PM_FIELD.requestId, uploadRequestId);
       up.set(PM_FIELD.file, file);
       const uploaded = await guard(actions.upload)(prev as never, up);
-      if (!uploaded.ok) return { ...uploaded, field: 'file' } as UiResult;
+      if (!uploaded.ok) {
+        // The refusal of the upload is shown on the file field.
+        const refused: UiResult & { field: string } = { ...uploaded, field: 'file' };
+        return refused;
+      }
       const data = (uploaded as { data?: { evidenceId?: string } }).data;
       if (!data?.evidenceId) return { ok: false, code: 'unexpected', message: PAYMENTS_MADE_UNKNOWN_OUTCOME_TEXT };
       evidenceId = data.evidenceId;
