@@ -135,7 +135,7 @@ describe('record', () => {
       const audits = await h.audits('supplier.payment_made_recorded');
       expect(audits).toHaveLength(1);
       expect(audits[0]).toMatchObject({ target_type: 'fulfilment_task', target_id: task });
-      expect(Object.keys(audits[0]!.details).sort()).toEqual(['dealId', 'department', 'flightBatchId', 'payee', 'paymentMode', 'paymentMadeId',
+      expect(Object.keys(audits[0]!.details).sort()).toEqual(['dealId', 'department', 'flightBatchId', 'payee', 'paymentMadeId', 'paymentMode',
         'proofFile', 'supplierId']);
       expect(JSON.stringify(audits[0]!.details)).not.toMatch(/amount|paise/i);
     });
@@ -224,6 +224,9 @@ describe('record', () => {
       await refused(PURCHASE, RECORD, [crypto.randomUUID(), fields(), rid()], 'not_task_holder', '42501');
       await expect(h.attempt(ANON, RECORD, [task, fields(), rid()])).resolves.toMatchObject({ ok: false, code: '42501' });
 
+      // Only imported Deals can be removed by the sync; the fixture Deal is synthetic, so the check is dropped
+      // inside this rolled-back transaction (same test-only step as acc-notices and b11-claims-access).
+      await owner('alter table public.deals drop constraint deals_removed_imported_only');
       await owner(`update public.deals set removed_at = now(), removed_reason = 'stage_not_eligible' where id = $1`, [DEAL]);
       await refused(PURCHASE, RECORD, [task, fields(), rid()], 'task_closed', '55000');
       await refused(PURCHASE, PROOF_BEGIN, [task, 'proof.pdf', 'application/pdf', 2048, sha(), rid()], 'task_closed', '55000');

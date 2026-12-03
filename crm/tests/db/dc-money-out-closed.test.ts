@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { type TestDb, asOwner, createTestDb, resetActor } from '../helpers/db';
-import { ACC, HOTEL_ITEM, PURCHASE, SQL, accHelpers, rid, today } from './acc-support';
+import { ACC, DEAL, HOTEL_ITEM, PURCHASE, SQL, accHelpers, rid, today } from './acc-support';
 
 /**
  * Declutter DC3 (DB-P), migration 20261214000330_dc_money_out_closed: the old
@@ -88,13 +88,17 @@ function sourceBody(file: string, line: number): string {
   return text.slice(text.indexOf('$$') + 2, text.lastIndexOf('$$'));
 }
 
-/** Hotel task with an agreed cost, a go-ahead and supplier confirmation; a live deposit request (switch Off). */
+/**
+ * Hotel task with an agreed cost, a go-ahead and supplier confirmation; a verified customer receipt that covers the
+ * deposit (so no company funding request is created, as in acc-support everyKind); a live deposit request (switch Off).
+ */
 async function liveRequest() {
   await h.addAcc2();
   const b = await h.book([HOTEL_ITEM]);
   await h.approve(b.versionId);
   const task = h.taskOf(b, 'hotel');
   await h.supplierConfirmed(task);
+  await h.receipt(DEAL, '2500000');
   const request = await h.purchaseRequest(task, 2_000_000);
   return { task, request };
 }
