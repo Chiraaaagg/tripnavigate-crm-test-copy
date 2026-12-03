@@ -232,6 +232,8 @@ describe('bill-docs: group mode, automatic drafts at "Approve package"', () => {
       await h.approvedBooking(DEAL, { items: [HOTEL_ITEM, HOTEL_ITEM] });
       const docs = (await groupDocs()).filter((d) => d.kind === 'invoice');
       // ASSUMPTION: a held automatic group draft is kept as a draft with its hold (as the Phase 3 holds); none is released.
+      // At least one held draft must exist, or the checks below pass on an empty list.
+      expect(docs.length).toBeGreaterThan(0);
       expect(docs.every((d) => d.status !== 'released')).toBe(true);
       for (const d of docs) expect(d.hold_reasons).toContain('service_price_missing');
     });
@@ -324,8 +326,8 @@ describe('bill-docs: Mark cost as checked', () => {
       const req = rid();
       const r = await one<{ outcome: string; documentId: string }>(ACC, SQL.markCost, [doc!.id, doc!.row_version, req]);
       expect(r).toMatchObject({ outcome: 'updated', documentId: doc!.id });
-      // Same request again: the remembered result, no second row.
-      expect(await one(ACC, SQL.markCost, [doc!.id, doc!.row_version, req])).toEqual(r);
+      // Same request again: the remembered result, no second row (authz.finance_replay marks it outcome 'existing').
+      expect(await one(ACC, SQL.markCost, [doc!.id, doc!.row_version, req])).toEqual({ ...r, outcome: 'existing' });
       [doc] = await groupDocs();
       expect(doc!.cost_checked_by).toBe(ACC.userId);
       expect(doc!.cost_checked_at).not.toBeNull();

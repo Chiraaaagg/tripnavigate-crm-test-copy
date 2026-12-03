@@ -211,6 +211,9 @@ language plpgsql volatile security definer set search_path = '' as $$
 declare
   v_ver public.booking_versions%rowtype;
   v_no integer;
+  v_gid uuid;
+  v_new_keys text[] := array[]::text[];
+  v_new_ids uuid[] := array[]::uuid[];
   v_items uuid[];
   v_groups uuid[];
   r record;
@@ -236,14 +239,20 @@ begin
   loop
     select coalesce(max(g.group_no), 0) + 1 into v_no from public.deal_bill_groups g where g.deal_id = v_ver.deal_id;
     insert into public.deal_bill_groups (legal_entity_id, branch_id, deal_id, group_no, group_kind, svc_code, group_key, created_by)
-    values (v_ver.legal_entity_id, v_ver.branch_id, v_ver.deal_id, v_no, r.group_kind, r.svc_code, r.group_key, (select auth.uid()));
+    values (v_ver.legal_entity_id, v_ver.branch_id, v_ver.deal_id, v_no, r.group_kind, r.svc_code, r.group_key, (select auth.uid()))
+    returning id into v_gid;
+    v_new_keys := v_new_keys || r.group_key;
+    v_new_ids := v_new_ids || v_gid;
   end loop;
 
   -- The plan once more (every item now has a group), taken once so the
-  -- member changes below cannot move it.
-  select array_agg(p.service_item_id order by p.item_no), array_agg(p.group_id order by p.item_no)
+  -- member changes below cannot move it. An item the first plan left without
+  -- a group takes the group made for its key just above, so the result never
+  -- depends on authz.bill_group_is_billed reading a group made in this call.
+  select array_agg(p.service_item_id order by p.item_no), array_agg(coalesce(p.group_id, n.nid) order by p.item_no)
   into v_items, v_groups
-  from authz.bill_groups_plan(p_version) p;
+  from authz.bill_groups_plan(p_version) p
+  left join unnest(v_new_keys, v_new_ids) as n(nkey, nid) on n.nkey = p.group_key;
   if array_position(v_groups, null) is not null then
     raise exception 'bill grouping incomplete' using errcode = 'XX000';
   end if;
@@ -338,7 +347,8 @@ begin
       on c.n_groups > 1 and c.kind <> 'package' and c.gid is not null
   ), agg as (
     select bool_or(p.is_typed and p.price is null) as missing,
-           sum(p.price) filter (where p.is_typed) as typed_sum
+           -- sum(bigint) is numeric; RETURN QUERY needs total_paise to be bigint.
+           (sum(p.price) filter (where p.is_typed))::bigint as typed_sum
     from priced p
   )
   select p.ref, p.gid, dg.group_no, p.kind, p.code, p.gkey, p.ids, p.nos, p.is_typed,

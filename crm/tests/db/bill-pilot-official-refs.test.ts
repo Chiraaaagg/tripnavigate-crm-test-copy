@@ -127,7 +127,8 @@ describe('official invoice number on a bill', () => {
       const f = fields('DTI/2627/01', { totalPaise: '1000000', sourceNote: 'Synthetic note' });
       const r = await one<AddResult>(ACC, SQL.add, [doc, f, req]);
       expect(r).toMatchObject({ outcome: 'created', invoiceCreated: true, comparison: 'matches', differencePaise: null, rowVersion: 1 });
-      expect(await one<AddResult>(ACC, SQL.add, [doc, f, req])).toEqual(r);
+      // Safe retry: the remembered result; authz.finance_replay marks it outcome 'existing'.
+      expect(await one<AddResult>(ACC, SQL.add, [doc, f, req])).toEqual({ ...r, outcome: 'existing' });
       await refused(ACC, SQL.add, [doc, fields('DTI/2627/99'), req], 'request_conflict', 'PT409');
       const [inv] = await owner<{ status: string; official_total_paise: string; source_note: string; deal_id: string }>(
         'select status, official_total_paise::text, source_note, deal_id from public.deal_tally_invoices where id = $1', [r.tallyInvoiceId]);
@@ -248,7 +249,7 @@ describe('pilot list: official invoices without a CRM bill', () => {
       const req = rid();
       const r = await one<{ outcome: string; id: string; rowVersion: number }>(ACC, SQL.extraAdd, [branch, x, req]);
       expect(r).toMatchObject({ outcome: 'created', rowVersion: 1 });
-      expect(await one(ACC, SQL.extraAdd, [branch, x, req])).toEqual(r);
+      expect(await one(ACC, SQL.extraAdd, [branch, x, req])).toEqual({ ...r, outcome: 'existing' });
       await refusedHint(ACC, SQL.extraAdd, [branch, x, rid()], 'official_invoice_listed', /^invoiceRef$/, '23505');
       const doc = await bill(DEAL, 'SYN1-PKG-INV-1', '1000000');
       await refusedHint(ACC, SQL.add, [doc, fields('dti/2627/10'), rid()], 'official_invoice_listed', /^invoiceRef$/, '23505');

@@ -424,8 +424,9 @@ describe('accounts phase track B smoke', () => {
         `select details from public.audit_events where action = 'settings.accounts_changed' order by id`);
       // Accounts phase 2 (B, 6.2): the audit function lists all four switch columns on the row's first write.
       // Accounts phase 3 (contract 6.1, 16.6 setup update by Track T): it also lists Track B's six new columns, whose order is not frozen.
+      // Billing build contract 1.1 and 1.6 (20261215000100): the two billing switch columns are listed too.
       const PHASE3_COLUMNS = ['auto_bills_enabled', 'auto_bills_since', 'auto_bill_release_enabled', 'write_off_enabled', 'write_off_limit_paise', 'tally_xml_enabled',
-        'tally_company_name'];
+        'tally_company_name', 'service_prices_enabled', 'bill_pilot_branch_ids'];
       const audited = settingsAudit.map((a) => a.details.columns);
       expect(audited).toHaveLength(2);
       expect(audited[0]!.slice(0, 4)).toEqual(['exception_owner_user_id', 'tally_export_enabled', 'customer_documents_enabled', 'refunds_enabled']);

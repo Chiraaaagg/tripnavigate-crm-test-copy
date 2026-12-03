@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { CSV_COLUMNS } from '@/modules/accounts-desk/contracts';
 import { csvHeaderLine, narration } from '@/modules/accounts-desk/csv';
 import { checkContent, documentTitle, formatNumber, numberKind } from '@/modules/customer-documents/content';
-import { DealDocumentsSchema, DocumentRowSchema } from '@/modules/customer-documents/dto';
+import { DealDocumentsSchema, DocumentBillFieldsSchema, DocumentRowSchema } from '@/modules/customer-documents/dto';
 import { COMPANY_IDENTITY, companyGstinGapFor, companyIdentityFor } from '@/modules/documents/company-identity';
 import { NOTICE_KINDS, type NoticeItemDTO, noticePopsUp, noticeText, noticeTone } from '@/modules/notices/contracts';
 import { POPUP_ASKED_KEY, POPUP_DEFAULT_ON, decidePopup, nextPoppedSeq, shouldAskPermission } from '@/modules/notices/popup-policy';
@@ -223,7 +223,15 @@ describe('8.4 / 8.5 / 13.5 pop-ups and sound', () => {
 describe('DTO fences (12.2): Phase 2 reads list every key; Purchase-side keys absent', () => {
   it('customer document rows and refund reads never carry supplier, cost or margin keys', () => {
     const keysOf = (schema: { shape: Record<string, unknown> }) => Object.keys(schema.shape);
-    for (const k of [...keysOf(DocumentRowSchema), ...keysOf(DealDocumentsSchema), ...keysOf(DealRefundsSchema)]) {
+    // Billing build contract 1.3 and D7 (owner, 3 December 2026): a bill row carries the desks' cost for staff
+    // screens (DocumentBillFieldsSchema). Exactly these four keys may name cost; no key names margin or selling.
+    const BILL_COST_KEYS = ['costChanged', 'costCheckedAt', 'costPaise', 'costState'];
+    expect(keysOf(DocumentBillFieldsSchema).filter((k) => /cost/i.test(k)).sort()).toEqual(BILL_COST_KEYS);
+    for (const k of keysOf(DocumentRowSchema)) {
+      expect(k, k).not.toMatch(/margin|selling/i);
+      if (!BILL_COST_KEYS.includes(k)) expect(k, k).not.toMatch(/cost/i);
+    }
+    for (const k of [...keysOf(DealDocumentsSchema), ...keysOf(DealRefundsSchema)]) {
       expect(k, k).not.toMatch(/margin|cost|selling/i);
     }
     // Strict: an unknown key is refused (no silent pass-through).

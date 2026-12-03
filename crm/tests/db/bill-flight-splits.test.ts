@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { type TestDb, asOwner, createTestDb, expectDbError } from '../helpers/db';
-import { FLIGHT, OWNER, REASON, SELLING, SUPER } from './acc-support';
+import { FLIGHT, OWNER, REASON, SUPER } from './acc-support';
 import { ACC, ACC2, DEAL, MANAGER, PURCHASE, SQL3, acc3Helpers, rid } from './acc3-support';
 import { LEG_DEL_GOI, LEG_GOI_JDH, LEG_JDH_DEL, typedFlight } from './flight-support';
 
@@ -22,9 +22,11 @@ import { LEG_DEL_GOI, LEG_GOI_JDH, LEG_JDH_DEL, typedFlight } from './flight-sup
  *   public.admin_set_bill_pilot_branches(entity, uuid[], reason) (lead 0110)
  *   are run by the finance-policy user (SUPER).
  * - public.bill_flights_separate_save(version, rowVersion, true) (agent A 0220)
- *   gives each flight booking its own group (group_key FLT:<item id>), and
- *   public.bill_group_price_save(version, rowVersion, groupRef, paise) types the
- *   per-group prices (summing to the selling price) so "Book now" is ready.
+ *   gives each flight booking its own group (group_key FLT:<item id>). The Deal
+ *   is flight-only, so no per-group price is typed: flight-only Deals are billed
+ *   on the Flight desk's ticket totals (owner answer 3 b; agent A's
+ *   bill_group_price_save refuses a flight-only draft, hint billGroupRef, and
+ *   authz.bill_price_issue raises no readiness item for it).
  * - B's approval trigger (0340) freezes the grouping at "Approve package".
  * - One "Confirm tickets" may tick sectors of several flight bookings of the
  *   Deal (20261201000210:258-276).
@@ -47,7 +49,6 @@ const SQL = {
   setPilot: 'select public.admin_set_bill_pilot_branches($1, $2::uuid[], $3) as r',
   setPrices: 'select public.admin_set_service_prices($1, $2, $3) as r',
   separate: 'select public.bill_flights_separate_save($1, $2, $3) as r',
-  price: 'select public.bill_group_price_save($1, $2, $3, $4::bigint) as r',
 };
 
 const FLIGHT_A = { type: 'flight', facts: typedFlight([LEG_JDH_DEL]), budget: '3000000' };
@@ -89,10 +90,8 @@ async function sharedDeal() {
   await one(OWNER, SQL.separate, [d.versionId, await versionRv(d.versionId), true]);
   const lines = await owner<{ group_ref: string }>('select group_ref from authz.bill_price_lines($1) order by group_no', [d.versionId]);
   expect(lines, 'three flight groups').toHaveLength(3);
-  const prices = ['3000000', '3000000', String(Number(SELLING) - 6000000)];
-  for (const [i, line] of lines.entries()) {
-    await one(OWNER, SQL.price, [d.versionId, await versionRv(d.versionId), line.group_ref, prices[i]]);
-  }
+  // Flight-only: no typed prices (owner answer 3 b), and none is needed for "Book now".
+  expect((await owner<{ code: string | null }>('select authz.bill_price_issue($1) as code', [d.versionId]))[0]!.code).toBeNull();
   const b = await h.confirmDraft(d);
   await h.approveReal(b.versionId, DEAL);
 
@@ -228,7 +227,8 @@ describe('flight split: one ticket confirmation over two flight bills', () => {
         [s.shared.id, JSON.stringify(lines), SPLIT_REASON, req]);
       expect(r).toMatchObject({ outcome: 'saved', batchId: s.shared.id, splitNo: 1 });
       expect(r.lines).toHaveLength(2);
-      expect(await one(ACC, SQL.save, [s.shared.id, JSON.stringify(lines), SPLIT_REASON, req])).toEqual(r);
+      // Safe retry: the remembered result; authz.finance_replay marks it outcome 'existing'.
+      expect(await one(ACC, SQL.save, [s.shared.id, JSON.stringify(lines), SPLIT_REASON, req])).toEqual({ ...r, outcome: 'existing' });
 
       const t = await totals(s.versionId);
       for (const line of lines) {
