@@ -63,9 +63,9 @@ async function rowsOf(page: Page): Promise<RowFacts[]> {
 }
 
 /**
- * The rows once the screen has settled. Before the passengers card reports its rows (an effect after hydration) the
- * list counts the Deal's traveller rows; after it, only named passengers (vn-gaps: "Name 1 passenger"). CI run
- * 47201633246 read the first state and then found the row changed, so read only after hydration and two equal reads.
+ * The rows once the screen has settled: read only after hydration and two equal reads. Since 73c3535e the screen
+ * counts named passengers the same way before and after the passengers card reports, so the wait is a guard only
+ * (CI run 47201633246 once read the rows before they settled).
  */
 async function settledRows(page: Page): Promise<RowFacts[]> {
   await waitForHydration(page);

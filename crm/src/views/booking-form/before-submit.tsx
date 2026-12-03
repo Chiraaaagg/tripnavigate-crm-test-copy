@@ -186,8 +186,13 @@ async function run(action: unknown, fd: FormData): Promise<UiResult> {
   return normaliseResult(await guard(action as never)(null, fd)) as UiResult;
 }
 
-/** "Customer’s written OK": its own card (change 9). Choosing a file uploads it. Nothing here reads a quotation. */
-export function OkCard({ view, actions }: { view: BookNowView; actions: BookingFormActions }) {
+/**
+ * "Customer’s written OK": its own card (change 9). Choosing a file uploads it. Nothing here reads a quotation.
+ * `onRecord`: the server's readiness already counts the customer's yes with no file here (a draft started from
+ * an accepted quotation before the declutter). The card then says so, so "Before you submit" showing the row as
+ * done never sits above an empty card. The screen passes it from the checklist row, not from any quotation.
+ */
+export function OkCard({ view, actions, onRecord = false }: { view: BookNowView; actions: BookingFormActions; onRecord?: boolean }) {
   const router = useRouter();
   const queue = useSaveQueue();
   const toast = useFormToast();
@@ -258,6 +263,11 @@ export function OkCard({ view, actions }: { view: BookNowView; actions: BookingF
               </div>
             ))}
             {stored.length > 0 ? <p className="m-0 text-sm text-quiet">Changed the booking after this? Upload the new OK.</p> : null}
+            {onRecord && stored.length === 0 ? (
+              <p className="m-0 text-sm text-copy" data-slot="ok-on-record">
+                The customer’s yes is already on record for this booking. No upload is needed.
+              </p>
+            ) : null}
             {editable && version && evidence.length === 0 ? (
               <div className="flex flex-col gap-2.5 rounded-control border border-dashed border-control bg-canvas p-3.5">
                 <label htmlFor="bk-proof-file" className="font-semibold text-ink">

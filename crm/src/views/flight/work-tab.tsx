@@ -59,7 +59,14 @@ export interface FlightPaymentsMade {
  * while the switch is On (see the comment above). Steps after it keep their
  * own state; "current" moves to the first step not done.
  */
-export function progressWithPaymentsMade(ws: FlightWorkspace, paymentsMade: FlightPaymentsMade | undefined): ProgressStep[] {
+/**
+ * A step as shown. `doneWord`: the word after a finished step. The "Payments" step under the new rule
+ * reads "recorded", not "done": one payment made is enough to finish the flight (owner answer 10,
+ * migration 0340), while the Payments made card may still say "Part paid" with an amount still to pay.
+ */
+export type ShownStep = ProgressStep & { doneWord?: 'done' | 'recorded' };
+
+export function progressWithPaymentsMade(ws: FlightWorkspace, paymentsMade: FlightPaymentsMade | undefined): ShownStep[] {
   if (!paymentsMade?.data?.switchOn) return ws.progress;
   const ticketsDone = ws.progress.find((p) => p.key === 'tickets')?.state === 'done';
   const paymentDone = ws.status.code === 'done' || (ticketsDone && !ws.doneIssues.includes('payment_missing') && !ws.doneIssues.includes('payment_returned'));
@@ -68,7 +75,7 @@ export function progressWithPaymentsMade(ws: FlightWorkspace, paymentsMade: Flig
     const done = step.key === 'payment' ? paymentDone : step.state === 'done';
     const state: ProgressStep['state'] = done ? 'done' : currentSet ? 'todo' : 'current';
     if (!done) currentSet = true;
-    return { ...step, state, sub: step.key === 'payment' ? null : step.sub };
+    return step.key === 'payment' ? { ...step, state, sub: null, doneWord: 'recorded' as const } : { ...step, state };
   });
 }
 
@@ -95,7 +102,7 @@ function payeesOf(money: FlightMoney | null, suppliers: FlightSupplierOption[]):
  * The tracker steps as in-page links (shared JumpLinks): a jump opens a folded
  * block and moves focus to it; the current step is marked aria-current="step".
  */
-function StepJumpLinks({ links }: { links: Array<{ step: ProgressStep; targetId: string }> }) {
+function StepJumpLinks({ links }: { links: Array<{ step: ShownStep; targetId: string }> }) {
   return (
     <JumpLinks
       label="Flight steps on this page"
@@ -106,7 +113,7 @@ function StepJumpLinks({ links }: { links: Array<{ step: ProgressStep; targetId:
         label: (
           <>
             {PROGRESS_LABEL[step.key]}
-            {step.state === 'done' ? <span className="font-normal text-quiet"> (done)</span> : <span className="sr-only">, {STEP_STATE_TEXT[step.state]}</span>}
+            {step.state === 'done' ? <span className="font-normal text-quiet"> ({step.doneWord ?? 'done'})</span> : <span className="sr-only">, {STEP_STATE_TEXT[step.state]}</span>}
           </>
         ),
       }))}
@@ -115,7 +122,7 @@ function StepJumpLinks({ links }: { links: Array<{ step: ProgressStep; targetId:
 }
 
 /** A finished step as one line; its blocks open below it (native <details>, no script, no height animation). */
-function StepFold({ id, title, step, children }: { id: string; title: string; step: ProgressStep; children: React.ReactNode }) {
+function StepFold({ id, title, step, children }: { id: string; title: string; step: ShownStep; children: React.ReactNode }) {
   return (
     <details id={id} className="group/fold flex flex-col" data-slot="fold">
       <summary
@@ -128,7 +135,7 @@ function StepFold({ id, title, step, children }: { id: string; title: string; st
         <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-quiet group-open/fold:rotate-90" />
         <span className="min-w-0 flex-1">{title}</span>
         <span className="text-sm font-normal text-quiet">
-          {PROGRESS_LABEL[step.key]}: done{step.sub ? ` · ${step.sub}` : ''}
+          {PROGRESS_LABEL[step.key]}: {step.doneWord ?? 'done'}{step.sub ? ` · ${step.sub}` : ''}
           <span className="sr-only">. Show details</span>
         </span>
       </summary>

@@ -418,6 +418,14 @@ const PM_VOIDED: PaymentsMadeForTask = {
 const PM_OFF: PaymentsMadeForTask = { ...PM_EMPTY, canRecord: false, switchOn: false };
 const PM_NOT_HOLDER: PaymentsMadeForTask = { ...PM_PART, canRecord: false, payments: PM_PART.payments.map((p) => ({ ...p, canVoid: false })) };
 const PM_NO_AGREED: PaymentsMadeForTask = { ...PM_EMPTY, agreedPaise: null, remainingPaise: null };
+/**
+ * The same entries against another final rate. The server's agreed cost is the task's final rate
+ * (authz.spm_agreed_paise, newest proposed cost version), so a state whose final rate is not ₹1,04,000
+ * shows its own rate on the card, never a different one.
+ */
+const atRate = (pm: PaymentsMadeForTask, agreedPaise: string): PaymentsMadeForTask => ({ ...pm, agreedPaise, remainingPaise: String(BigInt(agreedPaise) - BigInt(pm.paidPaise)) });
+/** The over-budget states: final rate ₹1,12,000 (as `overBudget.costVersions`). */
+const OVER_BUDGET_RATE = '11200000';
 
 const PM_PAYEES = [
   { id: S1, name: 'Synthetic Fort Retreat (example)' },
@@ -582,8 +590,8 @@ const states: Record<string, () => ReactNode> = {
   'pb-task-work-go-ahead-given': () => workPage(purchase, goAheadGiven, { data: PM_PART }),
   // Declutter DC3: an old "returned" answer reads "Waiting for package approval" too.
   'pb-task-work-go-ahead-returned': () => workPage(purchase, goAheadReturned),
-  'pb-task-work-over-budget': () => workPage(purchase, overBudget),
-  'pb-task-work-over-budget-manager': () => workPage(manager, overBudgetManager, { data: PM_NOT_HOLDER, viewerHolds: false }, true),
+  'pb-task-work-over-budget': () => workPage(purchase, overBudget, { data: atRate(PM_EMPTY, OVER_BUDGET_RATE) }),
+  'pb-task-work-over-budget-manager': () => workPage(manager, overBudgetManager, { data: atRate(PM_NOT_HOLDER, OVER_BUDGET_RATE), viewerHolds: false }, true),
   'pb-task-work-transfer': () => workPage(purchase, transferWs, { data: { ...PM_EMPTY, agreedPaise: '3200000', remainingPaise: '3200000' } }),
   'pb-task-work-cancelled': () => workPage(purchase, cancelled, { data: { ...PM_PART, canRecord: false, taskClosed: true } }),
   'pb-task-work-confirmed': () => workPage(purchase, confirmedWs, { data: PM_FULL, otherServices: OTHER_SERVICES }),
@@ -633,7 +641,7 @@ const states: Record<string, () => ReactNode> = {
   'dc-pm-purchase-voided': () => workPage(purchase, goAheadGiven, { data: PM_VOIDED }),
   'dc-pm-purchase-no-agreed': () => workPage(purchase, noRates, { data: PM_NO_AGREED }),
   'dc-pm-purchase-switch-off': () => workPage(purchase, goAheadGiven, { data: PM_OFF }),
-  'dc-pm-purchase-not-holder': () => workPage(manager, overBudgetManager, { data: PM_NOT_HOLDER, viewerHolds: false }, true),
+  'dc-pm-purchase-not-holder': () => workPage(manager, overBudgetManager, { data: atRate(PM_NOT_HOLDER, OVER_BUDGET_RATE), viewerHolds: false }, true),
   'dc-pm-purchase-load-error': () => workPage(purchase, goAheadGiven, { data: null }),
   'dc-pm-purchase-drawer': () => workPage(purchase, goAheadGiven, { data: PM_PART, initialOpen: true }),
   'dc-pm-purchase-drawer-refused': () => workPage(purchase, goAheadGiven, { data: PM_PART, actions: PM_ACTIONS_REFUSED, initialOpen: true }),

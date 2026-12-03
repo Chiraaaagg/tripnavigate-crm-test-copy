@@ -947,7 +947,8 @@ test.describe('Purchase department: real end-to-end flow (Purchase build, declut
         await page.reload();
         await expect(card).toContainText('Paid in full');
         await expect(card).toContainText(`Proof: reference SYNUPIB${stamp}`);
-        await expect(card).not.toContainText('Still to pay');
+        // Prototype 40-purchase.js paymentsMadeCard: paid in full still shows "Still to pay" at zero.
+        await expect(card).toContainText(/Still to pay\s*₹0\.00/);
         const payStep = page.getByRole('list', { name: 'Purchase progress' }).getByRole('listitem').filter({ hasText: 'Payment' });
         await expect(payStep).toContainText('Completed');
         await shot(page, 'purchase-paid-in-full');

@@ -81,7 +81,8 @@ async function readSaved(read: PassengerActions['readTravellers'], dealId: strin
 const storedWithProofs = (travellers: readonly BookTravellerView[]) =>
   travellers.map((t) => ({ seq: t.seq, fullName: t.fullName, liveProofs: (t.idProofs ?? []).filter((p) => p.status === 'pending_upload' || p.status === 'stored').length }));
 
-function rowsOf(view: BookNowView): PassengerRow[] {
+/** The saved passengers as rows, in saved order (the card's start values; the screen counts them until the card reports). */
+export function savedPassengerRows(view: BookNowView): PassengerRow[] {
   return [...view.travellers]
     .sort((a, b) => a.seq - b.seq)
     .map((t) => ({ seq: t.seq, name: t.fullName, type: t.type, age: t.ageYears === null ? '' : String(t.ageYears), needs: t.specialNeeds ?? '', requests: [...(t.specialRequests ?? [])] }));
@@ -127,7 +128,7 @@ export function PassengersCard({
     label: 'Passengers',
     order: 20,
     action: actions.saveTravellers,
-    initial: { travellers: rowsOf(view), removed: [] as number[] },
+    initial: { travellers: savedPassengerRows(view), removed: [] as number[] },
     versionBound: true,
     rowVersion: view.version?.rowVersion ?? 0,
     saveable: false,

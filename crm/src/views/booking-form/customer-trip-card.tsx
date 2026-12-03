@@ -213,10 +213,16 @@ export function travellersText(a: number, c: number, i: number) {
 }
 
 /** A Deal-sent value: a labelled, grey, read-only field. The value posts through its own hidden input. */
-function DealField({ id, label, value }: { id: string; label: string; value: string }) {
+/**
+ * A Deal-sent value as a grey read-only input. A read-only input cannot wrap, so
+ * anything beyond the value itself (the number of nights on the return date) goes
+ * in the hint below it, as on the editable field; the value then fits at 1280, 390
+ * and 200% zoom.
+ */
+function DealField({ id, label, value, hint }: { id: string; label: string; value: string; hint?: string }) {
   return (
-    <Field htmlFor={id} label={label}>
-      <Input id={id} value={value} readOnly aria-describedby={TRIP_NOTE_ID} className={readOnlyClass} data-from-deal="true" />
+    <Field htmlFor={id} label={label} hint={hint}>
+      <Input id={id} value={value} readOnly aria-describedby={hint ? `${TRIP_NOTE_ID} ${id}-hint` : TRIP_NOTE_ID} className={readOnlyClass} data-from-deal="true" />
     </Field>
   );
 }
@@ -355,7 +361,7 @@ export function CustomerTripCard({
               <TextField id={F.tripStart} name="tripStart" label="Travel date" type="date" value={v.start} onChange={(x) => set('start', x)} error={err('tripStart')} disabled={!editable} />
             )}
             {from.end ? (
-              <DealField id={F.tripEnd} label="Return date" value={`${dateText(v.end) ?? v.end}${nights !== null ? ` · ${plural(nights, 'night', 'nights')}` : ''}`} />
+              <DealField id={F.tripEnd} label="Return date" value={dateText(v.end) ?? v.end} hint={nights !== null ? plural(nights, 'night', 'nights') : undefined} />
             ) : (
               <TextField
                 id={F.tripEnd}

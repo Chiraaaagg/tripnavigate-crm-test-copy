@@ -60,7 +60,10 @@ test.describe('Customer & trip from the Bitrix Deal (items 1 and 2)', () => {
     await expect(card).not.toContainText('Trip facts from the Bitrix Deal');
     await expect(card.getByLabel('Destination', { exact: true })).toHaveValue('Himachal');
     await expect(card.getByLabel('Trip type', { exact: true })).toHaveValue('Domestic');
-    await expect(card.getByLabel('Return date', { exact: true })).toHaveValue(/6 nights/);
+    // The nights sit in the hint under the grey field (a read-only input cannot wrap), and are announced with it.
+    await expect(card.getByLabel('Return date', { exact: true })).toHaveValue(/^\d{1,2} [A-Z][a-z]{2} \d{4}$/);
+    await expect(card.getByLabel('Return date', { exact: true })).toHaveAccessibleDescription(/6 nights/);
+    await expect(card.locator('#bf-trip-end-hint')).toHaveText('6 nights');
     for (const label of ['Destination', 'Travel date', 'Return date', 'Trip type', 'Adults', 'Children', 'Infants']) {
       await expect(card.getByLabel(label, { exact: true })).toHaveAttribute('readonly', '');
     }

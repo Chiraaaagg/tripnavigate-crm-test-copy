@@ -21,7 +21,7 @@ import { BillToCard } from './bill-to-card';
 import { countsOf, CustomerTripCard, customerInitial, customerIssues, travellersText, type CustomerValues } from './customer-trip-card';
 import { FormToastProvider } from './form-toast';
 import { PackagePriceCard, PriceLockedCard } from './package-price-card';
-import { PassengersCard } from './passengers-card';
+import { displayRows, PassengersCard, savedPassengerRows } from './passengers-card';
 import type { PassengerRow } from './passenger-drawer';
 import { ID_PROOF_NOT_NEEDED_TEXT, READY_FALLBACK_HEADING, READY_STEP, ReadyList, readyItems, readyNextLine, type ReadyItem } from './ready-list';
 import { SERVICE_CHIPS } from './service-labels';
@@ -150,8 +150,12 @@ function ScreenBody({ vm, view, actions, links, ownerText, vn, refreshFailed = f
   const nights = tripNights(customer.start || null, customer.end || null);
   const savedParty = partyFromSaved(vm.party);
   const countsSaved = vm.party.total !== null && n.total !== null && savedParty.total === n.total && (savedParty.children ?? 0) === n.c && (savedParty.infants ?? 0) === n.i;
-  const named = paxState ? paxState.rows.filter((r) => r.name.trim()).length : view.travellers.length;
-  const slots = paxState?.slots ?? n.total ?? 0;
+  // Until the passengers card reports, the saved passengers are laid out the way the card lays them out
+  // (by type against the counts), so the first paint never shows the row done and then flips to "Name 1 passenger".
+  const savedShown = useMemo(() => (paxState ? null : displayRows(savedPassengerRows(view), { adults: n.a, children: n.c, infants: n.i })), [paxState, view, n.a, n.c, n.i]);
+  const savedBlankAt = savedShown ? savedShown.findIndex((d) => !d.row?.name.trim()) : -1;
+  const named = paxState ? paxState.rows.filter((r) => r.name.trim()).length : savedShown!.filter((d) => d.row?.name.trim()).length;
+  const slots = paxState?.slots ?? savedShown!.length;
   const items = vm.items;
   const typedFlights = items.filter((i) => i.serviceType === 'flight' && !isScreenshotFlight(i.facts));
   const flightFlags = typedFlights.filter((i) => {
@@ -163,7 +167,7 @@ function ScreenBody({ vm, view, actions, links, ownerText, vn, refreshFailed = f
   const custIssues = customerIssues(customer, dealFacts);
   // Prototype svcIssues: a chosen service with no rows counts, even when it is only a chip choice.
   const svcIssues = serviceStepIssues(chosen, items);
-  const unnamedIndex = paxState ? paxState.firstBlank : slots > named ? named + 1 : null;
+  const unnamedIndex = paxState ? paxState.firstBlank : savedBlankAt >= 0 ? savedBlankAt + 1 : null;
   const rawTotal = liveTotal.paise ?? vm.prices?.sellingTotalPaise ?? view.commercials?.sellingTotalPaise ?? null;
   // Nobody priced yet is "Not worked out yet", never ₹0.
   const total = rawTotal && BigInt(rawTotal) > 0n ? rawTotal : null;
@@ -327,7 +331,7 @@ function ScreenBody({ vm, view, actions, links, ownerText, vn, refreshFailed = f
               {vm.prices ? <PackagePriceCard prices={vm.prices} view={view} party={savedParty} countsSaved={countsSaved} action={actions.savePrices} onTotal={onTotal} onGoStep1={() => go('travellers')} /> : <PriceLockedCard />}
               <BillToCard billTo={vm.billTo} view={view} action={actions.saveBillTo} contact={{ name: customer.contactName, phone: customer.mobile, email: customer.email }} parties={vn?.parties ?? null} />
               {view.commercials ? <PlanCard view={view} action={actions.savePlan} totalPaise={total} /> : null}
-              <OkCard view={view} actions={actions} />
+              <OkCard view={view} actions={actions} onRecord={!checklistMissing && ready.find((r) => r.key === 'customer-ok')!.done} />
               <ClaimCard view={view} actions={actions} />
               <ReviewCard vm={vm} view={view} travellersText={travellers} />
               <SubmitCard view={view} actions={actions} left={left} reloadHref={reload} onShowList={() => focusField('bf-ready-heading')} checklistMissing={checklistMissing} />
