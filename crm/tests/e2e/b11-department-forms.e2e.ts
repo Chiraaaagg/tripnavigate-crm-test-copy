@@ -262,9 +262,12 @@ test.describe('R3 Purchase Work tab (O5, O6, O7)', () => {
     const card = page.getByRole('region', { name: 'Payments made' });
     await expect(card).toBeVisible();
     await expect(card).toContainText('Paid in full');
-    await expect(card.locator('details')).toHaveCount(0);
-    await expect(card.getByRole('list', { name: 'Payments made' }).getByRole('listitem')).toHaveCount(2);
-    await expect(card).toContainText('Proof: reference SYNUPI0002');
+    // The card itself is never inside a fold (each entry may carry its own small "cancel" fold, which is fine).
+    await expect(card.locator('xpath=ancestor::details')).toHaveCount(0);
+    const entries = card.getByRole('list', { name: 'Payments made' }).getByRole('listitem');
+    await expect(entries).toHaveCount(2);
+    for (const entry of await entries.all()) await expect(entry).toBeVisible();
+    await expect(card.getByText('Proof: reference SYNUPI0002')).toBeVisible();
   });
 
   test('O6: the Work tab carries the "Next:" target ids of the header (helper C1)', async ({ page }) => {
