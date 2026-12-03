@@ -418,14 +418,31 @@ test.describe('Visa desk declutter (DC3)', () => {
     }
   });
 
-  test('booking changed: the warning stays, without an "OK, checked" button', async ({ page }) => {
-    test.skip(!has('visa-work-booking-changed'), 'No visa-work-booking-changed state.');
-    await open(page, 'visa-work-booking-changed');
+  test('renamed traveller (traveller_changed hold): the warning and one "OK, checked" for that traveller only', async ({ page }) => {
+    test.skip(!has('visa-work-traveller-renamed'), 'No visa-work-traveller-renamed state.');
+    await open(page, 'visa-work-traveller-renamed');
     const main = page.locator('main');
     await expect(main).toContainText('The booking changed this traveller: Synthetic Vikram Rao → Synthetic Vikram R. Rao. Check the documents before applying.');
-    await expect(main).toContainText('Renamed: Synthetic Vikram Rao → Synthetic Vikram R. Rao. Check their documents before applying.');
-    await expect(main.getByRole('button', { name: /OK, checked/ })).toHaveCount(0);
-    await expect(main).not.toContainText('OK, checked');
+    const ok = main.getByRole('button', { name: /^OK, checked/ });
+    await expect(ok).toHaveCount(1);
+    await expect(ok).toHaveAccessibleName(/^OK, checked for /);
+    await ok.click();
+    await expect(main.getByRole('status').filter({ hasText: 'Checked: Synthetic preview: traveller change checked.' }).first()).toBeVisible();
+    // The booking-change banner names the button it asks for.
+    await open(page, 'visa-work-booking-changed');
+    await expect(page.locator('main')).toContainText('Renamed: Synthetic Vikram Rao → Synthetic Vikram R. Rao. Check their documents and press “OK, checked”.');
+    await expect(page.locator('main').getByRole('button', { name: /^OK, checked/ })).toHaveCount(1);
+  });
+
+  test('"OK, checked" shows nowhere else: not without a renamed traveller, not for the branch Manager', async ({ page }) => {
+    for (const state of STATES.filter((s) => /^visa-(work|passport-work|manager-work)/.test(s) && !/traveller-renamed|booking-changed/.test(s))) {
+      if (!(await open(page, state))) continue;
+      await expect(page.locator('main').getByRole('button', { name: /OK, checked/ }), state).toHaveCount(0);
+    }
+    test.skip(!has('visa-manager-work-traveller-renamed'), 'No Manager renamed state.');
+    await open(page, 'visa-manager-work-traveller-renamed');
+    await expect(page.locator('main')).toContainText('The booking changed this traveller');
+    await expect(page.locator('main').getByRole('button', { name: /OK, checked/ })).toHaveCount(0);
   });
 
   test('Approve: one hint says a fee receipt does not prove issue', async ({ page }) => {

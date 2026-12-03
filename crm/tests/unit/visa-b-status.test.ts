@@ -203,4 +203,23 @@ describe('declutter DC3 display rules', () => {
     expect(ws.returnedFees).toHaveLength(1);
     expect(ws.applicants[0]!.fees[0]!.expenseStatus).toBe('draft');
   });
+
+  // Lead round 2 (owner, 3 December 2026): "OK, checked" is back, only for a traveller under the traveller_changed hold.
+  it('renamed traveller: the hold, the chip and the "OK, checked" grant reach the screen; the refusal names the button', () => {
+    const renamed = applicant({
+      travellerChanged: { was: 'Synthetic Vikram Rao', now: 'Synthetic Vikram R. Rao' },
+      notReady: ['traveller_changed'],
+      can: { edit: true, select: false, decide: false, handover: false, deliver: false, withdraw: true, reapply: false, confirmTraveller: true },
+    });
+    expect(renamed.travellerChanged).toEqual({ was: 'Synthetic Vikram Rao', now: 'Synthetic Vikram R. Rao' });
+    expect(renamed.can.confirmTraveller).toBe(true);
+    expect(renamed.notReady).toContain('traveller_changed');
+    expect(visaApplicantChips(renamed)).toContain('Traveller changed');
+    expect(VISA_ERROR_TEXT.traveller_changed).toContain('"OK, checked"');
+    // Without the hold the database grants nothing, and the screen shows no button.
+    const plain = applicant();
+    expect(plain.travellerChanged).toBeNull();
+    expect(plain.can.confirmTraveller).toBe(false);
+    expect(visaApplicantChips(plain)).not.toContain('Traveller changed');
+  });
 });

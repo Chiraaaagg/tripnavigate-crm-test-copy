@@ -105,6 +105,15 @@ const withChanges = workspace({
   },
 });
 
+/* DC3 (owner, 3 December 2026): one traveller renamed by the booking (traveller_changed hold) gets "OK, checked". */
+const renamedWs = workspace({
+  applicants: [
+    ready(1),
+    applicant(2, { travellerChanged: { was: 'Synthetic Vikram Rao', now: 'Synthetic Vikram R. Rao' }, documents: docs(2, 3), appointment: { date: '2026-11-06', time: null }, notReady: ['traveller_changed'] }),
+    applicant(3),
+  ],
+});
+
 const club = ['Synthetic Asha Rao', 'Synthetic Vikram Rao'];
 const appliedWs = workspace({
   status: { code: 'in_progress', step: 'decision', text: 'Waiting for decision' },
@@ -323,6 +332,7 @@ const states: Record<string, () => ReactNode> = {
   'visa-work-edit-row-echo': () => page(docsStage, 'work', { actions: actions({ saveRow: act(A.vsRowEcho) }), preview: { editId: id(docsStage, 3) } }),
   'visa-work-edit-row-kind': () => page(evisaWs, 'work', { preview: { editId: id(evisaWs, 3) } }),
   'visa-work-booking-changed': () => page(withChanges, 'work'),
+  'visa-work-traveller-renamed': () => page(renamedWs, 'work'),
   'visa-popup-add-doc': () => page(docsStage, 'work', { preview: { popup: { kind: 'addDoc', id: id(docsStage, 3) }, editId: id(docsStage, 3) } }),
   'visa-popup-add-doc-refused': () => page(docsStage, 'work', { actions: actions({ addDocument: act(A.vsDocDuplicate) }), preview: { popup: { kind: 'addDoc', id: id(docsStage, 3) }, editId: id(docsStage, 3) } }),
   'visa-popup-upload-doc': () => page(docsStage, 'work', { preview: { popup: { kind: 'uploadDoc', id: id(docsStage, 3) }, editId: id(docsStage, 3) } }),
@@ -386,6 +396,7 @@ const states: Record<string, () => ReactNode> = {
   'visa-work-payments-drawer': () => page(appliedWs, 'work', { paymentsMade: paymentsMade(appliedWs, PM_EMPTY, { initialOpen: true }) }),
   'visa-work-payments-failed': () => page(appliedWs, 'work', { paymentsMade: paymentsMade(appliedWs, null) }),
   'visa-passport-work-payments': () => page(passportWs, 'work', { paymentsMade: paymentsMade(passportWs, { ...PM_EMPTY, agreedPaise: '730000', remainingPaise: '730000' }) }),
+  'visa-manager-work-traveller-renamed': () => page(managerWs(renamedWs), 'work', {}, managerViewer),
   'visa-manager-work-payments': () => page(managerWs(appliedWs), 'work', { paymentsMade: paymentsMade(managerWs(appliedWs), PM_NOT_HOLDER) }, managerViewer),
 
   /* Passport task */

@@ -88,7 +88,7 @@ function BookingChanges({ ws }: { ws: VisaWorkspace }) {
   if (c.added.length) lines.push(`Added: ${c.added.map(who).join(', ')}. ${c.added.length === 1 ? 'They have' : 'They each have'} a new application.`);
   if (c.removed.length) lines.push(`Removed from the booking: ${c.removed.map(who).join(', ')}. Their records are kept here.`);
   if (c.back.length) lines.push(`Back on the booking: ${c.back.map(who).join(', ')}.`);
-  for (const r of c.renamed) lines.push(`Renamed: ${r.oldName ?? 'no name'} → ${r.newName ?? 'no name'}. Check their documents before applying.`);
+  for (const r of c.renamed) lines.push(`Renamed: ${r.oldName ?? 'no name'} → ${r.newName ?? 'no name'}. Check their documents and press “OK, checked”.`);
   if (c.documentsAdded) lines.push(`${plural(c.documentsAdded, 'document')} added to passengers not applied yet.`);
   for (const f of c.fields) lines.push(`Changed: ${f}`);
   return (

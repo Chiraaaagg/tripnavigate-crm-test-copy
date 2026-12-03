@@ -41,8 +41,8 @@ import { isLoopbackDatabaseUrl, isLoopbackUrl } from '../helpers/test-env.mjs';
  *    6. Revision (Accounts returns first): remove a traveller and add them
  *       back (new number: a NEW application, lead decision 16), rename
  *       another -> "Booking version 2 changed this task", traveller changed
- *       (the warning, no "OK, checked" button since DC3); the completed
- *       passport task does not block (QB3).
+ *       -> "OK, checked" on the renamed traveller only (DC3 lead round 2);
+ *       the completed passport task does not block (QB3).
  *    7. Money fence: Purchase and Flight sessions get no visa data; no
  *       commercial or contact marker in any network response of the run.
  *    8. axe at 1280 and 375 px on the queue, each task tab, each popup, the
@@ -826,7 +826,7 @@ test.describe('Visa and Passport desk: real end-to-end flow (Visa build)', () =>
         check('5 · other Sales gets no notices for the Deal', (s2Deal?.notices ?? []).length === 0, JSON.stringify(s2Deal?.notices ?? null).slice(0, 200));
       });
 
-      await stepRun('6 · revision: remove + re-add a traveller (new application), rename another (warning, no OK, checked); completed passport task does not block', async () => {
+      await stepRun('6 · revision: remove + re-add a traveller (new application), rename another -> OK, checked (only on the renamed traveller); completed passport task does not block', async () => {
         // SYNTHETIC FIXTURE STEP: Accounts returns, the Sales owner revises through the booking commands.
         const S = USERS.sales.id;
         await asUser(USERS.accA.id, 'select public.accounts_review_return($1, $2, $3) as r', [b.versionId, 'Synthetic return: travellers change', randomUUID()]);
@@ -859,21 +859,19 @@ test.describe('Visa and Passport desk: real end-to-end flow (Visa build)', () =>
         await expect(page.locator('main')).toContainText(/Booking version 2 changed this task/);
         await expect(page.locator('main')).toContainText('Traveller changed');
         await a11y(page, 'Booking changes banner');
-        // DC3 (owner, 24 November 2026): the warning stays, the "OK, checked" button is gone.
+        // DC3 lead round 2 (owner, 3 December 2026): "OK, checked" shows only on the renamed traveller (traveller_changed
+        // hold). The desk presses it on screen; this clears the hold through the real server action.
         await expect(page.locator('main')).toContainText('Check the documents before applying.');
-        await expect(page.locator('main').getByRole('button', { name: /OK, checked/ })).toHaveCount(0);
-        // SYNTHETIC FIXTURE STEP until the lead's migration drops the database's traveller-changed block (build note
-        // dc3-visa.md, finding 1): the change is cleared through the command the removed button called.
-        const changed = await asUser<{ applicants: Array<{ applicationId: string; seq: number; rowVersion: number; travellerChanged: unknown }> }>(USERS.visaA.id,
-          'select public.visa_workspace($1) as r', [b.sticker]);
-        for (const a of changed.applicants.filter((x) => x.travellerChanged)) {
-          await asUser(USERS.visaA.id, 'select public.visa_application_confirm_traveller($1, $2, $3) as r', [a.applicationId, a.rowVersion, randomUUID()]);
-        }
+        const okChecked = page.locator('main').getByRole('button', { name: /^OK, checked/ });
+        await expect(okChecked).toHaveCount(1);
+        await okChecked.click();
         await expect.poll(async () => (await q<{ s: string }>('select traveller_name_snapshot as s from public.visa_applications where task_id = $1 and traveller_seq = 3 and superseded_at is null', [b.sticker]))[0]?.s,
           { timeout: 30_000 }).toBe('Synthetic Visa Third');
         // Finish the sticker task: approve the second application (handover not with us); the removed traveller 4 (applied)
         // and the new application of seq 5 are withdrawn with the customer told (VL1: removed applied blocks until closed).
         await page.reload();
+        // The hold is cleared, so the button is gone again.
+        await expect(page.locator('main').getByRole('button', { name: /OK, checked/ })).toHaveCount(0);
         await decisionChoice(page, 'Synthetic Visa Third', /Approved/);
         await dialog(page).getByLabel(/Proof|visa document/i).first().setInputFiles(pdf('visa-3b'));
         await selectByText(dialog(page).getByLabel('How the passport goes back'), /not with us/i);
