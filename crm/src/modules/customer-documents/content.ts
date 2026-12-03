@@ -1,30 +1,42 @@
 import { z } from 'zod';
 import { forbiddenKeyPaths } from '@/modules/documents/guard';
 import { scanStrings, type SafetyHit } from '@/modules/documents/safety';
-import { DOCUMENT_CODES, DOCUMENT_KINDS, DOCUMENT_TITLES, type DocumentKind } from './contracts';
+import { BILL_SERVICE_CODES, DOCUMENT_CODES, DOCUMENT_KINDS, DOCUMENT_TITLES, type BillServiceCode, type DocumentKind } from './contracts';
 
 /**
- * Frozen content of a customer document (contract 6.4, schema cdoc-1) and
- * the pure helpers around it: number format, titles, rupee words and the
- * pre-print checks (forbidden key names and the content-safety scan). Pure.
+ * Frozen content of a customer document (contract 6.4, schema cdoc-1; billing
+ * plan 1.3 / 1.6, schema cdoc-2) and the pure helpers around it: number
+ * format, titles, rupee words and the pre-print checks (forbidden key names
+ * and the content-safety scan). Pure.
  *
- * The database builds the content (authz.cdoc_build) and freezes it at
- * release; this schema is the read side (every key listed). No "not a tax
- * invoice" line (owner answer Q1).
+ * The database builds the content (authz.cdoc_build, authz.cdoc_build_group)
+ * and freezes it at release; these schemas are the read side (every key
+ * listed). No "not a tax invoice" line (owner answer Q1, confirmed 3 Dec).
+ *
+ * cdoc-1: Advance Invoices and Deal-level Invoices / Credit Notes.
+ * cdoc-2 (billing, 20261215000310): the Invoice of one bill group. No paid,
+ * balance or plan (once per Deal, plan 1.6); never a cost or difference
+ * (staff-only, kept out of every customer document).
  */
 
 const paise = z.string().regex(/^(0|[1-9][0-9]{0,17})$/);
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const text = (max: number) => z.string().min(1).max(max);
+/** cdoc-1 numbers: <prefix>-ADV|INV|CN-<n>. */
+const CDOC1_NUMBER = /^.{1,40}-(ADV|INV|CN)-[0-9]{1,4}$/;
+/** cdoc-2 numbers: <prefix>-<SVC>-INV|CN-<n>. */
+const BILL_NUMBER = /^.{1,40}-(PKG|FLT|HTL|VIS|PPT|TRF|ACT)-(INV|CN)-[0-9]{1,4}$/;
+/** Every customer document number (database check customer_documents_number_check, 20261215000300). */
+export const DOCUMENT_NUMBER_PATTERN = /^.{1,40}-(ADV|((PKG|FLT|HTL|VIS|PPT|TRF|ACT)-)?(INV|CN))-[0-9]{1,4}$/;
 
 export const ContentLineSchema = z.object({ label: text(200), amountPaise: paise }).strict();
 
-export const CustomerDocumentContentSchema = z
+export const Cdoc1ContentSchema = z
   .object({
     schema: z.literal('cdoc-1'),
     kind: z.enum(DOCUMENT_KINDS),
     title: z.enum(['Advance Invoice', 'Invoice', 'Credit Note']),
-    number: z.string().regex(/^.{1,40}-(ADV|INV|CN)-[0-9]{1,4}$/).nullable(),
+    number: z.string().regex(CDOC1_NUMBER).nullable(),
     issueDate: isoDate.nullable(),
     company: z
       .object({
@@ -68,25 +80,71 @@ export const CustomerDocumentContentSchema = z
     replaces: z.object({ number: text(60) }).strict().nullable(),
   })
   .strict();
+export type Cdoc1Content = z.infer<typeof Cdoc1ContentSchema>;
+
+/** Bill service codes: the one list lives in contracts.ts (billing build contract D12); re-exported here. */
+export { BILL_SERVICE_CODES, type BillServiceCode };
+
+/** One bill line: priced (package line) or unpriced (the total prints once). */
+export const BillLineSchema = z.object({ label: text(200), detail: text(300).nullable(), amountPaise: paise.nullable() }).strict();
+
+export const BillContentSchema = z
+  .object({
+    schema: z.literal('cdoc-2'),
+    kind: z.enum(['invoice', 'credit_note']),
+    title: z.enum(['Invoice', 'Credit Note']),
+    number: z.string().regex(BILL_NUMBER).nullable(),
+    issueDate: isoDate.nullable(),
+    company: Cdoc1ContentSchema.shape.company,
+    branch: Cdoc1ContentSchema.shape.branch,
+    customer: Cdoc1ContentSchema.shape.customer,
+    deal: Cdoc1ContentSchema.shape.deal,
+    trip: Cdoc1ContentSchema.shape.trip,
+    bill: z.object({ code: z.enum(BILL_SERVICE_CODES), groupNo: z.number().int().min(1).max(999), forText: text(60) }).strict(),
+    lines: z.array(BillLineSchema).min(1).max(50),
+    totalPaise: paise,
+    credits: Cdoc1ContentSchema.shape.credits,
+    gstInvoiceNumber: text(40).nullable(),
+    replaces: Cdoc1ContentSchema.shape.replaces,
+  })
+  .strict();
+export type BillContent = z.infer<typeof BillContentSchema>;
+
+/** Any frozen customer document content (cdoc-1 or cdoc-2). */
+export const CustomerDocumentContentSchema = z.discriminatedUnion('schema', [Cdoc1ContentSchema, BillContentSchema]);
 export type CustomerDocumentContent = z.infer<typeof CustomerDocumentContentSchema>;
 
 export function documentTitle(kind: DocumentKind): string {
   return DOCUMENT_TITLES[kind];
 }
 
-/** "<prefix>-<CODE>-<seq>" (contract 6.3), e.g. 10101-INV-1; prefix = Bitrix Deal id, else the CRM Deal reference. */
-export function formatNumber(prefix: string, kind: DocumentKind, seq: number): string {
+/**
+ * "<prefix>-<CODE>-<seq>" (contract 6.3), e.g. 10101-INV-1; with a bill
+ * service code (billing plan 1.3) "<prefix>-<SVC>-<CODE>-<seq>", e.g.
+ * 10101-FLT-INV-2. Prefix = Bitrix Deal id, else the CRM Deal reference.
+ * Advance Invoices never carry a service code.
+ */
+export function formatNumber(prefix: string, kind: DocumentKind, seq: number, svc?: BillServiceCode): string {
   if (!Number.isInteger(seq) || seq < 1 || seq > 9999) throw new RangeError('seq');
   const p = prefix.trim();
   if (p.length < 1 || p.length > 40) throw new RangeError('prefix');
-  return `${p}-${DOCUMENT_CODES[kind]}-${seq}`;
+  if (svc === undefined) return `${p}-${DOCUMENT_CODES[kind]}-${seq}`;
+  if (kind === 'advance_invoice' || !(BILL_SERVICE_CODES as readonly string[]).includes(svc)) throw new RangeError('svc');
+  return `${p}-${svc}-${DOCUMENT_CODES[kind]}-${seq}`;
 }
 
-/** The kind of a document number, or null when it is not one. */
+/** The kind of a document number (any service code), or null when it is not one. */
 export function numberKind(value: string): DocumentKind | null {
-  const m = /^.{1,40}-(ADV|INV|CN)-[0-9]{1,4}$/.exec(value);
+  const m = DOCUMENT_NUMBER_PATTERN.exec(value);
   if (!m) return null;
-  return (Object.keys(DOCUMENT_CODES) as DocumentKind[]).find((k) => DOCUMENT_CODES[k] === m[1]) ?? null;
+  const code = m[1] === 'ADV' ? 'ADV' : m[4];
+  return (Object.keys(DOCUMENT_CODES) as DocumentKind[]).find((k) => DOCUMENT_CODES[k] === code) ?? null;
+}
+
+/** The bill service code of a document number (10101-FLT-INV-2 -> FLT), or null (Deal-level or not a number). */
+export function numberServiceCode(value: string): BillServiceCode | null {
+  const m = BILL_NUMBER.exec(value);
+  return m ? (m[1] as BillServiceCode) : null;
 }
 
 /** Whole paise -> "₹25,000.00" (Indian grouping, always two decimals). Exact; no floats. */
@@ -126,7 +184,7 @@ export type ContentCheck =
   | { ok: false; code: 'content_safety'; hits: SafetyHit[] };
 
 /**
- * The checks before a preview or a PDF (contract 6.4): the cdoc-1 shape,
+ * The checks before a preview or a PDF (contract 6.4): the cdoc-1 or cdoc-2 shape,
  * no forbidden key names at any depth, and the content-safety scan on every
  * printed string. Hits report list phrases and paths only.
  */

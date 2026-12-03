@@ -2,6 +2,8 @@ import 'server-only';
 import type { StaffContext } from '@/modules/identity/server/session';
 import { toBookingFormVM, maskViewChecklist, type BookingFormStep, type BookingFormVM } from '../booking-form-vm';
 import type { BookNowView } from '../contracts';
+import type { BillPricesCard } from '../bill-groups';
+import { loadBillPricesCard } from '../bill-groups-load';
 import { BOOK_NOW_NOT_INSTALLED, loadBookNowWithRecord } from './book-now';
 
 /**
@@ -31,6 +33,12 @@ export { BOOK_NOW_NOT_INSTALLED };
 export interface BookingFormRead {
   view: BookNowView;
   vm: BookingFormVM;
+  /**
+   * Billing S1: the per-bill price box, or null when it must not show (no
+   * package booking, billing switch Off, a viewer without commercial scope,
+   * or a read that failed). An optional part: it never fails the form.
+   */
+  billPrices: BillPricesCard | null;
 }
 
 export async function loadBookingForm(
@@ -42,5 +50,6 @@ export async function loadBookingForm(
   if (loaded === null || loaded === BOOK_NOW_NOT_INSTALLED) return loaded;
   const view = maskViewChecklist(loaded.view, loaded.commercialAllowed);
   const vm = toBookingFormVM({ view, form: loaded.form, commercialAllowed: loaded.commercialAllowed, step: opts.step, ownerText: opts.ownerText });
-  return { view, vm };
+  const billPrices = loaded.commercialAllowed ? await loadBillPricesCard(staff, dealId).catch(() => null) : null;
+  return { view, vm, billPrices };
 }

@@ -59,7 +59,8 @@ export function mapDocumentError(error: RpcError): DocumentErrorCode | 'session'
   return null;
 }
 
-async function invoke(client: RpcClient, fn: string, args: Record<string, unknown>): Promise<unknown> {
+/** Shared with flight-split.ts (billing, contract 2.1): same error mapping, fail closed. */
+export async function invoke(client: RpcClient, fn: string, args: Record<string, unknown>): Promise<unknown> {
   let result: { data: unknown; error: RpcError | null };
   try {
     result = await client.rpc(fn, args);
@@ -70,7 +71,7 @@ async function invoke(client: RpcClient, fn: string, args: Record<string, unknow
   return result.data;
 }
 
-function parse<T>(fn: string, schema: z.ZodType<T>, data: unknown): T {
+export function parse<T>(fn: string, schema: z.ZodType<T>, data: unknown): T {
   const parsed = schema.safeParse(data);
   if (!parsed.success) throw new DocumentCommandError(fn, null, null);
   return parsed.data;
@@ -120,7 +121,8 @@ export const DownloadSchema = z
   .object({
     documentId: z.uuid(),
     objectPath: z.string().regex(/^[0-9a-f-]{36}\/customer-documents\/[0-9a-f-]{36}\/[0-9a-f-]{36}\.pdf$/),
-    fileName: z.string().regex(/^.{1,40}-(ADV|INV|CN)-[0-9]{1,4}\.pdf$/),
+    // Billing (20261215000300): bill numbers carry a service code (10101-FLT-INV-2.pdf).
+    fileName: z.string().regex(/^.{1,40}-(ADV|((PKG|FLT|HTL|VIS|PPT|TRF|ACT)-)?(INV|CN))-[0-9]{1,4}\.pdf$/),
     sizeBytes: z.number().int().positive(),
     sha256: sha,
   })
@@ -138,8 +140,13 @@ export const SettingsSchema = z
   .strict();
 export type DocumentSettings = z.infer<typeof SettingsSchema>;
 
-/** Source of a new draft (B1). */
-export type DraftSource = { receiptId: string } | { refundRequestId: string } | { replacesDocumentId: string } | Record<string, never>;
+/** Source of a new draft (B1). Billing: { billGroupId } = the Invoice of one bill group (group mode only). */
+export type DraftSource =
+  | { receiptId: string }
+  | { refundRequestId: string }
+  | { replacesDocumentId: string }
+  | { billGroupId: string }
+  | Record<string, never>;
 
 const command = (client: RpcClient, fn: string, args: Record<string, unknown>) =>
   invoke(client, fn, args).then((data) => parse(fn, DocumentCommandResultSchema, data));
@@ -178,6 +185,14 @@ export function linkTally(client: RpcClient, documentId: string, tallyInvoiceId:
   return command(client, 'customer_document_link_tally', {
     p_document_id: documentId,
     p_tally_invoice_id: tallyInvoiceId,
+    p_expected_row_version: expectedRowVersion,
+    p_request_id: requestId,
+  });
+}
+// Billing (20261215000320): "Mark cost as checked" (Accounts; cost columns only, the bill total never changes).
+export function markCostChecked(client: RpcClient, documentId: string, expectedRowVersion: number, requestId: string) {
+  return command(client, 'customer_document_mark_cost_checked', {
+    p_document_id: documentId,
     p_expected_row_version: expectedRowVersion,
     p_request_id: requestId,
   });

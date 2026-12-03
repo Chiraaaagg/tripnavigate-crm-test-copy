@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { CustomerDocumentContentSchema } from './content';
+import { BILL_SERVICE_CODES, CustomerDocumentContentSchema } from './content';
 import { AUTO_STATES, DB_PDF_STATES, DOCUMENT_KINDS, DOCUMENT_STATUSES, DOCUMENT_VIEWERS, type PdfState } from './contracts';
 
 /**
@@ -75,7 +75,27 @@ export const DocumentAutoFieldsSchema = z
   })
   .strict();
 
-export const DocumentRowSchema = DocumentRowBaseSchema.extend(DocumentAutoFieldsSchema.shape).strict();
+/**
+ * Billing (20261215000300..0330): bill group fields on rows of R-B1, R-B2 and
+ * R-B3 (the reads are agent D's, 20261215000500..0560). Optional so Phase 2
+ * and 3 fixtures stay valid (absent = a Deal-level document). The cost block
+ * comes from authz.cdoc_bill_cost_view: the desks' cost now, the difference
+ * (total less cost), whether it changed since the bill was made or last
+ * checked, and when it was last checked. Never sent to a desk.
+ */
+export const DocumentBillFieldsSchema = z
+  .object({
+    billGroupId: z.uuid().nullable().optional(),
+    svcCode: z.enum(BILL_SERVICE_CODES).nullable().optional(),
+    costState: z.enum(['known', 'not_known', 'not_shown']).nullable().optional(),
+    costPaise: paise.nullable().optional(),
+    differencePaise: z.string().regex(/^-?(0|[1-9][0-9]{0,17})$/).nullable().optional(),
+    costChanged: z.boolean().optional(),
+    costCheckedAt: timestamp.nullable().optional(),
+  })
+  .strict();
+
+export const DocumentRowSchema = DocumentRowBaseSchema.extend(DocumentAutoFieldsSchema.shape).extend(DocumentBillFieldsSchema.shape).strict();
 export type DocumentRow = z.infer<typeof DocumentRowSchema>;
 
 export const DealDocumentsSchema = z
@@ -100,6 +120,26 @@ export const DealDocumentsSchema = z
           .strict()
           .nullable(),
         creditNotes: z.array(z.object({ refundRequestId: z.uuid(), refNo: z.string().nullable(), amountPaise: paise }).strict()),
+        /**
+         * Billing: bill groups of the approved booking without a live Invoice
+         * (group mode only; absent elsewhere) - authz.cdoc_bill_candidates
+         * (20261215000340). holds = hold codes that stop a draft
+         * (service_price_missing, prices_do_not_add_up, flight_cost_split_needed).
+         */
+        bills: z
+          .array(
+            z
+              .object({
+                billGroupId: z.uuid(),
+                svcCode: z.enum(BILL_SERVICE_CODES),
+                groupNo: z.number().int().positive(),
+                forText: z.string().min(1).max(60),
+                totalPaise: paise,
+                holds: z.array(z.string().regex(/^[a-z_]{1,40}$/)),
+              })
+              .strict(),
+          )
+          .optional(),
       })
       .strict()
       .nullable(),
@@ -111,8 +151,11 @@ export type DealDocuments = z.infer<typeof DealDocumentsSchema>;
 export const DocumentDetailSchema = DocumentRowBaseSchema.extend({
   dealId: z.uuid(),
   viewer: z.enum(DOCUMENT_VIEWERS),
+  /** cdoc-1 or cdoc-2 (bill of one group). */
   content: CustomerDocumentContentSchema,
-}).strict();
+})
+  .extend(DocumentBillFieldsSchema.shape)
+  .strict();
 export type DocumentDetail = z.infer<typeof DocumentDetailSchema>;
 
 export const DocumentListRowSchema = DocumentRowSchema.extend({
@@ -151,6 +194,8 @@ export interface DocumentListFilter {
   autoState?: 'ready' | 'held';
   /** Accounts phase 3: 'toCheck' = held automatic drafts, oldest first ("Bills to check"). */
   preset?: 'toCheck';
+  /** Billing: one service code (agent D's list filter). */
+  svcCode?: (typeof BILL_SERVICE_CODES)[number];
 }
 
 /** Screen pdf state: queued while the online PDF maker is off reads "off" (contract 6.6). */

@@ -3,13 +3,18 @@ import {
   PAYMENT_MODE_WORDS,
   dealLine,
   formatRupees,
+  type BillContent,
+  type Cdoc1Content,
   type CustomerDocumentContent,
 } from '@/modules/customer-documents/content';
 import { isPlaceholder } from '../text';
 
 /**
  * Customer document template (Accounts phase 2, contract 6.8): Advance
- * Invoice, Invoice and Credit Note from the frozen cdoc-1 content. Same CSS
+ * Invoice, Invoice and Credit Note from the frozen cdoc-1 content, and the
+ * per-service bill (billing build, template cdoc-2): one Invoice or Credit
+ * Note per bill group, with one line per service item and the total only.
+ * A cdoc-2 bill never prints paid, balance, payment plan or any cost. Same CSS
  * family as the branded quotation and itinerary templates (./document.css
  * under .tn-doc; class names only, never style attributes). A value the
  * content does not know prints as <span class="fill">Label</span>, the marker
@@ -70,12 +75,11 @@ function Trip({ t }: { t: CustomerDocumentContent['trip'] }) {
   return parts.length ? <p>{parts.join(' · ')}</p> : null;
 }
 
-export function CustomerDocumentTemplate({ content, id }: { content: CustomerDocumentContent; id?: string }) {
-  const c = content;
+/** Header, parties and notes shared by both templates. */
+function Head({ c }: { c: CustomerDocumentContent }) {
   const deal = dealLine(c);
-  const isInvoice = c.kind === 'invoice';
   return (
-    <article className="tn-doc" id={id} aria-label={`${c.title}${c.number ? ` ${c.number}` : ''}`}>
+    <>
       <header className="doc-head">
         <div>
           <p className="doc-brand">{c.company.legalName}</p>
@@ -111,6 +115,82 @@ export function CustomerDocumentTemplate({ content, id }: { content: CustomerDoc
           Credit against {c.credits.title} {c.credits.number}.
         </p>
       ) : null}
+    </>
+  );
+}
+
+function Foot({ c }: { c: CustomerDocumentContent }) {
+  return (
+    <footer className="doc-foot">
+      <p className="doc-legal">
+        {c.company.legalName} · Regd. office: {c.company.registeredAddress} · PAN {c.company.pan} · GSTIN <V v={c.company.gstin} />
+        {c.company.gstinState ? ` (${c.company.gstinState})` : ''}
+      </p>
+    </footer>
+  );
+}
+
+/**
+ * cdoc-2: one bill group. Each line is a service item (a hotel, a passenger's
+ * flights, a traveller's visa); a line without its own amount prints blank,
+ * because the group's price is one total. Total only: no paid, balance or plan.
+ */
+function BillTemplate({ c, id }: { c: BillContent; id?: string }) {
+  return (
+    <article className="tn-doc" id={id} aria-label={`${c.title}${c.number ? ` ${c.number}` : ''}`}>
+      <Head c={c} />
+
+      <section className="doc-section">
+        <h3>Bill for {c.bill.forText}</h3>
+        <table className="doc-table">
+          <thead>
+            <tr>
+              <th scope="col">Description</th>
+              <th scope="col" className="num">
+                Amount
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {c.lines.map((line, i) => (
+              <tr key={i}>
+                <td>
+                  {line.label}
+                  {line.detail ? (
+                    <>
+                      <br />
+                      {line.detail}
+                    </>
+                  ) : null}
+                </td>
+                <td className="num">{line.amountPaise === null ? null : formatRupees(line.amountPaise)}</td>
+              </tr>
+            ))}
+          </tbody>
+          <tfoot>
+            <tr>
+              <th scope="row">Total</th>
+              <td className="num doc-strong">{formatRupees(c.totalPaise)}</td>
+            </tr>
+          </tfoot>
+        </table>
+      </section>
+
+      <Foot c={c} />
+    </article>
+  );
+}
+
+export function CustomerDocumentTemplate({ content, id }: { content: CustomerDocumentContent; id?: string }) {
+  if (content.schema === 'cdoc-2') return <BillTemplate c={content} id={id} />;
+  return <Cdoc1Template c={content} id={id} />;
+}
+
+function Cdoc1Template({ c, id }: { c: Cdoc1Content; id?: string }) {
+  const isInvoice = c.kind === 'invoice';
+  return (
+    <article className="tn-doc" id={id} aria-label={`${c.title}${c.number ? ` ${c.number}` : ''}`}>
+      <Head c={c} />
 
       <section className="doc-section">
         <table className="doc-table">
@@ -178,12 +258,7 @@ export function CustomerDocumentTemplate({ content, id }: { content: CustomerDoc
         </section>
       ) : null}
 
-      <footer className="doc-foot">
-        <p className="doc-legal">
-          {c.company.legalName} · Regd. office: {c.company.registeredAddress} · PAN {c.company.pan} · GSTIN <V v={c.company.gstin} />
-          {c.company.gstinState ? ` (${c.company.gstinState})` : ''}
-        </p>
-      </footer>
+      <Foot c={c} />
     </article>
   );
 }

@@ -12,6 +12,7 @@ import {
   discard,
   draftCreate,
   linkTally,
+  markCostChecked,
   refresh,
   release,
   renderRetry,
@@ -54,6 +55,7 @@ import {
  */
 
 type Prev<T> = DocumentActionResult<T> | null;
+
 type Failure = Extract<DocumentActionResult<never>, { ok: false }>;
 
 function fail(code: DocumentErrorCode | 'session', values?: Record<string, string>, field?: string, message?: string): Failure {
@@ -64,10 +66,12 @@ function fail(code: DocumentErrorCode | 'session', values?: Record<string, strin
 function failFrom(error: unknown, values?: Record<string, string>): Failure {
   if (error instanceof DocumentCommandError && error.code) {
     const hint = error.hint ?? '';
-    if (error.code === 'not_ready' && NOT_READY_REASON_TEXT[hint]) {
-      return fail('not_ready', values, undefined, `${DOCUMENT_ERROR_TEXT.not_ready} ${NOT_READY_REASON_TEXT[hint]}`);
+    const notReady = NOT_READY_REASON_TEXT[hint];
+    if (error.code === 'not_ready' && notReady) {
+      return fail('not_ready', values, undefined, `${DOCUMENT_ERROR_TEXT.not_ready} ${notReady}`);
     }
-    if (error.code === 'wrong_state' && WRONG_STATE_REASON_TEXT[hint]) return fail('wrong_state', values, undefined, WRONG_STATE_REASON_TEXT[hint]);
+    const wrongState = WRONG_STATE_REASON_TEXT[hint];
+    if (error.code === 'wrong_state' && wrongState) return fail('wrong_state', values, undefined, wrongState);
     const other = /^otherDealReference=([A-Za-z0-9._/-]{1,60})$/.exec(hint)?.[1];
     if (error.code === 'number_conflict' && other) return fail('number_conflict', values, undefined, NUMBER_CONFLICT_TEXT.replace('{reference}', other));
     return fail(error.code, values, error.code === 'invalid_input' ? hint || undefined : undefined);
@@ -110,7 +114,11 @@ function readReason(formData: FormData): string | null {
 const done = <T extends { outcome: string }>(data: T, message: string): DocumentActionResult<T> =>
   ({ ok: true, data, message: data.outcome === 'existing' ? DOCUMENT_DONE_TEXT.existing : message });
 
-/** Fields: dealId, kind, receiptId | refundRequestId | replacesDocumentId (by kind; none for a first Invoice), requestId. */
+/**
+ * Fields: dealId, kind, receiptId | refundRequestId | replacesDocumentId (by
+ * kind; none for a first Deal-level Invoice), billGroupId (the Invoice of one
+ * bill group), requestId.
+ */
 export async function createDocumentDraftAction(_prev: Prev<DocumentCommandResult>, formData: FormData): Promise<DocumentActionResult<DocumentCommandResult>> {
   const staff = await requireStaff();
   const dealId = readUuid(formData, F.dealId);
@@ -121,8 +129,10 @@ export async function createDocumentDraftAction(_prev: Prev<DocumentCommandResul
   const receiptId = readUuid(formData, F.receiptId);
   const refundRequestId = readUuid(formData, F.refundRequestId);
   const replacesDocumentId = readUuid(formData, F.replacesDocumentId);
+  const billGroupId = readUuid(formData, F.billGroupId);
   let source: DraftSource;
   if (replacesDocumentId) source = { replacesDocumentId };
+  else if (kind === 'invoice' && billGroupId) source = { billGroupId };
   else if (kind === 'advance_invoice') {
     if (!receiptId) return fail('invalid_input', undefined, F.receiptId);
     source = { receiptId };
@@ -228,6 +238,22 @@ export async function linkTallyInvoiceAction(_prev: Prev<DocumentCommandResult>,
     const result = await linkTally(asRpcClient(staff.supabase), documentId, tallyInvoiceId, rowVersion, requestId);
     revalidateDocuments(result.dealId);
     return done(result, tallyInvoiceId ? DOCUMENT_DONE_TEXT.tallyLinked : DOCUMENT_DONE_TEXT.tallyCleared);
+  } catch (error) {
+    return failFrom(error);
+  }
+}
+
+/** Billing: "Mark cost as checked". Fields: documentId, expectedRowVersion, requestId. Accounts only (the database refuses others). */
+export async function markCostCheckedAction(_prev: Prev<DocumentCommandResult>, formData: FormData): Promise<DocumentActionResult<DocumentCommandResult>> {
+  const staff = await requireStaff();
+  const documentId = readUuid(formData, F.documentId);
+  const requestId = readUuid(formData, F.requestId);
+  const rowVersion = readRowVersion(formData);
+  if (!documentId || !requestId || rowVersion === null) return fail('invalid_input');
+  try {
+    const result = await markCostChecked(asRpcClient(staff.supabase), documentId, rowVersion, requestId);
+    revalidateDocuments(result.dealId);
+    return done(result, DOCUMENT_DONE_TEXT.costChecked);
   } catch (error) {
     return failFrom(error);
   }
