@@ -190,8 +190,16 @@ test('Sales submits a two-hotel package, Accounts approves it once, Purchase con
 
   await test.step('Purchase is told it may book both hotels (no amount) and confirms every hotel without a go-ahead request', async () => {
     const pur = await session(browser, 'purchase');
-    await pur.page.getByRole('button', { name: /notices|notifications|bell/i }).first().click();
-    await expect(pur.page.getByText('Package approved. You may book all 2 hotels.').first()).toBeVisible();
+    // The bell's name always starts with "Notices:" and carries the counts (src/views/notices/bell.tsx);
+    // only one of its two placements is displayed at a time.
+    await pur.page.getByRole('button', { name: /^Notices:/ }).click();
+    const panel = pur.page.getByRole('dialog', { name: 'Notices' });
+    await expect(panel).toBeVisible();
+    // Normal notices of one Deal close together collapse into "{n} updates on {BX}" (contract 9.4):
+    // the two hotel notices (and the task notices) of this Deal may sit in that line, so open it first.
+    const group = panel.locator('summary', { hasText: `updates on ${REF}` });
+    if (await group.count()) await group.first().click();
+    await expect(panel.getByText('Package approved. You may book all 2 hotels.').first()).toBeVisible();
     for (const task of tasks) {
       expect((await q<{ s: string }>('select authz.purchase_go_ahead_state($1) as s', [task]))[0]!.s).toBe('approved');
       await sendBookingRequest(task);

@@ -601,7 +601,11 @@ test.describe('real Accounts browser journey (Phase 5B Milestone A section 8, de
       await expect(card).toContainText(`Checked by ${USERS.a.name}`);
       await expect(card).toContainText('1 file');
       await expect(card.locator(`ul[aria-label="Proof files of ${no}"]`)).toContainText(`bank-proof-${tag}.pdf`);
-      await expect(card).toContainText(`${DEST.bank.label} · Bank account · Synthetic Bank ${DEST.bank.masked} · version 1`);
+      // Declutter (fixes-accounts.md, "Receipts table"): the details fold still names the company account the
+      // money was paid into; the company account version and the "as approved" note are gone with that page.
+      const paidInto = (await receiptDetails(a, no)).locator('dt', { hasText: /^Paid into$/ }).locator('xpath=following-sibling::dd[1]');
+      await expect(paidInto).toHaveText(`${DEST.bank.label} · Bank account · Synthetic Bank ${DEST.bank.masked}`);
+      await expect(card).not.toContainText(/version \d|As approved when this receipt was recorded/);
       await expect(card.getByRole('button', { name: /Verify receipt/ })).toHaveCount(0);
       await expect(a.getByRole('region', { name: 'Money for this deal' })).toContainText('₹10,000.00');
       const row = await receiptRow(no);

@@ -342,8 +342,11 @@ test.describe('Receipts and company accounts', () => {
     const r1 = row('R-2026-27-000001');
     await expect(r1).toHaveCount(1);
     await expect(r1).toContainText('Paid into');
-    await expect(r1).toContainText('Main current account · Bank account · Synthetic Bank XXXX6789 · version 2');
-    await expect(row('R-2026-27-000002')).toContainText('Counter UPI · UPI ID · c***@synpay · version 1');
+    // Declutter (fixes-accounts.md, "Receipts table"): the snapshot line keeps the account, without its version
+    // or the "as approved" note.
+    await expect(r1).toContainText('Main current account · Bank account · Synthetic Bank XXXX6789');
+    await expect(row('R-2026-27-000002')).toContainText('Counter UPI · UPI ID · c***@synpay');
+    await expect(table).not.toContainText(/· version \d|As approved when this receipt was recorded/);
     await expect(row('R-2026-27-000003')).toContainText('Unmapped');
     const r4 = row('R-2026-27-000004');
     await expect(r4).toHaveCount(1);

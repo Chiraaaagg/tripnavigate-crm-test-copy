@@ -105,6 +105,24 @@ describe('8.5 sound and pop-ups ON by default', () => {
   });
 });
 
+describe('declutter package_approved: the hotel count is stored as a number', () => {
+  it('both parsers read a numeric status as text; the bell text names the count; bad values still fail closed', () => {
+    const notice = { ...item({ kind: 'package_approved', priority: 'normal', department: 'purchase', link: { kind: 'task', id: 'e0000000-0000-4000-8000-000000000001' } }),
+      params: { dealReference: 'BX-1001', department: 'purchase', serviceType: 'hotel', versionNo: 1, status: 2 } };
+    const inbox = { enabled: true, unreadCount: 1, urgentCount: 0, latestSeq: notice.seq, soundOn: true, items: [notice] };
+    const server = NoticeInboxSchema.parse(inbox);
+    const browser = parseNoticeInbox(inbox);
+    expect(server.items[0]!.params.status).toBe('2');
+    expect(browser?.items[0]!.params.status).toBe('2');
+    expect(noticeText(browser!.items[0]!)).toBe('Package approved. You may book all 2 hotels.');
+    for (const status of [-1, 1.5, 1000]) {
+      const bad = { ...inbox, items: [{ ...notice, params: { ...notice.params, status } }] };
+      expect(NoticeInboxSchema.safeParse(bad).success, `server ${status}`).toBe(false);
+      expect(parseNoticeInbox(bad), `browser ${status}`).toBeNull();
+    }
+  });
+});
+
 describe('8.3 / 8.6 new kinds: templates and links', () => {
   it('12 new kinds (34 dropped); references only', () => {
     expect(NOTICE_KINDS).toHaveLength(55); // + Accounts phase 3: 40-46 (track D), 50-60 without 53 and 55 (track N); + declutter package_approved
