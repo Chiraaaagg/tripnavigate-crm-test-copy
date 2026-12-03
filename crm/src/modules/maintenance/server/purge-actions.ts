@@ -3,9 +3,10 @@
 import { revalidatePath } from 'next/cache';
 import { type FormState, fieldValue } from '@/lib/forms';
 import { createSupabaseAdminClient } from '@/lib/supabase/admin';
-import { asRpcClient } from '@/modules/fulfilment/commands';
+import { type RpcClient, asRpcClient } from '@/modules/fulfilment/commands';
 import { requireStaff } from '@/modules/identity/server/session';
 import {
+  FILES_DONE_BATCH,
   type FileRemoval,
   PURGE_CONFIRM,
   PURGE_PATH,
@@ -13,6 +14,8 @@ import {
   PURGE_REASON_MIN,
   PURGE_REFUSAL_TEXT,
   type PurgeReply,
+  type StoredObject,
+  goneObjects,
   purgeDoneText,
 } from '../purge';
 import { PurgeError, removeStoredObjects, runPurge } from './purge';
@@ -30,7 +33,25 @@ import { PurgeError, removeStoredObjects, runPurge } from './purge';
  *   4. Only after that succeeded: the returned stored files are deleted through
  *      the Storage API with the server's privileged client (never sent to the
  *      browser). A file that cannot be deleted is listed, not hidden.
+ *   5. The files that are gone now are marked done in the database
+ *      (public.admin_purge_quotation_files_done, the person's OWN session).
+ *      The command saved the full list before it deleted any row (review 1
+ *      finding R1-03), so a file left pending, for example after a timeout,
+ *      comes back on the next press of "Delete permanently": once the purge
+ *      has run, that press deletes no row and only retries the files (R1-10).
  */
+
+/**
+ * Marks the deleted files done, in batches. A failure here leaves them pending:
+ * the next run hands them back, and Storage then reports them already gone.
+ */
+async function markFilesDone(client: RpcClient, objects: readonly StoredObject[]): Promise<void> {
+  for (let i = 0; i < objects.length; i += FILES_DONE_BATCH) {
+    const batch = objects.slice(i, i + FILES_DONE_BATCH);
+    const result = await client.rpc('admin_purge_quotation_files_done', { p_objects: batch });
+    if (result.error) return;
+  }
+}
 
 export interface PurgeFormState extends FormState {
   values?: { reason: string; confirm: string };
@@ -69,6 +90,14 @@ export async function purgeQuotationsAction(_prev: PurgeFormState, formData: For
   } catch {
     // The privileged client could not start (for example no secret key): every file stays listed.
     files = { removed: 0, notFound: 0, failed: [...reply.storageObjects] };
+  }
+  const gone = goneObjects(reply.storageObjects, files.failed);
+  if (gone.length > 0) {
+    try {
+      await markFilesDone(asRpcClient(staff.supabase), gone);
+    } catch {
+      // Left pending: the next run retries them (Storage answers "already gone").
+    }
   }
   revalidatePath(PURGE_PATH);
   return {

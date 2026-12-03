@@ -1,7 +1,7 @@
 'use client';
 
 import { Plus } from 'lucide-react';
-import { useActionState, useId, useState } from 'react';
+import { useActionState, useId, useRef, useState } from 'react';
 import { HandForm, useSavedKey } from '@/components/hand-form';
 import { Button } from '@/components/ui/button';
 import { Drawer, DrawerBody, DrawerContent, DrawerDescription, DrawerHeader, DrawerTitle, DrawerTrigger } from '@/components/ui/drawer';
@@ -112,16 +112,7 @@ function refusedField(state: UiResult | null): keyof Problems | null {
   return typeof hint === 'string' ? (HINT_TO_FIELD[hint] ?? null) : null;
 }
 
-export function PaymentMadeDrawer({
-  taskId,
-  context,
-  payees,
-  defaultSupplierId,
-  remainingPaise,
-  flightBatches,
-  actions,
-  initialOpen = false,
-}: {
+type PaymentMadeDrawerProps = {
   taskId: string;
   /** Drawer description, for example "Hotel · SYN-DEL-010". */
   context: string;
@@ -135,10 +126,52 @@ export function PaymentMadeDrawer({
   actions: Pick<PaymentsMadeActions, 'upload' | 'record'>;
   /** Preview gallery only: open on load. */
   initialOpen?: boolean;
-}) {
+};
+
+/**
+ * "Record a payment made". Part payments are the normal case (an advance, then the balance), so after a
+ * save the next opening starts a fresh form: the drawer's inner part is remounted (new key) when it opens
+ * again after a recorded payment, instead of showing the last "Payment recorded." line.
+ */
+export function PaymentMadeDrawer(props: PaymentMadeDrawerProps) {
+  const [open, setOpen] = useState(props.initialOpen ?? false);
+  const [round, setRound] = useState(0);
+  const saved = useRef(false);
+  const onOpenChange = (next: boolean) => {
+    if (next && saved.current) {
+      saved.current = false;
+      setRound((r) => r + 1);
+    }
+    setOpen(next);
+  };
+  return (
+    <PaymentMadeDrawerRound
+      key={round}
+      {...props}
+      open={open}
+      onOpenChange={onOpenChange}
+      onSaved={() => {
+        saved.current = true;
+      }}
+    />
+  );
+}
+
+function PaymentMadeDrawerRound({
+  taskId,
+  context,
+  payees,
+  defaultSupplierId,
+  remainingPaise,
+  flightBatches,
+  actions,
+  open,
+  onOpenChange,
+  onSaved,
+}: PaymentMadeDrawerProps & { open: boolean; onOpenChange: (open: boolean) => void; onSaved: () => void }) {
   const base = useId();
   const T = PAYMENT_MADE_FORM_TEXT;
-  const [open, setOpen] = useState(initialOpen);
+  const setOpen = onOpenChange;
   const firstSupplier = defaultSupplierId && payees.some((p) => p.id === defaultSupplierId) ? defaultSupplierId : (payees[0]?.id ?? OTHER);
   const [supplierId, setSupplierId] = useState<string>(firstSupplier);
   const [name, setName] = useState('');
@@ -180,6 +213,7 @@ export function PaymentMadeDrawer({
     // again. No state changes while the two calls run: the drawer shows one result, once.
     if (!result.ok) setProofId(evidenceId);
     if (result.ok) {
+      onSaved();
       setProofId(null);
       setUploadRequestId(crypto.randomUUID());
       setName('');
@@ -343,7 +377,7 @@ export function PaymentMadeDrawer({
                     value={reference}
                     onChange={(e) => setReference(e.target.value)}
                     aria-invalid={shown.reference ? true : undefined}
-                    aria-describedby={fieldDescribedBy(field('reference'), { hint: true, error: shown.reference })}
+                    aria-describedby={[fieldDescribedBy(field('reference'), { hint: true, error: shown.reference }), field('proof-rule')].filter(Boolean).join(' ')}
                   />
                 </Field>
                 {flightBatches && flightBatches.length > 0 ? (
@@ -373,12 +407,13 @@ export function PaymentMadeDrawer({
                     type="file"
                     accept={ACCEPT}
                     aria-invalid={shown.file ? true : undefined}
-                    aria-describedby={fieldDescribedBy(field('file'), { hint: true, error: shown.file })}
+                    aria-describedby={[fieldDescribedBy(field('file'), { hint: true, error: shown.file }), field('proof-rule')].filter(Boolean).join(' ')}
                     className="block w-full max-w-full text-base"
                   />
                 </Field>
               )}
-              <p className="m-0 text-sm text-copy" data-slot="proof-rule">
+              {/* Review 2 D5: both "optional" inputs name this rule (one of the two is needed). */}
+              <p id={field('proof-rule')} className="m-0 text-sm text-copy" data-slot="proof-rule">
                 {T.proofRule}
               </p>
               <Notice tone="locked">

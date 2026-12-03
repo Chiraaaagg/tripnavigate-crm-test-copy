@@ -151,8 +151,8 @@ describe('8.3 / 8.6 new kinds: templates and links', () => {
     expect(href('refund_to_approve', { kind: 'refund', id })).toBe('/app/approvals?tab=refunds');
     // Declutter DC0: the Refunds and Customer documents pages are hidden areas, so their notices show no link.
     expect(href('refund_payout_due', { kind: 'refund', id })).toBeNull();
-    // UX redesign R2: the refunds card is on the Deal's Money tab.
-    expect(href('refund_paid', { kind: 'refund', id })).toBe(`/app/deals/${dealId}?tab=money#refunds`);
+    // Review 2 H6: the Deal's refund card is gone while Refunds is hidden, so this notice has no link either.
+    expect(href('refund_paid', { kind: 'refund', id })).toBeNull();
     expect(href('document_to_release', { kind: 'customer_document', id })).toBeNull();
     expect(href('supplier_refund_due', { kind: 'supplier_refund', id })).toBeNull();
     expect(href('cancellation_to_approve', { kind: 'cancellation', id })).toBe('/app/approvals');

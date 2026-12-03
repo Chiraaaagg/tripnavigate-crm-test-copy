@@ -67,6 +67,9 @@ export interface FlightPaymentsMade {
 export type ShownStep = ProgressStep & { doneWord?: 'done' | 'recorded' };
 
 export function progressWithPaymentsMade(ws: FlightWorkspace, paymentsMade: FlightPaymentsMade | undefined): ShownStep[] {
+  // A failed or refused Payments made read: the payment state is unknown, so the step is never shown as
+  // done (the card below says it could not be loaded). "current" moves as for any step not done.
+  if (paymentsMade && paymentsMade.data === null) return withStepNotDone(ws.progress, 'payment');
   if (!paymentsMade?.data?.switchOn) return ws.progress;
   const ticketsDone = ws.progress.find((p) => p.key === 'tickets')?.state === 'done';
   const paymentDone = ws.status.code === 'done' || (ticketsDone && !ws.doneIssues.includes('payment_missing') && !ws.doneIssues.includes('payment_returned'));
@@ -76,6 +79,17 @@ export function progressWithPaymentsMade(ws: FlightWorkspace, paymentsMade: Flig
     const state: ProgressStep['state'] = done ? 'done' : currentSet ? 'todo' : 'current';
     if (!done) currentSet = true;
     return step.key === 'payment' ? { ...step, state, sub: null, doneWord: 'recorded' as const } : { ...step, state };
+  });
+}
+
+/** The steps with one step not done; "current" moves to the first step not done. */
+function withStepNotDone(steps: readonly ProgressStep[], key: ProgressKey): ShownStep[] {
+  let currentSet = false;
+  return steps.map((step) => {
+    const done = step.key !== key && step.state === 'done';
+    const state: ProgressStep['state'] = done ? 'done' : currentSet ? 'todo' : 'current';
+    if (!done) currentSet = true;
+    return step.key === key ? { ...step, state, sub: null } : { ...step, state };
   });
 }
 

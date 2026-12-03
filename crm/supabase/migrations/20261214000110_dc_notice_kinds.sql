@@ -11,8 +11,10 @@
 --      supplier confirmed, current version = the approved one), the task
 --      assignee, else the Purchase holders of the entity (the department
 --      queue, authz.notice_task_or_queue). Params: department 'purchase',
---      serviceType 'hotel', versionNo, status = N (the number of open hotel
---      tasks of the version; a whole number, as contract_ending's days). No
+--      serviceType 'hotel', versionNo, status = N (the number of hotel tasks
+--      of the version this approval releases: open, not started or in
+--      progress, exactly the tasks that are told; a whole number, as
+--      contract_ending's days). No
 --      amount and no name: Purchase never sees selling price, margin or
 --      customer payments. Not a money kind. Normal priority. Links to the
 --      task. Dedup package_approved:<version>:<review row version>:<task> (a
@@ -41,8 +43,10 @@
 -- 20261205000800 (rows of the new kind would then have to be resolved first,
 -- because the kind check reads authz.notice_kinds()).
 --
--- Apply history: written 3 December 2026; run on no database yet (tests run in
--- CI only, on the public test copy).
+-- Apply history: written 3 December 2026; edited in place on 4 December 2026
+-- (review 1 finding R1-04: N counts only the hotels the approval releases),
+-- allowed because this file has run on no kept database yet (tests run in CI
+-- only, on the public test copy).
 
 begin;
 set local lock_timeout = '15s';
@@ -304,7 +308,7 @@ $$;
 
 -- One notice per open hotel task of the approved booking version, to the task
 -- assignee, else the Purchase queue of the entity. N (params.status) is the
--- number of open hotel tasks of the version. No amount. Returns the number of
+-- number of those tasks (the hotels this approval releases). No amount. Returns the number of
 -- notice rows written. Nothing while package_single_approval is Off, while
 -- notices are off (authz.notice_write), or for a version that is unknown or
 -- not approved.
@@ -326,10 +330,13 @@ begin
   if v_version.id is null or v_review_rv is null then
     return 0;
   end if;
-  -- Open hotel tasks of this version: a closed task (closed_state set) is not open work (Addendum L9).
+  -- The hotels this approval releases: the same tasks the loop below tells (open, not started or
+  -- in progress). A closed task (closed_state set) or a hotel the supplier already confirmed is not
+  -- counted (Addendum L9; review 1 finding R1-04, 4 December 2026).
   select count(*)::integer into v_hotels from public.fulfilment_tasks t
   where t.deal_id = v_version.deal_id and t.department = 'purchase' and t.service_purpose = 'hotel'
-    and t.closed_state is null and authz.task_current_version(t.id) = p_version;
+    and t.closed_state is null and t.status in ('not_started', 'in_progress')
+    and authz.task_current_version(t.id) = p_version;
   for r in
     select t.id, t.legal_entity_id, t.branch_id, t.deal_id from public.fulfilment_tasks t
     where t.deal_id = v_version.deal_id and t.department = 'purchase' and t.service_purpose = 'hotel'

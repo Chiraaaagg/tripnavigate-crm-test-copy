@@ -57,7 +57,8 @@ export default async function SupplierRoute({
   const [master, paymentsMade] = await Promise.all([
     loadSupplierMaster(staff, supplierId).catch(() => 'error' as const),
     // Only the Details tab shows the card; the read is skipped on the other tabs.
-    tab === 'details' ? loadPaymentsMadeForSupplier(staff, supplierId).catch(() => 'error' as const) : Promise.resolve(undefined),
+    // A refused read (null) hides the card: it never reads as "No payments recorded".
+    tab === 'details' ? loadPaymentsMadeForSupplier(staff, supplierId).then((rows) => rows ?? undefined).catch(() => 'error' as const) : Promise.resolve(undefined),
   ]);
   if (master === 'error') return <SupplierPageError backHref={fromFlight ? '/app/flight' : '/app/purchase/suppliers'} />;
   if (!master) return <SupplierNotFoundView />;

@@ -272,7 +272,8 @@ describe('notices (contract: notice kinds)', () => {
     expect(href('contract_to_approve', 'rate_contract')).toBeNull();
 
     expect(href('refund_to_approve', 'refund')).toBe('/app/approvals?tab=refunds');
-    expect(href('refund_paid', 'refund')).toBe(`/app/deals/${base.dealId}?tab=money#refunds`);
+    // Review 2 H6: the Deal page has no refund card while Refunds is hidden, so the notice has no link.
+    expect(href('refund_paid', 'refund')).toBeNull();
     expect(href('receipt_to_verify', 'claim')).toBe('/app/accounts/claims');
     expect(href('review_returned', 'deal')).toBe('/app/deals/e0000000-0000-4000-8000-000000000001');
     expect(href('package_approved', 'task', { department: 'purchase' })).toBe('/app/purchase/e0000000-0000-4000-8000-000000000001');

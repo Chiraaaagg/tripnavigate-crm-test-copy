@@ -306,7 +306,8 @@ export function RecordReceiptForm({
    * Declutter DC4 (receipt_one_person On): the action records, uploads the
    * proof and checks in one step, so the form asks for the proof file (bank,
    * UPI, cheque), drops the "Account payee" tick and the second-person line.
-   * A correction always uses the old record step and keeps its fields.
+   * A correction always uses the old record step (checked later with Verify);
+   * it also drops the tick and the second-person line.
    */
   onePerson?: boolean;
 }) {
@@ -329,11 +330,15 @@ export function RecordReceiptForm({
   const legendId = `${idPrefix}-mode-legend`;
   const checked = onePerson && !correcting;
   const submitLabel = correcting ? 'Record correction' : checked ? 'Record receipt' : fromClaim ? 'Record receipt from this claim' : `Record ${RECEIPT_MODE_LABEL[current].toLowerCase().replace('upi', 'UPI')} receipt`;
+  // A correction always uses the old record step (it is checked afterwards with Verify). While
+  // receipt_one_person is On nobody second is needed, so its line names Verify, not another person.
   const submitHelp = checked
     ? current === 'cheque'
       ? 'It counts as money when the bank clears the cheque.'
       : null
-    : `Another Accounts person must check it before it counts as money${current === 'cheque' ? ', and the bank must clear the cheque' : ''}.`;
+    : onePerson
+      ? `It counts as money once someone presses Verify${current === 'cheque' ? ' and the bank clears the cheque' : ''}.`
+      : `Another Accounts person must check it before it counts as money${current === 'cheque' ? ', and the bank must clear the cheque' : ''}.`;
   return (
     <form
       key={f.formKey}
@@ -487,7 +492,8 @@ export function RecordReceiptForm({
               {(p) => <input {...p} name={FIN_FIELD.chequeDate} type="date" defaultValue={f.v(FIN_FIELD.chequeDate, correcting?.chequeDate ?? claimDefault(fromClaim?.chequeDate))} required />}
             </Field>
           </div>
-          {checked ? null : (
+          {/* receipt_one_person On (owner answer 6): no "Account payee" tick, for a correction too. */}
+          {onePerson ? null : (
             <>
               <label className="choice">
                 <input type="checkbox" name={FIN_FIELD.accountPayee} value="true" defaultChecked={f.v(FIN_FIELD.accountPayee) === 'true'} required /> The cheque is crossed “Account payee”
@@ -850,7 +856,7 @@ export function ReceiptRowAction({ dealId, receipt, actions }: { dealId: string;
   const main = receiptMainAction(receipt);
   if (main === 'verify') {
     const block = receipt.actions.verify ?? null;
-    if (block !== null) return <UnavailableButton label={`Verify receipt ${receipt.receiptNo}`} reason={receiptBlockText(block, receipt.mode)} />;
+    if (block !== null) return <UnavailableButton label={`Verify receipt ${receipt.receiptNo}`} reason={receiptBlockText(block, receipt.mode, 'verify')} />;
     return <VerifyReceipt dealId={dealId} receipt={receipt} action={actions.verifyReceiptAction} row />;
   }
   if (main === 'cheque_represent') return <RepresentCheque dealId={dealId} receipt={receipt} action={actions.representChequeAction} row />;
@@ -870,6 +876,7 @@ export function ReceiptActionsPanel({
   destinationOptions = [],
   destinationOptionsUnavailable = false,
   inRow = false,
+  onePerson = false,
 }: {
   dealId: string;
   receipt: ReceiptView;
@@ -877,6 +884,8 @@ export function ReceiptActionsPanel({
   actions: FinanceActions;
   destinationOptions?: DestinationOption[];
   destinationOptionsUnavailable?: boolean;
+  /** receipt_one_person On: "Record a correction" has no "Account payee" tick and no second-person line. */
+  onePerson?: boolean;
   /**
    * R4: the panel sits in a receipt row's Details. The row's own action
    * (receiptMainAction) is left out here, and actions that only fail on the
@@ -896,7 +905,7 @@ export function ReceiptActionsPanel({
     <div className="fin-actions" aria-label={`${inRow ? 'More actions' : 'Actions'} for ${receipt.receiptNo}`} role="group">
       {shown.map((a) => {
         const b = block(a);
-        if (b !== null) return <UnavailableButton key={a} label={RECEIPT_ACTION_LABEL[a]} reason={receiptBlockText(b, receipt.mode)} />;
+        if (b !== null) return <UnavailableButton key={a} label={RECEIPT_ACTION_LABEL[a]} reason={receiptBlockText(b, receipt.mode, a)} />;
         switch (a) {
           case 'verify':
             return <VerifyReceipt key={a} dealId={dealId} receipt={receipt} action={actions.verifyReceiptAction} />;
@@ -984,6 +993,7 @@ export function ReceiptActionsPanel({
                   idPrefix={`correct-${receipt.receiptId}`}
                   destinationOptions={destinationOptions}
                   destinationOptionsUnavailable={destinationOptionsUnavailable}
+                  onePerson={onePerson}
                 />
               </details>
             );

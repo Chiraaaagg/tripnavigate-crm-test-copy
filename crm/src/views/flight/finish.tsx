@@ -207,7 +207,7 @@ function ETicketSection({ ws, actions, eTicketBase }: { ws: FlightWorkspace; act
     setPending(false);
   };
   return (
-    <section id="eticket" tabIndex={-1} aria-labelledby={`${base}-h`} className="flex flex-col gap-2 outline-none">
+    <section id="eticket" tabIndex={-1} aria-labelledby={`${base}-h`} className={cn('flex flex-col gap-2 rounded-card', focusRing)}>
       <h3 id={`${base}-h`} className="m-0 text-base font-semibold text-ink">
         E-ticket documents
       </h3>

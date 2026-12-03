@@ -8,6 +8,8 @@ import { requireStaff } from '@/modules/identity/server/session';
 import { dealOwnerText } from '@/views/deal-labels';
 import { BookNowNotAvailableView } from '@/views/b11/book-views';
 import { BookingFormHost } from '@/views/booking-form/booking-form-host';
+import { ReceiptOnePersonProvider } from '@/views/b11/book-claims';
+import { loadDcAccountsSwitches } from '@/app/app/accounts/deals/[id]/dc-switches';
 import { loadChangePreview, loadDealChangeRequests } from '@/modules/booking-changes/server/queries';
 import type { DecisionAction } from '@/views/accounts/supplier-forms';
 import { changeModeView } from '@/views/booking-changes/adapt';
@@ -41,12 +43,18 @@ import { submitChangeBookAction } from '../book-session-actions';
 export default async function BookingFormLayout({ children, params }: { children: ReactNode; params: Promise<{ id: string }> }) {
   const { id } = await params;
   const staff = await requireStaff();
+  // Declutter: the reported-payment words follow receipt_one_person. This read never throws (a failure reads as Off).
+  const switches = loadDcAccountsSwitches(staff);
   let loaded;
   let deal;
   try {
     [loaded, deal] = await Promise.all([loadBookingForm(staff, id, { step: null, ownerText: null }), getVisibleDeal(staff, id)]);
   } catch {
-    return <BookingFormFrame banner={null} load={{ status: 'refresh_failed' }}>{children}</BookingFormFrame>;
+    return (
+      <BookingFormFrame banner={null} load={{ status: 'refresh_failed' }} onePerson={(await switches).receiptOnePerson}>
+        {children}
+      </BookingFormFrame>
+    );
   }
   if (loaded === BOOK_NOW_NOT_INSTALLED) redirect(`/app/deals/${id}/intake`);
   if (!loaded || !deal) return <BookNowNotAvailableView />;
@@ -75,6 +83,7 @@ export default async function BookingFormLayout({ children, params }: { children
     <BookingFormFrame
       banner={changeMode ? <ChangeModeBanner view={changeMode} submit={changeMode.canSubmit ? (submitChangeBookAction as unknown as DecisionAction) : null} /> : null}
       load={{ status: 'ok', ...screen }}
+      onePerson={(await switches).receiptOnePerson}
     >
       {children}
     </BookingFormFrame>
@@ -86,11 +95,13 @@ export default async function BookingFormLayout({ children, params }: { children
  * puts the host in the same place so React keeps it (and the form inside)
  * mounted across a failed refresh.
  */
-function BookingFormFrame({ banner, load, children }: { banner: ReactNode; load: BookingFormLoad<BookingFormScreenProps>; children: ReactNode }) {
+function BookingFormFrame({ banner, load, onePerson, children }: { banner: ReactNode; load: BookingFormLoad<BookingFormScreenProps>; onePerson: boolean; children: ReactNode }) {
   return (
     <WorkErrorBoundary title="Book now">
       {banner}
-      <BookingFormHost load={load} />
+      <ReceiptOnePersonProvider value={onePerson}>
+        <BookingFormHost load={load} />
+      </ReceiptOnePersonProvider>
       {children}
     </WorkErrorBoundary>
   );

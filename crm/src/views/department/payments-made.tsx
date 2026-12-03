@@ -98,11 +98,12 @@ function PaymentLine({ p, taskId, voidAction }: { p: PaymentMadeRow; taskId: str
           </StatusBadge>
         ) : null}
       </p>
-      <p className="m-0 text-sm text-copy">
+      {/* Review 2 D7: payee, reference and reason can be long unbroken strings; they wrap, never scroll sideways. */}
+      <p className="m-0 text-sm wrap-anywhere text-copy">
         {p.payee}
         {p.proofEvidenceId && p.reference ? ` · reference ${p.reference}` : ''}
       </p>
-      <p className="m-0 text-sm text-copy">
+      <p className="m-0 text-sm wrap-anywhere text-copy">
         {p.proofEvidenceId ? (
           <a className="inline-flex items-center gap-1 font-medium text-brand-strong underline underline-offset-2" href={paymentMadeProofHref(p.proofEvidenceId)}>
             <FileText aria-hidden="true" className="size-4" />
@@ -117,7 +118,7 @@ function PaymentLine({ p, taskId, voidAction }: { p: PaymentMadeRow; taskId: str
         {T.recordedBy} {p.recordedBy ?? T.someone} · {formatIst(p.recordedAt)}
       </p>
       {p.voided && p.voidReason ? (
-        <p className="m-0 text-sm text-copy">
+        <p className="m-0 text-sm wrap-anywhere text-copy">
           {T.cancelledReason} {p.voidReason}
         </p>
       ) : null}

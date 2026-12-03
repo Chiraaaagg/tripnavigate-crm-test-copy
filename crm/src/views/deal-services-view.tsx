@@ -28,9 +28,13 @@ export function serviceWithOwnerText(item: Pick<ServiceItemView, 'task' | 'state
   return item.task.assigneeName ?? 'not taken yet';
 }
 
-/** The package approval row: a Purchase service still to be booked while the package waits for Accounts. */
+/**
+ * The package approval row: a hotel still to be booked while the package waits for Accounts. Only a hotel
+ * waits for the go-ahead (20261214000420: purchase_booking_request_send refuses a hotel with
+ * go_ahead_missing); transfers and activities are not held back, so they never show the row.
+ */
 function waitsForPackageApproval(item: ServiceItemView, pending: boolean): boolean {
-  if (!pending || item.department !== 'purchase' || item.state === 'cancelled') return false;
+  if (!pending || item.department !== 'purchase' || item.serviceType !== 'hotel' || item.state === 'cancelled') return false;
   const status = item.task?.status;
   return status !== 'supplier_confirmed' && status !== 'completed';
 }

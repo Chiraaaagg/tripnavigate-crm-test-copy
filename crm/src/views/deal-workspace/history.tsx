@@ -6,7 +6,7 @@ import { DEAL_HISTORY_FLIGHT_UNAVAILABLE_TEXT, DEAL_HISTORY_VISA_UNAVAILABLE_TEX
 import { VISA_DEAL_HISTORY_TITLE, VISA_TEXT } from '@/modules/visa/contracts';
 import type { DealHistoryEventVM, DealHistoryVM } from '@/modules/deals/workspace-contract';
 import { CHANGE_CLASS_LABEL, type AccountsReviewStatus } from '@/modules/fulfilment/contracts';
-import { CLAIM_STATUS_SALES_LABEL } from '../b11/book-fields';
+import { ClaimStatusText } from '../b11/book-claims';
 import { formatIst } from '../deal-labels';
 import { TabUnavailable } from './tab-error';
 import { FLIGHT_HISTORY_TITLE } from '../flight/labels';
@@ -56,7 +56,12 @@ function item(e: DealHistoryEventVM): TimelineItem {
       return {
         id: e.id,
         icon: Banknote,
-        title: `Payment reported: ${CLAIM_STATUS_SALES_LABEL[e.status]}`,
+        // Declutter: the status words follow receipt_one_person (ReceiptOnePersonProvider on the Deal page).
+        title: (
+          <>
+            Payment reported: <ClaimStatusText status={e.status} />
+          </>
+        ),
         meta: when(e.at),
       };
     case 'flight_event':

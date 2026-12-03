@@ -4,6 +4,7 @@ import { revalidatePath } from 'next/cache';
 import { asRpcClient } from '@/modules/fulfilment/commands';
 import { refuseIfHidden, type HiddenAreaRefusal } from '@/lib/hidden-gate';
 import { requireStaff } from '@/modules/identity/server/session';
+import { loadDcAccountsSwitches } from '@/app/app/accounts/deals/[id]/dc-switches';
 import {
   billingSave,
   billingVerify,
@@ -195,7 +196,9 @@ export async function returnReviewAction(_prev: Prev, formData: FormData): Promi
   try {
     const result = await reviewReturn(asRpcClient(staff.supabase), { bookingVersionId, reason: reason.value, requestId });
     revalidateDeal(dealId);
-    return ok('Review returned. Sales sees the reason in Book now.', result);
+    // Declutter (prototype words): "Package returned." while package_single_approval is On; Off unchanged.
+    const single = (await loadDcAccountsSwitches(staff)).packageSingleApproval;
+    return ok(single ? 'Package returned. Sales sees the reason in Book now.' : 'Review returned. Sales sees the reason in Book now.', result);
   } catch (error) {
     return refused(error);
   }
@@ -211,7 +214,9 @@ export async function approveReviewAction(_prev: Prev, formData: FormData): Prom
   try {
     const result = await reviewApprove(asRpcClient(staff.supabase), { bookingVersionId, expectedRowVersion, requestId });
     revalidateDeal(dealId);
-    return ok('Booking review approved. No money was posted and no document was issued.', result);
+    // fixes-accounts.md line 20: while package_single_approval is On the approval releases every hotel; Off unchanged.
+    const single = (await loadDcAccountsSwitches(staff)).packageSingleApproval;
+    return ok(single ? 'Approved. Purchase has the go-ahead for every hotel in it.' : 'Booking review approved. No money was posted and no document was issued.', result);
   } catch (error) {
     if (error instanceof FinanceCommandError && error.code === 'version_changed') revalidateDeal(dealId);
     return refused(error);
@@ -224,12 +229,16 @@ export async function approveReviewAction(_prev: Prev, formData: FormData): Prom
 
 export async function recordReceiptAction(_prev: Prev, formData: FormData): Promise<FinanceActionState> {
   const staff = await requireStaff();
-  const parsed = parseReceiptForm(formData);
+  // receipt_one_person On (owner answer 6; 20261214000440): no "Account payee" tick and no second person
+  // (this action records a correction, checked afterwards with Verify). Off: exactly as before.
+  const onePerson = (await loadDcAccountsSwitches(staff)).receiptOnePerson;
+  const parsed = onePerson ? parseReceiptForm(formData, istToday(), { accountPayeeRequired: false }) : parseReceiptForm(formData);
   if (!parsed.ok) return invalid(parsed.fieldErrors);
   try {
     const result = await receiptRecord(asRpcClient(staff.supabase), parsed.value);
     revalidateDeal(parsed.value.dealId);
     revalidatePath(CASH_PATH);
+    if (onePerson) return ok(`Receipt${result.receiptNo ? ` ${result.receiptNo}` : ''} recorded. It counts as money once someone presses Verify.`, result);
     return ok(`Receipt ${result.receiptNo ?? ''} recorded (internal number). Another Accounts person must verify it.`.replace('Receipt  ', 'Receipt '), result);
   } catch (error) {
     // The chosen company account was replaced or retired: refresh the page's

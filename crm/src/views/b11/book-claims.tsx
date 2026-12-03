@@ -1,13 +1,13 @@
 'use client';
 
-import { useState } from 'react';
+import { createContext, useContext, useState, type ReactNode } from 'react';
 import { HandForm } from '@/components/hand-form';
 import { StatusBadge, type StatusTone } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Fieldset } from '@/components/ui/fieldset';
 import { Notice } from '@/components/ui/notice';
 import { NotEntered, SummaryList, SummaryRow } from '@/components/ui/summary-list';
-import type { ReceiptMode } from '@/modules/finance/contracts';
+import { CLAIM_SALES_LABEL_ONE_PERSON, CLAIM_TEXT, type ReceiptMode } from '@/modules/finance/contracts';
 import { CLAIM_DISCLAIMER, CLAIM_STATUS_SALES_LABEL, RECEIPT_MODE_TEXT, dateText, inr } from './book-fields';
 import { AreaField, MoneyField, SelectField, TextField, problemFor } from './controls';
 import { type FieldRef, newRequestId, PendingButton, refusedFields, ResultBox, useB11Action, type UiResult } from './form-kit';
@@ -41,11 +41,33 @@ const REPORT_BLOCK_TEXT: Record<string, string> = {
   no_booking: 'Save the booking draft first; then you can report a payment.',
 };
 
+/**
+ * Declutter: the switch receipt_one_person (dc_switches_get), set by the page. On: one Accounts person
+ * records and checks a receipt, so the Sales words never mention a second check. Off (and the default,
+ * for example a preview without the provider): the words as before.
+ */
+const ReceiptOnePersonContext = createContext(false);
+
+export function ReceiptOnePersonProvider({ value, children }: { value: boolean; children: ReactNode }) {
+  return <ReceiptOnePersonContext.Provider value={value}>{children}</ReceiptOnePersonContext.Provider>;
+}
+
+/** The Sales words of a reported payment's status, following receipt_one_person. */
+export function claimSalesLabel(status: ClaimDisplayStatus, onePerson: boolean): string {
+  return (onePerson ? CLAIM_SALES_LABEL_ONE_PERSON[status] : undefined) ?? CLAIM_STATUS_SALES_LABEL[status];
+}
+
+/** The status words alone (for a line such as the Deal History title). */
+export function ClaimStatusText({ status }: { status: ClaimDisplayStatus }) {
+  return <>{claimSalesLabel(status, useContext(ReceiptOnePersonContext))}</>;
+}
+
 export function ClaimStatusPill({ status }: { status: ClaimDisplayStatus }) {
+  const onePerson = useContext(ReceiptOnePersonContext);
   return (
     <StatusBadge tone={CLAIM_TONE[status]} wrap>
       <span className="sr-only">Payment status: </span>
-      {CLAIM_STATUS_SALES_LABEL[status]}
+      {claimSalesLabel(status, onePerson)}
     </StatusBadge>
   );
 }
@@ -88,6 +110,7 @@ export function SalesClaimsPanel({
   plainIntro?: boolean;
 }) {
   const H = `h${headingLevel}` as const;
+  const onePerson = useContext(ReceiptOnePersonContext);
   if (claims === undefined || claims === null) {
     return (
       <section aria-labelledby="bk-claims-heading" className="flex flex-col gap-3">
@@ -107,7 +130,7 @@ export function SalesClaimsPanel({
         <p className="m-0 text-sm text-quiet">{CLAIM_PLAIN_INTRO}</p>
       ) : (
         <Notice tone="info">
-          <p>{CLAIM_DISCLAIMER}</p>
+          <p>{onePerson ? CLAIM_TEXT.disclaimerOnePerson : CLAIM_DISCLAIMER}</p>
           <p>No advance is required. A Bitrix stage does not prove payment.</p>
         </Notice>
       )}

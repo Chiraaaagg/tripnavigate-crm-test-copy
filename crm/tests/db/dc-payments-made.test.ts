@@ -141,6 +141,24 @@ describe('record', () => {
     });
   });
 
+  it('a request whose stored answer is missing is refused duplicate_request, never a raw unique-key error (R1-13)', async () => {
+    await asOwner(db, async () => {
+      const { task } = await heldHotel();
+      await switchOn();
+      const request = rid();
+      const body = fields();
+      await one<Saved>(PURCHASE, RECORD, [task, body, request]);
+      // SYNTHETIC FIXTURE STEP: the stored answer is removed (append-only guard off in this rolled-back
+      // transaction), as if a second send at the same moment had passed the replay check before the
+      // first committed. The insert then meets the request key.
+      await owner('alter table public.finance_command_results disable trigger user');
+      await owner('delete from public.finance_command_results where request_id = $1', [request]);
+      await owner('alter table public.finance_command_results enable trigger user');
+      await refused(PURCHASE, RECORD, [task, body, request], 'duplicate_request', 'PT409');
+      expect((await owner<{ n: number }>('select count(*)::int as n from public.supplier_payments_made'))[0]!.n).toBe(1);
+    });
+  });
+
   it('more than the agreed cost is allowed (remaining goes negative); a payment does not lock the final rate', async () => {
     await asOwner(db, async () => {
       const { task, supplierId } = await heldHotel();
@@ -261,7 +279,8 @@ describe('void (cancel an entry)', () => {
       await refused(PURCHASE, VOID, [a.id, 2, VOID_REASON, rid()], 'version_changed', 'PT409');
       const request = rid();
       const voided = await one<Saved>(PURCHASE, VOID, [a.id, 1, VOID_REASON, request]);
-      expect(voided).toEqual({ outcome: 'created', id: a.id, rowVersion: 2 });
+      // Review 1 finding R1-13: a cancel changes an existing entry, so it answers 'updated'.
+      expect(voided).toEqual({ outcome: 'updated', id: a.id, rowVersion: 2 });
       expect(await one<Saved>(PURCHASE, VOID, [a.id, 1, VOID_REASON, request])).toEqual({ ...voided, outcome: 'existing' });
       await refused(PURCHASE, VOID, [a.id, 2, VOID_REASON, rid()], 'already_voided', '55000');
 
@@ -290,6 +309,25 @@ describe('void (cancel an entry)', () => {
       const card = await one<Card>(PURCHASE, FOR_TASK, [task]);
       expect(card).toMatchObject({ switchOn: false, canRecord: false });
       expect(card.payments.every((p) => !p.canVoid)).toBe(true);
+    });
+  });
+
+  it('task History shows the payment made and its cancellation, with the reason as the note and no amount (R1-06)', async () => {
+    await asOwner(db, async () => {
+      const { task } = await heldHotel();
+      await switchOn();
+      const a = await one<Saved>(PURCHASE, RECORD, [task, fields(), rid()]);
+      await one(PURCHASE, VOID, [a.id, 1, VOID_REASON, rid()]);
+      const hist = await one<{ events: Array<Record<string, unknown> & { kind: string; note: string | null }> }>(
+        PURCHASE, 'select public.department_task_history($1) as r', [task]);
+      const recorded = hist.events.filter((e) => e.kind === 'payment_made_recorded');
+      const cancelled = hist.events.filter((e) => e.kind === 'payment_made_cancelled');
+      expect(recorded).toHaveLength(1);
+      expect(recorded[0]).toMatchObject({ byYou: true, note: null });
+      expect(cancelled).toHaveLength(1);
+      expect(cancelled[0]).toMatchObject({ byYou: true, note: VOID_REASON });
+      expect(hist.events.indexOf(cancelled[0]!)).toBeLessThan(hist.events.indexOf(recorded[0]!));
+      expect(JSON.stringify(hist)).not.toMatch(/amount|paise/i);
     });
   });
 

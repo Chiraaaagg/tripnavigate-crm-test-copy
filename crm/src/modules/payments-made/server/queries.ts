@@ -27,12 +27,15 @@ export async function loadPaymentsMadeForTask(staff: Staff, taskId: string): Pro
   }
 }
 
-/** The supplier page's "Payments made" card: only rows of departments the viewer may read. */
-export async function loadPaymentsMadeForSupplier(staff: Staff, supplierId: string): Promise<PaymentMadeSupplierRow[]> {
+/**
+ * The supplier page's "Payments made" card: only rows of departments the viewer may read. A refused read
+ * is null (the card is not shown), never an empty list that would read as "nothing paid" (review 2 D11).
+ */
+export async function loadPaymentsMadeForSupplier(staff: Staff, supplierId: string): Promise<PaymentMadeSupplierRow[] | null> {
   try {
     return await paymentsMadeForSupplier(asRpcClient(staff.supabase), supplierId);
   } catch (error) {
-    if (isRefusal(error)) return [];
+    if (isRefusal(error)) return null;
     throw new Error('Could not load payments made. Please retry.');
   }
 }

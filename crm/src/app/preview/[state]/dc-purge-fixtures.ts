@@ -18,8 +18,28 @@ const storageObjects: PurgeReply['storageObjects'] = [
   { bucket: 'rendered-documents', path: 'synthetic/entity-1/itinerary-b/render-2.pdf' },
 ];
 
+/*
+ * Review 1 finding R1-01: quotations linked to a booking that is not a draft
+ * are kept whole. The real command lists only drafts in linkedBookings; the
+ * gallery keeps its three-row list (the end-to-end check counts those rows)
+ * until the page renders the kept section.
+ */
+const kept: NonNullable<PurgeReply['kept']> = {
+  quotations: 1,
+  quotationVersions: 2,
+  itineraries: 1,
+  referralDrafts: 1,
+  files: 2,
+  bookings: [
+    { bookingVersionId: 'b9000000-0000-4000-8000-000000000004', dealId: 'd9000000-0000-4000-8000-000000000003', dealReference: 'SYN-PRG-003', versionNo: 1,
+      status: 'confirmed', quotationId: 'a9000000-0000-4000-8000-000000000001' },
+  ],
+};
+
 export const PURGE_DRY_REPLY: PurgeReply = {
   dryRun: true,
+  completed: false,
+  retry: false,
   quotations: 7,
   quotationVersions: 12,
   itineraries: 2,
@@ -28,10 +48,13 @@ export const PURGE_DRY_REPLY: PurgeReply = {
   bookingLinksCleared: linkedBookings.length,
   linkedBookings,
   storageObjects,
+  kept,
 };
 
 export const PURGE_EMPTY_REPLY: PurgeReply = {
   dryRun: true,
+  completed: false,
+  retry: false,
   quotations: 0,
   quotationVersions: 0,
   itineraries: 0,
@@ -42,7 +65,7 @@ export const PURGE_EMPTY_REPLY: PurgeReply = {
   storageObjects: [],
 };
 
-export const PURGE_DONE_REPLY: PurgeReply = { ...PURGE_DRY_REPLY, dryRun: false };
+export const PURGE_DONE_REPLY: PurgeReply = { ...PURGE_DRY_REPLY, dryRun: false, completed: true };
 
 /** One file storage would not delete, so the page lists it. */
 export const PURGE_DONE_FILES: FileRemoval = {

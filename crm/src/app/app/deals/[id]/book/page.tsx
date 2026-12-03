@@ -6,6 +6,8 @@ import { BOOK_NOW_NOT_INSTALLED, loadBookingForm } from '@/modules/fulfilment/se
 import { requireStaff } from '@/modules/identity/server/session';
 import { dealOwnerText } from '@/views/deal-labels';
 import { BookOverviewScreen } from '@/views/b11/book-screen';
+import { ReceiptOnePersonProvider } from '@/views/b11/book-claims';
+import { loadDcAccountsSwitches } from '@/app/app/accounts/deals/[id]/dc-switches';
 import { BookNowNotAvailableView, BookNowUnavailableView } from '@/views/b11/book-views';
 import { BOOKING_FORM_ACTIONS, bookLinks } from './book-actions';
 
@@ -35,9 +37,13 @@ export default async function BookOverviewPage({ params }: { params: Promise<{ i
   if (!loaded || !deal) return <BookNowNotAvailableView />;
   if (!loaded.view.version) redirect(`/app/deals/${id}`);
   if (loaded.view.version.status === 'draft') redirect(`/app/deals/${id}/book/${loaded.vm.initialStep}`);
+  // Declutter: the reported-payment words follow receipt_one_person (a failed read keeps the words as before).
+  const { receiptOnePerson } = await loadDcAccountsSwitches(staff);
   return (
     <WorkErrorBoundary title="Book now">
-      <BookOverviewScreen view={loaded.view} actions={BOOKING_FORM_ACTIONS} links={bookLinks(id, `/app/deals/${id}/book`)} ownerText={dealOwnerText(deal)} />
+      <ReceiptOnePersonProvider value={receiptOnePerson}>
+        <BookOverviewScreen view={loaded.view} actions={BOOKING_FORM_ACTIONS} links={bookLinks(id, `/app/deals/${id}/book`)} ownerText={dealOwnerText(deal)} />
+      </ReceiptOnePersonProvider>
     </WorkErrorBoundary>
   );
 }

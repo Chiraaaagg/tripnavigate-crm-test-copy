@@ -239,11 +239,15 @@ function ScreenBody({ vm, view, actions, links, ownerText, vn, refreshFailed = f
   const next = stepIndex < 2 ? FORM_STEPS[stepIndex + 1] : null;
   const serviceCounts = SERVICE_CHIPS.map((c) => ({ type: c.type, n: items.filter((i) => i.serviceType === c.type).length })).filter((c) => c.n > 0);
   const travellers = n.a !== null ? travellersText(n.a, n.c, n.i) : null;
-  // Declutter: "Draft, saves as you type · Owner: You" (a returned booking being fixed says so).
+  // Declutter: "Draft, saves as you type · Owner: You". Only a booking Accounts actually returned says
+  // "Sent back by Accounts, being fixed": a change-after-confirmation draft also revises a version, and it
+  // keeps the plain draft line (its change banner says what is being changed). A reader who cannot edit
+  // sees "Draft" (nothing saves for them).
   const revision = Boolean(view.version?.revisesVersionId);
-  const stateText = view.version?.status === 'draft' ? (revision ? 'Sent back by Accounts, being fixed' : 'Draft, saves as you type') : vm.statusLine.state;
-  const statusLine = [stateText, vm.statusLine.owner ?? (ownerText ? `Owner: ${ownerText}` : null)].filter(Boolean).join(' · ');
   const returned = revision && view.accountsReview?.status === 'returned' ? view.accountsReview : null;
+  const draftText = returned ? 'Sent back by Accounts, being fixed' : editable ? 'Draft, saves as you type' : 'Draft';
+  const stateText = view.version?.status === 'draft' ? draftText : vm.statusLine.state;
+  const statusLine = [stateText, vm.statusLine.owner ?? (ownerText ? `Owner: ${ownerText}` : null)].filter(Boolean).join(' · ');
 
   const stepBox = (key: FormStep, children: ReactNode) => (
     <section key={key} data-form-step={key} aria-labelledby={stepHeadingId(key)} hidden={step !== key} className={cn('flex min-w-0 flex-col gap-4.5', step !== key && 'hidden')}>

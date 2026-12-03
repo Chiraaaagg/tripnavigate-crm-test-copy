@@ -143,9 +143,13 @@ export function blockText(block: Exclude<ActionBlock, null> | 'billing_not_verif
   return ACTION_BLOCK_TEXT[block];
 }
 
-/** Declutter DC4 (fixes-accounts.md, "Cheque blocked"): the reason under a blocked receipt action; a cheque's missing proof gets the short line. */
-export function receiptBlockText(block: Exclude<ActionBlock, null>, mode: ReceiptMode): string {
-  if (block === 'evidence_required' && mode === 'cheque') return 'Upload the bank proof first, in Details.';
+/**
+ * Declutter DC4 (fixes-accounts.md, "Cheque blocked"): the reason under a blocked receipt action; a cheque's
+ * missing bank proof gets the short line. Review 2 A4: only "Record cheque cleared" waits for the bank proof;
+ * another named action (Verify needs the cheque image) keeps the general line.
+ */
+export function receiptBlockText(block: Exclude<ActionBlock, null>, mode: ReceiptMode, action?: string): string {
+  if (block === 'evidence_required' && mode === 'cheque' && (action === undefined || action === 'cheque_clear')) return 'Upload the bank proof first, in Details.';
   return ACTION_BLOCK_TEXT[block];
 }
 

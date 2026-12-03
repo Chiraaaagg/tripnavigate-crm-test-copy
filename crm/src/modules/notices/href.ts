@@ -1,4 +1,4 @@
-import { isHiddenAddress } from '@/app/app/hidden-areas';
+import { isHiddenAddress, isHiddenArea } from '@/app/app/hidden-areas';
 import type { NoticeDepartment, NoticeItemDTO } from './contracts';
 
 /**
@@ -59,6 +59,8 @@ function linkHref(item: NoticeHrefItem): string | null {
     case 'refund':
       if (item.kind === 'refund_to_approve') return '/app/approvals?tab=refunds';
       if (item.kind === 'refund_payout_due') return '/app/accounts/refunds';
+      // Declutter: while Refunds is hidden the Deal page has no refund card, so the notice shows without a link.
+      if (isHiddenArea('refunds')) return null;
       return item.dealId ? `/app/deals/${encodeURIComponent(item.dealId)}?tab=money#refunds` : null;
     case 'customer_document':
       return `/app/accounts/documents${dealRef(item)}`;
@@ -69,9 +71,10 @@ function linkHref(item: NoticeHrefItem): string | null {
       return item.dealId ? `/app/deals/${encodeURIComponent(item.dealId)}` : null;
     // Accounts phase 3 (8.6): 40 the Deal documents card (Documents tab since UX redesign R2), 43 / 44 the
     // Deal messages card (Messages tab since R2), 41 / 42 small balances, 46 Settings > Customer messages
-    // (timer state). The older ?tab=services#... addresses still land on a "Moved to their own tabs" link.
+    // (timer state). Declutter: while Customer documents is hidden the Deal page has no documents card, so a
+    // document notice shows without a link.
     case 'deal_documents':
-      return `/app/deals/${id}?tab=documents#customer-documents`;
+      return isHiddenArea('customer_documents') ? null : `/app/deals/${id}?tab=documents#customer-documents`;
     case 'deal_messages':
       return `/app/deals/${id}?tab=messages#customer-messages`;
     case 'small_balances':

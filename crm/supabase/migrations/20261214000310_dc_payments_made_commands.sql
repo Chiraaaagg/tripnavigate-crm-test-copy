@@ -22,7 +22,8 @@
 --     made does not lock the final rate. Audit supplier.payment_made_recorded.
 --   public.supplier_payment_made_void(p_id uuid, p_expected_row_version integer, p_reason text, p_request_id uuid) returns jsonb
 --     The holder of the open task or the Deal's branch Manager; reason 10 to
---     300 characters; once. Returns { outcome, id, rowVersion }. Audit
+--     300 characters; once. Returns { outcome: updated | existing, id,
+--     rowVersion } (review 1 finding R1-13: 'updated', not 'created'). Audit
 --     supplier.payment_made_voided (the reason in the audit reason column).
 --   public.supplier_payment_made_proof_begin(p_task_id uuid, p_file_name text, p_mime text, p_size_bytes integer,
 --                                            p_sha256 text, p_request_id uuid) returns jsonb
@@ -46,12 +47,17 @@
 --   PT409 version_changed, duplicate_request.
 -- Lock order: task (FOR SHARE) -> proof file (FOR UPDATE); void: payment
 -- (FOR UPDATE). Request identity: authz.sm_replay / authz.sm_remember
--- (finance_command_results), as the supplier money commands.
+-- (finance_command_results), as the supplier money commands. Two sends of
+-- the same request at once (review 1 finding R1-13): the second waits on the
+-- proof lock or the request key and then replays the first one's answer
+-- (outcome existing) instead of a raw unique-key error.
 --
 -- Rollback (forward-only): a NEW migration revoking execute on the commands.
 --
--- Apply history: written 3 December 2026; run on no database yet (tests run in
--- CI only, on the public test copy).
+-- Apply history: written 3 December 2026; edited in place on 4 December 2026
+-- (review 1 finding R1-13: void outcome, concurrent same-request sends),
+-- allowed because this file has run on no kept database yet (tests run in CI
+-- only, on the public test copy).
 
 begin;
 set local lock_timeout = '15s';
@@ -101,6 +107,7 @@ declare
   v_proof public.supplier_payment_made_evidence%rowtype;
   v_batch public.flight_ticket_batches%rowtype;
   v_id uuid := gen_random_uuid();
+  v_constraint text;
 begin
   if not coalesce(authz.session_ok(), false) then
     raise exception 'not_authorized' using errcode = '42501';
@@ -189,6 +196,12 @@ begin
     for update;
     if v_proof.id is null or v_proof.status <> 'stored'
        or exists (select 1 from public.supplier_payments_made m where m.proof_evidence_id = v_proof.id) then
+      -- DC (review 1 finding R1-13): the same request sent twice at once waits on the proof
+      -- lock above; once the first has committed, the second answers with its result.
+      v_result := authz.sm_replay(v_task.legal_entity_id, p_request_id, 'supplier_payment_made_record', v_payload);
+      if v_result is not null then
+        return v_result;
+      end if;
       raise exception 'invalid_input' using errcode = '22023', hint = 'proofEvidenceId';
     end if;
   end if;
@@ -211,11 +224,26 @@ begin
     end if;
   end if;
 
-  insert into public.supplier_payments_made (id, legal_entity_id, branch_id, deal_id, task_id, department, supplier_id,
-    payee_name, amount_paise, paid_on, payment_mode, reference, proof_evidence_id, flight_batch_id, recorded_by, request_id)
-  values (v_id, v_task.legal_entity_id, v_task.branch_id, v_task.deal_id, v_task.id, v_task.department, v_supplier.id,
-    case when v_supplier.id is null then v_payee end, v_amount, v_paid_on, v_mode, v_reference, v_proof.id, v_batch.id,
-    v_uid, p_request_id);
+  -- DC (review 1 finding R1-13): two sends of the same request at once both pass the replay
+  -- check above; the second waits on the request key here and, once the first has
+  -- committed, answers with the first one's result instead of a raw unique-key error.
+  begin
+    insert into public.supplier_payments_made (id, legal_entity_id, branch_id, deal_id, task_id, department, supplier_id,
+      payee_name, amount_paise, paid_on, payment_mode, reference, proof_evidence_id, flight_batch_id, recorded_by, request_id)
+    values (v_id, v_task.legal_entity_id, v_task.branch_id, v_task.deal_id, v_task.id, v_task.department, v_supplier.id,
+      case when v_supplier.id is null then v_payee end, v_amount, v_paid_on, v_mode, v_reference, v_proof.id, v_batch.id,
+      v_uid, p_request_id);
+  exception when unique_violation then
+    get stacked diagnostics v_constraint = constraint_name;
+    if v_constraint = 'supplier_payments_made_proof_key' then
+      raise exception 'invalid_input' using errcode = '22023', hint = 'proofEvidenceId';
+    end if;
+    v_result := authz.sm_replay(v_task.legal_entity_id, p_request_id, 'supplier_payment_made_record', v_payload);
+    if v_result is not null then
+      return v_result;
+    end if;
+    raise exception 'duplicate_request' using errcode = 'PT409';
+  end;
 
   -- Never an amount in the audit row.
   perform authz.write_audit('supplier.payment_made_recorded', v_task.legal_entity_id, v_task.branch_id,
@@ -275,7 +303,8 @@ begin
 
   perform authz.write_audit('supplier.payment_made_voided', v.legal_entity_id, v.branch_id, 'fulfilment_task', v.task_id,
     v_reason, jsonb_build_object('paymentMadeId', v.id, 'department', v.department, 'dealId', v.deal_id));
-  v_result := jsonb_build_object('outcome', 'created', 'id', v.id, 'rowVersion', v.row_version);
+  -- DC (review 1 finding R1-13): a cancel changes an existing entry, so it answers 'updated'.
+  v_result := jsonb_build_object('outcome', 'updated', 'id', v.id, 'rowVersion', v.row_version);
   return authz.sm_remember(v.legal_entity_id, p_request_id, 'supplier_payment_made_void', v_payload, v_result);
 end;
 $$;
@@ -334,10 +363,19 @@ begin
   end if;
 
   v_path := v_task.legal_entity_id::text || '/' || v_task.id::text || '/payment-made/' || v_id::text;
-  insert into public.supplier_payment_made_evidence (id, legal_entity_id, branch_id, deal_id, task_id, department, object_path,
-    file_name, mime, size_bytes, sha256, uploaded_by, request_id)
-  values (v_id, v_task.legal_entity_id, v_task.branch_id, v_task.deal_id, v_task.id, v_task.department, v_path,
-    v_name, p_mime, p_size_bytes, v_sha, v_uid, p_request_id);
+  -- DC (review 1 finding R1-13): the same request sent twice at once replays, as in the record command.
+  begin
+    insert into public.supplier_payment_made_evidence (id, legal_entity_id, branch_id, deal_id, task_id, department, object_path,
+      file_name, mime, size_bytes, sha256, uploaded_by, request_id)
+    values (v_id, v_task.legal_entity_id, v_task.branch_id, v_task.deal_id, v_task.id, v_task.department, v_path,
+      v_name, p_mime, p_size_bytes, v_sha, v_uid, p_request_id);
+  exception when unique_violation then
+    v_result := authz.sm_replay(v_task.legal_entity_id, p_request_id, 'supplier_payment_made_proof_begin', v_payload);
+    if v_result is not null then
+      return v_result;
+    end if;
+    raise exception 'duplicate_request' using errcode = 'PT409';
+  end;
 
   perform authz.write_audit('supplier.payment_made_proof_started', v_task.legal_entity_id, v_task.branch_id,
     'fulfilment_task', v_task.id, null,

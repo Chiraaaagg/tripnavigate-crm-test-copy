@@ -235,7 +235,7 @@ export function OkCard({ view, actions, onRecord = false }: { view: BookNowView;
   return (
     <SectionCard id="ok" title="Customer’s written OK" icon={FileText} action={stored.length > 0 ? <SaveStatus state="saved" text="Uploaded" label="Customer’s written OK" /> : null}>
       <span id="bf-acceptance" data-focus-target="ok-heading" />
-      <span id="bf-focus-customer-ok" data-focus-target={editable && version && evidence.length === 0 && view.evidenceVisible ? 'bk-proof-file' : 'ok-heading'} hidden />
+      <span id="bf-focus-customer-ok" data-focus-target={editable && version && evidence.length === 0 && view.evidenceVisible && !onRecord ? 'bk-proof-file' : 'ok-heading'} hidden />
       <SectionBody className="flex flex-col gap-3">
         {!view.evidenceVisible ? (
           <Notice tone="locked">Only Sales on this deal and the branch Manager can open proof files.</Notice>
@@ -268,7 +268,8 @@ export function OkCard({ view, actions, onRecord = false }: { view: BookNowView;
                 The customer’s yes is already on record for this booking. No upload is needed.
               </p>
             ) : null}
-            {editable && version && evidence.length === 0 ? (
+            {/* Review 2 B3: when the yes is already on record the card says so and offers no upload box. */}
+            {editable && version && evidence.length === 0 && !onRecord ? (
               <div className="flex flex-col gap-2.5 rounded-control border border-dashed border-control bg-canvas p-3.5">
                 <label htmlFor="bk-proof-file" className="font-semibold text-ink">
                   Screenshot or PDF of the customer saying yes
@@ -422,6 +423,7 @@ export function SubmitCard({
               <button type="button" onClick={onShowList} className={cn('cursor-pointer border-0 bg-transparent p-0 text-sm text-brand-strong underline underline-offset-4', focusRing)}>
                 “Before you submit”
               </button>
+              .
             </>
           ) : (
             reason

@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { assertAreaOpen } from '@/lib/hidden-gate';
 import { loadDocument } from '@/modules/customer-documents/server/queries';
 import { CustomerDocumentTemplate } from '@/modules/documents/render/customer-templates';
 import { requireStaff } from '@/modules/identity/server/session';
@@ -15,6 +16,8 @@ export const metadata: Metadata = { title: 'Print view', robots: { index: false,
  * shown here (their preview lives on the Deal page for Accounts).
  */
 export default async function CustomerDocumentPrintViewRoute({ params }: { params: Promise<{ id: string; documentId: string }> }) {
+  // Declutter (plan 1.3): Customer documents is hidden, so its print view answers "not found" like its PDF.
+  assertAreaOpen('customer_documents');
   const { id, documentId } = await params;
   const staff = await requireStaff();
   const doc = await loadDocument(staff, documentId).catch(() => null);

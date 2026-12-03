@@ -737,11 +737,14 @@ function ReceiptRows({
   actions,
   destinationOptions,
   destinationOptionsUnavailable,
+  onePerson,
 }: {
   d: AccountsDealDetail;
   actions: FinanceActions;
   destinationOptions: DestinationOption[];
   destinationOptionsUnavailable: boolean;
+  /** receipt_one_person (the correction form follows it). */
+  onePerson: boolean;
 }) {
   if (d.receipts.length === 0) {
     return <StateBlock kind="empty" icon={ReceiptText} headingLevel={3} title="No receipts yet" text="Record one when the customer’s money arrives." />;
@@ -797,6 +800,7 @@ function ReceiptRows({
                       destinationOptions={destinationOptions}
                       destinationOptionsUnavailable={destinationOptionsUnavailable}
                       inRow
+                      onePerson={onePerson}
                     />
                   </Fold>
                 </td>
@@ -891,7 +895,7 @@ function ReceiptsTab({
       <section className="fin-card" aria-labelledby="fin-receipts">
         <h2 id="fin-receipts">Receipts</h2>
         <p className="hint">Record each payment once the money has arrived.</p>
-        <ReceiptRows d={d} actions={actions} destinationOptions={destinationOptions} destinationOptionsUnavailable={destinationOptionsUnavailable} />
+        <ReceiptRows d={d} actions={actions} destinationOptions={destinationOptions} destinationOptionsUnavailable={destinationOptionsUnavailable} onePerson={onePerson} />
       </section>
       {claimActions && d.claims ? (
         <AccountsClaimsSection

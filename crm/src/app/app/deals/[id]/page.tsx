@@ -36,6 +36,8 @@ import { HotelBookingPanel, HotelBookingUnavailable } from '@/views/booking-view
 import { DealServicesCard, DealServicesEmpty, DealServicesUnavailable, DealServicesUseHeader } from '@/views/deal-services-view';
 import { DealNotFoundView } from '@/views/staff-views';
 import { DealWorkspaceView } from '@/views/deal-workspace/workspace';
+import { ReceiptOnePersonProvider } from '@/views/b11/book-claims';
+import { loadDcAccountsSwitches } from '@/app/app/accounts/deals/[id]/dc-switches';
 import { ReportPaymentDialog } from '@/views/deal-workspace/claim-dialog';
 import { StateBlock } from '@/components/ui/state-block';
 import { reportPaymentClaimAction, withdrawPaymentClaimAction } from '@/modules/finance/server/claim-actions';
@@ -359,15 +361,19 @@ export default async function DealPage({
       );
   }
 
+  // Declutter: the reported-payment words follow receipt_one_person (a failed read keeps the words as before).
+  const { receiptOnePerson } = await loadDcAccountsSwitches(staff);
   return (
-    <DealWorkspaceView
-      workspace={workspace}
-      startBookingForm={startForm}
-      servicesTab={servicesTab}
-      reportPayment={reportPayment}
-      messagesTab={messagesTab}
-      live={<LiveDealsRefresh supabaseUrl={config.supabaseUrl} supabasePublishableKey={config.supabasePublishableKey} dealId={deal.id} />}
-    />
+    <ReceiptOnePersonProvider value={receiptOnePerson}>
+      <DealWorkspaceView
+        workspace={workspace}
+        startBookingForm={startForm}
+        servicesTab={servicesTab}
+        reportPayment={reportPayment}
+        messagesTab={messagesTab}
+        live={<LiveDealsRefresh supabaseUrl={config.supabaseUrl} supabasePublishableKey={config.supabasePublishableKey} dealId={deal.id} />}
+      />
+    </ReceiptOnePersonProvider>
   );
 }
 

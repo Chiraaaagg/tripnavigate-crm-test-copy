@@ -881,6 +881,15 @@ export const CLAIM_DISPLAY_STATUS_LABEL: Record<PaymentClaimDisplayStatus, { sal
   withdrawn: { sales: 'Withdrawn by Sales', accounts: 'Withdrawn by Sales' },
 };
 
+/**
+ * Declutter (owner, 3 December 2026; agent rule 10): while receipt_one_person is On one Accounts person
+ * records and checks a receipt, so the Sales words never mention a second check. Only the statuses whose
+ * words change are listed; switch Off keeps CLAIM_DISPLAY_STATUS_LABEL as it is.
+ */
+export const CLAIM_SALES_LABEL_ONE_PERSON: Partial<Record<PaymentClaimDisplayStatus, string>> = {
+  recorded: 'Receipt recorded, not checked yet',
+};
+
 export const CLAIM_ACTION_BLOCK_TEXT: Record<Exclude<ClaimActionBlock, null>, string> = {
   own_record: 'You reported this payment or you sell this deal, so another Accounts person must handle it.',
   deal_conflict: 'You own or sell this deal, so another Accounts person must handle it.',
@@ -905,6 +914,8 @@ export const CLAIM_ERROR_TEXT: Partial<Record<FinanceErrorCode, string>> = {
 export const CLAIM_TEXT = {
   // A-19
   disclaimer: 'Reported by Sales. Not money until a receipt is recorded and checked by a second Accounts person.',
+  // Declutter: the same line while receipt_one_person is On (brief: "Not money until Accounts records and checks a receipt.").
+  disclaimerOnePerson: 'Reported by Sales. Not money until Accounts records and checks a receipt.',
   accountsCallout:
     'Reported by Sales. Not money until a receipt is recorded and checked by a second Accounts person. Record the real receipt from it, or link a receipt already recorded.',
   reportedNotMoney: 'Reported by Sales (not money)',
