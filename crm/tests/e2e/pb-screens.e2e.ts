@@ -222,11 +222,13 @@ test.describe('R3 Purchase queue pattern', () => {
     await expect(current).toHaveAttribute('aria-current', 'page');
     await expect(current).toHaveAttribute('href', '/app/purchase?show=all&sort=deal');
     // Contract section 5: every hotel state but not_needed and approved reads "Waiting for package approval", so the
-    // chip lists the pending task and the not-yet-requested one (old data, switch Off), never the transfer.
-    const table = page.getByRole('table', { name: /^2 hotel tasks of 5/ });
+    // chip lists the pending task, the not-yet-requested one (old data, switch Off) and the returned one, never the
+    // transfer (not_needed) or the confirmed stay (approved).
+    const table = page.getByRole('table', { name: /^3 hotel tasks of 5/ });
     await expect(table).toContainText('Synthetic Fort Retreat, Jaisalmer');
     await expect(table).toContainText('Example Lake Palace, Udaipur');
-    await expect(table).not.toContainText('Example Beach Resort, Goa');
+    await expect(table).toContainText('Example Beach Resort, Goa');
+    await expect(table).not.toContainText('Example Hill Lodge, Manali');
   });
 
   test('nothing matches: says so and offers one way back', async ({ page }) => {
