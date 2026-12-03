@@ -10,6 +10,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 export default function Loading() {
   return (
     <div className="flex flex-col gap-4 font-sans">
+      <h1 className="sr-only">Approvals</h1>
       <p role="status" aria-live="polite" className="m-0 text-sm font-medium text-quiet">
         Loading approvals…
       </p>
