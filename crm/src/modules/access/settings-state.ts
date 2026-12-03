@@ -29,6 +29,7 @@ export const WORKFLOW_SWITCH_KEYS = [
   'referral_drafts',
   'deals_work_filters',
   'phone_search',
+  'staff_walkthrough',
 ] as const;
 export type WorkflowSwitchKey = (typeof WORKFLOW_SWITCH_KEYS)[number];
 

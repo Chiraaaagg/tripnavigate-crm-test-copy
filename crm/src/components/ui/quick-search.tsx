@@ -180,6 +180,7 @@ export function QuickSearchBox({ className }: { className?: string }) {
         className,
       )}
       data-slot="quick-search-box"
+      data-tour="find-box"
     >
       <Search aria-hidden="true" className="size-4 shrink-0" />
       <span className="min-w-0 flex-1 truncate">{ctx.label}</span>
@@ -195,7 +196,7 @@ export function QuickSearchButton({ className }: { className?: string }) {
   const ctx = useContext(QuickSearchContext);
   if (!ctx) return null;
   return (
-    <Button variant="ghost" size="icon" onClick={ctx.open} aria-haspopup="dialog" aria-keyshortcuts="/" aria-label={ctx.label} className={className} data-slot="quick-search-button">
+    <Button variant="ghost" size="icon" onClick={ctx.open} aria-haspopup="dialog" aria-keyshortcuts="/" aria-label={ctx.label} className={className} data-slot="quick-search-button" data-tour="find-button">
       <Search aria-hidden="true" />
     </Button>
   );

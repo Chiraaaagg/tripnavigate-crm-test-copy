@@ -127,6 +127,12 @@ export const SWITCH_WORDS: Record<WorkflowSettingKey | BitrixSwitchKey, SwitchWo
     on: "Everyone can find a Deal or Lead by typing a customer's full 10-digit mobile number. A person only gets records they can already open, and the number is never shown. Lead numbers are checked in Bitrix at search time (read only). Each person can make 30 such searches an hour. Searches are counted, never the number.",
     off: 'Search works by reference, Bitrix number and Customer and trip only, as before.',
   },
+  // Staff walkthrough (redesign leftovers item 3, plan section 5). Words written by the build (W1); not in the approved tour wording.
+  staff_walkthrough: {
+    title: 'Staff walkthrough',
+    on: 'Each person sees a short tour of their own screens by itself, once: the shared tour on Home and one tour per role on that role’s main page. It can be skipped at any step and opened again from “Show me around” in the account menu. A tour closed by clicking elsewhere is offered once more at the next sign-in. The CRM keeps only whether each person finished, skipped or put off each tour.',
+    off: 'No tour shows and “Show me around” is hidden. What each person finished or skipped is kept for when it is turned on again. Nothing else changes.',
+  },
   prefill_auto_fill: {
     title: 'Fill new bookings and quotations from Bitrix',
     on: 'When staff start a booking or create a quotation, empty fields get the Bitrix dates and contact details once, marked “From Bitrix”. Billing, GSTIN, ID consent and the contact check are never filled.',

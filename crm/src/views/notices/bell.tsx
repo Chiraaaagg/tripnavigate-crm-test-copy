@@ -76,6 +76,7 @@ export function NoticeBell({ id, placement = 'top' }: { id: string; placement?: 
           id={id}
           type="button"
           aria-label={label}
+          data-tour="notices-bell"
           className={cn(
             'relative inline-flex min-h-11 min-w-11 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-control border border-line bg-card px-2.5 text-ink hover:bg-wash',
             focusRing,

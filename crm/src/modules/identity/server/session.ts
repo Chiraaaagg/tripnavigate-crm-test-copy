@@ -31,6 +31,12 @@ export interface StaffContext {
   memberships: StaffMembershipView[];
   access: ViewerAccess;
   supabase: ServerClient;
+  /**
+   * session_id of the verified claims (absent if the token has none). Used
+   * only as input to the staff walkthrough's one-way sign-in tag
+   * (modules/walkthrough/server/quiet.ts); never sent to the browser.
+   */
+  sessionId?: string;
 }
 
 async function readSessionBasics(supabase: ServerClient, hadSessionCookie: boolean): Promise<AuthSnapshot> {
@@ -107,7 +113,9 @@ const decideStaff = cache(async (): Promise<StaffDecision> => {
   const supabase = await createSupabaseServerClient();
   const hadCookie = await hasAuthCookie();
   const { data: claimsData } = await supabase.auth.getClaims();
-  const userId = (claimsData?.claims as { sub?: string } | undefined)?.sub;
+  const claims = claimsData?.claims as { sub?: string; session_id?: unknown } | undefined;
+  const userId = claims?.sub;
+  const sessionId = typeof claims?.session_id === 'string' && claims.session_id ? claims.session_id : undefined;
   if (!userId) {
     return { kind: 'redirect', to: hadCookie ? ROUTES.sessionExpired : ROUTES.signIn };
   }
@@ -166,6 +174,7 @@ const decideStaff = cache(async (): Promise<StaffDecision> => {
     email: profile.work_email,
     displayName: profile.display_name,
     supabase,
+    ...(sessionId ? { sessionId } : {}),
     memberships: memberships.map((m) => ({
       legalEntityId: m.legal_entity_id,
       legalEntityName: entityById.get(m.legal_entity_id)?.legal_name ?? 'Unknown entity',

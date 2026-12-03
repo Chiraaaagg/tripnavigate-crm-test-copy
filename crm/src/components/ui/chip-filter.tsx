@@ -28,14 +28,17 @@ export function ChipFilter<F extends string>({
   label,
   srSuffix,
   className,
+  tour,
 }: {
   filters: ListFiltersVM<F>;
   label: string;
   srSuffix?: Partial<Record<F, string>>;
   className?: string;
+  /** Staff walkthrough: the `data-tour` name of this part (views/walkthrough/targets.ts). */
+  tour?: string;
 }) {
   return (
-    <nav aria-label={label} className={cn('font-sans', className)} data-slot="chip-filter">
+    <nav aria-label={label} className={cn('font-sans', className)} data-slot="chip-filter" data-tour={tour}>
       <ul className="m-0 flex list-none flex-wrap gap-2 p-0">
         {filters.chips.map((chip) => (
           <li key={chip.filter} className="m-0">

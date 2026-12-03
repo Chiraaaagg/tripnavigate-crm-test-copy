@@ -834,9 +834,9 @@ describe('the phone_search switch', () => {
       expect(await one<Record<string, unknown>>(OWNER, 'select public.workflow_settings_get() as r')).toMatchObject({ phoneSearch: true, dealsWorkFilters: false });
       const states = await one<SwitchStates>(SUPER, 'select public.settings_switch_states() as r');
       const keys = states.workflow!.switches.map((x) => x.key);
-      expect(keys.at(-1)).toBe('phone_search');
-      expect(keys.slice(0, -1)).toEqual(['service_items_enabled', 'intake_prompt_enabled', 'visa_passport_tasks_enabled', 'prefill_auto_fill',
-        'referral_drafts', 'deals_work_filters']);
+      // Seventh, after the earlier six; staff walkthrough (20261211000300) follows it.
+      expect(keys.slice(0, 7)).toEqual(['service_items_enabled', 'intake_prompt_enabled', 'visa_passport_tasks_enabled', 'prefill_auto_fill',
+        'referral_drafts', 'deals_work_filters', 'phone_search']);
       expect(states.workflow!.switches.find((x) => x.key === 'phone_search')).toMatchObject({ state: 'on' });
       // Switched on: a search is answered.
       expect((await search(OWNER, UNUSED)).status).toBe('ok');

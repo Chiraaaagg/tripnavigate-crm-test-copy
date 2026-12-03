@@ -906,6 +906,7 @@ export interface WorkflowSettingResult {
 /** Batch 3 adds referral_drafts (off; migration 20261123000100, atlas-batch3-shapes §0). */
 /** Deals work filters add deals_work_filters (off; migration 20261211000100, redesign leftovers item 1). */
 /** Phone search adds phone_search (off; migration 20261211000200, redesign leftovers item 2). */
+/** Staff walkthrough adds staff_walkthrough (off; migration 20261211000300, redesign leftovers item 3). */
 export type WorkflowSettingKey =
   | 'intake_prompt_enabled'
   | 'service_items_enabled'
@@ -913,7 +914,8 @@ export type WorkflowSettingKey =
   | 'prefill_auto_fill'
   | 'referral_drafts'
   | 'deals_work_filters'
-  | 'phone_search';
+  | 'phone_search'
+  | 'staff_walkthrough';
 export const WORKFLOW_SETTING_KEYS = [
   'intake_prompt_enabled',
   'service_items_enabled',
@@ -922,6 +924,7 @@ export const WORKFLOW_SETTING_KEYS = [
   'referral_drafts',
   'deals_work_filters',
   'phone_search',
+  'staff_walkthrough',
 ] as const satisfies readonly WorkflowSettingKey[];
 export interface WorkflowSettingsView {
   intakePromptEnabled: boolean;
@@ -939,6 +942,8 @@ export interface WorkflowSettingsView {
   dealsWorkFilters?: boolean;
   /** Phone search (migration 20261211000200): absent on an older database (Unknown on Settings). Screens read the switch through phone_search_enabled(). */
   phoneSearch?: boolean;
+  /** Staff walkthrough (migration 20261211000300): absent on an older database (Unknown on Settings). Screens read the switch through walkthrough_state(). */
+  staffWalkthrough?: boolean;
   updatedAt: string | null;
 }
 export const WORKFLOW_SETTING_LABEL: Record<WorkflowSettingKey, { title: string; detail: string }> = {
@@ -974,6 +979,12 @@ export const WORKFLOW_SETTING_LABEL: Record<WorkflowSettingKey, { title: string;
     title: 'Search by mobile number',
     detail:
       "On: everyone can find a Deal or Lead by typing a customer's full 10-digit mobile number. A person only gets records they can already open, and the number is never shown. Lead numbers are checked in Bitrix at search time (read only). Each person can make 30 such searches an hour. Searches are counted, never the number. Off: search works by reference, Bitrix number and Customer and trip only, as before.",
+  },
+  // Redesign leftovers item 3 (plan section 5; the tour words are in src/modules/walkthrough/tours.ts).
+  staff_walkthrough: {
+    title: 'Staff walkthrough',
+    detail:
+      'On: Each person sees a short tour of their own screens by itself, once: the shared tour on Home and one tour per role on that role’s main page. It can be skipped at any step and opened again from “Show me around” in the account menu. A tour closed by clicking elsewhere is offered once more at the next sign-in. The CRM keeps only whether each person finished, skipped or put off each tour. Off: No tour shows and “Show me around” is hidden. What each person finished or skipped is kept for when it is turned on again. Nothing else changes.',
   },
   // DA-171 / DA-172 (copy-catalogue §16.11).
   prefill_auto_fill: {

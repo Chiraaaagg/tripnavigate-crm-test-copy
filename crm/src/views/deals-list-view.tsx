@@ -328,9 +328,9 @@ export function DealsListScreen({
   ) : null;
   const chips =
     chipRow === 'pills' ? (
-      <ChipFilter filters={filters} label="Filter deals" srSuffix={DEAL_FILTER_SR_SUFFIX} />
+      <ChipFilter filters={filters} label="Filter deals" srSuffix={DEAL_FILTER_SR_SUFFIX} tour="deals-chips" />
     ) : (
-      <FilterChips filters={filters} label="Filter deals" srSuffix={{ assigned: ', owned by someone else' }} />
+      <FilterChips filters={filters} label="Filter deals" srSuffix={{ assigned: ', owned by someone else' }} tour="deals-chips" />
     );
   const order = workList ? (
     <p className="m-0 inline-flex items-center gap-1.5 text-sm text-quiet" data-slot="work-order">
@@ -355,7 +355,8 @@ export function DealsListScreen({
             {workList ? `${plural(rows.length, 'deal')} shown, ${WORK_ORDER_TEXT.toLowerCase()}` : pagerRangeText(pager, 'deals')}
           </TableCaption>
           <DealsTableHeader showServices={showServices} />
-          <TableBody>
+          {/* Staff walkthrough: the first row is the target, picked by data-tour-at so the row markup stays the shared list row. */}
+          <TableBody data-tour="deals-first-row" data-tour-at="first-row">
             {rows.map((d) => {
               const summary = showServices ? services.get(d.id) : undefined;
               return (

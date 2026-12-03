@@ -20,7 +20,7 @@ export function MobileNav({ children, triggerLabel = 'Menu' }: { children: React
   return (
     <Drawer open={open} onOpenChange={setOpen}>
       <DrawerTrigger asChild>
-        <Button variant="ghost" size="md" className="px-2.5 lg:hidden">
+        <Button variant="ghost" size="md" className="px-2.5 lg:hidden" data-tour="menu-button">
           <Menu aria-hidden="true" />
           {triggerLabel}
         </Button>

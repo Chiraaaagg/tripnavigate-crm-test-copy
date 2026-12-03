@@ -192,7 +192,7 @@ export function VisaQueuePage({
           label="Search, filter and sort visa and passport tasks"
           chipsLabel="Show only"
           keep={deskToolbarKeep(canTake, query)}
-          search={{ name: 'q', value: m.q, label: 'Search visa and passport tasks', placeholder: 'Deal, country, branch or colleague' }}
+          search={{ name: 'q', value: m.q, label: 'Search visa and passport tasks', placeholder: 'Deal, country, branch or colleague', tour: 'queue-search' }}
           chips={chips}
           sort={{ name: 'sort', value: m.sort, options: QUEUE_SORT_OPTIONS }}
         />
@@ -218,15 +218,17 @@ export function VisaQueuePage({
               <TableRow className="hover:bg-transparent">
                 <TableHead>What</TableHead>
                 <TableHead>Dates</TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead>Next step</TableHead>
+                <TableHead data-tour="queue-status" data-tour-fallback="queue-first-row">Status</TableHead>
+                <TableHead data-tour="queue-next-step" data-tour-fallback="queue-first-row">
+                  Next step
+                </TableHead>
                 <TableHead>Who</TableHead>
                 <TableHead>Deal</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
-              {m.rows.map((t) => (
-                <VisaRow key={t.taskId} t={t} markViewOnly={canTake && t.isManagerView} />
+              {m.rows.map((t, i) => (
+                <VisaRow key={t.taskId} t={t} markViewOnly={canTake && t.isManagerView} tour={i === 0 ? 'queue-first-row' : undefined} />
               ))}
             </TableBody>
           </Table>
@@ -236,14 +238,14 @@ export function VisaQueuePage({
   );
 }
 
-function VisaRow({ t, markViewOnly }: { t: VisaQueueTask; markViewOnly: boolean }) {
+function VisaRow({ t, markViewOnly, tour }: { t: VisaQueueTask; markViewOnly: boolean; /** Staff walkthrough: `data-tour` of the first row. */ tour?: string }) {
   const next = visaRowNext(t);
   // One status badge; progress and "View only" as plain words beside it (design plan 1.2).
   const second = [t.status.code === 'in_progress' && t.applicantCount > 0 ? `${t.appliedCount} of ${t.applicantCount} applied` : null, markViewOnly ? 'View only' : null]
     .filter(Boolean)
     .join(' · ');
   return (
-    <TableRow className="align-top">
+    <TableRow className="align-top" data-tour={tour}>
       <TableCell label="What" className="align-top">
         <span className="flex flex-col items-start gap-0.5">
           <Link href={`/app/visa/${t.taskId}`} className={cn('rounded-chip font-semibold wrap-anywhere text-brand-strong underline-offset-4 hover:text-brand-deep', focusRing)}>

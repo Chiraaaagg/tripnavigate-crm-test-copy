@@ -86,9 +86,10 @@ describe('settings_switch_states: who may read it', () => {
       const s = await states();
       expect(s.workflow).toMatchObject({ readable: true, canSwitch: true });
       expect(s.workflow!.switches.map((x) => x.key)).toEqual(
-        // Deals work filters (20261211000100), then phone search (20261211000200): each new switch follows the earlier list.
+        // Deals work filters (20261211000100), then phone search (20261211000200), then staff walkthrough (20261211000300):
+        // each new switch follows the earlier list.
         ['service_items_enabled', 'intake_prompt_enabled', 'visa_passport_tasks_enabled', 'prefill_auto_fill', 'referral_drafts', 'deals_work_filters',
-          'phone_search']);
+          'phone_search', 'staff_walkthrough']);
       expect(s.bitrix).toMatchObject({ readable: true, canSwitch: true, canManageSync: true, connectionEnabled: true, pilotBranchName: 'Delhi' });
       expect(s.bitrix!.switches.map((x) => x.key)).toEqual(
         // Voice-note batch (20261128000100): the trip details switch follows the earlier list.
@@ -223,8 +224,8 @@ describe('settings_switch_states: last changed by, when, how and why', () => {
       );
       const s = await states();
       expect(s.workflow!.readable).toBe(false);
-      // Seven workflow switches (Deals work filters and phone search are the sixth and seventh).
-      expect(s.workflow!.switches.map((x) => x.state)).toEqual(['unknown', 'unknown', 'unknown', 'unknown', 'unknown', 'unknown', 'unknown']);
+      // Eight workflow switches (Deals work filters, phone search and staff walkthrough are the sixth to eighth).
+      expect(s.workflow!.switches.map((x) => x.state)).toEqual(Array(8).fill('unknown'));
       expect(s.bitrix).toMatchObject({ readable: false, canSwitch: false, canManageSync: false, connectionEnabled: null });
       expect(s.bitrix!.switches.every((x) => x.state === 'unknown' && x.lastChange === null)).toBe(true);
       expect(s.bitrix!.syncSettings.autoSync).toBe('unknown');

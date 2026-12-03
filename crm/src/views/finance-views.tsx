@@ -227,9 +227,16 @@ function QueueBar({ current, total, reference }: { current: AccountsQueueFilter;
       action="/app/accounts"
       label="Find a deal to check"
       chipsLabel="To check filters"
+      chipsTour="to-check-chips"
       search={{ name: 'ref', value: reference, label: 'Find a deal by its exact reference', placeholder: 'Exact deal reference' }}
       keep={current === DEFAULT_QUEUE_FILTER ? undefined : { filter: current }}
-      chips={QUEUE_FILTERS.map((f) => ({ href: accountsQueueHref(f.value), label: f.label, current: f.value === current, count: f.value === current ? total : undefined }))}
+      chips={QUEUE_FILTERS.map((f) => ({
+        href: accountsQueueHref(f.value),
+        label: f.label,
+        current: f.value === current,
+        count: f.value === current ? total : undefined,
+        tour: f.value === 'awaiting_verification' ? 'to-check-receipts-chip' : undefined,
+      }))}
     />
   );
 }

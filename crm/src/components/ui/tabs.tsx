@@ -12,6 +12,8 @@ export interface TabItem {
    * count could not be read) shows a dash read out as "count not known", never 0.
    */
   count?: number | 'unknown';
+  /** Staff walkthrough: the `data-tour` name of this tab (views/walkthrough/targets.ts). */
+  tour?: string;
 }
 
 /**
@@ -60,16 +62,19 @@ export function Tabs({
   items,
   className,
   variant = 'underline',
+  tour,
 }: {
   label: string;
   items: TabItem[];
   className?: string;
+  /** Staff walkthrough: the `data-tour` name of the tab row (views/walkthrough/targets.ts). */
+  tour?: string;
   /** Default 'underline' (unchanged). 'pill' = the redesign look (C5). */
   variant?: TabsVariant;
 }) {
   if (variant === 'pill') {
     return (
-      <nav aria-label={label} className={cn('max-w-full font-sans', className)} data-slot="tabs" data-variant="pill">
+      <nav aria-label={label} className={cn('max-w-full font-sans', className)} data-slot="tabs" data-variant="pill" data-tour={tour}>
         {/* The track wraps onto more rows on narrow screens: every tab stays visible, no sideways scroll. */}
         <ul className="m-0 inline-flex max-w-full list-none flex-wrap gap-1 rounded-control bg-wash p-1">
           {items.map((item) => (
@@ -77,6 +82,7 @@ export function Tabs({
               <Link
                 href={item.href}
                 aria-current={item.current ? 'page' : undefined}
+                data-tour={item.tour}
                 className={cn(
                   'group/tab inline-flex min-h-9 max-w-full items-center gap-2 rounded-chip px-3 py-1.5 text-base font-medium text-quiet no-underline',
                   'transition-[color,background-color] duration-(--ui-duration-quick) motion-reduce:transition-none',
@@ -97,7 +103,7 @@ export function Tabs({
     );
   }
   return (
-    <nav aria-label={label} className={cn('font-sans', className)} data-slot="tabs">
+    <nav aria-label={label} className={cn('font-sans', className)} data-slot="tabs" data-tour={tour}>
       {/* Phones: the tabs wrap onto a second row, so every tab is visible and reachable (no hidden sideways scroll). */}
       <ul className="m-0 flex list-none flex-wrap gap-1 border-b border-line p-0 sm:flex-nowrap sm:overflow-x-auto">
         {items.map((item) => (
@@ -105,6 +111,7 @@ export function Tabs({
             <Link
               href={item.href}
               aria-current={item.current ? 'page' : undefined}
+              data-tour={item.tour}
               className={cn(
                 '-mb-px inline-flex min-h-10 items-center gap-2 rounded-t-control border-b-2 border-transparent px-3 py-2 text-base font-medium text-quiet no-underline',
                 'transition-[color,background-color,border-color] duration-(--ui-duration-quick) motion-reduce:transition-none',

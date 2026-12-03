@@ -171,7 +171,8 @@ describe('phone texts (T-U-8, contract section 9)', () => {
 describe('Settings › Features: the phone_search switch row (contract section 9, ST-1 to ST-3)', () => {
   it('is the seventh workflow switch, with the frozen words and an optional reason', () => {
     expect(WORKFLOW_SETTING_KEYS).toContain('phone_search');
-    expect(WORKFLOW_SWITCH_KEYS.at(-1)).toBe('phone_search');
+    // Seventh; staff walkthrough (20261211000300) follows it.
+    expect(WORKFLOW_SWITCH_KEYS.indexOf('phone_search')).toBe(6);
     expect(SWITCH_WORDS.phone_search.title).toBe('Search by mobile number');
     expect(SWITCH_WORDS.phone_search.on).toBe(
       "Everyone can find a Deal or Lead by typing a customer's full 10-digit mobile number. A person only gets records they can already open, and the number is never shown. Lead numbers are checked in Bitrix at search time (read only). Each person can make 30 such searches an hour. Searches are counted, never the number.",

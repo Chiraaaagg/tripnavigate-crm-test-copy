@@ -224,7 +224,7 @@ function NavLink({ link, current }: { link: MenuLink; current: boolean }) {
   const Icon = ICONS[link.icon] ?? Circle;
   return (
     <li className="relative m-0">
-      <Link href={link.href} aria-current={current ? 'page' : undefined} className={LINK} data-section={link.key}>
+      <Link href={link.href} aria-current={current ? 'page' : undefined} className={LINK} data-section={link.key} data-tour={`nav:${link.key}`}>
         <Icon aria-hidden="true" className={cn('size-4 shrink-0', current ? 'text-brand' : 'text-quiet')} />
         <span className="min-w-0 flex-1">{link.label}</span>
         <NavCount count={link.count} word={link.countWord} />
@@ -297,7 +297,16 @@ export function NavLinks({
         }
         const open = isGroupOpen(group.key, folded, currentGroup, closed);
         return (
-          <div key={group.key} role="group" aria-label={group.label} className="relative flex w-full min-w-0 flex-col py-1" data-group={group.key}>
+          <div
+            key={group.key}
+            role="group"
+            aria-label={group.label}
+            className="relative flex w-full min-w-0 flex-col py-1"
+            data-group={group.key}
+            /* Walkthrough (views/walkthrough/targets.ts): the group, and the place of its links while it is folded. */
+            data-tour={`nav-group:${group.key}`}
+            data-tour-has={group.links.map((l) => `nav:${l.key}`).join(' ')}
+          >
             <Collapsible open={open} onOpenChange={(next) => toggle(group.key, next)} trigger={group.label} meta={open ? null : <NavCount count={groupCount(group)} />}>
               <LinkList links={group.links} current={current} />
             </Collapsible>
@@ -322,7 +331,7 @@ export function NavLinks({
     );
   }
   return (
-    <nav aria-label="Main" className="flex min-h-0 flex-1 flex-col">
+    <nav aria-label="Main" className="flex min-h-0 flex-1 flex-col" data-tour="nav">
       <div className="relative min-h-24 flex-1 overflow-y-auto overscroll-contain px-2 pb-2" data-slot="nav-scroll">
         {groups}
         {/* Soft edge: a hint that the list goes on when it is taller than the column. */}

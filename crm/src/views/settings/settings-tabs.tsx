@@ -94,7 +94,7 @@ function readLastArea(): { category: string; href: string } | null {
 
 function AreaList({ tabs, current }: { tabs: SettingsTabVM[]; current: SettingsCategory | undefined }) {
   return (
-    <nav aria-label="Settings sections" className="hidden lg:block" data-slot="settings-areas">
+    <nav aria-label="Settings sections" className="hidden lg:block" data-slot="settings-areas" data-tour="settings-areas">
       <ul className="m-0 flex list-none flex-col gap-0.5 p-0">
         {tabs.map((t) => {
           const isCurrent = t.category === current;
@@ -103,6 +103,9 @@ function AreaList({ tabs, current }: { tabs: SettingsTabVM[]; current: SettingsC
               <Link
                 href={t.href}
                 aria-current={isCurrent ? 'page' : undefined}
+                /* Staff walkthrough: phones hide this list and show the area picker (also named settings-areas). */
+                data-tour={`settings-area:${t.category}`}
+                data-tour-fallback="settings-areas"
                 className={cn(
                   'flex min-h-9 w-full items-center gap-2.5 rounded-control px-2.5 py-1.5 text-base font-medium text-copy no-underline hover:bg-wash hover:text-ink',
                   'aria-[current=page]:bg-brand-tint aria-[current=page]:font-semibold aria-[current=page]:text-brand-deep',
@@ -135,6 +138,7 @@ function AreaPicker({ tabs, current }: { tabs: SettingsTabVM[]; current: Setting
       method="get"
       className="flex flex-wrap items-end gap-2 lg:hidden"
       data-slot="settings-area-picker"
+      data-tour="settings-areas"
       onSubmit={(event) => {
         const value = new FormData(event.currentTarget).get('area');
         if (typeof value !== 'string' || !tabs.some((t) => t.href === value)) return;

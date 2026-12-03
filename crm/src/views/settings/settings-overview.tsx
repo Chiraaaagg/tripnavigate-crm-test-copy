@@ -33,7 +33,7 @@ export function SettingsOverviewView({ rows, tabs }: { rows: OverviewRowVM[]; ta
           <CardTitle id="overview-areas-heading">Every area</CardTitle>
           <CardDescription>Open an area to see or change its settings.</CardDescription>
         </CardHeader>
-        <Table label="Settings areas and their state" stackOnMobile wrapperClassName="rounded-b-card">
+        <Table label="Settings areas and their state" stackOnMobile wrapperClassName="rounded-b-card" data-tour="settings-overview-rows">
           <TableCaption className="sr-only">Settings areas and their state</TableCaption>
           <TableHeader>
             <TableRow>

@@ -109,7 +109,7 @@ function row(input: {
   };
 }
 
-/** Features tab: the seven workflow switches, always all seven, in WORKFLOW_SWITCH_KEYS order (exhaustive; a missing key is Unknown). */
+/** Features tab: the eight workflow switches, always all eight, in WORKFLOW_SWITCH_KEYS order (exhaustive; a missing key is Unknown). */
 export function featureRows(load: SectionLoad<SettingsSwitchStates['workflow']>, ctx: { tripFactsRead: SwitchState } = { tripFactsRead: 'unknown' }): SettingsSectionModel {
   if (load === null) return { rows: [], sectionText: null, canSwitch: false };
   const section = typeof load === 'object' ? load : null;

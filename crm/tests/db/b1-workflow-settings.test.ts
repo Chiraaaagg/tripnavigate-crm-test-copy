@@ -27,9 +27,10 @@ describe('admin_set_workflow_setting', () => {
     await asOwner(db, async () => {
       const before = await one<{ intakePromptEnabled: boolean; serviceItemsEnabled: boolean; updatedAt: string | null }>(OWNER, SETTINGS_GET_SQL);
       // Batch 2 (20261122000100) adds prefillAutoFill, Batch 3 (20261123000100) referralDrafts (both off by default).
-      // Deals work filters (20261211000100) adds dealsWorkFilters, phone search (20261211000200) phoneSearch (both off by default).
+      // Deals work filters (20261211000100) adds dealsWorkFilters, phone search (20261211000200) phoneSearch, staff walkthrough
+      // (20261211000300) staffWalkthrough (all off by default).
       expect(before).toEqual({ intakePromptEnabled: false, serviceItemsEnabled: false, visaPassportTasksEnabled: false, prefillAutoFill: false,
-        referralDrafts: false, dealsWorkFilters: false, phoneSearch: false, updatedAt: before.updatedAt });
+        referralDrafts: false, dealsWorkFilters: false, phoneSearch: false, staffWalkthrough: false, updatedAt: before.updatedAt });
       const on = await one<Setting>(SUPER, SETTING_SQL, ['service_items_enabled', true, REASON]);
       expect(on).toMatchObject({ key: 'service_items_enabled', changed: true, before: false, after: true });
       expect(typeof on.updatedAt).toBe('string');

@@ -20,7 +20,7 @@ export function workflowSection(
   states: Partial<Record<WorkflowSettingKey, 'on' | 'off' | 'unknown'>>,
   opts: { canSwitch?: boolean; readable?: boolean } = {},
 ): WorkflowSection {
-  const keys: WorkflowSettingKey[] = ['service_items_enabled', 'intake_prompt_enabled', 'visa_passport_tasks_enabled', 'prefill_auto_fill', 'referral_drafts', 'deals_work_filters', 'phone_search'];
+  const keys: WorkflowSettingKey[] = ['service_items_enabled', 'intake_prompt_enabled', 'visa_passport_tasks_enabled', 'prefill_auto_fill', 'referral_drafts', 'deals_work_filters', 'phone_search', 'staff_walkthrough'];
   return {
     readable: opts.readable ?? true,
     canSwitch: opts.canSwitch ?? true,
@@ -34,7 +34,7 @@ export function workflowSection(
   };
 }
 
-export const FEATURES_ALL_KNOWN = { service_items_enabled: 'on', intake_prompt_enabled: 'on', visa_passport_tasks_enabled: 'off', prefill_auto_fill: 'off', referral_drafts: 'off', deals_work_filters: 'off', phone_search: 'off' } as const;
+export const FEATURES_ALL_KNOWN = { service_items_enabled: 'on', intake_prompt_enabled: 'on', visa_passport_tasks_enabled: 'off', prefill_auto_fill: 'off', referral_drafts: 'off', deals_work_filters: 'off', phone_search: 'off', staff_walkthrough: 'off' } as const;
 
 export const liveSection: LiveSection = {
   realBooking: { state: 'off', lastChange: null },

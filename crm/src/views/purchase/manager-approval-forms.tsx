@@ -90,7 +90,7 @@ export interface ApprovalsChip {
 export function ApprovalsSummaryChips({ chips }: { chips: ApprovalsChip[] }) {
   if (chips.length === 0) return null;
   return (
-    <nav aria-label="Waiting for you, by kind" className="-mx-1 bg-canvas px-1 py-2 lg:sticky lg:top-0 lg:z-10" data-slot="approvals-chips">
+    <nav aria-label="Waiting for you, by kind" className="-mx-1 bg-canvas px-1 py-2 lg:sticky lg:top-0 lg:z-10" data-slot="approvals-chips" data-tour="approvals-sections">
       <ul className="m-0 flex list-none flex-wrap gap-2 p-0">
         {chips.map((c) => (
           <li key={c.targetId} className="m-0 max-w-full">

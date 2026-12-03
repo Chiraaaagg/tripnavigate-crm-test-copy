@@ -196,7 +196,7 @@ export function FlightQueuePage({
         label="Search, filter and sort flight tasks"
         chipsLabel="Show only"
         keep={deskToolbarKeep(canTakeTasks, query)}
-        search={{ name: 'q', value: m.q, label: 'Search flight tasks', placeholder: 'Deal, route, branch or colleague' }}
+        search={{ name: 'q', value: m.q, label: 'Search flight tasks', placeholder: 'Deal, route, branch or colleague', tour: 'queue-search' }}
         chips={m.current === 'mine' && canTakeTasks ? chips : []}
         sort={{ name: 'sort', value: m.sort, options: QUEUE_SORT_OPTIONS }}
       />
@@ -219,15 +219,17 @@ export function FlightQueuePage({
                 <TableHead>What</TableHead>
                 <TableHead>Dates</TableHead>
                 <TableHead numeric>Approved budget</TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead>Next step</TableHead>
+                <TableHead data-tour="queue-status" data-tour-fallback="queue-first-row">Status</TableHead>
+                <TableHead data-tour="queue-next-step" data-tour-fallback="queue-first-row">
+                  Next step
+                </TableHead>
                 <TableHead>Who</TableHead>
                 <TableHead>Deal</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
-              {m.rows.map((g) => (
-                <FlightRow key={g.dealId} g={g} canTakeTasks={canTakeTasks} />
+              {m.rows.map((g, i) => (
+                <FlightRow key={g.dealId} g={g} canTakeTasks={canTakeTasks} tour={i === 0 ? 'queue-first-row' : undefined} />
               ))}
             </TableBody>
           </Table>
@@ -237,14 +239,14 @@ export function FlightQueuePage({
   );
 }
 
-function FlightRow({ g, canTakeTasks }: { g: FlightQueueGroup; canTakeTasks: boolean }) {
+function FlightRow({ g, canTakeTasks, tour }: { g: FlightQueueGroup; canTakeTasks: boolean; /** Staff walkthrough: `data-tour` of the first row. */ tour?: string }) {
   const { from, to } = flightDates(g);
   const onlyScreenshots = g.flights.length > 0 && g.flights.every((f) => f.entryMode === 'screenshot');
   const next = flightRowNext(g, canTakeTasks);
   // One status badge; the other facts as plain words beside it (design plan 1.2), not more stacked badges.
   const second = chipsOf(g.chips).map((c) => c.text).join(' · ');
   return (
-    <TableRow className="align-top">
+    <TableRow className="align-top" data-tour={tour}>
       <TableCell label="What" className="align-top">
         <span className="flex flex-col items-start gap-0.5">
           <Link href={workspaceHref(g.dealId)} className={cn('rounded-chip font-semibold wrap-anywhere text-brand-strong underline-offset-4 hover:text-brand-deep', focusRing)}>

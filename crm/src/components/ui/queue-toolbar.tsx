@@ -32,12 +32,15 @@ export interface QueueChip {
   /** Number of rows behind the chip; 'unknown' says so in words, never 0. */
   count?: number | 'unknown';
   current?: boolean;
+  /** Staff walkthrough: the `data-tour` name of this part (views/walkthrough/targets.ts). */
+  tour?: string;
 }
 
 export interface QueueToolbarProps {
   /** The page address the form submits to, e.g. "/app/purchase". */
   action: string;
-  search?: { name: string; value?: string; placeholder?: string; label: string };
+  /** `tour`: the walkthrough's `data-tour` name of the search box. */
+  search?: { name: string; value?: string; placeholder?: string; label: string; tour?: string };
   chips?: QueueChip[];
   sort?: { name: string; value?: string; label?: string; options: { value: string; label: string }[] };
   /** Address values to keep on submit (not the page number). */
@@ -46,6 +49,8 @@ export interface QueueToolbarProps {
   label?: string;
   /** Accessible name of the chip list. */
   chipsLabel?: string;
+  /** Staff walkthrough: the `data-tour` name of the chip list (views/walkthrough/targets.ts). */
+  chipsTour?: string;
   className?: string;
 }
 
@@ -74,7 +79,7 @@ function hrefWith(action: string, keep: Readonly<Record<string, string>> | undef
   return qs ? `${action}?${qs}` : action;
 }
 
-export function QueueToolbar({ action, search, chips = [], sort, keep, label = 'Search and filter', chipsLabel = 'Filter', className }: QueueToolbarProps) {
+export function QueueToolbar({ action, search, chips = [], sort, keep, label = 'Search and filter', chipsLabel = 'Filter', chipsTour, className }: QueueToolbarProps) {
   const id = useId();
   const moreRef = useRef<HTMLDetailsElement>(null);
   const { shown, more } = splitChips(chips);
@@ -108,6 +113,7 @@ export function QueueToolbar({ action, search, chips = [], sort, keep, label = '
     <Link
       href={chip.href}
       aria-current={chip.current ? 'page' : undefined}
+      data-tour={chip.tour}
       className={cn(
         'inline-flex min-h-9 items-center gap-1.5 rounded-control border px-3 py-1 text-sm font-medium no-underline',
         'transition-[color,background-color,border-color] duration-(--ui-duration-quick) motion-reduce:transition-none',
@@ -133,7 +139,7 @@ export function QueueToolbar({ action, search, chips = [], sort, keep, label = '
     >
       {keep ? Object.entries(keep).map(([name, value]) => <input key={name} type="hidden" name={name} value={value} />) : null}
       {search ? (
-        <div className="flex flex-col gap-1.5 lg:w-72 lg:flex-none">
+        <div className="flex flex-col gap-1.5 lg:w-72 lg:flex-none" data-tour={search.tour}>
           <div className="relative">
             <label htmlFor={searchId} className="sr-only">
               {search.label}
@@ -167,7 +173,7 @@ export function QueueToolbar({ action, search, chips = [], sort, keep, label = '
       ) : null}
       {shown.length > 0 ? (
         <div className="flex flex-wrap items-center gap-2 lg:min-h-10">
-          <nav aria-label={chipsLabel}>
+          <nav aria-label={chipsLabel} data-tour={chipsTour}>
             <ul className="m-0 flex list-none flex-wrap gap-2 p-0">
               {shown.map((chip) => (
                 <li key={chip.href} className="m-0">

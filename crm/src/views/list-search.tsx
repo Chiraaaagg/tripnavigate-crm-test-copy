@@ -447,7 +447,7 @@ function ServerSearch<R extends SearchRow>({
        */}
       <ListToolbar>
         {mounted ? (
-          <HandForm action={runSearch} onSubmit={onSubmit} role="search" aria-label={label} className="flex w-full max-w-xl min-w-0 flex-col gap-1 lg:w-auto lg:max-w-md lg:min-w-64 lg:flex-1">
+          <HandForm action={runSearch} onSubmit={onSubmit} role="search" aria-label={label} data-tour={kind === 'deal' ? 'deals-search' : undefined} className="flex w-full max-w-xl min-w-0 flex-col gap-1 lg:w-auto lg:max-w-md lg:min-w-64 lg:flex-1">
             <label htmlFor={id} className="text-sm font-semibold text-ink">
               {label}
             </label>

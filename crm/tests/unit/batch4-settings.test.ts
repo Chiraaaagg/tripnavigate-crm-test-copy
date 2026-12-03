@@ -43,10 +43,10 @@ describe('last change lines (DA-254)', () => {
   });
 });
 
-describe('Features rows: always the seven switches; Unknown is never Off and never offers a form', () => {
+describe('Features rows: always the eight switches; Unknown is never Off and never offers a form', () => {
   it('a known switch is changeable by a Super Admin; a missing one is Unknown with no form and no "never changed" line', () => {
     const model = featureRows(workflow([{ key: 'service_items_enabled', state: 'on', lastChange: change() }]));
-    expect(model.rows.map((r) => r.key)).toEqual(['service_items_enabled', 'intake_prompt_enabled', 'visa_passport_tasks_enabled', 'prefill_auto_fill', 'referral_drafts', 'deals_work_filters', 'phone_search']);
+    expect(model.rows.map((r) => r.key)).toEqual(['service_items_enabled', 'intake_prompt_enabled', 'visa_passport_tasks_enabled', 'prefill_auto_fill', 'referral_drafts', 'deals_work_filters', 'phone_search', 'staff_walkthrough']);
     const [book, count] = model.rows;
     expect(book).toMatchObject({ title: 'Book now (service list)', state: 'on', control: { kind: 'switch', canChange: true }, unknownText: null });
     expect(book!.review).toMatchObject({ approvalLine: expect.stringContaining('owner’s APPROVE') });
@@ -285,13 +285,14 @@ describe('Batch 4 fix round', () => {
           { key: 'referral_drafts', state: 'off', lastChange: null },
           { key: 'deals_work_filters', state: 'off', lastChange: null },
           { key: 'phone_search', state: 'off', lastChange: null },
+          { key: 'staff_walkthrough', state: 'off', lastChange: null },
         ],
         { canSwitch: false },
       ),
     );
     expect(model.canSwitch).toBe(false);
     expect(model.sectionText).toBeNull();
-    expect(model.rows).toHaveLength(7);
+    expect(model.rows).toHaveLength(8);
     for (const row of model.rows) {
       expect(row.state).not.toBe('unknown');
       expect(row.control).toEqual({ kind: 'switch', canChange: false, blockedText: 'Only a Super Admin can change this.' });

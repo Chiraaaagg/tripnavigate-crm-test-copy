@@ -459,11 +459,11 @@ function WhatNeedsYou({ counts, rows }: { counts: MyWorkCounts | null; rows: Hom
           <p>{MY_WORK_UNAVAILABLE_TEXT}</p>
         </Notice>
       ) : waiting.length === 0 ? (
-        <Card>
+        <Card data-tour="home-needs-you-empty">
           <EmptyState icon={Sparkles} title={NOTHING_NEEDS_YOU_TEXT} description="New work appears here when it is assigned to you." />
         </Card>
       ) : (
-        <Card className="overflow-hidden">
+        <Card className="overflow-hidden" data-tour="home-needs-you">
           <Table label="What needs you: counts" stackOnMobile wrapperClassName="rounded-card">
             <TableHeader>
               <TableRow>

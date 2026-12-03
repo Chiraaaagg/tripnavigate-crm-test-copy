@@ -1046,6 +1046,8 @@ const WorkflowSettingsSchema = z.object({
   dealsWorkFilters: z.boolean().optional(),
   /** Phone search: absent before migration 20261211000200 (Unknown, never Off). */
   phoneSearch: z.boolean().optional(),
+  /** Staff walkthrough: absent before migration 20261211000300 (Unknown, never Off). */
+  staffWalkthrough: z.boolean().optional(),
   updatedAt: optionalNull(timestamp),
 }) satisfies z.ZodType<WorkflowSettingsView, unknown>;
 

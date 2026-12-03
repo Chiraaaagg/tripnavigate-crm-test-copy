@@ -12,6 +12,7 @@ export function PageHeader({
   status,
   actions,
   className,
+  tour,
 }: {
   title: ReactNode;
   description?: ReactNode;
@@ -21,11 +22,14 @@ export function PageHeader({
   status?: ReactNode;
   actions?: ReactNode;
   className?: string;
+  /** Staff walkthrough: the `data-tour` name of this part (views/walkthrough/targets.ts). */
+  tour?: string;
 }) {
   return (
     <header
       className={cn('mb-5 flex flex-col gap-4 font-sans sm:flex-row sm:items-end sm:justify-between', className)}
       data-slot="page-header"
+      data-tour={tour}
     >
       <div className="min-w-0">
         {eyebrow ? <p className="m-0 mb-1 text-sm font-medium text-quiet">{eyebrow}</p> : null}

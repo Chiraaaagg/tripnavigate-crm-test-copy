@@ -302,7 +302,7 @@ const DEPT: Record<string, { viewer: ShellViewer; path: string; render: () => Re
   'b11-admin-workflow-b11': {
     viewer: admin,
     path: '/app/admin/workflow',
-    render: () => <FeaturesSettingsView model={featuresPreview({ service_items_enabled: 'off', intake_prompt_enabled: 'off', visa_passport_tasks_enabled: 'off', prefill_auto_fill: 'off', referral_drafts: 'off', deals_work_filters: 'off', phone_search: 'off' })} actions={{ change: previewSwitchSavedAction }} bitrixHref="/app/admin/integration" />,
+    render: () => <FeaturesSettingsView model={featuresPreview({ service_items_enabled: 'off', intake_prompt_enabled: 'off', visa_passport_tasks_enabled: 'off', prefill_auto_fill: 'off', referral_drafts: 'off', deals_work_filters: 'off', phone_search: 'off', staff_walkthrough: 'off' })} actions={{ change: previewSwitchSavedAction }} bitrixHref="/app/admin/integration" />,
   },
   'b11-admin-won-only-off': {
     viewer: admin,

@@ -241,7 +241,7 @@ export function PurchaseQueuePage({
   if (showParam) keep.show = showParam;
   if (query.chip) keep.chip = query.chip;
   // DM-19: Payment requests is a tab beside the task lists (Purchase only; no count here, this page reads only tasks).
-  const extra: TabItem[] = canTakeTasks ? [{ href: '/app/purchase/payments', label: 'Payment requests' }] : [];
+  const extra: TabItem[] = canTakeTasks ? [{ href: '/app/purchase/payments', label: 'Payment requests', tour: 'purchase-payment-requests-tab' }] : [];
   const noun = `${allHotel ? 'hotel ' : ''}${rows.length === 1 ? 'task' : 'tasks'}`;
   return (
     <div className="font-sans text-base text-copy">
@@ -262,7 +262,7 @@ export function PurchaseQueuePage({
           label="Search and filter Purchase tasks"
           chipsLabel="Filter by status"
           keep={keep}
-          search={{ name: 'q', value: query.q, placeholder: PURCHASE_SEARCH_PLACEHOLDER, label: 'Search Purchase tasks' }}
+          search={{ name: 'q', value: query.q, placeholder: PURCHASE_SEARCH_PLACEHOLDER, label: 'Search Purchase tasks', tour: 'queue-search' }}
           chips={chips}
           sort={{ name: 'sort', value: query.sort, options: QUEUE_SORT_OPTIONS }}
         />
@@ -291,18 +291,22 @@ export function PurchaseQueuePage({
                 <TableHead className="px-3" numeric>
                   Approved budget
                 </TableHead>
-                <TableHead className="min-w-40 px-3">Status</TableHead>
-                <TableHead className="px-3">Next step</TableHead>
+                <TableHead className="min-w-40 px-3" data-tour="queue-status" data-tour-fallback="queue-first-row">
+                  Status
+                </TableHead>
+                <TableHead className="px-3" data-tour="queue-next-step" data-tour-fallback="queue-first-row">
+                  Next step
+                </TableHead>
                 <TableHead className="px-3">Taken by</TableHead>
                 <TableHead className="px-3">Deal</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
-              {rows.map((t) => {
+              {rows.map((t, i) => {
                 const fact = purchaseSecondFact(t, flags);
                 const next = purchaseRowNext(t, flags, canTakeTasks);
                 return (
-                  <TableRow key={t.taskId} className="align-top">
+                  <TableRow key={t.taskId} className="align-top" data-tour={i === 0 ? 'queue-first-row' : undefined}>
                     <TableCell label="What" className="px-3 align-top">
                       <span className="flex flex-col items-start gap-1.5 max-sm:items-end">
                         <ServiceTypePill type={t.serviceType} />

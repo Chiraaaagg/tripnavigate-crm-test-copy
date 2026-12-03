@@ -513,6 +513,7 @@ export function ManagerApprovalsPage({
       <PageHeader
         eyebrow="Branch Manager"
         title="Approvals"
+        tour="approvals-heading"
         description="Purchase, Flight and Accounts requests that need the branch Manager. Approving is never paying: Accounts pays and records every payment."
       />
       {plan.waiting.length === 0 ? (

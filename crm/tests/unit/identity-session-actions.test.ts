@@ -35,7 +35,8 @@ const serverClient = {
 
 vi.mock('@/lib/supabase/server', () => ({ createSupabaseServerClient: async () => serverClient }));
 vi.mock('@supabase/supabase-js', () => ({ createClient: (...args: unknown[]) => createClient(...args) }));
-vi.mock('next/headers', () => ({ cookies: async () => ({ getAll: () => [{ name: 'sb-ref-auth-token', value: 'x' }] }) }));
+const cookieDelete = vi.fn();
+vi.mock('next/headers', () => ({ cookies: async () => ({ getAll: () => [{ name: 'sb-ref-auth-token', value: 'x' }], delete: (name: string) => cookieDelete(name) }) }));
 vi.mock('next/navigation', () => ({
   redirect: (to: string) => {
     calls.push(`redirect:${to}`);
@@ -129,6 +130,24 @@ describe('requireStaff uses my_session_status as the single decision', () => {
     const staff = await requireStaff();
     expect(staff.userId).toBe(USER);
     expect(staff.memberships).toHaveLength(1);
+    // No session_id in the claims: no sessionId (the walkthrough then simply reads every time).
+    expect('sessionId' in staff).toBe(false);
+  });
+
+  it('carries the session_id of the verified claims (input to the walkthrough sign-in tag only)', async () => {
+    getClaims.mockResolvedValue({ data: { claims: { sub: USER, aal: 'aal2', session_id: 'c0000000-0000-4000-8000-0000000000a1' } } });
+    rpc.mockResolvedValue(status('ok'));
+    fromQuery.mockImplementation((table: string) => {
+      switch (table) {
+        case 'staff_profiles':
+          return chain({ data: { display_name: 'Synthetic', work_email: 's@example.test', status: 'active' }, error: null });
+        case 'memberships':
+          return chain({ data: [{ legal_entity_id: 'e1', branch_id: 'b1', role_code: 'sales' }], error: null });
+        default:
+          return chain({ data: [], error: null });
+      }
+    });
+    expect((await requireStaff()).sessionId).toBe('c0000000-0000-4000-8000-0000000000a1');
   });
 
   it('getMySessionStatus never redirects', async () => {
@@ -150,6 +169,7 @@ describe('signOutEverywhereAction', () => {
     // Accounts phase 3 (Addendum O3): every alert device of the person is removed first, while the
     // session is still valid (the barrier would refuse it); then the barrier, sign-out and redirect.
     expect(calls).toEqual(['db:push_devices_remove_all', 'db:revoke_my_sessions', 'provider:signOut:{"scope":"global"}', 'redirect:/signed-out?scope=global']);
+    expect(cookieDelete).toHaveBeenCalledWith('tn_walkthrough');
   });
 
   it('says so when the provider global sign-out fails (database access already revoked)', async () => {
@@ -175,8 +195,12 @@ describe('signOutEverywhereAction', () => {
     await expect(signOutAction(new FormData())).rejects.toThrow('NEXT_REDIRECT /signed-out?provider=failed');
     signOut.mockRejectedValueOnce(new Error('network'));
     await expect(signOutAction(new FormData())).rejects.toThrow('NEXT_REDIRECT /signed-out?provider=failed');
+    // The walkthrough's remembered "nothing to show" stays while the session stays.
+    expect(cookieDelete).not.toHaveBeenCalled();
     signOut.mockResolvedValueOnce({ error: null });
     await expect(signOutAction(new FormData())).rejects.toThrow(/^NEXT_REDIRECT \/signed-out$/);
+    // Signed out: it is removed (plan 5.3; modules/walkthrough/server/quiet.ts).
+    expect(cookieDelete).toHaveBeenCalledWith('tn_walkthrough');
   });
   it('the legacy scope=global sign-out form takes the same path', async () => {
     rpc.mockImplementation(async (name: string) => {

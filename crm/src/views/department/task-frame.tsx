@@ -340,7 +340,7 @@ export function QueueShowTabs({
     current: s === show,
     count: counts?.[s],
   }));
-  return <Tabs label={label} className="mb-4" variant={variant} items={[...items, ...extra]} />;
+  return <Tabs label={label} className="mb-4" variant={variant} items={[...items, ...extra]} tour="queue-tabs" />;
 }
 
 /** Empty list (DA-273) or an empty tab of a non-empty list. */

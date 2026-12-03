@@ -18,14 +18,17 @@ export function FilterChips<F extends string>({
   label,
   srSuffix,
   className,
+  tour,
 }: {
   filters: ListFiltersVM<F>;
   label: string;
   srSuffix?: Partial<Record<F, string>>;
   className?: string;
+  /** Staff walkthrough: the `data-tour` name of this part (views/walkthrough/targets.ts). */
+  tour?: string;
 }) {
   return (
-    <div className={cn('flex flex-wrap items-center gap-x-3 gap-y-1.5 font-sans', className)} data-slot="filter-chips">
+    <div className={cn('flex flex-wrap items-center gap-x-3 gap-y-1.5 font-sans', className)} data-slot="filter-chips" data-tour={tour}>
       <nav aria-label={label}>
         <ul className="m-0 flex list-none flex-wrap gap-2 p-0">
           {filters.chips.map((chip) => (

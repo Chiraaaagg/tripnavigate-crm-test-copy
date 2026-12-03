@@ -168,8 +168,9 @@ test.describe('Switch rows (DA-253 to DA-256, R1 C6)', () => {
   test('state in words with an icon, the last change per switch (person, system, none), and Change on the right', async ({ page }) => {
     await open(page, 'settings-features');
     const rows = page.locator('#feature-switches [data-slot="setting-row"]');
-    // Deals work filters (20261211000100) the sixth workflow switch, phone search (20261211000200) the seventh.
-    await expect(rows).toHaveCount(7);
+    // Deals work filters (20261211000100) the sixth workflow switch, phone search (20261211000200) the seventh,
+    // staff walkthrough (20261211000300) the eighth.
+    await expect(rows).toHaveCount(8);
     await expect(rows.nth(0)).toContainText('Book now (service list)');
     await expect(rows.nth(0)).toContainText('State: On');
     await expect(rows.nth(0)).toContainText('Last change: Synthetic Owner Jodhpur');
@@ -186,7 +187,7 @@ test.describe('Switch rows (DA-253 to DA-256, R1 C6)', () => {
     // It is not a toggle: no switch or checkbox role, one "Change" per row.
     await expect(page.locator('#feature-switches').getByRole('switch')).toHaveCount(0);
     await expect(page.locator('#feature-switches').getByRole('checkbox')).toHaveCount(0);
-    await expect(page.locator('#feature-switches').getByRole('button', { name: /^Change ./ })).toHaveCount(7);
+    await expect(page.locator('#feature-switches').getByRole('button', { name: /^Change ./ })).toHaveCount(8);
     // Big switches: read only, no Change at all, the "not here" line.
     const live = page.locator('#feature-read-only [data-slot="setting-row"]');
     await expect(live).toHaveCount(2);
@@ -290,8 +291,9 @@ test.describe('Switch rows (DA-253 to DA-256, R1 C6)', () => {
   test('D12: the staff notices switch is a row on Features (Super Admin), with its own dialog and an optional reason', async ({ page }) => {
     await open(page, 'acc2-settings-features');
     const row = page.locator('[data-slot="setting-row"][data-key="staff_notices"]');
-    // Seven workflow switches (Deals work filters the sixth, phone search the seventh) plus the staff notices row.
-    await expect(page.locator('#feature-switches [data-slot="setting-row"]')).toHaveCount(8);
+    // Eight workflow switches (Deals work filters the sixth, phone search the seventh, staff walkthrough the eighth)
+    // plus the staff notices row.
+    await expect(page.locator('#feature-switches [data-slot="setting-row"]')).toHaveCount(9);
     await expect(row).toContainText('Staff notices (the bell)');
     await expect(row).toContainText('State: On');
     await row.getByRole('button', { name: 'Change Staff notices (the bell)' }).click();

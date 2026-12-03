@@ -13,6 +13,7 @@ import { NoticeBell } from './notices/bell';
 import { NoticesProvider } from './notices/provider';
 import type { NoticesConfig } from './notices/types';
 import { UserMenuDismiss } from './user-menu-dismiss';
+import { ShowMeAroundLink, type WalkthroughConfig, WalkthroughProvider } from './walkthrough/walkthrough';
 
 /** One role the person holds, for the account panel (their own memberships only). */
 export interface ShellMembership {
@@ -166,6 +167,8 @@ function AccountPanel({
       ) : null}
       <div className="flex flex-col gap-1 border-t border-line pt-2">
         <AccountAccessLink currentPath={currentPath} />
+        {/* Staff walkthrough: replays a tour; shown only while the switch is On. */}
+        <ShowMeAroundLink />
         <PushSignOutForm action={signOutAction} className="m-0">
           <button
             type="submit"
@@ -232,6 +235,7 @@ export function StaffShell({
   notices,
   counts,
   search,
+  walkthrough,
 }: {
   viewer: ShellViewer;
   children: ReactNode;
@@ -252,12 +256,18 @@ export function StaffShell({
    * full mobile number (both kinds); absent = the two actions route it.
    */
   search?: { deals: DealSearchAction; leads?: LeadSearchAction; phone?: PhoneSearchAction; defaultOpen?: boolean; defaultQuery?: string };
+  /**
+   * Staff walkthrough (plan 5.2): the person's tours, resolved on the server,
+   * and the mark action. Absent or switched Off = no tour and no "Show me around".
+   */
+  walkthrough?: WalkthroughConfig | null;
 }) {
   const links = sectionsFor(viewer);
   const scopeLine = frameScopeLine(viewer);
   return (
     <NoticesProvider config={notices ?? null}>
     <QuickSearchRoot searchDeals={search?.deals} searchLeads={search?.leads} searchPhone={search?.phone} defaultOpen={search?.defaultOpen} defaultQuery={search?.defaultQuery}>
+    <WalkthroughProvider config={walkthrough} currentPath={currentPath}>
     <div className="staff-shell flex min-h-dvh bg-canvas">
       {/* The column carries the white background and border for the full page height; the menu inside stays in view while scrolling. */}
       <div className="hidden w-64 shrink-0 border-r border-line bg-card lg:block print:hidden">
@@ -286,6 +296,7 @@ export function StaffShell({
                   focusRing,
                   'focus-visible:outline-offset-0',
                 )}
+                data-tour="account-menu"
               >
                 <span aria-hidden="true" className="grid size-8 shrink-0 place-items-center rounded-full bg-brand-tint-2 text-xs font-semibold text-brand-deep">
                   {initialsOf(viewer.displayName)}
@@ -326,6 +337,7 @@ export function StaffShell({
       </div>
       <UserMenuDismiss menuId={USER_MENU_ID} />
     </div>
+    </WalkthroughProvider>
     </QuickSearchRoot>
     </NoticesProvider>
   );
