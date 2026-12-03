@@ -46,7 +46,8 @@ import { isLoopbackDatabaseUrl, isLoopbackUrl } from '../helpers/test-env.mjs';
  *    7. Money fence: Purchase and Flight sessions get no visa data; no
  *       commercial or contact marker in any network response of the run.
  *    8. axe at 1280 and 375 px on the queue, each task tab, each popup, the
- *       Deal visa card, the Book now visa drawer and Accounts expenses; no
+ *       Deal visa card and the Book now visa drawer (Accounts expenses is a
+ *       closed area since the declutter: it answers "not found"); no
  *       sideways scroll; keyboard path through row edit and Confirm applied;
  *       200% zoom; reduced motion.
  *
@@ -563,12 +564,14 @@ test.describe('Visa and Passport desk: real end-to-end flow (Visa build)', () =>
         const entries = await q<{ id: string; expense_status: string; row_version: number }>(
           `select id, expense_status, row_version from public.department_cost_entries where task_id = $1`, [b.sticker]);
         check('2b · three submitted fee entries', entries.length === 3 && entries.every((e) => e.expense_status === 'submitted'), JSON.stringify(entries.map((e) => e.expense_status)));
-        // Accounts B accepts (Visa A cannot: no Accounts role); Accounts expenses show the applicant name.
+        // Declutter (build contract section 2): the Accounts expenses list is a closed area and answers "not found".
         const A = await signIn(browser, 'accB', secrets.accB);
         contexts.push(A.context);
         await A.page.goto('/app/accounts/expenses');
-        await expect(A.page.locator('main')).toContainText(/Applicant:?\s*Synthetic Visa One/);
-        await a11y(A.page, 'Accounts expenses');
+        await expect(A.page.locator('main')).toContainText('Page not found');
+        await expect(A.page.locator('main')).not.toContainText('Synthetic Visa One');
+        // SYNTHETIC FIXTURE STEP (switch payments_tracking still Off): Accounts B accepts through the old command
+        // (Visa A cannot: no Accounts role).
         for (const e of entries) await asUser(USERS.accB.id, 'select public.expense_record_accept($1, $2, $3) as r', [e.id, e.row_version, randomUUID()]);
         // Traveller 4 alone (Mark as applied), company-paid without receipt -> draft (VL2).
         await page.reload();

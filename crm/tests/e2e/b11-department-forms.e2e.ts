@@ -203,6 +203,7 @@ test.describe('B1.1 Visa & Passport desk (now the Visa build screens)', () => {
  * design plan 2.4): O5 "What Sales booked" as one line with a fold, O6 the
  * "Next:" target ids, O7 jump links, "Add a rate" folded after the final rate,
  * finished payment requests as one line each. No field, label or rule changed.
+ * Declutter DC3: payment requests are gone; the Payments made card takes their place and never folds.
  */
 test.describe('R3 Purchase Work tab (O5, O6, O7)', () => {
   test('O5: what Sales booked is one line; the special request stays in full; the facts fold', async ({ page }) => {
@@ -241,18 +242,20 @@ test.describe('R3 Purchase Work tab (O5, O6, O7)', () => {
     await expect(form.getByRole('button', { name: 'Add rate' })).toBeVisible();
   });
 
-  test('O7: a finished payment request is one line; the waiting ones stay open', async ({ page }) => {
+  test('O7 (DC3): no payment requests list; the Payments made card never folds and shows every entry', async ({ page }) => {
+    // Was: a finished payment request folded to one line ("Paid and verified"); returned ones stayed open.
+    // Declutter DC3 (Purchase Work tab): the supplier payment requests are replaced by the shared "Payments made" card.
     await open(page, 'pb-task-work-confirmed');
-    const list = page.getByRole('list', { name: 'Payment requests on this service' });
-    const verified = list.locator('details').filter({ hasText: 'SP-2026-00004' });
-    await expect(verified.locator('summary')).toContainText('Paid and verified');
-    await expect(verified).not.toHaveAttribute('open', '');
-    await expect(verified.getByText('reference SYNUTR0001')).toBeHidden();
-    await verified.locator('summary').click();
-    await expect(verified.getByText(/reference SYNUTR0001/)).toBeVisible();
-    // Returned (can be sent again) and on-hold requests are not folded.
-    await expect(list.locator('details')).toHaveCount(1);
-    await expect(list.getByRole('button', { name: 'Change and send again' })).toBeVisible();
+    const main = page.locator('main');
+    await expect(main.getByRole('list', { name: 'Payment requests on this service' })).toHaveCount(0);
+    await expect(main).not.toContainText('Paid and verified');
+    await expect(main.getByRole('button', { name: 'Change and send again' })).toHaveCount(0);
+    const card = page.getByRole('region', { name: 'Payments made' });
+    await expect(card).toBeVisible();
+    await expect(card).toContainText('Paid in full');
+    await expect(card.locator('details')).toHaveCount(0);
+    await expect(card.getByRole('list', { name: 'Payments made' }).getByRole('listitem')).toHaveCount(2);
+    await expect(card).toContainText('Proof: reference SYNUPI0002');
   });
 
   test('O6: the Work tab carries the "Next:" target ids of the header (helper C1)', async ({ page }) => {
