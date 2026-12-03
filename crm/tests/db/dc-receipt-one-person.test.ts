@@ -73,7 +73,7 @@ async function body(fields: Record<string, unknown>, proof: string | null, deal:
 
 const receiptsOn = async (deal: string = DEAL) =>
   owner<{ id: string; status: string; recorded_by: string; verified_by: string | null; account_payee: boolean | null }>(
-    'select id, status, recorded_by, verified_by, account_payee from public.customer_receipts where deal_id = $1 order by created_at, id', [deal]);
+    'select id, status, recorded_by, verified_by, account_payee from public.customer_receipts where deal_id = $1 order by recorded_at, id', [deal]);
 const evidence = async (id: string) =>
   (await owner<{ receipt_id: string | null; staged_deal_id: string | null; status: string }>(
     'select receipt_id, staged_deal_id, status from public.finance_evidence where id = $1', [id]))[0]!;
