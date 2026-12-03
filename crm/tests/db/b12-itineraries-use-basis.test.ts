@@ -13,6 +13,9 @@ import { staffAs } from './b12-ts-support';
  * value lands in the facts through itinerary_facts_save with the path marked
  * as coming from the quotation, and the stored difference run no longer holds
  * that path. Everything rolled back.
+ *
+ * Declutter: Itineraries are hidden, so the action first answers the closed-area
+ * refusal; the database behaviour is then checked with the area reopened here.
  */
 
 const requireStaff = vi.fn();
@@ -24,7 +27,21 @@ vi.mock('@/lib/supabase/admin', () => ({
   },
 }));
 
+// Declutter (build contract section 2): Itineraries are a closed area, so the action refuses before anything is
+// read or written. The real gate answers for the first test. The database commands behind the action still exist,
+// so the later tests reopen the area for this file only (as a rollback would) to keep that behaviour tested.
+const gate = vi.hoisted(() => ({ reopenItineraries: false }));
+vi.mock('@/app/app/hidden-areas', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/app/app/hidden-areas')>();
+  return {
+    ...actual,
+    isHiddenArea: (key: Parameters<typeof actual.isHiddenArea>[0]) => (key === 'itineraries' && gate.reopenItineraries ? false : actual.isHiddenArea(key)),
+  };
+});
+
 const { useItineraryBasisValueAction } = await import('@/modules/itineraries/server/actions');
+const { HIDDEN_AREA_MESSAGE } = await import('@/lib/hidden-gate');
+const { isHiddenArea } = await import('@/app/app/hidden-areas');
 
 let db: TestDb;
 beforeAll(async () => {
@@ -69,7 +86,37 @@ async function quotationItinerary() {
   return doc;
 }
 
-describe('use the quotation value on the real database', () => {
+describe('Itineraries closed (declutter)', () => {
+  it('refuses "Use quotation value" as a closed area and leaves the facts alone', async () => {
+    await asOwner(db, async () => {
+      gate.reopenItineraries = false;
+      expect(isHiddenArea('itineraries')).toBe(true);
+      requireStaff.mockResolvedValue(staffAs(() => db, OWNER));
+      const doc = await quotationItinerary();
+      const before = ItineraryGetSchema.parse(await one(OWNER, SQL.get, [doc.documentId]));
+      const calls = requireStaff.mock.calls.length;
+
+      const result = await useItineraryBasisValueAction(null, form({ documentId: doc.documentId, path: 'startDate', differenceKind: 'different' }));
+      expect(result).toEqual({ ok: false, code: 'not_authorized', message: HIDDEN_AREA_MESSAGE });
+      // The session gate still comes first (tests/unit/br-actions-gate-first.test.ts).
+      expect(requireStaff.mock.calls.length).toBe(calls + 1);
+
+      const after = ItineraryGetSchema.parse(await one(OWNER, SQL.get, [doc.documentId]));
+      expect(after.draft.rowVersion).toBe(before.draft.rowVersion);
+      expect(after.draft.facts).toEqual(before.draft.facts);
+      expect(after.draft.facts.startDate).toBe('2026-12-11');
+    });
+  });
+});
+
+describe('use the quotation value on the real database (area reopened for this file)', () => {
+  beforeAll(() => {
+    gate.reopenItineraries = true;
+  });
+  afterAll(() => {
+    gate.reopenItineraries = false;
+  });
+
   it('copies the quotation start date into the facts, marks it from the quotation, and re-checks', async () => {
     await asOwner(db, async () => {
       requireStaff.mockResolvedValue(staffAs(() => db, OWNER));

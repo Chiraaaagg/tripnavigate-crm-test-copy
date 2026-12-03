@@ -119,7 +119,7 @@ describe('words the screens use (contract section 9, exact)', () => {
     expect(P.noResultsTitle('deals')).toBe('No deal you can see has this mobile number.');
     expect(P.noResultsTitleFind).toBe('Nothing you can see has this mobile number.');
     expect(P.noResultsBody).toBe(
-      'Search checks the full number against booking, quotation and WhatsApp contacts, and Leads in Bitrix. Check the number, or find it in Bitrix.',
+      'Search checks the full number against booking and WhatsApp contacts, and Leads in Bitrix. Check the number, or find it in Bitrix.',
     );
     expect(P.leadsUnavailable).toBe('Leads could not be checked in Bitrix just now. Try again in a minute.');
     expect(P.rateLimited(21)).toBe('Too many searches by mobile number. Try again in about 21 minutes.');

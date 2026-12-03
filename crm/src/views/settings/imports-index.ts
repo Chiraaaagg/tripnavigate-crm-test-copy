@@ -2,13 +2,23 @@ import type { ViewerAccess } from '@/modules/access/policy';
 import { IMPORT_ACCESS_TEXT, importEntity, rateSheetEntity } from '@/modules/parties/import-access';
 import { IMPORT_KIND_LABEL, IMPORT_KINDS, type ImportKind } from '@/modules/parties/import-mapping';
 import { SETTINGS_PATH } from '@/modules/settings/contracts';
+import { isHiddenArea } from '@/app/app/hidden-areas';
 
 /*
  * Settings › Imports index (UX redesign R1). Pure: which lists exist, what
  * each one does, and whether this person may import it (the same
  * application mirror the pages use; the database checks every step again).
  * Unit-tested in tests/unit/r1-imports-index.test.ts.
+ *
+ * Declutter (DC6, 3 Dec 2026): while rate contracts are hidden
+ * (isHiddenArea('rate_contracts')), "Rate sheets" is not listed and
+ * ?kind=rate_sheet opens the index. The rate sheet code stays.
  */
+
+/** True while the rate sheet import is offered (rate contracts not hidden). */
+export function rateSheetsShown(): boolean {
+  return !isHiddenArea('rate_contracts');
+}
 
 export interface ImportIndexRow {
   kind: ImportKind | 'rate_sheet';
@@ -50,7 +60,7 @@ export function importIndexRows(access: ViewerAccess): ImportIndexRow[] {
     };
   });
   const sheet = rateSheetEntity(access);
-  if (sheet.ok || sheet.reason === 'several') {
+  if (rateSheetsShown() && (sheet.ok || sheet.reason === 'several')) {
     rows.push({ kind: 'rate_sheet', label: 'Rate sheets', line: LINE.rate_sheet, href: importKindHref('rate_sheet'), blockedText: sheet.ok ? null : IMPORT_ACCESS_TEXT.several });
   }
   // Lists this person may import come first, in the usual order.
@@ -60,6 +70,6 @@ export function importIndexRows(access: ViewerAccess): ImportIndexRow[] {
 /** The ?kind= of the Imports page: a list, or the index (no value, or a value that is not a list). */
 export function parseImportKind(raw: unknown): ImportKind | 'rate_sheet' | 'index' {
   const value = Array.isArray(raw) ? raw[0] : raw;
-  if (value === 'rate_sheet') return 'rate_sheet';
+  if (value === 'rate_sheet') return rateSheetsShown() ? 'rate_sheet' : 'index';
   return (IMPORT_KINDS as readonly string[]).includes(typeof value === 'string' ? value : '') ? (value as ImportKind) : 'index';
 }

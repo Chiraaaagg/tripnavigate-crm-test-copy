@@ -336,26 +336,30 @@ describe('menu counts from the existing reads', () => {
   it('each desk gets only its own count; a Purchase person never gets an Accounts or Approvals count', () => {
     const src = {
       myWork: work({ waitingForMe: 9, receiptsToVerify: 2, visaTasksWaiting: 4, quotationDraftsToFinish: 1 }),
-      supplierMoney: money({ purchaseTasksNotTaken: 3, goAheadToApprove: 7, managerApprovals: 2 }),
+      supplierMoney: money({ purchaseTasksNotTaken: 3, goAheadToApprove: 7, managerApprovals: 9 }),
       flight: { flightDealsNotTaken: 2, flightDealsMine: 1 },
+      approvals: { costs: 1, fares: 0, cancellations: 1, changes: 0, total: 2 },
     };
     expect(menuCountsFrom(src, { ...NONE, purchase: true })).toEqual({ '/app/purchase': 3 });
     expect(menuCountsFrom(src, { ...NONE, flight: true })).toEqual({ '/app/flight': 3 });
     expect(menuCountsFrom(src, { ...NONE, visa: true })).toEqual({ '/app/visa': 4 });
+    // DC5: the Approvals count is the kept approvals total, never the old supplier-money count.
     expect(menuCountsFrom(src, { ...NONE, branchManager: true })).toEqual({ '/app/approvals': 2 });
+    expect(menuCountsFrom({ ...src, approvals: 'failed' }, { ...NONE, branchManager: true })).toEqual({ '/app/approvals': 'unknown' });
+    expect(menuCountsFrom({ ...src, approvals: undefined }, { ...NONE, branchManager: true })).toEqual({});
     // Deals has no count (its Home rows overlap, the menu never invents a total); Quotations is hidden.
     expect(menuCountsFrom(src, { ...NONE, bookings: true })).toEqual({});
   });
 
   it('only the reads a person needs are made (Super Admin and Sales: none)', () => {
-    expect(menuCountReads(NONE)).toEqual({ myWork: false, supplierMoney: false, flight: false });
-    expect(menuCountReads({ ...NONE, bookings: true })).toEqual({ myWork: false, supplierMoney: false, flight: false });
-    expect(menuCountReads({ ...NONE, purchase: true })).toEqual({ myWork: false, supplierMoney: true, flight: false });
-    expect(menuCountReads({ ...NONE, accounts: true })).toEqual({ myWork: true, supplierMoney: false, flight: false });
-    expect(menuCountReads({ ...NONE, branchManager: true })).toEqual({ myWork: false, supplierMoney: true, flight: false });
-    expect(menuCountReads({ ...NONE, flight: true })).toEqual({ myWork: false, supplierMoney: false, flight: true });
+    expect(menuCountReads(NONE)).toEqual({ myWork: false, supplierMoney: false, flight: false, approvals: false });
+    expect(menuCountReads({ ...NONE, bookings: true })).toEqual({ myWork: false, supplierMoney: false, flight: false, approvals: false });
+    expect(menuCountReads({ ...NONE, purchase: true })).toEqual({ myWork: false, supplierMoney: true, flight: false, approvals: false });
+    expect(menuCountReads({ ...NONE, accounts: true })).toEqual({ myWork: true, supplierMoney: false, flight: false, approvals: false });
+    expect(menuCountReads({ ...NONE, branchManager: true })).toEqual({ myWork: false, supplierMoney: false, flight: false, approvals: true });
+    expect(menuCountReads({ ...NONE, flight: true })).toEqual({ myWork: false, supplierMoney: false, flight: true, approvals: false });
     const roles = homeWorkRoles(staff([{ roleCode: 'super_admin' }]), [HC]);
-    expect(menuCountReads(roles)).toEqual({ myWork: false, supplierMoney: false, flight: false });
+    expect(menuCountReads(roles)).toEqual({ myWork: false, supplierMoney: false, flight: false, approvals: false });
   });
 
   it('menuFor: each Accounts link shows its own count; a hidden address never gets one', () => {

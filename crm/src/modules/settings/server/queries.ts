@@ -4,7 +4,7 @@ import type { SettingsSwitchStates } from '@/modules/access/settings-state';
 import { BRANCHES, COMPANY_IDENTITY, type BranchCode } from '@/modules/documents/company-identity';
 import type { StaffContext } from '@/modules/identity/server/session';
 import { bitrixRows, bitrixSwitchState, featureRows, financeModeRows, liveRows, lastChangeText, type SectionLoad, type SettingRowModel, type SettingsSectionModel } from '../rows';
-import { COMPANY_TEXT, SYNC_SCOPE_TEXT } from '../text';
+import { COMPANY_BILL_ROWS, COMPANY_TEXT, SYNC_SCOPE_TEXT } from '../text';
 import type { SettingsLoad, SwitchState } from '../contracts';
 
 /*
@@ -174,6 +174,7 @@ export async function loadCompanyPage(staff: Staff, states: States): Promise<Com
       { label: COMPANY_TEXT.company, value: record.legalName },
       { label: COMPANY_TEXT.address, value: record.registeredAddress },
       { label: COMPANY_TEXT.pan, value: record.pan },
+      ...COMPANY_BILL_ROWS,
     ],
     branches,
     notApproved,

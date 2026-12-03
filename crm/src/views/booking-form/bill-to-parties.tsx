@@ -113,7 +113,18 @@ export function AddCustomerDialog({
 }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-2xl" closeLabel="Close without saving">
+      <DialogContent
+        className="max-w-2xl"
+        closeLabel="Close without saving"
+        onOpenAutoFocus={(e) => {
+          // Declutter (3 December 2026): "Add customer" opens with the cursor in the name field.
+          const name = document.getElementById('pc-name');
+          if (name) {
+            e.preventDefault();
+            name.focus();
+          }
+        }}
+      >
         {/* Remounted on every opening, so a closed dialog never keeps half-typed details. */}
         {open ? <AddCustomerForm create={create} dealId={dealId} initial={initial} onCreated={onCreated} onCancel={() => onOpenChange(false)} /> : null}
       </DialogContent>
@@ -126,7 +137,8 @@ function AddCustomerForm({ create, dealId, initial, onCreated, onCancel }: { cre
   const [problems, setProblems] = useState<Array<{ field: string; text: string }>>([]);
   const [result, setResult] = useState<UiResult | null>(null);
   const [busy, setBusy] = useState(false);
-  const [consent, setConsent] = useState(false);
+  // Owner, 24 November 2026: the ID consent box comes pre-ticked; the server still records consent, who and when.
+  const [consent, setConsent] = useState(true);
   const requestId = useRef(newRequestId());
   const set = <K extends keyof PartyValues>(k: K, x: PartyValues[K]) => setV((s) => ({ ...s, [k]: x }));
   const refused = result && !result.ok ? ((result as { fields?: string[] }).fields ?? []) : [];

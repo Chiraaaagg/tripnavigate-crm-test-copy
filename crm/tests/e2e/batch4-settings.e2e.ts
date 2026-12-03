@@ -41,9 +41,9 @@ accessibilitySuite('Batch 4 Settings: accessibility', STATES);
 cspSuite('Batch 4 Settings: production style policy', STATES);
 
 // R1 area list (S1): Overview first, then the areas in order. Voice-note batch: Imports (the preview owner holds the
-// import right too). Accounts phase 1 (contract 7.1 T6/T7): "Accounts" follows "Money rules" for the same people.
-// Customer messages is its own area since R1 (D12), for a Super Admin.
-const AREAS = ['Overview', 'People and access', 'Company and branches', 'Money rules', 'Accounts', 'Bitrix connection', 'Features', 'Customer messages', 'Imports', 'System health'];
+// import right too). Customer messages is its own area since R1 (D12), for a Super Admin. Declutter (DC6): the
+// "Accounts" area is hidden in release 1 (its address is under a hidden area), so it is not listed.
+const AREAS = ['Overview', 'People and access', 'Company and branches', 'Money rules', 'Bitrix connection', 'Features', 'Customer messages', 'Imports', 'System health'];
 const OLD_FRAME_LINE = 'Live changes need the owner’s APPROVE first; write it in the reason.';
 
 test.describe('Settings frame (DA-250 to DA-252; R1 area list)', () => {
@@ -72,7 +72,9 @@ test.describe('Settings frame (DA-250 to DA-252; R1 area list)', () => {
     }
     await open(page, 'settings-overview');
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Overview');
-    await expect(page.locator('main')).toContainText('Changes here affect every branch. Live changes need the owner’s APPROVE first. Every change is recorded with the person and the time.');
+    // Declutter (DC6): one line.
+    await expect(page.locator('main')).toContainText('Changes here affect every branch.');
+    await expect(page.locator('main')).not.toContainText('Live changes need the owner’s APPROVE first. Every change is recorded with the person and the time.');
   });
 
   test('areas follow the person’s rights: Bitrix connection manager and staff admin see only theirs', async ({ page }) => {
@@ -97,15 +99,16 @@ test.describe('Settings frame (DA-250 to DA-252; R1 area list)', () => {
       await expect(areas.nth(i)).toBeFocused();
     }
     await expect(areas.first()).toHaveAttribute('href', '/app/admin');
-    await expect(areas.nth(AREAS.indexOf('Accounts'))).toHaveAttribute('href', '/app/admin/accounts');
+    await expect(areas.nth(AREAS.indexOf('Money rules'))).toHaveAttribute('href', '/app/admin/finance-policy');
+    await expect(page.getByRole('navigation', { name: 'Settings sections' }).getByRole('link', { name: 'Accounts', exact: true })).toHaveCount(0);
     await expect(areas.nth(AREAS.indexOf('Imports'))).toHaveAttribute('href', '/app/admin/imports');
     await expect(areas.nth(AREAS.indexOf('Customer messages'))).toHaveAttribute('href', '/app/admin/customer-messages');
     await expect(areas.nth(AREAS.length - 1)).toHaveAttribute('href', '/app/admin/bookings');
     // Enter follows the focused link (the real address needs a session: the gallery leaves for it or the sign-in page).
-    await areas.nth(AREAS.indexOf('Accounts')).focus();
+    await areas.nth(AREAS.indexOf('Money rules')).focus();
     await page.keyboard.press('Enter');
     await page.waitForURL((url) => !url.pathname.startsWith('/preview/'));
-    expect(page.url()).toMatch(/\/app\/admin\/accounts|\/sign-in/);
+    expect(page.url()).toMatch(/\/app\/admin\/finance-policy|\/sign-in/);
   });
 });
 
@@ -168,10 +171,11 @@ test.describe('Switch rows (DA-253 to DA-256, R1 C6)', () => {
   test('state in words with an icon, the last change per switch (person, system, none), and Change on the right', async ({ page }) => {
     await open(page, 'settings-features');
     const rows = page.locator('#feature-switches [data-slot="setting-row"]');
-    // Deals work filters (20261211000100) the sixth workflow switch, phone search (20261211000200) the seventh,
-    // staff walkthrough (20261211000300) the eighth; the three declutter change-over switches (20261214000100)
-    // the ninth to eleventh.
-    await expect(rows).toHaveCount(11);
+    // Deals work filters (20261211000100), phone search (20261211000200), staff walkthrough (20261211000300) and
+    // the three declutter change-over switches (20261214000100). Declutter (DC6): Referral drafts has no row (it is
+    // off with Quotations), so ten rows.
+    await expect(rows).toHaveCount(10);
+    await expect(page.locator('#feature-switches')).not.toContainText('Referral drafts');
     await expect(rows.nth(0)).toContainText('Book now (service list)');
     await expect(rows.nth(0)).toContainText('State: On');
     await expect(rows.nth(0)).toContainText('Last change: Synthetic Owner Jodhpur');
@@ -188,7 +192,7 @@ test.describe('Switch rows (DA-253 to DA-256, R1 C6)', () => {
     // It is not a toggle: no switch or checkbox role, one "Change" per row.
     await expect(page.locator('#feature-switches').getByRole('switch')).toHaveCount(0);
     await expect(page.locator('#feature-switches').getByRole('checkbox')).toHaveCount(0);
-    await expect(page.locator('#feature-switches').getByRole('button', { name: /^Change ./ })).toHaveCount(11);
+    await expect(page.locator('#feature-switches').getByRole('button', { name: /^Change ./ })).toHaveCount(10);
     // Big switches: read only, no Change at all, the "not here" line.
     const live = page.locator('#feature-read-only [data-slot="setting-row"]');
     await expect(live).toHaveCount(2);
@@ -229,7 +233,8 @@ test.describe('Switch rows (DA-253 to DA-256, R1 C6)', () => {
 
   test('a refusal keeps the dialog open with the typed reason (reason too short, and not authorized)', async ({ page }) => {
     await open(page, 'acc2-settings-features-refused');
-    const dialog = page.getByRole('alertdialog', { name: 'Turn Referral drafts on?' });
+    // Declutter (DC6): shown on "One approval per package" (Referral drafts has no row any more; its reason is required).
+    const dialog = page.getByRole('alertdialog', { name: 'Turn One approval per package on?' });
     await expect(dialog.getByRole('alert')).toContainText('Not saved: say why, in 10 to 500 characters.');
     await expect(dialog.getByLabel('Why are you changing it?')).toHaveValue('Pilot');
     await expect(dialog.getByLabel('Why are you changing it?')).toHaveAttribute('aria-invalid', 'true');
@@ -292,9 +297,8 @@ test.describe('Switch rows (DA-253 to DA-256, R1 C6)', () => {
   test('D12: the staff notices switch is a row on Features (Super Admin), with its own dialog and an optional reason', async ({ page }) => {
     await open(page, 'acc2-settings-features');
     const row = page.locator('[data-slot="setting-row"][data-key="staff_notices"]');
-    // Eleven workflow switches (Deals work filters the sixth, phone search the seventh, staff walkthrough the eighth,
-    // the three declutter change-over switches the ninth to eleventh) plus the staff notices row.
-    await expect(page.locator('#feature-switches [data-slot="setting-row"]')).toHaveCount(12);
+    // Ten workflow switches (Referral drafts has no row since the declutter, DC6) plus the staff notices row.
+    await expect(page.locator('#feature-switches [data-slot="setting-row"]')).toHaveCount(11);
     await expect(row).toContainText('Staff notices (the bell)');
     await expect(row).toContainText('State: On');
     await row.getByRole('button', { name: 'Change Staff notices (the bell)' }).click();
@@ -512,7 +516,12 @@ test.describe('Read-only areas (DA-261, DA-262)', () => {
     await expect(main).toContainText('Holiday Chacha Pvt LTD');
     const table = main.getByRole('region', { name: 'Branches' });
     await expect(table.getByRole('row', { name: /Jodhpur/ })).toContainText('Pilot branch');
-    await expect(table.getByRole('row', { name: /Delhi/ })).toContainText('Not given yet. Final PDFs for this branch are blocked until it is added.');
+    // Declutter (DC6): bill wording.
+    await expect(table.getByRole('row', { name: /Delhi/ })).toContainText('Not given yet. Bill PDFs are blocked.');
+    await expect(main).toContainText('Deal number, service and count, for example 10101-PKG-INV-1');
+    await expect(main).toContainText('Bills are titled Invoice.');
+    await expect(main).not.toContainText('quotations and itineraries');
+    await expect(main).not.toContainText('Not a tax invoice');
     await expect(main.getByRole('button')).toHaveCount(0);
     await expect(main.locator(PAGE_CONTROLS)).toHaveCount(0);
     await open(page, 'settings-company-pilot-unknown');
@@ -543,7 +552,8 @@ test.describe('Read-only areas (DA-261, DA-262)', () => {
   });
 
   test('Money rules: payment modes read only per company; Not known is not Off; no Change', async ({ page }) => {
-    await open(page, 'finance-policy');
+    // Declutter (DC6): the page renders MoneyRulesView (dc-settings-money-rules), not the older FinancePolicyPageView.
+    await open(page, 'dc-settings-money-rules');
     const modes = page.getByRole('region', { name: 'Payment modes' });
     await expect(modes).toContainText('Bank transfer');
     await expect(modes).toContainText('Available');

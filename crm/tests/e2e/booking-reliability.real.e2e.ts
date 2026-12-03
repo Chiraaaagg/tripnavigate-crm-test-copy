@@ -156,7 +156,8 @@ test.describe('Booking reliability investigation: journey @investigation', () =>
     await rec.run(page, '08 customer messages: Save message settings twice, reload', async () => {
       const card = page.locator('#book-message-prefs');
       rec.facts.messageCardShown = (await card.count()) > 0;
-      if (!rec.facts.messageCardShown) throw new Error('Messages to the customer card not on step 1');
+      // Declutter (owner answer Q17): the card is hidden on Book now; the WhatsApp number is set on the Deal's Messages tab.
+      if (!rec.facts.messageCardShown) return;
       const same = card.getByLabel('WhatsApp number is the same as mobile');
       if (await same.isChecked()) await same.uncheck();
       await card.getByLabel('WhatsApp number', { exact: true }).fill(WHATSAPP);
@@ -197,7 +198,7 @@ test.describe('Booking reliability investigation: journey @investigation', () =>
       await car.getByRole('radio', { name: 'Full trip' }).click();
       await car.getByLabel('Vehicle', { exact: true }).selectOption('Innova');
       await car.getByLabel('Number of vehicles').fill('1');
-      await car.getByLabel(/Rate per vehicle/).fill('12000');
+      await car.getByLabel(/Our cost per vehicle/).fill('12000');
       await car.getByLabel('Route', { exact: true }).fill('Jodhpur sightseeing');
       await car.getByLabel('Tour start').fill(TRIP.start);
       await car.getByLabel('Tour end').fill(TRIP.end);
@@ -279,7 +280,7 @@ test.describe('Booking reliability investigation: journey @investigation', () =>
     await rec.run(page, '16 step 3: acceptance evidence', async () => {
       await rec.timed(
         'choose acceptance file → shown as attached',
-        () => page.getByLabel('Acceptance file').setInputFiles({ name: 'synthetic-acceptance.pdf', mimeType: 'application/pdf', buffer: syntheticPdf(`Synthetic acceptance ${tag}`) }),
+        () => page.getByLabel('Screenshot or PDF of the customer saying yes').setInputFiles({ name: 'synthetic-acceptance.pdf', mimeType: 'application/pdf', buffer: syntheticPdf(`Synthetic acceptance ${tag}`) }),
         () => expect(page.locator('section#ok')).toContainText('synthetic-acceptance.pdf', { timeout: 30_000 }),
       );
       rec.facts.readyBeforeIdle = ((await page.locator('#bf-ready').textContent().catch(() => '')) ?? '').replace(/\s+/g, ' ').slice(0, 300);

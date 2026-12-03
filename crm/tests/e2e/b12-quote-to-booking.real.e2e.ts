@@ -6,32 +6,42 @@ import { cspRecorder, enrolTotpViaUi, istToday, signInViaUi, withDb } from '../h
 import { isLoopbackDatabaseUrl, isLoopbackUrl } from '../helpers/test-env.mjs';
 
 /**
- * B1.2 Phase E browser journey: a Bitrix Lead becomes an accepted quotation,
- * then a booking, against a REAL local Supabase stack served by the
- * production build (playwright.real.config.ts, project real-journey). The
- * lead runs it; it is never run against a hosted database.
+ * B1.2 Phase E browser journey, declutter DC1 form (build contract section 8):
+ * a Bitrix Lead becomes a booking WITHOUT a quotation, against a REAL local
+ * Supabase stack served by the production build (playwright.real.config.ts,
+ * project real-journey). The lead runs it; it is never run against a hosted
+ * database. The file keeps its name because ci.yml lists it as a required
+ * journey.
  *
- * The Sales owner types EVERYTHING about the quotation in the browser:
- * Create quotation on the Lead page, trip and travellers, contact, a hotel,
- * the option name, a priced line with an estimated cost, the typed total and
- * a payment schedule; marks it ready and sent; uploads the customer's written
- * acceptance and marks it accepted. The page waits for the Bitrix Deal. Then
- * a Bitrix stand-in (SQL only, like b11-journey's fixtures) stores the Deal
- * Sales made from the Lead, at "Won - Payment Received" with the Lead's
- * Bitrix id. Sales links it, presses "Start booking from this quotation",
- * completes the three Book now steps (contact confirmation, billing,
- * travellers with an ID proof per adult and the consent tick) and submits;
- * one task per sold service appears. A Purchase user sees no quotation and no
- * quotation price.
+ * Before the declutter the Sales owner typed a quotation from the Lead page
+ * ("New quotation"), shared it, stored the customer's acceptance and started
+ * the booking from it. Quotations are now a hidden area (owner, 3 December
+ * 2026): the Lead page has no quotation action and every quotation address
+ * answers "Page not found". So this journey proves what the contract names
+ * for after the change:
  *
- * Fixture steps (synthetic, local only, never user-entered quotation or
- * booking facts): the synthetic finance entity and users of the Accounts
- * journey, one run Purchase user, a run Lead manifest, the Lead header and the
- * Deal header as the Bitrix sync would store them, and the
- * service_items_enabled switch and the local real-Deal booking gate
- * (booking_settings.real_booking_enabled; the linked Deal has the Bitrix
- * shape) for the run, both restored afterwards. Who takes part in the hotel is
- * ticked by hand on step 2 (the travellers did not exist at acceptance).
+ *   - the Lead page offers no quotation action (also under the old
+ *     `?tab=quotations` address) and the quotation addresses cannot be opened;
+ *   - the Deal Sales made from the Lead arrives from Bitrix (a SQL stand-in,
+ *     like b11-journey's fixtures) at "Won - Payment Received" with the
+ *     Lead's Bitrix id; Sales presses "Start booking" on the Deal, which opens
+ *     an EMPTY booking, and types every fact in the three Book now steps
+ *     (customer and trip, contact confirmation, travellers with an ID proof
+ *     per adult and the consent tick, a hotel, the per-person price, Bill To,
+ *     the payment plan and the customer's written OK) and submits; one task
+ *     per sold service appears and no quotation row exists;
+ *   - a Purchase user sees no quotation address, no quotation action and no
+ *     selling money on any Deal tab or in raw HTML.
+ *
+ * The old quotation rules stay covered by tests/db/b12-* and
+ * tests/unit/b12-quotations*.test.ts.
+ *
+ * Fixture steps (synthetic, local only, never user-entered booking facts):
+ * the synthetic finance entity and users of the Accounts journey, one run
+ * Purchase user, a run Lead manifest, the Lead header and the Deal header as
+ * the Bitrix sync would store them, and the service_items_enabled switch and
+ * the local real-Deal booking gate (booking_settings.real_booking_enabled;
+ * the Deal has the Bitrix shape) for the run, both restored afterwards.
  *
  * Skips without a real stack; fails (never skips) when REQUIRE_REAL_STACK=1.
  */
@@ -43,10 +53,10 @@ const secretKey = process.env.SUPABASE_SECRET_KEY;
 const configured = Boolean(fixturePassword && databaseUrl && supabaseUrl && secretKey);
 
 if (process.env.REQUIRE_REAL_STACK === '1' && !configured) {
-  throw new Error('REQUIRE_REAL_STACK=1 but LOCAL_FIXTURE_PASSWORD, TEST_DATABASE_URL, the Supabase URL or the secret key is missing: the B1.2 quotation journey must run, not skip.');
+  throw new Error('REQUIRE_REAL_STACK=1 but LOCAL_FIXTURE_PASSWORD, TEST_DATABASE_URL, the Supabase URL or the secret key is missing: the B1.2 Lead to booking journey must run, not skip.');
 }
 if (configured && (!isLoopbackUrl(supabaseUrl) || !isLoopbackDatabaseUrl(databaseUrl))) {
-  throw new Error('The B1.2 quotation journey runs only against a loopback Supabase stack and database.');
+  throw new Error('The B1.2 Lead to booking journey runs only against a loopback Supabase stack and database.');
 }
 
 const ENTITY_ID = 'e0000000-0000-4000-8000-0000000000f0';
@@ -194,20 +204,20 @@ const goToStep = async (page: Page, next: string) => {
   await page.getByRole('button', { name: next === STEP_NAME.stay ? 'Go to step 2' : 'Go to step 3' }).click();
   await expect(page).toHaveURL(new RegExp(`/book/${next === STEP_NAME.stay ? 'stay' : 'finish'}`), { timeout: 30_000 });
 };
-const CONTACT_TICK = 'I confirmed the contact details with the customer';
 const SUBMIT_BUTTON = 'Submit booking and create tasks';
-const SUBMIT_DIALOG = 'Submit this booking and create tasks?';
-/** Open one of the six quotation parts (G1) when it is closed (its heading button controls `{part}-body`); an open part stays open. */
-type PartKey = 'details' | 'contact' | 'services' | 'narrative' | 'money' | 'plan';
-const openPart = async (page: Page, part: PartKey) => {
-  const toggle = page.locator(`button[aria-controls="${part}-body"]`);
-  if ((await toggle.getAttribute('aria-expanded')) !== 'true') await toggle.click();
-  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
-};
+const SUBMIT_DIALOG = 'Submit this booking?';
 const syntheticPdf = (label: string) => Buffer.from(`%PDF-1.4\n% ${label}\n%%EOF\n`);
-const saved = (page: Page, section: string) => page.locator(`section#${section}`).getByRole('status').filter({ hasText: 'Saved. Nothing has been sent or booked.' });
 
-test.describe('B1.2 quotation to booking journey (real local stack)', () => {
+/** Declutter (contract section 2): a hidden address shows the "Page not found" screen and never sends to sign-in. */
+async function expectNotFound(page: Page, path: string) {
+  await page.goto(path);
+  await expect(page.getByText('Page not found', { exact: true }), path).toBeVisible();
+  await expect(page, path).not.toHaveURL(/\/sign-in/);
+}
+/** The quotation addresses a person used to open from the menu or the Lead page. */
+const QUOTATION_ADDRESSES = ['/app/quotations', '/app/quotations/new'] as const;
+
+test.describe('B1.2 Lead to booking journey, no quotation (real local stack)', () => {
   test.skip(!configured, 'Real local Supabase stack not configured (LOCAL_FIXTURE_PASSWORD, TEST_DATABASE_URL, Supabase URL and secret key).');
   test.describe.configure({ mode: 'serial' });
 
@@ -222,7 +232,7 @@ test.describe('B1.2 quotation to booking journey (real local stack)', () => {
     });
   });
 
-  test('Lead → quotation typed in the browser → sent → accepted → Bitrix Deal linked → booking submitted; Purchase sees no quotation money', async ({ browser }, testInfo) => {
+  test('Lead without quotation actions → Bitrix Deal arrives → empty booking started from the Deal, typed and submitted; quotation addresses cannot be opened; Purchase sees no selling money', async ({ browser }, testInfo) => {
     test.setTimeout(900_000);
     mkdirSync(shotDir, { recursive: true });
     const tag = String(Date.now()).slice(-8);
@@ -240,195 +250,60 @@ test.describe('B1.2 quotation to booking journey (real local stack)', () => {
 
     const salesContext = await csp.track(browser, 'sales');
     const sales = await signInAndEnrol(salesContext, USERS.sales.email);
-    let versionId = '';
 
-    await test.step('Lead page: New quotation, then Create quotation opens the editor of version 1', async () => {
-      await sales.goto(`/app/leads/${leadId}`);
-      // Direction A (FP-015): the header primary "New quotation" opens the Quotations tab, where the create form lives.
-      const primary = sales.getByRole('link', { name: 'New quotation' });
-      await expect(primary).toHaveCount(1);
-      await primary.click();
-      await expect(sales).toHaveURL(new RegExp(`/app/leads/${leadId}\\?tab=quotations$`), { timeout: 30_000 });
-      const card = sales.getByRole('region', { name: 'Quotations' });
-      await expect(card).toContainText('No quotations yet.');
-      await card.getByLabel('Quotation title').fill(`Goa for the synthetic family ${tag}`);
-      await card.getByRole('button', { name: 'Create quotation' }).click();
-      await expect(sales).toHaveURL(/\/app\/quotations\/[0-9a-f-]{36}$/, { timeout: 30_000 });
-      versionId = sales.url().split('/').pop()!;
-      // Direction A (QU-02, DA-41): an untouched version 1 says "Not started"; the versions list says "Draft".
-      await expect(sales.locator('main')).toContainText('Quotation status: Not started');
-      await expect(sales.getByRole('button', { name: 'Check and mark ready' })).toHaveCount(1);
-      // Nothing red before the check.
-      await expect(sales.locator('main')).not.toContainText('To finish before sharing');
+    await test.step('Lead page: one view with the Bitrix lead number and "Next: follow up in Bitrix"; no quotation action, also under ?tab=quotations', async () => {
+      for (const path of [`/app/leads/${leadId}`, `/app/leads/${leadId}?tab=quotations`]) {
+        await sales.goto(path);
+        const main = sales.locator('main');
+        // Not vacuous: the Lead itself is open to its Sales owner.
+        await expect(main, path).toContainText(`BXL-${sourceLeadId}`);
+        await expect(main, path).toContainText(`#${sourceLeadId}`);
+        await expect(main, path).toContainText('Next: follow up in Bitrix');
+        await expect(sales.getByRole('link', { name: 'New quotation' }), path).toHaveCount(0);
+        await expect(sales.getByRole('button', { name: 'Create quotation' }), path).toHaveCount(0);
+        await expect(sales.getByRole('region', { name: 'Quotations' }), path).toHaveCount(0);
+        await expect(sales.getByRole('link', { name: 'Quotations' }), path).toHaveCount(0);
+      }
+      await sales.screenshot({ path: `${shotDir}/01-lead.png`, fullPage: true });
     });
 
-    await test.step('editor parts: trip, travellers, contact, a hotel, day plan (each part opened, then saved)', async () => {
-      await openPart(sales, 'details');
-      await sales.locator('#q-details-destination').fill('Goa');
-      await sales.locator('#q-details-tripScope').selectOption('domestic');
-      await sales.locator('#q-details-tripStart').fill(start);
-      await sales.locator('#q-details-tripEnd').fill(end);
-      await sales.locator('#q-details-adults').fill('2');
-      // The validity date is kept editable and set by the server when the quotation is made: 7 days after that day (IST).
-      const ist = new Date(Date.now() + 5.5 * 3_600_000);
-      ist.setUTCDate(ist.getUTCDate() + 7);
-      await expect(sales.locator('#q-details-validUntil')).toHaveValue(ist.toISOString().slice(0, 10));
-      await expect(sales.locator('#q-details-validUntil')).toBeEditable();
-      // Form reset (React 19): a refusal must leave the chosen trip type on screen, and the next save
-      // must post it. Choose international with an impossible adult count: refused; the select keeps it.
-      await sales.locator('#q-details-tripScope').selectOption('international');
-      await sales.locator('#q-details-adults').fill('101');
-      await sales.getByRole('button', { name: 'Save trip and travellers' }).click();
-      await expect(sales.locator('section#details')).toContainText('Adults: 0 to 100', { timeout: 30_000 });
-      await expect(sales.locator('#q-details-tripScope')).toHaveValue('international');
-      // Correct only the count and save again: the stored trip type is the one shown.
-      await sales.locator('#q-details-adults').fill('2');
-      await sales.getByRole('button', { name: 'Save trip and travellers' }).click();
-      await expect(saved(sales, 'details')).toBeVisible({ timeout: 30_000 });
-      await expect(sales.locator('#q-details-tripScope')).toHaveValue('international');
-      await expect.poll(() => db(async (client) => (await client.query<{ scope: string | null }>('select trip_scope as scope from public.quotation_versions where id = $1', [versionId])).rows[0]?.scope), { timeout: 30_000 }).toBe('international');
-      // Back to domestic for the rest of the journey (a second save of the same form, no reload).
-      await sales.locator('#q-details-tripScope').selectOption('domestic');
-      await sales.getByRole('button', { name: 'Save trip and travellers' }).click();
-      await expect.poll(() => db(async (client) => (await client.query<{ scope: string | null }>('select trip_scope as scope from public.quotation_versions where id = $1', [versionId])).rows[0]?.scope), { timeout: 30_000 }).toBe('domestic');
-      await expect(sales.locator('#q-details-tripScope')).toHaveValue('domestic');
-      // The saved line is still on screen from the save before; the stored value above proves this save.
-      await expect(saved(sales, 'details')).toBeVisible({ timeout: 30_000 });
-
-      await openPart(sales, 'contact');
-      await sales.locator('#q-contact-contactName').fill('Synthetic Quote Customer');
-      await sales.locator('#q-contact-mobile').fill('9876500077');
-      await sales.getByRole('button', { name: 'Save contact' }).click();
-      await expect(saved(sales, 'contact')).toBeVisible({ timeout: 30_000 });
-
-      await openPart(sales, 'services');
-      await sales.locator('#q-services-add-type').selectOption('hotel');
-      await sales.getByRole('button', { name: 'Add hotel' }).click();
-      const hotel = sales.getByRole('form', { name: 'New hotel service' });
-      await hotel.getByLabel('Requested hotel').fill('Synthetic Beach Resort');
-      await hotel.getByLabel('City', { exact: true }).fill('Goa');
-      await hotel.getByLabel('Check-in').fill(start);
-      await hotel.getByLabel('Check-out').fill(end);
-      await hotel.getByLabel('Rooms').fill('1');
-      await hotel.getByLabel('Adults', { exact: true }).fill('2');
-      await hotel.getByRole('button', { name: 'Add this hotel' }).click();
-      await expect(sales.locator('section#services')).toContainText('Service 1 · Hotel', { timeout: 30_000 });
-
-      await openPart(sales, 'narrative');
-      await sales.locator('#q-day-1-title').fill('Arrival and beach evening');
-      await sales.getByRole('button', { name: 'Save day-by-day and terms' }).click();
-      await expect(saved(sales, 'narrative')).toBeVisible({ timeout: 30_000 });
-    });
-
-    await test.step('prices: option name, a line with our cost (internal zone), the typed total, one "Save prices"; then the payment plan', async () => {
-      await openPart(sales, 'money');
-      const money = sales.locator('section#money');
-      await sales.locator('#q-tier-quoted').fill('Sea view rooms');
-      await sales.locator('#q-line-1-lineItemId').selectOption({ label: 'Service 1 · Hotel' });
-      await expect(sales.locator('#q-line-1-lineUnitKind')).toHaveValue('room_night');
-      await expect(sales.locator('#q-line-1-linePeriods')).toHaveValue('3');
-      await sales.locator('#q-line-1-lineUnitSellRupees').fill('10000');
-      await sales.locator('#q-line-1-lineUnitCostRupees').fill('8000');
-      await expect(money).toContainText('Line: 1 room × 3 nights × ₹10,000 per room per night = ₹30,000');
-      await sales.locator('#q-total-quoted').fill('30000');
-      await sales.getByLabel('Print the per-person price when it is exact').check();
-      // One save for the part: the existing commands in order (options, lines, total), one honest report.
-      await expect(money.getByRole('button', { name: 'Save options' })).toHaveCount(0);
-      await money.getByRole('button', { name: 'Save prices' }).click();
-      await expect(money.getByRole('status').filter({ hasText: 'Saved: Options offered, Price lines, Quoted option total.' })).toBeVisible({ timeout: 30_000 });
-      await expect(money).toContainText('Lines add up to (for comparison)', { timeout: 30_000 });
-      await expect(money).toContainText('₹30,000');
-      await expect(money).toContainText('Printed as: ₹15,000 per person', { timeout: 30_000 });
-
-      await openPart(sales, 'plan');
-      const plan = sales.locator('section#plan');
-      await plan.getByRole('button', { name: 'Add payment 1' }).click();
-      await sales.locator('#q-plan-quoted-1-instalmentLabel').fill('Advance');
-      await sales.locator('#q-plan-quoted-1-instalmentAmountRupees').fill('10000');
-      await plan.getByRole('button', { name: 'Add payment 2' }).click();
-      await sales.locator('#q-plan-quoted-2-instalmentLabel').fill('Balance');
-      await sales.locator('#q-plan-quoted-2-instalmentAmountRupees').fill('20000');
-      await sales.locator('#q-plan-quoted-2-instalmentDueDays').fill('15');
-      await expect(plan).toContainText('equals the quoted total');
-      await plan.getByRole('button', { name: 'Save quoted option payment schedule' }).click();
-      await expect(saved(sales, 'plan')).toBeVisible({ timeout: 30_000 });
-      await sales.screenshot({ path: `${shotDir}/01-editor.png`, fullPage: true });
-    });
-
-    await test.step('check and mark ready, customer copy, mark as shared', async () => {
-      await sales.reload();
-      await sales.getByRole('button', { name: 'Check and mark ready' }).click();
-      await expect(sales.locator('main')).toContainText('Quotation status: Ready to share', { timeout: 30_000 });
-      // Customer copy is the server-rendered preview (the documents adapter): never our cost.
-      await sales.getByRole('navigation', { name: 'Edit or customer copy' }).getByRole('link', { name: 'Customer copy' }).click();
-      await expect(sales).toHaveURL(new RegExp(`/app/quotations/${versionId}/preview$`), { timeout: 30_000 });
-      // R2: the page has two status regions, the check result and the share line ("Share it with the customer").
-      const check = sales.locator('main').getByRole('status').filter({ hasText: 'Checked: no internal or pushy words.' });
-      await expect(check).toHaveCount(1);
-      // One title-only day of a 4-day trip: a staff note in the status, never on the document, never blocking the share.
-      await expect(check).toContainText('Day plan covers 1 of 4 days.');
-      const doc = sales.locator('#quote-document');
-      await expect(doc).toContainText('GST as applicable. Quotation — not a tax invoice.');
-      await expect(doc).toContainText('₹30,000');
-      for (const word of [/cost/i, /margin/i, /supplier/i, /₹8,000/, /₹24,000/]) await expect(doc).not.toContainText(word);
-      expect(await sales.content()).not.toContain('₹8,000');
-      await sales.screenshot({ path: `${shotDir}/02-preview.png`, fullPage: true });
-      await sales.getByRole('navigation', { name: 'Edit or customer copy' }).getByRole('link', { name: 'Edit', exact: true }).click();
-      await expect(sales).toHaveURL(new RegExp(`/app/quotations/${versionId}$`), { timeout: 30_000 });
-      // QS-01 / J4: "Mark as shared" opens a dialog; the channel is still recorded; the CRM sends nothing.
-      await sales.getByRole('button', { name: 'Mark as shared' }).click();
-      const dialog = sales.getByRole('dialog', { name: 'Mark version 1 as shared?' });
-      await expect(dialog).toContainText('The CRM does not send anything.');
-      await dialog.getByLabel('How did you share it?').selectOption('whatsapp');
-      // DA-188: one verb for one action; the confirm repeats "Mark as shared".
-      await dialog.getByRole('button', { name: 'Mark as shared', exact: true }).click();
-      await expect(sales.locator('main')).toContainText('Quotation status: Shared with customer', { timeout: 30_000 });
-    });
-
-    await test.step('written acceptance uploaded, version accepted; the page waits for the Bitrix Deal', async () => {
-      await sales.locator('#quote-evidence-file').setInputFiles({ name: 'synthetic-acceptance.pdf', mimeType: 'application/pdf', buffer: syntheticPdf(`Synthetic acceptance ${tag}`) });
-      await sales.getByRole('button', { name: 'Upload file' }).click();
-      await expect(sales.getByRole('list', { name: 'Files of this version' })).toContainText('synthetic-acceptance.pdf', { timeout: 30_000 });
-      await expect(sales.getByRole('radio', { name: /Quoted option · Sea view rooms/ })).toBeChecked();
-      await sales.getByRole('button', { name: 'Mark accepted' }).click();
-      await expect(sales.locator('main')).toContainText('Quotation status: Accepted', { timeout: 30_000 });
-      await expect(sales.locator('main')).toContainText('Waiting for the Bitrix deal');
-      await sales.screenshot({ path: `${shotDir}/03-accepted-waiting.png`, fullPage: true });
+    await test.step('Sales: the quotation addresses answer "Page not found"', async () => {
+      for (const path of QUOTATION_ADDRESSES) await expectNotFound(sales, path);
     });
 
     const dealId = await test.step('Bitrix stand-in: the Deal made from this Lead arrives at Won - Payment Received', async () => bitrixDealFromLead(sourceDealId, sourceLeadId, `Synthetic Goa family trip ${tag}`));
 
-    await test.step('link the arrived Deal, then Start booking from this quotation', async () => {
-      await sales.reload();
-      await expect(sales.getByRole('radio', { name: new RegExp(`BX-${sourceDealId}`) })).toBeChecked({ timeout: 30_000 });
-      await sales.getByRole('button', { name: 'Link this Deal' }).click();
-      await expect(sales.locator('main')).toContainText(`Linked to deal BX-${sourceDealId}`, { timeout: 30_000 });
-      await sales.getByRole('button', { name: 'Start booking from this quotation' }).click();
-      await expect(sales).toHaveURL(new RegExp(`/app/deals/${dealId}/book/travellers`), { timeout: 60_000 });
+    await test.step('Deal page: "Start booking" opens step 1 of an empty booking', async () => {
+      await sales.goto(`/app/deals/${dealId}`);
+      const startBooking = sales.getByRole('button', { name: 'Start booking', exact: true });
+      await expect(startBooking).toHaveCount(1);
+      await startBooking.click();
+      await expect(sales).toHaveURL(new RegExp(`/app/deals/${dealId}/book/travellers(#customer|\\?at=customer)?$`), { timeout: 60_000 });
+      // Nothing came from a quotation: the customer card starts empty.
+      await expect(sales.locator('main').getByLabel('Name', { exact: true })).toHaveValue('');
     });
 
-    await test.step('step 1: contact and trip came from the quotation; confirm the contact; passengers with an ID proof each', async () => {
+    await test.step('step 1: customer, trip and party typed; passengers with an ID proof each', async () => {
       const main = sales.locator('main');
-      await expect(main.getByLabel('Name', { exact: true })).toHaveValue('Synthetic Quote Customer');
-      await expect(main.getByLabel('Destination', { exact: true })).toHaveValue('Goa');
-      // Book now v2: adult, child and infant steppers (no total box).
-      const adults = main.getByRole('spinbutton', { name: 'Adults' });
-      if ((await adults.inputValue()) === '') await adults.fill('2');
-      const scope = main.getByLabel('Trip', { exact: true });
-      if ((await scope.inputValue()) === '') await scope.selectOption('domestic');
-      await main.getByLabel(CONTACT_TICK).check();
-      // The card saves itself once every check passes (change 2, ruling D1).
+      await main.getByLabel('Name', { exact: true }).fill('Synthetic Lead Customer');
+      await main.getByLabel('Phone', { exact: true }).first().fill('9876500077');
+      await main.getByLabel('Destination', { exact: true }).fill('Goa');
+      await main.getByLabel('Travel date').fill(start);
+      await main.getByRole('spinbutton', { name: 'Adults' }).fill('2');
+      await main.getByLabel('Return date').fill(end);
+      await main.getByLabel('Trip type', { exact: true }).selectOption('domestic');
+      // Declutter (owner, 24 November): no contact tick. The card saves itself once every check passes (change 2, ruling D1).
+      await expect(sales.getByLabel('I confirmed the contact details with the customer')).toHaveCount(0);
       await expect(sales.locator('#pill-customer')).toHaveAttribute('data-state', 'saved', { timeout: 30_000 });
-      await expect.poll(() => db(async (client) => (await client.query<{ c: boolean | null }>(
-        `select c.contact_confirmed as c from public.booking_version_contacts c join public.booking_versions v on v.id = c.booking_version_id
-         where v.deal_id = $1 and v.status = 'draft'`, [dealId])).rows[0]?.c ?? null), { timeout: 30_000 }).toBe(true);
+      await expect.poll(() => db(async (client) => (await client.query<{ n: number | null }>(
+        `select pax_total as n from public.booking_versions where deal_id = $1 and status = 'draft'`, [dealId])).rows[0]?.n ?? null), { timeout: 30_000 }).toBe(2);
       // Passenger rows come from the counts (no Add passenger); named rows save themselves.
-      await main.getByLabel('Passenger 1 full name').fill('Synthetic Quote Traveller One');
-      await main.getByLabel('Passenger 2 full name').fill('Synthetic Quote Traveller Two');
+      await main.getByLabel('Passenger 1 full name').fill('Synthetic Lead Traveller One');
+      await main.getByLabel('Passenger 2 full name').fill('Synthetic Lead Traveller Two');
       await expect.poll(() => db(async (client) => (await client.query<{ n: string }>(
         'select count(*)::text as n from public.deal_travellers where deal_id = $1', [dealId])).rows[0]!.n), { timeout: 30_000 }).toBe('2');
       // Each passenger row has a visible "Attach ID proof" button that opens the ID proof dialog; it closes once stored.
-      for (const who of ['Synthetic Quote Traveller One', 'Synthetic Quote Traveller Two']) {
+      for (const who of ['Synthetic Lead Traveller One', 'Synthetic Lead Traveller Two']) {
         await main.getByRole('button', { name: `Attach ID proof for ${who}` }).click();
         const dialog = sales.getByRole('dialog', { name: `ID proof · ${who}` });
         await dialog.getByLabel('ID proof file').setInputFiles({ name: 'synthetic-id.pdf', mimeType: 'application/pdf', buffer: syntheticPdf(`Synthetic identity proof for ${who} ${tag}`) });
@@ -436,30 +311,39 @@ test.describe('B1.2 quotation to booking journey (real local stack)', () => {
         await dialog.getByRole('button', { name: `Attach ID proof for ${who}` }).click();
         await expect(dialog).toBeHidden({ timeout: 60_000 });
       }
-      await expect(main).not.toContainText('ID proof still needed', { timeout: 30_000 });
+      await expect(main).not.toContainText('still need ID proof', { timeout: 30_000 });
+      await sales.screenshot({ path: `${shotDir}/02-travellers.png`, fullPage: true });
       await goToStep(sales, STEP_NAME.stay);
     });
 
-    await test.step('step 2: the hotel came from the quotation; who takes part is chosen here', async () => {
+    await test.step('step 2: a hotel covering every trip night, both passengers staying; no supplier estimate typed', async () => {
       const main = sales.locator('main');
-      await expect(main).toContainText('Synthetic Beach Resort');
-      await main.getByRole('button', { name: 'Edit hotel 1' }).click();
-      const hotel = sales.getByRole('dialog', { name: 'Edit hotel stay' });
-      // Travellers did not exist when the quotation was accepted: who stays is chosen here, by hand (chips).
-      const who = hotel.getByRole('group', { name: 'Who stays here' });
-      for (const name of ['Synthetic Quote Traveller One', 'Synthetic Quote Traveller Two']) {
-        const chip = who.getByRole('button', { name });
-        if ((await chip.getAttribute('aria-pressed')) !== 'true') await chip.click();
-      }
+      await main.getByRole('group', { name: 'Choose services' }).getByRole('button', { name: /Hotels/ }).click();
+      await main.getByRole('button', { name: 'Add hotel', exact: true }).click();
+      const hotel = sales.getByRole('dialog', { name: 'Add hotel stay' });
+      await hotel.getByLabel('City').fill('Goa');
+      await hotel.getByLabel('Hotel', { exact: true }).fill('Synthetic Beach Resort');
+      await expect(hotel.getByLabel('Check-in')).toHaveValue(start);
+      await hotel.getByLabel('Nights').fill('3');
       await expect(hotel.locator('#svc-who-line')).toContainText('2 of 2 chosen');
       await hotel.getByRole('button', { name: 'Save hotel' }).click();
       await expect(hotel).toBeHidden({ timeout: 30_000 });
+      await expect(main).toContainText('Synthetic Beach Resort', { timeout: 30_000 });
+      await expect(main.getByRole('status').filter({ hasText: /trip nights/ })).toContainText('3 / 3 trip nights have a hotel', { timeout: 30_000 });
       await goToStep(sales, STEP_NAME.finish);
     });
 
-    await test.step('step 3: the accepted total stands; Bill To; acceptance from the quotation; submit', async () => {
+    await test.step('step 3: per-person price, Bill To, the payment plan and the written OK typed here; submit', async () => {
       const main = sales.locator('main');
-      await expect(main.locator('section#price')).toContainText('Total from the accepted quotation: ₹30,000');
+      const price = main.locator('section#price');
+      await price.getByLabel('Adult purchase per person, rupees').fill('12000');
+      await price.getByLabel('Adult markup per person, rupees').fill('3000');
+      await expect(price.getByLabel('Adult final sale per person, rupees')).toHaveValue('15000.00');
+      await expect(price).toContainText('₹30,000');
+      await expect.poll(() => db(async (client) => (await client.query<{ t: string | null }>(
+        `select c.selling_total_paise::text as t from public.booking_version_commercials c join public.booking_versions v on v.id = c.version_id
+         where v.deal_id = $1 and v.status = 'draft'`, [dealId])).rows[0]?.t ?? null), { timeout: 30_000 }).toBe('3000000');
+
       const bill = main.locator('section#billTo');
       // Voice-note batch: Bill To is search first; the typed form opens with "Type the details instead".
       await bill.getByRole('button', { name: 'Type the details instead' }).click();
@@ -471,11 +355,28 @@ test.describe('B1.2 quotation to booking journey (real local stack)', () => {
       // Bill To saves itself (change 2).
       await expect.poll(() => db(async (client) => (await client.query<{ pin: string | null }>(
         'select postal_code as pin from public.customer_billing_profiles where deal_id = $1', [dealId])).rows[0]?.pin ?? null), { timeout: 30_000 }).toBe('342001');
-      // The customer's written OK came from the quotation (its own card, change 9).
-      await expect(main.locator('section#ok')).toContainText(/Customer said yes to quotation TQ-\d+, version 1, on /);
-      await expect(sales.getByRole('link', { name: 'Open the written OK' })).toBeVisible();
+
+      const plan = main.locator('section#plan');
+      // A new plan has no rows yet.
+      await plan.getByRole('button', { name: 'Add instalment' }).click();
+      await plan.getByLabel('Instalment 1', { exact: true }).fill('Advance');
+      await plan.locator('#payment-1-amount').fill('10000');
+      await plan.locator('#payment-1-due').fill(istToday());
+      await plan.getByRole('button', { name: 'Add instalment' }).click();
+      await plan.getByLabel('Instalment 2', { exact: true }).fill('Balance');
+      await plan.locator('#payment-2-amount').fill('20000');
+      await plan.locator('#payment-2-due').fill(istToday(15));
+      await expect(plan).toContainText('matches the total');
+      await expect.poll(() => db(async (client) => (await client.query<{ n: string }>(
+        'select count(*)::text as n from public.booking_version_instalments where deal_id = $1', [dealId])).rows[0]!.n), { timeout: 30_000 }).toBe('2');
+      await expect(sales.locator('#pill-plan')).toHaveAttribute('data-state', 'saved', { timeout: 30_000 });
+
+      // The customer's written OK is uploaded in Book now (its own card, change 9): no quotation acceptance exists.
+      await sales.getByLabel('Acceptance file').setInputFiles({ name: 'synthetic-acceptance.pdf', mimeType: 'application/pdf', buffer: syntheticPdf(`Synthetic acceptance ${tag}`) });
+      await expect(main.locator('section#ok')).toContainText('synthetic-acceptance.pdf', { timeout: 30_000 });
+      await expect(main.locator('section#ok')).not.toContainText(/Customer said yes to quotation/);
       await expect(sales.locator('#bf-ready').getByRole('heading', { name: 'Ready to submit' })).toBeVisible({ timeout: 30_000 });
-      await sales.screenshot({ path: `${shotDir}/04-finish.png`, fullPage: true });
+      await sales.screenshot({ path: `${shotDir}/03-finish.png`, fullPage: true });
       // Book now v2 with O1 (owner, 16 November 2026): the footer "Review and submit" scrolls to the submit
       // card's own button and focuses it; the dialog opens from that button.
       await main.getByRole('button', { name: 'Review and submit' }).click();
@@ -483,14 +384,14 @@ test.describe('B1.2 quotation to booking journey (real local stack)', () => {
       await expect(sales.locator('#bf-submit-trigger')).toBeInViewport();
       await main.getByRole('region', { name: 'Submit' }).getByRole('button', { name: SUBMIT_BUTTON }).click();
       const dialog = sales.getByRole('dialog', { name: SUBMIT_DIALOG });
-      await expect(dialog).toContainText('It creates 1 internal task', { timeout: 30_000 });
+      await expect(dialog).toContainText('Tasks: 1 task for the Purchase team.', { timeout: 30_000 });
       await dialog.getByRole('button', { name: SUBMIT_BUTTON }).click();
       await expect(sales).toHaveURL(new RegExp(`/app/deals/${dealId}/book$`), { timeout: 60_000 });
       await expect(sales.locator('main')).toContainText('Submitted · accepted version 1');
-      await expect(sales.locator('main')).toContainText(/Customer said yes to quotation TQ-\d+, version 1, on /);
+      await expect(sales.locator('main')).not.toContainText(/Customer said yes to quotation/);
     });
 
-    await test.step('one task, the typed total and plan reached the booking; the quotation says booking started', async () => {
+    await test.step('one task, the typed total and plan reached the booking; no quotation exists for the Lead or the Deal', async () => {
       const facts = await db(async (client) => {
         const { rows: tasks } = await client.query<{ n: string }>('select count(*)::text as n from public.fulfilment_tasks where deal_id = $1', [dealId]);
         const { rows: total } = await client.query<{ total: string }>(
@@ -499,22 +400,20 @@ test.describe('B1.2 quotation to booking journey (real local stack)', () => {
           [dealId],
         );
         const { rows: plan } = await client.query<{ n: string }>('select count(*)::text as n from public.booking_version_instalments where deal_id = $1', [dealId]);
-        return { tasks: tasks[0]!.n, total: total[0]?.total, plan: plan[0]!.n };
+        const { rows: quotes } = await client.query<{ n: string }>(
+          'select count(*)::text as n from public.quotations where lead_id = $1 or deal_id = $2 or linked_deal_id = $2',
+          [leadId, dealId],
+        );
+        return { tasks: tasks[0]!.n, total: total[0]?.total, plan: plan[0]!.n, quotations: quotes[0]!.n };
       });
-      expect(facts).toEqual({ tasks: '1', total: '3000000', plan: '2' });
-      await sales.goto(`/app/quotations/${versionId}`);
-      await expect(sales.getByRole('link', { name: 'Continue booking' })).toBeVisible();
+      expect(facts).toEqual({ tasks: '1', total: '3000000', plan: '2', quotations: '0' });
     });
 
     const purchase = await runPurchaseUser(tag);
     const purchaseContext = await csp.track(browser, 'purchase');
     const buyer = await signInAndEnrol(purchaseContext, purchase.email);
-    await test.step('Purchase: the quotation is "not available" and no quotation price shows', async () => {
-      await buyer.goto(`/app/quotations/${versionId}`);
-      await expect(buyer.locator('main')).toContainText('This quotation is not available to you. It may not exist, or you may not have access.');
-      await expect(buyer.locator('main')).not.toContainText('₹30,000');
-      await buyer.goto(`/app/quotations/${versionId}/preview`);
-      await expect(buyer.locator('main')).not.toContainText('₹');
+    await test.step('Purchase: the quotation addresses answer "Page not found"; the Lead addresses show no quotation and no price', async () => {
+      for (const path of QUOTATION_ADDRESSES) await expectNotFound(buyer, path);
       for (const path of [`/app/leads/${leadId}`, `/app/leads/${leadId}?tab=quotations`]) {
         await buyer.goto(path);
         await expect(buyer.getByRole('region', { name: 'Quotations' })).toHaveCount(0);
@@ -525,8 +424,8 @@ test.describe('B1.2 quotation to booking journey (real local stack)', () => {
     });
 
     // Echo-A L8: Purchase privacy on every Deal tab, on the real stack (not only preview fixtures).
-    // The Deal now holds a priced, submitted booking (₹30,000.00 and a two-part plan), a quotation with
-    // a stored written acceptance, ID proofs, and a Lead link. Sales is the positive control.
+    // The Deal now holds a priced, submitted booking (₹30,000.00 and a two-part plan), a stored written
+    // acceptance, ID proofs, and a Lead link. Sales is the positive control.
     const FORBIDDEN = [
       '₹',
       '30,000',
@@ -546,6 +445,7 @@ test.describe('B1.2 quotation to booking journey (real local stack)', () => {
       'quotation_acceptance',
       'Came from Lead',
       'From lead',
+      'from lead',
       'sellingTotal',
       'estimatedMargin',
       'amountPaise',
@@ -553,11 +453,17 @@ test.describe('B1.2 quotation to booking journey (real local stack)', () => {
     // R2 tabs: Overview · Services and tasks · Money · Documents · Messages · History; the retired ?tab=quotations opens Documents.
     const DEAL_TABS = ['', '?tab=overview', '?tab=services', '?tab=quotations', '?tab=documents', '?tab=money', '?tab=messages', '?tab=history', '?tab=not-a-tab'];
 
-    await test.step('control: Sales sees the Money tab, the Lead link and the written acceptance in Documents', async () => {
+    await test.step('control: Sales sees the Money tab, the Lead link on Overview and the written acceptance in Documents', async () => {
       await sales.goto(`/app/deals/${dealId}`);
       const tabs = sales.getByRole('navigation', { name: 'Deal sections' });
       await expect(tabs.getByRole('link', { name: 'Money' })).toHaveCount(1);
-      await expect(sales.locator('main')).toContainText('From lead');
+      // Declutter DC1: the header has no "From lead"; the Overview Bitrix row reads "Deal #… · stage · from lead BXL-…".
+      // The Sales owner of a Deal with services lands on Services, so Overview is opened by its address.
+      await sales.goto(`/app/deals/${dealId}?tab=overview`);
+      const bitrixRow = sales.locator('main [data-slot="overview-bitrix"]');
+      await expect(bitrixRow).toContainText(`Deal #${sourceDealId}`);
+      await expect(bitrixRow).toContainText(`from lead BXL-${sourceLeadId}`);
+      await expect(bitrixRow.getByRole('link', { name: `BXL-${sourceLeadId}` })).toHaveAttribute('href', `/app/leads/${leadId}`);
       await sales.goto(`/app/deals/${dealId}?tab=money`);
       await expect(sales.locator('main')).toContainText('₹30,000.00');
       await sales.goto(`/app/deals/${dealId}?tab=documents`);

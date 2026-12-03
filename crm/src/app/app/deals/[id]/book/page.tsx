@@ -12,8 +12,10 @@ import { BOOKING_FORM_ACTIONS, bookLinks } from './book-actions';
 export const metadata: Metadata = { title: 'Book now' };
 
 /**
- * Book now overview (/app/deals/[id]/book). No version: the landing with
- * "Start booking". A draft (first or revision): straight to the first step
+ * Book now overview (/app/deals/[id]/book). No version: back to the Deal page,
+ * whose "Start booking" opens the form directly (owner answer Q16, declutter
+ * of 3 December 2026: the start card is gone; starting a draft is a write, so
+ * it is never done on a page load). A draft (first or revision): straight to the first step
  * of the booking form that still needs input. The accepted version: the
  * read-only booking. Booking editors and acceptors only (booking_form_get);
  * everyone else gets the same "not available" answer as a missing Deal. A
@@ -31,7 +33,8 @@ export default async function BookOverviewPage({ params }: { params: Promise<{ i
   }
   if (loaded === BOOK_NOW_NOT_INSTALLED) redirect(`/app/deals/${id}/intake`);
   if (!loaded || !deal) return <BookNowNotAvailableView />;
-  if (loaded.view.version?.status === 'draft') redirect(`/app/deals/${id}/book/${loaded.vm.initialStep}`);
+  if (!loaded.view.version) redirect(`/app/deals/${id}`);
+  if (loaded.view.version.status === 'draft') redirect(`/app/deals/${id}/book/${loaded.vm.initialStep}`);
   return (
     <WorkErrorBoundary title="Book now">
       <BookOverviewScreen view={loaded.view} actions={BOOKING_FORM_ACTIONS} links={bookLinks(id, `/app/deals/${id}/book`)} ownerText={dealOwnerText(deal)} />

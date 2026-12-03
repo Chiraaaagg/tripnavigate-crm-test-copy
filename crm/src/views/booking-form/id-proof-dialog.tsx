@@ -1,6 +1,6 @@
 'use client';
 
-import { CircleAlert, FileText, Lock, Paperclip, Upload } from 'lucide-react';
+import { CircleAlert, FileText, Lock, Paperclip } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
@@ -22,9 +22,11 @@ import type { PassengerActions } from './passengers-card';
  * prototype openIdProof). Private upload with the customer's consent tick;
  * each chosen file is one upload request (one at a time, through the page's
  * save queue), and a file shows as attached only after its upload finished.
- * Change 10: before upload the dialog says the file is also copied to the
- * Bitrix Deal, but only when that copy applies to this Deal (lead ruling D5:
- * saying it while copying is off would be untrue).
+ * Change 10: before upload the dialog says a copy is also saved on the
+ * Deal, but only when that copy applies to this Deal (lead ruling D5: saying
+ * it while copying is off would be untrue). Declutter (3 December 2026): one
+ * plain line instead of two notice boxes; the consent box comes pre-ticked
+ * (owner, 24 November 2026) and the upload still records consent, who and when.
  */
 
 const mb = (bytes: number) => `${Math.round((bytes / (1024 * 1024)) * 10) / 10} MB`;
@@ -61,7 +63,8 @@ export function IdProofDialog({
   const max = limits?.maxFilesPerTraveller ?? 4;
   const left = idProofSlotsLeft(traveller.idProofs ?? [], limits) ?? Math.max(0, max - proofs.length);
   const [files, setFiles] = useState<File[]>([]);
-  const [agree, setAgree] = useState(false);
+  // Owner, 24 November 2026: the consent box comes pre-ticked; consent, who and when are still recorded on upload.
+  const [agree, setAgree] = useState(true);
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [inputKey, setInputKey] = useState(0);
@@ -116,7 +119,7 @@ export function IdProofDialog({
       }
       setFiles([]);
       if (!serverRefreshes) router.refresh();
-      toast('Identity proof attached. Only the people who need it can open it.');
+      toast('ID proof attached.');
       onClose();
     } finally {
       setBusy(false);
@@ -137,18 +140,11 @@ export function IdProofDialog({
           <DialogDescription className="sr-only">Private upload. The customer must agree first.</DialogDescription>
         </DialogHeader>
         <DialogBody className="flex flex-col gap-3.5">
-          <div className="flex gap-2.5 rounded-control border border-line bg-wash px-3.5 py-3 text-sm text-copy">
-            <Lock aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-quiet" />
-            <p className="m-0">Private. Opened only by staff working on this booking; each view is recorded.</p>
-          </div>
-          {copiesToBitrix ? (
-            <div className="flex gap-2.5 rounded-control border border-status-info-line bg-status-info-tint px-3.5 py-3 text-sm text-copy">
-              <Upload aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-status-info" />
-              <p className="m-0">
-                <b>This file is also copied to the Bitrix Deal</b>, in the Deal’s ID proof field. Bitrix keeps its own copy.
-              </p>
-            </div>
-          ) : null}
+          {/* Declutter (3 December 2026): one plain line; the copy is mentioned only when it applies (lead ruling D5). */}
+          <p className="m-0 flex gap-2 text-sm text-quiet">
+            <Lock aria-hidden="true" className="mt-0.5 size-3.5 shrink-0 text-faint" />
+            <span>Private. Only staff on this booking can open it, and each view is recorded.{copiesToBitrix ? ' A copy is also saved on the Deal.' : ''}</span>
+          </p>
           {proofs.length > 0 ? (
             <ul className="m-0 flex list-none flex-col gap-1.5 p-0" aria-label={`ID proof files of ${name}`}>
               {proofs.map((p) => (

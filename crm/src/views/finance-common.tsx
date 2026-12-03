@@ -12,6 +12,7 @@ import {
   type MoneySummary,
   type Paise,
   RECEIPT_STATUS_LABEL,
+  type ReceiptMode,
   type ReceiptStatus,
   type ReceiptEvidenceView,
   type RejectionKind,
@@ -105,20 +106,46 @@ export const REVERSAL_KIND_LABEL: Record<ReversalKind, string> = {
   data_error: 'details entered wrongly',
 };
 
+/** Declutter DC4 (fixes-accounts.md, Packages to approve): the billing words. */
 export const BILLING_STATUS_LABEL: Record<BillingStatus, string> = {
-  draft: 'Saved, not verified',
-  verified: 'Verified',
+  draft: 'Billing not checked yet',
+  verified: 'Billing checked',
 };
 
+export const BILLING_MISSING_LABEL = 'Billing not entered yet';
+
+/** Declutter DC4: the package words ("Waiting for approval", "Approved", "Returned to Sales"). */
 export const REVIEW_STATUS_LABEL: Record<ReviewStatus, string> = {
-  pending: 'Waiting for Accounts review',
+  pending: 'Waiting for approval',
   returned: 'Returned to Sales',
-  approved: 'Approved by Accounts',
+  approved: 'Approved',
 };
+
+/**
+ * Declutter DC4: the two changeover switches the Accounts screens read
+ * (public.dc_switches_get). Off = the new action is shown disabled with one
+ * plain line; the database refuses it anyway (feature_off).
+ */
+export interface DcAccountsSwitches {
+  packageSingleApproval: boolean;
+  receiptOnePerson: boolean;
+}
+
+/** Previews and callers that pass nothing see the released state (both On). Routes always pass the real state. */
+export const DC_SWITCHES_ON: DcAccountsSwitches = { packageSingleApproval: true, receiptOnePerson: true };
+
+/** The one plain line under a new action while its switch is Off (build contract, feature_off). */
+export const DC_OFF_TEXT = 'Not switched on yet.';
 
 /** Reason text for a blocked action. `billing_not_verified` comes from the review approval block. */
 export function blockText(block: Exclude<ActionBlock, null> | 'billing_not_verified' | 'billing_missing'): string {
   if (block === 'billing_not_verified' || block === 'billing_missing') return FINANCE_ERROR_TEXT[block];
+  return ACTION_BLOCK_TEXT[block];
+}
+
+/** Declutter DC4 (fixes-accounts.md, "Cheque blocked"): the reason under a blocked receipt action; a cheque's missing proof gets the short line. */
+export function receiptBlockText(block: Exclude<ActionBlock, null>, mode: ReceiptMode): string {
+  if (block === 'evidence_required' && mode === 'cheque') return 'Upload the bank proof first, in Details.';
   return ACTION_BLOCK_TEXT[block];
 }
 
@@ -146,6 +173,18 @@ export function FinanceDisclaimer() {
   );
 }
 
+/**
+ * Declutter DC4 (fixes-accounts.md, Customer payments and receipts): the
+ * receipt words on the Accounts deal page. The contract labels stay for the
+ * other screens.
+ */
+const RECEIPT_WORDS: Partial<Record<ReceiptStatus, string>> = {
+  recorded: 'Not checked yet',
+  verified: 'Received',
+  pending_clearance: 'Cheque waiting for the bank',
+  cleared: 'Received',
+};
+
 const RECEIPT_TONE: Record<ReceiptStatus, { tone: StatusTone; glyph: string }> = {
   recorded: { tone: 'info', glyph: '◐' },
   verified: { tone: 'ok', glyph: '●' },
@@ -159,10 +198,10 @@ const RECEIPT_TONE: Record<ReceiptStatus, { tone: StatusTone; glyph: string }> =
 };
 
 export function receiptStatusText(status: ReceiptStatus, isCheque: boolean, rejection: RejectionKind | null, reversal: ReversalKind | null): string {
-  if (status === 'recorded' && isCheque) return 'Cheque recorded, awaiting verification';
+  if (status === 'recorded' && isCheque) return 'Cheque not checked yet';
   if (status === 'rejected' && rejection) return `${RECEIPT_STATUS_LABEL.rejected} (${REJECTION_KIND_LABEL[rejection]})`;
   if (status === 'reversed' && reversal) return `${RECEIPT_STATUS_LABEL.reversed} (${REVERSAL_KIND_LABEL[reversal]})`;
-  return RECEIPT_STATUS_LABEL[status];
+  return RECEIPT_WORDS[status] ?? RECEIPT_STATUS_LABEL[status];
 }
 
 export function ReceiptStatusPill({
@@ -184,60 +223,70 @@ export function ReceiptStatusPill({
   );
 }
 
+/** The billing words of a deal: checked, not checked yet, or not entered yet. */
+export function billingText(status: BillingStatus | null): string {
+  return status ? BILLING_STATUS_LABEL[status] : BILLING_MISSING_LABEL;
+}
+
 export function BillingPill({ status }: { status: BillingStatus | null }) {
   if (!status) {
     return (
-      <StatusPill tone="warn" glyph="○" label="Billing details:">
-        Not entered yet
+      <StatusPill tone="warn" glyph="○">
+        {BILLING_MISSING_LABEL}
       </StatusPill>
     );
   }
   return (
-    <StatusPill tone={status === 'verified' ? 'ok' : 'info'} glyph={status === 'verified' ? '●' : '◐'} label="Billing details:">
+    <StatusPill tone={status === 'verified' ? 'ok' : 'info'} glyph={status === 'verified' ? '●' : '◐'}>
       {BILLING_STATUS_LABEL[status]}
     </StatusPill>
   );
 }
 
+/** The package status (the Accounts review of the confirmed booking version). */
 export function ReviewPill({ status }: { status: ReviewStatus | null }) {
   if (!status) {
     return (
-      <StatusPill tone="neutral" glyph="–" label="Review:">
-        No confirmed booking to review
+      <StatusPill tone="neutral" glyph="–" label="Package:">
+        No package submitted yet
       </StatusPill>
     );
   }
   const tone: StatusTone = status === 'approved' ? 'ok' : status === 'returned' ? 'warn' : 'info';
   const glyph = status === 'approved' ? '●' : status === 'returned' ? '↩' : '◐';
   return (
-    <StatusPill tone={tone} glyph={glyph} label="Review:">
+    <StatusPill tone={tone} glyph={glyph} label="Package:">
       {REVIEW_STATUS_LABEL[status]}
     </StatusPill>
   );
 }
 
 /**
- * The three money figures, side by side and never added together
- * (contract §9.5). Each one says what it is and what it is not.
+ * Declutter DC4 (fixes-accounts.md, money figures): one figure, "Customer
+ * money received", plus "Cheques waiting for the bank" only when not zero.
+ * Receipts recorded but not checked yet (for example after a failed proof
+ * upload) show as their own figure only when not zero, so the figure never
+ * hides money that does not count yet. Figures are never added together.
  */
 export function MoneyFigures({ money, compact = false, headingId }: { money: MoneySummary; compact?: boolean; headingId?: string }) {
   return (
     <dl className={`fin-money${compact ? ' is-compact' : ''}`} aria-labelledby={headingId}>
       <div className="fin-money-item is-available">
-        <dt>Available customer funds</dt>
+        <dt>Customer money received</dt>
         <dd>{formatInr(money.availablePaise)}</dd>
-        {compact ? null : <dd className="fin-money-hint">Verified receipts and cleared cheques.</dd>}
       </div>
-      <div className="fin-money-item is-waiting">
-        <dt>Awaiting verification</dt>
-        <dd>{formatInr(money.awaitingVerificationPaise)}</dd>
-        {compact ? null : <dd className="fin-money-hint">Recorded, not checked yet. Not available.</dd>}
-      </div>
-      <div className="fin-money-item is-cheque">
-        <dt>Cheques awaiting clearance</dt>
-        <dd>{formatInr(money.chequesAwaitingClearancePaise)}</dd>
-        {compact ? null : <dd className="fin-money-hint">Not available until the bank clears them.</dd>}
-      </div>
+      {isZero(money.chequesAwaitingClearancePaise) ? null : (
+        <div className="fin-money-item is-cheque">
+          <dt>Cheques waiting for the bank</dt>
+          <dd>{formatInr(money.chequesAwaitingClearancePaise)}</dd>
+        </div>
+      )}
+      {isZero(money.awaitingVerificationPaise) ? null : (
+        <div className="fin-money-item is-waiting">
+          <dt>Recorded, not checked yet</dt>
+          <dd>{formatInr(money.awaitingVerificationPaise)}</dd>
+        </div>
+      )}
     </dl>
   );
 }
@@ -347,33 +396,39 @@ export function EvidenceList({
 // ---------------------------------------------------------------------------
 
 /**
- * The five tabs of the Accounts deal page, in screen order. The Batch 4 tab
- * list in settings/contracts.ts (money, review, receipts, documents) stays as
- * it is for the old contract tests; this list is what the page shows now.
- */
-/**
  * id of a receipt's Verify button, so the page header's "Next:" can jump to it.
  * Here, not in the client form file: the server-rendered deal page calls it.
  */
 export const verifyButtonId = (receiptId: string) => `verify-${receiptId}`;
 
-export const ACCOUNTS_DEAL_PAGE_TABS = ['receipts', 'dues', 'documents', 'refunds', 'review'] as const;
+/**
+ * Declutter DC4 (dc4-brief.md, "Accounts view of a Deal"): the three tabs of
+ * the Accounts deal page, in screen order. The Batch 4 tab list in
+ * settings/contracts.ts stays as it is for the old contract tests; this list
+ * is what the page shows now.
+ */
+export const ACCOUNTS_DEAL_PAGE_TABS = ['package', 'receipts', 'documents'] as const;
 export type AccountsDealPageTab = (typeof ACCOUNTS_DEAL_PAGE_TABS)[number];
 
 export const ACCOUNTS_DEAL_PAGE_TAB_LABEL: Record<AccountsDealPageTab, string> = {
+  package: 'Package',
   receipts: 'Receipts',
-  dues: 'Dues and plan',
   documents: 'Documents',
-  refunds: 'Refunds',
-  review: 'Review',
 };
 
 /**
- * Old addresses keep working: `?tab=money` (Batch 4) held the money figures,
- * the reported payments and the refunds. The figures and the reported
- * payments now sit on Receipts, so it opens Receipts.
+ * Old addresses keep working. `?tab=review` (R4) held the booking review and
+ * the billing details: Package. `?tab=money` (Batch 4) held the money figures
+ * and the reported payments: Receipts. Dues and Refunds are closed areas
+ * (3 December 2026); their old tab addresses open Receipts, where the money
+ * of the deal is.
  */
-export const ACCOUNTS_DEAL_TAB_ALIAS: Readonly<Record<string, AccountsDealPageTab>> = { money: 'receipts' };
+export const ACCOUNTS_DEAL_TAB_ALIAS: Readonly<Record<string, AccountsDealPageTab>> = {
+  review: 'package',
+  money: 'receipts',
+  dues: 'receipts',
+  refunds: 'receipts',
+};
 
 /**
  * The open tab of the Accounts deal page: an allowed `?tab=` value, an old
@@ -388,4 +443,14 @@ export function parseAccountsDealPageTab(raw: unknown, fallback: AccountsDealPag
   // Own keys only: "constructor" or "toString" in the address must not reach the object's prototype.
   const alias = Object.hasOwn(ACCOUNTS_DEAL_TAB_ALIAS, value) ? ACCOUNTS_DEAL_TAB_ALIAS[value] : undefined;
   return { tab: alias ?? fallback, fromAddress: false };
+}
+
+/**
+ * The tab of the next action: a receipt not checked yet opens Receipts, a
+ * package waiting for approval opens Package, otherwise Receipts.
+ */
+export function accountsDealNextTab(d: { receiptsNotChecked: number; packageWaiting: boolean }): AccountsDealPageTab {
+  if (d.receiptsNotChecked > 0) return 'receipts';
+  if (d.packageWaiting) return 'package';
+  return 'receipts';
 }

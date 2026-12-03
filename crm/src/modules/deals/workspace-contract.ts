@@ -41,8 +41,8 @@ import type { VisaDealHistoryKind } from '@/modules/visa/contracts';
  * server against this list. The tab never decides authorization.
  *
  * Old addresses keep working (R2 tab contract, frozen by the lead):
- *   - `?tab=quotations` (the old Quotations tab) opens Documents, which now
- *     holds the quotation and itinerary lists (DealTabAlias).
+ *   - `?tab=quotations` (the old Quotations tab) opens Documents
+ *     (DealTabAlias). Quotations and itineraries are retired (declutter DC1).
  *   - An unknown value, or a tab the viewer may not open, renders the
  *     viewer's default tab (DealDefaultTabInput). A repeated parameter uses
  *     its first value (src/lib/parse-tab.ts).
@@ -73,7 +73,7 @@ export type LeadTab = 'overview' | 'quotations' | 'bitrix';
 /**
  * One link tab. Only tabs the viewer may open are listed: Money only for
  * price readers (a DealMoneyVM can be built), Documents when the combined
- * read (B1-2) is installed or the quotation or itinerary list is readable,
+ * read (B1-2) is installed,
  * Messages only for the people the customer-message read serves (Sales owner,
  * branch Manager, Accounts; never Purchase, Flight or Visa).
  * Deliberately no count field: tabs never show counts (money-privacy P6).
@@ -198,11 +198,11 @@ export interface ListPagerVM {
 /**
  * Booking state of the Deal, one per row of DA-20 to DA-31. Derived on the
  * server from today's reads (getVisibleDeal, loadBookNow, loadBookingForDeal,
- * loadDealServices, loadQuotationsForDeal); never a new read.
+ * loadDealServices); never a new read. Declutter DC1: a Deal with an accepted
+ * quotation reads "Not started" (quotations are retired; no screen reads them).
  */
 export type DealBookingState =
   | 'not_started' // DA-20, DA-21
-  | 'quotation_accepted' // DA-22
   | 'in_progress' // DA-23
   | 'ready_to_submit' // DA-24
   | 'waiting_for_accounts' // DA-25
@@ -223,7 +223,6 @@ export type DealBookingState =
  */
 export type DealStatusWord =
   | 'Not started'
-  | 'Quotation accepted'
   | 'Booking in progress'
   | 'Ready to submit'
   | 'Waiting for Accounts'
@@ -252,13 +251,10 @@ export interface DealStatusVM {
  * DA-31, DA-29 without a booking).
  * - 'start_booking' has no href: the route renders the existing Start booking
  *   server-action form (StartBookNowForm) as the primary button.
- * - 'start_from_quotation' links to the quotation page, where the existing
- *   conversion lives (lead decision 4); no new action on the Deal page.
  * - 'see_team_tasks' links to `?tab=services`.
  */
 export type DealPrimaryAction =
   | { kind: 'start_booking'; label: 'Start booking' } // DA-20
-  | { kind: 'start_from_quotation'; label: 'Start booking from quotation'; href: string; quotationReference: string } // DA-22
   | { kind: 'continue_booking'; label: 'Continue booking'; href: string } // DA-23
   | { kind: 'review_and_submit'; label: 'Review and submit'; href: string } // DA-24
   | { kind: 'view_booking'; label: 'View booking'; href: string } // DA-25, DA-28, DA-29
@@ -266,7 +262,10 @@ export type DealPrimaryAction =
   | { kind: 'see_team_tasks'; label: 'See team tasks'; href: string } // DA-27
   | { kind: 'open_hotel_booking'; label: 'Open hotel booking'; href: string }; // DA-30
 
-/** "Next: …" line under the title (copy §16.3 "Next:" column). Plain text; `actor` "You" when the viewer acts. */
+/**
+ * "Next: …" line under the title (copy §16.3 "Next:" column). Plain text. `actor` is used by the Lead
+ * header only; the Deal header leaves it out (declutter DC1: no "· You").
+ */
 export interface DealNextVM {
   text: string;
   actor?: string;
@@ -291,10 +290,7 @@ export interface DealHeaderVM {
   title: string;
   /** Amended 19 Oct: absent = no status word is provable for this viewer; the Next line then says "See Services and tasks". */
   status?: DealStatusVM;
-  /** Bitrix stage (D-01); undefined for a CRM-native or synthetic record. */
-  stage?: BitrixNameVM;
   owner: RecordOwnerVM;
-  leadLink?: LeadLinkVM;
   next: DealNextVM;
   primary: DealPrimaryAction | null;
   /** DA-20 chip "Waiting for Won - Payment Received" when the Bitrix stage is not the Won stage. */
@@ -310,15 +306,13 @@ export interface DealHeaderVM {
   servicesProgressText?: string;
 }
 
-/** Bitrix details disclosure inside Overview (FP-021, D-19). */
+/**
+ * One Overview row "Bitrix: Deal #{sourceDealId} · {stage} · from lead {link}" (declutter DC1: replaces the
+ * "Details and Bitrix facts" fold; sync times, codes and the lock note are no longer shown).
+ */
 export interface DealBitrixDetailsVM {
   sourceDealId: string;
   stage: BitrixNameVM;
-  /** "Last checked with Bitrix" (ISO). */
-  lastCheckedAt: string;
-  /** "Last change received" (ISO). */
-  lastChangeAt: string;
-  late: boolean;
 }
 
 /** One active assignment (D-15). Kind words only; colleagues' names are not approved (DEC-52 covers the owner only). */
@@ -348,7 +342,7 @@ export interface DealOverviewServiceVM {
 export interface DealOverviewMoneyVM {
   /** Final selling total of the booking; null = not entered. */
   sellingTotal: string | null;
-  /** "Still to pay (based on checked money)"; null = not known (no total yet, or no claims read). */
+  /** "Still to pay"; null = not known (no total yet, or no claims read). */
   stillToPay: string | null;
 }
 
@@ -359,10 +353,6 @@ export interface DealOverviewMoneyVM {
  * (build plan section 5: a new read and a new decision).
  */
 export interface DealOverviewVM {
-  branchName: string;
-  createdOn: string;
-  /** "Why you can see this deal" in Details (D-14, DL-03). */
-  relation: ViewerRelation;
   team: DealTeamMemberVM[];
   /** Destination and dates from deal_services.trip, as one line; null when not known. */
   tripText: string | null;
@@ -378,12 +368,9 @@ export interface DealOverviewVM {
   links?: { services: string; money?: string };
   /** Undefined for a CRM-native or synthetic record. */
   bitrix?: DealBitrixDetailsVM;
+  /** "from lead {reference}" (D-05); only when the viewer may read the Lead (never Purchase). */
+  leadLink?: LeadLinkVM;
 }
-
-/** Deal value from the deal record (D-16): "Deal value (from the deal record)" with "Not the booking total." */
-export type DealValueVM =
-  | { state: 'shown'; sellingTotal: string; estimatedMargin: string }
-  | { state: 'not_recorded' };
 
 export interface DealPlanInstalmentVM {
   label: string;
@@ -402,35 +389,48 @@ export interface DealOwnClaimVM {
 }
 
 /**
- * Sales claims summary (book-claims.tsx today; DA-48): "Reported, not checked
- * (not money)", "Checked by Accounts", "Still to pay (based on checked money)".
- * Copied from copySalesClaims without `destinations`, `canReport` or `reportBlock`.
+ * "Payments" summary (DA-48; declutter DC1): "Reported, not checked yet" (shown only when not zero),
+ * "Checked by Accounts", "Still to pay". Copied from copySalesClaims without `destinations`, `canReport`
+ * or `reportBlock`.
  */
 export interface DealClaimsSummaryVM {
   reported: string;
+  /** The reported amount is zero: the "Reported, not checked yet" row is left out. */
+  reportedIsZero: boolean;
   confirmed: string;
   /** null when no final selling total exists yet. */
   balance: string | null;
-  own: DealOwnClaimVM[];
+  /**
+   * "Reported, waiting for Accounts": open reports only (reported, recorded, pending clearance). A report
+   * Accounts already checked is listed under receipts; withdrawn, rejected and similar ones are left out.
+   */
+  open: DealOwnClaimVM[];
 }
 
-/** Selling total of one booking version, for price readers only (from booking_version_history). */
-export interface DealVersionTotalVM {
-  versionNo: number;
-  sellingTotal: string | null;
-  sellingTotalDelta: string | null;
+/**
+ * One receipt checked by Accounts (read public.deal_checked_receipts, migration 20261214000250). Amount, how
+ * paid, received date and receipt number only: never a proof file, cheque number, Accounts name or company
+ * account.
+ */
+export interface DealCheckedReceiptVM {
+  id: string;
+  receiptNo: string;
+  /** Formatted on the server from whole paise. */
+  amount: string;
+  mode: ReceiptMode;
+  /** ISO date. */
+  receivedOn: string;
+  status: 'verified' | 'cleared';
 }
 
 /**
  * Money tab (FP-020, FP-026; money-privacy P6). The ONLY view model with money.
  * Present only when the viewer may read this Deal's prices
- * (commercialAbsence !== 'withheld'); otherwise the key is left out and the
- * tab is not listed. Exactly today's Sales figures: no receipt list, cheque
- * amounts or states, company accounts or other Accounts-page figures; Accounts
- * work stays on the Accounts deal page (T1).
+ * (commercialAbsence !== 'withheld') and holds no Purchase, Flight or Visa
+ * role; otherwise the key is left out and the tab is not listed. No cheque
+ * numbers, proof files, company accounts or other Accounts-page figures.
  */
 export interface DealMoneyVM {
-  dealValue: DealValueVM;
   /** From the booking (BookNowView.commercials / plan); undefined when the viewer has no booking view. */
   booking?: {
     /** "Final selling total"; null = not entered. */
@@ -440,8 +440,11 @@ export interface DealMoneyVM {
   };
   /** Only when deal_payment_claims returned the viewer's claims (owner and Sales assignees with price access). */
   claims?: DealClaimsSummaryVM;
-  /** Per-version selling totals (the money part of History, kept here so History stays money-free). */
-  versionTotals?: DealVersionTotalVM[];
+  /**
+   * "Receipts checked by Accounts", newest first. 'error' = the read failed (could-not-load line). Absent when
+   * the read is not installed or refused the viewer (42501): the section is then not shown.
+   */
+  receipts?: DealCheckedReceiptVM[] | 'error';
 }
 
 /**
@@ -471,16 +474,6 @@ export type DealHistoryEventVM =
       /** Only when shared with Sales (reasonHidden false). */
       reason: string | null;
       reasonHidden: boolean;
-    }
-  | {
-      kind: 'quotation_version';
-      id: string;
-      at: string | null;
-      quotationReference: string;
-      versionNo: number;
-      /** DA-41 word, e.g. "Shared with customer", "Accepted". */
-      statusText: string;
-      href: string;
     }
   | {
       kind: 'payment_reported';
@@ -559,22 +552,21 @@ export type DealHistoryVM =
  * application adds `href` built from kind and id to the existing download
  * route (no storage URL). Never object paths, uploader identities, hashes or
  * amounts. Customer payment proof (finance_evidence) is never listed here.
+ * Declutter DC1: quotation and itinerary files are dropped after parsing (the
+ * records are retired), so the list is the same before and after their purge.
  */
 interface DealDocumentRowBase {
   id: string;
   fileName: string;
   mime: string;
   uploadedAt: string;
-  /** Existing route: /app/id-proofs, /app/bookings/evidence, /app/quotations/evidence, /app/itineraries/sources|rendered, /app/purchase/files, /app/department/evidence. */
+  /** Existing route: /app/id-proofs, /app/bookings/evidence, /app/purchase/files, /app/department/evidence. */
   href: string;
 }
 
 export type DealDocumentRow =
   | (DealDocumentRowBase & { kind: 'id_proof'; context: { travellerSeq: number } })
   | (DealDocumentRowBase & { kind: 'booking_file'; context: { versionNo: number | null; evidenceKind: EvidenceKind } }) // amended 19 Oct: versionNo may be null (B1-2 read)
-  | (DealDocumentRowBase & { kind: 'quotation_acceptance'; context: { quotationReference: string; versionNo: number | null; evidenceKind: 'acceptance_message' | 'other' } }) // amended 19 Oct (Echo M3: truthful label)
-  | (DealDocumentRowBase & { kind: 'itinerary_source'; context: { documentId: string } })
-  | (DealDocumentRowBase & { kind: 'itinerary_pdf'; context: { pdfKind: string; documentId: string } })
   | (DealDocumentRowBase & { kind: 'purchase_file'; context: { department: 'purchase'; fileKind: string } })
   | (DealDocumentRowBase & { kind: 'department_file'; context: { department: string; fileKind: string } });
 
@@ -589,10 +581,9 @@ export type DealDocumentsVM = { state: 'ok'; rows: DealDocumentRow[] } | { state
 
 /**
  * Whole Deal workspace. The existing server-rendered cards (booking, services,
- * flights, visa, changes on Services and tasks; dues, refunds and the payment
- * report on Money; customer documents, quotations and itineraries on
- * Documents; customer messages on Messages) are placed by the route, not
- * carried here.
+ * flights, visa, changes and cancellation on Services and tasks; the payment
+ * report on Money; customer messages on Messages) are placed by the route,
+ * not carried here.
  * Only the current tab's body is rendered; other tab models are left out.
  */
 export interface DealWorkspaceVM {

@@ -13,31 +13,43 @@ import { isLoopbackDatabaseUrl, isLoopbackUrl } from '../helpers/test-env.mjs';
  * the Purchase department against a disposable local Supabase stack (Auth,
  * Data API, Postgres, private Storage) served by the production build.
  *
+ * Declutter (build contract sections 5 and 8; every DC switch On in the CI
+ * seed): the hotel is booked only after Accounts approves the package once,
+ * and payments to the supplier are tracked on the task ("Payments made"),
+ * never requested, approved or paid through the CRM.
+ *
  *   1. SYNTHETIC FIXTURE STEPS: run-tagged synthetic staff (Sales, Purchase,
  *      two Accounts people, a branch Manager), a synthetic Deal whose Sales
- *      owner confirms a hotel booking through the same database commands the
- *      booking screens call, the Accounts booking review approved, two
- *      suppliers (bank details of the final one approved by the Manager) and
- *      one verified customer receipt (recorded by Accounts A, verified by B).
- *   2. Purchase (browser): queue -> Not taken -> Take this task -> Details
+ *      owner confirms a hotel booking (with billing details) through the same
+ *      database commands the booking screens call, two suppliers and one
+ *      verified customer receipt (recorded by Accounts A, verified by B). The
+ *      package is NOT approved yet.
+ *   2. Purchase (browser): queue -> Not taken -> Take (row button) -> Details
  *      (booked facts, no selling price in the page HTML) -> Work: Ask for rates
- *      with Cc -> Mark as sent; two rates, one used as the final rate; Send
- *      booking request -> "Waiting for Accounts go-ahead"; the supplier
- *      confirmation and the payment request are unavailable with a reason.
- *   3. Accounts A: Hotel go-ahead requests -> Give go-ahead.
- *   4. Purchase: deposit request with the supplier's proforma (Accounts
- *      route), confirmation file + reference -> Record supplier confirmation
- *      -> task locked, still locked after a reload.
- *   5. Accounts A approves the payment and its company funding and records
- *      the payment with a proof file; Accounts B verifies; A is refused.
- *   6. Purchase asks for the balance (cumulative above INR 50,000 -> branch
- *      Manager); the Manager approves on Approvals; Purchase cannot approve.
- *   7. No Purchase page or response carries the selling total, the margin,
- *      the receipt amount or the company funding amount (known values).
+ *      with Cc -> Mark as sent; two rates, one used as the final rate; "Send
+ *      booking request" unavailable with "Waiting for package approval …";
+ *      the database refuses it too (go_ahead_missing); Sales and Purchase
+ *      cannot approve the package.
+ *   3. Accounts A: Packages to approve -> Open package -> Approve package once
+ *      (billing checked by the same click); Purchase gets "Package approved"
+ *      with no amount. The old go-ahead, supplier payment and funding
+ *      addresses show "Page not found".
+ *   4. Purchase: Send booking request (no go-ahead request made),
+ *      confirmation file + reference -> Record supplier confirmation -> task
+ *      locked, still locked after a reload.
+ *   5. Purchase records payments made on the task: a deposit with a proof
+ *      file ("Part paid"), a wrong entry cancelled with a reason (kept, marked
+ *      cancelled), the balance with a reference ("Paid in full"). Nothing is
+ *      requested, approved or paid: the old money-out commands refuse
+ *      feature_off and no request or funding row exists.
+ *   6. Purchase cannot open the old payment requests page; the Manager's
+ *      Approvals has nothing for this Deal (rate within budget).
+ *   7. No Purchase page or response carries the selling total, the margin or
+ *      the receipt amount (known values); Accounts does see the receipt.
  *   8. axe (WCAG 2.2 AA tags) and no sideways scroll at 1280 px and 375 px on
- *      the queue, the Work tab, the payment drawer, the Accounts lists and
- *      Approvals; keyboard: drawer opens with Enter, focus stays inside,
- *      Escape closes it, focus returns to the trigger.
+ *      the queue, the Work tab, the Payments made drawer, Packages to approve,
+ *      the package page and Approvals; keyboard: drawers open with Enter,
+ *      focus stays inside, Escape closes them, focus returns to the trigger.
  *
  * Synthetic data only, loopback hosts only. Skips without a real stack;
  * fails (never skips) when REQUIRE_REAL_STACK=1 and anything is missing.
@@ -71,15 +83,15 @@ const USERS = {
 } as const;
 type UserKey = keyof typeof USERS;
 
-// Known synthetic money values (paise). Purchase must never see the first four.
+// Known synthetic money values (paise). Purchase must never see the first three.
 const SELLING_PAISE = '45678901'; // ₹4,56,789.01
 const RECEIPT_PAISE = '777777'; // ₹7,777.77 verified customer money
 const BUDGET_PAISE = '10000000'; // ₹1,00,000 hotel budget
 const RATE_A = 72000;
-const RATE_B = 68000; // final rate
-const DEPOSIT = 30000; // Accounts route; company funding = 30,000 − 7,777.77 = 22,222.23
-const BALANCE = 38000; // cumulative 68,000 > 50,000 -> branch Manager
-const FUNDING_PAISE = String(DEPOSIT * 100 - Number(RECEIPT_PAISE)); // 2222223
+const RATE_B = 68000; // final rate (the agreed cost of the Payments made card)
+const DEPOSIT = 30000; // payment made with a proof file -> "Part paid"
+const WRONG = 500; // recorded by mistake, then cancelled with a reason
+const BALANCE = 38000; // payment made with a reference -> "Paid in full" (30,000 + 38,000 = 68,000)
 const MARGIN_PAISE = String(Number(SELLING_PAISE) - RATE_B * 100); // 38878901
 
 const HOTEL_NAME = 'E2E Flow Palace';
@@ -118,7 +130,6 @@ const FORBIDDEN: Array<{ what: string; patterns: RegExp[] }> = [
   { what: 'selling total', patterns: moneyPatterns(SELLING_PAISE) },
   { what: 'margin', patterns: moneyPatterns(MARGIN_PAISE) },
   { what: 'customer receipt amount', patterns: moneyPatterns(RECEIPT_PAISE) },
-  { what: 'company funding amount', patterns: moneyPatterns(FUNDING_PAISE) },
   { what: 'customer money signal', patterns: [/customer money has not arrived/i, /ask for company funding/i] },
 ];
 
@@ -309,18 +320,11 @@ async function seedConfirmedHotel(stamp: number): Promise<Omit<Seeded, 'supplier
   }
 }
 
-/** SYNTHETIC FIXTURE STEP (no Accounts review screen in scope): the booking review of this version is approved by Accounts A. */
-async function approveBookingReview(versionId: string) {
-  await db((c) => c.query(
-    `insert into public.accounts_booking_reviews (booking_version_id, deal_id, legal_entity_id, status, reviewed_by, reviewed_at)
-     select v.id, v.deal_id, v.legal_entity_id, 'approved', $2, now() from public.booking_versions v where v.id = $1
-     on conflict (booking_version_id) do update set status = 'approved', row_version = public.accounts_booking_reviews.row_version + 1,
-       reviewed_by = excluded.reviewed_by, reviewed_at = now(), updated_at = now()`,
-    [versionId, USERS.accA.id],
-  ));
-}
-
-/** SYNTHETIC FIXTURE STEP: two hotel suppliers created by Purchase; the final one's bank details approved by the Manager. */
+/**
+ * SYNTHETIC FIXTURE STEP: two hotel suppliers created by Purchase. Declutter
+ * DC3: no bank details (supplier_add_beneficiary refuses feature_off while
+ * payments_tracking is On; payments made need none).
+ */
 async function seedSuppliers(stamp: number) {
   const entityId = await db(async (c) => (await c.query<{ id: string }>(`select id from public.legal_entities where code = 'HOLIDAY_CHACHA'`)).rows[0]!.id);
   const make = async (tag: string) => {
@@ -334,9 +338,6 @@ async function seedSuppliers(stamp: number) {
   };
   const supplierA = await make('A');
   const supplierB = await make('B');
-  const rev = await asUser<{ revisionNo: number }>(USERS.purchase.id, 'select public.supplier_add_beneficiary($1, $2, $3::jsonb) as r', [
-    supplierB.id, randomUUID(), JSON.stringify({ accountHolder: 'Synthetic Stays B Ltd', bankName: 'Synthetic Bank', ifsc: 'SYNB0000001', accountNumber: '000011112222' })]);
-  await asUser(USERS.manager.id, 'select public.supplier_approve_beneficiary($1, $2) as r', [supplierB.id, rev.revisionNo]);
   return { supplierA, supplierB };
 }
 
@@ -488,13 +489,36 @@ async function stepRun(name: string, fn: () => Promise<void>) {
 }
 
 // ---------------------------------------------------------------------------
+// Declutter helpers
+// ---------------------------------------------------------------------------
+
+/** The fixture super admin (Synthetic Admin Jodhpur) turns notices on through the audited command. */
+const SUPER_ID = 'a0000000-0000-4000-8000-000000000007';
+const GO_AHEAD_MISSING = 'Waiting for package approval. Accounts approves the package once; then you can book.';
+
+/** A hidden area (build contract section 2): the "Page not found" screen, never a sign-in redirect. */
+async function expectNotFound(page: Page, path: string) {
+  await page.goto(path);
+  await expect(page.getByText('Page not found', { exact: true }), path).toBeVisible();
+  await expect(page, path).not.toHaveURL(/\/sign-in/);
+}
+
+const paymentsCard = (page: Page) => page.getByRole('region', { name: 'Payments made', exact: true });
+
+/** Text of the element that describes `el` (aria-describedby), e.g. the reason of an unavailable action. */
+const describedBy = (el: Locator) => el.evaluate((node) => {
+  const id = node.getAttribute('aria-describedby');
+  return id ? (document.getElementById(id)?.textContent ?? '') : '';
+});
+
+// ---------------------------------------------------------------------------
 // The flow
 // ---------------------------------------------------------------------------
 
-test.describe('Purchase department: real end-to-end flow (Purchase build)', () => {
+test.describe('Purchase department: real end-to-end flow (Purchase build, declutter)', () => {
   test.skip(!configured, 'Real local Supabase stack not configured (TEST_DATABASE_URL, Supabase URL and keys).');
 
-  test('queue to verified supplier payment, with money privacy, accessibility and keyboard checks', async ({ browser }) => {
+  test('queue to supplier confirmation after package approval, then payments made recorded, with money privacy, accessibility and keyboard checks', async ({ browser }) => {
     test.setTimeout(1_200_000);
     mkdirSync(shotDir, { recursive: true });
     mkdirSync(fileDir, { recursive: true });
@@ -509,24 +533,31 @@ test.describe('Purchase department: real end-to-end flow (Purchase build)', () =
     let secrets!: Record<UserKey, string>;
     let P!: Session;
     let A!: Session;
-    let B!: Session;
     let M!: Session;
     const contexts: BrowserContext[] = [];
+    let noticesBefore: boolean | undefined;
 
     try {
-      await stepRun('1 · fixture: staff, confirmed hotel booking, review approved, suppliers, verified receipt', async () => {
+      await stepRun('1 · fixture: staff, confirmed hotel booking (package not approved), suppliers, verified receipt', async () => {
+        const switches = await db(async (c) => (await c.query<{ pkg: boolean; pay: boolean }>(
+          'select package_single_approval as pkg, payments_tracking as pay from public.workflow_settings where id')).rows[0]);
+        expect(switches, 'package_single_approval and payments_tracking must be On (the CI seed turns every DC switch On)').toEqual({ pkg: true, pay: true });
         secrets = await prepareUsers();
+        noticesBefore = await db(async (c) => (await c.query<{ n: boolean }>('select notices_enabled as n from public.notice_settings where id')).rows[0]?.n);
+        await asUser(SUPER_ID, 'select public.admin_set_notices_enabled($1, $2) as r', [true, 'Synthetic: Purchase flow real journey (local stack)']);
         const booked = await seedConfirmedHotel(stamp);
-        await approveBookingReview(booked.versionId);
         const sup = await seedSuppliers(stamp);
         await seedVerifiedReceipt(booked.dealId, stamp);
         seeded = { ...booked, ...sup };
         const t = await db(async (c) => (await c.query<{ status: string; assignee: string | null }>(
           'select status, assignee_user_id as assignee from public.fulfilment_tasks where id = $1', [seeded.taskId])).rows[0]!);
         expect(t, 'hotel task created, not taken').toEqual({ status: 'not_started', assignee: null });
+        const review = await db(async (c) => (await c.query<{ status: string }>(
+          'select status from public.accounts_booking_reviews where booking_version_id = $1', [seeded.versionId])).rows);
+        expect(review.filter((r) => r.status === 'approved'), 'the package is not approved yet').toEqual([]);
       });
 
-      await stepRun('2a · Purchase: queue shows the task under Not taken; Take this task', async () => {
+      await stepRun('2a · Purchase: queue shows the task under Not taken; Take from the row opens the Work tab', async () => {
         P = await signIn(browser, 'purchase', secrets.purchase);
         contexts.push(P.context);
         recordResponses(P.page, purchaseResponses);
@@ -542,13 +573,16 @@ test.describe('Purchase department: real end-to-end flow (Purchase build)', () =
         await shot(page, 'purchase-queue-not-taken');
         await noLeakOnPage(page, 'queue');
         await a11yBothWidths(page, 'Purchase queue', { shotName: 'purchase-queue' });
-        // R3: the row also has an "Open to take …" button with the same address; open the task by its name link.
-        await row.getByRole('link', { name: new RegExp(`^${HOTEL_NAME}`) }).click();
-        await expect(page).toHaveURL(new RegExp(`/app/purchase/${seeded.taskId}`));
-        await page.getByRole('button', { name: 'Take this task' }).click();
-        await expect(page.getByText(/The task is yours|Taken by: you/i).first()).toBeVisible();
+        // Declutter DC3: the row's own "Take" button takes the task and opens its Work tab.
+        await row.getByRole('form', { name: new RegExp(`^Take ${HOTEL_NAME}`) }).getByRole('button', { name: /^Take/ }).click();
+        await expect(page).toHaveURL(new RegExp(`/app/purchase/${seeded.taskId}\\?tab=work`), { timeout: 30_000 });
+        await expect(page.getByText(/Taken by: you/i).first()).toBeVisible();
         await page.reload();
         await expect(page.getByText(/Taken by: you/i)).toBeVisible();
+        await expect(page.getByRole('button', { name: 'Take this task' })).toHaveCount(0);
+        const t = await db(async (c) => (await c.query<{ status: string; assignee: string | null }>(
+          'select status, assignee_user_id as assignee from public.fulfilment_tasks where id = $1', [seeded.taskId])).rows[0]!);
+        expect(t).toEqual({ status: 'in_progress', assignee: USERS.purchase.id });
       });
 
       await stepRun('2b · Purchase: Details shows booked facts, no selling price in the HTML', async () => {
@@ -564,7 +598,7 @@ test.describe('Purchase department: real end-to-end flow (Purchase build)', () =
         await shot(page, 'purchase-details');
         const html = await page.content();
         const leaks = leaksIn(html);
-        expect(leaks, 'Details page HTML carries no selling/margin/receipt/funding value').toEqual([]);
+        expect(leaks, 'Details page HTML carries no selling/margin/receipt value').toEqual([]);
       });
 
       await stepRun('2c · Purchase: Ask for rates drawer with Cc -> Mark as sent', async () => {
@@ -616,11 +650,126 @@ test.describe('Purchase department: real end-to-end flow (Purchase build)', () =
         await a11yBothWidths(page, 'Purchase task Work tab', { shotName: 'purchase-work' });
       });
 
-      await stepRun('2e · Purchase: Send booking request -> Waiting for Accounts go-ahead; confirmation and payment unavailable', async () => {
+      await stepRun('2e · Purchase: before the package approval the booking request is unavailable and refused; nobody else approves', async () => {
         const page = P.page;
         await page.goto(workUrl(seeded.taskId));
+        const main = page.locator('main');
+        await expect(main).toContainText('Waiting for package approval');
+        await expect(main).toContainText('wait for Accounts to approve the package, then send the booking request');
         const finalTile = page.getByRole('listitem', { name: `${seeded.supplierB.name}, final rate` });
-        await finalTile.getByRole('button', { name: 'Send booking request' }).click();
+        const send = finalTile.getByRole('button', { name: 'Send booking request', exact: true });
+        await expect(send).toHaveAttribute('aria-disabled', 'true');
+        expect(await describedBy(send), 'booking request shows the package reason').toBe(GO_AHEAD_MISSING);
+        await send.click({ force: true });
+        await expect(page.getByRole('dialog', { name: 'Send the booking request' })).toHaveCount(0);
+        await expect(page.getByRole('button', { name: 'Record supplier confirmation' })).toHaveCount(0);
+        const confirmStep = page.getByRole('list', { name: 'Purchase progress' }).getByRole('listitem').filter({ hasText: 'Booking confirmed' });
+        await expect(confirmStep).toContainText('Waiting for package approval');
+        // Payments made are tracked from the start: nothing paid yet, the final rate is the agreed cost.
+        const card = paymentsCard(page);
+        await expect(card).toContainText('Nothing paid yet');
+        await expect(card).toContainText('Agreed cost');
+        await expect(card).toContainText('68,000');
+        await shot(page, 'purchase-waiting-package');
+        // The database refuses the request too, and makes no go-ahead request.
+        const refused = await rpcAs(supabaseUrl!, publishableKey!, await accessTokenOf(P.context), 'purchase_booking_request_send', {
+          p_task_id: seeded.taskId, p_expected_cost_version_no: 1, p_to: seeded.supplierB.email, p_cc: [], p_subject: `Booking request · ${seeded.dealRef}`,
+          p_body: 'Synthetic body.', p_request_id: randomUUID() });
+        expect(refused.status, 'Data API refuses the booking request before the package approval').toBeGreaterThanOrEqual(400);
+        expect(refused.body?.message).toBe('go_ahead_missing');
+        expect(await db(async (c) => (await c.query('select 1 from public.purchase_go_ahead_requests where task_id = $1', [seeded.taskId])).rows)).toEqual([]);
+        expect(await db(async (c) => (await c.query<{ s: string }>('select authz.purchase_go_ahead_state($1) as s', [seeded.taskId])).rows[0]!.s)).toBe('pending');
+        // Nobody approves their own package; Purchase never approves one.
+        const review = await db(async (c) => (await c.query<{ rv: number }>('select row_version as rv from public.accounts_booking_reviews where booking_version_id = $1', [seeded.versionId])).rows[0]);
+        for (const who of ['sales', 'purchase'] as const) {
+          await expect(asUser(USERS[who].id, 'select public.accounts_review_approve($1, $2, $3) as r', [seeded.versionId, review?.rv ?? 0, randomUUID()]),
+            `${who} cannot approve the package`).rejects.toThrow(/not_authorized|not_self_approval/);
+        }
+        // The old Purchase payment requests page is closed (build contract section 2).
+        await expectNotFound(page, '/app/purchase/payments');
+      });
+
+      await stepRun('3a · Accounts A: Packages to approve -> Approve package once; billing checked by the same click', async () => {
+        A = await signIn(browser, 'accA', secrets.accA);
+        contexts.push(A.context);
+        const page = A.page;
+        await page.goto('/app/accounts');
+        await expect(page.getByRole('heading', { level: 1, name: 'Packages to approve' })).toBeVisible();
+        // The old go-ahead step and its money lists are gone from the menu.
+        for (const href of ['/app/accounts/go-ahead', '/app/accounts/supplier-payments', '/app/accounts/funding']) {
+          await expect(page.locator(`a[href="${href}"]`), `no link to ${href}`).toHaveCount(0);
+        }
+        const row = page.getByRole('row').filter({ hasText: seeded.dealRef });
+        await expect(row).toHaveCount(1);
+        await expect(row.locator('td[data-label="Hotels"]')).toHaveText('1');
+        await expect(row).toContainText('Waiting for approval');
+        await expect(row).toContainText('Billing not checked yet');
+        await a11yBothWidths(page, 'Accounts Packages to approve', { shotName: 'accounts-packages' });
+        await row.getByRole('link', { name: `Open package ${seeded.dealRef}` }).click();
+        await expect(page).toHaveURL(new RegExp(`/app/accounts/deals/${seeded.dealId}\\?tab=package`));
+        const pkg = page.getByRole('region', { name: 'Package', exact: true });
+        const billing = page.getByRole('region', { name: 'Billing details', exact: true });
+        await expect(billing).toContainText('Billing not checked yet');
+        await a11yBothWidths(page, 'Accounts package page', { shotName: 'accounts-package' });
+        await pkg.getByRole('button', { name: 'Approve package' }).click();
+        const dialog = page.getByRole('dialog');
+        await expect(dialog).toContainText('Covers every hotel in the package. Marks the billing details as checked.');
+        await dialog.getByRole('form', { name: 'Approve package' }).getByRole('button', { name: 'Yes, approve package' }).click();
+        await expect(pkg).toContainText('Approved. Purchase has the go-ahead for every hotel in it.', { timeout: 30_000 });
+        await expect(billing).toContainText('Billing checked');
+        await expect(pkg.getByRole('button', { name: 'Approve package' })).toHaveCount(0);
+        await shot(page, 'accounts-package-approved');
+        const reviewed = await db(async (c) => (await c.query<{ status: string; by: string }>(
+          'select status, reviewed_by::text as by from public.accounts_booking_reviews where booking_version_id = $1', [seeded.versionId])).rows);
+        expect(reviewed).toEqual([{ status: 'approved', by: USERS.accA.id }]);
+        const [audit] = await db(async (c) => (await c.query<{ billing: string; hotels: string[] }>(
+          `select details ->> 'billingCheckedByApproval' as billing, array(select jsonb_array_elements_text(details -> 'hotelTaskIds')) as hotels
+           from public.audit_events where action = 'finance.review_approved' and target_id = $1 order by occurred_at desc limit 1`, [seeded.versionId])).rows);
+        expect(audit).toEqual({ billing: 'true', hotels: [seeded.taskId] });
+        expect(await db(async (c) => (await c.query<{ s: string }>('select authz.purchase_go_ahead_state($1) as s', [seeded.taskId])).rows[0]!.s)).toBe('approved');
+        expect(await db(async (c) => (await c.query('select 1 from public.purchase_go_ahead_requests where task_id = $1', [seeded.taskId])).rows), 'no go-ahead request').toEqual([]);
+      });
+
+      await stepRun('3b · Accounts A: the old go-ahead, supplier payment and funding pages cannot be opened', async () => {
+        for (const path of ['/app/accounts/go-ahead', '/app/accounts/supplier-payments', '/app/accounts/funding']) {
+          await expectNotFound(A.page, path);
+        }
+      });
+
+      await stepRun('3c · Purchase is told "Package approved" with no amount', async () => {
+        const notices = await db(async (c) => (await c.query<{ params: Record<string, unknown>; task: string }>(
+          `select params, task_id::text as task from public.staff_notices
+           where kind = 'package_approved' and deal_id = $1 and recipient_user_id = $2`, [seeded.dealId, USERS.purchase.id])).rows);
+        expect(notices, 'one package_approved notice to the task holder').toHaveLength(1);
+        expect(notices[0]!.task).toBe(seeded.taskId);
+        expect(Object.keys(notices[0]!.params).sort(), 'notice params carry no amount').toEqual(['department', 'serviceType', 'status', 'versionNo']);
+        expect(String(notices[0]!.params.status)).toBe('1');
+        expect(leaksIn(JSON.stringify(notices[0]!.params))).toEqual([]);
+        const page = P.page;
+        await page.goto('/app/purchase');
+        await page.getByRole('button', { name: /^Notices:/ }).click();
+        const panel = page.getByRole('dialog', { name: 'Notices' });
+        await expect(panel).toBeVisible();
+        // Normal notices of one Deal close together collapse into "{n} updates on {BX}": open that line first.
+        const group = panel.locator('summary', { hasText: `updates on ${seeded.dealRef}` });
+        if (await group.count()) await group.first().click();
+        await expect(panel.getByText('Package approved. You may book the hotel.').first()).toBeVisible();
+        const panelHtml = await panel.innerHTML();
+        expect(leaksIn(panelHtml), 'notice panel carries no selling/margin/receipt value').toEqual([]);
+        expect(panelHtml, 'notice carries no rate either').not.toMatch(/68,000|6800000/);
+        await shot(page, 'purchase-notice-package-approved');
+        await page.keyboard.press('Escape');
+      });
+
+      await stepRun('4a · Purchase: Package approved -> Send booking request (no go-ahead request made)', async () => {
+        const page = P.page;
+        await page.goto(workUrl(seeded.taskId));
+        await expect(page.getByText('Package approved').first()).toBeVisible();
+        await expect(page.locator('main')).not.toContainText('Waiting for package approval');
+        const finalTile = page.getByRole('listitem', { name: `${seeded.supplierB.name}, final rate` });
+        const send = finalTile.getByRole('button', { name: 'Send booking request', exact: true });
+        await expect(send).not.toHaveAttribute('aria-disabled', 'true');
+        await send.click();
         const dlg = page.getByRole('dialog', { name: 'Send the booking request' });
         await expect(dlg).toBeVisible();
         await expect(dlg.getByLabel('To', { exact: true })).toHaveValue(seeded.supplierB.email);
@@ -629,89 +778,20 @@ test.describe('Purchase department: real end-to-end flow (Purchase build)', () =
         await dlg.getByRole('button', { name: 'Mark as sent' }).click();
         // The success line may sit in the drawer or, after the tile re-renders, at page level.
         await expect(page.getByText(/Booking request recorded/).first()).toBeVisible({ timeout: 30_000 });
+        await expect(page.getByText(/Accounts will review the go-ahead/)).toHaveCount(0);
         const closeBtn = dlg.getByRole('button', { name: 'Close', exact: true });
         if (await closeBtn.isVisible()) await closeBtn.click();
         await page.reload();
-        await expect(page.getByText('Waiting for Accounts go-ahead').first()).toBeVisible();
-        const confirm = page.getByRole('button', { name: 'Record supplier confirmation' });
-        await expect(confirm).toHaveAttribute('aria-disabled', 'true');
-        await expect(page.getByText('Waiting for Accounts go-ahead. Accounts approves every hotel commitment.').first()).toBeVisible();
-        const pay = page.getByRole('button', { name: /Request (advance )?payment/ });
-        await expect(pay).toHaveAttribute('aria-disabled', 'true');
-        const payReason = await pay.evaluate((el) => {
-          const id = el.getAttribute('aria-describedby');
-          return id ? (document.getElementById(id)?.textContent ?? '') : '';
-        });
-        expect(payReason, 'payment request shows a reason').toMatch(/\S/);
-        note('2e · payment request unavailable reason', true, payReason);
-        await shot(page, 'purchase-waiting-go-ahead');
-        const rows = await db(async (c) => (await c.query<{ status: string; amount: string }>(
-          `select status, amount_paise::text as amount from public.purchase_go_ahead_requests where task_id = $1`, [seeded.taskId])).rows);
-        expect(rows).toEqual([{ status: 'pending', amount: String(RATE_B * 100) }]);
+        await expect(page.getByRole('button', { name: 'Record supplier confirmation' })).toBeVisible();
+        await expect(page.getByRole('button', { name: 'Record supplier confirmation' })).not.toHaveAttribute('aria-disabled', 'true');
+        await shot(page, 'purchase-booking-request-sent');
+        expect(await db(async (c) => (await c.query('select 1 from public.purchase_go_ahead_requests where task_id = $1', [seeded.taskId])).rows),
+          'the booking request makes no go-ahead request').toEqual([]);
         // The e-mail result is recorded by the server only: Purchase cannot call it through the Data API.
         const emailId = await db(async (c) => (await c.query<{ id: string }>(
           `select id from public.purchase_supplier_emails where task_id = $1 and kind = 'booking_request'`, [seeded.taskId])).rows[0]!.id);
         const mark = await rpcAs(supabaseUrl!, publishableKey!, await accessTokenOf(P.context), 'purchase_email_mark_result', { p_email_id: emailId, p_status: 'sent', p_provider_id: 'x', p_failure: null });
-        check('2e · e-mail result is server-only', mark.status >= 400, `Data API status ${mark.status} ${mark.body?.message ?? ''}`);
-      });
-
-      await stepRun('3 · Accounts A: Hotel go-ahead requests shows the request; Give go-ahead', async () => {
-        A = await signIn(browser, 'accA', secrets.accA);
-        contexts.push(A.context);
-        const page = A.page;
-        await page.goto('/app/accounts/go-ahead');
-        await expect(page.getByRole('heading', { level: 1, name: 'Hotel go-ahead requests' })).toBeVisible();
-        const item = page.locator('article').filter({ hasText: seeded.dealRef });
-        await expect(item).toHaveCount(1);
-        await expect(item).toContainText('Booking review approved');
-        await expect(item).toContainText('68,000');
-        await a11yBothWidths(page, 'Accounts go-ahead list', { shotName: 'accounts-go-ahead' });
-        await item.getByRole('button', { name: 'Give go-ahead' }).click();
-        await expect(page.locator('article').filter({ hasText: seeded.dealRef })).toHaveCount(0, { timeout: 15_000 }).catch(async () => {
-          await page.reload();
-        });
-        await page.goto('/app/accounts/go-ahead?tab=all');
-        await expect(page.locator('article').filter({ hasText: seeded.dealRef })).toContainText('Go-ahead given');
-        const st = await db(async (c) => (await c.query<{ status: string }>(`select status from public.purchase_go_ahead_requests where task_id = $1`, [seeded.taskId])).rows);
-        expect(st).toEqual([{ status: 'approved' }]);
-      });
-
-      let depositRef = '';
-      await stepRun('4a · Purchase: deposit request with proforma routes to Accounts (≤ ₹50,000)', async () => {
-        const page = P.page;
-        await page.goto(workUrl(seeded.taskId));
-        const trigger = page.getByRole('button', { name: 'Request advance payment' });
-        await expect(trigger).toBeVisible();
-        await expect(trigger).not.toHaveAttribute('aria-disabled', 'true');
-        await drawerKeyboard(page, trigger, 'Payment request drawer');
-        await trigger.click();
-        const dlg = page.getByRole('dialog', { name: 'Request a supplier payment' });
-        await expect(dlg).toBeVisible();
-        await a11yBothWidths(page, 'Payment request drawer', { include: '[role="dialog"]', shotName: 'purchase-payment-drawer' });
-        if (!(await dlg.isVisible())) {
-          await trigger.click();
-          await expect(dlg).toBeVisible();
-        }
-        await expect(dlg.getByLabel('Part', { exact: true })).toHaveValue('deposit');
-        await dlg.getByLabel('Amount (₹)', { exact: true }).fill(String(DEPOSIT));
-        await expect(dlg.getByText('Accounts approves', { exact: true })).toBeVisible();
-        await dlg.getByLabel('Supplier proforma or hold document', { exact: true }).setInputFiles(pdf('proforma'));
-        await dlg.getByRole('button', { name: 'Send payment request' }).click();
-        await expect(dlg.getByRole('button', { name: 'Close', exact: true })).toBeVisible({ timeout: 30_000 });
-        await shot(page, 'purchase-deposit-sent');
-        await noLeakOnPage(page, 'payment drawer after send');
-        await dlg.getByRole('button', { name: 'Close', exact: true }).click();
-        const rows = await db(async (c) => (await c.query<{ ref: string; route: string; status: string; part: string }>(
-          `select ref_no as ref, route, status, part from public.supplier_payment_requests where task_id = $1`, [seeded.taskId])).rows);
-        expect(rows).toHaveLength(1);
-        expect(rows[0]).toMatchObject({ route: 'accounts', status: 'pending', part: 'deposit' });
-        depositRef = rows[0]!.ref;
-        const funding = await db(async (c) => (await c.query<{ amount: string; route: string }>(
-          `select amount_paise::text as amount, route from public.company_funding_requests where deal_id = $1`, [seeded.dealId])).rows);
-        expect(funding, 'server created company funding for the uncovered part').toEqual([{ amount: FUNDING_PAISE, route: 'accounts' }]);
-        await page.reload();
-        await expect(page.getByRole('list', { name: 'Payment requests on this service' })).toContainText('Waiting for Accounts');
-        await noLeakOnPage(page, 'Work tab with payment request');
+        check('4a · e-mail result is server-only', mark.status >= 400, `Data API status ${mark.status} ${mark.body?.message ?? ''}`);
       });
 
       await stepRun('4b · Purchase: confirmation file + reference -> Record supplier confirmation -> locked; reload persists', async () => {
@@ -727,9 +807,13 @@ test.describe('Purchase department: real end-to-end flow (Purchase build)', () =
         const dlg = page.getByRole('dialog');
         await dlg.getByLabel('Supplier confirmation reference', { exact: true }).fill(`CNF-${stamp}`);
         await dlg.getByRole('button', { name: 'Record supplier confirmation' }).click();
-        await expect(page.getByText(`Confirmed · reference CNF-${stamp}`)).toBeVisible({ timeout: 30_000 });
+        const confirmation = page.getByRole('region', { name: 'Supplier confirmation', exact: true });
+        await expect(page.locator('main')).toContainText('Booked and confirmed', { timeout: 30_000 });
+        await expect(confirmation).toContainText(`CNF-${stamp}`, { timeout: 30_000 });
         await page.reload();
-        await expect(page.getByText(`Confirmed · reference CNF-${stamp}`)).toBeVisible();
+        await expect(page.locator('main')).toContainText('Booked and confirmed');
+        await expect(confirmation).toContainText(`CNF-${stamp}`);
+        await expect(confirmation).toContainText('The confirmation locked the final rate.');
         await expect(page.getByText('Confirmed by supplier').first()).toBeVisible();
         await expect(page.getByRole('form', { name: 'Add a rate' })).toHaveCount(0);
         await expect(page.getByRole('button', { name: 'Use as final rate' })).toHaveCount(0);
@@ -741,139 +825,158 @@ test.describe('Purchase department: real end-to-end flow (Purchase build)', () =
         expect(t).toEqual({ status: 'supplier_confirmed', ref: `CNF-${stamp}` });
       });
 
-      await stepRun('5a · Accounts A: approve payment and its company funding, record payment with proof', async () => {
-        const page = A.page;
-        await page.goto('/app/accounts/supplier-payments');
-        await expect(page.getByRole('heading', { level: 1, name: 'Supplier payments' })).toBeVisible();
-        const item = page.locator('article').filter({ hasText: depositRef });
-        await expect(item).toHaveCount(1);
-        await expect(item).toContainText('22,222.23');
-        await a11yBothWidths(page, 'Accounts supplier payments · To approve', { shotName: 'accounts-payments-to-approve' });
-        await item.getByRole('button', { name: 'Approve payment' }).click();
-        await expect.poll(async () => db(async (c) => (await c.query<{ s: string }>('select status as s from public.supplier_payment_requests where ref_no = $1', [depositRef])).rows[0]!.s)).toBe('approved');
-        await page.goto('/app/accounts/funding');
-        const fund = page.locator('article').filter({ hasText: depositRef });
-        await expect(fund).toHaveCount(1);
-        await a11yBothWidths(page, 'Accounts company funding', { shotName: 'accounts-funding' });
-        await fund.getByRole('button', { name: 'Approve company funding' }).click();
-        await expect.poll(async () => db(async (c) => (await c.query<{ s: string }>(
-          `select f.status as s from public.company_funding_requests f join public.supplier_payment_requests p on p.id = f.payment_request_id where p.ref_no = $1`, [depositRef])).rows[0]!.s)).toBe('approved');
-        await page.goto('/app/accounts/supplier-payments?tab=to_record');
-        const rec = page.locator('article').filter({ hasText: depositRef });
-        await expect(rec).toHaveCount(1);
-        await a11yBothWidths(page, 'Accounts supplier payments · To pay and record', { shotName: 'accounts-payments-to-record' });
-        await rec.getByText('Record the payment', { exact: true }).click();
-        await rec.getByLabel('Paid on', { exact: true }).fill(istToday());
-        await rec.getByLabel('Bank reference (UTR)', { exact: true }).fill(`UTRSUP${stamp}`);
-        await rec.getByLabel('Payment proof', { exact: true }).setInputFiles(pdf('payment-proof'));
-        await rec.getByRole('button', { name: 'Record payment' }).click();
-        const statusOf = async () => db(async (c) => (await c.query<{ s: string }>('select status as s from public.supplier_payment_requests where ref_no = $1', [depositRef])).rows[0]!.s);
-        await expect.poll(statusOf, { timeout: 30_000 }).toBe('paid');
-        await shot(page, 'accounts-payment-recorded');
-      });
-
-      await stepRun('5b · Accounts B verifies; the recorder (A) is refused', async () => {
-        await A.page.goto('/app/accounts/supplier-payments?tab=to_verify');
-        const inToVerify = await A.page.locator('article').filter({ hasText: depositRef }).count();
-        note('5b · recorder\'s own payment in A\'s "To verify" tab', true, inToVerify ? 'listed (verify unavailable)' : 'not listed (only colleagues verify); checked on All');
-        if (!inToVerify) await A.page.goto('/app/accounts/supplier-payments?tab=all');
-        const own = A.page.locator('article').filter({ hasText: depositRef });
-        await expect(own).toHaveCount(1);
-        await expect(own.getByRole('button', { name: 'Mark payment verified' })).toHaveAttribute('aria-disabled', 'true');
-        await expect(own).toContainText('You recorded this payment, so another Accounts person verifies it.');
-        await a11yBothWidths(A.page, 'Accounts supplier payments · To verify', { shotName: 'accounts-payments-to-verify' });
-        const row = await db(async (c) => (await c.query<{ id: string; rv: number }>('select id, row_version as rv from public.supplier_payment_requests where ref_no = $1', [depositRef])).rows[0]!);
-        const self = await rpcAs(supabaseUrl!, publishableKey!, await accessTokenOf(A.context), 'supplier_payment_verify', { p_payment_id: row.id, p_expected_row_version: row.rv, p_request_id: randomUUID() });
-        expect(self.status, 'Data API refuses self-verification').toBeGreaterThanOrEqual(400);
-        expect(self.body?.message).toBe('not_self_verification');
-        B = await signIn(browser, 'accB', secrets.accB);
-        contexts.push(B.context);
-        await B.page.goto('/app/accounts/supplier-payments?tab=to_verify');
-        const item = B.page.locator('article').filter({ hasText: depositRef });
-        await expect(item).toHaveCount(1);
-        await item.getByRole('button', { name: 'Mark payment verified' }).click();
-        await expect.poll(async () => db(async (c) => (await c.query<{ s: string; v: string | null }>('select status as s, verified_by::text as v from public.supplier_payment_requests where ref_no = $1', [depositRef])).rows[0]!), { timeout: 30_000 }).toEqual({ s: 'verified', v: USERS.accB.id });
-        await shot(B.page, 'accounts-b-verified');
-      });
-
-      let balanceRef = '';
-      await stepRun('6a · Purchase: balance request above ₹50,000 cumulative routes to the branch Manager', async () => {
+      let depositId = '';
+      await stepRun('5a · Purchase: Payments made drawer (keyboard, accessibility); deposit with a proof file -> Part paid', async () => {
         const page = P.page;
         await page.goto(workUrl(seeded.taskId));
-        await expect(page.getByRole('list', { name: 'Payment requests on this service' })).toContainText(/Verified/i);
-        await shot(page, 'purchase-work-after-confirmation');
-        const trigger = page.getByRole('button', { name: /^Request (advance )?payment$/ });
-        await expect(trigger).toHaveText('Request payment');
+        const card = paymentsCard(page);
+        await expect(card).toContainText('Nothing paid yet');
+        await expect(card).toContainText('Agreed cost');
+        await expect(card).toContainText('68,000');
+        const trigger = card.getByRole('button', { name: 'Record a payment made' });
+        await expect(trigger).toBeVisible();
         await expect(trigger).not.toHaveAttribute('aria-disabled', 'true');
+        await drawerKeyboard(page, trigger, 'Payments made drawer');
         await trigger.click();
-        const dlg = page.getByRole('dialog', { name: 'Request a supplier payment' });
-        await dlg.getByLabel('Part', { exact: true }).selectOption('balance');
-        await dlg.getByLabel('Amount (₹)', { exact: true }).fill(String(BALANCE));
-        await expect(dlg.getByText('Branch Manager approves', { exact: true })).toBeVisible();
-        await dlg.getByLabel('Supplier proforma or hold document', { exact: true }).setInputFiles(pdf('proforma-balance'));
-        await dlg.getByLabel('Note for Accounts (optional)', { exact: true }).fill('Synthetic: supplier needs the balance before check-in.');
-        await dlg.getByRole('button', { name: 'Send payment request' }).click();
-        // The drawer unmounts when nothing is left to request; the success line is then shown at page level.
-        await expect(page.getByText(/Payment request sent to the branch Manager/).first()).toBeVisible({ timeout: 30_000 });
-        if (await dlg.getByRole('button', { name: 'Close', exact: true }).isVisible()) await dlg.getByRole('button', { name: 'Close', exact: true }).click();
-        const rows = await db(async (c) => (await c.query<{ ref: string; route: string }>(
-          `select ref_no as ref, route from public.supplier_payment_requests where task_id = $1 and part = 'balance'`, [seeded.taskId])).rows);
-        expect(rows).toHaveLength(1);
-        expect(rows[0]!.route).toBe('manager');
-        balanceRef = rows[0]!.ref;
+        const dlg = page.getByRole('dialog', { name: 'Record a payment made' });
+        await expect(dlg).toBeVisible();
+        await a11yBothWidths(page, 'Payments made drawer', { include: '[role="dialog"]', shotName: 'purchase-payment-made-drawer' });
+        if (!(await dlg.isVisible())) {
+          await trigger.click();
+          await expect(dlg).toBeVisible();
+        }
+        await expect(dlg).toContainText('Records a payment already made. The CRM does not send money.');
+        await expect(dlg).toContainText(`Hotel · ${seeded.dealRef}`);
+        // The final rate's supplier is chosen first.
+        await expect(dlg.getByLabel('Paid to')).toHaveValue(seeded.supplierB.id);
+        await dlg.getByLabel('Amount (₹)').fill(String(DEPOSIT));
+        await dlg.getByLabel('Paid on').fill(istToday());
+        await dlg.getByLabel('How it was paid').selectOption({ label: 'Bank transfer' });
+        await dlg.getByLabel('Reference').fill(`UTRPM${stamp}`);
+        await dlg.getByLabel('Proof of payment').setInputFiles(pdf('payment-proof'));
+        await dlg.getByRole('button', { name: 'Save payment' }).click();
+        await expect(dlg.getByRole('status')).toContainText('Payment recorded.', { timeout: 30_000 });
+        await noLeakOnPage(page, 'Payments made drawer after save');
+        await dlg.getByRole('button', { name: 'Close', exact: true }).click();
         await page.reload();
-        await expect(page.getByRole('list', { name: 'Payment requests on this service' })).toContainText('Waiting for the branch Manager');
-        await noLeakOnPage(page, 'Work tab after balance request');
-        await page.goto('/app/purchase/payments');
-        await expect(page.getByText(balanceRef).first()).toBeVisible();
-        await shot(page, 'purchase-payments-page');
-        await noLeakOnPage(page, 'Purchase payment requests page');
-        await a11yBothWidths(page, 'Purchase payment requests page');
+        await expect(card).toContainText('Part paid');
+        await expect(card).toContainText('Total paid');
+        await expect(card).toContainText('Still to pay');
+        await expect(card).toContainText('38,000');
+        const item = card.getByRole('list', { name: 'Payments made' }).getByRole('listitem').filter({ hasText: 'Bank transfer' });
+        await expect(item).toHaveCount(1);
+        await expect(item).toContainText('30,000');
+        await expect(item).toContainText(seeded.supplierB.name);
+        await expect(item).toContainText(`Recorded by ${USERS.purchase.name}`);
+        const proofLink = item.getByRole('link', { name: /^Proof: file/ });
+        const href = (await proofLink.getAttribute('href')) ?? '';
+        expect(href).toMatch(/^\/app\/purchase\/files\/payment-made\/[0-9a-f-]{36}$/);
+        // The proof opens for the task holder: authorized, then a short-lived signed Storage URL.
+        const download = await P.context.request.get(href, { maxRedirects: 0 });
+        expect(download.status()).toBe(302);
+        expect(new URL(download.headers()['location'] ?? '', 'http://invalid.test').origin).toBe(new URL(supabaseUrl!).origin);
+        const rows = await db(async (c) => (await c.query<{ id: string; dept: string; supplier: string; amount: string; mode: string; by: string; proof: string | null; voided: boolean }>(
+          `select p.id, p.department as dept, p.supplier_id::text as supplier, p.amount_paise::text as amount, p.payment_mode as mode,
+             p.recorded_by::text as by, e.status as proof, p.voided_at is not null as voided
+           from public.supplier_payments_made p left join public.supplier_payment_made_evidence e on e.id = p.proof_evidence_id
+           where p.task_id = $1`, [seeded.taskId])).rows);
+        expect(rows).toHaveLength(1);
+        expect(rows[0]).toMatchObject({ dept: 'purchase', supplier: seeded.supplierB.id, amount: String(DEPOSIT * 100), mode: 'bank_transfer', by: USERS.purchase.id, proof: 'stored', voided: false });
+        depositId = rows[0]!.id;
+        // Audit rows of payments made never carry an amount.
+        const audit = await db(async (c) => (await c.query<{ details: string }>(
+          `select details::text as details from public.audit_events where action = 'supplier.payment_made_recorded' and target_id = $1`, [depositId])).rows);
+        expect(audit).toHaveLength(1);
+        expect(audit[0]!.details).not.toContain(String(DEPOSIT * 100));
+        await shot(page, 'purchase-part-paid');
       });
 
-      await stepRun('6b · Purchase cannot approve its own request', async () => {
-        const row = await db(async (c) => (await c.query<{ id: string; rv: number }>('select id, row_version as rv from public.supplier_payment_requests where ref_no = $1', [balanceRef])).rows[0]!);
-        const r = await rpcAs(supabaseUrl!, publishableKey!, await accessTokenOf(P.context), 'supplier_payment_decide', { p_payment_id: row.id, p_decision: 'approve', p_reason: null, p_expected_row_version: row.rv, p_request_id: randomUUID() });
-        expect(r.status, 'Data API refuses Purchase approving its own request').toBeGreaterThanOrEqual(400);
-        note('6b · refusal token', true, String(r.body?.message));
+      await stepRun('5b · Purchase: a wrong entry is cancelled with a reason; it stays in the list, marked cancelled', async () => {
+        const page = P.page;
+        const card = paymentsCard(page);
+        await card.getByRole('button', { name: 'Record a payment made' }).click();
+        const dlg = page.getByRole('dialog', { name: 'Record a payment made' });
+        await dlg.getByLabel('Amount (₹)').fill(String(WRONG));
+        await dlg.getByLabel('Paid on').fill(istToday());
+        await dlg.getByLabel('How it was paid').selectOption({ label: 'UPI' });
+        await dlg.getByLabel('Reference').fill(`SYNUPIW${stamp}`);
+        await dlg.getByRole('button', { name: 'Save payment' }).click();
+        await expect(dlg.getByRole('status')).toContainText('Payment recorded.', { timeout: 30_000 });
+        await dlg.getByRole('button', { name: 'Close', exact: true }).click();
+        await page.reload();
+        const wrong = card.getByRole('list', { name: 'Payments made' }).getByRole('listitem').filter({ hasText: `SYNUPIW${stamp}` });
+        await expect(wrong).toHaveCount(1);
+        await wrong.locator('summary', { hasText: 'Cancel this entry' }).click();
+        const form = wrong.getByRole('form', { name: /^Cancel this entry:/ });
+        await form.getByLabel('Why is this entry cancelled?').fill('Synthetic: recorded on the wrong amount.');
+        await form.getByRole('button', { name: 'Cancel this entry' }).click();
+        // The form unmounts once the entry is cancelled (the page revalidates), so wait on the record.
+        await expect.poll(async () => db(async (c) => (await c.query<{ n: string }>(
+          'select count(*)::text as n from public.supplier_payments_made where task_id = $1 and voided_at is not null', [seeded.taskId])).rows[0]?.n),
+          { timeout: 30_000 }).toBe('1');
+        await page.reload();
+        await expect(wrong).toContainText('Cancelled');
+        await expect(wrong).toContainText('Reason: Synthetic: recorded on the wrong amount.');
+        // The cancelled entry does not count: still 38,000 to pay.
+        await expect(card).toContainText('Part paid');
+        await expect(card).toContainText('38,000');
+        const rows = await db(async (c) => (await c.query<{ amount: string; voided_by: string | null }>(
+          'select amount_paise::text as amount, voided_by::text from public.supplier_payments_made where task_id = $1 order by recorded_at', [seeded.taskId])).rows);
+        expect(rows).toEqual([{ amount: String(DEPOSIT * 100), voided_by: null }, { amount: String(WRONG * 100), voided_by: USERS.purchase.id }]);
+      });
+
+      await stepRun('5c · Purchase: the balance with a reference -> Paid in full; nothing is requested, approved or paid through the CRM', async () => {
+        const page = P.page;
+        const card = paymentsCard(page);
+        await card.getByRole('button', { name: 'Record a payment made' }).click();
+        const dlg = page.getByRole('dialog', { name: 'Record a payment made' });
+        await expect(dlg).toContainText('Still to pay: ₹38,000');
+        await dlg.getByLabel('Amount (₹)').fill(String(BALANCE));
+        await dlg.getByLabel('Paid on').fill(istToday());
+        await dlg.getByLabel('How it was paid').selectOption({ label: 'UPI' });
+        await dlg.getByLabel('Reference').fill(`SYNUPIB${stamp}`);
+        await dlg.getByRole('button', { name: 'Save payment' }).click();
+        await expect(dlg.getByRole('status')).toContainText('Payment recorded.', { timeout: 30_000 });
+        await dlg.getByRole('button', { name: 'Close', exact: true }).click();
+        await page.reload();
+        await expect(card).toContainText('Paid in full');
+        await expect(card).toContainText(`Proof: reference SYNUPIB${stamp}`);
+        await expect(card).not.toContainText('Still to pay');
+        const payStep = page.getByRole('list', { name: 'Purchase progress' }).getByRole('listitem').filter({ hasText: 'Payment' });
+        await expect(payStep).toContainText('Completed');
+        await shot(page, 'purchase-paid-in-full');
+        await noLeakOnPage(page, 'Work tab paid in full');
+        const paid = await db(async (c) => (await c.query<{ sum: string }>(
+          'select coalesce(sum(amount_paise), 0)::text as sum from public.supplier_payments_made where task_id = $1 and voided_at is null', [seeded.taskId])).rows[0]!.sum);
+        expect(paid).toBe(String(RATE_B * 100));
+        // Tracked only: no payment request, no company funding, no Accounts or Manager step.
+        expect(await db(async (c) => (await c.query('select 1 from public.supplier_payment_requests where task_id = $1', [seeded.taskId])).rows)).toEqual([]);
+        expect(await db(async (c) => (await c.query('select 1 from public.company_funding_requests where deal_id = $1', [seeded.dealId])).rows)).toEqual([]);
+        // The old money-out commands are closed while payments_tracking is On.
+        const old = await rpcAs(supabaseUrl!, publishableKey!, await accessTokenOf(P.context), 'supplier_payment_request_create', {
+          p_task_id: seeded.taskId, p_fields: { part: 'balance', amountPaise: '100000' }, p_request_id: randomUUID() });
+        expect(old.status, 'old payment request command refused').toBeGreaterThanOrEqual(400);
+        expect(old.body?.message).toBe('feature_off');
+      });
+
+      await stepRun('6 · Purchase has no payment to approve; the Manager has no approval for this Deal', async () => {
         await P.page.goto('/app/approvals');
         await expect(P.page.getByRole('button', { name: 'Approve payment' })).toHaveCount(0);
         await shot(P.page, 'purchase-approvals-not-for-you');
-      });
-
-      await stepRun('6c · Manager: Approvals shows the > ₹50,000 request; approve payment and company funding', async () => {
         M = await signIn(browser, 'manager', secrets.manager);
         contexts.push(M.context);
         const page = M.page;
         await page.goto('/app/approvals');
         await expect(page.getByRole('heading', { level: 1, name: 'Approvals' })).toBeVisible();
-        const pay = page.locator('#ap-payments').locator('article').filter({ hasText: balanceRef });
-        const payAny = page.locator('article').filter({ hasText: balanceRef });
-        const target = (await pay.count()) > 0 ? pay : payAny;
-        await expect(target.first()).toBeVisible();
-        await expect(target.first()).toContainText('38,000');
+        await expect(page.locator('main')).not.toContainText(seeded.dealRef);
+        await expect(page.getByRole('button', { name: 'Approve payment' })).toHaveCount(0);
+        await expect(page.getByRole('button', { name: 'Approve company funding' })).toHaveCount(0);
         await a11yBothWidths(page, 'Manager Approvals', { shotName: 'manager-approvals' });
-        await target.first().getByRole('button', { name: 'Approve payment' }).click();
-        await expect.poll(async () => db(async (c) => (await c.query<{ s: string; by: string }>('select status as s, approved_by::text as by from public.supplier_payment_requests where ref_no = $1', [balanceRef])).rows[0]!), { timeout: 30_000 }).toEqual({ s: 'approved', by: USERS.manager.id });
-        await page.reload();
-        await expect(page.getByRole('heading', { level: 1, name: 'Approvals' })).toBeVisible();
-        const fund = page.locator('article').filter({ hasText: balanceRef }).filter({ has: page.getByRole('button', { name: 'Approve company funding' }) });
-        if (await fund.first().waitFor({ state: 'visible', timeout: 15_000 }).then(() => true).catch(() => false)) {
-          await fund.first().getByRole('button', { name: 'Approve company funding' }).click();
-          await expect.poll(async () => db(async (c) => (await c.query<{ s: string }>(
-            `select f.status as s from public.company_funding_requests f join public.supplier_payment_requests p on p.id = f.payment_request_id where p.ref_no = $1`, [balanceRef])).rows[0]!.s), { timeout: 30_000 }).toBe('approved');
-          note('6c · manager funding approve', true, 'company funding above ₹50,000 approved by the Manager');
-        } else {
-          const route = await db(async (c) => (await c.query<{ route: string }>(
-            `select f.route from public.company_funding_requests f join public.supplier_payment_requests p on p.id = f.payment_request_id where p.ref_no = $1`, [balanceRef])).rows[0]?.route);
-          check('6c · manager funding item shown', false, `no "Approve company funding" for ${balanceRef} on Approvals (funding route ${route ?? 'none'})`);
-        }
-        await shot(page, 'manager-approved');
       });
 
-      await stepRun('7 · Purchase responses never carry selling, margin, receipt or funding amounts', async () => {
+      await stepRun('7 · Purchase responses never carry selling, margin or receipt amounts', async () => {
         // Revisit the Purchase pages once more so every read is captured after all money exists.
-        for (const path of ['/app/purchase', '/app/purchase?show=all', `/app/purchase/${seeded.taskId}`, workUrl(seeded.taskId), `/app/purchase/${seeded.taskId}?tab=files`, `/app/purchase/${seeded.taskId}?tab=history`, '/app/purchase/payments', '/app']) {
+        for (const path of ['/app/purchase', '/app/purchase?show=all', `/app/purchase/${seeded.taskId}`, workUrl(seeded.taskId), `/app/purchase/${seeded.taskId}?tab=files`, `/app/purchase/${seeded.taskId}?tab=history`, `/app/purchase/suppliers/${seeded.supplierB.id}`, '/app']) {
           await P.page.goto(path);
           await P.page.waitForLoadState('networkidle');
           await noLeakOnPage(P.page, path);
@@ -881,18 +984,21 @@ test.describe('Purchase department: real end-to-end flow (Purchase build)', () =
         const bodies = await Promise.all(purchaseResponses);
         const hits = bodies.flatMap((b) => leaksIn(b.body).map((l) => `${new URL(b.url).pathname}${new URL(b.url).search}: ${l}`));
         const read = bodies.filter((b) => b.readable).length;
-        // A check over bodies nobody could read proves nothing: require a real sample (about 65 of
-        // ~400 are readable in a full run; the rest navigated away first).
+        // A check over bodies nobody could read proves nothing: require a real sample.
         check('7 · no money leak · network responses', hits.length === 0 && read >= 20, read < 20 ? `only ${read} responses were readable` : hits.length ? [...new Set(hits)].slice(0, 10).join('; ') : `${read} readable responses clean (${bodies.length - read} navigated away before they could be read)`);
-        // Positive control: the values do exist for Accounts (the check is meaningful).
-        await A.page.goto('/app/accounts/supplier-payments?tab=all');
+        // Positive control: the receipt amount does exist for Accounts (the check is meaningful).
+        await A.page.goto(`/app/accounts/deals/${seeded.dealId}?tab=receipts`);
         const accountsHtml = await A.page.content();
-        check('7 · positive control (Accounts sees the funding amount)', moneyPatterns(FUNDING_PAISE).some((p) => p.test(accountsHtml)), 'funding 22,222.23 visible to Accounts');
+        check('7 · positive control (Accounts sees the receipt amount)', moneyPatterns(RECEIPT_PAISE).some((p) => p.test(accountsHtml)), 'receipt 7,777.77 visible to Accounts');
       });
     } finally {
       const report = { stamp, deal: seeded ? { id: seeded.dealId, reference: seeded.dealRef, taskId: seeded.taskId } : null, results };
       writeFileSync(join(shotDir, 'purchase-flow-results.json'), JSON.stringify(report, null, 2));
       await Promise.all(contexts.map((c) => c.close().catch(() => undefined)));
+      // Leave the stack as found.
+      if (noticesBefore !== undefined) {
+        await asUser(SUPER_ID, 'select public.admin_set_notices_enabled($1, $2) as r', [noticesBefore, 'Synthetic: Purchase flow real journey finished (local stack)']).catch(() => undefined);
+      }
     }
   });
 });

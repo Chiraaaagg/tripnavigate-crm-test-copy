@@ -141,8 +141,7 @@ test.describe('staff app frame: layout and behaviour', () => {
       '/app/admin/staff',
       '/app/admin/company',
       '/app/admin/finance-policy',
-      // Accounts phase (contract 11.8): Tally export switch and exception owner.
-      '/app/admin/accounts',
+      // Declutter (owner, 3 December 2026): the Accounts settings area (Tally export switch) is hidden.
       '/app/admin/integration',
       '/app/admin/workflow',
       '/app/admin/customer-messages',

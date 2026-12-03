@@ -4,11 +4,10 @@ import type { ReactNode } from 'react';
 import { StatusBadge } from '@/components/ui/badge';
 import { cn, focusRing } from '@/components/ui/cn';
 import { TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { bitrixCodeDetail, dayText, formatIst } from './deal-labels';
+import { dayText } from './deal-labels';
 import type { DealListRowVM } from './deals-list-view';
-import { BitrixName, DetailFacts, LateBadge, OwnerValue, RowDetails } from './list-parts';
+import { BitrixName, LateBadge, OwnerValue } from './list-parts';
 import type { LeadListRowVM } from './list-leads';
-import { DEAL_SEEN_BECAUSE, LEAD_SEEN_BECAUSE } from './list-seen-because';
 
 /*
  * One Leads row and one Deals row (Direction A, Batch 1 markup, moved here in
@@ -18,6 +17,10 @@ import { DEAL_SEEN_BECAUSE, LEAD_SEEN_BECAUSE } from './list-seen-because';
  * display helpers (no data access, no validation library); the Deals list
  * passes its Services and Progress cells in, so the service labels stay out
  * of the search bundle.
+ *
+ * Declutter (3 December 2026): no per-row "Details" fold (Bitrix codes, sync
+ * times, "why you see it") on either list, and the lead status and source are
+ * plain words without the Bitrix tag icon. Columns and paging stay.
  */
 
 /** Text the "Search this page" box matches: reference and title only (both already on screen). */
@@ -35,9 +38,6 @@ export function LeadsTableHeader() {
         <TableHead>Owner</TableHead>
         <TableHead>Branch</TableHead>
         <TableHead>Created</TableHead>
-        <TableHead>
-          <span className="sr-only">Details</span>
-        </TableHead>
       </TableRow>
     </TableHeader>
   );
@@ -62,10 +62,10 @@ export function LeadListRow({ lead }: { lead: LeadListRowVM }) {
         ) : null}
       </TableCell>
       <TableCell label="Status" className="align-top">
-        <BitrixName name={lead.status} kind="status" />
+        <BitrixName name={lead.status} kind="status" plain codeInline />
       </TableCell>
       <TableCell label="Source" className="align-top">
-        <BitrixName name={lead.source} kind="source" />
+        <BitrixName name={lead.source} kind="source" plain codeInline />
       </TableCell>
       <TableCell label="Owner" className="align-top">
         <OwnerValue owner={lead.owner} />
@@ -75,21 +75,6 @@ export function LeadListRow({ lead }: { lead: LeadListRowVM }) {
       </TableCell>
       <TableCell label="Created" className="align-top whitespace-nowrap">
         {dayText(lead.createdInBitrixAt)}
-      </TableCell>
-      {/* No stacked-card label: the control itself says "Details" (no "Details Details" on phones). */}
-      <TableCell label="" className="align-top">
-        <RowDetails reference={lead.reference}>
-          <DetailFacts
-            items={[
-              { label: 'Bitrix lead', value: `#${lead.details.sourceLeadId}` },
-              { label: 'Status', value: bitrixCodeDetail(lead.status) },
-              { label: 'Source', value: bitrixCodeDetail(lead.source) },
-              { label: 'Created in Bitrix', value: formatIst(lead.createdInBitrixAt) },
-              { label: 'Last checked with Bitrix', value: formatIst(lead.details.lastCheckedAt) },
-              { label: 'Why you see it', value: `You see this lead because ${LEAD_SEEN_BECAUSE[lead.details.relation]}.` },
-            ]}
-          />
-        </RowDetails>
       </TableCell>
     </TableRow>
   );
@@ -105,22 +90,16 @@ export function DealsTableHeader({ showServices }: { showServices: boolean }) {
         <TableHead>Owner</TableHead>
         {showServices ? <TableHead>Services</TableHead> : null}
         {showServices ? <TableHead>Progress</TableHead> : null}
-        <TableHead>
-          <span className="sr-only">Details</span>
-        </TableHead>
       </TableRow>
     </TableHeader>
   );
 }
 
-export type DealRowFact = { label: string; value: ReactNode };
-
 /**
- * One Deals row. `extraCells` (Services and Progress) and `extraFacts`
- * (services in detail) come from the server list only; search results have
- * no service summary and leave both out.
+ * One Deals row. `extraCells` (Services and Progress) come from the server
+ * list only; search results have no service summary and leave them out.
  */
-export function DealListRow({ deal: d, extraCells, extraFacts = [] }: { deal: DealListRowVM; extraCells?: ReactNode; extraFacts?: DealRowFact[] }) {
+export function DealListRow({ deal: d, extraCells }: { deal: DealListRowVM; extraCells?: ReactNode }) {
   return (
     <TableRow className="align-top" data-search={rowSearchText(d.reference, d.title)}>
       <TableCell label="Reference" className="align-top font-semibold whitespace-nowrap text-ink">
@@ -148,7 +127,7 @@ export function DealListRow({ deal: d, extraCells, extraFacts = [] }: { deal: De
       </TableCell>
       <TableCell label="Stage" className="align-top">
         {d.stage ? (
-          <BitrixName name={d.stage} kind="stage" />
+          <BitrixName name={d.stage} kind="stage" codeInline />
         ) : d.testRecord ? (
           <StatusBadge tone="warning" icon={FlaskConical}>
             Test record
@@ -161,24 +140,6 @@ export function DealListRow({ deal: d, extraCells, extraFacts = [] }: { deal: De
         <OwnerValue owner={d.owner} />
       </TableCell>
       {extraCells}
-      {/* No stacked-card label: the control itself says "Details" (no "Details Details" on phones). */}
-      <TableCell label="" className="align-top">
-        <RowDetails reference={d.reference}>
-          <DetailFacts
-            items={[
-              ...(d.details.sourceDealId ? [{ label: 'Bitrix deal', value: `#${d.details.sourceDealId}` }] : []),
-              ...(d.stage ? [{ label: 'Stage', value: bitrixCodeDetail(d.stage) }] : []),
-              { label: 'Branch', value: d.branchName },
-              { label: 'Created', value: dayText(d.details.createdOn) },
-              ...(d.details.lastCheckedAt ? [{ label: 'Last checked with Bitrix', value: formatIst(d.details.lastCheckedAt) }] : []),
-              ...(d.details.lastChangeAt ? [{ label: 'Last change received', value: formatIst(d.details.lastChangeAt) }] : []),
-              ...extraFacts,
-              ...(d.testRecord ? [{ label: 'Source', value: 'Test record (not from Bitrix)' }] : []),
-              { label: 'Why you can see this deal', value: DEAL_SEEN_BECAUSE[d.details.relation] },
-            ]}
-          />
-        </RowDetails>
-      </TableCell>
     </TableRow>
   );
 }

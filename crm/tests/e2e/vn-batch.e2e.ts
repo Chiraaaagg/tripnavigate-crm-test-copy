@@ -52,31 +52,31 @@ async function settled(page: Page) {
 }
 
 test.describe('Customer & trip from the Bitrix Deal (items 1 and 2)', () => {
-  test('Deal facts are one read-only line; no trip inputs; Correct explains Bitrix', async ({ page }) => {
+  test('Deal facts are grey read-only fields with one note; no Correct dialog (declutter)', async ({ page }) => {
+    // Declutter (fixes-booknow.md row 1, owner answer Q17): the Deal's values are labelled read-only fields; no "Refresh from Bitrix".
     await open(page, 'bookform-vn-deal--travellers');
     const card = main(page).locator('section#customer');
-    const line = card.locator('[data-slot="deal-facts"]');
-    await expect(line).toContainText('Himachal');
-    await expect(line).toContainText('4 travellers (2 adults, 1 child, 1 infant)');
-    await expect(line).toContainText('Domestic');
-    // Book now v2 (change 1): "Trip facts from the Bitrix Deal", locked here.
-    await expect(line).toContainText('Trip facts from the Bitrix Deal');
-    for (const label of ['Destination', 'Travel date', 'Return date', 'Trip', 'Adults', 'Children', 'Infants']) await expect(card.getByLabel(label, { exact: true })).toHaveCount(0);
-    await card.getByRole('button', { name: 'Correct' }).click();
-    const dialog = page.getByRole('dialog', { name: 'Correct trip details in Bitrix' });
-    await expect(dialog).toContainText('come from the Bitrix Deal');
-    await expect(dialog.getByRole('button', { name: 'Refresh from Bitrix now' })).toBeVisible();
-    await page.keyboard.press('Escape');
-    await expect(dialog).toBeHidden();
-    await expect(card.getByRole('button', { name: 'Correct' })).toBeFocused();
+    await expect(card.locator('[data-slot="deal-facts"]')).toHaveCount(0);
+    await expect(card).not.toContainText('Trip facts from the Bitrix Deal');
+    await expect(card.getByLabel('Destination', { exact: true })).toHaveValue('Himachal');
+    await expect(card.getByLabel('Trip type', { exact: true })).toHaveValue('Domestic');
+    await expect(card.getByLabel('Return date', { exact: true })).toHaveValue(/6 nights/);
+    for (const label of ['Destination', 'Travel date', 'Return date', 'Trip type', 'Adults', 'Children', 'Infants']) {
+      await expect(card.getByLabel(label, { exact: true })).toHaveAttribute('readonly', '');
+    }
+    await expect(card.locator('[data-slot="deal-fields-note"]')).toHaveText('Grey fields come from the Deal. To change them, change the Deal. Changes made on the Deal show here within a few minutes.');
+    await expect(card.getByRole('button', { name: 'Correct' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Refresh from Bitrix now' })).toHaveCount(0);
   });
 
   test('only missing values are asked; an unclassified destination asks Domestic or International', async ({ page }) => {
     await open(page, 'bookform-vn-gaps--travellers');
     const card = main(page).locator('section#customer');
-    await expect(card.getByLabel('Destination', { exact: true })).toHaveCount(0);
-    await expect(card.getByLabel('Travel date', { exact: true })).toHaveCount(0);
-    await expect(card.getByLabel('Trip', { exact: true })).toBeVisible();
+    // Declutter: the Deal's values show as grey read-only fields; only the missing ones can be typed.
+    await expect(card.getByLabel('Destination', { exact: true })).toHaveAttribute('readonly', '');
+    await expect(card.getByLabel('Travel date', { exact: true })).toHaveAttribute('readonly', '');
+    await expect(card.getByLabel('Trip type', { exact: true })).toBeVisible();
+    await expect(card.getByLabel('Trip type', { exact: true })).not.toHaveAttribute('readonly', '');
     // The Deal gave a total but no split: the counts are asked, the total stays the Deal's.
     await expect(card.getByRole('spinbutton', { name: 'Adults' })).toBeVisible();
     await expect(card.locator('#bf-pax-total')).toContainText('Total: 4 (from the Deal)');
@@ -111,8 +111,12 @@ test.describe('Customer & trip from the Bitrix Deal (items 1 and 2)', () => {
   test('without Deal facts every trip value is asked once (switch off)', async ({ page }) => {
     await open(page, 'bookform-vn-nodeal--travellers');
     const card = main(page).locator('section#customer');
-    for (const label of ['Destination', 'Travel date', 'Return date', 'Trip', 'Adults', 'Children', 'Infants']) await expect(card.getByLabel(label, { exact: true })).toBeVisible();
+    for (const label of ['Destination', 'Travel date', 'Return date', 'Trip type', 'Adults', 'Children', 'Infants']) {
+      await expect(card.getByLabel(label, { exact: true })).toBeVisible();
+      await expect(card.getByLabel(label, { exact: true })).not.toHaveAttribute('readonly', '');
+    }
     await expect(card.locator('[data-slot="deal-facts"]')).toHaveCount(0);
+    await expect(card.locator('[data-slot="deal-fields-note"]')).toHaveCount(0);
   });
 });
 
@@ -121,7 +125,9 @@ test.describe('Passenger slots and details (items 2 and 3)', () => {
     await open(page, 'bookform-vn-gaps--travellers');
     const pax = main(page).locator('section#passengers');
     const counts = main(page).locator('section#customer');
-    const adultRows = pax.getByRole('textbox', { name: /^Passenger \d full name$/ }).and(page.getByPlaceholder('Adult · full name'));
+    // Declutter (fixes-booknow.md "Passengers"): the type is named under each name box, not in the placeholder.
+    // The row's text runs the row number into the type ("1Adult"), so match the type element itself, exactly.
+    const adultRows = pax.getByRole('list', { name: 'Passengers' }).getByRole('listitem').filter({ has: page.getByText('Adult', { exact: true }) });
     await expect(pax.getByRole('button', { name: 'Add passenger' })).toHaveCount(0);
     // Book now v2: the Deal gave only the total; the rows follow the adults typed here.
     await counts.getByRole('spinbutton', { name: 'Adults' }).fill('3');
@@ -155,7 +161,9 @@ test.describe('Passenger slots and details (items 2 and 3)', () => {
     await main(page).getByRole('button', { name: 'Attach ID proof for Sample Traveller A' }).click();
     const dialog = page.getByRole('dialog', { name: /ID proof · Sample Traveller A/ });
     await expect(dialog.getByLabel('ID proof file')).toBeVisible();
-    await expect(dialog.getByRole('checkbox', { name: /Customer agreed/ })).not.toBeChecked();
+    // Owner, 24 November 2026: the consent box comes pre-ticked; unticked, nothing is sent.
+    await expect(dialog.getByRole('checkbox', { name: /Customer agreed/ })).toBeChecked();
+    await dialog.getByRole('checkbox', { name: /Customer agreed/ }).uncheck();
     await dialog.getByRole('button', { name: 'Attach ID proof for Sample Traveller A' }).click();
     await expect(dialog.getByRole('alert')).toBeVisible();
     await dialog.getByRole('button', { name: 'Done' }).click();
@@ -261,7 +269,9 @@ test.describe('Hotel, car and flight editors (items 4, 6, 7, 8)', () => {
     await expect(drawer.locator('#svc-who-line')).toContainText('3 of 4 chosen');
     // Book now v2 (change 19): screenshots are part of the drawer ("Attach a screenshot"), not a second step.
     await expect(drawer.getByRole('button', { name: /Attach ticket screenshot|Save and attach screenshot/ })).toHaveCount(0);
-    await expect(drawer).toContainText('Requested flight, not an issued ticket.');
+    // Declutter (fixes-booknow.md "Flights"): the subtitle is gone; one footer line says who books it.
+    await expect(drawer).not.toContainText('Requested flight, not an issued ticket.');
+    await expect(drawer).toContainText('The Flight team books from this and adds the PNR and tickets later.');
   });
 
   test('new flight: nobody chosen is refused in words; the picked airports stay', async ({ page }) => {
@@ -269,10 +279,16 @@ test.describe('Hotel, car and flight editors (items 4, 6, 7, 8)', () => {
     await main(page).getByRole('button', { name: 'Add flight' }).click();
     const drawer = page.getByRole('dialog', { name: 'Add flight' });
     await settled(page);
+    // The pointer still rests where "Add flight" was clicked. With the drawer subtitle gone (declutter) the airport
+    // list opens under it, and hovering an option highlights it (onMouseEnter), so Enter would pick that option.
+    // Park the pointer outside the drawer; the keyboard then picks the first result, as staff typing would.
+    await page.mouse.move(0, 0);
     await drawer.locator('#ap-from').fill('DEL');
     await drawer.locator('#ap-from').press('Enter');
+    await expect(drawer.locator('#ap-from')).toHaveValue('Delhi (DEL)');
     await drawer.locator('#ap-to').fill('JDH');
     await drawer.locator('#ap-to').press('Enter');
+    await expect(drawer.locator('#ap-to')).toHaveValue('Jodhpur (JDH)');
     await drawer.getByRole('group', { name: 'Passengers flying' }).getByRole('button', { name: /^All \d/ }).click();
     await drawer.getByRole('button', { name: 'Save flight' }).click();
     await expect(drawer.locator('#svc-problem')).toContainText('Choose who flies.');
@@ -338,7 +354,7 @@ test.describe('Bill To: search first, Add customer (item 9)', () => {
     await dialog.getByRole('button', { name: 'Save customer' }).click();
     await expect(dialog).toBeHidden();
     await expect(bill.locator('[data-slot="bill-to-summary"]')).toContainText('Sample New Co');
-    await expect(bill).toContainText('added to the customer list (Not checked)');
+    await expect(bill).toContainText('Customer added. Bill To filled in from the customer list.');
   });
 
   test('a personal ID file without the consent tick is refused before anything is sent', async ({ page }) => {
@@ -353,6 +369,9 @@ test.describe('Bill To: search first, Add customer (item 9)', () => {
     await dialog.getByLabel('State').selectOption('07');
     await dialog.getByLabel('PIN code').fill('110001');
     await dialog.getByLabel('ID proof').setInputFiles({ name: 'id.png', mimeType: 'image/png', buffer: Buffer.from([137, 80, 78, 71]) });
+    // Owner, 24 November 2026: the consent box comes pre-ticked; unticked, nothing is sent.
+    await expect(dialog.getByRole('checkbox', { name: 'Customer agreed to share this ID' })).toBeChecked();
+    await dialog.getByRole('checkbox', { name: 'Customer agreed to share this ID' }).uncheck();
     await dialog.getByRole('button', { name: 'Save customer' }).click();
     await expect(dialog.getByRole('checkbox', { name: 'Customer agreed to share this ID' })).toBeFocused();
     await expect(dialog).toContainText('Tick that the customer agreed');

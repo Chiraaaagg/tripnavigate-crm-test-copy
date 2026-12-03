@@ -21,6 +21,10 @@ import { SWITCH_WORDS } from './text';
  *  - sync scope (Bitrix scope): "Which deals come in", "Bring in deals only
  *    when won" and "Bring in leads whose Bitrix owner is not a CRM
  *    salesperson" (its words are marked `scope`).
+ * Declutter (DC6, owner, 3 December 2026): the three change-over switches
+ * ("One approval per package", "Payments made tracking", "One-person payment
+ * check") change who approves and checks money, so they join the finance
+ * mode family: their reason is required.
  * Those actions never call withOptionalReason. Everything else takes the
  * optional reason: the other Features switches, the Bitrix switches outside
  * the scope (Bitrix names, trip facts, trip details, and "Copy ID proofs to
@@ -46,9 +50,13 @@ export const REQUIRED_REASON_FAMILIES: readonly RequiredReasonFamily[] = ['finan
 /** Features switches that start real department work (tasks for Purchase, Flight and the Visa desk). */
 export const REAL_WORK_SWITCHES: readonly ChangeableSwitchKey[] = ['service_items_enabled', 'visa_passport_tasks_enabled'];
 
+/** Declutter change-over switches (build contract section 1): money approval and checking rules, reason required. */
+export const MONEY_RULE_SWITCHES: readonly ChangeableSwitchKey[] = ['package_single_approval', 'payments_tracking', 'receipt_one_person'];
+
 /** The family of a switch of the shared change action, or null when it is outside the four (optional reason). */
 export function switchFamily(key: ChangeableSwitchKey): RequiredReasonFamily | null {
   if (SWITCH_WORDS[key].scope) return 'bitrix_scope';
+  if (MONEY_RULE_SWITCHES.includes(key)) return 'finance_mode';
   if (REAL_WORK_SWITCHES.includes(key)) return 'real_booking';
   return null;
 }

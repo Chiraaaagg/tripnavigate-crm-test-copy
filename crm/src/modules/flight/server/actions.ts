@@ -120,6 +120,28 @@ export async function claimFlightGroupAction(_prev: Prev<GroupClaimResult>, form
   }
 }
 
+/**
+ * "Take" on a Flight queue row (declutter DC3). The shared row button
+ * (views/department/queue-take.tsx) posts one hidden field only, so the row
+ * sends the Deal id and the server makes the request id. A repeated click is
+ * a new request: the database answers "already yours" (claimedExisting), or
+ * task_conflict when a colleague took the flights first.
+ */
+export async function takeFlightGroupFromQueueAction(_prev: Prev<GroupClaimResult>, formData: FormData): Promise<FlightActionResult<GroupClaimResult>> {
+  const staff = await requireStaff();
+  const dealId = readUuid(formData, FLIGHT_FIELD.dealId);
+  if (!dealId) return missing(FLIGHT_FIELD.dealId);
+  const requestId = readRequestId(formData) ?? crypto.randomUUID();
+  try {
+    const result = await groupClaim(asRpcClient(staff.supabase), { dealId, requestId });
+    revalidateFlight(dealId);
+    return { ok: true, data: result, message: result.claimedTaskIds.length ? FLIGHT_DONE_TEXT.claimed : FLIGHT_DONE_TEXT.claimedExisting };
+  } catch (error) {
+    if (isCode(error, 'task_conflict')) revalidateFlight(dealId);
+    return failFrom(error);
+  }
+}
+
 /** Branch Manager: move the Deal's in-progress flights to another Flight person (reason 10..300). */
 export async function reassignFlightGroupAction(
   _prev: Prev<GroupReassignResult>,

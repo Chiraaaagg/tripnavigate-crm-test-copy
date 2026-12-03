@@ -59,7 +59,7 @@ const filters = (current: LeadListFilter): ListFiltersVM<LeadListFilter> => ({
   scopeText: 'Counts include all pages.',
 });
 const dealFilters: ListFiltersVM<DealListFilter> = {
-  chips: [{ filter: 'all', label: 'All deals you can see', count: 1, href: '/app/deals', current: true }],
+  chips: [{ filter: 'all', label: 'All', count: 1, href: '/app/deals', current: true }],
   scopeText: 'Counts include all pages.',
 };
 

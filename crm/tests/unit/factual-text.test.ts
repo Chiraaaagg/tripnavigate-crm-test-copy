@@ -46,20 +46,23 @@ const changeButtons = (html: string) => html.match(/>Change [^<]+</g) ?? [];
 describe('Settings · Features (was the Workflow switches page)', () => {
   it('every switch is named and nothing claims a default state', () => {
     const html = render(states({ service_items_enabled: 'on', intake_prompt_enabled: 'off', visa_passport_tasks_enabled: 'off', prefill_auto_fill: 'off', referral_drafts: 'off', deals_work_filters: 'off', phone_search: 'off', staff_walkthrough: 'off', ...DC_OFF }));
-    for (const key of ['service_items_enabled', 'intake_prompt_enabled', 'visa_passport_tasks_enabled', 'prefill_auto_fill', 'referral_drafts', 'deals_work_filters', 'phone_search', 'staff_walkthrough', 'package_single_approval', 'payments_tracking', 'receipt_one_person'] as const) {
+    // Declutter (DC6): Referral drafts has no row (off with Quotations).
+    for (const key of ['service_items_enabled', 'intake_prompt_enabled', 'visa_passport_tasks_enabled', 'prefill_auto_fill', 'deals_work_filters', 'phone_search', 'staff_walkthrough', 'package_single_approval', 'payments_tracking', 'receipt_one_person'] as const) {
       expect(html).toContain(SWITCH_WORDS[key].title.replace('&', '&amp;'));
     }
+    expect(html).not.toContain(SWITCH_WORDS.referral_drafts.title);
     expect(html).not.toMatch(/by default|Both switches|restores the previous behaviour/);
-    expect(changeButtons(html)).toHaveLength(11);
+    expect(changeButtons(html)).toHaveLength(10);
   });
 
   it('a switch the database did not return shows Unknown with no change form; known switches keep theirs', () => {
     const html = render(states({ service_items_enabled: 'on', intake_prompt_enabled: 'off', prefill_auto_fill: 'off', referral_drafts: 'off', deals_work_filters: 'off', phone_search: 'off', staff_walkthrough: 'off', ...DC_OFF }));
     expect(html.match(/data-state="unknown"/g)).toHaveLength(1);
-    expect(html.match(/data-state="off"/g)).toHaveLength(9);
+    // DC6: referral_drafts is read as off but has no row, so eight Off rows.
+    expect(html.match(/data-state="off"/g)).toHaveLength(8);
     expect(html.match(/data-state="on"/g)).toHaveLength(1);
     expect(html).toContain(SETTINGS_TEXT.unknownOne);
-    expect(changeButtons(html)).toHaveLength(10);
+    expect(changeButtons(html)).toHaveLength(9);
     expect(html).not.toContain(`Change ${SWITCH_WORDS.visa_passport_tasks_enabled.title}`);
   });
 
@@ -70,13 +73,20 @@ describe('Settings · Features (was the Workflow switches page)', () => {
     expect(html).not.toContain(`Change ${SWITCH_WORDS.prefill_auto_fill.title}`);
   });
 
-  it('Batch 3: the referral drafts row reads its own switch (never another switch, never Off when not reported)', () => {
+  it('DC6: no Referral drafts row whether or not it is reported; the three change-over rows are Not known when not reported, never Off', () => {
     const unknown = render(states({ service_items_enabled: 'on', intake_prompt_enabled: 'on', visa_passport_tasks_enabled: 'on', prefill_auto_fill: 'on', deals_work_filters: 'on', phone_search: 'on', staff_walkthrough: 'on' }));
-    expect(unknown).not.toContain(`Change ${SWITCH_WORDS.referral_drafts.title}`);
-    const off = render(states({ service_items_enabled: 'on', intake_prompt_enabled: 'on', visa_passport_tasks_enabled: 'on', prefill_auto_fill: 'on', referral_drafts: 'off', deals_work_filters: 'on', phone_search: 'on', staff_walkthrough: 'on' }));
+    expect(unknown).not.toContain(SWITCH_WORDS.referral_drafts.title);
+    expect(unknown.match(/data-state="unknown"/g)).toHaveLength(3);
+    expect(unknown).not.toMatch(/data-state="off"/);
+    for (const key of ['package_single_approval', 'payments_tracking', 'receipt_one_person'] as const) {
+      expect(unknown).toContain(SWITCH_WORDS[key].title);
+      expect(unknown).not.toContain(`Change ${SWITCH_WORDS[key].title}`);
+    }
+    const off = render(states({ service_items_enabled: 'on', intake_prompt_enabled: 'on', visa_passport_tasks_enabled: 'on', prefill_auto_fill: 'on', referral_drafts: 'off', deals_work_filters: 'on', phone_search: 'on', staff_walkthrough: 'on', ...DC_OFF }));
     expect(off.match(/data-state="on"/g)).toHaveLength(7);
-    expect(off.match(/data-state="off"/g)).toHaveLength(1);
-    expect(off).toContain(`Change ${SWITCH_WORDS.referral_drafts.title}`);
+    expect(off.match(/data-state="off"/g)).toHaveLength(3);
+    expect(off).not.toContain(SWITCH_WORDS.referral_drafts.title);
+    for (const key of ['package_single_approval', 'payments_tracking', 'receipt_one_person'] as const) expect(off).toContain(`Change ${SWITCH_WORDS[key].title}`);
   });
 
   it('a settings read that failed or is not installed: every switch Unknown, no change form, never Off', () => {

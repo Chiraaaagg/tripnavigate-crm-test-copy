@@ -101,7 +101,8 @@ export function visaLineText(a: VisaApplicantDTO, serviceType: VisaServiceType):
   if (a.visaKind.value === 'e_visa') return VISA_LINE_TEXT.evisa;
   if (a.visaKind.value !== 'sticker') return null;
   const returned = a.closed && a.closed.reason !== 'reapplied' && a.handover?.method !== 'not_with_us';
-  const custody = returned ? VISA_LINE_TEXT.passportReturned : a.applied?.passportTaken ? VISA_LINE_TEXT.passportWithUs : VISA_LINE_TEXT.passportNotWithUs;
+  // Declutter: no passport tick any more, so an untaken passport is not claimed as "not with us".
+  const custody = returned ? VISA_LINE_TEXT.passportReturned : a.applied?.passportTaken ? VISA_LINE_TEXT.passportWithUs : null;
   const jurisdiction = a.jurisdiction.required
     ? VISA_LINE_TEXT.jurisdiction.replace('{place}', a.jurisdiction.place ?? '')
     : a.jurisdiction.required === false

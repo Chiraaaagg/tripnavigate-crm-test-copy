@@ -1,3 +1,4 @@
+import type { KeptApprovalsCounts } from '@/modules/approvals/contracts';
 import type { MyWorkCounts } from '@/modules/fulfilment/contracts';
 import { SETTINGS_PREFIX, settingsHomeHref, settingsTabsFor } from '@/modules/settings/contracts';
 import type { SupplierMoneyHomeCounts } from '@/modules/supplier-money/contracts';
@@ -319,6 +320,8 @@ export interface MenuCountSources {
   myWork?: MyWorkCounts | 'failed';
   supplierMoney?: SupplierMoneyHomeCounts | 'failed';
   flight?: FlightMenuCounts | 'failed';
+  /** The Manager's kept approvals (costs, fares, cancellations, changes). */
+  approvals?: KeptApprovalsCounts | 'failed';
 }
 
 const num = (n: unknown): n is number => typeof n === 'number' && Number.isFinite(n) && n >= 0;
@@ -357,7 +360,7 @@ export function menuCountsFrom(src: MenuCountSources, roles: MenuCountRoles): Me
   if (roles.purchase && src.supplierMoney !== undefined) put('/app/purchase', moneyFailed, [money?.purchaseTasksNotTaken]);
   if (roles.flight && src.flight !== undefined) put('/app/flight', flightFailed, [flight?.flightDealsNotTaken, flight?.flightDealsMine]);
   if (roles.visa && src.myWork !== undefined) put('/app/visa', workFailed, [work?.visaTasksWaiting]);
-  if (roles.branchManager && src.supplierMoney !== undefined) put('/app/approvals', moneyFailed, [money?.managerApprovals ?? money?.requestsToApprove]);
+  if (roles.branchManager && src.approvals !== undefined) put('/app/approvals', src.approvals === 'failed', [src.approvals === 'failed' ? null : src.approvals.total]);
   if (roles.accounts && src.myWork !== undefined) {
     // "Packages waiting" is waitingForMe only when Accounts is the one role it counts for (as on Home).
     const reviewsOnly = !roles.bookings && !roles.purchase && !roles.visa;
@@ -369,10 +372,11 @@ export function menuCountsFrom(src: MenuCountSources, roles: MenuCountRoles): Me
 }
 
 /** Which existing reads the menu needs for these roles (so a person with none of them costs no read). */
-export function menuCountReads(roles: MenuCountRoles): { myWork: boolean; supplierMoney: boolean; flight: boolean } {
+export function menuCountReads(roles: MenuCountRoles): { myWork: boolean; supplierMoney: boolean; flight: boolean; approvals: boolean } {
   return {
     myWork: roles.visa || roles.accounts,
-    supplierMoney: roles.purchase || roles.branchManager,
+    supplierMoney: roles.purchase,
     flight: roles.flight,
+    approvals: roles.branchManager,
   };
 }

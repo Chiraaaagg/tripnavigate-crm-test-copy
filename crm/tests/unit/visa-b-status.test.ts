@@ -13,6 +13,10 @@ import {
   visaQueueFilter,
   visaStepViews,
 } from '@/modules/visa/status';
+import { feePaidByText } from '@/views/visa/labels';
+import { visaRowNext } from '@/views/visa/queue';
+import type { VisaWorkspace } from '@/views/visa/types';
+import { withoutFeeReview } from '@/views/visa/work-tab';
 
 /** Visa build, track B: refusal maps, DTO allowlists and display words (contract sections 6.1, 8, 9). Synthetic values only. */
 
@@ -133,7 +137,8 @@ describe('display words', () => {
   it('applicant chips and visa line', () => {
     expect(visaApplicantChips(applicant({ ready: true, notReady: [] }))).toEqual(['Ready']);
     expect(visaApplicantChips(applicant({ removed: true, travellerChanged: { was: 'A', now: 'B' } }))).toEqual(['Not applied', 'Removed from the booking', 'Traveller changed']);
-    expect(visaLineText(applicant(), 'visa')).toBe('Sticker visa · Passport not with us · Jurisdiction New Delhi');
+    // Declutter: without the removed passport tick nothing is said about the passport.
+    expect(visaLineText(applicant(), 'visa')).toBe('Sticker visa · Jurisdiction New Delhi');
     expect(visaLineText(applicant({ visaKind: { value: 'e_visa', source: 'desk' } }), 'visa')).toBe('E-visa · Passport photo only');
     expect(visaLineText(applicant(), 'passport')).toBeNull();
     const taken = applicant({ state: 'decision_pending', applied: { reference: 'R', appliedOn: '2026-11-07', clubId: null, clubWith: [], remark: null, passportTaken: true },
@@ -164,5 +169,57 @@ describe('display words', () => {
     expect(visaQueueFilter(tasks, 'mine')).toHaveLength(1);
     expect(visaNoticeText({ outcome: 'approved', travellerName: 'Synthetic Traveller' })).toBe('Visa approved for Synthetic Traveller');
     expect(visaNoticeText({ outcome: 'rejected', travellerName: null })).toBe('Visa rejected for the traveller');
+  });
+});
+
+/** Declutter DC3 (owner-approved plan, 3 December 2026): the Visa desk without the fee review with Accounts. */
+describe('declutter DC3 display rules', () => {
+  it('"Government fee paid by" reads "Company pays" (no Accounts review words)', () => {
+    expect(feePaidByText('company')).toBe('Company pays');
+    expect(feePaidByText('customer')).toBe('Customer pays the government fee directly');
+    expect(feePaidByText(null)).toBe('Not decided yet');
+  });
+
+  it('queue: a desk row nobody holds offers "Take" (it takes the task); Manager and colleague rows offer nothing', () => {
+    const row = (over: Record<string, unknown>) =>
+      ({ taskId: TASK, status: { code: 'not_taken', step: null, text: 'Not taken' }, assignedToYou: false, assigneeName: null, canTake: true, isManagerView: false, ...over }) as never;
+    expect(visaRowNext(row({}))).toEqual({ text: 'Take this task', take: true, button: { label: 'Take', href: `/app/visa/${TASK}`, primary: true } });
+    expect(visaRowNext(row({ isManagerView: true, canTake: false }))).toEqual({ text: 'The Visa and passport desk takes this task' });
+    expect(visaRowNext(row({ status: { code: 'in_progress', step: 'ready', text: '' }, assigneeName: 'Synthetic Colleague' })).button).toBeUndefined();
+    expect(visaRowNext(row({ status: { code: 'in_progress', step: null, text: '' }, assignedToYou: true, assigneeName: 'You' })).take).toBeUndefined();
+  });
+
+  it('Work tab: the Appointment card gets the workspace without returned fees and receipt-less drafts', () => {
+    const fee = (expenseStatus: string | null) => ({ entryId: `f-${expenseStatus}`, costKind: 'government_fee', amountPaise: '650000', paidBy: 'company', expenseStatus });
+    const ws = {
+      taskId: TASK,
+      returnedFees: [{ entryId: 'f-returned', applicantName: 'Synthetic Traveller', costKind: 'government_fee', amountPaise: '650000', returnReason: null, rowVersion: 1 }],
+      applicants: [{ applicationId: APP, fees: [fee('draft'), fee('returned'), fee('accepted'), fee(null)] }],
+    } as unknown as VisaWorkspace;
+    const out = withoutFeeReview(ws);
+    expect(out.returnedFees).toEqual([]);
+    expect(out.applicants[0]!.fees.map((f) => f.expenseStatus)).toEqual([null, 'returned', 'accepted', null]);
+    // The real workspace is left untouched (the Passengers and costs cards still read it).
+    expect(ws.returnedFees).toHaveLength(1);
+    expect(ws.applicants[0]!.fees[0]!.expenseStatus).toBe('draft');
+  });
+
+  // Lead round 2 (owner, 3 December 2026): "OK, checked" is back, only for a traveller under the traveller_changed hold.
+  it('renamed traveller: the hold, the chip and the "OK, checked" grant reach the screen; the refusal names the button', () => {
+    const renamed = applicant({
+      travellerChanged: { was: 'Synthetic Vikram Rao', now: 'Synthetic Vikram R. Rao' },
+      notReady: ['traveller_changed'],
+      can: { edit: true, select: false, decide: false, handover: false, deliver: false, withdraw: true, reapply: false, confirmTraveller: true },
+    });
+    expect(renamed.travellerChanged).toEqual({ was: 'Synthetic Vikram Rao', now: 'Synthetic Vikram R. Rao' });
+    expect(renamed.can.confirmTraveller).toBe(true);
+    expect(renamed.notReady).toContain('traveller_changed');
+    expect(visaApplicantChips(renamed)).toContain('Traveller changed');
+    expect(VISA_ERROR_TEXT.traveller_changed).toContain('"OK, checked"');
+    // Without the hold the database grants nothing, and the screen shows no button.
+    const plain = applicant();
+    expect(plain.travellerChanged).toBeNull();
+    expect(plain.can.confirmTraveller).toBe(false);
+    expect(visaApplicantChips(plain)).not.toContain('Traveller changed');
   });
 });

@@ -3,7 +3,6 @@ import {
   CircleDashed,
   ClipboardCheck,
   Clock,
-  FileCheck2,
   FlaskConical,
   Hotel,
   Hourglass,
@@ -20,26 +19,26 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { StatusBadge, type StatusTone } from '@/components/ui/badge';
 import { buttonVariants } from '@/components/ui/button';
-import { cn, focusRing } from '@/components/ui/cn';
+import { cn } from '@/components/ui/cn';
 import { Notice } from '@/components/ui/notice';
-import { Fold } from '@/components/ui/fold';
 import { JumpButton } from '@/components/ui/jump-links';
 import { RecordHeader } from '@/components/ui/record-header';
 import type { DealHeaderVM, DealPrimaryAction, DealStatusWord, DealTab } from '@/modules/deals/workspace-contract';
-import { bitrixNameUnrecognised, formatIst, recordOwnerText } from '../deal-labels';
-import { BitrixName, LateRecordNotice, OwnerValue } from '../list-parts';
+import { formatIst, recordOwnerText } from '../deal-labels';
+import { LateRecordNotice, OwnerValue } from '../list-parts';
 
 /*
  * Deal record header (P-HEADER, DE-02, copy §16.3): customer and trip, status
- * word with an icon (never colour alone), Bitrix stage, owner, "From lead",
- * one "Next:" line and exactly ONE primary action (or none, when the viewer
- * does not act next). Catalog gap G9 (composition of the design-system page
- * header, badge, notice and button). Never carries money.
+ * word with an icon (never colour alone), owner, one "Next:" line and exactly
+ * ONE primary action (or none, when the viewer does not act next). Catalog gap
+ * G9 (composition of the design-system page header, badge, notice and button).
+ * Never carries money. Declutter DC1: no "· You", no hint under the button, no
+ * "From lead" (now on Overview) and no "Details" fold (stage and lead are on
+ * Overview); the live-update indicator is kept mounted but not shown.
  */
 
 const STATUS_LOOK: Record<DealStatusWord, { tone: StatusTone; icon: LucideIcon }> = {
   'Not started': { tone: 'neutral', icon: CircleDashed },
-  'Quotation accepted': { tone: 'brand', icon: FileCheck2 },
   'Booking in progress': { tone: 'info', icon: PencilLine },
   'Ready to submit': { tone: 'info', icon: ClipboardCheck },
   'Waiting for Accounts': { tone: 'neutral', icon: Send },
@@ -80,13 +79,20 @@ function PrimaryLink({ action, onServicesTab }: { action: Exclude<DealPrimaryAct
   );
 }
 
+/** "Next:" text as a sentence: first letter capital, one final full stop ("Waiting for Purchase to arrange the services."). */
+export function nextSentence(text: string): string {
+  const trimmed = text.trim();
+  if (trimmed === '') return trimmed;
+  const capital = trimmed.charAt(0).toUpperCase() + trimmed.slice(1);
+  return /[.!?]$/.test(capital) ? capital : `${capital}.`;
+}
+
 /**
  * Deal record header (C4 RecordHeader, R2): line 1 back link and Deal
  * reference; line 2 customer and trip (the one h1), booking status, services
- * progress, owner, From lead; line 3 "Next:" with the ONE primary action (the
- * Start booking form is the route's server-action form, so this row is drawn
- * here with the RecordHeader look). System facts (Bitrix stage, live updates)
- * are folded under Details. Never carries money.
+ * progress, owner; line 3 "Next:" with the ONE primary action (the Start
+ * booking form is the route's server-action form, so this row is drawn here
+ * with the RecordHeader look). Never carries money.
  */
 export function DealWorkspaceHeader({
   header,
@@ -102,7 +108,6 @@ export function DealWorkspaceHeader({
   const primary = header.primary;
   const action =
     primary === null ? undefined : primary.kind === 'start_booking' ? (startBookingForm ?? undefined) : <PrimaryLink action={primary} onServicesTab={currentTab === 'services'} />;
-  const actor = header.next.actor;
   const owner = recordOwnerText(header.owner);
   return (
     <div className="mb-4" data-slot="deal-header">
@@ -128,18 +133,6 @@ export function DealWorkspaceHeader({
             ) : null}
             {/* Waiting for an owner is a status word with an icon (never a name). */}
             {owner === null ? <OwnerValue owner={header.owner} /> : null}
-            {header.leadLink ? (
-              <span className="min-w-0 wrap-anywhere text-copy">
-                From lead{' '}
-                {/* Underlined: a link is never told apart by colour alone (WCAG 1.4.1). */}
-                <Link
-                  href={header.leadLink.href}
-                  className={cn('rounded-chip font-semibold text-brand-strong underline decoration-1 underline-offset-4 hover:text-brand-deep hover:decoration-2', focusRing)}
-                >
-                  {header.leadLink.reference}
-                </Link>
-              </span>
-            ) : null}
           </>
         }
       />
@@ -147,14 +140,10 @@ export function DealWorkspaceHeader({
         className="mt-3 flex flex-col gap-2.5 rounded-control border border-line bg-card px-3.5 py-2.5 sm:flex-row sm:items-center sm:justify-between"
         data-slot="next-step"
       >
-        <div className="flex min-w-0 flex-col gap-1">
-          <p className="m-0 text-base text-copy" data-slot="deal-next">
-            <span className="font-semibold text-ink">Next: </span>
-            {header.next.text}
-            {actor ? <span className="text-quiet"> · {actor}</span> : null}
-          </p>
-          {primary?.kind === 'start_booking' ? <p className="m-0 text-sm text-quiet">Starts the booking form. Nothing is booked or paid.</p> : null}
-        </div>
+        <p className="m-0 min-w-0 text-base text-copy" data-slot="deal-next">
+          <span className="font-semibold text-ink">Next: </span>
+          {nextSentence(header.next.text)}
+        </p>
         {action ? (
           <div className="shrink-0 max-sm:[&>*]:w-full max-sm:[&_button]:w-full" data-slot="deal-primary">
             {action}
@@ -192,16 +181,12 @@ export function DealWorkspaceHeader({
           </Notice>
         ) : null}
         {header.bitrixLate ? <LateRecordNotice thing="deal" /> : null}
-        {/* The live-update indicator (role="status") stays outside the fold, so an offline or paused state is seen and read out. */}
-        {live ? <div className="[&_.live-indicator]:m-0">{live}</div> : null}
-        {header.stage ? (
-          <Fold summary="Details" className="shadow-none" bodyClassName="flex flex-col gap-2" id="deal-system-details">
-            <p className="m-0 inline-flex flex-wrap items-center gap-1 text-copy">
-              {/* DA-115: "Stage: {name}"; an unrecognised stage says so without the extra label. */}
-              {bitrixNameUnrecognised(header.stage) ? null : <span className="text-quiet">Stage:</span>}
-              <BitrixName name={header.stage} kind="stage" capitalDetails />
-            </p>
-          </Fold>
+        {/* Declutter DC1: the live refresh keeps running (the page still updates itself), but its
+            "Live updates on" line is not shown, as on the Deals list. */}
+        {live ? (
+          <div hidden data-slot="deal-live">
+            {live}
+          </div>
         ) : null}
       </div>
     </div>

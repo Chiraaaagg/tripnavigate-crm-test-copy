@@ -99,6 +99,10 @@ describe('the reason helper', () => {
       service_items_enabled: 'real_booking',
       visa_passport_tasks_enabled: 'real_booking',
       lead_intake_unowned: 'bitrix_scope',
+      // Declutter (DC6): the change-over switches change who approves and checks money (finance mode family).
+      package_single_approval: 'finance_mode',
+      payments_tracking: 'finance_mode',
+      receipt_one_person: 'finance_mode',
     };
     // Owner decision, 18 Nov: the ID-proof copy to Bitrix takes the optional reason like the other switches.
     expect(switchReasonRule('bitrix_id_proof_copy')).toBe('optional');
@@ -135,6 +139,9 @@ describe('Features and Bitrix switches (changeSettingSwitchAction)', () => {
     ['service_items_enabled', 'real booking (one task per sold service)'],
     ['visa_passport_tasks_enabled', 'real booking (Visa desk tasks)'],
     ['lead_intake_unowned', 'Bitrix scope'],
+    ['package_single_approval', 'money rule (DC6)'],
+    ['payments_tracking', 'money rule (DC6)'],
+    ['receipt_one_person', 'money rule (DC6)'],
   ])('%s (required, %s): an empty or blank reason is refused as today, with no database call', async (key) => {
     for (const reason of ['', '   ']) {
       const r = await post(key, reason);

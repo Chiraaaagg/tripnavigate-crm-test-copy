@@ -247,7 +247,7 @@ const ENTITIES = [{ id: 'e1000000-0000-4000-8000-000000000001', name: 'Holiday C
 function workPage(viewer: ShellViewer, ws: PurchaseWorkspaceView, confirmState?: ProcUiResult | null): ReactNode {
   return (
     <StaffShell viewer={viewer} currentPath="/app/purchase">
-      <PurchaseTaskPage task={ws.task} work={<PurchaseWorkTab ws={ws} payments={null} actions={PB_ACTIONS} senderName="Synthetic Purchase Jodhpur" confirmState={confirmState} />} />
+      <PurchaseTaskPage task={ws.task} work={<PurchaseWorkTab ws={ws} actions={PB_ACTIONS} senderName="Synthetic Purchase Jodhpur" confirmState={confirmState} />} />
     </StaffShell>
   );
 }

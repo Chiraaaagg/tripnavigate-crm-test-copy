@@ -5,8 +5,8 @@ import { createClient } from '@supabase/supabase-js';
 import { challengeViaUi, signInViaUi, totpCode } from '../helpers/browser-journey';
 import { Counter, record } from './click-count-harness';
 import {
-  FLIGHT, HOTEL, USERS, VISA, type UserKey, approveBooking, approvedDeal, asUser, configured, confirmedBooking, entityId, freshDeal,
-  istToday, prepareUsers, q, restoreSwitches3, saveSwitches3, session, stamp, supplierConfirmedHotel, switchesOn3, ticketBatch, verifiedCash,
+  FLIGHT, HOTEL, USERS, VISA, type UserKey, approvedDeal, asUser, configured, entityId, freshDeal,
+  istToday, prepareUsers, q, restoreSwitches3, saveSwitches3, session, stamp, supplierConfirmedHotel, switchesOn3, ticketBatch,
 } from './acc3-real-support';
 
 /**
@@ -93,8 +93,24 @@ async function fromHome(page: Page, journey: string, slice: string): Promise<Cou
   return c;
 }
 
-const menu = (page: Page, name: string) => page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name, exact: true });
+// A menu link's accessible name may end with its count (", 3 waiting"); match the label up to that.
+const escapeRe = (text: string) => text.replace(/[.*+?^$()|[\]\\{}]/g, '\\$&');
+const menu = (page: Page, name: string) => page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: new RegExp('^' + escapeRe(name) + '(,|$)') });
 const finish = (c: Counter) => console.log(record(RESULTS, c.counts));
+
+/**
+ * Declutter (build contract section 2): a journey whose screens are now a closed area is not counted any more.
+ * Its test proves instead that the menu has no link to it and that the address answers "Page not found"
+ * (never the sign-in page).
+ */
+async function expectClosed(page: Page, paths: string[], menuNames: string[] = []) {
+  for (const name of menuNames) await expect(menu(page, name), `no menu link ${name}`).toHaveCount(0);
+  for (const path of paths) {
+    await page.goto(path);
+    await expect(page.getByText('Page not found', { exact: true }), path).toBeVisible();
+    await expect(page, path).not.toHaveURL(/\/sign-in/);
+  }
+}
 
 /** Home → Deals → search the reference → open the Deal (the "today" way to reach a known Deal). */
 async function openDealBySearch(c: Counter, page: Page, reference: string) {
@@ -107,16 +123,18 @@ async function openDealBySearch(c: Counter, page: Page, reference: string) {
 
 // ---------------------------------------------------------------- R1 Menu and Settings
 
-test('R1 Super Admin switches one Accounts setting', async ({ browser }) => {
+test('R1 Super Admin: the Accounts settings area is closed (declutter; not counted)', async ({ browser }) => {
+  // Declutter (contract section 2, `accounts_settings`): Settings › Accounts (/app/admin/accounts) is closed in
+  // release 1, so the "switch one Accounts setting" journey has no screen. The Tally switch rule stays covered by
+  // tests/db/acc2d-tally-notices.test.ts and the Tally suites.
   const page = await signedIn(browser, 'super');
-  const c = await fromHome(page, 'Super Admin switches one Accounts setting', 'R1');
-  await c.click(menu(page, 'Settings'), 'menu Settings');
-  await c.click(page.getByRole('navigation', { name: 'Settings sections' }).getByRole('link', { name: 'Accounts', exact: true }), 'Settings tab Accounts');
-  const form = page.getByRole('form', { name: /^Tally export for / }).first();
-  await c.fill(form.getByLabel('Reason'), REASON, 'Reason');
-  await c.click(form.getByRole('button', { name: /^Switch (on|off)$/ }), 'Switch on/off');
-  await expect(form.getByRole('status').filter({ hasText: /Saved/ })).toBeVisible();
-  finish(c);
+  current = page;
+  await page.goto('/app');
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Settings', exact: true }).click();
+  const areas = page.getByRole('navigation', { name: 'Settings sections' });
+  await expect(areas.getByRole('link', { name: 'Features', exact: true })).toBeVisible();
+  await expect(areas.getByRole('link', { name: 'Accounts', exact: true })).toHaveCount(0);
+  await expectClosed(page, ['/app/admin/accounts', '/app/admin/accounts/tally-mapping']);
 });
 
 test('R1 Super Admin switches a customer message on', async ({ browser }) => {
@@ -151,15 +169,16 @@ test('R1 Super Admin changes a Features switch', async ({ browser }) => {
   await asUser(SUPER_ID, 'select public.admin_set_workflow_setting($1, $2, $3) as r', ['intake_prompt_enabled', before, REASON]).catch(() => undefined);
 });
 
-test('R1 Accounts checks whether supplier lists hold work', async ({ browser }) => {
+test('R1 Accounts: the supplier lists are closed (declutter; not counted)', async ({ browser }) => {
+  // Declutter (contract section 2): Hotel go-ahead, Supplier payments, Supplier invoices and Company funding are
+  // closed areas; the package approval gives the hotels their go-ahead and payments made are tracked on the tasks.
+  // Old rules: tests/db/purchase-workflow.test.ts and tests/db/supplier-money.test.ts.
   const page = await signedIn(browser, 'accA');
-  const c = await fromHome(page, 'Accounts checks whether supplier lists hold work', 'R1');
-  for (const [item, h1] of [['Hotel go-ahead', 'Hotel go-ahead requests'], ['Supplier payments', 'Supplier payments'], ['Supplier invoices', 'Supplier invoices'],
-    ['Company funding', 'Company funding']] as const) {
-    await c.click(menu(page, item), `menu ${item}`);
-    await expect(page.getByRole('heading', { level: 1, name: h1 })).toBeVisible();
-  }
-  finish(c);
+  current = page;
+  await page.goto('/app');
+  await expect(menu(page, 'Packages to approve')).toBeVisible();
+  await expectClosed(page, ['/app/accounts/go-ahead', '/app/accounts/supplier-payments', '/app/accounts/supplier-invoices', '/app/accounts/funding'],
+    ['Hotel go-ahead', 'Supplier payments', 'Supplier invoices', 'Company funding']);
 });
 
 // ---------------------------------------------------------------- R2 Sales
@@ -274,13 +293,10 @@ test('R3 Purchase takes a hotel task and records the confirmation', async ({ bro
   const mail = page.getByRole('dialog', { name: 'Send the booking request' });
   await c.click(mail.getByRole('button', { name: 'Mark as sent' }), 'Mark as sent');
   await c.click(mail.getByRole('button', { name: 'Close' }).first(), 'Close');
-  // Accounts gives the go-ahead (another person; not counted).
-  const [g] = await q<{ id: string; row_version: number }>(`select g.id, g.row_version from public.purchase_go_ahead_requests g
-    join public.fulfilment_tasks t on t.id = g.task_id where t.deal_id = $1 and g.status = 'pending'`, [dealId]);
-  await asUser(USERS.accA.id, 'select public.purchase_go_ahead_decide($1, $2, $3, $4, $5) as r', [g!.id, 'approve', null, g!.row_version, randomUUID()]);
-  await page.reload(); // the person sees the go-ahead when the page next loads; not counted as their action
-  c.counts.pageLoads--;
-  c.counts.screens--;
+  // Declutter DC4 (package_single_approval On): the package approval in the fixture (approvedDeal) already gave
+  // this hotel its go-ahead, so there is no separate go-ahead step and no go-ahead request.
+  expect(await q(`select 1 from public.purchase_go_ahead_requests g join public.fulfilment_tasks t on t.id = g.task_id where t.deal_id = $1`,
+    [dealId])).toEqual([]);
   const upload = page.getByRole('form', { name: 'Upload a Purchase file' });
   await c.select(upload.getByLabel('What is this file?'), 'supplier_confirmation', 'What is this file?');
   await c.upload(upload.getByLabel('File', { exact: true }), PDF, 'File');
@@ -293,20 +309,27 @@ test('R3 Purchase takes a hotel task and records the confirmation', async ({ bro
   finish(c);
 });
 
-test('R3 Purchase requests a supplier payment', async ({ browser }) => {
+test('R3 Purchase records a payment made', async ({ browser }) => {
+  // Declutter DC3 (payments_tracking On): supplier payment requests are gone; Purchase records a payment already
+  // made on the task (tracked only; the CRM sends no money). The old request rules: tests/db/supplier-money.test.ts.
   const { dealId, reference } = await approvedDeal('R0CCPAY', 4);
-  await supplierConfirmedHotel(dealId, '300000');
+  const { taskId } = await supplierConfirmedHotel(dealId, '300000');
   const page = await signedIn(browser, 'purchase');
-  const c = await fromHome(page, 'Purchase requests a supplier payment', 'R3');
+  const c = await fromHome(page, 'Purchase records a payment made', 'R3');
   await openTask(c, page, 'Purchase tasks', reference, /^Mine/);
   await c.click(workTab(page), 'Task tab Work');
-  await c.click(page.getByRole('button', { name: /^Request (advance )?payment$/ }).first(), 'Request payment');
-  const drawer = page.getByRole('dialog', { name: 'Request a supplier payment' });
+  await expect(page.getByRole('button', { name: /^Request (advance )?payment$/ })).toHaveCount(0);
+  await c.click(page.getByRole('button', { name: 'Record a payment made' }).first(), 'Record a payment made');
+  const drawer = page.getByRole('dialog', { name: 'Record a payment made' });
   await c.fill(drawer.getByLabel('Amount (₹)'), '1000', 'Amount');
-  await c.upload(drawer.getByLabel('Supplier proforma or hold document'), PDF, 'Supplier proforma');
-  await c.click(drawer.getByRole('button', { name: 'Send payment request' }), 'Send payment request');
-  await c.click(drawer.getByRole('button', { name: 'Close' }).first(), 'Close');
+  await c.fill(drawer.getByLabel('Paid on'), istToday(), 'Paid on');
+  await c.select(drawer.getByLabel('How it was paid'), { label: 'Bank transfer' }, 'How it was paid');
+  await c.fill(drawer.getByLabel('Reference'), `SYNPM${stamp}`, 'Reference');
+  await c.click(drawer.getByRole('button', { name: 'Save payment' }), 'Save payment');
+  await expect(drawer.getByRole('status')).toContainText('Payment recorded.');
   finish(c);
+  expect(await q<{ amount: string; by: string }>(`select amount_paise::text as amount, recorded_by as by from public.supplier_payments_made
+    where task_id = $1 and voided_at is null`, [taskId])).toEqual([{ amount: '100000', by: USERS.purchase.id }]);
 });
 
 test('R3 Flight attaches e-tickets', async ({ browser }) => {
@@ -366,60 +389,41 @@ test('R3 Manager approves a cost above budget', async ({ browser }) => {
 
 // ---------------------------------------------------------------- R4 Accounts
 
-/** The Deal's billing customer gets a Tally party name (same fixture step as acc3-writeoff-tally.real.e2e.ts). */
-async function partyWithTallyName(dealId: string, name: string): Promise<void> {
-  const e = await entityId();
-  const party = (await q<{ id: string }>(`insert into public.customer_parties (legal_entity_id, party_type, name, created_by, updated_by)
-    values ($1, 'personal', $2, $3, $3) returning id`, [e, `Synthetic Party ${stamp}-${name}`, USERS.sales.id]))[0]!.id;
-  await q('update public.customer_billing_profiles set party_id = $2, party_copied_at = now() where deal_id = $1', [dealId, party]);
-  const rv = (await q<{ v: number }>('select row_version as v from public.customer_parties where id = $1', [party]))[0]!.v;
-  await asUser(USERS.accA.id, 'select public.customer_party_tally_name_set($1, $2, $3, $4) as r', [party, rv, name, randomUUID()]);
-}
-
-/** Every blank Tally mapping row gets synthetic ledger names (same fixture step as acc3-writeoff-tally.real.e2e.ts). */
-async function fillMapping(): Promise<void> {
-  const list = await asUser<{ rows: Array<{ mappingId: string; rowVersion: number; rowKind: string; debitLedger: string | null; creditLedger: string | null;
-    voucherType: string | null }> }>(USERS.accA.id, 'select public.tally_mapping_list($1) as r', [await entityId()]);
-  for (const m of list.rows) {
-    if (m.debitLedger && m.creditLedger && m.voucherType) continue;
-    await asUser(USERS.accA.id, 'select public.tally_mapping_set($1, $2, $3::jsonb, $4, $5) as r', [m.mappingId, m.rowVersion, JSON.stringify({
-      debitLedger: m.debitLedger ?? 'Synthetic Bank A/c', creditLedger: m.creditLedger ?? 'Synthetic Customer Advances',
-      voucherType: m.voucherType ?? (m.rowKind.startsWith('write_off') ? 'Journal' : 'Receipt') }), REASON, randomUUID()]);
-  }
-}
-
 test('R4 Accounts verifies a receipt', async ({ browser }) => {
   const { dealId, reference } = await approvedDeal('R0CCVER', 8);
   const del = (await q<{ id: string }>(`select id from public.branches where code = 'DEL' limit 1`))[0]!.id;
-  // Accounts B records a cash receipt; Accounts A (another person) verifies it.
+  // A receipt left unchecked (for example after its proof upload failed): Accounts B records a cash receipt with the
+  // old record step; Accounts A checks it. Declutter DC4: such receipts are listed under Customer payments,
+  // "Receipts left unchecked", with a Verify link to the Deal's Receipts tab.
   await asUser(USERS.accB.id, 'select public.receipt_record($1, $2::jsonb, $3) as r', [dealId, JSON.stringify({
     mode: 'cash', amountPaise: '200000', receivedOn: istToday(), branchId: del, collectorUserId: USERS.accB.id, payerName: 'Synthetic R0 Payer',
     payerPan: `RZCCV${String(stamp % 10000).padStart(4, '0')}Q` }), randomUUID()]);
   const page = await signedIn(browser, 'accA');
   const c = await fromHome(page, 'Accounts verifies a receipt', 'R4');
-  await c.click(menu(page, 'To check'), 'menu To check');
-  // R4: the To check views are filter chips of one toolbar; each row has one button that opens the tab of its next step.
-  await c.click(page.getByRole('navigation', { name: 'To check filters' }).getByRole('link', { name: /^Receipts to verify/ }), 'filter Receipts to verify');
-  await c.click(page.getByRole('main').getByRole('link', { name: `Verify ${reference}` }), `Verify ${reference} (row)`);
-  const receiptsTab = page.getByRole('navigation', { name: 'Accounts deal sections' }).getByRole('link', { name: /^Receipts/ });
-  if ((await receiptsTab.getAttribute('aria-current')) !== 'page') await c.click(receiptsTab, 'Accounts deal tab Receipts');
+  await c.click(menu(page, 'Customer payments'), 'menu Customer payments');
+  const unchecked = page.getByRole('list', { name: 'Deals with receipts left unchecked' });
+  await c.click(unchecked.getByRole('link', { name: `Verify the receipts of ${reference}` }), `Verify the receipts of ${reference}`);
+  await expect(page).toHaveURL(/tab=receipts/);
   await c.click(page.getByRole('button', { name: 'Verify receipt' }).first(), 'Verify receipt');
+  await expect.poll(async () => (await q<{ status: string }>('select status from public.customer_receipts where deal_id = $1', [dealId])).map((r) => r.status))
+    .toEqual(['verified']);
   finish(c);
 });
 
 test('R4 Accounts records a receipt for a known Deal', async ({ browser }) => {
-  const { reference } = await approvedDeal('R0CCREC', 9);
+  const { dealId, reference } = await approvedDeal('R0CCREC', 9);
   const page = await signedIn(browser, 'accA');
   const c = await fromHome(page, 'Accounts records a receipt for a known Deal', 'R4');
-  await c.click(menu(page, 'To check'), 'menu To check');
-  // R4: one search on To check, the exact-reference lookup; its result offers "Open <reference>".
+  await c.click(menu(page, 'Packages to approve'), 'menu Packages to approve');
+  // R4: one search on Packages to approve, the exact-reference lookup; its result offers "Open <reference>".
   const main = page.getByRole('main');
   await c.fill(main.getByRole('searchbox', { name: 'Find a deal by its exact reference' }), reference, 'Deal reference');
   await c.click(main.getByRole('button', { name: 'Search', exact: true }), 'Search');
   await c.click(main.locator('[data-slot="accounts-lookup"]').getByRole('link', { name: `Open ${reference}` }), `open ${reference}`);
-  // R4: "Record a receipt" sits at the top of every tab of the Accounts deal page and opens the form in a drawer.
-  await c.click(page.getByRole('button', { name: 'Record a receipt', exact: true }), 'Record a receipt');
-  const form = page.getByRole('dialog', { name: 'Record a receipt' }).getByRole('form', { name: 'Record a receipt' });
+  // DC4: "Record receipt" sits at the top of every tab and opens the drawer; it records and checks in one step
+  // (receipt_one_person On). Cash needs no proof file.
+  await c.click(page.getByRole('button', { name: 'Record receipt', exact: true }), 'Record receipt');
+  const form = page.getByRole('dialog', { name: 'Record receipt' }).getByRole('form', { name: 'Record receipt' });
   await c.click(form.getByRole('radio', { name: 'Cash' }), 'Cash');
   await c.fill(form.getByLabel('Amount received (₹)'), '1500', 'Amount received');
   await c.fill(form.getByLabel('Date received'), istToday(), 'Date received');
@@ -427,46 +431,29 @@ test('R4 Accounts records a receipt for a known Deal', async ({ browser }) => {
   await c.fill(form.getByLabel('Payer name'), 'Synthetic R0 Payer', 'Payer name');
   await c.fill(form.getByLabel('Payer PAN'), `RZCCR${String(stamp % 10000).padStart(4, '0')}Q`, 'Payer PAN');
   await c.select(form.getByLabel('Who collected the cash'), { label: USERS.accA.name }, 'Who collected the cash');
-  await c.click(form.getByRole('button', { name: 'Record cash receipt' }), 'Record cash receipt');
+  await c.click(form.getByRole('button', { name: 'Record receipt' }), 'Record receipt (submit)');
+  await expect.poll(async () => q<{ status: string; recorded_by: string; verified_by: string | null }>(
+    'select status, recorded_by, verified_by from public.customer_receipts where deal_id = $1', [dealId]))
+    .toEqual([{ status: 'verified', recorded_by: USERS.accA.id, verified_by: USERS.accA.id }]);
   finish(c);
 });
 
-test('R4 Accounts releases a ready bill', async ({ browser }) => {
-  const reference = `R0CCBILL-${stamp}`;
-  const dealId = await freshDeal(reference);
-  const v = await confirmedBooking(dealId, [['hotel', HOTEL]], 10);
-  await approveBooking(dealId, v.versionId);
-  const rec = await verifiedCash(dealId, '500000', 10);
+test('R4 Accounts releases a ready bill: Customer documents are closed (declutter; not counted)', async ({ browser }) => {
+  // Declutter (contract section 2, `customer_documents`): Accounts › Customer documents and the old document PDF are
+  // closed in release 1 (bills return with the Billing release). Old rules: the customer document suites in tests/db.
   const page = await signedIn(browser, 'accA');
-  // Set-up, not counted: the draft bill is made on the Deal's Documents tab, so it is ready to release.
-  await page.goto(`/app/accounts/deals/${dealId}?tab=documents`);
-  const card = page.locator('section', { has: page.getByRole('heading', { name: 'Customer documents' }) }).first();
-  await card.getByRole('button', { name: new RegExp(`^Create draft Advance Invoice for ${rec.receiptNo}`) }).click();
-  await expect(card.getByRole('button', { name: /^Release (as |this )/ }).first()).toBeVisible();
-  const c = await fromHome(page, 'Accounts releases a ready bill', 'R4');
-  await c.click(menu(page, 'Customer documents'), 'menu Customer documents');
-  await c.click(page.getByRole('main').getByRole('row').filter({ hasText: reference }).getByRole('link', { name: /open on the Deal page/ }).first(),
-    `open the bill of ${reference}`);
-  await c.click(page.getByRole('button', { name: /^Release (as |this )/ }).first(), 'Release');
-  await c.click(page.getByRole('dialog').getByRole('button', { name: /^Release/ }).last(), 'Release (confirm)');
-  finish(c);
+  current = page;
+  await page.goto('/app');
+  await expect(menu(page, 'Packages to approve')).toBeVisible();
+  await expectClosed(page, ['/app/accounts/documents'], ['Customer documents']);
 });
 
-test('R4 Accounts makes the Tally file', async ({ browser }) => {
-  await switchesOn3({ changes: true, serviceChanges: true, tallyXml: true });
-  const { dealId } = await approvedDeal('R0CCTALLY', 11);
-  await partyWithTallyName(dealId, `Synthetic Tally Customer ${stamp}`);
-  await fillMapping();
-  await verifiedCash(dealId, '250000', 11);
+test('R4 Accounts makes the Tally file: Tally is closed (declutter; not counted)', async ({ browser }) => {
+  // Declutter (contract section 2, `tally`): Accounts › Tally and the mapping are closed. Old rules:
+  // tests/db/acc2d-tally-notices.test.ts and the Tally suites.
   const page = await signedIn(browser, 'accA');
-  const c = await fromHome(page, 'Accounts makes the Tally file', 'R4');
-  await c.click(menu(page, 'Tally'), 'menu Tally');
-  const make = page.getByRole('form', { name: 'Make Tally file' });
-  const today = istToday();
-  if ((await make.getByLabel('From (accounting date)').inputValue()) !== today) await c.fill(make.getByLabel('From (accounting date)'), today, 'From');
-  if ((await make.getByLabel('To', { exact: true }).inputValue()) !== today) await c.fill(make.getByLabel('To', { exact: true }), today, 'To');
-  await c.click(make.getByRole('button', { name: 'Show what goes in' }), 'Show what goes in');
-  await c.click(make.getByRole('button', { name: 'Make Tally file' }), 'Make Tally file');
-  await expect(make.getByText(/^Tally file TE-/)).toBeVisible();
-  finish(c);
+  current = page;
+  await page.goto('/app');
+  await expect(menu(page, 'Packages to approve')).toBeVisible();
+  await expectClosed(page, ['/app/accounts/tally', '/app/admin/accounts/tally-mapping'], ['Tally']);
 });

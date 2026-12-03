@@ -337,7 +337,7 @@ test.describe('Deals search box', () => {
     await search(page, 'deals', 'goa');
     const results = main.getByRole('region', { name: 'Deal search results' });
     await expect(results.locator('tbody tr')).toHaveCount(20);
-    await expect(results.getByRole('columnheader')).toHaveText(['Reference', 'Customer and trip', 'Stage', 'Owner', 'Details']);
+    await expect(results.getByRole('columnheader')).toHaveText(['Reference', 'Customer and trip', 'Stage', 'Owner']);
     await expect(main).toContainText('Services and progress are not shown in search results. Open the deal to see them.');
     await expect(order).toHaveCount(0);
     await main.getByRole('button', { name: 'Show more deals' }).click();

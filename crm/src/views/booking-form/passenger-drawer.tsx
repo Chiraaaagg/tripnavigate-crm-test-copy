@@ -351,7 +351,7 @@ export function PassengerDrawer({
                 <p className="m-0">
                   {identityLocked
                     ? 'Save the passenger first to add these details.'
-                    : 'Only the deal owner, the branch Manager and the Flight or Visa & Passport colleague who needs them see these. Purchase never does.'}
+                    : 'Only the people who work on this booking and need them can see these.'}
                 </p>
               </div>
               <div className="grid grid-cols-1 gap-4 min-[381px]:grid-cols-2">

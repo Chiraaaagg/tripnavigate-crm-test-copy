@@ -90,7 +90,7 @@ const PHONE_TEXT = {
   noResultsTitleFind: 'Nothing you can see has this mobile number.',
   /** PH-5: no result, body. */
   noResultsBody:
-    'Search checks the full number against booking, quotation and WhatsApp contacts, and Leads in Bitrix. Check the number, or find it in Bitrix.',
+    'Search checks the full number against booking and WhatsApp contacts, and Leads in Bitrix. Check the number, or find it in Bitrix.',
   /** PH-6: Bitrix not reachable (one line). */
   leadsUnavailable: 'Leads could not be checked in Bitrix just now. Try again in a minute.',
   /** PH-7: limit reached; minutes = PhoneSearchResult / list result retryAfterMinutes. */

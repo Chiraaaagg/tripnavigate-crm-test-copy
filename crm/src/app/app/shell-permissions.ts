@@ -5,6 +5,8 @@ import type { ViewerAccess } from '@/modules/access/policy';
 import type { StaffContext } from '@/modules/identity/server/session';
 import type { ShellViewer } from '@/views/StaffShell';
 import { settingsTabsFor, type SettingsTabVM } from '@/modules/settings/contracts';
+import type { KeptApprovalsCounts } from '@/modules/approvals/contracts';
+import { loadManagerApprovalCounts } from '@/modules/approvals/server/queries';
 import { loadFlightHomeCounts } from '@/modules/flight/server/queries';
 import { loadMyWorkCounts } from '@/modules/fulfilment/server/counts';
 import { loadSupplierMoneyHomeCounts } from '@/modules/supplier-money/server/queries';
@@ -166,10 +168,21 @@ export async function loadMenuCounts(staff: StaffContext, financeEntities: strin
       return 'failed';
     }
   };
-  const [myWork, supplierMoney, flight] = await Promise.all([
+  // The approvals read returns null when the database refuses this person
+  // (not a Manager there): that is "no badge", not "count not known".
+  const settleApprovals = async (): Promise<KeptApprovalsCounts | 'failed' | undefined> => {
+    if (!reads.approvals) return undefined;
+    try {
+      return (await loadManagerApprovalCounts(staff)) ?? undefined;
+    } catch {
+      return 'failed';
+    }
+  };
+  const [myWork, supplierMoney, flight, approvals] = await Promise.all([
     settle(reads.myWork, () => loadMyWorkCounts(staff)),
     settle(reads.supplierMoney, () => loadSupplierMoneyHomeCounts(staff)),
     settle(reads.flight, () => loadFlightHomeCounts(staff)),
+    settleApprovals(),
   ]);
-  return menuCountsFrom({ myWork, supplierMoney, flight }, roles);
+  return menuCountsFrom({ myWork, supplierMoney, flight, approvals }, roles);
 }

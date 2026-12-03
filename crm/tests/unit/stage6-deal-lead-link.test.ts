@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ViewerAccess } from '@/modules/access/policy';
 import type { DealDetail } from '@/modules/deals/dto';
-import type { DealHeaderVM, DealWorkspaceVM } from '@/modules/deals/workspace-contract';
+import type { DealHeaderVM, DealOverviewVM, DealWorkspaceVM } from '@/modules/deals/workspace-contract';
 
 /**
  * Sync completion §3: "Came from Lead BXL-<id>" on the Deal page, matched only
@@ -213,13 +213,20 @@ describe('Deal page and workspace view', () => {
     return (view?.props.workspace as DealWorkspaceVM).header;
   }
 
+  // Declutter DC1 (3 December 2026): "from lead …" moved from the header to the Overview "Bitrix" row.
+  function overview(view: ReactElement<Record<string, unknown>> | null): DealOverviewVM | undefined {
+    return (view?.props.workspace as DealWorkspaceVM).overview;
+  }
+
   // The first test imports the whole Deal page route (Accounts phase 2 added the customer document and refund
   // cards), which can take longer than the 5 s default while the full unit run is busy: timeout only, no assertion change.
-  it('passes the readable Lead link into the header model, and the view links it', { timeout: 30_000 }, async () => {
+  it('passes the readable Lead link into the Overview model (not the header), and the view links it', { timeout: 30_000 }, async () => {
     loadDealLeadLink.mockResolvedValue({ href: `/app/leads/${LEAD_UUID}`, reference: 'BXL-501' });
     const view = await renderPage();
     expect(loadDealLeadLink).toHaveBeenCalledWith({ userId: 'u-sales', access: sales }, DEAL_ID);
-    expect(header(view).leadLink).toEqual({ href: `/app/leads/${LEAD_UUID}`, reference: 'BXL-501' });
+    expect((view?.props.workspace as DealWorkspaceVM).current).toBe('overview');
+    expect(overview(view)?.leadLink).toEqual({ href: `/app/leads/${LEAD_UUID}`, reference: 'BXL-501' });
+    expect(header(view)).not.toHaveProperty('leadLink');
     const { DealWorkspaceView } = await import('@/views/deal-workspace/workspace');
     const html = renderToStaticMarkup(createElement(DealWorkspaceView, { workspace: view!.props.workspace as DealWorkspaceVM }));
     expect(html).toMatch(new RegExp(`<a [^>]*href="/app/leads/${LEAD_UUID}"[^>]*>[^<]*BXL-501`));
@@ -227,10 +234,11 @@ describe('Deal page and workspace view', () => {
 
   it('shows no Lead link when there is no readable Lead, or the lookup fails (Purchase is refused in the loader)', { timeout: 30_000 }, async () => {
     loadDealLeadLink.mockResolvedValue(null);
-    expect(header(await renderPage())).not.toHaveProperty('leadLink');
+    expect(overview(await renderPage())).not.toHaveProperty('leadLink');
     loadDealLeadLink.mockRejectedValue(new Error('read failed'));
     const view = await renderPage();
     expect(view).not.toBeNull();
+    expect(overview(view)).not.toHaveProperty('leadLink');
     expect(header(view)).not.toHaveProperty('leadLink');
     const { DealWorkspaceView } = await import('@/views/deal-workspace/workspace');
     const html = renderToStaticMarkup(createElement(DealWorkspaceView, { workspace: view!.props.workspace as DealWorkspaceVM }));

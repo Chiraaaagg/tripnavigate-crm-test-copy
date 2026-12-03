@@ -292,6 +292,11 @@ export const FILE_HINT = `PDF, JPG, PNG or WebP, up to ${MAX_MB} MB. Kept privat
 // Finance policy
 // ---------------------------------------------------------------------------
 
+/**
+ * Declutter (DC6, owner 3 December 2026): "Days to deposit cash" and "Daily cash count" are no longer shown or
+ * typed (cash custody is hidden). The form still sends both, unchanged from the version in force, as hidden
+ * fields, so a new version never changes them by itself (an absent checkbox would read as "not required").
+ */
 export function PolicyEditForm({ page, action, initialState = null }: { page: FinancePolicyPage; action: FinanceAction; initialState?: FinanceActionState | null }) {
   const f = useFinanceForm(action, initialState);
   const c = page.current;
@@ -300,6 +305,8 @@ export function PolicyEditForm({ page, action, initialState = null }: { page: Fi
       <FinanceResult state={f.state} />
       <RequestId id={f.requestId} />
       <input type="hidden" name={FIN_FIELD.entityId} value={page.legalEntityId} />
+      <input type="hidden" name={FIN_FIELD.cashDepositDays} value={String(c.cashDepositDays)} />
+      <input type="hidden" name={FIN_FIELD.reconciliationRequired} value={c.reconciliationRequired ? 'true' : 'false'} />
       <p className="hint">
         Creates a new version; earlier versions and every recorded receipt stay unchanged. Values must stay within the legal ceilings above.
       </p>
@@ -315,16 +322,10 @@ export function PolicyEditForm({ page, action, initialState = null }: { page: Fi
         <Field label="Cash per trip (₹)" hint={`0 switches cash off. At most ${formatInr(page.ceilings.cashCapCeilingPaise)}.`} error={f.err(FIN_FIELD.cashTripCapRupees)}>
           {(p) => <input {...p} name={FIN_FIELD.cashTripCapRupees} defaultValue={f.v(FIN_FIELD.cashTripCapRupees, paiseToRupeesField(c.cashTripCapPaise) || '0')} inputMode="decimal" autoComplete="off" required />}
         </Field>
-        <Field label="Days to deposit cash" hint="1 to 7 working days (Monday to Saturday)." error={f.err(FIN_FIELD.cashDepositDays)}>
-          {(p) => <input {...p} name={FIN_FIELD.cashDepositDays} type="number" min={1} max={7} step={1} defaultValue={f.v(FIN_FIELD.cashDepositDays, String(c.cashDepositDays))} required />}
-        </Field>
         <Field label="Takes effect at (IST)" hint="Now or later, up to 90 days ahead, and not before the latest scheduled version." error={f.err(FIN_FIELD.effectiveAt)}>
           {(p) => <input {...p} name={FIN_FIELD.effectiveAt} type="datetime-local" defaultValue={f.v(FIN_FIELD.effectiveAt)} required />}
         </Field>
       </div>
-      <label className="choice">
-        <input type="checkbox" name={FIN_FIELD.reconciliationRequired} value="true" defaultChecked={f.state.values ? f.v(FIN_FIELD.reconciliationRequired) === 'true' : c.reconciliationRequired} /> Daily cash count required at each branch
-      </label>
       <Field label="Reason for the change" hint="10 to 500 characters. Kept in the history." error={f.err(FIN_FIELD.reason)} wide>
         {(p) => <textarea {...p} name={FIN_FIELD.reason} defaultValue={f.v(FIN_FIELD.reason)} maxLength={500} rows={3} required />}
       </Field>

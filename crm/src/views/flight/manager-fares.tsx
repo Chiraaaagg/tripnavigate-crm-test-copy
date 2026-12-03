@@ -1,84 +1,86 @@
-import { Plane } from 'lucide-react';
-import Link from 'next/link';
-import { Card, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { cn, focusRing } from '@/components/ui/cn';
-import { EmptyState } from '@/components/ui/empty-state';
+import { SummaryList, SummaryRow } from '@/components/ui/summary-list';
 import { formatIst } from '../deal-labels';
-import { RowDecision } from '../department/row-decision';
-import { FF, type ManagerFlightActions } from './actions';
+import type { DecisionAction } from '../accounts/supplier-forms';
+import type { ApprovalRowInput } from '../purchase/manager-approval-forms';
+import { FF } from './actions';
 import { inr } from './format';
 import type { ManagerFlightFareRow } from './types';
 
 /*
- * Manager · Approvals: "Flight fares above budget" (contract 11.1, B6),
- * rows from manager_approvals().flightFares. One row per request: Deal,
- * flights, supplier, this batch's supplier cost, the Deal's flight cost
- * after it and the approved budget; Approve, or Return with a reason in the
- * shared dialog (redesign R3: the Approvals row template). The database
- * refuses the requester and the Deal's Flight colleague.
+ * Manager · Approvals: flight fares above budget (contract 11.1, B6), rows
+ * from manager_approvals_kept().flightFares. Declutter DC5: the fares sit in
+ * the "Costs above budget" table with hotel and service costs, one row per
+ * request (Request · Deal · Amount · Decision) and the facts in Details. The
+ * decision stays decideFlightFareApprovalAction with the same fields; the
+ * database refuses the requester and the Deal's Flight colleague.
  */
 
-export function FlightFaresApprovals({ rows, actions }: { rows: ManagerFlightFareRow[]; actions: ManagerFlightActions }) {
-  return (
-    <Card>
-      <section aria-labelledby="flight-fares-heading">
-        <CardHeader>
-          <div className="min-w-0">
-            <CardTitle id="flight-fares-heading" className="scroll-mt-18">Flight fares above budget</CardTitle>
-            <CardDescription>Flight asks you to approve these exact fares before confirming the tickets.</CardDescription>
-          </div>
-          <Plane aria-hidden="true" className="size-4 text-faint" />
-        </CardHeader>
-        {rows.length === 0 ? (
-          <EmptyState icon={Plane} headingLevel={3} title="No flight fares waiting" description="Fares above a Deal’s flight budget appear here." />
-        ) : (
-          <ol className="m-0 flex list-none flex-col divide-y divide-line p-0" aria-label="Flight fares waiting for approval">
-            {rows.map((r) => {
-              const titles = Array.isArray(r.flightTitles) ? r.flightTitles.join(' · ') : r.flightTitles;
-              return (
-                <li key={r.approvalId} className="m-0 flex flex-col gap-2 px-4.5 py-4">
-                  <h3 className="m-0 text-base font-semibold text-ink">
-                    <Link href={`/app/flight/deals/${r.dealId}?tab=work`} className={cn('rounded-chip text-brand-strong underline underline-offset-4', focusRing)}>
-                      {r.dealReference} · {titles}
-                    </Link>
-                  </h3>
-                  <dl className="m-0 grid grid-cols-1 gap-x-4 gap-y-1 text-sm sm:grid-cols-[minmax(9rem,14rem)_1fr]">
-                    <dt className="font-medium text-quiet">Supplier</dt>
-                    <dd className="m-0">{r.supplierName ?? 'Not recorded'}</dd>
-                    <dt className="font-medium text-quiet">These tickets</dt>
-                    <dd className="m-0 tabular-nums">{inr(r.batchSupplierCostPaise)}</dd>
-                    <dt className="font-medium text-quiet">Flight cost after them</dt>
-                    <dd className="m-0 tabular-nums">{inr(r.projectedSupplierCostPaise)}</dd>
-                    <dt className="font-medium text-quiet">Approved budget</dt>
-                    <dd className="m-0 tabular-nums">{r.budgetPaise ? inr(r.budgetPaise) : 'Not set'}</dd>
-                    <dt className="font-medium text-quiet">Asked</dt>
-                    <dd className="m-0">
-                      {formatIst(r.requestedAt)}
-                      {r.requestedByName ? ` by ${r.requestedByName}` : ''}
-                    </dd>
-                  </dl>
-                  <RowDecision
-                    recordName={`for ${r.dealReference}`}
-                    action={actions.decideFares}
-                    fields={{ [FF.approvalId]: r.approvalId, [FF.expectedRowVersion]: r.rowVersion }}
-                    decisionField={FF.decision}
-                    reasonField={FF.reason}
-                    requestIdField={FF.requestId}
-                    approveLabel="Approve these fares"
-                    help="Approves exactly these fares for these tickets. Flight then confirms the tickets; nothing is paid here."
-                    ret={{
-                      title: `Return the flight fares for ${r.dealReference}?`,
-                      effect: `They go back to ${r.requestedByName ?? 'the Flight colleague'} with your reason. The tickets are not confirmed with these fares.`,
-                      confirmLabel: 'Return to Flight',
-                    }}
-                    disabledReason={r.canApprove ? undefined : 'You asked for these fares or work on this Deal’s flights, so another Manager decides.'}
-                  />
-                </li>
-              );
-            })}
-          </ol>
-        )}
-      </section>
-    </Card>
-  );
+/** Paise above the budget after these tickets; null when there is no budget or nothing above it. */
+export function fareAboveBudgetPaise(r: Pick<ManagerFlightFareRow, 'projectedSupplierCostPaise' | 'budgetPaise'>): string | null {
+  if (!r.budgetPaise) return null;
+  try {
+    const above = BigInt(r.projectedSupplierCostPaise) - BigInt(r.budgetPaise);
+    return above > 0n ? above.toString() : null;
+  } catch {
+    return null;
+  }
+}
+
+/** One fare request as a row of the "Costs above budget" table. */
+export function fareApprovalRow(r: ManagerFlightFareRow, decideFares: DecisionAction): ApprovalRowInput {
+  const titles = Array.isArray(r.flightTitles) ? r.flightTitles.join(' · ') : String(r.flightTitles);
+  const above = fareAboveBudgetPaise(r);
+  const asker = r.requestedByName ?? 'the Flight colleague';
+  return {
+    key: `fare-${r.approvalId}`,
+    decidable: r.canApprove,
+    recordName: `flight fares for ${r.dealReference}`,
+    request: {
+      title: 'Flight fares',
+      href: `/app/flight/deals/${r.dealId}?tab=work`,
+      sub: [titles, r.supplierName].filter(Boolean).join(' · '),
+      raisedBy: r.requestedByName,
+      raisedAt: r.requestedAt,
+    },
+    deal: { reference: r.dealReference, href: `/app/deals/${r.dealId}` },
+    amount: { paise: r.batchSupplierCostPaise, lines: above ? [`${inr(above)} above budget`] : [] },
+    decision: {
+      action: decideFares,
+      fields: { [FF.approvalId]: r.approvalId, [FF.expectedRowVersion]: r.rowVersion },
+      decisionField: FF.decision,
+      reasonField: FF.reason,
+      requestIdField: FF.requestId,
+      ret: {
+        title: `Return the flight fares for ${r.dealReference}?`,
+        effect: `They go back to ${asker} with your reason. The tickets are not confirmed with these fares.`,
+        confirmLabel: 'Return to Flight',
+      },
+      disabledReason: r.canApprove ? null : 'You asked for these fares or work on this Deal’s flights, so another Manager decides.',
+      noteOnApprove: false,
+    },
+    details: {
+      title: `Flight fares · ${r.dealReference}`,
+      description: `Flight fares above budget · ${inr(r.batchSupplierCostPaise)}`,
+      body: (
+        <SummaryList>
+          <SummaryRow label="Deal">{r.dealReference}</SummaryRow>
+          <SummaryRow label="Flights">{titles}</SummaryRow>
+          <SummaryRow label="Supplier">{r.supplierName ?? 'Not recorded'}</SummaryRow>
+          <SummaryRow label="These tickets" numeric>
+            {inr(r.batchSupplierCostPaise)}
+          </SummaryRow>
+          <SummaryRow label="Flight cost after them" numeric>
+            {inr(r.projectedSupplierCostPaise)}
+          </SummaryRow>
+          <SummaryRow label="Approved budget" numeric>
+            {r.budgetPaise ? inr(r.budgetPaise) : 'Not set'}
+          </SummaryRow>
+          <SummaryRow label="Asked">
+            {formatIst(r.requestedAt)}
+            {r.requestedByName ? ` by ${r.requestedByName}` : ''}
+          </SummaryRow>
+        </SummaryList>
+      ),
+    },
+  };
 }

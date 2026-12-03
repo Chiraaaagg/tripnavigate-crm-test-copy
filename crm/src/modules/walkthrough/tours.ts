@@ -22,6 +22,16 @@ import type { TourKey, TourPlacement, TourStep, TourTarget } from './contracts';
  * Money out, Records and Tally, Payment requests), and words naming one are
  * cut (Accounts: the six places and the Customers tab; Purchase: Rate
  * contracts; Super Admin: the Accounts area). Step ids keep their numbers.
+ * DC1 (same release, so still version 2): sales.1 and manager.3 name the
+ * Deals list chips by their new words, "All" and "Mine".
+ * Declutter integration (3 December 2026): tours that named removed controls
+ * or rules are reworded and their version bumped again. Manager 3 (manager.2:
+ * the Approvals sections are Costs above budget, Trip cancellation charges
+ * and Changes after confirmation), Accounts 3 (accounts.2 names the Packages
+ * to approve chips; accounts.3 is removed: its chip is gone and one Accounts
+ * person may now record and check a payment), Purchase 3 (purchase.2: the row
+ * button is Take), Flight 2 (flight.2 Take; flight.3 without "Payment
+ * needed") and Visa 2 (visa.2 Take; visa.4 without the Accounts fee review).
  * The new words wait for the owner's approval with the release.
  *
  * Pure data; safe for client and server.
@@ -128,12 +138,12 @@ export const TOURS: Readonly<Record<TourKey, TourData>> = {
         n: 1,
         target: 'deals-chips',
         title: 'Pick what to work on',
-        text: 'Tap Needs booking, Drafts, Missing details or Returned to see only those Deals, one at a time. All deals you can see brings everything back.',
+        text: 'Tap Needs booking, Drafts, Missing details or Returned to see only those Deals, one at a time. All brings everything back.',
         showIf: ['work_filters_on'],
         variants: [
           {
             if: 'needs_booking_off',
-            text: 'Tap Drafts, Missing details or Returned to see only those Deals, one at a time. All deals you can see brings everything back.',
+            text: 'Tap Drafts, Missing details or Returned to see only those Deals, one at a time. All brings everything back.',
           },
         ],
       },
@@ -162,7 +172,7 @@ export const TOURS: Readonly<Record<TourKey, TourData>> = {
   // Section 5: Manager, Approvals.
   manager: {
     key: 'manager',
-    version: 2,
+    version: 3,
     page: '/app/approvals',
     steps: [
       {
@@ -175,14 +185,14 @@ export const TOURS: Readonly<Record<TourKey, TourData>> = {
         n: 2,
         target: 'approvals-sections',
         title: 'What you approve',
-        text: 'The page is in sections, such as Costs above budget, Supplier payments, Refunds and Changes after confirmation. Open one to decide.',
+        text: 'The page is in sections: Costs above budget, Trip cancellation charges and Changes after confirmation. Open one to decide.',
       },
       {
         n: 3,
         target: 'nav:deals',
         ...MENU,
         title: 'Deals for your branch',
-        text: 'The Deals list shows every Deal of your branch. Use Owned by you or Assigned to you to narrow it.',
+        text: 'The Deals list shows every Deal of your branch. Use Mine or Assigned to you to narrow it.',
       },
       {
         n: 4,
@@ -198,7 +208,7 @@ export const TOURS: Readonly<Record<TourKey, TourData>> = {
   // Section 6: Accounts, To check.
   accounts: {
     key: 'accounts',
-    version: 2,
+    version: 3,
     page: '/app/accounts',
     steps: [
       {
@@ -211,14 +221,8 @@ export const TOURS: Readonly<Record<TourKey, TourData>> = {
       {
         n: 2,
         target: 'to-check-chips',
-        title: 'Start with To check',
-        text: 'Booking reviews and Receipts to verify are your daily list.',
-      },
-      {
-        n: 3,
-        target: 'to-check-receipts-chip',
-        title: 'Two people for every receipt',
-        text: 'One person records a receipt and a different person verifies it. You cannot verify a receipt you recorded yourself.',
+        title: 'Start with Packages to approve',
+        text: 'Waiting for approval is your daily list. Returned to Sales and All show the rest.',
       },
     ],
   },
@@ -226,7 +230,7 @@ export const TOURS: Readonly<Record<TourKey, TourData>> = {
   // Section 7: Purchase, Purchase tasks.
   purchase: {
     key: 'purchase',
-    version: 2,
+    version: 3,
     page: '/app/purchase',
     steps: [
       {
@@ -239,7 +243,7 @@ export const TOURS: Readonly<Record<TourKey, TourData>> = {
         n: 2,
         target: 'queue-next-step',
         title: 'Take a task',
-        text: 'The Next step column says what to do. Open to take opens a task so you can take it; Continue goes straight to your work.',
+        text: 'The Next step column says what to do. Take picks a task up; Continue goes straight to your work.',
       },
       {
         n: 3,
@@ -260,7 +264,7 @@ export const TOURS: Readonly<Record<TourKey, TourData>> = {
   // Section 8: Flight, Flight tasks.
   flight: {
     key: 'flight',
-    version: 1,
+    version: 2,
     page: '/app/flight',
     steps: [
       {
@@ -273,13 +277,13 @@ export const TOURS: Readonly<Record<TourKey, TourData>> = {
         n: 2,
         target: 'queue-next-step',
         title: 'Take the flights',
-        text: 'The Next step column says what to do. Review and take picks up the flights; Continue goes straight to your work.',
+        text: 'The Next step column says what to do. Take picks up the flights; Continue goes straight to your work.',
       },
       {
         n: 3,
         target: 'queue-status',
         title: 'What needs you first',
-        text: 'Labels such as Booking changed, Payment needed and Ready to mark done show which flights need you first.',
+        text: 'Labels such as Booking changed and Ready to mark done show which flights need you first.',
       },
       {
         n: 4,
@@ -300,7 +304,7 @@ export const TOURS: Readonly<Record<TourKey, TourData>> = {
   // Section 9: Visa, Visa and passport tasks (branch Managers see the list read-only and get no Visa tour).
   visa: {
     key: 'visa',
-    version: 1,
+    version: 2,
     page: '/app/visa',
     steps: [
       {
@@ -313,7 +317,7 @@ export const TOURS: Readonly<Record<TourKey, TourData>> = {
         n: 2,
         target: 'queue-next-step',
         title: 'Take a task',
-        text: 'The Next step column says what to do. Review and take picks a task up; Continue goes straight to your work.',
+        text: 'The Next step column says what to do. Take picks a task up; Continue goes straight to your work.',
       },
       {
         n: 3,
@@ -325,7 +329,7 @@ export const TOURS: Readonly<Record<TourKey, TourData>> = {
         n: 4,
         target: 'queue-first-row',
         title: 'Fees and results',
-        text: 'On Work, record the government fee and service fee for each traveller, then the result. You also see if Accounts sent a fee back.',
+        text: 'On Work, record the government fee and service fee for each traveller, then the result.',
       },
       {
         n: 5,

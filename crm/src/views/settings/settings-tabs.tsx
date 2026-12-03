@@ -31,6 +31,7 @@ import {
   type SettingsTabVM,
 } from '@/modules/settings/contracts';
 import { SETTINGS_TEXT } from '@/modules/settings/text';
+import { isHiddenAddress } from '@/app/app/hidden-areas';
 
 /*
  * The Settings area chrome (R1, design plan 1.4; audit N7, S1, S2, X1):
@@ -217,7 +218,8 @@ export function LastAreaLink({ tabs }: { tabs: SettingsTabVM[] }) {
   const [last, setLast] = useState<{ tab: SettingsTabVM; href: string } | null>(null);
   useEffect(() => {
     const stored = readLastArea();
-    if (!stored || !stored.href.startsWith(`${SETTINGS_PREFIX}/`)) return;
+    // Declutter (DC6): an address stored before an area was hidden is never offered.
+    if (!stored || !stored.href.startsWith(`${SETTINGS_PREFIX}/`) || isHiddenAddress(stored.href)) return;
     const category = currentSettingsTab(tabs, stored.href);
     const tab = tabs.find((t) => t.category === category && t.category === stored.category);
     // Reading this browser's storage can only happen after the page loads.

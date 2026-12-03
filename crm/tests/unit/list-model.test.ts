@@ -128,7 +128,7 @@ describe('filter chips', () => {
   it('Leads: All / Mine with exact counts, page reset, scope named', () => {
     const vm = leadFilters({ all: 120, mine: 7 }, 'mine');
     expect(vm.chips).toEqual([
-      { filter: 'all', label: 'All leads you can see', count: 120, href: '/app/leads', current: false },
+      { filter: 'all', label: 'All', count: 120, href: '/app/leads', current: false },
       { filter: 'mine', label: 'Mine', count: 7, href: '/app/leads?filter=mine', current: true },
     ]);
     expect(vm.scopeText).toBe('Counts include all pages.');
@@ -144,8 +144,8 @@ describe('filter chips', () => {
   it('Deals: All / Owned / Assigned, keep the order, reset the page, name the scope', () => {
     const vm = dealFilters({ all: 230, owned: 12, assigned: null }, 'owned', 'id_asc');
     expect(vm.chips).toEqual([
-      { filter: 'all', label: 'All deals you can see', count: 230, href: '/app/deals?sort=id_asc', current: false },
-      { filter: 'owned', label: 'Owned by you', count: 12, href: '/app/deals?sort=id_asc&filter=owned', current: true },
+      { filter: 'all', label: 'All', count: 230, href: '/app/deals?sort=id_asc', current: false },
+      { filter: 'owned', label: 'Mine', count: 12, href: '/app/deals?sort=id_asc&filter=owned', current: true },
       { filter: 'assigned', label: 'Assigned to you', count: null, href: '/app/deals?sort=id_asc&filter=assigned', current: false },
     ]);
     expect(vm.scopeText).toBe('Counts include all pages.');

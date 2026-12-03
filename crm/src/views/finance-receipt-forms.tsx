@@ -1,7 +1,6 @@
 'use client';
 
 import { Plus } from 'lucide-react';
-import Link from 'next/link';
 import { type ReactNode, useState } from 'react';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { useHandFormStatus } from '@/components/hand-form';
@@ -9,6 +8,7 @@ import { SubmitButton } from '@/components/SubmitButton';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/components/ui/cn';
 import { Drawer, DrawerBody, DrawerContent, DrawerDescription, DrawerHeader, DrawerTitle, DrawerTrigger } from '@/components/ui/drawer';
+import { Notice } from '@/components/ui/notice';
 import {
   ACTION_BLOCK_TEXT,
   type ActionBlock,
@@ -26,7 +26,18 @@ import {
   type ReceiptMode,
   type ReceiptView,
 } from '@/modules/finance/contracts';
-import { BlockedReason, blockText, EVIDENCE_KIND_LABEL, formatInr, isZero, maskedDestination, paiseToRupeesField, verifyButtonId } from './finance-common';
+import {
+  BlockedReason,
+  blockText,
+  DC_OFF_TEXT,
+  EVIDENCE_KIND_LABEL,
+  formatInr,
+  isZero,
+  maskedDestination,
+  paiseToRupeesField,
+  receiptBlockText,
+  verifyButtonId,
+} from './finance-common';
 import {
   ACCEPT,
   Field,
@@ -34,6 +45,7 @@ import {
   FIN_FIELD,
   type FinanceAction,
   type FinanceActions,
+  type FinanceActionState,
   type FinanceFormState,
   FinanceResult,
   RequestId,
@@ -120,7 +132,7 @@ export function BillingForm({ dealId, billing, action }: { dealId: string; billi
           </>
         ) : null}
         {!withBillTo || (type === 'business' && gst === 'registered') ? (
-          <Field label={withBillTo ? 'GSTIN' : 'GSTIN (optional)'} hint="Its first two digits must match the state code. The CRM checks the format only." error={f.err(FIN_FIELD.gstin)}>
+          <Field label={withBillTo ? 'GSTIN' : 'GSTIN (optional)'} hint="The first two digits match the state code." error={f.err(FIN_FIELD.gstin)}>
             {(p) => (
               <input {...p} name={FIN_FIELD.gstin} defaultValue={f.v(FIN_FIELD.gstin, b?.gstin ?? '')} maxLength={15} autoCapitalize="characters" spellCheck={false} autoComplete="off" />
             )}
@@ -135,7 +147,7 @@ export function BillingForm({ dealId, billing, action }: { dealId: string; billi
         ) : null}
       </div>
       <p id="billing-save-help" className="hint">
-        Saving keeps the details as not checked. If Accounts had already approved the booking review, saving puts the review back to waiting.
+        Saved details are not checked yet. Saving after an approval puts the package back to waiting.
       </p>
       <SubmitButton pendingLabel="Saving…" variant="secondary" describedBy="billing-save-help">
         Save billing details
@@ -167,37 +179,49 @@ export function VerifyBillingForm({ dealId, rowVersion, action }: { dealId: stri
 // ---------------------------------------------------------------------------
 
 /**
- * Approve the booking review (DA-275, lead ruling D8 / plan L4): the button
- * opens a confirmation dialog (native <dialog>: focus trap, Escape, focus
- * back to the button) and the keyed form with the request id and the
- * expected row version sits inside it, so nothing is approved by one click.
- * A refusal reopens the dialog with the reason.
+ * "Approve package" (declutter DC4, owner answers 4 and 5): one approval
+ * covers every hotel of the package and marks the billing details as checked
+ * in the same database step. The button opens a confirmation dialog (native
+ * <dialog>: focus trap, Escape, focus back to the button) and the keyed form
+ * with the request id and the expected row version sits inside it, so nothing
+ * is approved by one click. A refusal reopens the dialog with the reason.
+ * While `package_single_approval` is Off the button is shown disabled with
+ * one plain line (the database refuses the old two-step rule's approval
+ * without a separate billing check anyway).
  */
-export function ApproveReviewForm({ dealId, booking, action, defaultOpen = false }: { dealId: string; booking: BookingReviewView; action: FinanceAction; defaultOpen?: boolean }) {
+export function ApproveReviewForm({
+  dealId,
+  booking,
+  action,
+  defaultOpen = false,
+  switchOn = true,
+}: {
+  dealId: string;
+  booking: BookingReviewView;
+  action: FinanceAction;
+  defaultOpen?: boolean;
+  /** package_single_approval: Off shows the button disabled with "Not switched on yet." */
+  switchOn?: boolean;
+}) {
   const f = useFinanceForm(action);
+  if (!switchOn) return <UnavailableButton label="Approve package" reason={DC_OFF_TEXT} />;
   if (!booking.canApprove) {
-    return <UnavailableButton label="Approve booking" reason={booking.approveBlock ? blockText(booking.approveBlock) : ACTION_BLOCK_TEXT.wrong_state} />;
+    return <UnavailableButton label="Approve package" reason={booking.approveBlock ? blockText(booking.approveBlock) : ACTION_BLOCK_TEXT.wrong_state} />;
   }
   return (
     <div className="fin-inline-form">
       <p id="review-approve-help" className="hint mb-0">
-        Records your check. No money, no document, no change to the booking.
+        Covers every hotel in the package.
       </p>
       <ConfirmDialog
         triggerDescribedBy="review-approve-help"
-        triggerLabel="Approve booking"
-        title={`Approve booking version ${booking.versionNo}?`}
+        triggerLabel="Approve package"
+        title={`Approve package version ${booking.versionNo}?`}
         cancelLabel="Cancel"
         defaultOpen={defaultOpen || f.state.status === 'error'}
-        body={
-          <ul>
-            <li>Records that you checked this booking version.</li>
-            <li>No money is posted and no document is issued.</li>
-            <li>The booking itself does not change. Saving billing details later puts the review back to waiting.</li>
-          </ul>
-        }
+        body={<p className="m-0">Covers every hotel in the package. Marks the billing details as checked.</p>}
         renderActions={(cancel) => (
-          <form key={f.formKey} action={f.formAction} noValidate aria-label="Approve booking review">
+          <form key={f.formKey} action={f.formAction} noValidate aria-label="Approve package">
             <FinanceResult state={f.state} />
             <RequestId id={f.requestId} />
             <input type="hidden" name={FIN_FIELD.dealId} value={dealId} />
@@ -205,7 +229,7 @@ export function ApproveReviewForm({ dealId, booking, action, defaultOpen = false
             <input type="hidden" name={FIN_FIELD.expectedRowVersion} value={booking.reviewRowVersion} />
             <div className="dialog-actions">
               {cancel}
-              <SubmitButton pendingLabel="Approving…">Yes, approve booking</SubmitButton>
+              <SubmitButton pendingLabel="Approving…">Yes, approve package</SubmitButton>
             </div>
           </form>
         )}
@@ -214,26 +238,24 @@ export function ApproveReviewForm({ dealId, booking, action, defaultOpen = false
   );
 }
 
+/** "Return package": one reason box (10 to 500 characters); the typed reason is kept after a refusal. */
 export function ReturnReviewForm({ dealId, booking, action }: { dealId: string; booking: BookingReviewView; action: FinanceAction }) {
   const f = useFinanceForm(action);
   return (
     <details className="form-section work-form" open={f.state.status === 'error' || undefined}>
       <summary>
-        <span className="form-section-title">Return to Sales with a reason</span>
+        <span className="form-section-title">Return package</span>
       </summary>
-      <form key={f.formKey} action={f.formAction} noValidate aria-label="Return booking review">
+      <form key={f.formKey} action={f.formAction} noValidate aria-label="Return package">
         <FinanceResult state={f.state} />
         <RequestId id={f.requestId} />
         <input type="hidden" name={FIN_FIELD.dealId} value={dealId} />
         <input type="hidden" name={FIN_FIELD.bookingVersionId} value={booking.bookingVersionId} />
-        <div className="note info" role="note">
-          <p>Sales sees this reason on the booking in Book now. Write it so Sales knows exactly what to fix.</p>
-        </div>
-        <Field label="Reason" hint="10 to 500 characters. Say what Sales must fix." error={f.err(FIN_FIELD.reason)} wide>
+        <Field label="Reason" hint="Sales sees it in Book now. Say what to fix (10 to 500 characters)." error={f.err(FIN_FIELD.reason)} wide>
           {(p) => <textarea {...p} name={FIN_FIELD.reason} defaultValue={f.v(FIN_FIELD.reason)} minLength={10} maxLength={500} rows={3} required />}
         </Field>
         <SubmitButton pendingLabel="Returning…" variant="secondary">
-          Return review
+          Return package
         </SubmitButton>
       </form>
     </details>
@@ -261,6 +283,7 @@ export function RecordReceiptForm({
   destinationOptionsUnavailable = false,
   fromClaim = null,
   form,
+  onePerson = false,
 }: {
   detail: AccountsDealDetail;
   action: FinanceAction;
@@ -279,6 +302,13 @@ export function RecordReceiptForm({
    * unknown outcome replays instead of recording a second receipt.
    */
   form?: FinanceFormState;
+  /**
+   * Declutter DC4 (receipt_one_person On): the action records, uploads the
+   * proof and checks in one step, so the form asks for the proof file (bank,
+   * UPI, cheque), drops the "Account payee" tick and the second-person line.
+   * A correction always uses the old record step and keeps its fields.
+   */
+  onePerson?: boolean;
 }) {
   const own = useFinanceForm(action);
   const f = form ?? own;
@@ -297,9 +327,21 @@ export function RecordReceiptForm({
   const claimDefault = (claimValue: string | null | undefined) => claimValue ?? '';
   const policy = detail.policy;
   const legendId = `${idPrefix}-mode-legend`;
+  const checked = onePerson && !correcting;
+  const submitLabel = correcting ? 'Record correction' : checked ? 'Record receipt' : fromClaim ? 'Record receipt from this claim' : `Record ${RECEIPT_MODE_LABEL[current].toLowerCase().replace('upi', 'UPI')} receipt`;
+  const submitHelp = checked
+    ? current === 'cheque'
+      ? 'It counts as money when the bank clears the cheque.'
+      : null
+    : `Another Accounts person must check it before it counts as money${current === 'cheque' ? ', and the bank must clear the cheque' : ''}.`;
   return (
-    <form key={f.formKey} action={f.formAction} noValidate aria-label={correcting ? `Record a correction of ${correcting.receiptNo}` : fromClaim ? 'Record receipt from this claim' : 'Record a receipt'}>
-      <FinanceResult state={f.state} />
+    <form
+      key={f.formKey}
+      action={f.formAction}
+      noValidate
+      aria-label={correcting ? `Record a correction of ${correcting.receiptNo}` : checked ? (fromClaim ? 'Record receipt for this payment' : 'Record receipt') : fromClaim ? 'Record receipt from this claim' : 'Record a receipt'}
+    >
+      <ReceiptResult state={f.state} />
       <RequestId id={f.requestId} />
       <input type="hidden" name={FIN_FIELD.dealId} value={detail.dealId} />
       {correcting ? <input type="hidden" name={FIN_FIELD.correctsReceiptId} value={correcting.receiptId} /> : null}
@@ -313,19 +355,24 @@ export function RecordReceiptForm({
           </p>
         </>
       ) : (
-        <fieldset className="group fin-modes" aria-describedby={`${idPrefix}-mode-help`}>
+        <fieldset className="group fin-modes" aria-describedby={checked ? undefined : `${idPrefix}-mode-help`}>
           <legend id={legendId}>How did the customer pay?</legend>
-          <span id={`${idPrefix}-mode-help`} className="hint">
-            Payment modes are switched on by the CRM team with the owner’s approval, after the CA confirms the rules.
-          </span>
+          {checked ? null : (
+            <span id={`${idPrefix}-mode-help`} className="hint">
+              Payment modes are switched on by the CRM team with the owner’s approval, after the CA confirms the rules.
+            </span>
+          )}
           <div className="fin-segment">
             {RECEIPT_MODES.map((m) => (
               <label key={m} className={`fin-segment-option${current === m ? ' is-selected' : ''}`}>
                 <input type="radio" name={FIN_FIELD.mode} value={m} checked={current === m} onChange={() => setMode(m)} />
                 <span className="fin-segment-label">{RECEIPT_MODE_LABEL[m]}</span>
-                <span className={`fin-live${detail.liveModes[m] ? ' is-live' : ''}`}>
-                  {detail.liveModes[m] ? 'Available' : detail.modesAllowed[m] ? 'Not available yet · test data only' : 'Not available yet'}
-                </span>
+                {/* DC4: no "Available" tag on a live mode; a mode that is not live still says so. */}
+                {checked && detail.liveModes[m] ? null : (
+                  <span className={`fin-live${detail.liveModes[m] ? ' is-live' : ''}`}>
+                    {detail.liveModes[m] ? 'Available' : detail.modesAllowed[m] ? 'Not available yet · test data only' : 'Not available yet'}
+                  </span>
+                )}
               </label>
             ))}
           </div>
@@ -346,7 +393,6 @@ export function RecordReceiptForm({
             </li>
           </>
         ) : null}
-        <li>Policy version {policy.versionNo}.</li>
       </ul>
 
       {modeBlock ? (
@@ -441,11 +487,23 @@ export function RecordReceiptForm({
               {(p) => <input {...p} name={FIN_FIELD.chequeDate} type="date" defaultValue={f.v(FIN_FIELD.chequeDate, correcting?.chequeDate ?? claimDefault(fromClaim?.chequeDate))} required />}
             </Field>
           </div>
-          <label className="choice">
-            <input type="checkbox" name={FIN_FIELD.accountPayee} value="true" defaultChecked={f.v(FIN_FIELD.accountPayee) === 'true'} required /> The cheque is crossed “Account payee”
-          </label>
-          {f.err(FIN_FIELD.accountPayee) ? <span className="field-issue">{f.err(FIN_FIELD.accountPayee)}</span> : null}
+          {checked ? null : (
+            <>
+              <label className="choice">
+                <input type="checkbox" name={FIN_FIELD.accountPayee} value="true" defaultChecked={f.v(FIN_FIELD.accountPayee) === 'true'} required /> The cheque is crossed “Account payee”
+              </label>
+              {f.err(FIN_FIELD.accountPayee) ? <span className="field-issue">{f.err(FIN_FIELD.accountPayee)}</span> : null}
+            </>
+          )}
         </fieldset>
+      ) : null}
+
+      {checked && current !== 'cash' ? (
+        // DC4: the proof is uploaded and the receipt checked in the same action. A browser never restores a
+        // chosen file, so after a refusal the file must be chosen again; every typed value is kept.
+        <Field label={current === 'cheque' ? 'Cheque image' : 'Payment proof'} hint={FILE_HINT} error={f.err(FIN_FIELD.file)} wide>
+          {(p) => <input {...p} name={FIN_FIELD.file} type="file" accept={ACCEPT} required />}
+        </Field>
       ) : null}
 
       {detail.booking ? (
@@ -474,25 +532,42 @@ export function RecordReceiptForm({
         </Field>
       ) : null}
 
-      <p id={`${idPrefix}-submit-help`} className="hint">
-        Another Accounts person must check it before it counts as money{current === 'cheque' ? ', and the bank must clear the cheque' : ''}.
-      </p>
+      {submitHelp ? (
+        <p id={`${idPrefix}-submit-help`} className="hint">
+          {submitHelp}
+        </p>
+      ) : null}
       {blocked ? (
-        <UnavailableButton label={correcting ? 'Record correction' : fromClaim ? 'Record receipt from this claim' : 'Record receipt'} reason={blocked} />
+        <UnavailableButton label={correcting ? 'Record correction' : checked || !fromClaim ? 'Record receipt' : 'Record receipt from this claim'} reason={blocked} />
       ) : (
-        <SubmitButton pendingLabel="Recording…" describedBy={`${idPrefix}-submit-help`}>
-          {correcting ? 'Record correction' : fromClaim ? 'Record receipt from this claim' : `Record ${RECEIPT_MODE_LABEL[current].toLowerCase().replace('upi', 'UPI')} receipt`}
+        <SubmitButton pendingLabel="Recording…" describedBy={submitHelp ? `${idPrefix}-submit-help` : undefined}>
+          {submitLabel}
         </SubmitButton>
       )}
     </form>
   );
 }
 
-const NO_DESTINATION_TEXT =
-  'No approved company account is in use. Another Accounts person must approve one in Company accounts first.';
+/**
+ * The answer of a receipt form. DC4: when the receipt was recorded but its
+ * proof could not be uploaded (`upload_failed`), the receipt is not checked:
+ * a warning says so and the row keeps its "Verify" button.
+ */
+function ReceiptResult({ state }: { state: FinanceActionState }) {
+  if (state.status === 'ok' && state.code === 'upload_failed') {
+    return (
+      <Notice tone="warning" role="status" className="mb-3" title="Recorded, not checked yet">
+        <p>{state.message}</p>
+      </Notice>
+    );
+  }
+  return <FinanceResult state={state} />;
+}
 
-const DESTINATIONS_UNAVAILABLE_TEXT =
-  'Company accounts could not be loaded, so bank transfer and UPI receipts cannot be recorded right now. Reload the page. If this continues, finance may not be set up for company accounts yet.';
+// DC4 (owner answer 7): Company accounts is a closed page and no second-person rule is described.
+const NO_DESTINATION_TEXT = 'No company bank account or UPI ID is set up for this payment yet. Ask the owner.';
+
+const DESTINATIONS_UNAVAILABLE_TEXT = 'Company accounts could not be loaded, so bank transfer and UPI receipts cannot be recorded right now. Reload the page.';
 
 /**
  * Required choice of the company account the money was paid into (bank
@@ -530,22 +605,19 @@ function DestinationSelect({
   if (options.length === 0) {
     return (
       <div className="note warn" role="note">
-        <p>
+        <p className="mb-0">
           <strong>Company account the money was paid into: </strong>
           {NO_DESTINATION_TEXT}
-        </p>
-        <p className="mb-0">
-          <Link href="/app/accounts/destinations">Open Company accounts</Link>
         </p>
       </div>
     );
   }
   const preselect = options.length === 1 && !mustChooseAgain;
   const hint = mustChooseAgain
-    ? `The account chosen before was replaced or retired. Choose the approved company ${what} again; the list is up to date.`
+    ? `The account chosen before was replaced or retired. Choose the company ${what} again; the list is up to date.`
     : preselect
-      ? `Only one approved company ${what} is in use, so it is selected. Check it matches the customer’s payment proof.`
-      : `Choose the approved company ${what} shown on the customer’s payment proof. Masked; only approved versions in use are listed.`;
+      ? `Only one company ${what} is in use, so it is selected. Check it matches the payment proof.`
+      : `Choose the company ${what} shown on the payment proof.`;
   return (
     <Field label="Company account the money was paid into" hint={hint} error={error} wide>
       {(p) => (
@@ -616,7 +688,7 @@ function VerifyReceipt({ dealId, receipt, action, row = false }: { dealId: strin
       <p id={helpId} className={row ? 'visually-hidden' : 'hint mb-0'}>
         {receipt.mode === 'cheque'
           ? 'Confirms the cheque details and image. The cheque then waits for bank clearance; nothing is available yet.'
-          : 'Confirms the money arrived, matching the proof. It then counts as available customer funds.'}
+          : 'Confirms the money arrived, matching the proof. It then counts as customer money.'}
       </p>
       {row ? (
         <RowSubmit id={verifyButtonId(receipt.receiptId)} pendingLabel="Verifying…" describedBy={helpId}>
@@ -778,7 +850,7 @@ export function ReceiptRowAction({ dealId, receipt, actions }: { dealId: string;
   const main = receiptMainAction(receipt);
   if (main === 'verify') {
     const block = receipt.actions.verify ?? null;
-    if (block !== null) return <UnavailableButton label={`Verify receipt ${receipt.receiptNo}`} reason={ACTION_BLOCK_TEXT[block]} />;
+    if (block !== null) return <UnavailableButton label={`Verify receipt ${receipt.receiptNo}`} reason={receiptBlockText(block, receipt.mode)} />;
     return <VerifyReceipt dealId={dealId} receipt={receipt} action={actions.verifyReceiptAction} row />;
   }
   if (main === 'cheque_represent') return <RepresentCheque dealId={dealId} receipt={receipt} action={actions.representChequeAction} row />;
@@ -824,7 +896,7 @@ export function ReceiptActionsPanel({
     <div className="fin-actions" aria-label={`${inRow ? 'More actions' : 'Actions'} for ${receipt.receiptNo}`} role="group">
       {shown.map((a) => {
         const b = block(a);
-        if (b !== null) return <UnavailableButton key={a} label={RECEIPT_ACTION_LABEL[a]} reason={ACTION_BLOCK_TEXT[b]} />;
+        if (b !== null) return <UnavailableButton key={a} label={RECEIPT_ACTION_LABEL[a]} reason={receiptBlockText(b, receipt.mode)} />;
         switch (a) {
           case 'verify':
             return <VerifyReceipt key={a} dealId={dealId} receipt={receipt} action={actions.verifyReceiptAction} />;
@@ -932,15 +1004,17 @@ export function ReceiptActionsPanel({
   );
 }
 
-/** id of the "Record a receipt" button, so the page header's "Next:" can jump to it. */
+/** id of the "Record receipt" button, so the page header's "Next:" can jump to it. */
 export const RECORD_RECEIPT_BUTTON_ID = 'record-receipt-open';
 
 /**
- * R4 (design plan 2.3): "Record a receipt" at the top of the Accounts deal
- * page opens the existing receipt form in a drawer (Radix Dialog: focus
- * trap, Escape, focus back on the button). The form, its fields and its
- * server action are unchanged; the drawer stays open after an answer so the
- * result and any kept values stay in view.
+ * "Record receipt" at the top of the Accounts deal page opens the receipt
+ * form in a drawer (Radix Dialog: focus trap, Escape, focus back on the
+ * button). Declutter DC4: the action records, uploads the proof and checks
+ * the receipt in one step (`receipt_one_person`); while that switch is Off
+ * the button is shown disabled with one plain line. Accounts may record a
+ * payment that Sales never reported. The drawer stays open after an answer so
+ * the result and any kept values stay in view.
  */
 export function RecordReceiptDrawer({
   detail,
@@ -949,6 +1023,7 @@ export function RecordReceiptDrawer({
   destinationOptionsUnavailable = false,
   primary = false,
   defaultOpen = false,
+  switchOn = true,
 }: {
   detail: AccountsDealDetail;
   action: FinanceAction;
@@ -958,36 +1033,38 @@ export function RecordReceiptDrawer({
   primary?: boolean;
   /** Preview gallery only. */
   defaultOpen?: boolean;
+  /** receipt_one_person: Off shows the button disabled with "Not switched on yet." */
+  switchOn?: boolean;
 }) {
   const anyAllowed = Object.values(detail.modesAllowed).some(Boolean);
   // Above the drawer, as for the cash forms: closing the drawer unmounts its content, and the request id
   // (kept after an unknown outcome) and the restored values must survive that.
   const form = useFinanceForm(action);
+  if (!switchOn) return <UnavailableButton label="Record receipt" reason={DC_OFF_TEXT} />;
   return (
     <Drawer defaultOpen={defaultOpen}>
       <DrawerTrigger asChild>
         <Button id={RECORD_RECEIPT_BUTTON_ID} variant={primary ? 'primary' : 'secondary'} data-slot="record-receipt-open">
           <Plus aria-hidden="true" />
-          Record a receipt
+          Record receipt
         </Button>
       </DrawerTrigger>
       <DrawerContent className="w-[min(44rem,calc(100vw-1rem))]" closeLabel="Close the receipt form">
         <DrawerHeader>
-          <DrawerTitle className="m-0 text-xl font-semibold text-ink">Record a receipt</DrawerTitle>
+          <DrawerTitle className="m-0 text-xl font-semibold text-ink">Record receipt</DrawerTitle>
           <DrawerDescription className="m-0 text-sm text-quiet">
-            {detail.dealReference} · {detail.dealTitle}. Another Accounts person must verify it before it counts as money.
+            {detail.dealReference} · {detail.dealTitle}
           </DrawerDescription>
         </DrawerHeader>
         <DrawerBody>
           {!anyAllowed ? (
             <div className="note warn mb-3" role="note">
               <p>
-                <strong>No payment mode is available yet.</strong> Payment modes are switched on by the CRM team with the owner’s approval, after the CA confirms the rules. You can still verify
-                receipts that were already recorded.
+                <strong>No payment mode is switched on yet.</strong> Receipts already recorded can still be verified.
               </p>
             </div>
           ) : null}
-          <RecordReceiptForm detail={detail} action={action} form={form} destinationOptions={destinationOptions} destinationOptionsUnavailable={destinationOptionsUnavailable} />
+          <RecordReceiptForm detail={detail} action={action} form={form} destinationOptions={destinationOptions} destinationOptionsUnavailable={destinationOptionsUnavailable} onePerson />
         </DrawerBody>
       </DrawerContent>
     </Drawer>

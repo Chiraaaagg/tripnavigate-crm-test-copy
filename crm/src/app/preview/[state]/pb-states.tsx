@@ -3,10 +3,14 @@ import type { PurchaseTaskSummary, PurchaseTaskView } from '@/modules/fulfilment
 import type { PurchaseQueueFlags, PurchaseWorkspaceView, QuoteView, SupplierEmailView } from '@/modules/procurement/contracts';
 import type { DepartmentTaskTabsVM, TaskTab } from '@/modules/settings/contracts';
 import type { PaymentContextView, PurchasePaymentRequestView, SupplierDocumentView } from '@/modules/supplier-money/contracts';
+import type { PaymentMadeRow, PaymentsMadeForTask } from '@/modules/payments-made/contracts';
+import { paymentsMadeBadge } from '@/modules/payments-made/forms';
+import { PaymentsMadeCard, type PaymentsMadeActions } from '@/views/department/payments-made';
 import { toTaskHistoryVM } from '@/views/department/task-history-vm';
+import type { DecisionAction } from '@/views/accounts/supplier-forms';
 import { PurchasePaymentsPage, type PaymentsQuery, type PaymentsShow } from '@/views/purchase/payments-page';
 import { SupplierDocumentsSection } from '@/views/purchase/supplier-documents';
-import { purchaseNextText, PurchaseWorkTab } from '@/views/purchase/work-tab';
+import { purchaseNextText, PurchaseWorkTab, type PurchaseServiceTab } from '@/views/purchase/work-tab';
 import { PurchaseQueuePage, PurchaseTaskPage, type PurchaseQueueChip } from '@/views/purchase-views';
 import type { QueueQuery } from '@/views/department/queue-show';
 import { StaffShell, type ShellViewer } from '@/views/StaffShell';
@@ -14,16 +18,19 @@ import { TripCancellationCard } from '@/views/purchase/trip-cancellation';
 import { HomeView, NO_HOME_ROLES } from '@/views/home-view';
 import type { SupplierMoneyHomeCounts } from '@/modules/supplier-money/contracts';
 import { PB_ACTIONS, PB_DOCUMENT_ACTION, PB_TRIP_CANCEL_ACTION, PB_UPLOAD_ACTION } from './pb-actions';
+import { pbPaymentMadeRecordAction, pbPaymentMadeRecordRefusedAction, pbPaymentMadeUploadAction, pbPaymentMadeVoidAction } from './pb-preview-actions';
 import { PageHeader } from '@/components/ui/page-header';
 
 /*
- * Purchase build preview states (pb-): queue with the go-ahead badges, the
- * task's Details ("What Sales booked"), Work (rate negotiation, booking
- * request, go-ahead, confirmation, supplier payments, trip cancellation),
- * Files (supplier invoices and credit notes), History and the Purchase
- * "Payment requests" page. Synthetic props only (example names, made-up
- * amounts, SYN- deal references); no real supplier, bank or customer data.
- * Rendered by the design-review gallery only.
+ * Purchase build preview states (pb-): queue with the package approval
+ * badges, the task's Details ("What Sales booked"), Work (rate negotiation,
+ * booking request after package approval, confirmation, Payments made, trip
+ * cancellation), Files (supplier invoices and credit notes), History and the
+ * old Purchase "Payment requests" page (a closed area since declutter DC3).
+ * dc-pm- states (declutter DC3): every state of the shared "Payments made"
+ * card and its drawer on the Purchase Work tab. Synthetic props only
+ * (example names, made-up amounts, SYN- deal references); no real supplier,
+ * bank or customer data. Rendered by the design-review gallery only.
  */
 
 const purchase: ShellViewer = {
@@ -358,7 +365,101 @@ const shell = (viewer: ShellViewer, path: string, content: ReactNode) => (
   </StaffShell>
 );
 
-function workPage(viewer: ShellViewer, ws: PurchaseWorkspaceView, pay: PaymentContextView | null, managerReadOnly = false): ReactNode {
+// ---------------------------------------------------------------------------
+// Payments made (declutter DC3): the shared card on the Work tab
+// ---------------------------------------------------------------------------
+
+const pmAct = (a: unknown) => a as DecisionAction;
+const PM_ACTIONS: PaymentsMadeActions = { upload: pmAct(pbPaymentMadeUploadAction), record: pmAct(pbPaymentMadeRecordAction), void: pmAct(pbPaymentMadeVoidAction) };
+const PM_ACTIONS_REFUSED: PaymentsMadeActions = { ...PM_ACTIONS, record: pmAct(pbPaymentMadeRecordRefusedAction) };
+
+const pmRow = (n: number, over: Partial<PaymentMadeRow>): PaymentMadeRow => ({
+  id: id(n, 'b'),
+  rowVersion: 1,
+  taskId: TASK,
+  amountPaise: '3000000',
+  paymentMode: 'bank_transfer',
+  paidOn: '2026-10-26',
+  payee: 'Synthetic Fort Retreat (example)',
+  supplierId: S1,
+  reference: 'SYNUTR0001',
+  proofEvidenceId: id(n, 'a'),
+  flightBatchId: null,
+  recordedBy: ME,
+  recordedAt: '2026-10-26T06:30:00Z',
+  voided: false,
+  voidReason: null,
+  canVoid: true,
+  ...over,
+});
+
+/** Agreed ₹1,04,000 (the final rate), nothing paid, the holder may record. */
+const PM_EMPTY: PaymentsMadeForTask = { agreedPaise: '10400000', paidPaise: '0', remainingPaise: '10400000', canRecord: true, switchOn: true, taskClosed: false, payments: [] };
+const PM_PART: PaymentsMadeForTask = { ...PM_EMPTY, paidPaise: '3000000', remainingPaise: '7400000', payments: [pmRow(81, {})] };
+const PM_FULL: PaymentsMadeForTask = {
+  ...PM_EMPTY,
+  paidPaise: '10400000',
+  remainingPaise: '0',
+  payments: [pmRow(82, { amountPaise: '7400000', paidOn: '2026-10-28', paymentMode: 'upi', reference: 'SYNUPI0002', proofEvidenceId: null, recordedAt: '2026-10-28T05:00:00Z' }), pmRow(81, {})],
+};
+const PM_OVER: PaymentsMadeForTask = {
+  ...PM_EMPTY,
+  paidPaise: '10900000',
+  remainingPaise: '-500000',
+  payments: [pmRow(83, { amountPaise: '7900000', paidOn: '2026-10-28', paymentMode: 'cheque', reference: 'SYNCHQ0003', recordedAt: '2026-10-28T05:00:00Z' }), pmRow(81, {})],
+};
+const PM_VOIDED: PaymentsMadeForTask = {
+  ...PM_PART,
+  payments: [
+    pmRow(84, { amountPaise: '3000000', paidOn: '2026-10-25', payee: 'Example Desert Stays', supplierId: null, reference: 'SYNUTR0004', proofEvidenceId: null, voided: true, voidReason: 'Recorded on the wrong service (synthetic).', canVoid: false, recordedAt: '2026-10-25T05:00:00Z' }),
+    pmRow(81, {}),
+  ],
+};
+const PM_OFF: PaymentsMadeForTask = { ...PM_EMPTY, canRecord: false, switchOn: false };
+const PM_NOT_HOLDER: PaymentsMadeForTask = { ...PM_PART, canRecord: false, payments: PM_PART.payments.map((p) => ({ ...p, canVoid: false })) };
+const PM_NO_AGREED: PaymentsMadeForTask = { ...PM_EMPTY, agreedPaise: null, remainingPaise: null };
+
+const PM_PAYEES = [
+  { id: S1, name: 'Synthetic Fort Retreat (example)' },
+  { id: S2, name: 'Example Desert Stays' },
+];
+
+const OTHER_SERVICES: PurchaseServiceTab[] = [
+  { taskId: TASK, label: 'Synthetic Fort Retreat, Jaisalmer' },
+  { taskId: id(102), label: 'Jodhpur to Jaisalmer coach (synthetic)', confirmed: true },
+];
+
+interface PmOptions {
+  /** Null = the read failed (the warning line). */
+  data?: PaymentsMadeForTask | null;
+  actions?: PaymentsMadeActions;
+  viewerHolds?: boolean;
+  initialOpen?: boolean;
+  otherServices?: PurchaseServiceTab[];
+}
+
+function paymentsCard(ws: PurchaseWorkspaceView, o: PmOptions = {}): { card: ReactNode; paidInFull: boolean } {
+  const data = o.data === undefined ? PM_EMPTY : o.data;
+  return {
+    paidInFull: !!data && paymentsMadeBadge(data.agreedPaise, data.paidPaise) === 'paid_in_full',
+    card: (
+      <PaymentsMadeCard
+        id="work-payments"
+        taskId={ws.task.taskId}
+        data={data}
+        context={`Hotel · ${ws.task.dealReference}`}
+        payees={PM_PAYEES}
+        defaultSupplierId={S1}
+        actions={o.actions ?? PM_ACTIONS}
+        viewerHolds={o.viewerHolds ?? ws.task.assignedToYou}
+        initialOpen={o.initialOpen}
+      />
+    ),
+  };
+}
+
+function workPage(viewer: ShellViewer, ws: PurchaseWorkspaceView, pm: PmOptions = {}, managerReadOnly = false): ReactNode {
+  const { card, paidInFull } = paymentsCard(ws, pm);
   return shell(
     viewer,
     '/app/purchase',
@@ -369,7 +470,7 @@ function workPage(viewer: ShellViewer, ws: PurchaseWorkspaceView, pay: PaymentCo
       goAheadState={ws.goAhead.state}
       nextText={purchaseNextText(ws)}
       chargesEntryShown={ws.cancellation ? ws.cancellation.canEnter : undefined}
-      work={<PurchaseWorkTab ws={ws} payments={pay} actions={PB_ACTIONS} senderName={ME} />}
+      work={<PurchaseWorkTab ws={ws} actions={PB_ACTIONS} senderName={ME} paymentsMade={card} paidInFull={paidInFull} otherServices={pm.otherServices} />}
     />,
   );
 }
@@ -472,24 +573,22 @@ const states: Record<string, () => ReactNode> = {
   'pb-task-details-next': () =>
     shell(purchase, '/app/purchase', <PurchaseTaskPage task={goAheadGiven.task} tabs={tabsOf('details')} defaultTab="work" goAheadState={goAheadGiven.goAhead.state} nextText={purchaseNextText(goAheadGiven)} />),
   'pb-task-details-transfer': () => shell(purchase, '/app/purchase', <PurchaseTaskPage task={transferTask} tabs={tabsOf('details')} goAheadState="not_needed" />),
-  'pb-task-work-no-rates': () => workPage(purchase, noRates, ctx({ agreedCostPaise: null, costVersionNo: null, supplierId: null, supplierName: null, remainingPaise: '0', blockers: ['not_ready'] })),
-  'pb-task-work-final-rate': () => workPage(purchase, finalChosen, ctx({ goAheadState: 'not_requested', goAheadValid: false, blockers: ['booking_request_not_sent', 'go_ahead_missing'] })),
-  'pb-task-work-waiting-go-ahead': () => workPage(purchase, waitingGoAhead, ctx({ goAheadState: 'pending', goAheadValid: false, blockers: ['go_ahead_missing'] })),
-  'pb-task-work-go-ahead-given': () => workPage(purchase, goAheadGiven, ctx({ requests: [payments[0]!], requestedPaise: '3000000', remainingPaise: '7400000', routeRunningTotalPaise: '3000000' })),
-  'pb-task-work-go-ahead-returned': () => workPage(purchase, goAheadReturned, ctx({ goAheadState: 'returned', goAheadValid: false, blockers: ['go_ahead_missing'] })),
-  'pb-task-work-over-budget': () => workPage(purchase, overBudget, null),
-  'pb-task-work-over-budget-manager': () => workPage(manager, overBudgetManager, null, true),
-  'pb-task-work-transfer': () => workPage(purchase, transferWs, ctx({ taskId: transferTask.taskId, serviceType: 'transfer', goAheadState: 'not_needed', goAheadNeeded: false, agreedCostPaise: '3200000', remainingPaise: '3200000' })),
-  'pb-task-work-cancelled': () => workPage(purchase, cancelled, ctx({ blockers: ['trip_cancelled'] })),
-  'pb-task-work-confirmed': () =>
-    workPage(
-      purchase,
-      confirmedWs,
-      ctx({ taskStatus: 'supplier_confirmed', allowedParts: ['balance', 'full'], requests: payments, requestedPaise: '10400000', remainingPaise: '0', bankDetailsApproved: false, blockers: ['over_agreed_cost'] }),
-    ),
-  // After confirmation: canWork is false, but the assignee may still ask for the balance (ctx.canRequest).
-  'pb-task-work-confirmed-pay': () =>
-    workPage(purchase, confirmedWs, ctx({ taskStatus: 'supplier_confirmed', allowedParts: ['balance', 'full'], requests: [payments[3]!], requestedPaise: '3000000', remainingPaise: '7400000', routeRunningTotalPaise: '3000000' })),
+  'pb-task-work-no-rates': () => workPage(purchase, noRates, { data: PM_NO_AGREED }),
+  // Declutter DC3: the package is approved, so "Send booking request" is open (the frozen "purchase-booking-request" picture opens it).
+  'pb-task-work-final-rate': () => workPage(purchase, { ...finalChosen, goAhead: { ...noGoAhead, state: 'approved' }, issues: ['booking_request_not_sent', 'missing_supplier_confirmation_proof'] }),
+  // Declutter DC3: "Waiting for package approval". The booking request went out before the package rule (old data), so
+  // the confirmation is unavailable with one reason. 'dc-pm-purchase-package-waiting' shows the request itself blocked.
+  'pb-task-work-waiting-go-ahead': () => workPage(purchase, waitingGoAhead),
+  'pb-task-work-go-ahead-given': () => workPage(purchase, goAheadGiven, { data: PM_PART }),
+  // Declutter DC3: an old "returned" answer reads "Waiting for package approval" too.
+  'pb-task-work-go-ahead-returned': () => workPage(purchase, goAheadReturned),
+  'pb-task-work-over-budget': () => workPage(purchase, overBudget),
+  'pb-task-work-over-budget-manager': () => workPage(manager, overBudgetManager, { data: PM_NOT_HOLDER, viewerHolds: false }, true),
+  'pb-task-work-transfer': () => workPage(purchase, transferWs, { data: { ...PM_EMPTY, agreedPaise: '3200000', remainingPaise: '3200000' } }),
+  'pb-task-work-cancelled': () => workPage(purchase, cancelled, { data: { ...PM_PART, canRecord: false, taskClosed: true } }),
+  'pb-task-work-confirmed': () => workPage(purchase, confirmedWs, { data: PM_FULL, otherServices: OTHER_SERVICES }),
+  // After confirmation the holder still records payments made (the old payment request state's name is kept for the pictures).
+  'pb-task-work-confirmed-pay': () => workPage(purchase, confirmedWs, { data: PM_PART }),
   'pb-task-files': () =>
     shell(
       purchase,
@@ -526,6 +625,20 @@ const states: Record<string, () => ReactNode> = {
         />
       </>,
     ),
+  /* Payments made card and drawer (declutter DC3), on the Purchase Work tab. */
+  'dc-pm-purchase-empty': () => workPage(purchase, goAheadGiven, { data: PM_EMPTY }),
+  'dc-pm-purchase-part-paid': () => workPage(purchase, goAheadGiven, { data: PM_PART }),
+  'dc-pm-purchase-paid-in-full': () => workPage(purchase, confirmedWs, { data: PM_FULL }),
+  'dc-pm-purchase-overpaid': () => workPage(purchase, confirmedWs, { data: PM_OVER }),
+  'dc-pm-purchase-voided': () => workPage(purchase, goAheadGiven, { data: PM_VOIDED }),
+  'dc-pm-purchase-no-agreed': () => workPage(purchase, noRates, { data: PM_NO_AGREED }),
+  'dc-pm-purchase-switch-off': () => workPage(purchase, goAheadGiven, { data: PM_OFF }),
+  'dc-pm-purchase-not-holder': () => workPage(manager, overBudgetManager, { data: PM_NOT_HOLDER, viewerHolds: false }, true),
+  'dc-pm-purchase-load-error': () => workPage(purchase, goAheadGiven, { data: null }),
+  'dc-pm-purchase-drawer': () => workPage(purchase, goAheadGiven, { data: PM_PART, initialOpen: true }),
+  'dc-pm-purchase-drawer-refused': () => workPage(purchase, goAheadGiven, { data: PM_PART, actions: PM_ACTIONS_REFUSED, initialOpen: true }),
+  'dc-pm-purchase-package-waiting': () => workPage(purchase, { ...finalChosen, goAhead: { ...noGoAhead, state: 'pending' } }),
+  'dc-pm-purchase-services': () => workPage(purchase, goAheadGiven, { data: PM_PART, otherServices: OTHER_SERVICES }),
   'pb-payments': () => paymentsPage('open'),
   'pb-payments-returned': () => paymentsPage('returned'),
   'pb-payments-all': () => paymentsPage('all'),

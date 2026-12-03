@@ -73,13 +73,13 @@ test.describe('B1 Flight, Purchase facts and workflow: accessibility', () => {
 });
 
 test.describe('B1 Flight queue', () => {
-  test('queue: internal-task note, table with status pills, no selling value or proof', async ({ page }) => {
+  test('queue: no page description, table with status pills, no selling value or proof', async ({ page }) => {
     await open(page, 'flight-queue');
     const main = page.locator('main');
-    // Flight build (11.1): the old note ("Issue each ticket outside the CRM, then record the fare on the task.") is retired
-    // with the per-task queue; the grouped queue says one row per Deal and the group take.
-    await expect(main).toContainText('One row per Deal. Taking a Deal takes all its flights.');
-    await expect(main).toContainText('Customer prices and proof files are never shown here.');
+    // Declutter DC3 (fixes-desks, Flight queue): the page description is removed; the heading is the only text above the table.
+    await expect(main).not.toContainText('One row per Deal. Taking a Deal takes all its flights.');
+    await expect(main).not.toContainText('Customer prices and proof files are never shown here.');
+    await expect(main).not.toContainText('Issue each ticket outside the CRM');
     await expect(main).not.toContainText(/Selling/i);
     await expect(main).not.toContainText(/synthetic-acceptance|\.pdf|Download/i);
     await expect(main).not.toContainText('₹1,84,000');
@@ -118,10 +118,14 @@ test.describe('B1 Flight queue', () => {
     const take = main.getByRole('button', { name: 'Take these flights' });
     await expect(take).toHaveCount(1);
     await expect(main.getByRole('button', { name: 'Take this task' })).toHaveCount(0);
-    await expect(take).toHaveAccessibleDescription(/does not issue a ticket/);
+    // Declutter DC3: the take help sentence is gone; with more than one flight the count stays and describes the button.
+    await expect(main).not.toContainText('does not issue a ticket');
+    await expect(main).toContainText('Takes all 2 flights of this Deal.');
+    await expect(take).toHaveAccessibleDescription('Takes all 2 flights of this Deal.');
     const box = await take.boundingBox();
     expect(box?.height).toBeGreaterThanOrEqual(44);
-    await expect(main).toContainText('Internal task. Tickets are issued outside the CRM.');
+    // Declutter DC3: the "Internal task…" line is removed.
+    await expect(main).not.toContainText('Internal task. Tickets are issued outside the CRM.');
     // Flight build: the old "DEL → IXZ" B1 fixture is retired; flight-task-open is now the new workspace (not taken).
     await expect(main).toContainText('JDH → BOM → GOI');
     // Flight build (D7): real traveller names are shown to Flight; the F-04 sentence is retired.
@@ -197,7 +201,11 @@ test.describe('B1 Purchase: service type and facts per type', () => {
     await expect(page.getByRole('table', { name: '3 hotel tasks' })).toContainText('₹45,000.00');
     await open(page, 'purchase-task-open');
     await expect(page.getByRole('region', { name: 'Stay' })).toContainText('Check-in');
-    await expect(page.locator('main')).toContainText('Internal task — the hotel is not booked yet.');
+    // Declutter DC3 (Purchase task header): the "Internal task — …" line is removed, and (integration, fixes-desks.md
+    // "Take text") so is the take help sentence; the Take button stays.
+    await expect(page.locator('main')).not.toContainText('Internal task');
+    await expect(page.locator('main')).not.toContainText('Shows colleagues you are handling it');
+    await expect(page.getByRole('button', { name: 'Take this task' })).toBeVisible();
   });
 });
 
@@ -212,8 +220,10 @@ test.describe('B1 admin workflow switches (Batch 4: Settings · Features)', () =
     // DEC-54: no text claims that switching off restores the previous behaviour.
     await expect(main).not.toContainText('restores the previous behaviour');
     const rows = page.locator('#feature-switches [data-slot="setting-row"]');
-    // Deals work filters (20261211000100), phone search (20261211000200) and staff walkthrough (20261211000300) follow the earlier five.
-    await expect(rows).toHaveText([/Book now \(service list\)/, /Count of won deals with no booking \(on Home\)/, /Visa and passport tasks/, /Fill new bookings and quotations from Bitrix/, /Referral drafts/, /Work filters on the Deals list/, /Search by mobile number/, /Staff walkthrough/]);
+    // Deals work filters (20261211000100), phone search (20261211000200) and staff walkthrough (20261211000300) follow the earlier
+    // switches, then the three declutter change-over switches (20261214000100). Declutter (DC6): Referral drafts has no row and
+    // the prefill switch is "Fill new bookings from Bitrix".
+    await expect(rows).toHaveText([/Book now \(service list\)/, /Count of won deals with no booking \(on Home\)/, /Visa and passport tasks/, /Fill new bookings from Bitrix/, /Work filters on the Deals list/, /Search by mobile number/, /Staff walkthrough/, /One approval per package/, /Payments made tracking/, /One-person payment check/]);
     for (const key of ['service_items_enabled', 'intake_prompt_enabled']) {
       const row = page.locator(`[data-slot="setting-row"][data-key="${key}"]`);
       await expect(row).toContainText('State: Off');

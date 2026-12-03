@@ -1,8 +1,7 @@
 'use client';
 
-import { Building2, CircleCheck, Hourglass, Plus } from 'lucide-react';
+import { Building2, Plus } from 'lucide-react';
 import { useId, useState } from 'react';
-import { StatusBadge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardBody, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Drawer, DrawerBody, DrawerContent, DrawerDescription, DrawerFooter, DrawerHeader, DrawerTitle, DrawerTrigger } from '@/components/ui/drawer';
@@ -18,18 +17,20 @@ import type { FlightSupplierOption } from './types';
 
 /*
  * Flight suppliers (L15): Flight adds the airlines and consolidators it pays
- * (flight-type suppliers only) and their bank details. Approval of bank
- * details is unchanged: a supplier verifier approves them, never the person
- * who recorded them. Bank values are never shown back; only whether approved
- * details exist. Laid out like the Purchase supplier register (one row per
- * supplier, details in a side drawer), with the CRM's Lagoon kit.
+ * (flight-type suppliers only). Laid out like the Purchase supplier register
+ * (one row per supplier, details in a side drawer), with the CRM's Lagoon kit.
+ *
+ * Declutter DC3 (owner, 3 December 2026): supplier bank details and "mark
+ * verified" are hidden everywhere, so the card shows no bank badge, no
+ * "Not verified yet" line and no bank details drawer. The database refuses
+ * those commands while payments_tracking is On; recorded details stay stored.
  */
 
 export interface SupplierActions {
   /** B2 flight_supplier_create: fields name, city, contactName, contactPhone, contactEmail, requestId. */
   createSupplier: DecisionAction;
-  /** B3 flight_supplier_add_beneficiary: fields supplierId, accountHolder, bankName, ifsc, accountNumber, requestId. */
-  addBeneficiary: DecisionAction;
+  /** B3 flight_supplier_add_beneficiary. DC3: no screen calls it any more (bank details are hidden); kept optional for old callers. */
+  addBeneficiary?: DecisionAction;
   /** Edit or archive (supplierId, expectedRowVersion, name, city, contactName, contactPhone, contactEmail, status, requestId). */
   updateSupplier?: DecisionAction;
 }
@@ -63,7 +64,7 @@ export function FlightSuppliersCard({ suppliers, actions }: { suppliers: FlightS
         <CardHeader className="max-sm:flex-col max-sm:items-start">
           <div className="min-w-0">
             <CardTitle id="flight-suppliers-heading">Flight suppliers</CardTitle>
-            <CardDescription>Airlines and consolidators you pay. Bank details are approved by a supplier verifier before any payment to them.</CardDescription>
+            <CardDescription>Airlines and consolidators you pay.</CardDescription>
           </div>
           <AddSupplierDrawer action={actions.createSupplier} />
         </CardHeader>
@@ -80,23 +81,12 @@ export function FlightSuppliersCard({ suppliers, actions }: { suppliers: FlightS
                       <span className="font-medium text-ink">{s.name}</span>
                       {s.city ? <span className="text-sm text-quiet"> · {s.city}</span> : null}
                       {s.status === 'archived' ? <span className="text-sm text-quiet"> · archived</span> : null}
-                      {s.verification === 'unverified' ? <span className="block text-xs text-quiet">Not verified yet</span> : null}
                     </span>
                   </span>
                   <span className="flex flex-wrap items-center gap-2">
-                    {s.bankDetailsApproved ? (
-                      <StatusBadge tone="success" icon={CircleCheck} wrap>
-                        Bank details approved
-                      </StatusBadge>
-                    ) : (
-                      <StatusBadge tone="neutral" icon={Hourglass} wrap>
-                        No approved bank details
-                      </StatusBadge>
-                    )}
                     <Link href={`/app/purchase/suppliers/${s.supplierId}?from=flight`} className="rounded-chip px-2 py-1 text-sm font-medium text-brand-strong underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand-strong">
                       Contacts and history<span className="sr-only"> of {s.name}</span>
                     </Link>
-                    <BankDetailsDrawer supplier={s} action={actions.addBeneficiary} />
                     {actions.updateSupplier && typeof s.rowVersion === 'number' ? <EditSupplierDrawer supplier={s} action={actions.updateSupplier} /> : null}
                   </span>
                 </li>
@@ -141,7 +131,7 @@ function EditSupplierDrawer({ supplier, action }: { supplier: FlightSupplierOpti
         <DrawerHeader>
           <DrawerTitle className="m-0 text-lg font-semibold text-ink">Edit {supplier.name}</DrawerTitle>
           <DrawerDescription id={`${base}-desc`} className="m-0 text-sm text-quiet">
-            Changing the details makes the supplier unverified again until a supplier verifier checks it.
+            Contact details for your records.
           </DrawerDescription>
         </DrawerHeader>
         <ActionForm
@@ -221,7 +211,7 @@ function AddSupplierDrawer({ action }: { action: DecisionAction }) {
         <DrawerHeader>
           <DrawerTitle className="m-0 text-lg font-semibold text-ink">Add a flight supplier</DrawerTitle>
           <DrawerDescription id={`${base}-desc`} className="m-0 text-sm text-quiet">
-            For flights only. Add the bank details afterwards.
+            For flights only.
           </DrawerDescription>
         </DrawerHeader>
         <ActionForm
@@ -298,75 +288,6 @@ function AddSupplierDrawer({ action }: { action: DecisionAction }) {
                 </DrawerBody>
                 <DrawerFooter>
                   <Submit label="Add supplier" pendingLabel="Adding…" />
-                </DrawerFooter>
-              </>
-            )
-          }
-        </ActionForm>
-      </DrawerContent>
-    </Drawer>
-  );
-}
-
-function BankDetailsDrawer({ supplier, action }: { supplier: FlightSupplierOption; action: DecisionAction }) {
-  const base = useId();
-  const [open, setOpen] = useState(false);
-  const [v, setV] = useState({ accountHolder: '', bankName: '', ifsc: '', accountNumber: '' });
-  const [errors, setErrors] = useState<Record<string, string>>({});
-  const set = (k: keyof typeof v) => (x: string) => setV((o) => ({ ...o, [k]: x }));
-  const ifsc = v.ifsc.trim().toUpperCase();
-  const account = v.accountNumber.replace(/\s/g, '');
-  return (
-    <Drawer open={open} onOpenChange={setOpen}>
-      <DrawerTrigger asChild>
-        <Button variant="ghost" size="sm">
-          {supplier.bankDetailsApproved ? 'Change bank details' : 'Add bank details'}
-          <span className="sr-only"> of {supplier.name}</span>
-        </Button>
-      </DrawerTrigger>
-      <DrawerContent aria-describedby={`${base}-desc`} className="w-[min(28rem,calc(100vw-1rem))]">
-        <DrawerHeader>
-          <DrawerTitle className="m-0 text-lg font-semibold text-ink">Bank details · {supplier.name}</DrawerTitle>
-          <DrawerDescription id={`${base}-desc`} className="m-0 text-sm text-quiet">
-            A supplier verifier approves them; you cannot approve details you recorded. Only the last 4 digits are shown afterwards.
-          </DrawerDescription>
-        </DrawerHeader>
-        <ActionForm
-          action={action}
-          fields={{ supplierId: supplier.supplierId, accountHolder: v.accountHolder.trim(), bankName: v.bankName.trim(), ifsc, accountNumber: account }}
-          label={`Record bank details of ${supplier.name}`}
-          className="flex flex-1 flex-col"
-          onSubmit={(e) => {
-            const errs: Record<string, string> = {};
-            if (!v.accountHolder.trim()) errs.accountHolder = 'Enter the account holder.';
-            if (!v.bankName.trim()) errs.bankName = 'Enter the bank.';
-            if (!/^[A-Z]{4}0[A-Z0-9]{6}$/.test(ifsc)) errs.ifsc = 'IFSC is 11 characters, for example ABCD0123456.';
-            if (!/^[0-9]{6,18}$/.test(account)) errs.accountNumber = 'Account number: 6 to 18 digits.';
-            setErrors(errs);
-            const first = Object.keys(errs)[0];
-            if (first) {
-              e.preventDefault();
-              document.getElementById(`${base}-${first}`)?.focus();
-            }
-          }}
-        >
-          {(state) =>
-            state?.ok ? (
-              <DrawerBody>
-                <Button variant="secondary" onClick={() => setOpen(false)}>
-                  Close
-                </Button>
-              </DrawerBody>
-            ) : (
-              <>
-                <DrawerBody className="flex flex-col gap-4">
-                  <Text id={`${base}-accountHolder`} label="Account holder" value={v.accountHolder} onChange={set('accountHolder')} error={errors.accountHolder} maxLength={120} />
-                  <Text id={`${base}-bankName`} label="Bank" value={v.bankName} onChange={set('bankName')} error={errors.bankName} maxLength={120} />
-                  <Text id={`${base}-ifsc`} label="IFSC" value={v.ifsc} onChange={set('ifsc')} error={errors.ifsc} maxLength={11} autoCapitalize="characters" spellCheck={false} className="uppercase" />
-                  <Text id={`${base}-accountNumber`} label="Account number" value={v.accountNumber} onChange={set('accountNumber')} error={errors.accountNumber} maxLength={18} inputMode="numeric" spellCheck={false} />
-                </DrawerBody>
-                <DrawerFooter>
-                  <Submit label="Record bank details" pendingLabel="Recording…" />
                 </DrawerFooter>
               </>
             )

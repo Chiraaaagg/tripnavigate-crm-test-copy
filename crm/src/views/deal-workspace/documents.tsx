@@ -14,9 +14,17 @@ import { TabUnavailable } from './tab-error';
  * audited download route; no storage URL, uploader, path or amount. Shown
  * only when the route passes `workspace.documents` (lead decision 3: hidden
  * until the read lands, never partial). An error is never "No documents".
+ * Declutter DC1: no quotation or itinerary rows (retired); hotel vouchers,
+ * e-tickets and boarding passes are listed when the read returns them.
  */
 
-const PURCHASE_FILE_LABEL: Record<string, string> = { quote: 'Supplier quote', supplier_confirmation: 'Supplier confirmation', other: 'Other file' };
+const PURCHASE_FILE_LABEL: Record<string, string> = {
+  quote: 'Supplier quote',
+  supplier_confirmation: 'Supplier confirmation',
+  other: 'Other file',
+  customer_voucher: 'Hotel voucher',
+};
+const DEPARTMENT_FILE_LABEL: Record<string, string> = { ...DEPARTMENT_EVIDENCE_KIND_LABEL, boarding_pass: 'Boarding pass' };
 const DEPARTMENT_WORD: Record<string, string> = { flight: 'Flight', visa: 'Visa and passport desk', passport: 'Visa and passport desk' };
 
 /** A known label, else the code in plain words (never a raw code with underscores). */
@@ -35,19 +43,10 @@ export function documentKindText(row: DealDocumentRow): string {
       const kind = labelOf(EVIDENCE_KIND_LABEL, row.context.evidenceKind);
       return row.context.versionNo === null ? `Booking file · ${kind}` : `Booking version ${row.context.versionNo} · ${kind}`;
     }
-    case 'quotation_acceptance': {
-      const what = row.context.evidenceKind === 'acceptance_message' ? 'Customer’s acceptance message' : 'Acceptance file';
-      const version = row.context.versionNo === null ? '' : ` version ${row.context.versionNo}`;
-      return `${what} · quotation ${row.context.quotationReference}${version}`;
-    }
-    case 'itinerary_source':
-      return 'Itinerary · source file';
-    case 'itinerary_pdf':
-      return `Itinerary PDF · ${row.context.pdfKind === 'final' ? 'Final' : row.context.pdfKind === 'preview' ? 'Preview' : labelOf({}, row.context.pdfKind)}`;
     case 'purchase_file':
       return `Purchase file · ${labelOf(PURCHASE_FILE_LABEL, row.context.fileKind)}`;
     case 'department_file':
-      return `${labelOf(DEPARTMENT_WORD, row.context.department)} file · ${labelOf(DEPARTMENT_EVIDENCE_KIND_LABEL, row.context.fileKind)}`;
+      return `${labelOf(DEPARTMENT_WORD, row.context.department)} file · ${labelOf(DEPARTMENT_FILE_LABEL, row.context.fileKind)}`;
   }
 }
 

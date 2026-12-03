@@ -241,11 +241,12 @@ test.describe('choices stay as shown after a reply', () => {
     expectPosted(await pressAndCapture(page, report), 'claimMode', 'cash');
   });
 
-  test('Accounts: the chosen receipt stays after linking it to a claim', async ({ page }) => {
+  test('Accounts: the chosen receipt stays after linking it to a reported payment', async ({ page }) => {
     await open(page, 'b11-accounts-claim-reported');
-    const section = page.getByRole('region', { name: 'Reported payments' });
+    // Declutter DC4: the section is "Payments reported by Sales" and the form says "payment", not "claim".
+    const section = page.getByRole('region', { name: 'Payments reported by Sales' });
     await section.getByRole('button', { name: 'Link an existing receipt' }).click();
-    const form = page.getByRole('form', { name: 'Link an existing receipt to this claim' });
+    const form = page.getByRole('form', { name: 'Link an existing receipt to this payment' });
     const receipt = form.getByLabel('Receipt on this deal');
     const chosen = await chooseOther(receipt);
     await form.getByLabel(/Reason for the difference/).fill('Synthetic reason: bank charges on top.');

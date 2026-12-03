@@ -42,6 +42,9 @@ async function open(page: Page, state: string): Promise<boolean> {
   return response?.status() === 200;
 }
 async function axe(page: Page) {
+  // A dialog opened on load (or re-laid out after a resize) may not have started its fade yet: let two frames pass
+  // so its animation exists before waiting for it to finish (lead pitfall 12).
+  await page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))));
   await page.waitForFunction(() =>
     document.getAnimations().every((a) => a.playState !== 'running' || a.effect?.getTiming().iterations === Infinity));
   const results = await new AxeBuilder({ page }).withTags(AXE_TAGS).analyze();
@@ -116,7 +119,10 @@ test.describe('Visa build preview states', () => {
       expect(await main.getByRole('button', { name: /^(Take this task|Save|Confirm applied|Mark as applied|Edit|Add document|Upload)/ }).count(), state).toBe(0);
       // The queue's search and sort toolbar (UX redesign R3) only narrows the list; it changes no record.
       expect(await main.locator(':is(input:not([type=hidden]), select, textarea):not([data-slot="queue-toolbar"] *)').count(), `${state}: form controls`).toBe(0);
-      if (/queue/.test(state)) expect(await main.getByRole('link', { name: /^(Review and take|Continue)\b/ }).count(), `${state}: row buttons`).toBe(0);
+      if (/queue/.test(state)) {
+        expect(await main.getByRole('link', { name: /^(Take|Review and take|Continue)\b/ }).count(), `${state}: row links`).toBe(0);
+        expect(await main.getByRole('button', { name: /^Take\b/ }).count(), `${state}: row Take buttons`).toBe(0);
+      }
       expect((await pageText(page)), `${state}: passport number`).not.toMatch(/\b[A-Z]\d{7}\b/);
     }
   });
@@ -173,10 +179,15 @@ test.describe('Visa build preview states', () => {
     test.skip(!has('visa-popup-withdraw') || !has('visa-popup-apply'), 'No withdraw or apply popup state.');
     await open(page, 'visa-popup-withdraw');
     await expect(page.getByRole('dialog')).toContainText('Withdrawn by customer');
-    await expect(page.getByRole('dialog')).toContainText('The customer has been told');
+    // DC3 (owner, 24 November 2026): no "customer has been told" tick; saving says it records that.
+    await expect(page.getByRole('dialog').getByRole('checkbox')).toHaveCount(0);
+    await expect(page.getByRole('dialog')).not.toContainText('The customer has been told');
+    await expect(page.getByRole('dialog')).toContainText('Saving closes this passenger and records that the customer was told. Fees stay as recorded.');
     await open(page, 'visa-popup-apply');
     const dialog = page.getByRole('dialog');
-    await expect(dialog).toContainText('Company-paid fees go to Accounts for review once the receipt is attached.');
+    // DC3: no Accounts review note and no "Passport taken from the customer" tick.
+    await expect(dialog).not.toContainText('Accounts');
+    await expect(dialog).not.toContainText(/Passports? taken from the customers?/);
     const date = dialog.locator('input[type=date]').first();
     if (await date.count()) {
       const max = await date.getAttribute('max');
@@ -191,6 +202,10 @@ test.describe('Visa build preview states', () => {
     const main = page.locator('main');
     await expect(main).toContainText('Visa costs per traveller');
     await expect(main).toContainText(/These are costs, not the customer.s price\./);
+    // DC3: no "Accounts status" column and no fee review with Accounts on the Work tab.
+    await expect(main.getByRole('columnheader', { name: 'Accounts status' })).toHaveCount(0);
+    await expect(main).not.toContainText(/for Accounts/);
+    await expect(main.getByRole('button', { name: /^(Fix fee|Send fee to Accounts)/ })).toHaveCount(0);
   });
 
   test('Clubbed Confirm applied: one line per passenger with Reference, Applied date, Government fee, Service fee', async ({ page }) => {
@@ -255,10 +270,15 @@ test.describe('Visa queue (R3 work-queue pattern)', () => {
     const table = region(page);
     await expect(table.getByRole('columnheader')).toHaveText(['What', 'Dates', 'Status', 'Next step', 'Who', 'Deal']);
     await expect(table.getByRole('row').filter({ hasText: 'SYN-JOD-701' }).getByRole('link', { name: /^Continue/ })).toHaveAttribute('href', /\/app\/visa\/[^?]+\?tab=work$/);
-    await expect(table.getByRole('row').filter({ hasText: 'SYN-JOD-702' }).getByRole('link', { name: /^Review and take/ })).toHaveCount(1);
+    // DC3: a task nobody holds has one "Take" button (it takes the task) and no words beside it.
+    const open702 = table.getByRole('row').filter({ hasText: 'SYN-JOD-702' });
+    await expect(open702.getByRole('button', { name: /^Take\b/ })).toHaveCount(1);
+    await expect(open702.getByRole('link', { name: /^(Take|Review and take)\b/ })).toHaveCount(0);
+    await expect(open702).not.toContainText('Take this task');
     const colleague = table.getByRole('row').filter({ hasText: 'SYN-JOD-703' });
     await expect(colleague).toContainText('Synthetic Visa Two works on this task');
-    await expect(colleague.getByRole('link', { name: /^(Continue|Review and take)/ })).toHaveCount(0);
+    await expect(colleague.getByRole('link', { name: /^(Continue|Take|Review and take)/ })).toHaveCount(0);
+    await expect(colleague.getByRole('button', { name: /^Take\b/ })).toHaveCount(0);
     await expect(table.getByRole('row').filter({ hasText: 'SYN-JOD-699' })).toContainText('Nothing waiting');
     for (const row of await table.locator('tbody tr').all()) await expect(row.locator('[data-slot="status-badge"]')).toHaveCount(1);
     const text = await pageText(page);
@@ -297,5 +317,149 @@ test.describe('Visa queue (R3 work-queue pattern)', () => {
     const status = page.locator('main').getByRole('status').filter({ hasText: 'Nothing matches' });
     await expect(status).toBeVisible();
     await expect(status.getByRole('link', { name: 'Clear search and filter' })).toHaveAttribute('href', '/app/visa?show=all');
+  });
+});
+
+/**
+ * Declutter DC3 (owner-approved plan, 3 December 2026; fixes-desks.md "Visa
+ * desk" and the owner's removals of 24 November 2026): text cuts, the shared
+ * "Payments made" card after the passenger tables, and no fee review with
+ * Accounts on the Visa desk.
+ */
+test.describe('Visa desk declutter (DC3)', () => {
+  const card = (page: Page) => page.getByRole('region', { name: 'Payments made' });
+
+  test('queue: no page description; the Take button takes the task', async ({ page }) => {
+    test.skip(!has('visa-queue'), 'No visa-queue state.');
+    await open(page, 'visa-queue');
+    const main = page.locator('main');
+    await expect(main).not.toContainText('Visa and passport tasks from accepted bookings.');
+    await expect(main).not.toContainText('one application per traveller');
+    await expect(main.getByRole('button', { name: /^Take\b/ }).first()).toBeVisible();
+    if (has('visa-queue-manager')) {
+      await open(page, 'visa-queue-manager');
+      await expect(page.locator('main')).not.toContainText('You can follow them here');
+      await expect(page.locator('main')).toContainText('View only. The Visa desk takes and works on these tasks.');
+    }
+  });
+
+  test('task header: no "Internal task" line; Details: no private documents box, "Company pays"', async ({ page }) => {
+    test.skip(!has('visa-task-details'), 'No visa-task-details state.');
+    await open(page, 'visa-task-details');
+    const main = page.locator('main');
+    await expect(main).not.toContainText('Internal task');
+    await expect(main).not.toContainText('Private applicant documents');
+    await expect(main).toContainText('Company pays');
+    await expect(main).not.toContainText('recorded for Accounts review');
+  });
+
+  test('Files: no description; History: "Newest first."', async ({ page }) => {
+    test.skip(!has('visa-task-files') || !has('visa-task-history'), 'No files or history state.');
+    await open(page, 'visa-task-files');
+    await expect(page.locator('main')).not.toContainText('Only files for this task');
+    await expect(page.locator('main')).not.toContainText('every open is recorded');
+    await open(page, 'visa-task-history');
+    await expect(page.locator('main')).toContainText('Newest first.');
+  });
+
+  test('Payments made sits after the passenger tables and before the costs card, as "Fees for all travellers"', async ({ page }) => {
+    test.skip(!has('visa-work-payments'), 'No visa-work-payments state.');
+    await open(page, 'visa-work-payments');
+    const c = card(page);
+    await expect(c).toBeVisible();
+    await expect(c).toContainText('Fees for all travellers');
+    await expect(c).toContainText('₹14,600');
+    await expect(c).toContainText('Part paid');
+    await expect(c).toContainText('Synthetic Visa Centre Jodhpur');
+    await expect(c.getByRole('button', { name: 'Record a payment made' })).toBeVisible();
+    // Order on the page: Passengers and documents, Appointment, Payments made, then the costs card.
+    const order = await page.locator('main').evaluate((main) => {
+      const headings = [...main.querySelectorAll('h2, h3')].map((h) => h.textContent?.trim() ?? '');
+      const at = (t: string) => headings.findIndex((h) => h.startsWith(t));
+      return [at('Passengers and documents'), at('Appointment'), at('Payments made'), at('Visa costs per traveller')];
+    });
+    expect(order.every((i) => i >= 0), `headings found: ${order.join(', ')}`).toBe(true);
+    expect([...order].sort((a, b) => a - b)).toEqual(order);
+  });
+
+  test('Payments made: the drawer asks for a typed payee (no supplier list) and the money fence holds', async ({ page }) => {
+    test.skip(!has('visa-work-payments-drawer'), 'No visa-work-payments-drawer state.');
+    await open(page, 'visa-work-payments-drawer');
+    const drawer = page.getByRole('dialog', { name: 'Record a payment made' });
+    await expect(drawer).toBeVisible();
+    await expect(drawer).toContainText('Visa · SYN-JOD-701');
+    const paidTo = drawer.getByLabel('Paid to');
+    await expect(paidTo.locator('option')).toHaveCount(1);
+    await expect(drawer).toContainText('Still to pay: ₹14,600');
+    const text = await pageText(page);
+    expect(text).not.toMatch(/selling price|margin|customer payment/i);
+  });
+
+  test('Payments made: the branch Manager reads the entries without a record or cancel control', async ({ page }) => {
+    test.skip(!has('visa-manager-work-payments'), 'No visa-manager-work-payments state.');
+    await open(page, 'visa-manager-work-payments');
+    const c = card(page);
+    await expect(c).toContainText('Part paid');
+    await expect(c.getByRole('button', { name: 'Record a payment made' })).toHaveCount(0);
+    await expect(c.locator('summary', { hasText: 'Cancel this entry' })).toHaveCount(0);
+  });
+
+  test('Payments made: a failed read says so and is never "nothing paid"', async ({ page }) => {
+    test.skip(!has('visa-work-payments-failed'), 'No visa-work-payments-failed state.');
+    await open(page, 'visa-work-payments-failed');
+    const c = card(page);
+    await expect(c).toContainText('Payments made could not be loaded.');
+    await expect(c).not.toContainText('Nothing paid');
+  });
+
+  test('no fee review on the Work tab: no "Fix fee", "Send fee to Accounts" or Accounts status', async ({ page }) => {
+    for (const state of STATES.filter((s) => /^visa-(work|passport-work|manager-work)/.test(s))) {
+      if (!(await open(page, state))) continue;
+      const main = page.locator('main');
+      await expect(main.getByRole('button', { name: /^(Fix fee|Send fee to Accounts)/ }), state).toHaveCount(0);
+      await expect(main, state).not.toContainText(/Accounts returned|waiting for a receipt|Accounts status/);
+    }
+  });
+
+  test('renamed traveller (traveller_changed hold): the warning and one "OK, checked" for that traveller only', async ({ page }) => {
+    test.skip(!has('visa-work-traveller-renamed'), 'No visa-work-traveller-renamed state.');
+    await open(page, 'visa-work-traveller-renamed');
+    const main = page.locator('main');
+    await expect(main).toContainText('The booking changed this traveller: Synthetic Vikram Rao → Synthetic Vikram R. Rao. Check the documents before applying.');
+    const ok = main.getByRole('button', { name: /^OK, checked/ });
+    await expect(ok).toHaveCount(1);
+    await expect(ok).toHaveAccessibleName(/^OK, checked for /);
+    await ok.click();
+    await expect(main.getByRole('status').filter({ hasText: 'Checked: Synthetic preview: traveller change checked.' }).first()).toBeVisible();
+    // The booking-change banner names the button it asks for.
+    await open(page, 'visa-work-booking-changed');
+    await expect(page.locator('main')).toContainText('Renamed: Synthetic Vikram Rao → Synthetic Vikram R. Rao. Check their documents and press “OK, checked”.');
+    await expect(page.locator('main').getByRole('button', { name: /^OK, checked/ })).toHaveCount(1);
+  });
+
+  test('"OK, checked" shows nowhere else: not without a renamed traveller, not for the branch Manager', async ({ page }) => {
+    for (const state of STATES.filter((s) => /^visa-(work|passport-work|manager-work)/.test(s) && !/traveller-renamed|booking-changed/.test(s))) {
+      if (!(await open(page, state))) continue;
+      await expect(page.locator('main').getByRole('button', { name: /OK, checked/ }), state).toHaveCount(0);
+    }
+    test.skip(!has('visa-manager-work-traveller-renamed'), 'No Manager renamed state.');
+    await open(page, 'visa-manager-work-traveller-renamed');
+    await expect(page.locator('main')).toContainText('The booking changed this traveller');
+    await expect(page.locator('main').getByRole('button', { name: /OK, checked/ })).toHaveCount(0);
+  });
+
+  test('Approve: one hint says a fee receipt does not prove issue', async ({ page }) => {
+    test.skip(!has('visa-popup-approve'), 'No visa-popup-approve state.');
+    await open(page, 'visa-popup-approve');
+    const dialog = page.getByRole('dialog');
+    await expect(dialog).toContainText('A fee receipt does not prove issue.');
+    expect((await pageText(page)).match(/does not prove issue/g)?.length).toBe(1);
+  });
+
+  test('e-visa refusal handover: no "Customer told" tick; saving records it', async ({ page }) => {
+    test.skip(!has('visa-popup-reject-evisa'), 'No e-visa state.');
+    await open(page, 'visa-popup-reject-evisa');
+    await expect(page.getByRole('dialog')).toContainText('Saving records that the customer was told.');
+    await expect(page.getByRole('dialog').getByRole('checkbox')).toHaveCount(0);
   });
 });

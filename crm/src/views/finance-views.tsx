@@ -1,4 +1,4 @@
-import { CircleCheck, FlaskConical, ListEnd, Lock, ReceiptText, SearchX, Undo2 } from 'lucide-react';
+import { CircleCheck, FileText, FlaskConical, ListEnd, Lock, ReceiptText, SearchX } from 'lucide-react';
 import Link from 'next/link';
 import { AccountsClaimsSection, type ClaimActions } from './b11/accounts-claims';
 import { AccountsPackageReview } from './b11/accounts-review';
@@ -14,7 +14,6 @@ import { QueueToolbar } from '@/components/ui/queue-toolbar';
 import { RecordHeader, type NextButton } from '@/components/ui/record-header';
 import { StateBlock } from '@/components/ui/state-block';
 import { Tabs } from '@/components/ui/tabs';
-import { accountsDealDefaultTab } from '@/modules/settings/contracts';
 import {
   type AccountsDealDetail,
   type AccountsDealLookup,
@@ -31,9 +30,12 @@ import {
 import {
   ACCOUNTS_DEAL_PAGE_TAB_LABEL,
   ACCOUNTS_DEAL_PAGE_TABS,
+  accountsDealNextTab,
   type AccountsDealPageTab,
-  BILLING_STATUS_LABEL,
   BillingPill,
+  billingText,
+  DC_SWITCHES_ON,
+  type DcAccountsSwitches,
   EvidenceList,
   FinanceDisclaimer,
   FinanceHeader,
@@ -49,15 +51,7 @@ import {
   ReviewPill,
   verifyButtonId,
 } from './finance-common';
-import {
-  ApproveReviewForm,
-  BillingForm,
-  EvidenceUploadForm,
-  type FinanceActions,
-  ReceiptActionsPanel,
-  ReturnReviewForm,
-  VerifyBillingForm,
-} from './finance-forms';
+import { ApproveReviewForm, BillingForm, EvidenceUploadForm, type FinanceActions, ReceiptActionsPanel, ReturnReviewForm } from './finance-forms';
 import { ReceiptRowAction, RecordReceiptDrawer } from './finance-receipt-forms';
 import { KeepTabInAddress } from './finance-tab-address';
 import { SettingsSectionHeading } from './settings/settings-frame';
@@ -70,24 +64,31 @@ import { SettingsSectionHeading } from './settings/settings-frame';
  * Design (see docs/implementation/next/phase-5a-design.md): queue rows from
  * 21st.dev "Invoice History Table" (22187) without its total footer, because
  * the three money figures are never added together; filters as a
- * link-based segmented control after "Segmented Control" (23552); readiness
- * as a checklist after "Sprint Task Checklist" (24947, inspiration only).
+ * link-based segmented control after "Segmented Control" (23552).
+ *
+ * Declutter DC4 (dc4-brief.md, fixes-accounts.md): "Packages to approve"
+ * (one approval per package, covering every hotel and the billing check) and
+ * the Accounts view of a Deal with the tabs Package · Receipts · Documents.
+ * The readiness checklist, the Dues and plan tab and the Refunds tab are
+ * gone. No new UI pattern: existing components only (no 21st.dev pick).
  */
 
 /**
- * Filters of the one Accounts queue (DA-06, DA-274). The first three are the
- * "To check" tabs; Returned and Cheques stay reachable as secondary filters
- * so nothing the old filter row offered is lost. `?filter=` values unchanged.
+ * Filters of Packages to approve (declutter DC4). Waiting, Returned and All
+ * are the chips. accounts_queue has no "approved" filter, so there is no
+ * Approved chip (finding for the lead). The two receipt filters stay valid
+ * addresses (`?filter=` values unchanged; Home links to one) and show as a
+ * chip only while open.
  */
 export const QUEUE_FILTERS: Array<{ value: AccountsQueueFilter; label: string; tab: boolean }> = [
-  { value: 'needs_review', label: 'Booking reviews', tab: true },
-  { value: 'awaiting_verification', label: 'Receipts to verify', tab: true },
+  { value: 'needs_review', label: 'Waiting for approval', tab: true },
+  { value: 'returned', label: 'Returned to Sales', tab: true },
   { value: 'all', label: 'All', tab: true },
-  { value: 'returned', label: 'Returned to Sales', tab: false },
-  { value: 'cheques_pending', label: 'Cheques awaiting clearance', tab: false },
+  { value: 'awaiting_verification', label: 'Receipts not checked', tab: false },
+  { value: 'cheques_pending', label: 'Cheques waiting for the bank', tab: false },
 ];
 
-/** The queue opens on Booking reviews (screen plan AC-01); `?filter=all` lists everything. */
+/** The queue opens on the packages waiting for approval; `?filter=all` lists everything. */
 export const DEFAULT_QUEUE_FILTER: AccountsQueueFilter = 'needs_review';
 
 export function parseQueueFilter(value: string | string[] | undefined): AccountsQueueFilter {
@@ -155,10 +156,10 @@ export function AccountsDealNotFoundView() {
           icon={SearchX}
           headingLevel={2}
           title={FINANCE_ERROR_TEXT.not_found}
-          description="Look the deal up by its exact reference on To check."
+          description="Look the deal up by its exact reference on Packages to approve."
           action={
             <Link href="/app/accounts" className={buttonVariants({ variant: 'secondary' })}>
-              Back to To check
+              Back to Packages to approve
             </Link>
           }
         />
@@ -168,12 +169,10 @@ export function AccountsDealNotFoundView() {
 }
 
 // ---------------------------------------------------------------------------
-// To check (the Accounts queue)
+// Packages to approve (the Accounts queue)
 // ---------------------------------------------------------------------------
 
 export type LookupOutcome = { reference: string; result: AccountsDealLookup | null } | null;
-
-const LINK_CLASS = cn('rounded-chip font-semibold text-brand-strong underline decoration-1 underline-offset-4 hover:text-brand-deep hover:decoration-2', focusRing);
 
 /**
  * The result of the one search (R4): the queue's search box asks the server for
@@ -191,7 +190,7 @@ function LookupResult({ lookup }: { lookup: LookupOutcome }) {
               {lookup.result.dealReference} · {lookup.result.dealTitle}
             </p>
             <p className="m-0 text-sm text-quiet">
-              {lookup.result.branchName} · {lookup.result.hasConfirmedBooking ? 'Has a confirmed booking' : 'No confirmed booking yet; receipts can still be recorded'}
+              {lookup.result.branchName} · {lookup.result.hasConfirmedBooking ? 'Package submitted' : 'No package submitted yet'}
             </p>
           </div>
           <Link href={`/app/accounts/deals/${lookup.result.dealId}`} className={cn(buttonVariants({ variant: 'secondary', size: 'sm' }), 'shrink-0')}>
@@ -215,39 +214,38 @@ export function accountsQueueHref(filter: AccountsQueueFilter, after: string | n
 }
 
 /**
- * DA-274 and R4 (C2): the queue filters are chips of one toolbar with the one
- * search. Every `?filter=` value is kept; the first four chips show and the
- * rest sit under "More". The count shows on the open filter only (lead ruling
- * D7: accounts_queue counts the current filter; no extra read for the others).
- * The search is the exact-reference lookup (`?ref=`), as before.
+ * The filters are chips of one toolbar with the one search. The count shows
+ * on the open filter only (lead ruling D7: accounts_queue counts the current
+ * filter; no extra read for the others). The search is the exact-reference
+ * lookup (`?ref=`), as before.
  */
 function QueueBar({ current, total, reference }: { current: AccountsQueueFilter; total: number; reference: string }) {
   return (
     <QueueToolbar
       action="/app/accounts"
-      label="Find a deal to check"
-      chipsLabel="To check filters"
+      label="Find a deal"
+      chipsLabel="Package filters"
       chipsTour="to-check-chips"
       search={{ name: 'ref', value: reference, label: 'Find a deal by its exact reference', placeholder: 'Exact deal reference' }}
       keep={current === DEFAULT_QUEUE_FILTER ? undefined : { filter: current }}
-      chips={QUEUE_FILTERS.map((f) => ({
+      chips={QUEUE_FILTERS.filter((f) => f.tab || f.value === current).map((f) => ({
         href: accountsQueueHref(f.value),
         label: f.label,
         current: f.value === current,
         count: f.value === current ? total : undefined,
-        tour: f.value === 'awaiting_verification' ? 'to-check-receipts-chip' : undefined,
       }))}
     />
   );
 }
 
-/** What a queue row asks next, with its one row button (design plan 2.3, To check). */
+/** What a queue row asks next, with its one row button (declutter DC4: the package comes first). */
 export function queueRowNext(i: AccountsQueueItem): { text: string; button: { label: string; tab: AccountsDealPageTab } | null } {
-  if (!isZero(i.money.awaitingVerificationPaise)) return { text: 'A receipt waits for a second Accounts person', button: { label: 'Verify', tab: 'receipts' } };
-  if (i.hasConfirmedBooking && i.billingStatus !== 'verified') return { text: 'Check the billing details', button: { label: 'Review', tab: 'review' } };
-  if (i.reviewStatus === 'pending') return { text: 'Approve or return the booking', button: { label: 'Review', tab: 'review' } };
-  if (i.reviewStatus === 'returned') return { text: 'Sales fixes the returned booking and sends it again', button: null };
-  if (!isZero(i.money.chequesAwaitingClearancePaise)) return { text: 'A cheque waits for bank clearance', button: { label: 'Open', tab: 'receipts' } };
+  if (i.reviewStatus === 'pending') {
+    return { text: i.billingStatus ? 'Approve or return the package' : 'Add the billing details, then approve', button: { label: 'Open package', tab: 'package' } };
+  }
+  if (!isZero(i.money.awaitingVerificationPaise)) return { text: 'A receipt is not checked yet', button: { label: 'Verify', tab: 'receipts' } };
+  if (i.reviewStatus === 'returned') return { text: 'Sales fixes it and sends it again', button: null };
+  if (!isZero(i.money.chequesAwaitingClearancePaise)) return { text: 'A cheque waits for the bank', button: { label: 'Open receipts', tab: 'receipts' } };
   return { text: 'Nothing waiting', button: null };
 }
 
@@ -281,14 +279,14 @@ function QueuePager({ filter, paging }: { filter: AccountsQueueFilter; paging: A
 }
 
 const EMPTY_TEXT: Record<AccountsQueueFilter, { title: string; text: string }> = {
-  needs_review: { title: 'No booking reviews waiting', text: 'A booking appears here when Sales submits it. Receipts to verify are on their own tab.' },
-  awaiting_verification: { title: 'No receipts to verify', text: 'A receipt appears here after an Accounts person records it. Another Accounts person verifies it.' },
+  needs_review: { title: 'No packages waiting', text: 'A package appears here when Sales submits it.' },
+  awaiting_verification: { title: 'No receipts left unchecked', text: 'No deal matches this filter right now. Choose “All” to see every deal.' },
   all: {
-    title: 'Nothing to check',
-    text: 'A deal appears here when Sales submits a booking or when a receipt is recorded. To record a receipt for another deal, find it by reference above.',
+    title: 'Nothing here yet',
+    text: 'A deal appears here when Sales submits a package or a receipt is recorded. To record a receipt for another deal, find it by reference above.',
   },
-  returned: { title: 'No bookings returned to Sales', text: 'No deal matches this filter right now. Choose “All” to see every deal.' },
-  cheques_pending: { title: 'No cheques awaiting clearance', text: 'No deal matches this filter right now. Choose “All” to see every deal.' },
+  returned: { title: 'No packages returned to Sales', text: 'No deal matches this filter right now. Choose “All” to see every deal.' },
+  cheques_pending: { title: 'No cheques waiting for the bank', text: 'No deal matches this filter right now. Choose “All” to see every deal.' },
 };
 
 export function AccountsQueueView({
@@ -297,14 +295,17 @@ export function AccountsQueueView({
   lookup = null,
   paging,
   sectionTabs,
+  packageSingleApproval = DC_SWITCHES_ON.packageSingleApproval,
 }: {
   items: AccountsQueueItem[];
   filter: AccountsQueueFilter;
   lookup?: LookupOutcome;
   /** Omitted only by callers that already hold the whole queue (totalCount = items.length). */
   paging?: AccountsQueuePaging;
-  /** D5: the To check section tabs, placed under the page header (the page builds them for the viewer). */
+  /** D5: the section tabs, placed under the page header (the page builds them for the viewer). */
   sectionTabs?: ReactNode;
+  /** package_single_approval: On says the approval gives the go-ahead for every hotel. */
+  packageSingleApproval?: boolean;
 }) {
   const label = QUEUE_FILTERS.find((f) => f.value === filter)?.label ?? 'All';
   const page: AccountsQueuePaging = paging ?? { totalCount: items.length, hasMore: false, nextAfter: null, laterPage: false };
@@ -313,8 +314,8 @@ export function AccountsQueueView({
   const empty = EMPTY_TEXT[filter];
   return (
     <>
-      <FinanceHeader eyebrow="Accounts" title="To check">
-        <p>Bookings and payments to check.</p>
+      <FinanceHeader eyebrow="Accounts" title="Packages to approve">
+        <p>{packageSingleApproval ? 'Approve each package once. That gives the go-ahead for all its hotels.' : 'Approve each package once.'}</p>
       </FinanceHeader>
       {sectionTabs}
       <QueueBar current={filter} total={total} reference={lookup?.reference ?? ''} />
@@ -340,7 +341,7 @@ export function AccountsQueueView({
           <EmptyState icon={CircleCheck} headingLevel={2} title={empty.title} description={empty.text} />
         </Card>
       ) : (
-        <div className="table-scroll" role="region" aria-label={`Deals to check · ${label}`} tabIndex={0}>
+        <div className="table-scroll" role="region" aria-label={`Packages to approve · ${label}`} tabIndex={0}>
           <table className="stack-table fin-queue">
             <caption>
               {partial ? `Showing ${items.length} of ${total} ${total === 1 ? 'deal' : 'deals'}` : `${items.length} ${items.length === 1 ? 'deal' : 'deals'}`} · {label}
@@ -348,9 +349,8 @@ export function AccountsQueueView({
             <thead>
               <tr>
                 <th scope="col">Deal</th>
-                <th scope="col">Available</th>
-                <th scope="col">Awaiting verification</th>
-                <th scope="col">Cheques awaiting clearance</th>
+                <th scope="col">Hotels</th>
+                <th scope="col">Customer money in</th>
                 <th scope="col">Status</th>
                 <th scope="col">Next step</th>
               </tr>
@@ -367,21 +367,19 @@ export function AccountsQueueView({
                       </Link>
                       <span className="fin-sub">{i.dealTitle}</span>
                       <span className="fin-sub">
-                        {i.branchName} · {i.hasConfirmedBooking ? 'Confirmed booking' : 'No confirmed booking'}
+                        {i.branchName} · {i.hasConfirmedBooking ? 'Package submitted' : 'No package submitted yet'}
                       </span>
                     </td>
-                    <td data-label="Available" className="fin-num">
+                    {/* hotelCount comes only while package_single_approval is On (20261214000430); "—" otherwise. */}
+                    <td data-label="Hotels" className="fin-num">
+                      {typeof i.hotelCount === 'number' ? i.hotelCount : '—'}
+                    </td>
+                    <td data-label="Customer money in" className="fin-num">
                       {formatInr(i.money.availablePaise)}
-                    </td>
-                    <td data-label="Awaiting verification" className="fin-num">
-                      {formatInr(i.money.awaitingVerificationPaise)}
-                    </td>
-                    <td data-label="Cheques awaiting clearance" className="fin-num">
-                      {formatInr(i.money.chequesAwaitingClearancePaise)}
                     </td>
                     <td data-label="Status">
                       <ReviewPill status={i.reviewStatus} />
-                      <span className="fin-sub">Billing details: {i.billingStatus ? BILLING_STATUS_LABEL[i.billingStatus].toLowerCase() : 'not entered yet'}</span>
+                      <span className="fin-sub">{billingText(i.billingStatus)}</span>
                     </td>
                     <td data-label="Next step">
                       <div className="flex flex-col items-start gap-1.5">
@@ -399,16 +397,46 @@ export function AccountsQueueView({
               })}
             </tbody>
           </table>
-          <details className="mt-8 font-sans text-sm text-quiet">
-            <summary className={cn('cursor-pointer rounded-chip font-medium text-copy', focusRing)}>Why are the amounts separate?</summary>
-            <p className="m-0 mt-4">
-              Available money, receipts awaiting verification and cheques awaiting clearance are different things, so they are shown side by side and never added together.
-            </p>
-          </details>
         </div>
       )}
       <QueuePager filter={filter} paging={page} />
     </>
+  );
+}
+
+/**
+ * Customer payments (declutter DC4): deals with a receipt recorded but not
+ * checked yet (accounts_queue, filter awaiting_verification), for example
+ * after a proof upload failed. The menu count of Customer payments counts
+ * these receipts too, so the page lists them. Nothing when there are none.
+ */
+export function UncheckedReceiptsList({ items, hasMore = false }: { items: AccountsQueueItem[]; hasMore?: boolean }) {
+  if (items.length === 0) return null;
+  return (
+    <section className="fin-card mt-6" aria-labelledby="fin-unchecked">
+      <h2 id="fin-unchecked">Receipts left unchecked</h2>
+      <p className="hint">Recorded, not checked yet. They count as money once someone presses Verify.</p>
+      <ul className="m-0 flex list-none flex-col gap-2 p-0" aria-label="Deals with receipts left unchecked">
+        {items.map((i) => (
+          <li key={i.dealId} className="m-0 flex flex-col gap-2 border-t border-line pt-2 first:border-t-0 first:pt-0 sm:flex-row sm:items-center sm:justify-between">
+            <span className="min-w-0">
+              <span className="font-semibold text-ink">{i.dealReference}</span> <span className="wrap-anywhere text-copy">· {i.dealTitle}</span>
+              <span className="fin-sub">Not checked yet: {formatInr(i.money.awaitingVerificationPaise)}</span>
+            </span>
+            <Link href={`/app/accounts/deals/${i.dealId}?tab=receipts`} className={cn(buttonVariants({ variant: 'secondary', size: 'sm' }), 'shrink-0')}>
+              Verify<span className="visually-hidden"> the receipts of {i.dealReference}</span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+      {hasMore ? (
+        <p className="m-0 mt-3">
+          <Link href="/app/accounts?filter=awaiting_verification" className={cn('rounded-chip font-semibold text-brand-strong underline underline-offset-4 hover:text-brand-deep', focusRing)}>
+            See every deal with a receipt left unchecked
+          </Link>
+        </p>
+      ) : null}
+    </section>
   );
 }
 
@@ -433,70 +461,35 @@ export function FinanceLoadingView({ title = 'Accounts' }: { title?: string }) {
 // Deal detail
 // ---------------------------------------------------------------------------
 
-function Check({ ok, children, detail }: { ok: boolean | null; children: ReactNode; detail?: ReactNode }) {
-  const cls = ok === null ? 'check-info' : ok ? 'check-ok' : 'check-missing';
-  const glyph = ok === null ? '•' : ok ? '✓' : '✕';
-  const word = ok === null ? 'Information' : ok ? 'Done' : 'Not done';
-  return (
-    <li className={cls}>
-      <span className="status-glyph" aria-hidden="true">
-        {glyph}
-      </span>
-      <span>
-        <span className="visually-hidden">{word}: </span>
-        {children}
-        {detail ? <span className="fin-sub">{detail}</span> : null}
-      </span>
-    </li>
-  );
-}
-
-function Readiness({ d }: { d: AccountsDealDetail }) {
-  const b = d.booking;
-  return (
-    <section className="fin-card" aria-labelledby="fin-ready">
-      <h2 id="fin-ready">Readiness checklist</h2>
-      <ul className="checklist fin-checklist">
-        <Check ok={!!b} detail={b ? undefined : 'Receipts can still be recorded without a booking.'}>
-          {b ? `Booking confirmed (version ${b.versionNo})` : 'No confirmed booking yet'}
-        </Check>
-        <Check ok={d.billing?.status === 'verified'} detail={!d.billing ? 'Enter the customer billing details below.' : d.billing.status === 'draft' ? 'Saved; another Accounts check is needed.' : undefined}>
-          {d.billing?.status === 'verified' ? 'Billing details checked' : d.billing ? 'Billing details saved, not checked yet' : 'Billing details not entered'}
-        </Check>
-        <Check ok={b ? b.reviewStatus === 'approved' : null}>{b ? `Review: ${REVIEW_STATUS_LABEL[b.reviewStatus]}` : 'Review: nothing to review without a confirmed booking'}</Check>
-        <Check ok={null}>Money: see the three separate figures on the Receipts tab</Check>
-      </ul>
-    </section>
-  );
-}
-
-function BookingFacts({ d, actions }: { d: AccountsDealDetail; actions: FinanceActions }) {
+/**
+ * The package Accounts approves: the confirmed booking version (declutter
+ * DC4, fixes-accounts.md "Package tab"). No readiness checklist, no second
+ * status pill, no read-only note and no selling-total sub-note: the header
+ * already shows the status. One "Approve package" covers every hotel and
+ * marks the billing details as checked (owner answers 4 and 5).
+ */
+function PackageSection({ d, actions, switchOn }: { d: AccountsDealDetail; actions: FinanceActions; switchOn: boolean }) {
   const b = d.booking;
   if (!b) {
     return (
       <section id="fin-booking-section" className="fin-card" aria-labelledby="fin-booking">
-        <h2 id="fin-booking">Booking and review</h2>
-        <p className="m-0">
-          This deal has no confirmed booking. There is nothing to review yet. You can still record receipts on the Receipts tab.
-        </p>
+        <h2 id="fin-booking">Package</h2>
+        <p className="m-0">No package submitted yet. Receipts can still be recorded on the Receipts tab.</p>
       </section>
     );
   }
   const travellers = b.adults === null ? '—' : `${b.adults} ${b.adults === 1 ? 'adult' : 'adults'}${b.children ? `, ${b.children} ${b.children === 1 ? 'child' : 'children'}` : ''}`;
   return (
     <section id="fin-booking-section" className="fin-card" aria-labelledby="fin-booking">
-      <div className="panel-header m-0">
-        <h2 id="fin-booking" className="m-0">
-          Booking and review
-        </h2>
-        <ReviewPill status={b.reviewStatus} />
-      </div>
-      <p className="hint">Read-only. Accounts never changes the booking.</p>
+      <h2 id="fin-booking">Package</h2>
       <dl className="facts">
         {b.serviceType === 'package' ? null : (
           <>
             <dt>Hotel</dt>
-            <dd>{b.hotelName ?? '—'}{b.city ? `, ${b.city}` : ''}</dd>
+            <dd>
+              {b.hotelName ?? '—'}
+              {b.city ? `, ${b.city}` : ''}
+            </dd>
             <dt>Stay</dt>
             <dd>
               {finDate(b.checkIn)} to {finDate(b.checkOut)}
@@ -510,16 +503,15 @@ function BookingFacts({ d, actions }: { d: AccountsDealDetail; actions: FinanceA
         <dt>Selling total</dt>
         <dd>
           <strong>{b.sellingTotalPaise ? formatInr(b.sellingTotalPaise) : 'Not recorded'}</strong>
-          <span className="fin-sub">What Sales agreed with the customer. Not an invoice and not money received.</span>
         </dd>
-        <dt>Confirmed</dt>
+        <dt>Submitted</dt>
         <dd>
           {finDateTime(b.confirmedAt)}
           {b.confirmedByName ? ` by ${b.confirmedByName}` : ''} · version {b.versionNo}
         </dd>
-        {b.reviewedAt ? (
+        {b.reviewedAt && b.reviewStatus !== 'pending' ? (
           <>
-            <dt>Last review</dt>
+            <dt>Decision</dt>
             <dd>
               {REVIEW_STATUS_LABEL[b.reviewStatus]} · {finDateTime(b.reviewedAt)}
               {b.reviewedByName ? ` by ${b.reviewedByName}` : ''}
@@ -533,96 +525,88 @@ function BookingFacts({ d, actions }: { d: AccountsDealDetail; actions: FinanceA
           <p>
             <strong>Return reason:</strong> <span className="prewrap">{b.returnReason}</span>
           </p>
-          <p>Sales sees return reasons in Book now. Only reasons recorded before Sales could see them stay inside Accounts; if this return is that old, tell Sales outside the CRM.</p>
         </div>
       ) : null}
       {!b.canReturn && b.returnBlock ? (
-        <Notice tone="locked" className="mb-3" title="Return to Sales is not possible">
+        <Notice tone="locked" className="mb-3" title="Return package is not possible">
           <p>{REVIEW_RETURN_BLOCK_TEXT[b.returnBlock]}</p>
         </Notice>
       ) : null}
-      {b.reviewStatus === 'pending' && b.reviewedAt && d.billing?.status !== 'verified' ? (
-        <Notice tone="warning" role="status" className="mb-3" title="Review waiting again">
-          <p>The billing details were saved after the last review, so this review is waiting again. Check the billing details, then approve or return the booking.</p>
-        </Notice>
-      ) : null}
+      {b.reviewStatus === 'pending' && b.reviewedAt ? <p className="hint">Waiting again since the last decision.</p> : null}
       {b.reviewStatus !== 'approved' ? (
         <div className="fin-review-actions">
-          <ApproveReviewForm dealId={d.dealId} booking={b} action={actions.approveReviewAction} />
-          {/* Accounts phase 0 (contract 5.2, 11.4): the Return button is hidden once the Deal is committed; the reason says what to do instead. */}
+          <ApproveReviewForm dealId={d.dealId} booking={b} action={actions.approveReviewAction} switchOn={switchOn} />
+          {/* Accounts phase 0 (contract 5.2, 11.4): Return is hidden once the Deal is committed; the reason says what to do instead. */}
           {b.canReturn ? <ReturnReviewForm dealId={d.dealId} booking={b} action={actions.returnReviewAction} /> : null}
         </div>
       ) : (
-        <p className="m-0">Approved. Approval posts no money and issues no document. Saving billing details again puts the review back to waiting.</p>
+        <p className="m-0">{switchOn ? 'Approved. Purchase has the go-ahead for every hotel in it.' : 'Approved.'}</p>
       )}
     </section>
   );
 }
 
+/** The customer billing details. DC4: no separate check button; "Approve package" marks them as checked. */
 function BillingSection({ d, actions }: { d: AccountsDealDetail; actions: FinanceActions }) {
   const b = d.billing;
   return (
     <section id="fin-billing-section" className="fin-card" aria-labelledby="fin-billing">
       <div className="panel-header m-0">
         <h2 id="fin-billing" className="m-0">
-          Customer billing details
+          Billing details
         </h2>
         <BillingPill status={b?.status ?? null} />
       </div>
-      <p className="hint">Sales proposes these in Book now from what the customer gave them. Accounts checks them against the customer’s documents, edits them if needed, then verifies them. The CRM never fills them in from Bitrix.</p>
       {b ? (
-        <>
-          <dl className="facts">
-            {b.billToType !== undefined ? (
-              <>
-                <dt>Bill To type</dt>
-                <dd>{b.billToType === 'business' ? 'Business' : b.billToType === 'personal' ? 'Personal' : 'Not recorded (older booking)'}</dd>
-              </>
-            ) : null}
-            <dt>{b.billToType === 'business' ? 'Company name' : 'Billing name'}</dt>
-            <dd>{b.billingName}</dd>
-            {b.billToType === 'business' ? (
-              <>
-                <dt>Contact name</dt>
-                <dd>{b.contactPerson ?? 'Not given'}</dd>
-              </>
-            ) : null}
-            {b.billToType !== undefined ? (
-              <>
-                <dt>Phone · Email</dt>
-                <dd>{[b.phone, b.email].filter(Boolean).join(' · ') || 'Not given'}</dd>
-              </>
-            ) : null}
-            <dt>Address</dt>
-            <dd>
-              {b.addressLine1}
-              {b.addressLine2 ? `, ${b.addressLine2}` : ''}, {b.city} {b.postalCode} (state code {b.stateCode})
-            </dd>
-            {b.billToType === 'business' ? (
-              <>
-                <dt>GST registration</dt>
-                <dd>{b.gstStatus === 'registered' ? 'GST registered' : b.gstStatus === 'unregistered' ? `Not GST registered. Reason: ${b.gstReason ?? 'not given'}` : 'Not chosen yet'}</dd>
-              </>
-            ) : null}
-            <dt>GSTIN</dt>
-            <dd>{b.gstin ?? 'None given'}</dd>
-            <dt>Last saved</dt>
-            <dd>
-              {finDateTime(b.updatedAt)}
-              {b.updatedByName ? ` by ${b.updatedByName}` : ''}
-            </dd>
-            {b.verifiedAt ? (
-              <>
-                <dt>Verified</dt>
-                <dd>
-                  {finDateTime(b.verifiedAt)}
-                  {b.verifiedByName ? ` by ${b.verifiedByName}` : ''}
-                </dd>
-              </>
-            ) : null}
-          </dl>
-          {b.status === 'draft' ? <VerifyBillingForm dealId={d.dealId} rowVersion={b.rowVersion} action={actions.verifyBillingAction} /> : null}
-        </>
+        <dl className="facts">
+          {b.billToType !== undefined ? (
+            <>
+              <dt>Bill To type</dt>
+              <dd>{b.billToType === 'business' ? 'Business' : b.billToType === 'personal' ? 'Personal' : 'Not recorded (older booking)'}</dd>
+            </>
+          ) : null}
+          <dt>{b.billToType === 'business' ? 'Company name' : 'Billing name'}</dt>
+          <dd>{b.billingName}</dd>
+          {b.billToType === 'business' ? (
+            <>
+              <dt>Contact name</dt>
+              <dd>{b.contactPerson ?? 'Not given'}</dd>
+            </>
+          ) : null}
+          {b.billToType !== undefined ? (
+            <>
+              <dt>Phone · Email</dt>
+              <dd>{[b.phone, b.email].filter(Boolean).join(' · ') || 'Not given'}</dd>
+            </>
+          ) : null}
+          <dt>Address</dt>
+          <dd>
+            {b.addressLine1}
+            {b.addressLine2 ? `, ${b.addressLine2}` : ''}, {b.city} {b.postalCode} (state code {b.stateCode})
+          </dd>
+          {b.billToType === 'business' ? (
+            <>
+              <dt>GST registration</dt>
+              <dd>{b.gstStatus === 'registered' ? 'GST registered' : b.gstStatus === 'unregistered' ? `Not GST registered. Reason: ${b.gstReason ?? 'not given'}` : 'Not chosen yet'}</dd>
+            </>
+          ) : null}
+          <dt>GSTIN</dt>
+          <dd>{b.gstin ?? 'None given'}</dd>
+          <dt>Last saved</dt>
+          <dd>
+            {finDateTime(b.updatedAt)}
+            {b.updatedByName ? ` by ${b.updatedByName}` : ''}
+          </dd>
+          {b.verifiedAt ? (
+            <>
+              <dt>Checked</dt>
+              <dd>
+                {finDateTime(b.verifiedAt)}
+                {b.verifiedByName ? ` by ${b.verifiedByName}` : ''}
+              </dd>
+            </>
+          ) : null}
+        </dl>
       ) : (
         <p>No billing details yet.</p>
       )}
@@ -633,6 +617,23 @@ function BillingSection({ d, actions }: { d: AccountsDealDetail; actions: Financ
         <BillingForm dealId={d.dealId} billing={b} action={actions.saveBillingAction} />
       </details>
     </section>
+  );
+}
+
+/** Package tab: billing details first while they are not checked, the package first once they are. */
+function PackageTab({ d, actions, switchOn }: { d: AccountsDealDetail; actions: FinanceActions; switchOn: boolean }) {
+  const pkg = <PackageSection d={d} actions={actions} switchOn={switchOn} />;
+  const billing = <BillingSection d={d} actions={actions} />;
+  return d.billing?.status === 'verified' ? (
+    <>
+      {pkg}
+      {billing}
+    </>
+  ) : (
+    <>
+      {billing}
+      {pkg}
+    </>
   );
 }
 
@@ -650,9 +651,7 @@ function ReceiptDestination({ r }: { r: ReceiptView }) {
         </dd>
       ) : (
         <dd>
-          {dest.label} · {DESTINATION_KIND_LABEL[dest.kind]} · {maskedDestination({ kind: dest.kind, bankName: dest.bankName, accountMasked: dest.accountMasked, upiMasked: dest.upiMasked })} ·
-          version {dest.versionNo}
-          <span className="fin-sub">As approved when this receipt was recorded. Later changes or retirement do not alter it.</span>
+          {dest.label} · {DESTINATION_KIND_LABEL[dest.kind]} · {maskedDestination({ kind: dest.kind, bankName: dest.bankName, accountMasked: dest.accountMasked, upiMasked: dest.upiMasked })}
         </dd>
       )}
     </>
@@ -700,11 +699,11 @@ function ReceiptFacts({ r }: { r: ReceiptView }) {
       <dt>Recorded</dt>
       <dd>
         {finDateTime(r.recordedAt)}
-        {r.recordedByName ? ` by ${r.recordedByName}` : ''} · policy version {r.policyVersionNo}
+        {r.recordedByName ? ` by ${r.recordedByName}` : ''}
       </dd>
       {r.verifiedAt ? (
         <>
-          <dt>Verified</dt>
+          <dt>Checked</dt>
           <dd>
             {finDateTime(r.verifiedAt)}
             {r.verifiedByName ? ` by ${r.verifiedByName}` : ''}
@@ -745,12 +744,12 @@ function ReceiptRows({
   destinationOptionsUnavailable: boolean;
 }) {
   if (d.receipts.length === 0) {
-    return <StateBlock kind="empty" icon={ReceiptText} headingLevel={3} title="No receipts yet" text="No receipts recorded for this deal yet. Use “Record a receipt” at the top when the customer pays." />;
+    return <StateBlock kind="empty" icon={ReceiptText} headingLevel={3} title="No receipts yet" text="Record one when the customer’s money arrives." />;
   }
   return (
     <div className="table-scroll" role="region" aria-label={`Receipts of ${d.dealReference}`} tabIndex={0}>
       <table className="stack-table fin-receipt-rows">
-        <caption className="visually-hidden">Customer receipts, awaiting first, then newest</caption>
+        <caption className="visually-hidden">Customer receipts, not checked first, then newest</caption>
         <thead>
           <tr>
             <th scope="col">Receipt</th>
@@ -777,7 +776,7 @@ function ReceiptRows({
                 </td>
                 <td data-label="Status">
                   <ReceiptStatusPill status={r.status} isCheque={r.mode === 'cheque'} rejection={r.rejectionKind} reversal={r.reversalKind} />
-                  <span className="fin-sub">{r.verifiedByName ? `Verified by ${r.verifiedByName}` : r.recordedByName ? `Recorded by ${r.recordedByName}` : 'Recorded'}</span>
+                  <span className="fin-sub">{r.verifiedByName ? `Checked by ${r.verifiedByName}` : r.recordedByName ? `Recorded by ${r.recordedByName}` : 'Recorded'}</span>
                 </td>
                 <td data-label="Proof">{files > 0 ? `${files} ${files === 1 ? 'file' : 'files'}` : <span className="text-quiet">No proof</span>}</td>
                 <td data-label="Next step">
@@ -810,35 +809,28 @@ function ReceiptRows({
   );
 }
 
-function liveSummary(d: AccountsDealDetail): string {
-  const live = (Object.keys(d.liveModes) as Array<keyof typeof d.liveModes>).filter((m) => d.liveModes[m]).map((m) => RECEIPT_MODE_LABEL[m]);
-  return live.length === 0 ? 'No payment mode is available yet.' : `Available: ${live.join(', ')}.`;
-}
-
 /**
- * The open tab: `?tab=` when it is one of the five, an old value through its
- * alias (`money` → Receipts), otherwise the tab of the next action
- * (accountsDealDefaultTab; lead ruling D6: billing sits on Review).
- * `fromAddress` false = the address did not name the open tab exactly.
+ * The open tab: `?tab=` when it is one of the three, an old value through its
+ * alias (`review` opens Package; `money`, `dues` and `refunds` open Receipts),
+ * otherwise the tab of the next action. `fromAddress` false = the address did
+ * not name the open tab exactly.
  */
 export function accountsDealTabOf(d: AccountsDealDetail, tabParam: string | string[] | undefined): { tab: AccountsDealPageTab; fromAddress: boolean } {
-  // The Batch 4 rule (settings/contracts.ts) answers Receipts or Review; its type also allows the old Money tab.
-  const next = accountsDealDefaultTab({
-    receiptsAwaitingVerification: d.receipts.filter((r) => r.status === 'recorded').length,
-    billingVerified: d.billing?.status === 'verified',
-    reviewWaiting: d.booking?.reviewStatus === 'pending',
+  const next = accountsDealNextTab({
+    receiptsNotChecked: d.receipts.filter((r) => r.status === 'recorded').length,
+    packageWaiting: d.booking?.reviewStatus === 'pending',
   });
-  return parseAccountsDealPageTab(tabParam, parseAccountsDealPageTab(next, 'receipts').tab);
+  return parseAccountsDealPageTab(tabParam, next);
 }
 
 type HeaderNext = { text: ReactNode; button?: NextButton } | null;
 
 /**
- * "Next:" in the record header (DA-275, design plan 2.3), in the same order as
- * the default tab. A receipt this person may verify comes first (the button
- * jumps to its row on Receipts); a receipt only someone else may verify says
- * so. When nothing else waits, "Record a receipt" at the top is the one
- * primary action.
+ * "Next:" in the record header, in the same order as the default tab. A
+ * receipt this person may verify comes first (the button jumps to its row on
+ * Receipts); then the package waiting for approval. When nothing waits,
+ * "Record receipt" at the top is the one primary action and the line says
+ * "nothing waiting." (fixes-accounts.md, Header).
  */
 export function accountsDealNext(d: AccountsDealDetail, tab: AccountsDealPageTab, hrefOf: (t: AccountsDealPageTab) => string): HeaderNext {
   const waiting = orderReceipts(d.receipts).filter((r) => r.status === 'recorded');
@@ -850,22 +842,25 @@ export function accountsDealNext(d: AccountsDealDetail, tab: AccountsDealPageTab
     };
   }
   if (waiting.length > 0) {
-    // Nobody approves their own work: the recorder (or the Deal's owner or seller) waits for a colleague.
+    // The Deal's owner or seller never checks its money; with receipt_one_person Off, nor does the recorder.
     const otherPerson = waiting.every((r) => r.actions.verify === 'own_record' || r.actions.verify === 'deal_conflict');
-    if (otherPerson) return { text: `another Accounts person verifies ${waiting.length === 1 ? 'the receipt' : 'the receipts'} waiting on this deal.` };
+    if (otherPerson) return { text: `another Accounts person checks ${waiting.length === 1 ? 'the receipt' : 'the receipts'} waiting on this deal.` };
     return {
       text: `${waiting.length === 1 ? 'the receipt waiting here cannot' : 'the receipts waiting here cannot'} be verified yet; each row says why.`,
       button: tab === 'receipts' ? undefined : { label: 'Open the receipts', href: hrefOf('receipts') },
     };
   }
-  if (d.billing?.status !== 'verified') {
-    return { text: 'check the billing details', button: tab === 'review' ? { label: 'Check billing details', jumpTo: 'fin-billing-section' } : { label: 'Check billing details', href: hrefOf('review') } };
-  }
   if (d.booking?.reviewStatus === 'pending') {
-    return { text: 'approve or return the booking', button: tab === 'review' ? { label: 'Review the booking', jumpTo: 'fin-booking-section' } : { label: 'Review the booking', href: hrefOf('review') } };
+    if (!d.billing) {
+      return {
+        text: 'add the billing details, then approve the package',
+        button: tab === 'package' ? { label: 'Add billing details', jumpTo: 'fin-billing-section' } : { label: 'Add billing details', href: hrefOf('package') },
+      };
+    }
+    return { text: 'approve or return the package', button: tab === 'package' ? { label: 'Open the package', jumpTo: 'fin-booking-section' } : { label: 'Open the package', href: hrefOf('package') } };
   }
-  if (d.booking?.reviewStatus === 'returned') return { text: 'Sales fixes the returned booking and sends it again.' };
-  return { text: 'nothing waiting. Record a receipt when the customer pays.' };
+  if (d.booking?.reviewStatus === 'returned') return { text: 'Sales fixes the package and sends it again.' };
+  return { text: 'nothing waiting.' };
 }
 
 function ReceiptsTab({
@@ -875,6 +870,7 @@ function ReceiptsTab({
   destinationOptions,
   destinationOptionsUnavailable,
   openClaimId,
+  onePerson,
 }: {
   d: AccountsDealDetail;
   actions: FinanceActions;
@@ -882,6 +878,7 @@ function ReceiptsTab({
   destinationOptions: DestinationOption[];
   destinationOptionsUnavailable: boolean;
   openClaimId?: string;
+  onePerson: boolean;
 }) {
   return (
     <>
@@ -892,32 +889,44 @@ function ReceiptsTab({
         <MoneyFigures money={d.money} headingId="fin-money-heading" />
       </section>
       <section className="fin-card" aria-labelledby="fin-receipts">
-        <h2 id="fin-receipts">Customer receipts</h2>
-        <p className="hint">
-          A second Accounts person verifies each receipt; verifying confirms the money arrived, matching the proof. Nothing here refunds the customer or creates an invoice. {liveSummary(d)}
-        </p>
+        <h2 id="fin-receipts">Receipts</h2>
+        <p className="hint">Record each payment once the money has arrived.</p>
         <ReceiptRows d={d} actions={actions} destinationOptions={destinationOptions} destinationOptionsUnavailable={destinationOptionsUnavailable} />
       </section>
       {claimActions && d.claims ? (
-        <AccountsClaimsSection detail={d} actions={claimActions} destinationOptions={destinationOptions} destinationOptionsUnavailable={destinationOptionsUnavailable} openClaimId={openClaimId} />
+        <AccountsClaimsSection
+          detail={d}
+          actions={claimActions}
+          destinationOptions={destinationOptions}
+          destinationOptionsUnavailable={destinationOptionsUnavailable}
+          openClaimId={openClaimId}
+          onePerson={onePerson}
+        />
       ) : null}
     </>
   );
 }
 
-/** Documents tab: ID proofs (route slot) and the private proof files of this deal's receipts. Accounts only (the page refuses everyone else). */
+/**
+ * Documents tab: the traveller ID proofs (route slot) and the private proof
+ * files of this deal's receipts, each listed once. Accounts only (the page
+ * refuses everyone else). Nothing submitted and no files: one empty state.
+ */
 function DocumentsTab({ d, documents }: { d: AccountsDealDetail; documents?: ReactNode }) {
   const withFiles = d.receipts.filter((r) => r.evidence.some((e) => e.status !== 'removed'));
+  if (!d.booking && withFiles.length === 0 && !documents) {
+    return <StateBlock kind="empty" icon={FileText} headingLevel={2} title="No documents yet" text="Documents appear here once Sales submits the package." />;
+  }
   return (
     <>
       {documents}
       <section className="fin-card" aria-labelledby="fin-documents">
         <h2 id="fin-documents">Receipt proof files</h2>
         <p id="fin-documents-hint" className="hint">
-          Bank proofs and cheque images for this deal’s receipts. Private: only Accounts can open them, and each opening is recorded.
+          Private. Only Accounts can open them, and every opening is recorded.
         </p>
         {withFiles.length === 0 ? (
-          <p className="m-0">No receipt proof files on this deal yet.</p>
+          <p className="m-0">No receipt proof files yet.</p>
         ) : (
           <ul className="m-0 flex list-none flex-col gap-3 p-0" aria-label="Proof files by receipt">
             {withFiles.map((r) => (
@@ -935,68 +944,45 @@ function DocumentsTab({ d, documents }: { d: AccountsDealDetail; documents?: Rea
   );
 }
 
-/** Dues and plan: the Deal's Customer dues card (route slot), with the way to the Dues list. */
-function DuesTab({ dues }: { dues?: ReactNode }) {
-  return (
-    <>
-      {dues ?? <StateBlock kind="unknown" title="Dues not shown" text="The dues of this deal are not available here. Open Customer dues to find them." />}
-      <p className="m-0 mt-3 font-sans text-sm text-quiet">
-        Instalments are a plan, not money received. Only verified receipts reduce a due; the Deal’s salesperson follows up.{' '}
-        <Link href="/app/accounts/dues" className={LINK_CLASS}>
-          Open Customer dues
-        </Link>
-      </p>
-    </>
-  );
-}
-
-/** Refunds: the Deal's Refunds card (route slot), with the way to the Refunds list. */
-function RefundsTab({ refunds }: { refunds?: ReactNode }) {
-  return (
-    <>
-      {refunds ?? <StateBlock kind="empty" icon={Undo2} headingLevel={2} title="No refunds on this deal" text="A refund appears here after the branch Manager approves a cancellation or a change." />}
-      <p className="m-0 mt-3 font-sans text-sm text-quiet">
-        Refunds are paid and verified on{' '}
-        <Link href="/app/accounts/refunds" className={LINK_CLASS}>
-          Refunds
-        </Link>
-        ; a different Accounts person verifies each one.
-      </p>
-    </>
-  );
-}
-
 export function AccountsDealView({
   detail,
   actions,
+  recordCheckedAction,
+  switches = DC_SWITCHES_ON,
   destinationOptions = [],
   destinationOptionsUnavailable = false,
   claimActions,
   openClaimId,
   tabParam,
   documents,
-  dues,
-  refunds,
   tabHref,
   recordOpen = false,
 }: {
   detail: AccountsDealDetail;
   actions: FinanceActions;
+  /**
+   * DC4: "Record receipt" records, uploads the proof and checks in one step
+   * (recordCheckedReceiptAction). Routes always pass it; the preview gallery
+   * may leave it out and then uses its stub record action.
+   */
+  recordCheckedAction?: FinanceActions['recordReceiptAction'];
+  /** DC4 changeover switches (dc_switches_get). Off = the new action is shown disabled with one plain line. */
+  switches?: DcAccountsSwitches;
   /** B1.1: Sales advance claims (present when the claims commands exist). */
   claimActions?: ClaimActions;
   /** Preview gallery only. */
   openClaimId?: string;
   /** Approved current company accounts a new bank-transfer or UPI receipt may select (masked). */
   destinationOptions?: DestinationOption[];
-  /** The company-accounts read was refused; the receipt form says so instead of "none approved". */
+  /** The company-accounts read was refused; the receipt form says so instead of "none set up". */
   destinationOptionsUnavailable?: boolean;
-  /** Raw `?tab=` from the address; allowlisted here (old `money` opens Receipts), else the tab of the next action. */
+  /** Raw `?tab=` from the address; allowlisted here (old values through their alias), else the tab of the next action. */
   tabParam?: string | string[];
-  /** Documents tab content from the route (traveller ID proofs; Accounts phase 2: customer documents). */
+  /** Documents tab content from the route (traveller ID proofs). */
   documents?: ReactNode;
-  /** Dues and plan tab content from the route (the Deal's Customer dues card). */
+  /** No longer shown: Dues is a closed area (3 December 2026). Kept so older preview callers still type-check. */
   dues?: ReactNode;
-  /** Refunds tab content from the route (the Deal's Refunds card); null or absent = none for this viewer. */
+  /** No longer shown: Refunds is a closed area (3 December 2026). Kept so older preview callers still type-check. */
   refunds?: ReactNode;
   /** Preview gallery only: where each tab link points. Routes omit it. */
   tabHref?: (tab: AccountsDealPageTab) => string;
@@ -1014,7 +1000,7 @@ export function AccountsDealView({
     <>
       {fromAddress || tabHref ? null : <KeepTabInAddress tab={tab} />}
       <RecordHeader
-        back={{ href: '/app/accounts', label: 'To check' }}
+        back={{ href: '/app/accounts', label: 'Packages to approve' }}
         // The reference stays in the one h1 (as before), so the page name says which deal it is.
         title={<span className="block wrap-anywhere">{`${d.dealReference} · ${d.dealTitle}`}</span>}
         status={
@@ -1033,7 +1019,8 @@ export function AccountsDealView({
           <div data-slot="accounts-deal-primary">
             <RecordReceiptDrawer
               detail={d}
-              action={actions.recordReceiptAction}
+              action={recordCheckedAction ?? actions.recordReceiptAction}
+              switchOn={switches.receiptOnePerson}
               destinationOptions={destinationOptions}
               destinationOptionsUnavailable={destinationOptionsUnavailable}
               primary={!next?.button}
@@ -1045,8 +1032,8 @@ export function AccountsDealView({
           <dl className="facts m-0">
             <dt>Branch</dt>
             <dd>{d.branchName}</dd>
-            <dt>Booking</dt>
-            <dd>{b ? `Confirmed ${finDateTime(b.confirmedAt)}${b.confirmedByName ? ` by ${b.confirmedByName}` : ''} · version ${b.versionNo}` : 'No confirmed booking yet; receipts can still be recorded'}</dd>
+            <dt>Package</dt>
+            <dd>{b ? `Submitted ${finDateTime(b.confirmedAt)}${b.confirmedByName ? ` by ${b.confirmedByName}` : ''} · version ${b.versionNo}` : 'No package submitted yet'}</dd>
           </dl>
         }
         className="mb-3"
@@ -1063,7 +1050,9 @@ export function AccountsDealView({
       />
 
       <div data-slot="accounts-deal-tab" data-tab={tab}>
-        {tab === 'receipts' ? (
+        {tab === 'package' ? (
+          <PackageTab d={d} actions={actions} switchOn={switches.packageSingleApproval} />
+        ) : tab === 'receipts' ? (
           <ReceiptsTab
             d={d}
             actions={actions}
@@ -1071,19 +1060,8 @@ export function AccountsDealView({
             destinationOptions={destinationOptions}
             destinationOptionsUnavailable={destinationOptionsUnavailable}
             openClaimId={openClaimId}
+            onePerson={switches.receiptOnePerson}
           />
-        ) : tab === 'dues' ? (
-          <DuesTab dues={dues} />
-        ) : tab === 'refunds' ? (
-          <RefundsTab refunds={refunds} />
-        ) : tab === 'review' ? (
-          <>
-            <div className="fin-grid">
-              <Readiness d={d} />
-              <BookingFacts d={d} actions={actions} />
-            </div>
-            <BillingSection d={d} actions={actions} />
-          </>
         ) : (
           <DocumentsTab d={d} documents={documents} />
         )}

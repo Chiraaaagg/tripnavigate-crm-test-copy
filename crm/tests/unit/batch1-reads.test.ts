@@ -36,18 +36,32 @@ describe('B1-2 Deal documents', () => {
     const views = toDealDocumentViews({ files: [
       row('id_proof', { travellerSeq: 2 }, { objectPath: 'secret/path', uploadedBy: UUID(9) }),
       row('booking_file', { versionNo: 1, evidenceKind: 'payment_proof' }),
-      row('itinerary_pdf', { pdfKind: 'final', documentId: UUID(3) }),
+      row('purchase_file', { department: 'purchase', fileKind: 'customer_voucher' }),
     ] });
     expect(views).toEqual([
       { kind: 'id_proof', id: UUID(1), fileName: 'f.pdf', mime: 'application/pdf', uploadedAt: '2026-10-19T00:00:00Z', context: { travellerSeq: 2 }, href: `/app/id-proofs/${UUID(1)}` },
       { kind: 'booking_file', id: UUID(1), fileName: 'f.pdf', mime: 'application/pdf', uploadedAt: '2026-10-19T00:00:00Z', context: { versionNo: 1, evidenceKind: 'payment_proof' }, href: `/app/bookings/evidence/${UUID(1)}` },
-      { kind: 'itinerary_pdf', id: UUID(1), fileName: 'f.pdf', mime: 'application/pdf', uploadedAt: '2026-10-19T00:00:00Z', context: { pdfKind: 'final', documentId: UUID(3) }, href: `/app/itineraries/rendered/${UUID(1)}` },
+      { kind: 'purchase_file', id: UUID(1), fileName: 'f.pdf', mime: 'application/pdf', uploadedAt: '2026-10-19T00:00:00Z', context: { department: 'purchase', fileKind: 'customer_voucher' }, href: `/app/purchase/files/${UUID(1)}` },
     ]);
     expect(JSON.stringify(views)).not.toMatch(/secret|uploadedBy/);
-    expect(dealDocumentHref('quotation_acceptance', UUID(4))).toBe(`/app/quotations/evidence/${UUID(4)}`);
-    expect(dealDocumentHref('itinerary_source', UUID(4))).toBe(`/app/itineraries/sources/${UUID(4)}`);
     expect(dealDocumentHref('purchase_file', UUID(4))).toBe(`/app/purchase/files/${UUID(4)}`);
     expect(dealDocumentHref('department_file', UUID(4))).toBe(`/app/department/evidence/${UUID(4)}`);
+  });
+
+  // Declutter DC1 (3 December 2026): quotations and itineraries are retired. Their rows are still a valid reply
+  // (before and after the release purge) but are never listed; the new evidence kinds parse.
+  it('retired quotation and itinerary rows are dropped; hotel vouchers, e-tickets and boarding passes parse', () => {
+    const views = toDealDocumentViews({ files: [
+      row('quotation_acceptance', { quotationNo: 'Q-1' }),
+      row('itinerary_source', {}),
+      row('itinerary_pdf', { pdfKind: 'final', documentId: UUID(3) }),
+      row('department_file', { department: 'flight', fileKind: 'e_ticket' }),
+      row('department_file', { department: 'flight', fileKind: 'boarding_pass' }),
+    ] });
+    expect(views?.map((v) => v.kind)).toEqual(['department_file', 'department_file']);
+    expect(JSON.stringify(views)).not.toMatch(/quotation|itinerar/);
+    expect(views?.[0]?.href).toBe(`/app/department/evidence/${UUID(1)}`);
+    expect(toDealDocumentViews({ files: [row('itinerary_pdf', {})] })).toEqual([]);
   });
 
   it('a malformed row makes the whole reply invalid (never a partial tab)', () => {

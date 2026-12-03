@@ -312,12 +312,14 @@ test.describe('B1 intake: keyboard path and confirm dialog', () => {
 });
 
 test.describe('B1 Deal page: services card', () => {
-  test('planned: rows with type, department, owner, state and next-step link; header progress and Open intake', async ({ page }) => {
+  test('planned: rows with type, department, owner, state and task link; header progress and Open intake', async ({ page }) => {
     await open(page, 'deal-services-planned');
     const card = page.getByRole('region', { name: 'Services sold' });
     await expect(card.getByRole('listitem')).toHaveCount(4);
-    await expect(card).toContainText('Flight team');
-    await expect(card).toContainText('Purchase (after confirmation)');
+    // Declutter DC1: one "With:" line per row (department · who holds the task) and no "Next step" line.
+    await expect(card).toContainText('Flight team · after the booking is submitted');
+    await expect(card).toContainText('Purchase · after the booking is submitted');
+    await expect(card).not.toContainText('Next step');
     await expect(card).toContainText('Planned · no task yet');
     await expect(card.getByRole('link', { name: 'Open intake' })).toHaveCount(5);
     // Batch 1: the progress line sits under the title; "Open intake" lives in the card only (D-06), on the Services and tasks tab.

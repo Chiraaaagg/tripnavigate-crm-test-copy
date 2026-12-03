@@ -145,7 +145,7 @@ describe('phone texts (T-U-8, contract section 9)', () => {
     expect(t.noResultsTitle('leads')).toBe('No lead you can see has this mobile number.');
     expect(t.noResultsTitleFind).toBe('Nothing you can see has this mobile number.');
     expect(t.noResultsBody).toBe(
-      'Search checks the full number against booking, quotation and WhatsApp contacts, and Leads in Bitrix. Check the number, or find it in Bitrix.',
+      'Search checks the full number against booking and WhatsApp contacts, and Leads in Bitrix. Check the number, or find it in Bitrix.',
     );
     expect(t.leadsUnavailable).toBe('Leads could not be checked in Bitrix just now. Try again in a minute.');
     expect(t.rateLimited(1)).toBe('Too many searches by mobile number. Try again in about 1 minute.');

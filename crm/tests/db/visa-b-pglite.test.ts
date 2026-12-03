@@ -422,9 +422,9 @@ describe('visa wrappers against the Track A commands', () => {
       expect(await queries.loadDealVisaSummary(staffOf(PURCHASE), dealId)).toBeNull();
       const history = await queries.loadDealVisaHistory(staffOf(OWNER), dealId);
       expect(history && history !== 'error' && history.events.map((e) => e.kind)).toEqual(expect.arrayContaining(['taken', 'applied', 'rejected']));
-      const vm = buildDealHistory({ book: { state: 'failed' } as never, quotations: null, money: undefined, visaHistory: history });
+      const vm = buildDealHistory({ book: { state: 'failed' } as never, money: undefined, visaHistory: history });
       expect(vm.state).toBe('error');
-      const ok = buildDealHistory({ book: { state: 'ok', view: { history: [] } } as never, quotations: null, money: undefined, visaHistory: history });
+      const ok = buildDealHistory({ book: { state: 'ok', view: { history: [] } } as never, money: undefined, visaHistory: history });
       expect(ok.state === 'ok' && dealHistoryGroups(ok.events).map((g) => g.key)).toEqual(['visa']);
 
       const home = await queries.loadVisaHomeCounts(staffOf(VISA_A));

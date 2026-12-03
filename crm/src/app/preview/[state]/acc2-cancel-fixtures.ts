@@ -1,5 +1,4 @@
 import type { ManagerCancellationRow as CancellationDetailRow } from '@/modules/procurement/contracts';
-import type { ManagerApprovalsView } from '@/modules/supplier-money/contracts';
 import type { FlightBatchCancellation, FlightBatchCancellationKeys, ManagerCancellationKeys, VisaWorkspaceCancellation } from '@/views/cancellations/types';
 import type { FlightMoney, MoneyBatch } from '@/views/flight/types';
 import type { VisaApplicant, VisaWorkspace } from '@/views/visa/types';
@@ -109,38 +108,8 @@ export const visaApplicantsDecided: CancelApplicant[] = [
 
 /* ---------- Manager review ---------- */
 
-export const EMPTY_APPROVALS: ManagerApprovalsView = { costsAboveBudget: [], payments: [], funding: [], bankDetails: [], suppliersToVerify: [], cancellations: [], flightFares: [] };
-
-export const MANAGER_CANCELLATIONS: ManagerApprovalsView['cancellations'] = [
-  {
-    cancellationId: CANCEL_ID,
-    dealId: 'd7000000-0000-4000-8000-000000000001',
-    dealReference: 'SYN-JOD-410',
-    reason: 'Synthetic: the customer cancelled the whole trip after a family emergency.',
-    status: 'sent_to_manager',
-    sentAt: '2026-11-11T06:30:00Z',
-    sentByName: 'Synthetic Purchase Jodhpur',
-    chargeCount: 1,
-    supplierKeepsPaise: '450000',
-    supplierRefundPaise: '1350000',
-    rowVersion: 3,
-    canDecide: true,
-  },
-  {
-    cancellationId: CANCEL_VISA_ONLY,
-    dealId: 'd7000000-0000-4000-8000-000000000002',
-    dealReference: 'SYN-JOD-411',
-    reason: 'Synthetic: visa-only booking, the customer changed plans.',
-    status: 'open',
-    sentAt: null,
-    sentByName: null,
-    chargeCount: 0,
-    supplierKeepsPaise: '0',
-    supplierRefundPaise: '0',
-    rowVersion: 1,
-    canDecide: true,
-  },
-];
+const REASON_TRIP = 'Synthetic: the customer cancelled the whole trip after a family emergency.';
+const REASON_VISA_ONLY = 'Synthetic: visa-only booking, the customer changed plans.';
 
 export const MANAGER_DETAILS: Array<CancellationDetailRow & ManagerCancellationKeys> = [
   {
@@ -149,7 +118,7 @@ export const MANAGER_DETAILS: Array<CancellationDetailRow & ManagerCancellationK
     dealReference: 'SYN-JOD-410',
     branchName: 'Jodhpur',
     status: 'sent_to_manager',
-    reason: MANAGER_CANCELLATIONS[0]!.reason,
+    reason: REASON_TRIP,
     openedAt: '2026-11-10T10:00:00Z',
     openedByName: 'Synthetic Manager Jodhpur',
     sentAt: '2026-11-11T06:30:00Z',
@@ -187,7 +156,7 @@ export const MANAGER_DETAILS: Array<CancellationDetailRow & ManagerCancellationK
     dealReference: 'SYN-JOD-411',
     branchName: 'Jodhpur',
     status: 'open',
-    reason: MANAGER_CANCELLATIONS[1]!.reason,
+    reason: REASON_VISA_ONLY,
     openedAt: '2026-11-11T05:00:00Z',
     openedByName: 'Synthetic Manager Jodhpur',
     sentAt: null,

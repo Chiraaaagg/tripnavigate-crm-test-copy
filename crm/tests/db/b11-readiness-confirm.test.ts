@@ -50,7 +50,9 @@ describe('readiness codes (package versions)', () => {
       rv = (await saveContacts(OWNER, d.versionId, rv, { ...CONTACT, contactConfirmed: false, bookingFor: 'business' })).rowVersion;
       await propose(OWNER, DEAL, 0, BILLING);
       issues = (await readiness(OWNER, d.versionId)).issues;
-      expect(issues).toEqual(expect.arrayContaining(['contact_not_confirmed', 'gstin_missing']));
+      // DC2 (owner 24 Nov, migration 20261214000200): an unticked contact is no longer an issue.
+      expect(issues).toEqual(expect.arrayContaining(['gstin_missing']));
+      expect(issues).not.toContain('contact_not_confirmed');
       expect(issues).not.toContain('child_age_missing');
       rv = (await saveContacts(OWNER, d.versionId, rv, CONTACT)).rowVersion;
       rv = (await saveTrip(OWNER, d.versionId, rv, { ...TRIP, scope: 'international' })).rowVersion;

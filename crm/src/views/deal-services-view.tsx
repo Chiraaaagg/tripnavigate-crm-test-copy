@@ -1,4 +1,4 @@
-import { ListChecks, RefreshCw } from 'lucide-react';
+import { Hourglass, ListChecks, RefreshCw } from 'lucide-react';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { StatusBadge } from '@/components/ui/badge';
@@ -7,24 +7,33 @@ import { Card, CardBody, CardDescription, CardHeader, CardTitle } from '@/compon
 import { cn, focusRing } from '@/components/ui/cn';
 import { EmptyState } from '@/components/ui/empty-state';
 import { type DealServicesView, SERVICE_DEPARTMENT_LABEL, type ServiceItemView } from '@/modules/fulfilment/contracts';
-import {
-  ProgressPill,
-  serviceNextHref,
-  serviceNextLinkText,
-  serviceNextStepText,
-  serviceOwnerText,
-  ServiceStatePill,
-  ServiceTypePill,
-} from './service-labels';
+import { ProgressPill, serviceNextHref, serviceNextLinkText, ServiceStatePill, ServiceTypePill } from './service-labels';
 
 /*
  * "Services sold" card on the Deal page (B1, Lagoon): one row per sold
- * service with its type, title, department, owner, state (icon + word) and
- * next step with a link. Placed by the route in the Deal page's work column
- * above the hotel panel. Pattern (21st.dev, idea only): a task list card with
- * status per row and an assignee (tailwind-admin 27738), rebuilt as a plain
- * ordered list inside the foundation's Card.
+ * service with its type, title, state (icon + word), one "With:" line
+ * (department and who holds the task) and the task link on its own line.
+ * Placed by the route in the Deal page's work column above the hotel panel.
+ * Pattern (21st.dev, idea only): a task list card with status per row and an
+ * assignee (tailwind-admin 27738), rebuilt as a plain ordered list inside the
+ * foundation's Card. Declutter DC1: the "Next step" line (it repeated the
+ * state) is gone; "Package approval: Waiting for package approval" shows only
+ * while Accounts has not approved the package.
  */
+
+/** Who holds the task, after the department on the "With:" line. */
+export function serviceWithOwnerText(item: Pick<ServiceItemView, 'task' | 'state'>): string {
+  if (!item.task || item.state === 'planned') return 'after the booking is submitted';
+  if (item.task.assignedToYou) return 'You';
+  return item.task.assigneeName ?? 'not taken yet';
+}
+
+/** The package approval row: a Purchase service still to be booked while the package waits for Accounts. */
+function waitsForPackageApproval(item: ServiceItemView, pending: boolean): boolean {
+  if (!pending || item.department !== 'purchase' || item.state === 'cancelled') return false;
+  const status = item.task?.status;
+  return status !== 'supplier_confirmed' && status !== 'completed';
+}
 
 export function DealServicesCard({
   services,
@@ -32,6 +41,7 @@ export function DealServicesCard({
   linkLabel = 'Open intake',
   canOpenFlightWorkspace = false,
   canOpenVisaDesk = false,
+  packageApprovalPending = false,
   headerAction,
 }: {
   services: DealServicesView;
@@ -45,6 +55,11 @@ export function DealServicesCard({
   intakeHref?: string | null;
   /** B1.1: "Open the booking" when the link leads to the Book now form. */
   linkLabel?: string;
+  /**
+   * Declutter DC1 (build contract section 5): the package is submitted and Accounts has not approved it yet. Purchase
+   * services still to be booked then show "Package approval: Waiting for package approval".
+   */
+  packageApprovalPending?: boolean;
 }) {
   const items = services.items;
   return (
@@ -81,7 +96,14 @@ export function DealServicesCard({
           <>
             <ol className="m-0 flex list-none flex-col divide-y divide-line p-0" aria-label="Sold services">
               {items.map((item) => (
-                <ServiceRow key={item.itemId} item={item} dealId={services.dealId} canOpenFlightWorkspace={canOpenFlightWorkspace} canOpenVisaDesk={canOpenVisaDesk} />
+                <ServiceRow
+                  key={item.itemId}
+                  item={item}
+                  dealId={services.dealId}
+                  canOpenFlightWorkspace={canOpenFlightWorkspace}
+                  canOpenVisaDesk={canOpenVisaDesk}
+                  waitsForApproval={waitsForPackageApproval(item, packageApprovalPending)}
+                />
               ))}
             </ol>
             {intakeHref ? (
@@ -98,7 +120,19 @@ export function DealServicesCard({
   );
 }
 
-function ServiceRow({ item, dealId, canOpenFlightWorkspace, canOpenVisaDesk }: { item: ServiceItemView; dealId: string; canOpenFlightWorkspace: boolean; canOpenVisaDesk: boolean }) {
+function ServiceRow({
+  item,
+  dealId,
+  canOpenFlightWorkspace,
+  canOpenVisaDesk,
+  waitsForApproval,
+}: {
+  item: ServiceItemView;
+  dealId: string;
+  canOpenFlightWorkspace: boolean;
+  canOpenVisaDesk: boolean;
+  waitsForApproval: boolean;
+}) {
   return (
     <li className="m-0 flex flex-col gap-2 px-4.5 py-3.5">
       <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
@@ -109,18 +143,26 @@ function ServiceRow({ item, dealId, canOpenFlightWorkspace, canOpenVisaDesk }: {
         <ServiceStatePill item={item} />
       </div>
       <dl className="m-0 grid grid-cols-[max-content_1fr] gap-x-3 gap-y-0.5 text-sm max-sm:grid-cols-1">
-        <dt className="font-medium text-quiet">Department</dt>
-        <dd className="m-0 text-copy">{SERVICE_DEPARTMENT_LABEL[item.department]}</dd>
-        <dt className="font-medium text-quiet">Owner</dt>
-        <dd className="m-0 text-copy">{serviceOwnerText(item)}</dd>
-        <dt className="font-medium text-quiet">Next step</dt>
-        <dd className="m-0 text-copy">
-          {serviceNextStepText(item)}{' '}
-          <Link href={serviceNextHref(item, dealId, { canOpenFlightWorkspace, canOpenVisaDesk })} className={cn('rounded-chip font-medium text-brand-strong underline underline-offset-4 hover:text-brand-deep', focusRing)}>
-            {serviceNextLinkText(item, { canOpenFlightWorkspace, canOpenVisaDesk })}
-          </Link>
+        <dt className="font-medium text-quiet">With</dt>
+        <dd className="m-0 wrap-anywhere text-copy">
+          {SERVICE_DEPARTMENT_LABEL[item.department]} · {serviceWithOwnerText(item)}
         </dd>
+        {waitsForApproval ? (
+          <>
+            <dt className="font-medium text-quiet">Package approval</dt>
+            <dd className="m-0">
+              <StatusBadge tone="neutral" icon={Hourglass} wrap>
+                Waiting for package approval
+              </StatusBadge>
+            </dd>
+          </>
+        ) : null}
       </dl>
+      <p className="m-0 text-sm">
+        <Link href={serviceNextHref(item, dealId, { canOpenFlightWorkspace, canOpenVisaDesk })} className={cn('rounded-chip font-medium text-brand-strong underline underline-offset-4 hover:text-brand-deep', focusRing)}>
+          {serviceNextLinkText(item, { canOpenFlightWorkspace, canOpenVisaDesk })}
+        </Link>
+      </p>
     </li>
   );
 }

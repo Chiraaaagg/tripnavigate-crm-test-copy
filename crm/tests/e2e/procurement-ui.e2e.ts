@@ -49,10 +49,23 @@ async function noHorizontalScroll(page: Page) {
   expect(scrollWidth).toBeLessThanOrEqual(clientWidth);
 }
 
+/*
+ * States whose confirmation dialog opens on load. ConfirmDialog calls showModal() in an effect after
+ * hydration, then fades in; without this wait axe could measure the half-faded dialog (seen in CI as a
+ * contrast failure on #supplier-ref-hint, whose colour is #5c5c5c on white, 6.7:1, when fully shown).
+ */
+const DIALOG_ON_LOAD = new Set(['procurement-confirm-not-ready', 'procurement-confirm-version-changed']);
+
 async function open(page: Page, state: string) {
   await page.goto(`/preview/${state}`);
   await expect(page.getByRole('heading', { level: 1 })).toBeAttached();
   await pageReady(page);
+  if (DIALOG_ON_LOAD.has(state)) {
+    await expect(page.getByRole('dialog')).toBeVisible();
+    // Visible is true from the first faded frame: wait until the fade has finished.
+    await page.waitForFunction(() =>
+      document.getAnimations().every((a) => a.playState !== 'running' || a.effect?.getTiming().iterations === Infinity));
+  }
 }
 
 test.describe('Phase 4 previews: accessibility on desktop and 390 px mobile', () => {
@@ -72,12 +85,14 @@ test.describe('Phase 4 previews: accessibility on desktop and 390 px mobile', ()
 });
 
 test.describe('Phase 4 wording and boundaries', () => {
-  test('a claimed task is never called booked; the work section says the hotel is not booked yet', async ({ page }) => {
+  test('a claimed task is never called booked; the status says it is not booked yet', async ({ page }) => {
     await open(page, 'procurement-in-progress');
     const main = page.getByRole('main');
-    await expect(main).toContainText('Not booked yet');
+    await expect(main).toContainText(/not booked yet/i);
     await expect(main).not.toContainText(/hotel (is )?booked\b(?! yet)/i);
-    await expect(main).toContainText('Taking the task did not book the hotel.');
+    // Declutter DC3: the "About this task" fold and the "Booked and confirmed" badge before confirmation are gone.
+    await expect(main).not.toContainText('About this task');
+    await expect(main).not.toContainText('Booked and confirmed');
   });
 
   test('no customer selling price, margin or acceptance proof appears on Purchase screens', async ({ page }) => {
@@ -280,32 +295,34 @@ test.describe('Amendment A1: manager decisions, release and reassignment (previe
     await expect(page.getByRole('button', { name: /Approve|Mark supplier verified/ })).toHaveCount(0);
   });
 
-  test('the upload form names supplier confirmation emails and refuses .eml in its hint', async ({ page }) => {
+  test('the upload form names supplier confirmation emails; its hint names the file types (declutter: short hint)', async ({ page }) => {
     await open(page, 'procurement-in-progress');
     await expect(page.getByLabel('What is this file?')).toContainText('Supplier confirmation email');
-    await expect(page.getByRole('main')).toContainText('.eml files aren’t accepted');
+    await expect(page.locator('#pfile-file-hint')).toHaveText('PDF, JPG, PNG or WebP, up to 4 MB. Save an email as PDF or a screenshot.');
+    await expect(page.locator('#pfile-file')).toHaveAccessibleDescription('PDF, JPG, PNG or WebP, up to 4 MB. Save an email as PDF or a screenshot.');
   });
 });
 
 /*
  * UX redesign R3, helper C3 (DM-20 to DM-24): Suppliers and Rate contracts in
- * the queue pattern, the add forms in the side drawer, the supplier "Bank
- * details" tab with the on-hold header link, rate lines as a table from
- * 1280 px, and the rate-sheet upload inside the Suppliers area. Preview
- * gallery only (synthetic props); the server actions, field names and
- * permissions are unchanged and covered by the db and real-journey tests.
+ * the queue pattern, the add forms in the side drawer, rate lines as a table
+ * from 1280 px, and the rate-sheet upload inside the Suppliers area.
+ * Declutter DC3 (3 Dec 2026): the suppliers list has no area tabs and no
+ * verification or bank chips; the supplier page has no Bank details tab, no
+ * verify or bank badges and no "Next:" line, and Details ends with
+ * "Payments made" (recorded on tasks). Preview gallery only (synthetic
+ * props); the server actions, field names and permissions are unchanged and
+ * covered by the db and real-journey tests.
  */
 const R3_STATES = [
   'acc2-supplier-register',
   'acc2-supplier-register-add-open',
   'acc2-supplier-register-state-chip',
   'acc2-supplier-register-accounts',
-  'acc2-supplier-page-bank',
-  'acc2-supplier-page-on-hold',
-  'acc2-supplier-page-bank-manager',
-  'acc2-supplier-page-bank-manager-tab',
-  'acc2-supplier-page-no-bank',
-  'acc2-supplier-page-no-bank-tab',
+  'acc2-supplier-page',
+  'acc2-supplier-page-payments-empty',
+  'acc2-supplier-page-payments-error',
+  'acc2-supplier-page-created',
   'acc3-rates-list-purchase',
   'acc3-rates-list-add-open',
   'acc3-rates-list-status-chip',
@@ -334,36 +351,45 @@ test.describe('R3 Suppliers area: accessibility at 1280, 390 px and 200% zoom', 
   }
 });
 
-test.describe('R3 Suppliers register (queue pattern, add in a drawer)', () => {
-  test('area tabs, one search form, state chips that are the old filter addresses', async ({ page }) => {
+test.describe('R3 Suppliers register (queue pattern, add in a drawer; declutter DC3)', () => {
+  test('no area tabs, no description, one search form, chips "All suppliers" and "Archived" only', async ({ page }) => {
     await open(page, 'acc2-supplier-register');
-    const tabs = page.getByRole('navigation', { name: 'Suppliers area' });
-    await expect(tabs.getByRole('link', { name: 'Suppliers' })).toHaveAttribute('aria-current', 'page');
-    await expect(tabs.getByRole('link', { name: 'Rate contracts' })).toHaveAttribute('href', '/app/purchase/rate-contracts');
+    await expect(page.getByRole('navigation', { name: 'Suppliers area' })).toHaveCount(0);
+    await expect(page.getByRole('main')).not.toContainText('Not verified');
     await expect(page.getByRole('search', { name: 'Search and filter suppliers' })).toBeVisible();
     const chips = page.getByRole('navigation', { name: 'Supplier state' });
+    await expect(chips.getByRole('link')).toHaveCount(2);
     await expect(chips.getByRole('link', { name: /^All suppliers/ })).toHaveAttribute('aria-current', 'page');
-    await expect(chips.getByRole('link', { name: /^Payments on hold/ })).toHaveAttribute('href', '/app/purchase/suppliers?bankState=on_hold');
-    await expect(chips.getByRole('link', { name: /^Not verified/ })).toHaveAttribute('href', '/app/purchase/suppliers?verification=unverified');
+    await expect(chips.getByRole('link', { name: /^Archived/ })).toHaveAttribute('href', '/app/purchase/suppliers?status=archived');
+    await expect(chips.getByRole('link', { name: /^Payments on hold/ })).toHaveCount(0);
+    await expect(chips.getByRole('link', { name: /^Not verified/ })).toHaveCount(0);
+    // The "More filters" fold keeps kind, service, city and active or archived; no details or bank filter.
+    await expect(page.getByLabel('Details', { exact: true })).toHaveCount(0);
+    await expect(page.getByLabel('Bank details', { exact: true })).toHaveCount(0);
     // GSTIN and PAN moved to the supplier page; a supplier without GSTIN keeps a small flag.
     await expect(page.getByRole('columnheader', { name: 'GSTIN and PAN' })).toHaveCount(0);
+    // Status is words: Active or Archived, never the bank or details state.
+    const table = page.getByRole('region', { name: 'Suppliers table' }).getByRole('table');
+    await expect(table).toContainText('Active');
+    await expect(table).not.toContainText('Payments on hold');
     // The add form is not on the page until the button opens it.
     await expect(page.getByRole('form', { name: 'Add a supplier' })).toHaveCount(0);
   });
 
-  test('the Manager approvals address marks the "Payments on hold" chip and status is words, not colour', async ({ page }) => {
+  test('the "Archived" address marks its chip and the row reads Archived', async ({ page }) => {
     await open(page, 'acc2-supplier-register-state-chip');
-    await expect(page.getByRole('navigation', { name: 'Supplier state' }).getByRole('link', { name: /^Payments on hold/ })).toHaveAttribute('aria-current', 'page');
+    await expect(page.getByRole('navigation', { name: 'Supplier state' }).getByRole('link', { name: /^Archived/ })).toHaveAttribute('aria-current', 'page');
     // "Suppliers table" names the scrolling region around the table; the table itself is named by its caption.
-    await expect(page.getByRole('region', { name: 'Suppliers table' }).getByRole('table')).toContainText('Payments on hold');
+    await expect(page.getByRole('region', { name: 'Suppliers table' }).getByRole('table')).toContainText('Archived');
   });
 
-  test('"Add a supplier" opens the same form in a drawer; Escape closes it and focus returns to the button', async ({ page }) => {
+  test('"Add a supplier" opens the same form in a drawer with the one-line description; Escape closes it and focus returns', async ({ page }) => {
     await open(page, 'acc2-supplier-register');
     const button = page.getByRole('button', { name: 'Add a supplier' });
     await button.click();
     const drawer = page.getByRole('dialog', { name: 'Add a supplier' });
     await expect(drawer).toBeVisible();
+    await expect(drawer).toContainText('Contact details and payment terms for your records.');
     const form = drawer.getByRole('form', { name: 'Add a supplier' });
     // Same field names as before (Addendum L3).
     for (const name of ['name', 'supplierKind', 'city', 'stateCode', 'gstin', 'pan']) await expect(form.locator(`[name="${name}"]`).first()).toBeAttached();
@@ -380,48 +406,55 @@ test.describe('R3 Suppliers register (queue pattern, add in a drawer)', () => {
     await expect(drawer).toContainText('A supplier with exactly this name already exists in this company.');
   });
 
-  test('Flight sees no Rate contracts tab (rate contracts are not Flight work)', async ({ page }) => {
+  test('Flight sees no area tabs either', async ({ page }) => {
     await open(page, 'acc2-supplier-register-flight');
     await expect(page.getByRole('navigation', { name: 'Suppliers area' })).toHaveCount(0);
   });
 });
 
-test.describe('R3 supplier page (Bank details tab, on-hold header link)', () => {
-  test('tabs are Details, Bank details, Contacts, Hotels sold, History; Contacts and Hotels sold keep their counts', async ({ page }) => {
+test.describe('Supplier page (declutter DC3: no verify or bank parts; Payments made)', () => {
+  test('tabs are Details, Contacts, Hotels sold, History; Contacts and Hotels sold keep their counts', async ({ page }) => {
     await open(page, 'acc2-supplier-page');
     const tabs = page.getByRole('navigation', { name: 'Supplier sections' });
     // R3 integration (lead): the counts come back from the record already loaded; the other tabs carry none.
-    await expect(tabs.getByRole('link')).toHaveText([/^Details$/, /^Bank details$/, /^Contacts, ?\d+$/, /^Hotels sold, ?\d+$/, /^History$/]);
-    await expect(tabs.getByRole('link', { name: 'Bank details' })).toHaveAttribute('href', /\?tab=bank$/);
-    // Bank details are no longer the last block of Details.
+    await expect(tabs.getByRole('link')).toHaveText([/^Details$/, /^Contacts, ?\d+$/, /^Hotels sold, ?\d+$/, /^History$/]);
     await expect(page.getByRole('list', { name: 'Bank detail revisions, newest first' })).toHaveCount(0);
   });
 
-  test('on hold: the header status links to the Bank details tab, and Purchase is told who acts next', async ({ page }) => {
-    await open(page, 'acc2-supplier-page-on-hold');
+  test('the header shows Active, with no details check, bank badge, "Next:" line or verify button', async ({ page }) => {
+    await open(page, 'acc2-supplier-page');
     const header = page.locator('[data-slot="record-header"]');
-    const hold = header.getByRole('link', { name: /Payments on hold: bank details not approved/ });
-    await expect(hold).toHaveAttribute('href', /\?tab=bank$/);
-    await expect(header.locator('[data-slot="next-step"]')).toContainText('Next: A Manager who did not record them approves the latest bank details.');
-    await expect(header.getByRole('link', { name: 'Open bank details' })).toHaveCount(0);
+    await expect(header).toContainText('Active');
+    await expect(header).not.toContainText(/Not verified|Verified|Payments on hold|Bank details/);
+    await expect(header.locator('[data-slot="next-step"]')).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /Verify|Mark supplier verified/ })).toHaveCount(0);
+    await expect(page.getByRole('main')).not.toContainText('Manager’s check');
   });
 
-  test('a Manager who may approve gets "Open bank details"; on the tab the approve button is on the revision', async ({ page }) => {
-    await open(page, 'acc2-supplier-page-bank-manager');
-    await expect(page.locator('[data-slot="record-header"]').getByRole('link', { name: 'Open bank details' })).toHaveAttribute('href', /\?tab=bank$/);
-    await open(page, 'acc2-supplier-page-bank-manager-tab');
-    await expect(page.getByRole('navigation', { name: 'Supplier sections' }).getByRole('link', { name: 'Bank details' })).toHaveAttribute('aria-current', 'page');
-    await expect(page.getByRole('list', { name: 'Bank detail revisions, newest first' }).getByRole('button', { name: /Approve these bank details/ })).toHaveCount(1);
-    await expect(page.getByRole('note').filter({ hasText: 'Payments to this supplier are on hold' })).toBeVisible();
+  test('Details ends with "Payments made": each row links to its task, with amount, how paid, date and Deal', async ({ page }) => {
+    await open(page, 'acc2-supplier-page');
+    const card = page.getByRole('region', { name: 'Payments made' });
+    await expect(card).toContainText('Recorded on tasks.');
+    const list = card.getByRole('list', { name: 'Payments made to this supplier' });
+    await expect(list.getByRole('listitem')).toHaveCount(2);
+    await expect(list.getByRole('listitem').first()).toContainText('UPI');
+    await expect(list.getByRole('listitem').first()).toContainText('SYN-JOD-547');
+    await expect(list.getByRole('link').first()).toHaveAttribute('href', /^\/app\/purchase\/[0-9a-f-]{36}\?tab=work$/);
+    // Payments made only: never a selling price, margin or customer payment.
+    await expect(page.getByRole('main')).not.toContainText(/selling|margin|customer paid/i);
   });
 
-  test('no bank details: "Record bank details" opens the tab, then jumps to and focuses the record form', async ({ page }) => {
-    await open(page, 'acc2-supplier-page-no-bank');
-    await expect(page.locator('[data-slot="next-step"]').getByRole('link', { name: 'Record bank details' })).toHaveAttribute('href', /\?tab=bank$/);
-    await open(page, 'acc2-supplier-page-no-bank-tab');
-    await page.locator('[data-slot="next-step"]').getByRole('link', { name: 'Record bank details' }).click();
-    await expect(page.locator('#supplier-bank-record')).toBeFocused();
-    await expect(page.locator('details:has(#supplier-bank-record)')).toHaveAttribute('open', '');
+  test('empty and failed reads say so in one line', async ({ page }) => {
+    await open(page, 'acc2-supplier-page-payments-empty');
+    await expect(page.getByRole('region', { name: 'Payments made' })).toContainText('No payments recorded for this supplier yet.');
+    await open(page, 'acc2-supplier-page-payments-error');
+    await expect(page.getByRole('region', { name: 'Payments made' }).getByRole('status')).toContainText('Payments made could not be loaded.');
+  });
+
+  test('after adding, "Supplier added." has no verify words', async ({ page }) => {
+    await open(page, 'acc2-supplier-page-created');
+    await expect(page.getByRole('status').filter({ hasText: 'Supplier added.' })).toBeVisible();
+    await expect(page.getByRole('main')).not.toContainText('Not verified');
   });
 });
 

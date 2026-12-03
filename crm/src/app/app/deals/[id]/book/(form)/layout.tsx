@@ -15,10 +15,8 @@ import { ChangeModeBanner } from '@/views/booking-changes/change-mode';
 import type { ChangeModeView } from '@/views/booking-changes/types';
 import type { BookingFormScreenProps } from '@/views/booking-form/types';
 import type { BookingFormLoad } from '@/modules/fulfilment/contracts';
-import { loadDealMessagePrefs } from '@/modules/customer-messages/server/queries';
-import { BookNowMessagePrefsCard, BookNowMessagePrefsUnavailable } from '@/views/customer-messages/book-now-card';
 import { BOOKING_FORM_ACTIONS, bookLinks, voiceNoteProps } from '../book-actions';
-import { setDealMessagePrefsBookAction, submitChangeBookAction } from '../book-session-actions';
+import { submitChangeBookAction } from '../book-session-actions';
 
 /**
  * The booking form (/app/deals/[id]/book/{travellers|stay|finish}; Echo
@@ -60,18 +58,8 @@ export default async function BookingFormLayout({ children, params }: { children
   // Switch off (live now): no Bitrix values anywhere and no buttons; switch on: passive "From Bitrix" markers.
   const prefillUi = view.prefill && vm.prefillMode === 'auto' ? toPrefillUi(view.prefill, { target: 'booking', editable }) : null;
   const changeMode = view.version ? await changeModeFor(staff, id, view.version.versionId) : null;
-  // Accounts phase 3 (contract 5.3 A1, screen 15.1): language and WhatsApp live on the Deal, not on the
-  // draft, so they have their own small form; deal_message_prefs_get returns null for anyone who may not
-  // change them → nothing shows. A failed read says so on the customer step (lead, 13 Nov 2026).
-  const prefs = await loadDealMessagePrefs(staff, id).catch(() => 'error' as const);
-  const messagePrefsCard = prefs === 'error' ? (
-    <BookNowMessagePrefsUnavailable />
-  ) : prefs ? (
-    <BookNowMessagePrefsCard
-      prefs={{ dealId: prefs.dealId, language: prefs.language, whatsappSameAsMobile: prefs.whatsappSameAsMobile, whatsappMasked: prefs.whatsappMasked, rowVersion: prefs.rowVersion }}
-      action={setDealMessagePrefsBookAction as unknown as DecisionAction}
-    />
-  ) : null;
+  // Declutter (owner answer Q17, 3 December 2026): the "Messages to the customer" card is no longer mounted
+  // on the customer step (book-now-card.tsx and its action stay in place, unused here).
   const screen: BookingFormScreenProps = {
     vm,
     view,
@@ -82,7 +70,6 @@ export default async function BookingFormLayout({ children, params }: { children
     ownerText,
     vn: voiceNoteProps(id, vm, editable),
     changeMode,
-    messagePrefsCard,
   };
   return (
     <BookingFormFrame

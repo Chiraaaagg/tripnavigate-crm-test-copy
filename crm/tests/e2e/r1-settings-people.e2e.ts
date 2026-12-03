@@ -40,7 +40,8 @@ const STATES = [
 accessibilitySuite('R1 Settings frame and people: accessibility', STATES);
 cspSuite('R1 Settings frame and people: production style policy', STATES);
 
-const OWNER_AREAS = ['Overview', 'People and access', 'Company and branches', 'Money rules', 'Accounts', 'Bitrix connection', 'Features', 'Customer messages', 'Imports', 'System health'];
+// Declutter (DC6): the Accounts area is hidden in release 1.
+const OWNER_AREAS = ['Overview', 'People and access', 'Company and branches', 'Money rules', 'Bitrix connection', 'Features', 'Customer messages', 'Imports', 'System health'];
 
 test.describe('Settings frame: area list, one heading per area', () => {
   test('the area list names every area once and marks the open one; the heading is the area name', async ({ page }) => {
@@ -120,12 +121,12 @@ test.describe('Overview landing (N7)', () => {
     await open(page, 'settings-overview');
     const table = page.getByRole('region', { name: 'Settings areas and their state' });
     const rows = table.getByRole('row');
-    await expect(rows).toHaveCount(OWNER_AREAS.length); // header row + nine areas
+    await expect(rows).toHaveCount(OWNER_AREAS.length); // header row + eight areas (Accounts hidden, DC6)
     await expect(table.getByRole('link', { name: 'People and access' })).toHaveAttribute('href', '/app/admin/staff');
     await expect(table.getByRole('row', { name: /People and access/ })).toContainText('Needs attention');
     await expect(table.getByRole('row', { name: /People and access/ })).toContainText('2 invitations not accepted yet');
     await expect(table.getByRole('row', { name: /Company and branches/ })).toContainText('Ahmedabad and Delhi have no GSTIN yet');
-    await expect(table.getByRole('row', { name: /Customer messages/ })).toContainText('4 of 18 on · pilot list on (2 Deals)');
+    await expect(table.getByRole('row', { name: /Customer messages/ })).toContainText('4 of 16 on · pilot list on (2 Deals)'); // eight messages by two channels: Refund paid is hidden (DC6)
     await expect(table.getByRole('row', { name: /System health/ })).toContainText('Real bookings off');
     await expect(table.getByRole('link', { name: 'Overview' })).toHaveCount(0);
     await pillsHaveIconAndWord(page);

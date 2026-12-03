@@ -6,7 +6,13 @@ import { pageReady } from '../helpers/page-ready';
  * Purchase build screens (Track C, 2 Nov 2026) through the design-preview
  * gallery: every pb- (Purchase) and pm- (Accounts, Manager) state, plus the
  * drawers. Synthetic props, no Supabase: not evidence of a real journey.
+ * Declutter DC3 (3 Dec 2026): the Purchase payment request drawer, its
+ * route notice and the Payment requests tab are gone (payments made are
+ * recorded on each task: tests/e2e/dc-payments-made.e2e.ts); a hotel books
+ * only after the package approval.
  */
+
+const PACKAGE_WAITING = 'Waiting for package approval. Accounts approves the package once; then you can book.';
 
 const AXE_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 
@@ -130,40 +136,30 @@ test('a wrong Cc address is refused in the drawer and the typed text stays', asy
   await expect(drawer.getByLabel('Cc')).toHaveValue('ops@example.test, not-an-address');
 });
 
-test('payment drawer: live route notice, optional note for Accounts, no customer-money or funding signal, fits at 200 % zoom', async ({ page }) => {
-  await open(page, 'pb-task-work-go-ahead-given');
-  await zoom200(page);
-  await page.getByRole('button', { name: 'Request advance payment' }).click();
-  const drawer = page.getByRole('dialog', { name: 'Request a supplier payment' });
-  await expect(drawer).toBeVisible();
-  await settled(page);
-  const amount = drawer.getByLabel('Amount (₹)');
-  await amount.fill('10000');
-  await expect(drawer.getByRole('status').filter({ hasText: 'Accounts approves' })).toBeVisible();
-  await amount.fill('30000');
-  // ₹30,000 already asked + ₹30,000 = above ₹50,000: the branch Manager approves.
-  await expect(drawer.getByRole('status').filter({ hasText: 'Branch Manager approves' })).toBeVisible();
-  // Review F1: Purchase never sees whether customer money arrived, and never asks for company funding.
-  await expect(drawer.getByLabel('Note for Accounts (optional)')).toBeVisible();
-  for (const word of ['Customer money', 'company funding', 'funding']) await expect(drawer).not.toContainText(word);
-  expect(await clippedControls(page, '[role="dialog"]')).toEqual([]);
-  expect(await axe(page)).toEqual([]);
-});
-
 test('unavailable actions stay focusable with one short reason', async ({ page }) => {
   await open(page, 'pb-task-work-waiting-go-ahead');
   const confirm = page.getByRole('button', { name: 'Record supplier confirmation' });
   await expect(confirm).toHaveAttribute('aria-disabled', 'true');
-  await expect(confirm).toHaveAccessibleDescription('Waiting for Accounts go-ahead. Accounts approves every hotel commitment.');
+  await expect(confirm).toHaveAccessibleDescription(PACKAGE_WAITING);
   await confirm.focus();
   await expect(confirm).toBeFocused();
 });
 
-test('a hotel payment request waits for the booking e-mail: the button says why', async ({ page }) => {
-  await open(page, 'pb-task-work-final-rate');
-  const pay = page.getByRole('button', { name: 'Request advance payment' });
-  await expect(pay).toHaveAttribute('aria-disabled', 'true');
-  await expect(pay).toHaveAccessibleDescription('Send the booking request to the supplier first.');
+test('declutter DC3: a hotel booking request waits for the package approval; asking for rates and the final rate stay open', async ({ page }) => {
+  await open(page, 'dc-pm-purchase-package-waiting');
+  const send = page.getByRole('button', { name: 'Send booking request' });
+  await expect(send).toHaveAttribute('aria-disabled', 'true');
+  await expect(send).toHaveAccessibleDescription(PACKAGE_WAITING);
+  // A final rate is chosen, so "Add a rate" is folded to one line (O7); it opens with one press.
+  const rateFold = page.locator('main [data-slot="fold"]').filter({ has: page.locator('summary', { hasText: 'Add a rate' }) });
+  await rateFold.locator('summary').click();
+  await expect(rateFold.getByRole('form', { name: 'Add a rate' })).toBeVisible();
+  const header = page.locator('main [data-slot="record-header"]');
+  await expect(header).toContainText('Waiting for package approval');
+  await expect(header.locator('[data-slot="next-step"]').getByRole('link')).toHaveCount(0);
+  // No go-ahead notice, no Supplier payments card, no Cost card.
+  const main = page.locator('main');
+  for (const gone of ['go-ahead', 'Supplier payments', 'Request advance payment', 'Request payment']) await expect(main).not.toContainText(gone);
 });
 
 const PDF = { name: 'synthetic-proof.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4\n%synthetic\n') };
@@ -181,12 +177,10 @@ test('Accounts records a payment: the proof upload names the payment request, th
   await expect(page.getByText('the upload names no payment request or task')).toHaveCount(0);
 });
 
-test('after the supplier confirmed, the assignee can still ask for the balance (the database decides who may ask)', async ({ page }) => {
+test('after the supplier confirmed, the holder still records payments made and the other Purchase controls stay locked', async ({ page }) => {
   await open(page, 'pb-task-work-confirmed-pay');
-  await page.getByRole('button', { name: 'Request payment' }).click();
-  const drawer = page.getByRole('dialog', { name: 'Request a supplier payment' });
-  await expect(drawer.getByLabel('Part')).toContainText('Balance');
-  // The confirmed task's other Purchase controls stay locked.
+  await expect(page.getByRole('region', { name: 'Payments made' }).getByRole('button', { name: 'Record a payment made' })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Request (advance )?payment$/ })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Use as final rate' })).toHaveCount(0);
 });
 
@@ -203,7 +197,7 @@ test('the booking request result stays on the page after the drawer is gone', as
 });
 
 // ---------------------------------------------------------------------------
-// R3 (C1): queue pattern, Payment requests as a tab, record header and O6.
+// R3 (C1): queue pattern, record header and O6 (declutter DC3: no Payment requests tab).
 // ---------------------------------------------------------------------------
 
 test.describe('R3 Purchase queue pattern', () => {
@@ -217,17 +211,24 @@ test.describe('R3 Purchase queue pattern', () => {
     await expect(main.getByRole('table', { name: /^1 hotel task of 5 on this tab/ })).toContainText('Example Lake Palace, Udaipur');
     const tabs = main.getByRole('navigation', { name: 'Purchase task filters' });
     await expect(tabs.getByRole('link', { name: /^Mine/ })).toHaveAttribute('href', '/app/purchase?show=mine&q=Udaipur');
-    await expect(tabs.getByRole('link', { name: 'Payment requests' })).toHaveAttribute('href', '/app/purchase/payments');
+    await expect(tabs.getByRole('link', { name: 'Payment requests' })).toHaveCount(0);
     await expect(tabs).toHaveAttribute('data-variant', 'pill');
   });
 
   test('a chip is a link that keeps the tab, search and sort; the current chip turns it off', async ({ page }) => {
     await open(page, 'pb-queue-chip');
     const chips = page.getByRole('navigation', { name: 'Filter by status' });
-    const current = chips.getByRole('link', { name: /^Waiting for go-ahead/ });
+    const current = chips.getByRole('link', { name: /^Waiting for package approval/ });
     await expect(current).toHaveAttribute('aria-current', 'page');
     await expect(current).toHaveAttribute('href', '/app/purchase?show=all&sort=deal');
-    await expect(page.getByRole('table', { name: /^1 hotel task of 5/ })).toContainText('Synthetic Fort Retreat, Jaisalmer');
+    // Contract section 5: every hotel state but not_needed and approved reads "Waiting for package approval", so the
+    // chip lists the pending task, the not-yet-requested one (old data, switch Off) and the returned one, never the
+    // transfer (not_needed) or the confirmed stay (approved).
+    const table = page.getByRole('table', { name: /^3 hotel tasks of 5/ });
+    await expect(table).toContainText('Synthetic Fort Retreat, Jaisalmer');
+    await expect(table).toContainText('Example Lake Palace, Udaipur');
+    await expect(table).toContainText('Example Beach Resort, Goa');
+    await expect(table).not.toContainText('Example Hill Lodge, Manali');
   });
 
   test('nothing matches: says so and offers one way back', async ({ page }) => {
@@ -240,69 +241,46 @@ test.describe('R3 Purchase queue pattern', () => {
   test('rows: one status badge plus one plain fact, the Next step words and one row button', async ({ page }) => {
     await open(page, 'pb-queue');
     const table = page.getByRole('table', { name: /tasks/ });
-    await expect(table.getByRole('columnheader')).toHaveText(['What', 'Dates', 'Approved budget', 'Status', 'Next step', 'Taken by', 'Deal']);
+    await expect(table.getByRole('columnheader')).toHaveText(['What', 'Dates', 'Approved budget', 'Status', 'Next step', 'Who', 'Deal']);
     const mine = table.getByRole('row').filter({ hasText: 'Synthetic Fort Retreat, Jaisalmer' });
     await expect(mine).toContainText(/6–\u2060?8\sNov\s2026/);
     await expect(mine).toContainText('2 nights · 4 rooms · 8 adults, 1 child');
-    await expect(mine).toContainText('Waiting for Accounts go-ahead');
-    await expect(mine.getByRole('link', { name: /^Continue/ })).toHaveCount(0);
+    await expect(mine).toContainText('Waiting for package approval');
+    await expect(mine).toContainText('Wait for Accounts to approve the package, then send the booking request');
+    await expect(mine.getByRole('link', { name: /^Continue/ })).toHaveCount(1);
+    // Declutter DC3: "Take" on the row (the gallery has no take action, so the fallback opens the task); no repeated words.
     const open1 = table.getByRole('row').filter({ hasText: 'Example Lake Palace, Udaipur' });
-    await expect(open1.getByRole('link', { name: 'Open to take Example Lake Palace, Udaipur' })).toBeVisible();
-    // One status badge per row: the go-ahead and trip facts are words, never a second badge.
+    await expect(open1.getByRole('link', { name: 'Take Example Lake Palace, Udaipur' })).toBeVisible();
+    await expect(open1).not.toContainText('Take this task');
+    await expect(open1).not.toContainText('Open to take');
+    // One status badge per row: the package and trip facts are words, never a second badge.
     for (const row of await table.getByRole('row').all()) expect(await row.locator('[data-kind]').count()).toBeLessThanOrEqual(1);
   });
 
-  test('the branch Manager follows progress: no Mine tab, no Payment requests tab, no row buttons', async ({ page }) => {
+  test('the branch Manager follows progress: no Mine tab, no Payment requests tab, no row buttons, no page description', async ({ page }) => {
     await open(page, 'pb-queue-manager');
     const main = page.locator('main');
-    await expect(main).toContainText('Purchase colleagues take these tasks. You can follow progress here.');
+    await expect(main).not.toContainText('Purchase colleagues take these tasks. You can follow progress here.');
     await expect(main.getByRole('navigation', { name: 'Purchase task filters' }).getByRole('link')).toHaveCount(2);
-    await expect(main.getByRole('link', { name: /^(Open to take|Continue)/ })).toHaveCount(0);
-  });
-});
-
-test.describe('R3 Payment requests tab', () => {
-  test('the task tabs with Payment requests open; Open · Returned · Paid · All are chips with the old ?show= values', async ({ page }) => {
-    await open(page, 'pb-payments-returned');
-    const main = page.locator('main');
-    const tabs = main.getByRole('navigation', { name: 'Purchase task filters' });
-    await expect(tabs.getByRole('link', { name: 'Payment requests' })).toHaveAttribute('aria-current', 'page');
-    const chips = main.getByRole('navigation', { name: 'Filter by state' });
-    await expect(chips.getByRole('link', { name: /^Returned/ })).toHaveAttribute('aria-current', 'page');
-    await expect(chips.getByRole('link', { name: /^Open/ })).toHaveAttribute('href', '/app/purchase/payments');
-    await expect(chips.getByRole('link', { name: /^All/ })).toHaveAttribute('href', '/app/purchase/payments?show=all');
-    const table = main.getByRole('table', { name: /request/ });
-    await expect(table.getByRole('columnheader')).toHaveText(['Request', 'Due by', 'Amount', 'Status', 'Next step', 'Deal']);
-    await expect(table.getByRole('link', { name: /^Change and send again/ })).toHaveAttribute('href', /\?tab=work$/);
-    // The ₹50,000 rule is said once, in the header line.
-    await expect(main.getByText(/₹50,000/)).toHaveCount(1);
-  });
-
-  test('search and sort; nothing matches; a failed read says so and is never "nothing here"', async ({ page }) => {
-    await open(page, 'pb-payments-search');
-    await expect(page.getByRole('search', { name: 'Search and filter payment requests' })).toContainText('Showing matches for “deposit”.');
-    await expect(page.getByRole('search').getByLabel('Sort by')).toHaveValue('newest');
-    await open(page, 'pb-payments-nothing-matches');
-    await expect(page.locator('main').getByRole('status').filter({ hasText: 'Nothing matches' }).getByRole('link', { name: 'Clear search' })).toHaveAttribute('href', '/app/purchase/payments?show=all');
-    await open(page, 'pb-payments-error');
-    await expect(page.locator('main').getByRole('alert')).toContainText('Payment requests could not be loaded just now');
-    await expect(page.locator('main')).not.toContainText('Nothing here');
+    await expect(main.getByRole('link', { name: /^(Take|Open to take|Continue)/ })).toHaveCount(0);
   });
 });
 
 test.describe('R3 Purchase task record header (C4, O6)', () => {
-  test('back link and Deal; title; status, go-ahead and Taken by; Next with one primary; the internal line is folded', async ({ page }) => {
+  test('back link and Deal; title; status, package badge and Taken by; Next with no button while waiting; no "About this task" fold', async ({ page }) => {
     await open(page, 'pb-task-details');
     const header = page.locator('main [data-slot="record-header"]');
     await expect(header.getByRole('link', { name: 'Back to Purchase tasks' })).toHaveAttribute('href', '/app/purchase');
     await expect(header).toContainText('Hotel task · SYN-JOD-547');
     await expect(header.getByRole('heading', { level: 1 })).toHaveText('Synthetic Fort Retreat, Jaisalmer');
     await expect(header).toContainText('Taken by: You');
-    await expect(header.locator('[data-slot="next-step"] p')).toContainText('Next: wait for Accounts to give the go-ahead');
+    await expect(header).toContainText('Waiting for package approval');
+    // The booking request went out before the package rule (old data): the confirmation waits for the package.
+    await expect(header.locator('[data-slot="next-step"] p')).toContainText('Next: wait for Accounts to approve the package, then record the supplier’s confirmation');
     // A waiting step has no button: nothing for this viewer to press.
     await expect(header.locator('[data-slot="next-step"]').getByRole('link')).toHaveCount(0);
-    await expect(header.locator('details')).not.toHaveAttribute('open', '');
-    await expect(header.locator('details')).toContainText('Internal task');
+    await expect(header.locator('details')).toHaveCount(0);
+    await expect(page.locator('main')).not.toContainText('Internal task');
   });
 
   test('O6 from Details: the one primary opens Work at the control; the holder lands on Work, so Details keeps ?tab=details (D6)', async ({ page }) => {
@@ -338,7 +316,8 @@ test.describe('R3 Purchase task record header (C4, O6)', () => {
       ['pb-task-work-no-rates', 'purchase-next-add-rate'],
       ['pb-task-work-final-rate', 'purchase-next-booking-request'],
       ['pb-task-work-go-ahead-given', 'purchase-next-confirmation'],
-      ['pb-task-work-go-ahead-returned', 'purchase-next-booking-request'],
+      // Declutter DC3: an old "returned" answer reads "Waiting for package approval": nothing to press.
+      ['pb-task-work-go-ahead-returned', null],
       ['pb-task-work-waiting-go-ahead', null],
       ['pb-task-work-over-budget', null],
     ] as const) {
@@ -348,19 +327,4 @@ test.describe('R3 Purchase task record header (C4, O6)', () => {
       else await expect(link, state).toHaveCount(0);
     }
   });
-});
-
-test('one money rule (D4): a payment amount typed as "₹100" is refused, the typed text stays, and the refusal names the amount', async ({ page }) => {
-  await open(page, 'pb-task-work-go-ahead-given');
-  await page.getByRole('button', { name: 'Request advance payment' }).click();
-  const drawer = page.getByRole('dialog', { name: 'Request a supplier payment' });
-  await expect(drawer).toBeVisible();
-  await settled(page);
-  const amount = drawer.getByLabel('Amount (₹)');
-  await amount.fill('₹100');
-  await drawer.getByRole('button', { name: 'Send payment request' }).click();
-  await expect(drawer.getByText('Enter the amount in rupees, for example 25000.')).toBeVisible();
-  await expect(amount).toHaveValue('₹100');
-  await expect(amount).toHaveAttribute('aria-invalid', 'true');
-  await expect(amount).toBeFocused();
 });

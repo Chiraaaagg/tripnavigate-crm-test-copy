@@ -7,6 +7,7 @@ import { QueueToolbar, type QueueChip } from '@/components/ui/queue-toolbar';
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { dateRangeText, plural } from '@/lib/format';
 import { parseTab } from '@/lib/parse-tab';
+import type { DecisionAction } from '../accounts/supplier-forms';
 import { QueueNothingMatches, QueueRowButton } from '../department/queue-parts';
 import {
   DEFAULT_QUEUE_SORT,
@@ -20,10 +21,10 @@ import {
   type QueueSort,
   type RowNext,
 } from '../department/queue-show';
+import { QueueTakeButton } from '../department/queue-take';
 import { budgetText, QueueEmpty, QueueShowTabs, takenByText } from '../department/task-frame';
 import { chipsOf, FlightStatusBadge } from './bits';
 import { shortDate } from './format';
-import { FLIGHT_TEXT } from './labels';
 import type { FlightQueueGroup, FlightQueueView } from './types';
 
 /*
@@ -40,6 +41,14 @@ import type { FlightQueueGroup, FlightQueueView } from './types';
  * now the filter chips) mean what they meant; `?q=` and `?sort=` are new.
  * The search, sort, address and row parts are shared with Purchase and Visa
  * (department/queue-show.ts, department/queue-parts.tsx).
+ *
+ * Declutter DC3 (fixes-desks, Flight desk): no page description; a row the
+ * viewer can take has a "Take" button that takes every open flight of the Deal
+ * and opens the Work tab (the words "Take these flights" are not repeated
+ * beside it); no "Payment needed" label or filter chip and no "pay or request
+ * payment" next step, since the fare is paid outside the CRM and recorded
+ * under "Payments made". `?only=payment` still parses (Home links to it) and
+ * still narrows Mine, but no chip offers it.
  */
 
 /* ---------- Flight ---------- */
@@ -61,6 +70,8 @@ export const QUEUE_ONLY_LABEL: Record<QueueOnly, string> = {
   ready: 'Ready to mark done',
 };
 const QUEUE_ONLY_KEYS = Object.keys(QUEUE_ONLY_LABEL) as QueueOnly[];
+/** DC3: the filter chips offered in the toolbar ("Payment needed" is no longer one). */
+const QUEUE_CHIP_KEYS: QueueOnly[] = QUEUE_ONLY_KEYS.filter((k) => k !== 'payment');
 
 export function parseQueueOnly(raw: string | string[] | undefined): QueueOnly | null {
   return parseTab<QueueOnly | ''>(raw, QUEUE_ONLY_KEYS, '') || null;
@@ -138,7 +149,7 @@ function flightRowNextFor(g: FlightQueueGroup): RowNext {
   if (g.status.code === 'done') return { text: 'Nothing waiting' };
   if (!g.assignedToYou && !g.assigneeName) {
     return g.canTake
-      ? { text: 'Take these flights', button: { label: 'Review and take', href: workspaceHref(g.dealId), primary: true } }
+      ? { text: 'Take these flights', take: true, button: { label: 'Take', href: workspaceHref(g.dealId), primary: true } }
       : { text: 'The Flight team takes these flights' };
   }
   if (!g.assignedToYou) return { text: `${g.assigneeName} works on these flights` };
@@ -146,7 +157,6 @@ function flightRowNextFor(g: FlightQueueGroup): RowNext {
   if (g.chips.bookingChanged) return go('Review the booking change Sales sent');
   if (g.hasChangeDecision) return go('See the decided change');
   if (g.readyToFinish) return go('Mark the flights done');
-  if (g.chips.paymentNeeded) return go('Pay or request payment for the fare');
   if (g.status.code === 'in_progress') return go('Confirm each traveller’s ticket');
   return go('Finish the steps under “Finish this flight”');
 }
@@ -158,6 +168,7 @@ export function FlightQueuePage({
   only = null,
   q = '',
   sort = DEFAULT_QUEUE_SORT,
+  takeAction,
 }: {
   queue: FlightQueueView;
   canTakeTasks: boolean;
@@ -165,12 +176,14 @@ export function FlightQueuePage({
   only?: QueueOnly | null;
   q?: string;
   sort?: QueueSort;
+  /** DC3: the action behind the row's "Take" (the route passes the real one, the gallery a stub). Absent = "Take" is a link to the workspace. */
+  takeAction?: DecisionAction;
 }) {
   const all = queue.groups;
   const m = flightQueueModel(all, { canTakeTasks, show, only, q, sort });
   const query: DeskQueueQuery = { show: m.current, only: m.only, q: m.q, sort: m.sort };
   const base = '/app/flight';
-  const chips: QueueChip[] = QUEUE_ONLY_KEYS.map((k) => ({
+  const chips: QueueChip[] = QUEUE_CHIP_KEYS.map((k) => ({
     label: QUEUE_ONLY_LABEL[k],
     count: m.chipCounts[k],
     current: m.only === k,
@@ -179,15 +192,7 @@ export function FlightQueuePage({
   const filtered = !!(m.q || m.only);
   return (
     <div className="font-sans text-base text-copy">
-      <PageHeader
-        eyebrow="Flight team"
-        title="Flight tasks"
-        description={
-          canTakeTasks
-            ? `${FLIGHT_TEXT.queueNote} ${FLIGHT_TEXT.noMoney}`
-            : `Your branches’ flights. You can follow them here; the Flight team works on them. ${FLIGHT_TEXT.noMoney}`
-        }
-      />
+      <PageHeader eyebrow="Flight team" title="Flight tasks" />
       {canTakeTasks ? (
         <QueueShowTabs basePath={base} show={m.current} canTakeTasks counts={m.counts} label="Flight task filters" keep={{ q: m.q, sort: m.sort }} variant="pill" />
       ) : null}
@@ -229,7 +234,7 @@ export function FlightQueuePage({
             </TableHeader>
             <TableBody>
               {m.rows.map((g, i) => (
-                <FlightRow key={g.dealId} g={g} canTakeTasks={canTakeTasks} tour={i === 0 ? 'queue-first-row' : undefined} />
+                <FlightRow key={g.dealId} g={g} canTakeTasks={canTakeTasks} takeAction={takeAction} tour={i === 0 ? 'queue-first-row' : undefined} />
               ))}
             </TableBody>
           </Table>
@@ -239,12 +244,23 @@ export function FlightQueuePage({
   );
 }
 
-function FlightRow({ g, canTakeTasks, tour }: { g: FlightQueueGroup; canTakeTasks: boolean; /** Staff walkthrough: `data-tour` of the first row. */ tour?: string }) {
+function FlightRow({
+  g,
+  canTakeTasks,
+  takeAction,
+  tour,
+}: {
+  g: FlightQueueGroup;
+  canTakeTasks: boolean;
+  takeAction?: DecisionAction;
+  /** Staff walkthrough: `data-tour` of the first row. */ tour?: string;
+}) {
   const { from, to } = flightDates(g);
   const onlyScreenshots = g.flights.length > 0 && g.flights.every((f) => f.entryMode === 'screenshot');
   const next = flightRowNext(g, canTakeTasks);
   // One status badge; the other facts as plain words beside it (design plan 1.2), not more stacked badges.
-  const second = chipsOf(g.chips).map((c) => c.text).join(' · ');
+  // DC3: no "Payment needed" label (the fare is recorded under "Payments made").
+  const second = chipsOf({ ...g.chips, paymentNeeded: false }).map((c) => c.text).join(' · ');
   return (
     <TableRow className="align-top" data-tour={tour}>
       <TableCell label="What" className="align-top">
@@ -289,8 +305,19 @@ function FlightRow({ g, canTakeTasks, tour }: { g: FlightQueueGroup; canTakeTask
       </TableCell>
       <TableCell label="Next step" className="align-top max-sm:flex-col max-sm:items-stretch max-sm:text-left">
         <span className="flex flex-col items-start gap-2 max-sm:items-stretch">
-          <span className="text-sm text-copy">{next.text}</span>
-          {next.button ? <QueueRowButton href={next.button.href} label={next.button.label} context={`flights of ${g.dealReference}`} primary={next.button.primary} /> : null}
+          {/* DC3: a "Take" button speaks for itself; the words are not repeated beside it. */}
+          {next.take && next.button ? null : <span className="text-sm text-copy">{next.text}</span>}
+          {next.take && takeAction ? (
+            <QueueTakeButton
+              taskId={g.dealId}
+              fieldName="dealId"
+              context={`flights of ${g.dealReference}`}
+              action={takeAction}
+              workHref={workspaceHref(g.dealId, 'tab=work')}
+            />
+          ) : next.button ? (
+            <QueueRowButton href={next.button.href} label={next.button.label} context={`flights of ${g.dealReference}`} primary={next.button.primary} />
+          ) : null}
         </span>
       </TableCell>
       <TableCell label="Who" className="align-top">

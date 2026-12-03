@@ -1,7 +1,9 @@
 import type { Metadata } from 'next';
+import { claimPurchaseTaskAction } from '@/modules/fulfilment/server/actions';
 import { loadPurchaseQueue } from '@/modules/fulfilment/server/queries';
 import { requireStaff } from '@/modules/identity/server/session';
 import { loadPurchaseQueueFlags } from '@/modules/procurement/server/queries';
+import type { DecisionAction } from '@/views/accounts/supplier-forms';
 import { parseQueueQuery, parseQueueShow } from '@/views/department/queue-show';
 import { PURCHASE_QUEUE_CHIPS, PurchaseQueuePage } from '@/views/purchase-views';
 
@@ -25,6 +27,8 @@ export default async function PurchaseQueueRoute({ searchParams }: { searchParam
       show={parseQueueShow(show, canTakeTasks)}
       flags={flags}
       query={parseQueueQuery({ q, chip, sort }, PURCHASE_QUEUE_CHIPS)}
+      // DC3: "Take" in a row takes the task with the same action as the task header (the database decides).
+      takeAction={canTakeTasks ? (claimPurchaseTaskAction as unknown as DecisionAction) : undefined}
     />
   );
 }

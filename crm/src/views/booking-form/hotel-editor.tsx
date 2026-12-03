@@ -222,7 +222,6 @@ export function HotelEditor({ env }: { env: EditorEnv }) {
             <span className="text-sm text-quiet">Estimated supplier cost</span>
             <strong className="my-0.5 block text-xl font-semibold text-ink tabular-nums">{estimate ? formatInr(estimate) : 'Not priced'}</strong>
             {estimate ? <span className="text-sm text-quiet">{`${v.nights} nights × (${parts.map((r) => `${v[r.qty]} ${r.one}${Number(v[r.qty]) > 1 ? 's' : ''} × ${formatInr(rupeesToPaise(v[r.rate]) ?? null)}`).join(' + ')})`}</span> : null}
-            <p className="m-0 text-sm text-quiet">An estimate only. It is not a price, a budget or a booking.</p>
           </div>
         ) : null}
       </section>

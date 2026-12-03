@@ -1,8 +1,9 @@
 import type { BitrixSection, LastChange, LiveSection, SettingsSwitchStates, WorkflowSection } from '@/modules/access/settings-state';
 import type { WorkflowSettingKey } from '@/modules/fulfilment/contracts';
+import type { FinancePolicyPage, FinancePolicyView } from '@/modules/finance/contracts';
 import type { BitrixPipeline } from '@/modules/integration/bitrix/directory';
 import type { CompanyPageModel } from '@/modules/settings/server/queries';
-import { COMPANY_TEXT } from '@/modules/settings/text';
+import { COMPANY_BILL_ROWS, COMPANY_TEXT } from '@/modules/settings/text';
 
 /*
  * Batch 4 Settings preview fixtures: synthetic settings_switch_states()
@@ -119,6 +120,7 @@ export function companyModel(pilot: 'yes' | 'unknown' = 'yes'): CompanyPageModel
       { label: COMPANY_TEXT.company, value: 'Holiday Chacha Pvt LTD' },
       { label: COMPANY_TEXT.address, value: 'Synthetic registered address, Jodhpur, Rajasthan' },
       { label: COMPANY_TEXT.pan, value: 'AAAAA0000A' },
+      ...COMPANY_BILL_ROWS,
     ],
     branches: [
       { name: 'Ahmedabad', state: 'Gujarat', gstin: null, gstinText: COMPANY_TEXT.gstinMissing, pilot: pilot === 'yes' ? 'no' : 'unknown', pilotText: pilot === 'yes' ? COMPANY_TEXT.pilotNo : COMPANY_TEXT.pilotUnknown },
@@ -129,3 +131,30 @@ export function companyModel(pilot: 'yes' | 'unknown' = 'yes'): CompanyPageModel
     footer: COMPANY_TEXT.footer,
   };
 }
+
+/*
+ * Declutter (DC6): Money rules. The receipt limit in force is ₹1,00,00,000 (1000000000 paise), as live today.
+ * The deposit days (2) and daily count (required) are set so a preview can show they are sent unchanged.
+ */
+const DC_POLICY_V1: FinancePolicyView = {
+  versionNo: 1,
+  effectiveAt: '2026-11-01T00:00:00Z',
+  receiptMaxPaise: '1000000000',
+  cashPayerDayCapPaise: '4999900',
+  cashTripCapPaise: '4999900',
+  cashDepositDays: 2,
+  reconciliationRequired: true,
+  reason: 'Initial policy from the approved owner decisions (synthetic preview).',
+  createdByName: null,
+  createdAt: '2026-11-01T00:00:00Z',
+};
+
+export const DC_POLICY_PAGE: FinancePolicyPage = {
+  legalEntityId: 'e0000000-0000-4000-8000-000000000001',
+  legalEntityName: 'Holiday Chacha Pvt LTD',
+  current: { ...DC_POLICY_V1, versionNo: 2, effectiveAt: '2026-11-20T00:00:00Z', reason: 'Cash limits checked with the CA (synthetic preview).', createdByName: 'Synthetic Owner Jodhpur', createdAt: '2026-11-19T10:00:00Z' },
+  scheduled: [],
+  history: [DC_POLICY_V1],
+  ceilings: { cashCapCeilingPaise: '19999900', receiptMaxCeilingPaise: '10000000000' },
+  canEdit: true,
+};

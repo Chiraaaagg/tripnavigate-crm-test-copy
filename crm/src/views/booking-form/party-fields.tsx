@@ -190,7 +190,7 @@ export function PartyFields({ v, set, err, idPrefix, disabled = false }: { v: Pa
             disabled={disabled}
           />
           {v.gstStatus === 'registered' ? (
-            <TextField id={id('gstin')} name="gstin" label="GSTIN" hint="Format check only. Accounts checks it." value={v.gstin} onChange={(x) => set('gstin', x.toUpperCase())} error={err('gstin')} maxLength={15} disabled={disabled} />
+            <TextField id={id('gstin')} name="gstin" label="GSTIN" value={v.gstin} onChange={(x) => set('gstin', x.toUpperCase())} error={err('gstin')} maxLength={15} disabled={disabled} />
           ) : null}
           {v.gstStatus === 'unregistered' ? (
             <TextField id={id('gstReason')} name="gstReason" label="Reason for no GSTIN" value={v.gstReason} onChange={(x) => set('gstReason', x)} error={err('gstReason')} maxLength={GST_REASON_LIMITS.max} className="min-[381px]:col-span-2" disabled={disabled} />

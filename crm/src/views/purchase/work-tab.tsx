@@ -1,9 +1,10 @@
-import { Ban, ChevronRight, CircleCheck, CircleDot, FileCheck2, Hourglass, Mail, MinusCircle, PlayCircle, RotateCcw, TriangleAlert, HandCoins } from 'lucide-react';
+import { Ban, Check, ChevronRight, CircleCheck, CircleDot, FileCheck2, Hourglass, Lock, Mail, MinusCircle, TriangleAlert } from 'lucide-react';
 import type React from 'react';
-import { StatusBadge, type StatusTone } from '@/components/ui/badge';
+import { StatusBadge } from '@/components/ui/badge';
 import { Card, CardBody, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { cn, focusRing } from '@/components/ui/cn';
 import { JumpLinks } from '@/components/ui/jump-links';
+import { Tabs } from '@/components/ui/tabs';
 import { Notice } from '@/components/ui/notice';
 import { formatPaise } from '@/modules/deals/dto';
 import {
@@ -12,6 +13,7 @@ import {
   PROCUREMENT_ISSUE_TEXT,
   PURCHASE_BUILD_TEXT,
   PURCHASE_EVIDENCE_KIND_LABEL,
+  SERVICE_TYPE_LABEL,
   SUPPLIER_EMAIL_KIND_LABEL,
   SUPPLIER_EMAIL_STATUS_LABEL,
   type CostVersionView,
@@ -20,17 +22,6 @@ import {
   type SupplierEmailView,
 } from '@/modules/procurement/contracts';
 import { latestCostVersionNo } from '@/modules/procurement/dto';
-import {
-  HOLD_REASON_TEXT,
-  PAYMENT_PART_LABEL,
-  PAYMENT_STATUS_HELP,
-  PAYMENT_STATUS_LABEL,
-  SUPPLIER_MONEY_ERROR_TEXT,
-  type PaymentContextView,
-  type PurchasePaymentRequestView,
-  type SupplierPaymentStatus,
-} from '@/modules/supplier-money/contracts';
-import { formatDateOnly } from '../booking-views';
 import { budgetText } from '../department/task-frame';
 import {
   ApproveOverBudgetForm,
@@ -46,22 +37,24 @@ import { formatIst } from '../staff-views';
 import { UnavailableAction, type DecisionAction } from '../accounts/supplier-forms';
 import { SupplierEmailDrawer } from './email-drawer';
 import { WorkFlashProvider } from './work-flash';
-import { GO_AHEAD_HELP, GoAheadBadge } from './go-ahead';
+import { bookingWaitsForPackage, GO_AHEAD_MISSING_TEXT } from './go-ahead';
 import { budgetDelta, budgetDeltaText, lowestPaise, type BudgetDelta } from './purchase-vm';
 import { BookedFacts, bookedLineText, SpecialRequestNotice } from './what-sales-booked';
 import type { CatalogueHotelSearch } from '../suppliers/types';
-import { CancellationChargeForm, OnePressForm, PaymentRequestDrawer, UseFinalRateForm, AddRateForm } from './work-forms';
+import { CancellationChargeForm, OnePressForm, UseFinalRateForm, AddRateForm } from './work-forms';
 import type { RawRateLookupAction } from '@/views/rate-contracts/offer-block';
 
 /*
- * Purchase Work tab (prototype 1 Nov 2026, round 2). Order: the service as
- * Sales booked it, Rate negotiation (summary line, one compact tile per rate,
- * "Add rate"), the trip-cancellation card when the Manager cancelled the
- * trip, Supplier payments, Purchase files, hand back / reassign. The final
- * tile carries the one primary action: "Send booking request", then (after
- * the Accounts go-ahead for a hotel) "Record supplier confirmation". Each
- * unavailable action stays visible and focusable with one short reason.
- * Purchase never sees a selling price, receipts or company funding amounts.
+ * Purchase Work tab (declutter DC3, prototype 40-purchase.js workTab, 3 Dec
+ * 2026). Order: jump links (Rates · Payments · Files), the trip-cancellation
+ * card, tabs for the Deal's other Purchase services, progress steps (a hint,
+ * never a gate), the service as Sales booked it, Rate negotiation, the
+ * supplier confirmation, Payments made (a slot the route fills with the
+ * shared card), Purchase files, hand back, reassign. The final tile carries
+ * the one primary action: "Send booking request" (for a hotel only after the
+ * package approval), then "Record supplier confirmation". Each unavailable
+ * action stays visible and focusable with one short reason. Purchase never
+ * sees a selling price, margin or customer payment.
  */
 
 /** Server actions for the Work tab. The route passes the real ones; the preview gallery passes stubs. */
@@ -72,9 +65,7 @@ export interface PurchaseWorkActions {
   bookingRequest: DecisionAction;
   cancellationCharge: DecisionAction;
   sendCharges: DecisionAction;
-  createPayment: DecisionAction;
-  resubmitPayment: DecisionAction;
-  cancelPayment: DecisionAction;
+  /** Credit notes on the cancellation charge form (the supplier-money upload stays open). */
   uploadSupplierFile: DecisionAction;
   /** Preview only: a stub for the confirmation dialog (same signature as confirmSupplierAction). */
   confirmSupplier?: Parameters<typeof ConfirmSupplierForm>[0]['action'];
@@ -172,9 +163,12 @@ export function purchaseNextText(ws: PurchaseWorkspaceView): string {
   if (ws.quotes.filter((q) => q.status !== 'withdrawn').length === 0) return 'ask the supplier for rates, then add each rate you get';
   if (latestNo === 0) return 'choose the final rate';
   if (ws.issues.includes('over_budget')) return 'wait for the branch Manager to approve the final rate above budget';
+  if (t.serviceType === 'hotel' && bookingWaitsForPackage(ws.goAhead.state)) {
+    return ws.issues.includes('booking_request_not_sent')
+      ? 'wait for Accounts to approve the package, then send the booking request'
+      : 'wait for Accounts to approve the package, then record the supplier’s confirmation';
+  }
   if (ws.issues.includes('booking_request_not_sent')) return 'send the booking request from the final rate, then record the supplier’s confirmation';
-  if (ws.goAhead.state === 'pending') return 'wait for Accounts to give the go-ahead, then record the supplier’s confirmation';
-  if (ws.goAhead.state === 'returned' || ws.goAhead.state === 'stale') return 'send the booking request again';
   return 'record the supplier’s confirmation';
 }
 
@@ -192,7 +186,8 @@ function FinalTileActions({ ws, latest, quote, actions, senderName, confirmState
   const overBudget = BigInt(latest.amountPaise) > BigInt(ws.task.purchaseBudgetPaise || '0') && BigInt(ws.task.purchaseBudgetPaise || '0') > 0n;
   const waitingManager = overBudget && !latest.overBudgetApprovedAt;
   const sent = bookingRequestFor(ws, latest.versionNo);
-  const goAhead = ws.goAhead.state;
+  // DC3: a hotel books only after the package approval (contract section 5). Rates and the final rate stay open.
+  const waitingPackage = hotel && bookingWaitsForPackage(ws.goAhead.state);
   const drawer = (label: string, variant: 'primary' | 'secondary') => (
     <SupplierEmailDrawer
       kind="booking_request"
@@ -236,6 +231,10 @@ function FinalTileActions({ ws, latest, quote, actions, senderName, confirmState
     parts.push(<UnavailableAction key="wait" label={T.bookingRequestLabel} reason="Waiting for the branch Manager to approve this rate above budget." />);
     return <>{parts}</>;
   }
+  if (!sent && waitingPackage) {
+    parts.push(<UnavailableAction key="pkg" label={T.bookingRequestLabel} reason={GO_AHEAD_MISSING_TEXT} />);
+    return <>{parts}</>;
+  }
   if (!sent) {
     parts.push(
       <div key="send" id={NEXT_TARGET.bookingRequest}>
@@ -251,20 +250,11 @@ function FinalTileActions({ ws, latest, quote, actions, senderName, confirmState
       {sent.sentByName ? ` by ${sent.sentByName}` : ''}
     </p>,
   );
-  if (hotel && (goAhead === 'returned' || goAhead === 'stale')) {
-    parts.push(
-      <Notice key="ga" tone={goAhead === 'returned' ? 'danger' : 'warning'} title={goAhead === 'returned' ? 'Accounts returned the go-ahead' : 'The go-ahead is out of date'}>
-        <p>{ws.goAhead.returnReason && goAhead === 'returned' ? ws.goAhead.returnReason : GO_AHEAD_HELP[goAhead]}</p>
-      </Notice>,
-      <div key="again" id={NEXT_TARGET.bookingRequest}>
-        {drawer(T.bookingRequestAgainLabel, 'primary')}
-      </div>,
-    );
+  const blockers = ws.issues.filter((i) => i !== 'booking_request_not_sent' && i !== 'go_ahead_missing');
+  if (waitingPackage) {
+    // A booking request sent before the package rule: the confirmation still waits for the package approval.
+    parts.push(<UnavailableAction key="conf" label="Record supplier confirmation" reason={GO_AHEAD_MISSING_TEXT} />);
     return <>{parts}</>;
-  }
-  const blockers = ws.issues.filter((i) => i !== 'booking_request_not_sent');
-  if (hotel && goAhead === 'pending') {
-    parts.push(<UnavailableAction key="conf" label="Record supplier confirmation" reason="Waiting for Accounts go-ahead. Accounts approves every hotel commitment." />);
   } else {
     parts.push(
       <div key="conf" id={NEXT_TARGET.confirmation} data-slot="work-primary">
@@ -443,7 +433,7 @@ export function RateNegotiationCard({ ws, actions, senderName, confirmState }: {
     <WorkCard
       id="work-rates"
       title="Rate negotiation"
-      description="Add every rate the supplier gives. Choose one as the final rate, then send the booking request from it. Everything is recorded in History."
+      description="Add each rate, then choose the final one."
     >
       <dl className="m-0 grid grid-cols-1 gap-3 sm:grid-cols-3">
         <div className="flex flex-col gap-0.5">
@@ -469,12 +459,6 @@ export function RateNegotiationCard({ ws, actions, senderName, confirmState }: {
         <div>
           <DeltaBadge delta={budgetDelta(latest.amountPaise, ws.task.purchaseBudgetPaise)} />
         </div>
-      ) : null}
-      {hotel && !confirmed ? (
-        <p className="m-0 flex flex-wrap items-center gap-2 text-sm text-copy">
-          <GoAheadBadge state={ws.goAhead.state} />
-          <span>{GO_AHEAD_HELP[ws.goAhead.state]}</span>
-        </p>
       ) : null}
       {askButton ? <div>{askButton}</div> : null}
       {tiles.length === 0 ? (
@@ -510,176 +494,6 @@ export function RateNegotiationCard({ ws, actions, senderName, confirmState }: {
         )
       ) : null}
       <SentEmails emails={ws.emails} />
-    </WorkCard>
-  );
-}
-
-// ---------------------------------------------------------------------------
-// Supplier payments
-// ---------------------------------------------------------------------------
-
-const PAYMENT_LOOK: Record<SupplierPaymentStatus, { tone: StatusTone; icon: typeof CircleCheck }> = {
-  pending: { tone: 'warning', icon: Hourglass },
-  approved: { tone: 'info', icon: PlayCircle },
-  returned: { tone: 'danger', icon: RotateCcw },
-  cancelled: { tone: 'neutral', icon: MinusCircle },
-  paid: { tone: 'info', icon: HandCoins },
-  verified: { tone: 'success', icon: CircleCheck },
-};
-
-/** The words of the payment status badge (also the one-line summary of a finished request). */
-function paymentStatusText(r: Pick<PurchasePaymentRequestView, 'status' | 'route' | 'onHold' | 'holdReason'>): string {
-  if (r.onHold && r.holdReason === 'bank_details_on_hold' && r.status === 'approved') return 'Approved · on hold';
-  return r.status === 'pending' ? (r.route === 'manager' ? 'Waiting for the branch Manager' : 'Waiting for Accounts') : PAYMENT_STATUS_LABEL[r.status];
-}
-
-/** O7: a request nobody needs to act on any more (paid, verified, cancelled, or returned and sent again). */
-function paymentFinished(r: PurchasePaymentRequestView): boolean {
-  if (r.canCancel || r.canResubmit || r.onHold) return false;
-  return r.status === 'paid' || r.status === 'verified' || r.status === 'cancelled' || (r.status === 'returned' && !!r.resubmittedAs);
-}
-
-export function PaymentStatusBadge({ r }: { r: Pick<PurchasePaymentRequestView, 'status' | 'route' | 'onHold' | 'holdReason'> }) {
-  if (r.onHold && r.holdReason === 'bank_details_on_hold' && r.status === 'approved') {
-    return (
-      <StatusBadge tone="warning" icon={Ban} wrap>
-        <span className="sr-only">Payment request: </span>Approved · on hold
-      </StatusBadge>
-    );
-  }
-  const look = PAYMENT_LOOK[r.status];
-  const label = r.status === 'pending' ? (r.route === 'manager' ? 'Waiting for the branch Manager' : 'Waiting for Accounts') : PAYMENT_STATUS_LABEL[r.status];
-  return (
-    <StatusBadge tone={look.tone} icon={look.icon} wrap>
-      <span className="sr-only">Payment request: </span>
-      {label}
-    </StatusBadge>
-  );
-}
-
-/** One payment request row (Work tab card and the Purchase "Payment requests" page). */
-export function PaymentRequestItem({
-  r,
-  ctx,
-  actions,
-  showService = false,
-  footer,
-}: {
-  r: PurchasePaymentRequestView;
-  ctx?: PaymentContextView | null;
-  actions?: Pick<PurchaseWorkActions, 'cancelPayment' | 'resubmitPayment' | 'createPayment' | 'uploadSupplierFile'>;
-  showService?: boolean;
-  footer?: React.ReactNode;
-}) {
-  return (
-    <li className="m-0 flex flex-col gap-1.5 rounded-control border border-line bg-canvas px-3.5 py-3">
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <p className="m-0 font-semibold text-ink">
-          <span className="whitespace-nowrap">{r.refNo}</span> · <span className="tabular-nums">{formatPaise(r.amountPaise)}</span> · {PAYMENT_PART_LABEL[r.part]}
-        </p>
-        <PaymentStatusBadge r={r} />
-      </div>
-      <p className={metaClass}>
-        {showService ? `${r.dealReference} · ${r.serviceTitle} · ` : ''}
-        {r.supplierName}
-        {r.dueDate ? ` · due ${formatDateOnly(r.dueDate)}` : ''} · requested by {r.requestedByName ?? 'Purchase'} on {formatIst(r.requestedAt)}
-      </p>
-      <p className="m-0 text-sm text-copy">{PAYMENT_STATUS_HELP[r.status]}</p>
-      {/* Review F1: only the bank-details hold reaches Purchase; funding is never mentioned. */}
-      {r.onHold && r.holdReason === 'bank_details_on_hold' ? <p className="m-0 text-sm text-status-warning">{HOLD_REASON_TEXT.bank_details_on_hold}</p> : null}
-      {r.paidOn ? (
-        <p className={metaClass}>
-          Paid on {formatDateOnly(r.paidOn)}
-          {r.bankReference ? ` · reference ${r.bankReference}` : ''}
-          {r.verifiedAt ? ` · checked ${formatIst(r.verifiedAt)}` : ''}
-        </p>
-      ) : null}
-      {r.status === 'returned' && r.returnReason ? (
-        <Notice tone="danger" title={`Returned${r.decidedByName ? ` by ${r.decidedByName}` : ''}`}>
-          <p className="whitespace-pre-wrap wrap-break-word">{r.returnReason}</p>
-        </Notice>
-      ) : null}
-      {r.resubmittedAs ? <p className={metaClass}>Sent again as {r.resubmittedAs}.</p> : null}
-      {r.resubmitsRefNo ? <p className={metaClass}>Sends {r.resubmitsRefNo} again.</p> : null}
-      {actions && (r.canCancel || (r.canResubmit && ctx)) ? (
-        <div className="mt-1.5 flex flex-wrap items-start gap-2">
-          {r.canResubmit && ctx ? (
-            <PaymentRequestDrawer
-              ctx={ctx}
-              triggerLabel="Change and send again"
-              triggerVariant="secondary"
-              createAction={actions.createPayment}
-              resubmitAction={actions.resubmitPayment}
-              uploadAction={actions.uploadSupplierFile}
-              resubmit={{ paymentId: r.id, refNo: r.refNo, part: r.part, amountPaise: r.amountPaise, dueDate: r.dueDate, note: r.note }}
-            />
-          ) : null}
-          {r.canCancel ? <OnePressForm fields={{ paymentId: r.id, taskId: r.taskId, expectedRowVersion: r.rowVersion }} action={actions.cancelPayment} label="Cancel request" pendingLabel="Cancelling…" formLabel={`Cancel payment request ${r.refNo}`} /> : null}
-        </div>
-      ) : null}
-      {footer}
-    </li>
-  );
-}
-
-/**
- * The database decides who may ask (ctx.canRequest: the assignee), also after
- * the supplier confirmed, when the workspace's canWork is false but balance
- * and full payments become possible.
- */
-export function SupplierPaymentsCard({ ctx, actions }: { ctx: PaymentContextView; actions: PurchaseWorkActions }) {
-  const confirmed = ctx.taskStatus === 'supplier_confirmed';
-  const label = confirmed ? 'Request payment' : 'Request advance payment';
-  const blocker = ctx.blockers[0];
-  let action: React.ReactNode = null;
-  if (ctx.canRequest) {
-    action = blocker ? (
-      <UnavailableAction label={label} reason={SUPPLIER_MONEY_ERROR_TEXT[blocker]} />
-    ) : (
-      <PaymentRequestDrawer ctx={ctx} triggerLabel={label} createAction={actions.createPayment} resubmitAction={actions.resubmitPayment} uploadAction={actions.uploadSupplierFile} />
-    );
-  }
-  return (
-    <WorkCard
-      id="work-payments"
-      title="Supplier payments"
-      description="Accounts approves up to ₹50,000 for a supplier on a Deal; above that, the branch Manager. Accounts pays and records the bank reference."
-    >
-      {!ctx.bankDetailsApproved && ctx.supplierName ? (
-        <Notice tone="warning" title="Bank details not approved">
-          <p>{HOLD_REASON_TEXT.bank_details_on_hold}</p>
-        </Notice>
-      ) : null}
-      {ctx.requests.length === 0 ? (
-        <p className="m-0 text-quiet">No payment requests yet.</p>
-      ) : (
-        <ul className="m-0 flex list-none flex-col gap-2 p-0" aria-label="Payment requests on this service">
-          {ctx.requests.map((r) =>
-            paymentFinished(r) ? (
-              // O7: a finished request is one line; its full details open below it.
-              <li key={r.id} className="m-0">
-                <WorkFold
-                  summary={
-                    <>
-                      <span className="whitespace-nowrap">{r.refNo}</span> · <span className="tabular-nums">{formatPaise(r.amountPaise)}</span> · {PAYMENT_PART_LABEL[r.part]} · {paymentStatusText(r)}
-                      {r.resubmittedAs ? ` · sent again as ${r.resubmittedAs}` : ''}
-                      <span className="sr-only">. Show details</span>
-                    </>
-                  }
-                >
-                  <ul className="m-0 list-none p-0">
-                    <PaymentRequestItem r={r} ctx={ctx} actions={actions} />
-                  </ul>
-                </WorkFold>
-              </li>
-            ) : (
-              <PaymentRequestItem key={r.id} r={r} ctx={ctx} actions={actions} />
-            ),
-          )}
-        </ul>
-      )}
-      {!confirmed && ctx.canRequest ? <p className="m-0 text-sm text-quiet">You can ask for an advance before the supplier confirms. It does not mark the booking as confirmed.</p> : null}
-      {action ? <div>{action}</div> : null}
     </WorkCard>
   );
 }
@@ -785,26 +599,129 @@ function sizeLabel(bytes: number): string {
   return bytes >= 1024 * 1024 ? `${(bytes / (1024 * 1024)).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`;
 }
 
+/** One of the Deal's Purchase services, for the tabs above the progress steps. */
+export interface PurchaseServiceTab {
+  taskId: string;
+  /** "Hotel · Taj Palace" or "Transfer · Airport pick-up"; " · confirmed" is added by the tab. */
+  label: string;
+  confirmed?: boolean;
+}
+
+type StepKey = 'take' | 'rates' | 'final' | 'confirm' | 'pay';
+
+export interface PurchaseProgressStep {
+  key: StepKey;
+  label: string;
+  state: 'done' | 'current' | 'blocked' | 'pending';
+  /** Why a step is blocked (one short line), for example "Waiting for package approval". */
+  reason?: string;
+}
+
+const STEP_LABEL: Record<StepKey, string> = {
+  take: 'Take task',
+  rates: 'Get rates',
+  final: 'Final rate',
+  confirm: 'Booking confirmed',
+  pay: 'Payment',
+};
+
+const STEP_STATE_TEXT: Record<PurchaseProgressStep['state'], string> = {
+  done: 'Completed',
+  current: 'Current step',
+  blocked: 'Blocked',
+  pending: 'Pending',
+};
+
+/**
+ * Progress steps (prototype purchaseProgress): Take task · Get rates · Final
+ * rate · Booking confirmed · Payment. A hint only: no step blocks an action.
+ * `paidInFull` comes from the Payments made read (paid at or above the agreed cost).
+ */
+export function purchaseProgress(ws: PurchaseWorkspaceView, paidInFull: boolean): PurchaseProgressStep[] {
+  const t = ws.task;
+  const latestNo = latestCostVersionNo(ws);
+  const latest = ws.costVersions.find((c) => c.versionNo === latestNo) ?? null;
+  const take = !!t.assigneeName || t.status === 'supplier_confirmed';
+  const rates = take && ws.quotes.some((q) => q.status !== 'withdrawn');
+  const final = rates && !!latest && !ws.issues.includes('over_budget');
+  const confirm = final && t.status === 'supplier_confirmed';
+  const pay = confirm && paidInFull;
+  const done: Record<StepKey, boolean> = { take, rates, final, confirm, pay };
+  const keys: StepKey[] = ['take', 'rates', 'final', 'confirm', 'pay'];
+  const current = keys.find((k) => !done[k]);
+  const cancelled = !!ws.cancellation;
+  return keys.map((key) => {
+    if (done[key]) return { key, label: STEP_LABEL[key], state: 'done' };
+    const reason = cancelled
+      ? 'Trip cancelled'
+      : key === 'confirm' && t.serviceType === 'hotel' && bookingWaitsForPackage(ws.goAhead.state)
+        ? 'Waiting for package approval'
+        : undefined;
+    if (reason) return { key, label: STEP_LABEL[key], state: 'blocked', reason };
+    return { key, label: STEP_LABEL[key], state: key === current ? 'current' : 'pending' };
+  });
+}
+
+function ProgressSteps({ steps }: { steps: PurchaseProgressStep[] }) {
+  return (
+    <Card>
+      <ol aria-label="Purchase progress" className="m-0 grid list-none grid-cols-1 gap-3 p-4 sm:grid-cols-5 sm:gap-2" data-slot="purchase-progress">
+        {steps.map((step, i) => (
+          <li key={step.key} aria-current={step.state === 'current' ? 'step' : undefined} className="m-0 flex min-w-0 items-start gap-2.5 sm:flex-col sm:items-center sm:text-center">
+            <span
+              aria-hidden="true"
+              className={cn(
+                'flex size-7 shrink-0 items-center justify-center rounded-full border text-sm font-semibold tabular-nums',
+                step.state === 'done'
+                  ? 'border-status-success-line bg-status-success-tint text-status-success'
+                  : step.state === 'blocked'
+                    ? 'border-status-warning-line bg-status-warning-tint text-status-warning'
+                    : step.state === 'current'
+                      ? 'border-brand-strong bg-brand-tint text-brand-deep'
+                      : 'border-line bg-canvas text-quiet',
+              )}
+            >
+              {step.state === 'done' ? <Check className="size-4" /> : step.state === 'blocked' ? <Lock className="size-4" /> : i + 1}
+            </span>
+            <span className="flex min-w-0 flex-col">
+              <span className={cn('text-sm font-medium', step.state === 'current' ? 'text-ink' : 'text-copy')}>{step.label}</span>
+              <span className="text-sm text-quiet">{STEP_STATE_TEXT[step.state]}</span>
+              {step.reason ? <span className="text-sm text-copy">{step.reason}</span> : null}
+            </span>
+          </li>
+        ))}
+      </ol>
+    </Card>
+  );
+}
+
 export function PurchaseWorkTab({
   ws,
-  payments,
   actions,
   senderName,
   confirmState,
+  paymentsMade,
+  paidInFull = false,
+  otherServices,
 }: {
   ws: PurchaseWorkspaceView;
-  /** B's purchase_payment_context; null when the read failed or is not installed (the card says so). */
-  payments: PaymentContextView | null | 'error';
   actions: PurchaseWorkActions;
   /** The viewer's name, used to sign e-mail drafts. */
   senderName: string;
   confirmState?: ProcUiResult | null;
+  /** The shared Payments made card (the route mounts it with id "work-payments"); absent = no card, no jump link. */
+  paymentsMade?: React.ReactNode;
+  /** From the Payments made read: paid at or above the agreed cost (the last progress step). */
+  paidInFull?: boolean;
+  /** The Deal's Purchase services including this one; tabs show only with two or more. */
+  otherServices?: PurchaseServiceTab[];
 }) {
   const t = ws.task;
   const confirmed = t.status === 'supplier_confirmed';
   const latestNo = latestCostVersionNo(ws);
   const latest = ws.costVersions.find((c) => c.versionNo === latestNo) ?? null;
   const taskId = t.taskId;
+  const services = otherServices && otherServices.length > 1 ? otherServices : null;
   return (
     <section className="flex flex-col gap-5" aria-label="Purchase work">
       <WorkFlashProvider>
@@ -813,7 +730,7 @@ export function PurchaseWorkTab({
         className="mb-0"
         links={[
           { targetId: 'work-rates', label: 'Rates' },
-          ...(payments ? [{ targetId: 'work-payments', label: 'Payments' }] : []),
+          ...(paymentsMade ? [{ targetId: 'work-payments', label: 'Payments' }] : []),
           { targetId: 'work-files', label: 'Files' },
         ]}
       />
@@ -823,22 +740,34 @@ export function PurchaseWorkTab({
           <p>{t.status === 'not_started' ? 'Take this task first. Only the person who takes it can add rates and send e-mails.' : `${t.assigneeName ?? 'A colleague'} is working on this. You can read it.`}</p>
         </Notice>
       ) : null}
+
+      {ws.cancellation ? <CancellationCard ws={ws} latestCostPaise={latest?.amountPaise ?? null} actions={actions} /> : null}
+
+      {services ? (
+        <Tabs
+          variant="pill"
+          label={`Purchase services in ${t.dealReference}`}
+          className="mb-0"
+          items={services.map((x) => ({ href: `/app/purchase/${x.taskId}?tab=work`, label: `${x.label}${x.confirmed ? ' · confirmed' : ''}`, current: x.taskId === taskId }))}
+        />
+      ) : null}
+
+      <ProgressSteps steps={purchaseProgress(ws, paidInFull)} />
+
       <Card>
         <section aria-labelledby="work-summary">
           <CardHeader>
             <div className="min-w-0">
               <CardTitle id="work-summary">{t.serviceType === 'hotel' ? `${t.hotelName ?? t.itemTitle}${t.city ? ` · ${t.city}` : ''}` : t.itemTitle}</CardTitle>
-              <CardDescription>Exactly what Sales entered in Book now for {t.dealReference}.</CardDescription>
+              <CardDescription>
+                {SERVICE_TYPE_LABEL[t.serviceType as keyof typeof SERVICE_TYPE_LABEL] ?? 'Service'} for {t.dealReference}
+              </CardDescription>
             </div>
             {confirmed ? (
               <StatusBadge tone="success" icon={CircleCheck} wrap>
-                <span className="sr-only">Booking: </span>Confirmed · reference {ws.supplierReference}
+                <span className="sr-only">Booking: </span>Booked and confirmed
               </StatusBadge>
-            ) : (
-              <StatusBadge tone="info" icon={PlayCircle} wrap>
-                <span className="sr-only">Booking: </span>Not booked yet
-              </StatusBadge>
-            )}
+            ) : null}
           </CardHeader>
           <CardBody className="flex flex-col gap-4">
             {/* O5: one line, the special request in full, and everything Sales entered one click away. */}
@@ -853,8 +782,6 @@ export function PurchaseWorkTab({
         </section>
       </Card>
 
-      {ws.cancellation ? <CancellationCard ws={ws} latestCostPaise={latest?.amountPaise ?? null} actions={actions} /> : null}
-
       <RateNegotiationCard ws={ws} actions={actions} senderName={senderName} confirmState={confirmState} />
 
       {confirmed ? (
@@ -868,21 +795,13 @@ export function PurchaseWorkTab({
               {ws.supplierConfirmedByName ? ` by ${ws.supplierConfirmedByName}` : ''}
             </dd>
           </dl>
-          <p className={metaClass}>The confirmation locked the final rate. Changes after confirmation aren’t supported yet.</p>
+          <p className={metaClass}>The confirmation locked the final rate.</p>
         </WorkCard>
       ) : null}
 
-      {payments === 'error' ? (
-        <WorkCard id="work-payments" title="Supplier payments">
-          <Notice tone="warning" role="status">
-            <p>Supplier payments could not be loaded just now. Reload the page to try again.</p>
-          </Notice>
-        </WorkCard>
-      ) : payments ? (
-        <SupplierPaymentsCard ctx={payments} actions={actions} />
-      ) : null}
+      {paymentsMade ?? null}
 
-      <WorkCard id="work-files" title="Purchase files" description="Supplier quotes and confirmations. Only the Purchase team sees them.">
+      <WorkCard id="work-files" title="Purchase files" description="Supplier quotes and confirmations.">
         {ws.evidence.length === 0 ? (
           <p className="m-0 text-quiet">No files yet.</p>
         ) : (

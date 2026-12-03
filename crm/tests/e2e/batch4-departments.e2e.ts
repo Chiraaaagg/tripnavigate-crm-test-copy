@@ -115,7 +115,8 @@ test.describe('Batch 4 department privacy (money-privacy-settings §10)', () => 
   test('Files lists only this task’s files through the audited routes (T-B4-04)', async ({ page }) => {
     await open(page, 'b4-purchase-task-files');
     const main = page.locator('main');
-    await expect(main).toContainText(FILES_RULE);
+    // DC3: the Files card has no description any more (prototype filesTab).
+    await expect(main).not.toContainText(FILES_RULE);
     const purchaseFiles = main.getByRole('list', { name: 'Purchase files' });
     // Stored files only: the failed upload is not offered for download.
     await expect(purchaseFiles.getByRole('link')).toHaveCount(1);
@@ -158,9 +159,10 @@ test.describe('Batch 4 department lists: Not taken · Mine · All', () => {
   test('tabs are links; the current one is marked in words and aria-current; counts from the rows shown', async ({ page }) => {
     await open(page, 'b4-purchase-queue');
     const filters = page.getByRole('navigation', { name: 'Purchase task filters' });
-    // R3 (C1, DM-19): Payment requests is a fourth tab for Purchase.
-    await expect(filters.getByRole('link')).toHaveCount(4);
-    await expect(filters.getByRole('link', { name: 'Payment requests' })).toHaveAttribute('href', '/app/purchase/payments');
+    // Declutter DC3: no Payment requests tab (payments made are recorded on each task); three tabs.
+    await expect(filters.getByRole('link')).toHaveCount(3);
+    await expect(filters.getByRole('link', { name: 'Payment requests' })).toHaveCount(0);
+    await expect(filters.locator('a[href="/app/purchase/payments"]')).toHaveCount(0);
     await expect(filters.getByRole('link', { name: /^Not taken/ })).toHaveAttribute('aria-current', 'page');
     await expect(filters.getByRole('link', { name: /^Mine/ })).toHaveAttribute('href', '/app/purchase?show=mine');
     await expect(filters.getByRole('link', { name: /^All/ })).toContainText('4');
@@ -264,17 +266,19 @@ test.describe('Batch 4 department task pages', () => {
     // Kept: the screenshot is listed on Files (now one list item per file, opening in a new tab).
     await expect(page.getByRole('region', { name: 'Flight screenshots' })).toContainText('synthetic-fare-quote.png');
     await open(page, 'b4-flight-task-history');
-    await expect(page.getByRole('region', { name: 'History', exact: true })).toContainText('No amounts are shown here.');
+    // DC3: the History subtitle is "Newest first." (prototype); the list still shows no amount.
+    await expect(page.getByRole('region', { name: 'History', exact: true })).toContainText('Newest first.');
     await expect(page.getByRole('region', { name: 'History', exact: true })).not.toContainText(/₹\s?\d/);
   });
 
-  test('Visa: Work holds the passengers table and the step bar (G15); Details holds the private notice', async ({ page }) => {
+  test('Visa: Work holds the passengers table and the step bar (G15); Details links to Work', async ({ page }) => {
     // Visa build (contract 11.1): the old per-applicant checklist and stage list ("Progress for Sample Traveller A",
     // "Record submission", history "Applicant 1: Submitted") are replaced by the Passengers and documents table, the
     // five-step bar and the new History kinds. The intent (Work holds the work, Details the private notice and the
     // "Continue the applications" link to Work) is kept.
+    // Declutter DC3 (owner, 3 December 2026): the "Private applicant documents" notice is removed from Details.
     await open(page, 'b4-visa-task-details');
-    await expect(page.locator('main')).toContainText('Private applicant documents');
+    await expect(page.locator('main')).not.toContainText('Private applicant documents');
     await expect(page.locator('main').getByRole('link', { name: 'Continue the applications' })).toHaveAttribute('href', /\?tab=work$/);
     await open(page, 'b4-visa-task-work');
     await expect(page.locator('main').getByRole('region', { name: /Passengers and documents/ }).first()).toBeVisible();

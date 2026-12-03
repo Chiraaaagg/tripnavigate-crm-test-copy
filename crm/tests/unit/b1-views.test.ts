@@ -222,12 +222,14 @@ describe('Deal page services card', () => {
     canConfirm: true,
   };
 
-  it('one row per item with type, title, department, owner, state and a next-step link', () => {
+  it('one row per item with type, title, one "With:" line (department · owner), state and the task link; no "Next step" line (DC1)', () => {
     const html = renderToStaticMarkup(createElement(DealServicesCard, { services, intakeHref: '/app/deals/d0000000-0000-4000-8000-000000000001/intake' }));
     expect(html.match(/<li /g)).toHaveLength(2);
     expect(html).toContain('Synthetic Reef Resort, Havelock');
-    expect(html).toContain('Flight team');
-    expect(html).toContain('Purchase (after confirmation)');
+    expect(html).toContain('Flight team · after the booking is submitted');
+    expect(html).toContain('Purchase · after the booking is submitted');
+    expect(html).not.toContain('Next step');
+    expect(html).not.toContain('Package approval');
     expect(html).toContain('Planned · no task yet');
     expect(html).toContain('href="/app/deals/d0000000-0000-4000-8000-000000000001/intake"');
     expect(html).toContain('2 planned');

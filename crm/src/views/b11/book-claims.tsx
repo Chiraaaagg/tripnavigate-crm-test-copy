@@ -76,6 +76,7 @@ export function SalesClaimsPanel({
   withdrawAction,
   reportInitialState,
   headingLevel = 3,
+  plainIntro = false,
 }: {
   dealId: string;
   claims: SalesClaims | null | undefined;
@@ -83,6 +84,8 @@ export function SalesClaimsPanel({
   withdrawAction: B11Action;
   reportInitialState?: UiResult | null;
   headingLevel?: 2 | 3 | 4;
+  /** Book now declutter (3 December 2026): one plain line instead of the notice about Bitrix stages. */
+  plainIntro?: boolean;
 }) {
   const H = `h${headingLevel}` as const;
   if (claims === undefined || claims === null) {
@@ -100,10 +103,14 @@ export function SalesClaimsPanel({
       <H id="bk-claims-heading" className="m-0 text-lg font-semibold text-ink">
         Payments the customer told you about
       </H>
-      <Notice tone="info">
-        <p>{CLAIM_DISCLAIMER}</p>
-        <p>No advance is required. A Bitrix stage does not prove payment.</p>
-      </Notice>
+      {plainIntro ? (
+        <p className="m-0 text-sm text-quiet">{CLAIM_PLAIN_INTRO}</p>
+      ) : (
+        <Notice tone="info">
+          <p>{CLAIM_DISCLAIMER}</p>
+          <p>No advance is required. A Bitrix stage does not prove payment.</p>
+        </Notice>
+      )}
       <ClaimsSummary claims={claims} />
       {claims.claims.length === 0 ? (
         <p className="m-0 text-quiet">No payment reported yet.</p>
@@ -117,13 +124,16 @@ export function SalesClaimsPanel({
         </ol>
       )}
       {claims.canReport ? (
-        <ReportClaimForm dealId={dealId} claims={claims} action={reportAction} initialState={reportInitialState} />
+        <ReportClaimForm dealId={dealId} claims={claims} action={reportAction} initialState={reportInitialState} plainHints={plainIntro} />
       ) : claims.reportBlock ? (
         <Notice tone="locked">{REPORT_BLOCK_TEXT[claims.reportBlock] ?? 'Payments cannot be reported right now.'}</Notice>
       ) : null}
     </section>
   );
 }
+
+/** The one line at the top of "Payment already received?" in Book now. */
+export const CLAIM_PLAIN_INTRO = 'Tell Accounts about money the customer already paid. It counts once Accounts checks the receipt.';
 
 function ClaimRow({ claim, withdrawAction }: { claim: SalesClaim; withdrawAction: B11Action }) {
   const [open, setOpen] = useState(false);
@@ -192,7 +202,7 @@ function ClaimRow({ claim, withdrawAction }: { claim: SalesClaim; withdrawAction
 
 const MODES: ReceiptMode[] = ['bank_transfer', 'upi', 'cash', 'cheque'];
 
-function ReportClaimForm({ dealId, claims, action, initialState }: { dealId: string; claims: SalesClaims; action: B11Action; initialState?: UiResult | null }) {
+function ReportClaimForm({ dealId, claims, action, initialState, plainHints = false }: { dealId: string; claims: SalesClaims; action: B11Action; initialState?: UiResult | null; plainHints?: boolean }) {
   const blank = { mode: 'bank_transfer' as ReceiptMode, amount: '', paidOn: '', payer: '', reference: '', destination: '', chequeNumber: '', chequeDate: '', note: '' };
   const [v, setV] = useState(blank);
   const [requestId, setRequestId] = useState(() => newRequestId());
@@ -233,7 +243,7 @@ function ReportClaimForm({ dealId, claims, action, initialState }: { dealId: str
         <TextField id="bk-claim-payer" name="claimPayerName" label="Paid by" value={v.payer} onChange={(x) => setV({ ...v, payer: x })} error={err('claimPayerName')} maxLength={200} />
         {electronic ? (
           <>
-            <TextField id="bk-claim-reference" name="claimReference" label="Reference or UTR" hint="Identifies the payment. It is not proof that money arrived." value={v.reference} onChange={(x) => setV({ ...v, reference: x })} error={err('claimReference')} maxLength={40} />
+            <TextField id="bk-claim-reference" name="claimReference" label="Reference or UTR" hint={plainHints ? 'Identifies the payment.' : 'Identifies the payment. It is not proof that money arrived.'} value={v.reference} onChange={(x) => setV({ ...v, reference: x })} error={err('claimReference')} maxLength={40} />
             <SelectField
               id="bk-claim-destination"
               name="claimDestinationVersionId"

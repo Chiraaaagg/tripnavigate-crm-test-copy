@@ -1,13 +1,18 @@
-import type { QuotationListView } from '@/modules/quotations/contracts';
 import { BITRIX_NAMES_OFF, type BitrixNameLookup, bitrixName } from '@/modules/deals/list-model';
 import type { LeadTab, LeadWorkspaceVM, RecordOwnerVM, TabItemVM } from '@/modules/deals/workspace-contract';
 
 /*
  * Batch 1 Lead record (LE-02): pure view-model builders for the route
  * `src/app/app/leads/[id]/page.tsx`. Inputs are reads the route already made
- * under the viewer's own session (crm_leads RLS, quotation_list). No contact
- * field, no money. Modules never import views, so the Lead detail is described
- * here structurally (the route passes the existing LeadDetail DTO).
+ * under the viewer's own session (crm_leads RLS). No contact field, no money.
+ * Modules never import views, so the Lead detail is described here
+ * structurally (the route passes the existing LeadDetail DTO).
+ *
+ * Declutter (3 December 2026): the Lead page is one view, Overview. The
+ * Quotations tab is gone (Quotations are a hidden area and the page reads no
+ * quotation), and so is the "Bitrix details" tab: its one useful fact, the
+ * Bitrix lead number, is an Overview row. Old `?tab=quotations` and
+ * `?tab=bitrix` addresses open Overview.
  */
 
 /** The fields of the Lead detail DTO this module reads (structurally the LeadDetail DTO). */
@@ -35,8 +40,8 @@ export interface LeadRecordInput {
   };
 }
 
-/** Display order and labels (DA-11). */
-export const LEAD_TABS = ['overview', 'quotations', 'bitrix'] as const satisfies readonly LeadTab[];
+/** Display order and labels (DA-11). Declutter: Overview only (no tab strip is shown for one tab). */
+export const LEAD_TABS = ['overview'] as const satisfies readonly LeadTab[];
 
 export const LEAD_TAB_LABEL: Record<LeadTab, string> = {
   overview: 'Overview',
@@ -44,12 +49,12 @@ export const LEAD_TAB_LABEL: Record<LeadTab, string> = {
   bitrix: 'Bitrix details',
 };
 
-/** Quotations only when the quotation list was readable for this viewer (Lead's Sales owner, branch Manager). */
-export function visibleLeadTabs(access: { quotations: boolean }): LeadTab[] {
-  return LEAD_TABS.filter((tab) => tab !== 'quotations' || access.quotations);
+/** The tabs a viewer gets: Overview only since the declutter. */
+export function visibleLeadTabs(): LeadTab[] {
+  return [...LEAD_TABS];
 }
 
-/** `?tab=` against the allowlist; unknown, repeated or not-permitted values render Overview. */
+/** `?tab=` against the allowlist; unknown, repeated, retired or not-permitted values render Overview. */
 export function parseLeadTab(raw: unknown, visible: readonly LeadTab[] = LEAD_TABS): LeadTab {
   if (typeof raw !== 'string') return 'overview';
   const tab = (LEAD_TABS as readonly string[]).includes(raw) ? (raw as LeadTab) : null;
@@ -71,33 +76,33 @@ export function leadOwnerVM(lead: Pick<LeadRecordInput, 'relation' | 'ownerName'
   return name ? { kind: 'colleague', displayName: name } : { kind: 'colleague' };
 }
 
-function ownerActor(owner: RecordOwnerVM): string | undefined {
-  if (owner.kind === 'you') return 'You';
-  if (owner.kind === 'colleague') return owner.displayName ?? 'Another staff member';
-  return undefined;
-}
-
 export interface LeadWorkspaceInput {
   lead: LeadRecordInput;
   /** Raw `?tab=` value. */
   tab: unknown;
-  /** loadQuotationsForLead result with 'not_installed' already mapped to null. */
-  quotations: QuotationListView | null;
+  /**
+   * Retired with the Quotations tab (declutter): ignored, and the route no
+   * longer reads quotations. Kept optional so older callers still compile.
+   */
+  quotations?: unknown;
   /** Bitrix name map for this render (loadBitrixNameLookup); default switched off (DA-93). */
   names?: BitrixNameLookup;
 }
 
-/** Only the current tab's model is built. */
+/**
+ * The Lead page model: header and Overview. "Next:" names no person (the
+ * owner is already in the header). The Bitrix facts travel in `bitrix`; the
+ * page shows only the lead number from them, as the Overview row "Bitrix lead".
+ */
 export function buildLeadWorkspace(input: LeadWorkspaceInput): LeadWorkspaceVM {
   const { lead } = input;
-  const visible = visibleLeadTabs({ quotations: input.quotations !== null });
+  const visible = visibleLeadTabs();
   const current = parseLeadTab(input.tab, visible);
   const owner = leadOwnerVM(lead);
   const names = input.names ?? BITRIX_NAMES_OFF;
   const status = bitrixName(names, 'STATUS', lead.source.statusId);
   const source = bitrixName(names, 'SOURCE', lead.source.sourceCode);
-  const actor = ownerActor(owner);
-  const workspace: LeadWorkspaceVM = {
+  return {
     header: {
       leadId: lead.id,
       reference: lead.reference,
@@ -106,17 +111,13 @@ export function buildLeadWorkspace(input: LeadWorkspaceInput): LeadWorkspaceVM {
       owner,
       branchName: lead.branchName,
       bitrixLate: lead.source.stale,
-      next: { text: 'follow up in Bitrix', ...(actor ? { actor } : {}) },
-      canCreateQuotation: Boolean(input.quotations?.canCreate),
+      next: { text: 'follow up in Bitrix' },
+      canCreateQuotation: false,
     },
     tabs: leadTabItems(lead.id, visible, current),
     current,
-  };
-  if (current === 'overview') {
-    workspace.overview = { source, createdInBitrixAt: lead.source.sourceCreatedAt, branchName: lead.branchName, owner };
-  }
-  if (current === 'bitrix') {
-    workspace.bitrix = {
+    overview: { source, createdInBitrixAt: lead.source.sourceCreatedAt, branchName: lead.branchName, owner },
+    bitrix: {
       sourceLeadId: lead.source.sourceLeadId,
       status,
       source,
@@ -124,7 +125,6 @@ export function buildLeadWorkspace(input: LeadWorkspaceInput): LeadWorkspaceVM {
       lastCheckedAt: lead.source.lastVerifiedAt,
       lastChangeAt: lead.source.lastSyncedAt,
       relation: lead.relation,
-    };
-  }
-  return workspace;
+    },
+  };
 }

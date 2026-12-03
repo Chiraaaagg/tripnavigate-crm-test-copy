@@ -2,7 +2,6 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { ManagerApprovalsSchema } from '@/modules/supplier-money/commands';
-import type { ManagerApprovalsView } from '@/modules/supplier-money/contracts';
 import { toManagerApprovalsView } from '@/modules/supplier-money/dto';
 import type { DecisionAction } from '@/views/accounts/supplier-forms';
 import { ManagerApprovalsPage, ShowingLine } from '@/views/purchase/manager-approvals';
@@ -10,8 +9,9 @@ import { ManagerApprovalsPage, ShowingLine } from '@/views/purchase/manager-appr
 /**
  * Lead fix-forward 20261204000900: manager_approvals sends at most 50 rows
  * per list plus `<list>Total`. The DTO keeps the totals (optional keys,
- * validated); the Approvals screen says "Showing 50 of N" and links to the
- * supplier register where the rest can be worked.
+ * validated). Declutter DC5: the Approvals screen reads
+ * manager_approvals_kept() instead; it still says "Showing 50 of N" when the
+ * waiting count is larger than the rows this Manager may decide on the page.
  */
 
 const uuid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
@@ -35,10 +35,6 @@ const record = (over: Record<string, unknown> = {}) => ({
   ...over,
 });
 const noop = (async () => ({ ok: true, message: 'ok' })) as unknown as DecisionAction;
-const render = (view: ManagerApprovalsView) =>
-  renderToStaticMarkup(
-    createElement(ManagerApprovalsPage, { view, today: '2026-11-12', actions: { decidePayment: noop, decideFunding: noop, decideCancellation: noop } }),
-  );
 
 describe('manager_approvals totals (DTO)', () => {
   it('keeps the totals when sent, falls back to the rows when an older database sends none', () => {
@@ -57,25 +53,57 @@ describe('manager_approvals totals (DTO)', () => {
   });
 });
 
-describe('Approvals screen: "Showing 50 of N"', () => {
-  it('suppliers to verify: count badge shows the full count, the line links to the register filtered to "not verified"', () => {
-    const html = render(toManagerApprovalsView(ManagerApprovalsSchema.parse(record({ suppliersToVerifyTotal: 3077 }))));
-    expect(html).toContain('Showing 50 of 3,077.');
-    expect(html).toContain('href="/app/purchase/suppliers?verification=unverified&amp;status=active"');
-    expect(html).toContain('See all suppliers to verify');
+describe('Approvals screen: "Showing N of M"', () => {
+  const kept = (n: number) =>
+    Array.from({ length: n }, (_, i) => ({
+      taskId: uuid(100 + i),
+      dealReference: `SYN-LEAD-${String(i + 1).padStart(3, '0')}`,
+      serviceTitle: `Synthetic Hotel ${i + 1}`,
+      supplierName: 'Synthetic Partners',
+      versionNo: 1,
+      amountPaise: '120000',
+      budgetPaise: '100000',
+      proposedAt: '2026-11-10T10:00:00+05:30',
+      proposedByName: 'Synthetic Purchase',
+      canApprove: true,
+      contractState: 'none' as const,
+      contractTotalPaise: null,
+      contractDeviationReason: null,
+    }));
+  const renderKept = (rows: number, costs: number) =>
+    renderToStaticMarkup(
+      createElement(ManagerApprovalsPage, {
+        counts: { costs, fares: 0, cancellations: 0, changes: 0, total: costs },
+        costs: kept(rows),
+        fares: [],
+        cancellations: [],
+        changes: [],
+        actions: { approveCost: noop, decideFares: noop, decideCancellation: noop, decideChange: noop },
+      }),
+    );
+
+  it('costs above budget: the badge shows the full count and the line says how many rows are on the page', () => {
+    const html = renderKept(50, 3077);
+    expect(html).toContain('Showing 50 of 3,077. The next ones appear here as these are decided.');
     expect(html).toContain('aria-label="3077 waiting"');
     expect(html.match(/data-testid="approvals-showing"/g)).toHaveLength(1);
+    // No link to the supplier register: suppliers to verify are no longer on this page.
+    expect(html).not.toContain('/app/purchase/suppliers');
   });
 
-  it('no line when every row is shown (or the total is missing)', () => {
-    expect(render(toManagerApprovalsView(ManagerApprovalsSchema.parse(record({ suppliersToVerifyTotal: 50 }))))).not.toContain('Showing');
-    const fixture: ManagerApprovalsView = { ...toManagerApprovalsView(ManagerApprovalsSchema.parse(record())), totals: undefined };
-    expect(render(fixture)).not.toContain('Showing');
+  it('no line when every row is shown', () => {
+    expect(renderKept(50, 50)).not.toContain('Showing');
   });
 
   it('a list without a page of its own says the next ones appear here', () => {
     const html = renderToStaticMarkup(createElement(ShowingLine, { shown: 50, total: 3333 }));
     expect(html).toContain('Showing 50 of 3,333. The next ones appear here as these are decided.');
     expect(html).not.toContain('href=');
+  });
+
+  it('a list with a page of its own links to it', () => {
+    const html = renderToStaticMarkup(createElement(ShowingLine, { shown: 50, total: 60, more: { href: '/app/example', label: 'See all' } }));
+    expect(html).toContain('href="/app/example"');
+    expect(html).toContain('See all');
   });
 });

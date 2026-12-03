@@ -7,7 +7,6 @@ import { Card, CardBody, CardDescription, CardHeader, CardTitle } from '@/compon
 import { cn, focusRing } from '@/components/ui/cn';
 import { Dialog, DialogBody, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Notice } from '@/components/ui/notice';
-import { ProgressChecklist } from '@/components/ui/progress-checklist';
 import { StatItem, StatList } from '@/components/ui/stat-card';
 import { Submit, type UiResult } from '@/views/accounts/supplier-forms';
 import { formatIst } from '../deal-labels';
@@ -15,7 +14,7 @@ import { FF, type FlightWorkActions } from './actions';
 import { bySchedule, flightLabel, plural, routeText, shortDate, sizeText } from './format';
 import { ActionForm, messageOf } from './kit';
 import { DONE_CHECKLIST, FLIGHT_TEXT } from './labels';
-import type { FlightMoney, FlightWorkspace } from './types';
+import type { FlightWorkspace } from './types';
 
 /*
  * Finish this flight (contract 7 and 11.1; prototype finishCard FV:1588,
@@ -25,11 +24,22 @@ import type { FlightMoney, FlightWorkspace } from './types';
  * confirmation dialog listing flights (date-sorted, airline code once, no
  * sector numbers), PNRs and the ticket count. The text never claims costs
  * are locked (fixes FV:2480).
+ *
+ * Declutter DC3 (fixes-desks, Flight desk; prototype finishCard, 3 December
+ * 2026): the "Before you mark it done" checklist with its progress bar is one
+ * line under the button, "Still to do: tickets, e-tickets, fare payment.";
+ * each word is a link that jumps to its field. The button still blocks:
+ * pressing it while something is open shows "The flight cannot be marked done
+ * yet." with every open item and why, and the database refuses with the full
+ * list too. No card description while work is open (the dialog keeps its text).
  */
 
 const E_TICKET_ACCEPT = 'application/pdf,image/jpeg,image/png,image/webp';
 
-function whyTexts(ws: FlightWorkspace, money: FlightMoney | null): Record<string, string> {
+/** DC3 (fixes-desks): the title when "Mark flight done" cannot go ahead (the press while items are open, or a refusal). */
+export const FINISH_BLOCKED_TITLE = 'The flight cannot be marked done yet.';
+
+function whyTexts(ws: FlightWorkspace): Record<string, string> {
   const flights = ws.flights;
   const name = (seq: number) => flights.flatMap((f) => f.travellers).find((t) => t.seq === seq)?.fullName ?? `Traveller ${seq}`;
   const pendingPairs = flights.flatMap((f) =>
@@ -40,8 +50,6 @@ function whyTexts(ws: FlightWorkspace, money: FlightMoney | null): Record<string
   const without = flights.flatMap((f) => f.travellers.filter((t) => !f.sectors.some((s) => (s.displayState === 'active' || s.displayState === 'pending') && s.travellers.some((x) => x.seq === t.seq))).map((t) => `${t.fullName} (${f.title})`));
   const pending = flights.flatMap((f) => f.changes.filter((c) => c.status === 'pending'));
   const changedNames = flights.flatMap((f) => f.sectors.flatMap((s) => s.travellers.filter((t) => t.ticket?.travellerChanged).map((t) => name(t.seq))));
-  const unpaid = (money?.batches ?? []).filter((b) => b.payment.state === 'unpaid' || b.payment.state === 'request_cancelled' || b.payment.state === 'request_pending' || b.payment.state === 'direct_returned' || b.payment.state === 'request_returned');
-  const returned = (money?.batches ?? []).filter((b) => b.payment.state === 'direct_returned' || b.payment.state === 'request_returned');
   return {
     booking_changed: `Sales sent a new booking for ${flights.filter((f) => f.bookingChanged).map((f) => f.title).join(', ') || 'a flight'}. Review it.`,
     travellers_unnamed: `${plural(flights.reduce((n, f) => n + f.unnamedCount, 0), 'traveller')} not named yet. Sales has been told.`,
@@ -50,11 +58,26 @@ function whyTexts(ws: FlightWorkspace, money: FlightMoney | null): Record<string
     tickets_pending: pendingPairs.length ? `Still pending: ${pendingPairs.slice(0, 6).join(', ')}${pendingPairs.length > 6 ? ` and ${pendingPairs.length - 6} more` : ''}.` : 'Every flight needs its travellers ticketed.',
     traveller_changed: `${[...new Set(changedNames)].join(', ') || 'A traveller'} changed in the booking after ticketing. Correct the ticket.`,
     fare_approval_pending: 'The Manager still has to approve the fares.',
-    payment_missing: unpaid.length ? `Record the payment for batch ${unpaid.map((b) => b.batchNo).join(', ')}.` : 'Record the payment for each ticket batch.',
-    payment_returned: returned.length ? `Accounts returned the payment for batch ${returned.map((b) => b.batchNo).join(', ')}.` : 'Accounts returned a payment.',
+    // DC3: the fare paid outside the CRM is recorded under "Payments made" (one payment made on the Deal counts).
+    payment_missing: 'Record the fare paid to the supplier under “Payments made”.',
+    payment_returned: 'Record the fare paid to the supplier under “Payments made”.',
     eticket_missing: 'Attach the issued e-tickets.',
   };
 }
+
+/** The short word for each open item on the "Still to do" line (fixes-desks: "Still to do: PNR, e-ticket, fare payment."). */
+const TODO_WORD: Record<string, string> = {
+  booking_changed: 'booking change',
+  travellers_unnamed: 'traveller names',
+  traveller_without_flight: 'travellers without a flight',
+  change_pending: 'change decision',
+  tickets_pending: 'tickets',
+  traveller_changed: 'ticket names',
+  fare_approval_pending: 'fare approval',
+  payment_missing: 'fare payment',
+  payment_returned: 'fare payment',
+  eticket_missing: 'e-tickets',
+};
 
 const TARGET: Record<string, string> = {
   booking_changed: 'itinerary',
@@ -69,30 +92,59 @@ const TARGET: Record<string, string> = {
   eticket_missing: 'eticket',
 };
 
-export function FinishCard({ ws, money, actions, eTicketBase }: { ws: FlightWorkspace; money: FlightMoney | null; actions: FlightWorkActions; eTicketBase?: string }) {
+/**
+ * Jump to a field: open a folded step that holds it, scroll to it and move
+ * focus there (a card or heading without its own focus gets tabindex -1).
+ */
+function jumpTo(id: string) {
+  const el = document.getElementById(id);
+  if (!(el instanceof HTMLElement)) return;
+  const fold = el.closest('details');
+  if (fold && !fold.open) fold.open = true;
+  if (!el.hasAttribute('tabindex') && !/^(A|BUTTON|INPUT|SELECT|TEXTAREA)$/.test(el.tagName)) el.setAttribute('tabindex', '-1');
+  el.scrollIntoView({ block: 'start' });
+  el.focus({ preventScroll: true });
+}
+
+export interface OpenItem {
+  token: string;
+  label: string;
+  word: string;
+  why: string;
+  target: string;
+}
+
+export function FinishCard({
+  ws,
+  actions,
+  eTicketBase,
+  paymentTarget = 'cost-payment',
+}: {
+  ws: FlightWorkspace;
+  actions: FlightWorkActions;
+  eTicketBase?: string;
+  /** DC3: where "fare payment" jumps (the Payments made card when it is shown). */
+  paymentTarget?: string;
+}) {
   const done = ws.status.code === 'done';
   const confirmed = ws.flights.reduce((n, f) => n + f.status.confirmed, 0);
   const required = ws.flights.reduce((n, f) => n + f.status.required, 0);
-  const why = whyTexts(ws, money);
-  const items = DONE_CHECKLIST.filter((i) => i.token !== 'travellers_unnamed' || ws.flights.some((f) => f.unnamedCount > 0) || ws.doneIssues.includes(i.token)).map((i) => ({
-    key: i.token,
+  const why = whyTexts(ws);
+  const target = (token: string) => (token === 'payment_missing' || token === 'payment_returned' ? paymentTarget : (TARGET[token] ?? 'itinerary'));
+  const openItems: OpenItem[] = DONE_CHECKLIST.filter((i) => ws.doneIssues.includes(i.token)).map((i) => ({
+    token: i.token,
     label: i.label,
-    done: !ws.doneIssues.includes(i.token),
-    why: why[i.token],
-    onSelect: () => {
-      const el = document.getElementById(TARGET[i.token] ?? 'itinerary');
-      el?.scrollIntoView({ block: 'start' });
-      if (el instanceof HTMLElement) el.focus({ preventScroll: true });
-    },
+    word: TODO_WORD[i.token] ?? i.label.toLowerCase(),
+    why: why[i.token] ?? '',
+    target: target(i.token),
   }));
-  const open = items.filter((i) => !i.done).length;
   return (
     <Card id="finish" tabIndex={-1}>
       <section aria-labelledby="finish-heading">
         <CardHeader>
           <div className="min-w-0">
             <CardTitle id="finish-heading">Finish this flight</CardTitle>
-            <CardDescription>{done ? 'Done · ticket issued.' : 'Attach the e-tickets, then mark the flight done.'}</CardDescription>
+            {done ? <CardDescription>Done · ticket issued.</CardDescription> : null}
           </div>
         </CardHeader>
         <CardBody className="flex flex-col gap-5">
@@ -110,10 +162,7 @@ export function FinishCard({ ws, money, actions, eTicketBase }: { ws: FlightWork
               </p>
             </Notice>
           ) : ws.canWork ? (
-            <>
-              <ProgressChecklist id="finish-checklist" title={open ? 'Before you can mark the flight done' : 'Ready to mark the flight done'} items={items} />
-              <MarkDone ws={ws} action={actions.complete} openCount={open} />
-            </>
+            <MarkDone ws={ws} action={actions.complete} openItems={openItems} />
           ) : (
             <p className="m-0 text-sm text-quiet">The Flight colleague on these flights marks them done.</p>
           )}
@@ -216,17 +265,47 @@ function ETicketSection({ ws, actions, eTicketBase }: { ws: FlightWorkspace; act
   );
 }
 
-function MarkDone({ ws, action, openCount }: { ws: FlightWorkspace; action: FlightWorkActions['complete']; openCount: number }) {
+/** The word list "tickets, e-tickets and fare payment" (each word once, in checklist order). */
+function uniqueWords(items: OpenItem[]): OpenItem[] {
+  const seen = new Set<string>();
+  return items.filter((i) => {
+    if (seen.has(i.word)) return false;
+    seen.add(i.word);
+    return true;
+  });
+}
+
+function MarkDone({ ws, action, openItems }: { ws: FlightWorkspace; action: FlightWorkActions['complete']; openItems: OpenItem[] }) {
   const base = useId();
   const trigger = useRef<HTMLButtonElement | null>(null);
+  const summary = useRef<HTMLDivElement | null>(null);
   const [open, setOpen] = useState(false);
-  const blocked = openCount > 0 || !ws.canComplete;
+  const [showBlocked, setShowBlocked] = useState(false);
+  const blocked = openItems.length > 0 || !ws.canComplete;
+  const words = uniqueWords(openItems);
   const sectors = ws.flights.flatMap((f) => f.sectors.filter((s) => s.displayState === 'active')).sort(bySchedule);
   const pnrs = ws.ticketsByPnr.filter((g) => g.active).map((g) => g.airlinePnr);
   const tickets = ws.flights.reduce((n, f) => n + f.status.confirmed, 0);
   const expected = ws.flights.filter((f) => f.status.code !== 'done').map((f) => f.taskId);
   return (
-    <div className="flex flex-col items-start gap-1.5">
+    <div className="flex flex-col items-start gap-2">
+      {blocked && showBlocked ? (
+        <div ref={summary} tabIndex={-1} className="w-full outline-none" id={`${base}-blocked`}>
+          <Notice tone="danger" role="alert" title={FINISH_BLOCKED_TITLE}>
+            {openItems.length ? (
+              <ul className="m-0 flex list-disc flex-col gap-1 pl-5">
+                {openItems.map((i) => (
+                  <li key={i.token}>
+                    {i.label}: {i.why}
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p>{plural(1, 'step')} is still open. Reload the page to see it.</p>
+            )}
+          </Notice>
+        </div>
+      ) : null}
       <Button
         ref={trigger}
         variant="primary"
@@ -235,7 +314,10 @@ function MarkDone({ ws, action, openCount }: { ws: FlightWorkspace; action: Flig
         aria-describedby={`${base}-why`}
         onClick={(e) => {
           if (blocked) {
+            // The button stays focusable and says what is missing (no silent disabled button).
             e.preventDefault();
+            setShowBlocked(true);
+            requestAnimationFrame(() => summary.current?.focus());
             return;
           }
           setOpen(true);
@@ -244,10 +326,30 @@ function MarkDone({ ws, action, openCount }: { ws: FlightWorkspace; action: Flig
         <CheckCheck aria-hidden="true" />
         Mark flight done
       </Button>
-      <p id={`${base}-why`} className="m-0 text-sm text-quiet">
-        {blocked ? `${plural(openCount || 1, 'step')} still open (see the list above). ` : ''}
-        {FLIGHT_TEXT.doneDialog}
-      </p>
+      {words.length ? (
+        <p id={`${base}-why`} className="m-0 text-sm text-copy">
+          Still to do:{' '}
+          {words.map((i, n) => (
+            <span key={i.token}>
+              <a
+                href={`#${i.target}`}
+                className={cn('rounded-chip font-medium text-brand-strong underline underline-offset-4 hover:text-brand-deep', focusRing)}
+                onClick={(e) => {
+                  e.preventDefault();
+                  jumpTo(i.target);
+                }}
+              >
+                {i.word}
+              </a>
+              {n < words.length - 2 ? ', ' : n === words.length - 2 ? ' and ' : '.'}
+            </span>
+          ))}
+        </p>
+      ) : (
+        <p id={`${base}-why`} className="m-0 text-sm text-quiet">
+          {FLIGHT_TEXT.doneDialog}
+        </p>
+      )}
       <Dialog
         open={open}
         onOpenChange={(o) => {
@@ -267,7 +369,15 @@ function MarkDone({ ws, action, openCount }: { ws: FlightWorkspace; action: Flig
             <DialogTitle>Mark the flight done?</DialogTitle>
             <DialogDescription id={`${base}-desc`}>{FLIGHT_TEXT.doneDialog}</DialogDescription>
           </DialogHeader>
-          <ActionForm action={action} fields={{ [FF.dealId]: ws.dealId, [FF.expectedTaskIds]: expected.join(',') }} label="Mark flight done" className="flex flex-col" onDone={() => setOpen(false)}>
+          <ActionForm
+            action={action}
+            fields={{ [FF.dealId]: ws.dealId, [FF.expectedTaskIds]: expected.join(',') }}
+            label="Mark flight done"
+            className="flex flex-col"
+            // FlightResult adds ": " after the title.
+            failTitle={FINISH_BLOCKED_TITLE.replace(/\.$/, '')}
+            onDone={() => setOpen(false)}
+          >
             <DialogBody className="flex flex-col gap-3 text-sm">
               <p className="m-0">Deal {ws.dealReference}</p>
               <ul className="m-0 flex list-none flex-col gap-1 p-0">

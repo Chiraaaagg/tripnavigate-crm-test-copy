@@ -214,14 +214,16 @@ export function listPager(input: {
 // Filter chips (batch-1-backend-contract §3)
 // ---------------------------------------------------------------------------
 
+/** Declutter (3 December 2026): short chip names "All" / "Mine"; the count beside each still names its scope. */
 export const LEAD_FILTER_LABEL: Record<LeadListFilter, string> = {
-  all: 'All leads you can see',
+  all: 'All',
   mine: 'Mine',
 };
 
 export const DEAL_FILTER_LABEL: Record<DealListFilter, string> = {
-  all: 'All deals you can see',
-  owned: 'Owned by you',
+  all: 'All',
+  // Declutter: "Mine" (the address stays ?filter=owned).
+  owned: 'Mine',
   // DA-132: "Assigned to you"; the screen adds ", owned by someone else" for screen readers.
   assigned: 'Assigned to you',
   // Deals work filters (plan 3.1); the screen adds DEAL_FILTER_SR_SUFFIX for screen readers.

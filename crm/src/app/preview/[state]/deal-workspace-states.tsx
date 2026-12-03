@@ -2,24 +2,20 @@ import type { ReactNode } from 'react';
 import type { DealDetail } from '@/modules/deals/dto';
 import { bitrixNameKey, dealStageEntity } from '@/modules/deals/list-model';
 import type { DealWorkspaceInput } from '@/modules/deals/workspace';
-import type { DealTab } from '@/modules/deals/workspace-contract';
+import type { DealCheckedReceiptVM, DealTab } from '@/modules/deals/workspace-contract';
 import type { BookNowView } from '@/modules/fulfilment/contracts';
 import { StartBookNowForm } from '@/views/b11/book-entry-forms';
-import { SubjectQuotationsCard } from '@/views/b12/quote-page';
 import { DealChangesCard, RequestChangeHeaderAction } from '@/views/booking-changes/deal-card';
 import type { ChangeRequestActions } from '@/views/booking-changes/request-block';
 import type { DecisionAction } from '@/views/accounts/supplier-forms';
 import { DealCustomerMessagesCard } from '@/views/customer-messages/deal-card';
 import { DealServicesCard, DealServicesEmpty, DealServicesUnavailable } from '@/views/deal-services-view';
 import { ReportPaymentDialog } from '@/views/deal-workspace/claim-dialog';
-import { MovedCardsNote } from '@/views/deal-workspace/moved-cards';
 import { DealWorkspaceView } from '@/views/deal-workspace/workspace';
 import { StaffShell, type ShellViewer } from '@/views/StaffShell';
 import { previewServicesTabCard, previewServicesView } from './b1-states';
 import { CLAIMS_EMPTY, draftView } from './b11-fixtures';
 import { previewB11ClaimDuplicateAction, previewB11SavedAction } from './b11-preview-actions';
-import { previewQuoteSavedAction } from './b12-preview-actions';
-import { quoteList } from './b12-quote-fixtures';
 import { PREVIEW_DOCUMENT_ROWS, previewBuiltDeal, previewWorkspaceFromDetail } from './batch1-fixtures';
 import { PreviewLiveIndicator } from './preview-live';
 import * as CF from './acc3-changes-fixtures';
@@ -34,20 +30,25 @@ import * as MA from './acc3-messages-preview-actions';
  * route would not produce. Families:
  *   ws-deal-sales[-tab]     Sales owner (price reader) with a booking draft.
  *   ws-deal-purchase[-tab]  Purchase assignee: own-task status, no Money, no
- *                           Quotations, no Lead link, honest empty History.
+ *                           Lead link, honest empty History.
  *   ws-deal-noprice[-tab]   Branch Manager not on the deal: can work the
- *                           booking, no price access (Mercury MPS §7 ruling:
- *                           assisting Sales always have price access).
+ *                           booking, no price access, so no Money tab
+ *                           (declutter DC1: no dues or refunds cards).
  *   ws-deal-manager[-tab]   Branch Manager assigned to the deal (price reader).
  *   ws-deal-state-*         One state per primary action (DA-20 to DA-31).
  *   ws-deal-error-*         One tab that could not be loaded (SH-06).
  *   ws-deal-sales-services-full  R2: the whole Services and tasks tab (booking
  *                           card, services with "Request a change" in its
- *                           header, changes, pointers to the moved cards).
+ *                           header, changes).
+ *   ws-deal-sales-services-approval  DC1: services while the package waits
+ *                           for Accounts ("Package approval" rows).
  *   ws-deal-sales-money-report-open  R2: the payment report dialog open.
+ *   ws-deal-error-receipts  DC1: the receipts read failed (Money tab).
  * R2 tabs: Overview · Services and tasks · Money · Documents · Messages ·
  * History. The old `-quotations` state names are kept and open Documents, as
- * `?tab=quotations` does.
+ * `?tab=quotations` does. Declutter DC1: no quotation, itinerary or referral
+ * card anywhere; `ws-deal-state-quotation-accepted` keeps its name and shows
+ * "Not started" (an accepted quotation starts an empty booking).
  */
 
 const act = (a: unknown) => a as DecisionAction;
@@ -82,6 +83,12 @@ const withheld = (over: Partial<DealDetail>): DealDetail => ({ ...salesDeal, com
 
 const CLAIM = { ...CLAIMS_EMPTY.claims[0], claimId: 'cl-preview-1', status: 'reported' as const, displayStatus: 'reported' as const, amountPaise: '5000000', mode: 'upi' as const, reference: null, chequeNumber: null, chequeDate: null, paidOn: '2026-10-15', payerName: 'Sample Customer A', note: null, destinationLabel: null, receiptAmountPaise: null, notReceivedReason: null, reportedByName: 'Synthetic Sales Delhi A', reportedAt: '2026-10-15T06:30:00.000Z', rowVersion: 1, canWithdraw: true };
 
+/** Receipts checked by Accounts (deal_checked_receipts shape after parsing), newest first. */
+const RECEIPTS: DealCheckedReceiptVM[] = [
+  { id: 'rc-preview-2', receiptNo: 'RCPT-2026-0142', amount: '₹40,000.00', mode: 'cheque', receivedOn: '2026-10-20', status: 'cleared' },
+  { id: 'rc-preview-1', receiptNo: 'RCPT-2026-0117', amount: '₹25,000.00', mode: 'bank_transfer', receivedOn: '2026-10-12', status: 'verified' },
+];
+
 /** A draft with one thing to finish, a payment plan, one reported payment and a returned earlier version. */
 const salesDraft: BookNowView = draftView({
   dealId: WS_DEAL_ID,
@@ -94,15 +101,8 @@ const salesDraft: BookNowView = draftView({
 const confirmedVersion = { ...draftView().version!, status: 'confirmed' as const };
 const submitted = (over: Partial<BookNowView> = {}): BookNowView => draftView({ dealId: WS_DEAL_ID, version: confirmedVersion, canEdit: false, canSubmit: false, checklist: [], accountsReview: { status: 'pending', reviewedAt: null, reason: null, reasonHidden: false }, ...over });
 
-/** An accepted quotation on this Deal, not yet turned into a booking. */
-const acceptedQuotations = quoteList({ subjectKind: 'deal', subjectId: WS_DEAL_ID });
-acceptedQuotations.quotations = acceptedQuotations.quotations.map((q) => ({ ...q, reference: 'TQ-1042', dealId: WS_DEAL_ID, acceptedVersionId: q.currentVersionId }));
-
 const NAMED = { state: 'on' as const, names: new Map([[bitrixNameKey(dealStageEntity('C1:WON'), 'C1:WON'), { name: 'Won - Payment Received', missing: false }]]) };
 
-const realQuotations = (deal: DealDetail) => (
-  <SubjectQuotationsCard list={quoteList({ subjectKind: 'deal', subjectId: deal.id })} subjectId={deal.id} defaultTitle={deal.title} createAction={previewQuoteSavedAction} createVariant="secondary" />
-);
 /** The Money tab's "Tell Accounts about a payment" (the existing claim panel in a dialog) with a stand-in action. */
 // The stand-in report action refuses as a duplicate reference, so the gallery shows a refusal that keeps the typed input.
 const reportDialog = (view: BookNowView, initialOpen = false) =>
@@ -110,15 +110,15 @@ const reportDialog = (view: BookNowView, initialOpen = false) =>
 
 const startForm = <StartBookNowForm dealId={WS_DEAL_ID} action={previewB11SavedAction} continueHref="/preview/bookform-empty--travellers" label="Start booking" />;
 
-type Read = Omit<DealWorkspaceInput, 'tab' | 'dealId' | 'book' | 'legacyBooking' | 'services' | 'quotations' | 'itinerariesReadable' | 'leadLink'> &
-  Partial<Pick<DealWorkspaceInput, 'book' | 'legacyBooking' | 'services' | 'quotations' | 'itinerariesReadable' | 'leadLink'>>;
+type Read = Omit<DealWorkspaceInput, 'tab' | 'dealId' | 'book' | 'legacyBooking' | 'services' | 'leadLink'> &
+  Partial<Pick<DealWorkspaceInput, 'book' | 'legacyBooking' | 'services' | 'leadLink'>>;
 
 // Built lazily: b1-states imports this module too, so its fixtures are not ready at module load.
 const family = (): Record<string, { viewer: ShellViewer; read: Read; servicesFor: 'sales' | 'purchase' | 'sales-draft' }> => ({
   'ws-deal-sales': {
     viewer: sales,
     servicesFor: 'sales-draft',
-    read: { deal: salesDeal, book: { state: 'ok', view: { ...salesDraft, progress: previewServicesView('sales-draft').progress } }, services: { ok: true, view: previewServicesView('sales-draft') }, quotations: quoteList({ subjectKind: 'deal', subjectId: WS_DEAL_ID }), itinerariesReadable: true, leadLink: LEAD_LINK, documents: PREVIEW_DOCUMENT_ROWS, documentsAvailable: true, messagesListed: true },
+    read: { deal: salesDeal, book: { state: 'ok', view: { ...salesDraft, progress: previewServicesView('sales-draft').progress } }, services: { ok: true, view: previewServicesView('sales-draft') }, leadLink: LEAD_LINK, documents: PREVIEW_DOCUMENT_ROWS, documentsAvailable: true, messagesListed: true, receipts: RECEIPTS },
   },
   'ws-deal-purchase': {
     viewer: purchase,
@@ -138,12 +138,11 @@ const family = (): Record<string, { viewer: ShellViewer; read: Read; servicesFor
       deal: withheld({ relation: 'scope', ownerName: 'Synthetic Sales Delhi B', assignments: [{ kind: 'sales', isYou: false }] }),
       book: { state: 'ok', view: draftView({ dealId: WS_DEAL_ID, commercials: undefined, plan: undefined, claims: undefined, canEditCommercials: false, progress: previewServicesView('sales-draft').progress }) },
       services: { ok: true, view: previewServicesView('sales-draft') },
-      quotations: quoteList({ subjectKind: 'deal', subjectId: WS_DEAL_ID }),
-      itinerariesReadable: true,
       leadLink: LEAD_LINK,
       documents: PREVIEW_DOCUMENT_ROWS,
       documentsAvailable: true,
       messagesListed: true,
+      moneyListed: false,
     },
   },
   'ws-deal-manager': {
@@ -153,10 +152,9 @@ const family = (): Record<string, { viewer: ShellViewer; read: Read; servicesFor
       deal: { ...salesDeal, relation: 'assigned', ownerName: 'Synthetic Sales Delhi A', assignments: [{ kind: 'sales', isYou: false }, { kind: 'manager', isYou: true }], source: { ...salesDeal.source!, stageId: 'C1:WON' } },
       book: { state: 'ok', view: submitted({ accountsReview: { status: 'approved', reviewedAt: '2026-10-12T11:00:00.000Z', reason: null, reasonHidden: false }, items: salesDraft.items, progress: previewServicesView('sales').progress }) },
       services: { ok: true, view: previewServicesView('sales') },
-      quotations: quoteList({ subjectKind: 'deal', subjectId: WS_DEAL_ID }),
-      itinerariesReadable: true,
       leadLink: LEAD_LINK,
       names: NAMED,
+      receipts: [],
       documents: PREVIEW_DOCUMENT_ROWS,
       documentsAvailable: true,
       messagesListed: true,
@@ -182,7 +180,6 @@ function familyState(state: string): ReactNode | null {
           workspace={ws}
           live={<PreviewLiveIndicator />}
           servicesTab={current === 'services' ? previewServicesTabCard(fam.servicesFor) : undefined}
-          documentsTab={current === 'documents' && fam.read.quotations ? realQuotations(fam.read.deal) : undefined}
           reportPayment={current === 'money' && fam.read.book?.state === 'ok' && fam.read.book.view.claims?.canReport ? reportDialog(fam.read.book.view) : undefined}
           messagesTab={current === 'messages' ? <DealCustomerMessagesCard data={{ ...DEAL_MESSAGES, dealId: WS_DEAL_ID }} actions={MESSAGE_ACTIONS} /> : undefined}
         />
@@ -202,10 +199,10 @@ const states = (): Record<string, Read> => ({
     deal: { ...salesDeal, relation: 'assigned', ownerName: 'Synthetic Sales Delhi B', assignments: [{ kind: 'flight', isYou: true }] },
     book: { state: 'ok', view: draftView({ dealId: WS_DEAL_ID, version: null, checklist: [], canEdit: false }) },
   },
+  // Declutter DC1: a Deal with an accepted quotation reads "Not started" with "Start booking" (no quotation read).
   'ws-deal-state-quotation-accepted': {
     deal: salesDeal,
     book: { state: 'ok', view: draftView({ dealId: WS_DEAL_ID, version: null, checklist: [] }) },
-    quotations: acceptedQuotations,
   },
   'ws-deal-state-ready': { deal: salesDeal, book: { state: 'ok', view: draftView({ dealId: WS_DEAL_ID, checklist: [] }) } },
   'ws-deal-state-waiting': { deal: salesDeal, book: { state: 'ok', view: submitted() } },
@@ -250,12 +247,14 @@ const states = (): Record<string, Read> => ({
 export const dealWorkspacePreviewStates = (): string[] => [
   ...['ws-deal-sales', 'ws-deal-purchase', 'ws-deal-noprice', 'ws-deal-manager'].flatMap((stem) => NAME_TABS.map((t) => (t === 'overview' ? stem : `${stem}-${t}`))),
   'ws-deal-sales-services-full',
+  'ws-deal-sales-services-approval',
   'ws-deal-sales-money-report-open',
   ...Object.keys(states()),
   'ws-deal-state-test-record-money',
   'ws-deal-error-history',
   'ws-deal-error-documents',
   'ws-deal-error-services',
+  'ws-deal-error-receipts',
 ];
 
 export function renderDealWorkspaceState(state: string): ReactNode | null {
@@ -281,6 +280,8 @@ export function renderDealWorkspaceState(state: string): ReactNode | null {
     'ws-deal-error-documents': { tab: 'documents', read: { documents: 'error' } },
     // A failed services read: the route places today's could-not-load card on the tab.
     'ws-deal-error-services': { tab: 'services', read: { services: { ok: false } }, services: <DealServicesUnavailable /> },
+    // Declutter DC1: the receipts read failed; the rest of the Money tab stays.
+    'ws-deal-error-receipts': { tab: 'money', read: { receipts: 'error' } },
   };
   const e = errors[state];
   if (e) {
@@ -343,19 +344,21 @@ function r2State(state: string): ReactNode | null {
           headerAction={<RequestChangeHeaderAction changes={changes} actions={CHANGE_ACTIONS} />}
         />
         <DealChangesCard changes={changes} viewer="sales" actions={CHANGE_ACTIONS} askInServicesHeader={changes.canRequest} editHref={() => '/preview/acc3-changes-mode'} />
-        <MovedCardsNote
-          links={[
-            { anchor: 'dues', label: 'Customer dues', href: '/preview/ws-deal-sales-money#dues', tabLabel: 'Money' },
-            { anchor: 'refunds', label: 'Refunds', href: '/preview/ws-deal-sales-money#refunds', tabLabel: 'Money' },
-            { anchor: 'customer-documents', label: 'Customer documents', href: '/preview/ws-deal-sales-documents#customer-documents', tabLabel: 'Documents' },
-            { anchor: 'customer-messages', label: 'Messages to customer', href: '/preview/ws-deal-sales-messages#customer-messages', tabLabel: 'Messages' },
-          ]}
-        />
       </>
     );
     return (
       <StaffShell viewer={sales} currentPath="/app/deals">
         <DealWorkspaceView workspace={ws} live={<PreviewLiveIndicator />} servicesTab={body} />
+      </StaffShell>
+    );
+  }
+  if (state === 'ws-deal-sales-services-approval') {
+    // A submitted package that Accounts has not approved yet: the route passes packageApprovalPending.
+    const waiting = { ...read, book: { state: 'ok' as const, view: submitted({ items: salesDraft.items, progress: previewServicesView('sales').progress }) }, services: { ok: true as const, view: previewServicesView('sales') } };
+    const ws = previewBuiltDeal({ ...waiting, stem: 'ws-deal-sales', tab: 'services' });
+    return (
+      <StaffShell viewer={sales} currentPath="/app/deals">
+        <DealWorkspaceView workspace={ws} live={<PreviewLiveIndicator />} servicesTab={<DealServicesCard services={previewServicesView('sales')} intakeHref="/preview/bookform-owner--travellers" linkLabel="Open the booking" packageApprovalPending />} />
       </StaffShell>
     );
   }

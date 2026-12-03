@@ -1,13 +1,11 @@
 import type { ReactNode } from 'react';
-import { Button } from '@/components/ui/button';
 import { Card, CardBody, CardHeader, CardTitle } from '@/components/ui/card';
-import type { SupplierDetailView } from '@/modules/procurement/contracts';
+import type { PaymentMadeSupplierRow } from '@/modules/payments-made/contracts';
 import type { DecisionAction } from '@/views/accounts/supplier-forms';
 import type { DeskResult } from '@/views/accounts-desk/desk-kit';
 import { GST_STATES } from '@/views/b11/book-fields';
 import type { B11Action } from '@/views/b11/shapes';
 import type { ImportKind } from '@/views/booking-form/vn-types';
-import { SupplierBankSection } from '@/views/procurement-views';
 import { AddRateForm } from '@/views/purchase/work-forms';
 import { ImportView } from '@/views/settings/import-view';
 import type { SupplierFormActions } from '@/views/suppliers/forms';
@@ -55,33 +53,11 @@ const ACTIONS: SupplierFormActions = {
 };
 const PURCHASE_SERVICES = ['hotel', 'transfer', 'activity'] as const;
 
-const BANK_VIEW: SupplierDetailView = {
-  supplierId: SUP_MASTER.supplierId,
-  name: SUP_MASTER.name,
-  serviceTypes: ['hotel', 'transfer', 'activity'],
-  city: SUP_MASTER.city,
-  verificationStatus: SUP_MASTER.verification,
-  status: 'active',
-  contactName: null,
-  contactPhone: null,
-  contactEmail: null,
-  paymentTerms: null,
-  rowVersion: SUP_MASTER.rowVersion,
-  updatedAt: '2026-11-10T10:30:00Z',
-  verifiedAt: null,
-  verifiedByName: null,
-  canEdit: false,
-  canVerify: false,
-  beneficiaries: [
-    { revisionNo: 2, accountHolder: 'Sample Desert Travel Channel', bankName: 'Sample Bank', ifsc: 'SMPL0004321', accountLast4: '4821', status: 'unverified', createdAt: '2026-11-09T08:00:00Z', createdByName: 'Synthetic Purchase Jodhpur', approvedAt: null, approvedByName: null, canApprove: false },
-  ],
-};
-
-/* UX redesign R3: the Bank details tab and the header states it drives. */
-const VERIFIED_ON_HOLD: SupplierMaster = { ...SUP_MASTER, verification: 'verified', verifiedAt: '2026-11-06T09:00:00Z', verifiedByName: 'Synthetic Manager Jodhpur', bankState: 'on_hold' };
-const VERIFIED_NO_BANK: SupplierMaster = { ...VERIFIED_ON_HOLD, bankState: 'none', bank: null };
-const BANK_VIEW_MANAGER: SupplierDetailView = { ...BANK_VIEW, canVerify: false, beneficiaries: BANK_VIEW.beneficiaries.map((b) => ({ ...b, canApprove: true })) };
-const BANK_VIEW_EMPTY_EDIT: SupplierDetailView = { ...BANK_VIEW, canEdit: true, beneficiaries: [] };
+/* Declutter DC3: payments made to this supplier, recorded on tasks (synthetic). */
+const SUP_PAYMENTS: PaymentMadeSupplierRow[] = [
+  { id: 'a2000901-0000-4000-8000-000000000901', taskId: 'a2000701-0000-4000-8000-000000000701', dealId: 'a2000801-0000-4000-8000-000000000801', dealReference: 'SYN-JOD-547', department: 'purchase', amountPaise: '7400000', paymentMode: 'upi', paidOn: '2026-11-08' },
+  { id: 'a2000902-0000-4000-8000-000000000902', taskId: 'a2000701-0000-4000-8000-000000000701', dealId: 'a2000801-0000-4000-8000-000000000801', dealReference: 'SYN-JOD-547', department: 'purchase', amountPaise: '3000000', paymentMode: 'bank_transfer', paidOn: '2026-11-02' },
+];
 
 function register(viewer: ShellViewer, body: ReactNode, path = '/app/purchase/suppliers') {
   return (
@@ -107,7 +83,12 @@ function purchaseRegister(over: Partial<Parameters<typeof SupplierRegisterView>[
   );
 }
 
-function page(viewer: ShellViewer, supplier: SupplierMaster, tab: SupplierTab, over: { actions?: SupplierFormActions | null; preview?: SupplierPagePreview; verify?: boolean; who?: 'purchase' | 'flight' | 'manager'; bank?: SupplierDetailView } = {}) {
+function page(
+  viewer: ShellViewer,
+  supplier: SupplierMaster,
+  tab: SupplierTab,
+  over: { actions?: SupplierFormActions | null; preview?: SupplierPagePreview; who?: 'purchase' | 'flight' | 'manager'; payments?: PaymentMadeSupplierRow[] | 'error' } = {},
+) {
   const who = over.who ?? 'purchase';
   return register(
     viewer,
@@ -118,14 +99,7 @@ function page(viewer: ShellViewer, supplier: SupplierMaster, tab: SupplierTab, o
       states={GST_STATES}
       actions={over.actions === undefined ? ACTIONS : over.actions}
       searchHotels={A.acc2SupSearchHotels}
-      verifyAction={
-        over.verify ? (
-          <Button variant="primary" size="lg">
-            Verify details
-          </Button>
-        ) : undefined
-      }
-      bank={<SupplierBankSection supplier={over.bank ?? BANK_VIEW} />}
+      paymentsMade={tab === 'details' ? (over.payments ?? SUP_PAYMENTS) : undefined}
       preview={over.preview}
     />,
   );
@@ -169,7 +143,7 @@ function typed(values: Record<string, string>, body: ReactNode, firstOnly = fals
 const states: Record<string, () => ReactNode> = {
   /* Register */
   'acc2-supplier-register': () => purchaseRegister(),
-  'acc2-supplier-register-filtered': () => purchaseRegister({ filter: { kind: 'channel', bankState: 'on_hold', q: 'Sample' }, page: { items: [SUP_ROWS[1]!], nextAfter: null, hasMore: false } }),
+  'acc2-supplier-register-filtered': () => purchaseRegister({ filter: { kind: 'channel', status: 'active', q: 'Sample' }, page: { items: [SUP_ROWS[1]!], nextAfter: null, hasMore: false } }),
   'acc2-supplier-register-hotel': () => purchaseRegister({ filter: { hotelId: SUP_CATALOGUE.catalogueHotelId! }, hotelName: SUP_CATALOGUE.catalogueHotelName, page: { items: [SUP_ROWS[1]!], nextAfter: null, hasMore: false } }),
   'acc2-supplier-register-no-match': () => purchaseRegister({ filter: { q: '08ZZZZZ0000Z1Z0' }, page: { items: [], nextAfter: null, hasMore: false } }),
   'acc2-supplier-register-empty': () => purchaseRegister({ page: { items: [], nextAfter: null, hasMore: false } }),
@@ -182,42 +156,41 @@ const states: Record<string, () => ReactNode> = {
   'acc2-supplier-register-add-warnings': () =>
     purchaseRegister({
       createAction: act(A.acc2SupSaveWarnings),
-      createInitialState: { ok: true, message: 'Synthetic preview: supplier added. Its details are marked “Not verified”.', data: { warnings: [{ supplierId: SUP_ROWS[0]!.supplierId, name: SUP_ROWS[0]!.name, reasons: ['same_gstin'] }] } },
+      createInitialState: { ok: true, message: 'Synthetic preview: supplier added.', data: { warnings: [{ supplierId: SUP_ROWS[0]!.supplierId, name: SUP_ROWS[0]!.name, reasons: ['same_gstin'] }] } },
     }),
   'acc2-supplier-register-add-refused': () =>
     purchaseRegister({ createAction: act(A.acc2SupSaveExists), createInitialState: refusal('supplier_exists', 'A supplier with exactly this name already exists in this company. Open it instead, or use a different name.', 'name') }),
   'acc2-supplier-register-no-access': () => register(salesViewer, <SupplierRegisterNoAccess />),
   'acc2-supplier-register-add-open': () => purchaseRegister({ createOpen: true }),
-  'acc2-supplier-register-state-chip': () => purchaseRegister({ filter: { bankState: 'on_hold' }, page: { items: [SUP_ROWS[1]!, SUP_ROWS[3]!], nextAfter: null, hasMore: false } }),
+  // Declutter DC3: the state chips are "All suppliers" and "Archived" only.
+  'acc2-supplier-register-state-chip': () => purchaseRegister({ filter: { status: 'archived' }, page: { items: [{ ...SUP_ROWS[3]!, status: 'archived' }], nextAfter: null, hasMore: false } }),
   'acc2-supplier-register-accounts': () =>
     register(accountsImporter, <SupplierRegisterView viewer="accounts" filter={{}} page={{ items: [...SUP_ROWS, ...FLIGHT_SUP_ROWS], nextAfter: null, hasMore: false }} states={GST_STATES} serviceTypes={['hotel', 'transfer', 'activity', 'flight']} />),
 
   /* Supplier page */
   'acc2-supplier-page': () => page(purchaseViewer, SUP_MASTER, 'details'),
   'acc2-supplier-page-edit-refused': () => page(purchaseViewer, SUP_MASTER, 'details', { actions: { ...ACTIONS, update: act(A.acc2SupSaveGstin) }, preview: { editState: refusal('invalid_input', 'Check the highlighted field.', 'gstin') } }),
-  'acc2-supplier-page-manager': () => page(managerViewer, SUP_MASTER_MANAGER, 'details', { actions: null, verify: true, who: 'manager' }),
+  'acc2-supplier-page-manager': () => page(managerViewer, SUP_MASTER_MANAGER, 'details', { actions: null, who: 'manager' }),
   'acc2-supplier-page-contacts': () => page(purchaseViewer, SUP_MASTER, 'contacts'),
   'acc2-supplier-page-contact-add': () => page(purchaseViewer, SUP_MASTER, 'contacts', { preview: { contactOpen: true } }),
   'acc2-supplier-page-contact-refused': () =>
     page(purchaseViewer, SUP_MASTER, 'contacts', { actions: { ...ACTIONS, saveContact: act(A.acc2SupContactRefused) }, preview: { contactOpen: true, contactState: refusal('invalid_input', 'Give a phone number or an e-mail address.', 'phone') } }),
   'acc2-supplier-page-contact-remove': () => page(purchaseViewer, SUP_MASTER, 'contacts', { preview: { removeContactOpen: true } }),
-  'acc2-supplier-page-contacts-manager': () => page(managerViewer, SUP_MASTER_MANAGER, 'contacts', { actions: null, verify: true, who: 'manager' }),
+  'acc2-supplier-page-contacts-manager': () => page(managerViewer, SUP_MASTER_MANAGER, 'contacts', { actions: null, who: 'manager' }),
   'acc2-supplier-page-contacts-empty': () => page(purchaseViewer, { ...SUP_MASTER, contacts: [], primaryContact: null }, 'contacts'),
   'acc2-supplier-page-hotels': () => page(purchaseViewer, SUP_MASTER, 'hotels'),
   'acc2-supplier-page-hotels-empty': () => page(purchaseViewer, { ...SUP_MASTER, hotels: [], hotelCount: 0 }, 'hotels'),
   'acc2-supplier-page-hotel-link': () => page(purchaseViewer, SUP_MASTER, 'hotels', { preview: { linkOpen: true } }),
   'acc2-supplier-page-hotel-link-refused': () =>
     typed({ 'input[id$="-hotel"]': 'Sample Lake' }, page(purchaseViewer, SUP_MASTER, 'hotels', { actions: { ...ACTIONS, linkHotel: act(A.acc2SupLinkRefused) }, preview: { linkOpen: true, linkState: refusal('invalid_input', 'Choose the hotel from the list.', 'hotelId') } })),
-  'acc2-supplier-page-hotels-manager': () => page(managerViewer, SUP_MASTER_MANAGER, 'hotels', { actions: null, verify: true, who: 'manager' }),
+  'acc2-supplier-page-hotels-manager': () => page(managerViewer, SUP_MASTER_MANAGER, 'hotels', { actions: null, who: 'manager' }),
   'acc2-supplier-page-history': () => page(purchaseViewer, SUP_MASTER, 'history'),
   'acc2-supplier-page-history-empty': () => page(purchaseViewer, { ...SUP_MASTER, history: [] }, 'history'),
   'acc2-supplier-page-flight': () => page(flightViewer, SUP_MASTER_FLIGHT, 'details', { who: 'flight' }),
-  'acc2-supplier-page-bank': () => page(purchaseViewer, SUP_MASTER, 'bank'),
-  'acc2-supplier-page-on-hold': () => page(purchaseViewer, VERIFIED_ON_HOLD, 'details'),
-  'acc2-supplier-page-bank-manager': () => page(managerViewer, { ...VERIFIED_ON_HOLD, pan: 'ABCDE9876F', can: SUP_MASTER_MANAGER.can }, 'details', { actions: null, who: 'manager', bank: BANK_VIEW_MANAGER }),
-  'acc2-supplier-page-bank-manager-tab': () => page(managerViewer, { ...VERIFIED_ON_HOLD, pan: 'ABCDE9876F', can: SUP_MASTER_MANAGER.can }, 'bank', { actions: null, who: 'manager', bank: BANK_VIEW_MANAGER }),
-  'acc2-supplier-page-no-bank': () => page(purchaseViewer, VERIFIED_NO_BANK, 'details', { bank: BANK_VIEW_EMPTY_EDIT }),
-  'acc2-supplier-page-no-bank-tab': () => page(purchaseViewer, VERIFIED_NO_BANK, 'bank', { bank: BANK_VIEW_EMPTY_EDIT }),
+  /* Declutter DC3: no Bank details tab; Details ends with "Payments made" (recorded on tasks). */
+  'acc2-supplier-page-payments-empty': () => page(purchaseViewer, SUP_MASTER, 'details', { payments: [] }),
+  'acc2-supplier-page-payments-error': () => page(purchaseViewer, SUP_MASTER, 'details', { payments: 'error' }),
+  'acc2-supplier-page-created': () => register(purchaseViewer, <SupplierMasterPage supplier={SUP_MASTER} tab="details" viewer="purchase" states={GST_STATES} actions={ACTIONS} searchHotels={A.acc2SupSearchHotels} paymentsMade={[]} justCreated />),
   'acc2-supplier-page-loading': () => register(purchaseViewer, <SupplierPageLoading />),
   'acc2-supplier-page-error': () => register(purchaseViewer, <SupplierPageError />),
 

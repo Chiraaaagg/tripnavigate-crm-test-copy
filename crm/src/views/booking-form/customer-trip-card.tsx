@@ -1,20 +1,18 @@
 'use client';
 
-import { CalendarDays, CircleAlert, Download, Lock, MapPin, Pencil, UserRound, Users } from 'lucide-react';
+import { CircleAlert, UserRound } from 'lucide-react';
 import { useCallback, useEffect, useRef } from 'react';
-import { Button } from '@/components/ui/button';
-import { cn, focusRing } from '@/components/ui/cn';
 import { Field } from '@/components/ui/field';
+import { Input } from '@/components/ui/input';
 import { NumberStepper } from '@/components/ui/number-stepper';
 import { SaveStatus } from '@/components/ui/save-status';
 import { BOOKING_FORM_FIELD_ID as F, EMAIL_SHAPE, normalisePhone, parseCount, partyCounts, tripNights } from '@/modules/fulfilment/booking-form-model';
-import { CUSTOMER_MARKETS, CUSTOMER_TYPES, PAX_TOTAL_MAX, type BookingFormCore, type CustomerMarket, type CustomerType } from '@/modules/fulfilment/booking-form-contract';
+import { PAX_TOTAL_MAX, type BookingFormCore, type CustomerMarket, type CustomerType } from '@/modules/fulfilment/booking-form-contract';
 import { TRIP_SCOPE_LABEL, type TripScope } from '@/modules/fulfilment/contracts';
 import { SelectField, TextField } from '../b11/controls';
 import { dateText } from '../b11/book-fields';
 import { useSectionForm } from '../b11/draft-sync';
 import type { FieldRef, UiResult } from '../b11/form-kit';
-import { usePrefillField } from '../b11/prefill-inline';
 import type { B11Action, BookNowView } from '../b11/shapes';
 import { reasonRole, SAVED_ALREADY, SaveRecovery, useAutosave, useCardLatest } from './autosave-queue';
 import { HiddenDraftInputs, editableOf, errFor, useShownRefusal } from './form-helpers';
@@ -25,17 +23,28 @@ import { countsProblem, effectiveAdults } from './count-rules';
 export { countsProblem, effectiveAdults };
 
 /*
- * Step 1 · "Customer & trip" (Book now v2, owner-approved prototype step1).
- * Trip facts the Bitrix Deal sends sit in a locked bar at the top ("Trip
- * facts from the Bitrix Deal", with Correct); inputs are shown only for what
- * the Deal does not send. Travellers are three steppers (Adults, Children,
- * Infants); the total is their sum. The card saves itself (owner answer 2):
- * a moment after typing stops it runs the checks below and saves only when
- * all pass (lead ruling D1); otherwise the pill says "Not saved · needs a fix"
- * with the reason under the card. The leave-page warning stays. "Customer type
- * & market" stays as a closed group after the prototype's fields (owner
- * decision D3, 26 October 2026). Element ids are BOOKING_FORM_FIELD_ID.
+ * Step 1 · "Customer & trip" (Book now v2, owner-approved prototype step1;
+ * declutter of 3 December 2026, fixes-booknow.md item 1). Destination, dates,
+ * trip type and the traveller counts are ordinary labelled fields. A value the
+ * Bitrix Deal sends shows as a grey read-only field (rule 1 b: it changes only
+ * on the Deal) with one line saying so; a value the Deal leaves empty stays
+ * editable. Name, phone and email fill in on their own, with no "From Bitrix"
+ * tag. Travellers are three steppers (Adults, Children, Infants); the total is
+ * their sum. The card saves itself (owner answer 2): a moment after typing
+ * stops it runs the checks below and saves only when all pass (lead ruling
+ * D1); otherwise the pill says "Not saved · needs a fix" with the reason under
+ * the card. The leave-page warning stays. There is no contact tick (owner,
+ * 24 November 2026): the card neither sends nor requires it. "Customer type &
+ * market" is hidden (owner answer Q17); its saved values still post, so a save
+ * never clears them. Element ids are BOOKING_FORM_FIELD_ID.
  */
+
+/** The one line under Deal-sent (grey, read-only) fields. */
+export const DEAL_FIELDS_NOTE = 'Grey fields come from the Deal. To change them, change the Deal.';
+export const DEAL_FIELDS_REFRESH_NOTE = 'Changes made on the Deal show here within a few minutes.';
+const TRIP_NOTE_ID = 'bf-trip-note';
+/** Grey read-only look for a value the Deal sends (the text keeps full contrast). */
+const readOnlyClass = 'read-only:border-line-strong read-only:bg-wash read-only:text-copy read-only:hover:border-line-strong';
 
 export const CUSTOMER_TYPE_LABEL: Record<CustomerType, string> = { individual: 'Individual', b2d: 'B2D', corporate: 'Corporate', travel_agent: 'Travel agent' };
 export const MARKET_LABEL: Record<CustomerMarket, string> = { india: 'India', uae: 'UAE', other: 'Other' };
@@ -44,7 +53,6 @@ export const CUSTOMER_REFS: FieldRef[] = [
   { field: 'contactName', id: F.contactName, label: 'Enter the customer name.' },
   { field: 'mobile', id: F.mobile, label: 'Mobile number: 10 digits starting with 6 to 9.' },
   { field: 'email', id: F.email, label: 'Check the email address.' },
-  { field: 'contactConfirmed', id: F.contactConfirmed, label: 'Check the mobile or email with the customer, then tick the box.' },
   { field: 'destination', id: F.destination, label: 'Enter the destination.' },
   { field: 'tripScope', id: F.tripScope, label: 'Choose domestic or international.' },
   { field: 'tripStart', id: F.tripStart, label: 'Choose a valid travel date.' },
@@ -70,7 +78,6 @@ const PICK: Record<string, (v: CustomerValues) => unknown> = {
   contactName: (v) => v.contactName,
   mobile: (v) => v.mobile,
   email: (v) => v.email,
-  contactConfirmed: (v) => v.contactConfirmed,
   destination: (v) => v.destination,
   tripScope: (v) => v.scope,
   tripStart: (v) => v.start,
@@ -87,7 +94,6 @@ export interface CustomerValues {
   contactName: string;
   mobile: string;
   email: string;
-  contactConfirmed: boolean;
   destination: string;
   /** '' until somebody chooses (never a silent Domestic, Echo B-M3). */
   scope: TripScope | '';
@@ -102,7 +108,7 @@ export interface CustomerValues {
   market: string;
 }
 
-/** Which trip values the Bitrix Deal supplies (shown locked; inputs only for the rest). */
+/** Which trip values the Bitrix Deal supplies (grey read-only fields; the rest stay editable). */
 export function dealBacked(d: DealTripFactsView | null | undefined) {
   return {
     destination: Boolean(d?.destination),
@@ -130,7 +136,6 @@ export function customerInitial(vm: BookingFormCore, view: BookNowView, deal?: D
     contactName: c?.contactName ?? '',
     mobile: c?.mobile ?? '',
     email: c?.email ?? '',
-    contactConfirmed: c?.contactConfirmed ?? false,
     destination: d?.destination ?? vm.trip.destination ?? '',
     scope: d?.scope ?? vm.trip.scope ?? '',
     start: d?.start ?? vm.trip.start ?? '',
@@ -180,8 +185,26 @@ export function customerIssues(v: CustomerValues, deal: DealTripFactsView | null
     const split = countsProblem(v, true);
     if (split) out.push(split);
   }
-  if (!v.contactConfirmed) out.push('Check the mobile or email with the customer, then tick the box.');
   return out;
+}
+
+/**
+ * The field to put the cursor in for the card's first problem (the "Before you
+ * submit" row jumps here through the bf-focus-contact alias).
+ */
+export function customerFirstFieldId(v: CustomerValues, deal: DealTripFactsView | null): string {
+  const n = countsOf(v);
+  if (!v.contactName.trim()) return F.contactName;
+  if ((!v.mobile.trim() && !v.email.trim()) || (v.mobile.trim() && normalisePhone(v.mobile) === undefined)) return F.mobile;
+  if (v.email.trim() && !EMAIL_SHAPE.test(v.email.trim())) return F.email;
+  if (!v.destination.trim()) return F.destination;
+  if (!v.start) return F.tripStart;
+  if (v.start && v.end && v.end < v.start) return F.tripEnd;
+  if (!v.scope) return F.tripScope;
+  if (n.a === null || n.a < 1) return F.adults;
+  const from = dealBacked(deal);
+  if (from.total && !from.adults && countsProblem(v, true)) return F.adults;
+  return F.contactName;
 }
 
 /** "3 travellers (2 adults, 1 child)" */
@@ -189,17 +212,14 @@ export function travellersText(a: number, c: number, i: number) {
   return `${plural(a + c + i, 'traveller', 'travellers')} (${plural(a, 'adult', 'adults')}${c ? `, ${plural(c, 'child', 'children')}` : ''}${i ? `, ${plural(i, 'infant', 'infants')}` : ''})`;
 }
 
-/** Small "From Bitrix" tag inside a label (change 15). */
-export function FromBitrix() {
+/** A Deal-sent value: a labelled, grey, read-only field. The value posts through its own hidden input. */
+function DealField({ id, label, value }: { id: string; label: string; value: string }) {
   return (
-    <span className="ml-1.5 inline-flex items-center gap-1 rounded-[0.25rem] bg-brand-tint px-1.5 text-xs font-medium text-brand-deep">
-      <Download aria-hidden="true" className="size-3" />
-      From Bitrix
-    </span>
+    <Field htmlFor={id} label={label}>
+      <Input id={id} value={value} readOnly aria-describedby={TRIP_NOTE_ID} className={readOnlyClass} data-from-deal="true" />
+    </Field>
   );
 }
-
-const factChip = 'inline-flex items-center gap-1.25 rounded-full border border-line bg-card px-2.25 py-0.5 text-xs font-medium text-copy';
 
 export function CustomerTripCard({
   vm,
@@ -207,7 +227,6 @@ export function CustomerTripCard({
   action,
   onValues,
   dealFacts = null,
-  onCorrect,
 }: {
   vm: BookingFormCore;
   view: BookNowView;
@@ -216,8 +235,6 @@ export function CustomerTripCard({
   onValues?: (v: CustomerValues) => void;
   /** Trip facts read from the Bitrix Deal (null = none: every value is asked here). */
   dealFacts?: DealTripFactsView | null;
-  /** Opens "Correct trip details in Bitrix". */
-  onCorrect: () => void;
 }) {
   const from = dealBacked(dealFacts);
   const initial = customerInitial(vm, view, dealFacts);
@@ -242,19 +259,10 @@ export function CustomerTripCard({
   const refusal = useShownRefusal(f, (name) => PICK[name]);
   const err = errFor(CUSTOMER_REFS, refusal.fields);
   const set = <K extends keyof CustomerValues>(k: K, x: CustomerValues[K]) => {
-    f.setValues((s) => {
-      const next = { ...s, [k]: x };
-      // Changing the mobile or email asks for the confirmation again.
-      if ((k === 'mobile' || k === 'email') && x !== s[k]) next.contactConfirmed = false;
-      return next;
-    });
+    f.setValues((s) => ({ ...s, [k]: x }));
   };
-  const pfName = usePrefillField(F.contactName, 'contacts.contactName');
-  const pfMobile = usePrefillField(F.mobile, 'contacts.mobile');
-  const pfEmail = usePrefillField(F.email, 'contacts.email');
-  const fromBitrix = { name: Boolean(pfName.aside), mobile: Boolean(pfMobile.aside), email: Boolean(pfEmail.aside) };
 
-  // After "Refresh from Bitrix now" the Deal's values differ from the stored ones: store them once.
+  // When the Deal's values differ from the stored ones (Book now reads the Deal on every open): store them once.
   const stored = customerInitial(vm, view, null);
   const dealNewer = Boolean(dealFacts) && (['destination', 'start', 'end', 'scope', 'adults', 'children', 'infants'] as const).some((k) => from[k] && String(initial[k]) !== String(stored[k]));
 
@@ -282,18 +290,12 @@ export function CustomerTripCard({
   const latest = useCardLatest(f, save);
 
   const n = countsOf(v);
-  const locked = from.adults;
   const nights = tripNights(v.start || null, v.end || null);
-  const lockedTrip = Boolean(dealFacts) && (from.destination || from.start || from.adults);
-  const need = (k: 'destination' | 'start' | 'end' | 'scope') => !from[k];
+  const anyFromDeal = Boolean(dealFacts) && (['destination', 'start', 'end', 'scope', 'adults', 'children', 'infants'] as const).some((k) => from[k]);
   const stepper = (key: 'adults' | 'children' | 'infants', label: string, id: string) =>
     from[key] ? (
-      <div key={key} className="flex flex-col gap-1.5">
-        <span className="font-semibold text-ink">{label}</span>
-        <p id={id} tabIndex={-1} className="m-0 flex min-h-11 items-center gap-1.5 outline-none">
-          <b className="text-lg text-ink tabular-nums">{v[key]}</b>
-          <span className="text-sm text-quiet">from the Deal</span>
-        </p>
+      <div key={key}>
+        <DealField id={id} label={label} value={v[key]} />
         <input type="hidden" name={key} value={v[key]} />
       </div>
     ) : (
@@ -312,6 +314,7 @@ export function CustomerTripCard({
         />
       </Field>
     );
+  const allCountsFromDeal = from.adults && from.children && from.infants;
   const totalHint =
     from.total && !from.adults
       ? `Total: ${v.paxTotal} (from the Deal). A passenger row appears for each one below.`
@@ -326,142 +329,83 @@ export function CustomerTripCard({
         <div className="p-5 max-sm:p-4">
           {/* Old links to #trip land here. */}
           <span id="trip" data-focus-target="customer-heading" />
+          {/* "Before you submit" (contract section 7): the customer row's focus id points at the first field to fix. */}
+          <span id="bf-focus-contact" data-focus-target={customerFirstFieldId(v, dealFacts)} hidden />
           <HiddenDraftInputs view={view} base={f.base} result={f.state} />
           <input type="hidden" name="paxTotal" value={postedTotal(v, dealFacts)} />
-          {lockedTrip ? (
-            <div className="mb-4.5 flex items-start gap-3 rounded-control bg-wash px-3.5 py-3" data-slot="deal-facts">
-              <Lock aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-quiet" />
-              <div className="min-w-0 flex-1">
-                <p className="m-0 font-semibold text-ink">Trip facts from the Bitrix Deal</p>
-                <ul className="m-0 mt-[0.5rem] flex list-none flex-wrap gap-1.5 p-0" aria-label="Trip facts">
-                  {from.destination ? (
-                    <li className={factChip}>
-                      <MapPin aria-hidden="true" className="size-3" />
-                      {v.destination}
-                    </li>
-                  ) : null}
-                  {from.start ? (
-                    <li className={factChip}>
-                      <CalendarDays aria-hidden="true" className="size-3" />
-                      {dateText(v.start)}
-                      {from.end && v.end ? ` – ${dateText(v.end)}` : ''}
-                      {nights !== null ? ` · ${plural(nights, 'night', 'nights')}` : ''}
-                    </li>
-                  ) : null}
-                  {from.adults && n.a !== null ? (
-                    <li className={factChip}>
-                      <Users aria-hidden="true" className="size-3" />
-                      {travellersText(n.a, n.c, n.i)}
-                    </li>
-                  ) : null}
-                  {from.scope && scopeLabel ? <li className={factChip}>{scopeLabel}</li> : null}
-                </ul>
-                <p className="m-0 mt-1.5 text-sm text-quiet">Read from Bitrix {dateText(dealFacts?.readAt ?? null) ?? ''}. These are locked here so the booking always matches the Deal.</p>
-              </div>
-              {editable ? (
-                <Button variant="link" className="min-h-10 shrink-0" onClick={onCorrect}>
-                  <Pencil aria-hidden="true" />
-                  Correct
-                </Button>
-              ) : null}
-            </div>
-          ) : null}
           <div className="grid grid-cols-1 gap-4 min-[381px]:grid-cols-2 sm:grid-cols-3">
-            <TextField id={F.contactName} name="contactName" label={<>Name{fromBitrix.name ? <FromBitrix /> : null}</>} value={v.contactName} onChange={(x) => set('contactName', x)} error={err('contactName')} maxLength={120} autoComplete="name" disabled={!editable} />
-            <TextField id={F.mobile} name="mobile" label={<>Phone{fromBitrix.mobile ? <FromBitrix /> : null}</>} type="tel" inputMode="tel" value={v.mobile} onChange={(x) => set('mobile', x)} error={err('mobile')} maxLength={16} autoComplete="tel-national" disabled={!editable} />
-            <TextField id={F.email} name="email" label={<>Email{fromBitrix.email ? <FromBitrix /> : null}</>} type="email" inputMode="email" value={v.email} onChange={(x) => set('email', x)} error={err('email')} maxLength={254} autoComplete="email" disabled={!editable} />
+            <TextField id={F.contactName} name="contactName" label="Name" value={v.contactName} onChange={(x) => set('contactName', x)} error={err('contactName')} maxLength={120} autoComplete="name" disabled={!editable} />
+            <TextField id={F.mobile} name="mobile" label="Phone" type="tel" inputMode="tel" value={v.mobile} onChange={(x) => set('mobile', x)} error={err('mobile')} maxLength={16} autoComplete="tel-national" disabled={!editable} />
+            <TextField id={F.email} name="email" label="Email" type="email" inputMode="email" value={v.email} onChange={(x) => set('email', x)} error={err('email')} maxLength={254} autoComplete="email" disabled={!editable} />
           </div>
-          {/* Deal-backed values still post, so the booking keeps its copy; the server takes the Deal's value. */}
+          {/* Deal-sent values post through hidden inputs, so the booking keeps its copy; the server takes the Deal's value. */}
           {from.destination ? <input type="hidden" name="destination" value={v.destination} /> : null}
           {from.start ? <input type="hidden" name="tripStart" value={v.start} /> : null}
           {from.end ? <input type="hidden" name="tripEnd" value={v.end} /> : null}
           {from.scope ? <input type="hidden" name="tripScope" value={v.scope} /> : null}
-          {need('destination') || need('start') || need('end') || need('scope') ? (
-            <div className="mt-4 grid grid-cols-1 gap-4 min-[381px]:grid-cols-2 sm:grid-cols-4">
-              {need('destination') ? <TextField id={F.destination} name="destination" label="Destination" value={v.destination} onChange={(x) => set('destination', x)} error={err('destination')} maxLength={200} disabled={!editable} /> : null}
-              {need('start') ? <TextField id={F.tripStart} name="tripStart" label="Travel date" type="date" value={v.start} onChange={(x) => set('start', x)} error={err('tripStart')} disabled={!editable} /> : null}
-              {need('end') ? <TextField id={F.tripEnd} name="tripEnd" label="Return date" type="date" min={v.start || undefined} value={v.end} onChange={(x) => set('end', x)} error={err('tripEnd')} disabled={!editable} /> : null}
-              {need('scope') ? (
-                <SelectField
-                  id={F.tripScope}
-                  name="tripScope"
-                  label="Trip"
-                  value={v.scope}
-                  onChange={(x) => set('scope', x as TripScope | '')}
-                  options={[{ value: '', label: 'Choose' }, ...(['domestic', 'international'] as const).map((s) => ({ value: s, label: TRIP_SCOPE_LABEL[s] }))]}
-                  error={err('tripScope')}
-                  disabled={!editable}
-                />
-              ) : null}
+          <div className="mt-4 grid grid-cols-1 gap-4 min-[381px]:grid-cols-2 sm:grid-cols-4">
+            {from.destination ? (
+              <DealField id={F.destination} label="Destination" value={v.destination} />
+            ) : (
+              <TextField id={F.destination} name="destination" label="Destination" value={v.destination} onChange={(x) => set('destination', x)} error={err('destination')} maxLength={200} disabled={!editable} />
+            )}
+            {from.start ? (
+              <DealField id={F.tripStart} label="Travel date" value={dateText(v.start) ?? v.start} />
+            ) : (
+              <TextField id={F.tripStart} name="tripStart" label="Travel date" type="date" value={v.start} onChange={(x) => set('start', x)} error={err('tripStart')} disabled={!editable} />
+            )}
+            {from.end ? (
+              <DealField id={F.tripEnd} label="Return date" value={`${dateText(v.end) ?? v.end}${nights !== null ? ` · ${plural(nights, 'night', 'nights')}` : ''}`} />
+            ) : (
+              <TextField
+                id={F.tripEnd}
+                name="tripEnd"
+                label="Return date"
+                type="date"
+                min={v.start || undefined}
+                value={v.end}
+                onChange={(x) => set('end', x)}
+                error={err('tripEnd')}
+                hint={nights !== null ? plural(nights, 'night', 'nights') : undefined}
+                disabled={!editable}
+              />
+            )}
+            {from.scope ? (
+              <DealField id={F.tripScope} label="Trip type" value={scopeLabel ?? ''} />
+            ) : (
+              <SelectField
+                id={F.tripScope}
+                name="tripScope"
+                label="Trip type"
+                value={v.scope}
+                onChange={(x) => set('scope', x as TripScope | '')}
+                options={[{ value: '', label: 'Choose' }, ...(['domestic', 'international'] as const).map((s) => ({ value: s, label: TRIP_SCOPE_LABEL[s] }))]}
+                error={err('tripScope')}
+                disabled={!editable}
+              />
+            )}
+          </div>
+          <div role="group" aria-labelledby="bf-travellers-label" className="mt-4.5 border-t border-line pt-4">
+            <div id="bf-travellers-label" className="mb-2.5 font-semibold text-ink">
+              Travellers
             </div>
+            <div className="grid grid-cols-1 gap-4 min-[381px]:grid-cols-2 sm:grid-cols-3">
+              {stepper('adults', 'Adults', F.adults)}
+              {stepper('children', 'Children', F.children)}
+              {stepper('infants', 'Infants', F.infants)}
+            </div>
+            <p id={F.paxTotal} tabIndex={-1} className={allCountsFromDeal ? 'sr-only' : 'm-0 mt-[0.5rem] text-sm text-quiet outline-none'} aria-live="polite">
+              {totalHint}
+            </p>
+          </div>
+          {anyFromDeal ? (
+            <p id={TRIP_NOTE_ID} className="m-0 mt-3 text-sm text-quiet" data-slot="deal-fields-note">
+              {DEAL_FIELDS_NOTE} {DEAL_FIELDS_REFRESH_NOTE}
+            </p>
           ) : null}
-          {locked ? (
-            <>
-              <input type="hidden" name="adults" value={v.adults} />
-              <input type="hidden" name="children" value={v.children} />
-              <input type="hidden" name="infants" value={v.infants} />
-            </>
-          ) : (
-            <div role="group" aria-labelledby="bf-travellers-label" className="mt-4.5 border-t border-line pt-4">
-              <div id="bf-travellers-label" className="mb-2.5 font-semibold text-ink">
-                Travellers
-              </div>
-              <div className="grid grid-cols-1 gap-4 min-[381px]:grid-cols-2 sm:grid-cols-3">
-                {stepper('adults', 'Adults', F.adults)}
-                {stepper('children', 'Children', F.children)}
-                {stepper('infants', 'Infants', F.infants)}
-              </div>
-              <p id={F.paxTotal} tabIndex={-1} className="m-0 mt-[0.5rem] text-sm text-quiet outline-none" aria-live="polite">
-                {totalHint}
-              </p>
-            </div>
-          )}
-          <label htmlFor={F.contactConfirmed} className="mt-4.5 flex cursor-pointer items-start gap-2.5">
-            <input
-              id={F.contactConfirmed}
-              name="contactConfirmed"
-              type="checkbox"
-              checked={v.contactConfirmed}
-              onChange={(e) => set('contactConfirmed', e.target.checked)}
-              disabled={!editable}
-              aria-describedby={`${F.contactConfirmed}-hint`}
-              aria-invalid={err('contactConfirmed') ? true : undefined}
-              className={cn('m-0 mt-0.5 size-4 shrink-0 cursor-pointer accent-brand-strong', focusRing)}
-            />
-            <span>
-              <b className="text-ink">I confirmed the contact details with the customer</b>
-              <span id={`${F.contactConfirmed}-hint`} className="block text-sm text-quiet">
-                {dealFacts && (fromBitrix.mobile || fromBitrix.email || fromBitrix.name) ? 'Ticking this also marks the mobile number and email from Bitrix as checked.' : 'Changing the phone or email asks again.'}
-              </span>
-            </span>
-          </label>
-          <details className="group/ct mt-4.5 border-t border-line pt-3.5">
-            <summary className={cn('w-fit cursor-pointer rounded-chip font-semibold text-brand-strong group-open/ct:mb-3.5', focusRing)}>Customer type &amp; market</summary>
-            <div className="grid grid-cols-1 gap-4 min-[381px]:grid-cols-2">
-              <SelectField
-                id={F.customerType}
-                name="customerType"
-                label="Customer type"
-                optional
-                value={v.customerType}
-                onChange={(x) => set('customerType', x)}
-                options={[{ value: '', label: 'Choose' }, ...CUSTOMER_TYPES.map((t) => ({ value: t, label: CUSTOMER_TYPE_LABEL[t] }))]}
-                error={err('customerType')}
-                disabled={!editable}
-              />
-              <SelectField
-                id={F.market}
-                name="market"
-                label="Market"
-                optional
-                value={v.market}
-                onChange={(x) => set('market', x)}
-                options={[{ value: '', label: 'Choose' }, ...CUSTOMER_MARKETS.map((m) => ({ value: m, label: MARKET_LABEL[m] }))]}
-                error={err('market')}
-                disabled={!editable}
-              />
-            </div>
-          </details>
+          {/* Customer type & market are hidden (owner answer Q17); the saved values still post, so a save keeps them. */}
+          <input type="hidden" name="customerType" value={v.customerType} />
+          <input type="hidden" name="market" value={v.market} />
           {reason ? (
             <p id="why-customer" role={reasonRole(save)} className="m-0 mt-3 flex items-start gap-1.5 text-sm font-medium text-status-danger">
               <CircleAlert aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />

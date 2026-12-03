@@ -1,6 +1,7 @@
-import { HandCoins, SearchX } from 'lucide-react';
+import { Ban, CircleCheck, HandCoins, Hourglass, MinusCircle, PlayCircle, RotateCcw, SearchX } from 'lucide-react';
 import Link from 'next/link';
 import { buttonVariants } from '@/components/ui/button';
+import { StatusBadge, type StatusTone } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
 import { cn, focusRing } from '@/components/ui/cn';
 import { PageHeader } from '@/components/ui/page-header';
@@ -9,10 +10,9 @@ import { StateBlock } from '@/components/ui/state-block';
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { dayText } from '@/lib/format';
 import { formatPaise } from '@/modules/deals/dto';
-import { HOLD_REASON_TEXT, PAYMENT_PART_LABEL, type PurchasePaymentRequestView } from '@/modules/supplier-money/contracts';
+import { HOLD_REASON_TEXT, PAYMENT_PART_LABEL, PAYMENT_STATUS_LABEL, type PurchasePaymentRequestView, type SupplierPaymentStatus } from '@/modules/supplier-money/contracts';
 import { matchesSearch, parseQueueSearch } from '../department/queue-show';
 import { QueueShowTabs } from '../department/task-frame';
-import { PaymentStatusBadge } from './work-tab';
 
 /*
  * Purchase "Payment requests" (prototype #/app/purchase/payments; R3 C1,
@@ -22,6 +22,34 @@ import { PaymentStatusBadge } from './work-tab';
  * sort, one row per request. Everything works on the rows already returned.
  * No company funding amount or reason and no payment proof is ever shown.
  */
+
+const PAYMENT_LOOK: Record<SupplierPaymentStatus, { tone: StatusTone; icon: typeof CircleCheck }> = {
+  pending: { tone: 'warning', icon: Hourglass },
+  approved: { tone: 'info', icon: PlayCircle },
+  returned: { tone: 'danger', icon: RotateCcw },
+  cancelled: { tone: 'neutral', icon: MinusCircle },
+  paid: { tone: 'info', icon: HandCoins },
+  verified: { tone: 'success', icon: CircleCheck },
+};
+
+/** Status of an old payment request (moved here from the Work tab in DC3: the Work tab no longer lists requests). */
+export function PaymentStatusBadge({ r }: { r: Pick<PurchasePaymentRequestView, 'status' | 'route' | 'onHold' | 'holdReason'> }) {
+  if (r.onHold && r.holdReason === 'bank_details_on_hold' && r.status === 'approved') {
+    return (
+      <StatusBadge tone="warning" icon={Ban} wrap>
+        <span className="sr-only">Payment request: </span>Approved · on hold
+      </StatusBadge>
+    );
+  }
+  const look = PAYMENT_LOOK[r.status];
+  const label = r.status === 'pending' ? (r.route === 'manager' ? 'Waiting for the branch Manager' : 'Waiting for Accounts') : PAYMENT_STATUS_LABEL[r.status];
+  return (
+    <StatusBadge tone={look.tone} icon={look.icon} wrap>
+      <span className="sr-only">Payment request: </span>
+      {label}
+    </StatusBadge>
+  );
+}
 
 export type PaymentsShow = 'open' | 'returned' | 'paid' | 'all';
 

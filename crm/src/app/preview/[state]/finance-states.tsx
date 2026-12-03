@@ -26,7 +26,8 @@ import type {
   UnresolvedCashKind,
 } from '@/modules/finance/contracts';
 import type { ProcurementActionResult } from '@/modules/procurement/contracts';
-import { CashOverviewView, FinancePolicyPageView } from '@/views/finance-cash-views';
+import { CashOverviewView } from '@/views/finance-cash-views';
+import { MoneyRulesView } from '@/views/settings/money-rules-view';
 import { CompanyDestinationsView } from '@/views/finance-destination-views';
 import type { DestinationDetailState, FinanceAction, FinanceActions, FinanceActionState } from '@/views/finance-forms';
 import {
@@ -1086,14 +1087,16 @@ const states: Record<string, (tab?: string) => ReactNode> = {
       <CashOverviewView overview={{ ...cash, branches: [] }} actions={actions} viewer={accounts} />
     </StaffShell>
   ),
+  // Declutter (DC6): Money rules is MoneyRulesView on the live page, so these three states show it too (no
+  // disclaimer, no deposit days or daily count, no company accounts link).
   'finance-policy': () => (
     <SettingsShell viewer={owner} currentPath="/app/admin/finance-policy">
-      <FinancePolicyPageView page={policyPage} actions={actions} paymentModes={moneyRulesModel(switchStates())} companyAccountsHref="/app/accounts/destinations" />
+      <MoneyRulesView page={policyPage} actions={actions} paymentModes={moneyRulesModel(switchStates())} />
     </SettingsShell>
   ),
   'finance-policy-error': () => (
     <SettingsShell viewer={owner} currentPath="/app/admin/finance-policy">
-      <FinancePolicyPageView
+      <MoneyRulesView
         page={policyPage}
         actions={actions}
         editInitialState={{
@@ -1106,7 +1109,7 @@ const states: Record<string, (tab?: string) => ReactNode> = {
   ),
   'finance-policy-readonly': () => (
     <SettingsShell viewer={owner} currentPath="/app/admin/finance-policy">
-      <FinancePolicyPageView page={{ ...policyPage, canEdit: false, scheduled: [] }} actions={actions} />
+      <MoneyRulesView page={{ ...policyPage, canEdit: false, scheduled: [] }} actions={actions} />
     </SettingsShell>
   ),
   'finance-no-access': () => (

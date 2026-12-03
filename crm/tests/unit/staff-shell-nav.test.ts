@@ -316,41 +316,33 @@ const ZERO: MyWorkCounts = {
 };
 const keys = (counts: MyWorkCounts, roles: typeof NO_HOME_ROLES) => homeRows(counts, roles).map((r) => r.key);
 
-describe('homeRows: "What needs you" shows only counts that apply (plan T4)', () => {
-  it('Sales and Manager: drafts, returned, missing details, confirmed deals needing a booking; never "Requests to approve"', () => {
+describe('homeRows: "What needs you" shows only counts that apply (plan T4; declutter, build contract section 4)', () => {
+  it('Sales and Manager: one drafts row, returned, confirmed deals needing a booking; no missing details row; never "Requests to approve"', () => {
     const roles = { ...NO_HOME_ROLES, bookings: true };
-    expect(keys({ ...ZERO, requestsToApprove: 0 }, roles)).toEqual(['waitingForMe', 'returnedToMe', 'missingDetails', 'intakeNeeded']);
-    expect(homeRows({ ...ZERO, waitingForMe: 3 }, roles)[0]).toMatchObject({ label: 'Booking drafts you can continue', count: 3, href: '/app/deals' });
+    expect(keys({ ...ZERO, requestsToApprove: 0 }, roles)).toEqual(['waitingForMe', 'returnedToMe', 'intakeNeeded']);
+    expect(keys({ ...ZERO, missingDetails: 4 }, roles)).not.toContain('missingDetails');
+    expect(homeRows({ ...ZERO, waitingForMe: 3 }, roles)[0]).toMatchObject({ label: 'Booking drafts to finish', count: 3, href: '/app/deals' });
   });
 
-  it('every count names its scope (Sales: your deals; Manager: your deals and branches)', () => {
-    expect(homeRows(ZERO, { ...NO_HOME_ROLES, bookings: true }).map((r) => r.label)).toEqual([
-      'Booking drafts you can continue',
-      'Returned by Accounts (your deals)',
-      'Booking drafts missing details (your deals)',
-      'Confirmed deals needing a booking (your deals)',
-    ]);
-    expect(homeRows(ZERO, { ...NO_HOME_ROLES, bookings: true, branchManager: true }).map((r) => r.label)).toEqual([
-      'Booking drafts you can continue',
-      'Returned by Accounts (your deals and branches)',
-      'Booking drafts missing details (your deals and branches)',
-      'Confirmed deals needing a booking (your deals and branches)',
-    ]);
+  it('row names carry no scope suffix: Sales and Manager read the same words', () => {
+    const words = ['Booking drafts to finish', 'Returned by Accounts', 'Confirmed deals needing a booking'];
+    expect(homeRows(ZERO, { ...NO_HOME_ROLES, bookings: true }).map((r) => r.label)).toEqual(words);
+    expect(homeRows(ZERO, { ...NO_HOME_ROLES, bookings: true, branchManager: true }).map((r) => r.label)).toEqual(words);
   });
 
   it('Purchase, Flight: one row for their own queue, no Sales-only zeros', () => {
     expect(homeRows({ ...ZERO, waitingForMe: 5 }, { ...NO_HOME_ROLES, purchase: true })).toEqual([
-      expect.objectContaining({ key: 'waitingForMe', count: 5, href: '/app/purchase', action: 'Open Purchase tasks' }),
+      expect.objectContaining({ key: 'waitingForMe', label: 'Purchase tasks to take or finish', count: 5, href: '/app/purchase', action: 'Open Purchase tasks' }),
     ]);
     // Flight build (migration 20261201000150, contract D12): waitingForMe no longer counts flight tasks, so a Flight-only
-    // person gets no combined row; Flight's own rows come from flight_home_counts (flightRows), one row per key.
+    // person gets no combined row; Flight's own rows come from flight_home_counts (flightRows).
     expect(homeRows(ZERO, { ...NO_HOME_ROLES, flight: true })).toEqual([]);
-    expect(flightRows({ flightDealsNotTaken: 2, flightDealsMine: 1, flightBookingChanged: 0, flightChangesDecided: 0, flightReadyToFinish: 0,
+    // Declutter: "not taken" and "yours in progress" are one row (the two counts never overlap, so they are added).
+    const queue = flightRows({ flightDealsNotTaken: 2, flightDealsMine: 1, flightBookingChanged: 0, flightChangesDecided: 0, flightReadyToFinish: 0,
       salesFlightChangesToDecide: null, salesTravellersToName: null } as unknown as Parameters<typeof flightRows>[0], null,
-    { ...NO_HOME_ROLES, flight: true })).toEqual(expect.arrayContaining([
-      expect.objectContaining({ key: 'flightDealsNotTaken', count: 2, href: '/app/flight' }),
-      expect.objectContaining({ key: 'flightDealsMine', count: 1 }),
-    ]));
+    { ...NO_HOME_ROLES, flight: true });
+    expect(queue[0]).toEqual(expect.objectContaining({ key: 'flightDealsNotTaken', label: 'Flight tasks to take or finish', count: 3, href: '/app/flight' }));
+    expect(queue.map((r) => r.key)).not.toContain('flightDealsMine');
     // Flight build (lead UI review, 5 Nov 2026; migration 0180): precise links per row; Sales rows open the one Deal.
     const precise = flightRows({ flightDealsNotTaken: 0, flightDealsMine: 0, flightBookingChanged: 1, flightChangesDecided: 1, flightReadyToFinish: 1,
       salesFlightChangesToDecide: 1, salesFlightChangesToDecideDealId: 'd-one', salesTravellersToName: 2, salesTravellersToNameDealId: null,
@@ -359,6 +351,7 @@ describe('homeRows: "What needs you" shows only counts that apply (plan T4)', ()
     expect(href('flightBookingChanged')).toBe('/app/flight?show=mine&only=booking_changed');
     expect(href('flightChangesDecided')).toBe('/app/flight?show=mine&only=change_decision');
     expect(href('flightReadyToFinish')).toBe('/app/flight?show=mine&only=ready');
+    expect(precise.find((r) => r.key === 'flightReadyToFinish')?.label).toBe('Tickets to mark done');
     expect(precise.find((r) => r.key === 'salesFlightChangesToDecide')).toMatchObject({ href: '/app/deals/d-one?tab=services', action: 'Open the deal' });
     expect(precise.find((r) => r.key === 'salesTravellersToName')).toMatchObject({ href: '/app/deals', action: 'Open deals' });
     // Contract Addendum 2 (R3): Flight sees the travellers Sales has named; the row shows only when there is one.
@@ -370,17 +363,18 @@ describe('homeRows: "What needs you" shows only counts that apply (plan T4)', ()
 
   it('Visa desk: one row that opens the desk in one click (no duplicate of the same number)', () => {
     const rows = homeRows({ ...ZERO, waitingForMe: 2, visaTasksWaiting: 2 }, { ...NO_HOME_ROLES, visa: true });
-    expect(rows).toEqual([expect.objectContaining({ key: 'visaTasksWaiting', count: 2, href: '/app/visa' })]);
+    expect(rows).toEqual([expect.objectContaining({ key: 'visaTasksWaiting', label: 'Visa and passport tasks to take or finish', count: 2, href: '/app/visa' })]);
   });
 
-  it('Accounts: reviews, receipts, reported payments and department costs; no Sales-only zeros', () => {
-    const rows = homeRows({ ...ZERO, waitingForMe: 4, receiptsToVerify: 2, claimsToProcess: 1, expensesToReview: 0 }, { ...NO_HOME_ROLES, accounts: true });
-    expect(rows.map((r) => [r.key, r.href])).toEqual([
-      ['waitingForMe', '/app/accounts?filter=needs_review'],
-      ['receiptsToVerify', '/app/accounts?filter=awaiting_verification'],
-      ['claimsToProcess', '/app/accounts/claims'],
-      ['expensesToReview', '/app/accounts/expenses'],
+  it('Accounts: Packages to approve, Customer payments to check, Receipts left unchecked only when above zero; no Department costs', () => {
+    const accounts = { ...NO_HOME_ROLES, accounts: true };
+    const counts: MyWorkCounts = { ...ZERO, waitingForMe: 4, receiptsToVerify: 2, claimsToProcess: 1, expensesToReview: 3 };
+    expect(homeRows(counts, accounts).map((r) => [r.key, r.label, r.href])).toEqual([
+      ['waitingForMe', 'Packages to approve', '/app/accounts'],
+      ['claimsToProcess', 'Customer payments to check', '/app/accounts/claims'],
+      ['receiptsToVerify', 'Receipts left unchecked', '/app/accounts/claims'],
     ]);
+    expect(keys({ ...counts, receiptsToVerify: 0 }, accounts)).toEqual(['waitingForMe', 'claimsToProcess']);
   });
 
   it('a count the database returned as null (not applicable) is hidden', () => {
@@ -394,7 +388,7 @@ describe('homeRows: "What needs you" shows only counts that apply (plan T4)', ()
   it('several roles: one combined "waiting" row plus each role\'s own rows', () => {
     const rows = homeRows({ ...ZERO, waitingForMe: 7 }, { ...NO_HOME_ROLES, bookings: true, purchase: true });
     expect(rows[0]).toMatchObject({ key: 'waitingForMe', label: 'Waiting for you across your roles', count: 7 });
-    expect(rows.map((r) => r.key)).toEqual(['waitingForMe', 'returnedToMe', 'missingDetails', 'intakeNeeded']);
+    expect(rows.map((r) => r.key)).toEqual(['waitingForMe', 'returnedToMe', 'intakeNeeded']);
   });
 
   it('homeWorkRoles follows the memberships and the Accounts menu rule', () => {
@@ -411,7 +405,7 @@ describe('homeRows: drafts read draftsToContinue (Batch 1), never waitingForMe',
   const bookings = { ...NO_HOME_ROLES, bookings: true };
   it('Sales: the drafts row shows draftsToContinue; no combined row', () => {
     const rows = homeRows({ ...ZERO, waitingForMe: 9, draftsToContinue: 2 }, bookings);
-    expect(rows[0]).toMatchObject({ key: 'draftsToContinue', label: 'Booking drafts you can continue', count: 2, href: '/app/deals' });
+    expect(rows[0]).toMatchObject({ key: 'draftsToContinue', label: 'Booking drafts to finish', count: 2, href: '/app/deals' });
     expect(rows.map((r) => r.key)).not.toContain('waitingForMe');
   });
 
@@ -419,7 +413,7 @@ describe('homeRows: drafts read draftsToContinue (Batch 1), never waitingForMe',
     const rows = homeRows({ ...ZERO, waitingForMe: 7, draftsToContinue: 2 }, { ...bookings, purchase: true });
     expect(rows.slice(0, 2)).toEqual([
       expect.objectContaining({ key: 'draftsToContinue', count: 2 }),
-      expect.objectContaining({ key: 'waitingForMe', count: 5, label: 'Purchase tasks not taken yet, or yours in progress', href: '/app/purchase' }),
+      expect.objectContaining({ key: 'waitingForMe', count: 5, label: 'Purchase tasks to take or finish', href: '/app/purchase' }),
     ]);
   });
 
@@ -429,44 +423,32 @@ describe('homeRows: drafts read draftsToContinue (Batch 1), never waitingForMe',
   });
 });
 
-describe('Home summary: never a total of overlapping rows (Echo M3, DA-134)', () => {
-  it('drafts and drafts missing details overlap, so the summary names no number', async () => {
+describe('Home summary: counts lists, never a total of overlapping rows (Echo M3, DA-134; declutter)', () => {
+  it('drafts missing details are part of the drafts, so there is one drafts row and the summary names the number of lists', async () => {
     const { homeSummary } = await import('@/views/home-view');
     const rows = homeRows({ ...ZERO, waitingForMe: 5, draftsToContinue: 5, missingDetails: 1, intakeNeeded: 2 }, { ...NO_HOME_ROLES, bookings: true, branchManager: true });
-    // 5 drafts (1 of them missing details) + 2 deals needing a booking = 7 pieces of work, not 8.
+    // 5 drafts (1 of them missing details) + 2 deals needing a booking: two lists with work, not 7 or 8 pieces of work.
     expect(rows.map((r) => [r.key, r.count])).toEqual([
       ['draftsToContinue', 5],
       ['returnedToMe', 0],
-      ['missingDetails', 1],
       ['intakeNeeded', 2],
     ]);
-    expect(homeSummary(rows)).toBe('Work is waiting for you below.');
-    expect(homeSummary(rows)).not.toMatch(/\d/);
+    expect(homeSummary(rows, true)).toBe('2 lists have work waiting for you in your branch.');
+    expect(homeSummary(rows)).toBe('2 lists have work waiting for you.');
     expect(homeSummary(homeRows(ZERO, { ...NO_HOME_ROLES, bookings: true }))).toBe('Nothing needs you right now.');
   });
 });
 
-describe('homeRows: quotation rows (Batch 3, FP-081)', () => {
+describe('homeRows: no quotation rows (declutter: Quotations are a hidden area)', () => {
   const sales = { ...NO_HOME_ROLES, bookings: true, quotations: true };
-  it('Sales who may see Quotations: "Quotation drafts to finish" and "Accepted quotations to link", each opening the list with the same filter in scope all', () => {
-    const rows = homeRows({ ...ZERO, quotationDraftsToFinish: 2, acceptedQuotesToLink: 0 }, sales);
-    expect(rows.slice(-2)).toEqual([
-      expect.objectContaining({ key: 'quotationDraftsToFinish', label: 'Quotation drafts to finish (yours)', count: 2, href: '/app/quotations?filter=to_finish&scope=all' }),
-      expect.objectContaining({ key: 'acceptedQuotesToLink', label: 'Accepted quotations to link to a deal (yours)', count: 0, href: '/app/quotations?filter=accepted_not_linked&scope=all' }),
-    ]);
+  it('Sales with the old Quotations flag and quotation counts in the read: no quotation row and no row to /app/quotations', () => {
+    const rows = homeRows({ ...ZERO, quotationDraftsToFinish: 2, acceptedQuotesToLink: 1 }, sales);
+    expect(rows.map((r) => r.key)).toEqual(['waitingForMe', 'returnedToMe', 'intakeNeeded']);
+    expect(rows.some((r) => r.href.startsWith('/app/quotations'))).toBe(false);
   });
-  it('Manager words name the branches', () => {
+  it('the same for a Manager', () => {
     const rows = homeRows({ ...ZERO, quotationDraftsToFinish: 1, acceptedQuotesToLink: 1 }, { ...sales, branchManager: true });
-    expect(rows.filter((r) => r.key === 'quotationDraftsToFinish')[0]?.label).toBe('Quotation drafts to finish (yours and your branches’)');
-  });
-  it('hidden without the Quotations menu rule, and when the count is null or missing (older database): never shown as 0', () => {
-    expect(keys({ ...ZERO, quotationDraftsToFinish: 3, acceptedQuotesToLink: 1 }, { ...NO_HOME_ROLES, bookings: true })).not.toContain('quotationDraftsToFinish');
-    expect(keys({ ...ZERO, quotationDraftsToFinish: null }, sales)).not.toContain('quotationDraftsToFinish');
-    expect(keys(ZERO, sales)).not.toContain('acceptedQuotesToLink');
-  });
-  it('every quotation row opens an address the menu offers, with a query', () => {
-    for (const row of homeRows({ ...ZERO, quotationDraftsToFinish: 1, acceptedQuotesToLink: 1 }, sales).filter((r) => r.key.startsWith('quotation') || r.key === 'acceptedQuotesToLink')) {
-      expect(row.href.split('?')[0]).toBe('/app/quotations');
-    }
+    expect(rows.map((r) => r.key)).toEqual(['waitingForMe', 'returnedToMe', 'intakeNeeded']);
+    expect(rows.some((r) => r.href.startsWith('/app/quotations'))).toBe(false);
   });
 });

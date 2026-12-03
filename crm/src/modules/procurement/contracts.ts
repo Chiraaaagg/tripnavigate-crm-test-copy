@@ -554,7 +554,8 @@ export const PROCUREMENT_ISSUE_TEXT: Record<ProcurementIssueCode, string> = {
   deal_removed: 'This deal was removed from the CRM by the Bitrix sync because it no longer matches the import settings (start date, pipeline or stage). New work is paused; recorded money and history stay.',
   trip_cancelled: 'The branch Manager marked this trip cancelled. New bookings, payments and confirmations are stopped. Enter what the supplier keeps and refunds instead.',
   booking_request_not_sent: 'Send the booking request for the latest final rate to the supplier first.',
-  go_ahead_missing: 'Accounts has not given the go-ahead for this hotel at the latest final rate yet. Send the booking request and wait for Accounts.',
+  // Declutter (build contract section 5): one package approval replaces the per-hotel go-ahead.
+  go_ahead_missing: 'Waiting for package approval. Accounts approves the package once; then you can book.',
   service_removed: 'This service was removed from the booking. No new Purchase work is needed for it.',
 };
 
@@ -618,9 +619,8 @@ export const BENEFICIARY_STATUS_LABEL: Record<BeneficiaryStatus, string> = {
   approved: 'approved by a manager',
 };
 
-/** Upload hint for Purchase files (P4-D3: supplier confirmations mostly arrive by email). */
-export const PURCHASE_FILE_HINT =
-  'PDF, JPG, PNG or WebP, up to 4 MB. Up to 10 files. Save a supplier’s email as PDF or take a screenshot; .eml files aren’t accepted.';
+/** Upload hint for Purchase files (P4-D3: supplier confirmations mostly arrive by email). Declutter: fixes-desks.md "File hint". */
+export const PURCHASE_FILE_HINT = 'PDF, JPG, PNG or WebP, up to 4 MB. Save an email as PDF or a screenshot.';
 
 /** Manager and assignee actions added by amendment A1 (contract §9). */
 export const A1_TEXT = {
@@ -650,13 +650,14 @@ export const A1_TEXT = {
 // Purchase build frozen wording (20261130000100)
 // ---------------------------------------------------------------------------
 
+/** Declutter (build contract section 5): pending = waiting, approved = package approved; old values read as waiting. */
 export const GO_AHEAD_STATE_LABEL: Record<GoAheadState, string> = {
   not_needed: 'No go-ahead needed',
-  not_requested: 'Booking request not sent',
-  pending: 'Waiting for Accounts go-ahead',
-  approved: 'Accounts go-ahead given',
-  returned: 'Go-ahead returned by Accounts',
-  stale: 'Go-ahead out of date · send the booking request again',
+  not_requested: 'Waiting for package approval',
+  pending: 'Waiting for package approval',
+  approved: 'Package approved',
+  returned: 'Waiting for package approval',
+  stale: 'Waiting for package approval',
 };
 
 export const SUPPLIER_EMAIL_KIND_LABEL: Record<SupplierEmailKind, string> = {

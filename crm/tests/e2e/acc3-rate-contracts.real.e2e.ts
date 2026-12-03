@@ -11,6 +11,17 @@ import {
  * contracts → Manager approves → the Purchase offer form shows the contract
  * rate across two seasons → a different rate needs a reason → the Manager
  * sees "differs from contract" before approving the cost.
+ *
+ * Declutter (build contract sections 2 and 8): Rate contracts are a closed
+ * area in release 1, and Approvals keeps only costs above budget, fares,
+ * cancellations and changes (DC5). The contract rules still run in the
+ * database (import, submit, decide, lookup, deviation reason), so they stay
+ * here as fixture and database steps; on screen the journey now proves that
+ * Purchase › Rate contracts answers "Page not found", that Approvals lists no
+ * rate contract, that the Purchase offer form offers no contract block, and
+ * that the Manager still sees "Differs from contract" (with the contract total
+ * and Purchase's reason in Details) on a cost above budget. The old screens'
+ * rules stay in tests/db/acc3-*rate* suites and the acc3-screens gallery.
  */
 
 test.describe.configure({ mode: 'serial' });
@@ -28,7 +39,7 @@ test.afterAll(async () => {
   await restoreSwitches3();
 });
 
-test('6. rate contracts: sheet → drafts → Manager approves → contract rate across two seasons → "Differs from contract" with a reason', async ({ browser }) => {
+test('6. rate contracts (closed area): sheet → drafts → Manager approves in the database → contract rate across two seasons → "Differs from contract" with a reason on Approvals', async ({ browser }) => {
   const e = await entityId();
   // SYNTHETIC FIXTURE STEP: a hotel supplier with a source reference, a catalogue hotel and the active supplier-hotel link
   // (Phase 2 supplier master tables; owner SQL so the journey does not depend on the supplier screens).
@@ -67,14 +78,25 @@ test('6. rate contracts: sheet → drafts → Manager approves → contract rate
   expect(contract).toMatchObject({ status: 'draft', source: 'import' });
   expect(contract!.contract_no).toMatch(/^RC-[0-9]{4}-[0-9]{6}$/);
 
-  // Purchase submits; the Manager approves in Approvals › Rate contracts (not the enterer).
+  // Purchase submits; the Manager approves (not the enterer). Declutter: both screens are gone, the database commands stay.
   const pur = await session(browser, 'purchase', secrets);
-  await pur.page.goto(ROUTES.rateContracts);
-  await expect(pur.page.getByText(contract!.contract_no).first()).toBeVisible();
+  await pur.page.goto('/app/purchase');
+  // Positive control: a kept Purchase page opens; the Rate contracts menu link is gone.
+  await expect(pur.page.getByText('Page not found', { exact: true })).toHaveCount(0);
+  await expect(pur.page.locator('nav[aria-label="Main"] a[href^="/app/purchase/rate-contracts"]')).toHaveCount(0);
+  for (const path of [ROUTES.rateContracts, `${ROUTES.rateContracts}/${contract!.id}`, `${ROUTES.rateContracts}/import`]) {
+    await pur.page.goto(path);
+    await expect(pur.page.getByText('Page not found', { exact: true }), path).toBeVisible();
+    await expect(pur.page, path).not.toHaveURL(/\/sign-in/);
+    await expect(pur.page.getByText(contract!.contract_no), path).toHaveCount(0);
+  }
   await asUser(USERS.purchase.id, 'select public.rate_contract_submit($1, $2, $3) as r', [contract!.id, contract!.row_version, randomUUID()]);
   const mgr = await session(browser, 'manager', secrets);
   await mgr.page.goto(ROUTES.approvals);
-  await expect(mgr.page.getByText(contract!.contract_no).first()).toBeVisible();
+  // DC5: Approvals has no rate contract group; the submitted contract is not listed.
+  await expect(mgr.page.locator('main section[data-group="costs"]')).toBeVisible();
+  await expect(mgr.page.locator('main')).not.toContainText(/[Rr]ate contracts/);
+  await expect(mgr.page.getByText(contract!.contract_no)).toHaveCount(0);
   const rv = (await q<{ v: number }>('select row_version as v from public.rate_contracts where id = $1', [contract!.id]))[0]!.v;
   await asUser(USERS.manager.id, 'select public.rate_contract_decide($1, $2, $3, $4, $5) as r', [contract!.id, 'approve', null, rv, randomUUID()]);
   expect((await q<{ s: string }>('select status as s from public.rate_contracts where id = $1', [contract!.id]))[0]!.s).toBe('active');
@@ -98,16 +120,16 @@ test('6. rate contracts: sheet → drafts → Manager approves → contract rate
   expect(BigInt(look.totalPaise)).toBe(expected * 2n);
   expect(new Set(look.nights.map((n) => n.ratePaise)).size).toBeGreaterThan(1);
 
-  // Purchase offer form: room type and meal plan pick-lists, "Contract rate ₹X for these dates"; a different rate needs a reason.
+  // Purchase offer form: declutter closes Rate contracts, so the form offers no contract block (no lookup, no refusal
+  // notice) even with the rate-contract switch On; the database still asks for the deviation reason (below).
   await pur.page.goto(ROUTES.purchaseTask(task!.id));
   const form = pur.page.getByRole('form', { name: 'Add a rate' });
+  await expect(form.getByLabel('Supplier', { exact: true })).toBeVisible();
   await form.getByLabel('Supplier', { exact: true }).selectOption({ label: `E2E Rate Stays ${stamp}` });
-  await form.getByLabel('Room type').selectOption({ label: 'Deluxe Room' });
-  await form.getByLabel('Meal plan').selectOption('CP');
-  await expect(form.getByText(/^Contract rate ₹/)).toBeVisible();
   await form.getByLabel('Amount for the whole stay (₹)').fill(String((BigInt(look.totalPaise) + 100000n) / 100n));
-  await expect(form.getByText(/^Differs from contract/)).toBeVisible();
-  await expect(form.getByLabel('Why is this different from the contract?')).toBeVisible();
+  await expect(form.getByRole('group', { name: /^Contract rate/ })).toHaveCount(0);
+  await expect(form.getByText(/^Contract rate ₹/)).toHaveCount(0);
+  await expect(form).not.toContainText('This part of the CRM is not available.');
   const quoteRefused = await asUser(USERS.purchase.id, 'select public.purchase_quote_add($1, $2, $3::jsonb) as r', [task!.id, randomUUID(), JSON.stringify({
     supplierId, hotelName: `E2E Rate Hotel ${stamp}`, roomType: 'Deluxe Room', mealPlan: 'Breakfast', quotedCostPaise: String(BigInt(look.totalPaise) + 100000n),
     holdUntil: null, cancellationTerms: null, catalogueHotelId: hotelId, roomTypeId: roomType, mealPlanCode: 'CP' })]).then(() => null, (err: { message: string; hint?: string }) => err);
@@ -139,15 +161,19 @@ test('6. rate contracts: sheet → drafts → Manager approves → contract rate
     contractDeviationReason?: string | null }> }>(USERS.manager.id, 'select public.manager_approvals() as r');
   expect(approvals.costsAboveBudget.find((c) => c.taskId === task!.id)).toMatchObject({ contractState: 'differs', contractTotalPaise: look.totalPaise,
     contractDeviationReason: 'Synthetic: festival surcharge on two nights' });
-  // … and the Approvals screen shows "Differs from contract" on that cost before approving (16.4 item 6).
+  // … and the Approvals screen shows "Differs from contract" on that cost before approving (16.4 item 6). DC5: the cost is a
+  // row of the "Costs above budget" table ("Differs from contract" under the amount); the contract total and Purchase's
+  // reason are in the row's Details drawer.
   await mgr.page.goto(ROUTES.approvals);
-  const card = mgr.page.getByRole('article', { name: new RegExp(`E2E Rate Hotel ${stamp}`) });
-  await expect(card).toBeVisible();
-  await expect(card.getByText(/[Dd]iffers from contract/).first()).toBeVisible();
-  // The contract total and Purchase's reason, in plain words, before the Approve button.
+  const row = mgr.page.locator('main section[data-group="costs"]').getByRole('row').filter({ hasText: `E2E Rate Hotel ${stamp}` }).first();
+  await expect(row).toBeVisible();
+  await expect(row.getByText(/[Dd]iffers from contract/).first()).toBeVisible();
+  await row.getByRole('button', { name: /^Details\b/ }).click();
+  const details = mgr.page.getByRole('dialog');
+  await expect(details).toBeVisible();
   const rupees = (BigInt(look.totalPaise) / 100n).toLocaleString('en-IN');
-  await expect(card.getByText(`The rate contract total for this stay is ₹${rupees}`, { exact: false })).toBeVisible();
-  await expect(card.getByText('Purchase’s reason: Synthetic: festival surcharge on two nights')).toBeVisible();
+  await expect(details.getByText(`The rate contract total for this stay is ₹${rupees}`, { exact: false })).toBeVisible();
+  await expect(details.getByText('Purchase’s reason: Synthetic: festival surcharge on two nights')).toBeVisible();
   await Promise.all([pur.ctx.close(), mgr.ctx.close()]);
 });
 

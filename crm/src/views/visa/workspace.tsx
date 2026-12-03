@@ -2,7 +2,7 @@ import { FileQuestion, FileText, FolderOpen } from 'lucide-react';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { buttonVariants } from '@/components/ui/button';
-import { Card, CardBody, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardBody, CardHeader, CardTitle } from '@/components/ui/card';
 import { cn, focusRing } from '@/components/ui/cn';
 import { Notice } from '@/components/ui/notice';
 import { PageHeader } from '@/components/ui/page-header';
@@ -12,7 +12,7 @@ import type { DepartmentTaskTabsVM, TaskHistoryVM } from '@/modules/settings/con
 import { VISA_TEXT } from '@/modules/visa/contracts';
 import { formatIst } from '../deal-labels';
 import { defaultTaskTab } from '../department/task-default-tab';
-import { InternalTaskLine, TaskHistoryPanel, TaskTabsNav } from '../department/task-frame';
+import { TaskHistoryPanel, TaskTabsNav } from '../department/task-frame';
 import type { VisaWorkActions } from './actions';
 import { VisaStatusBadge } from './bits';
 import { ClaimTaskForm } from './claim';
@@ -32,7 +32,9 @@ import type { Popup, PopupSeed } from './work-model';
  * summary card, the booking-changes banner and the link tabs Details · Work ·
  * Files · History (?tab=, server allowlist). The branch Manager reads
  * everything with one banner and no controls. No customer name or contact
- * (VL26), no money beyond the visa costs.
+ * (VL26), no money beyond the visa costs and the payments made by the desk.
+ * Declutter DC3 (owner, 3 December 2026): no "Internal task" line, no private
+ * documents box on Details and no Files description.
  */
 
 export function visaNextText(ws: VisaWorkspace): string {
@@ -86,7 +88,7 @@ function BookingChanges({ ws }: { ws: VisaWorkspace }) {
   if (c.added.length) lines.push(`Added: ${c.added.map(who).join(', ')}. ${c.added.length === 1 ? 'They have' : 'They each have'} a new application.`);
   if (c.removed.length) lines.push(`Removed from the booking: ${c.removed.map(who).join(', ')}. Their records are kept here.`);
   if (c.back.length) lines.push(`Back on the booking: ${c.back.map(who).join(', ')}.`);
-  for (const r of c.renamed) lines.push(`Renamed: ${r.oldName ?? 'no name'} → ${r.newName ?? 'no name'}. Check and press “OK, checked”.`);
+  for (const r of c.renamed) lines.push(`Renamed: ${r.oldName ?? 'no name'} → ${r.newName ?? 'no name'}. Check their documents and press “OK, checked”.`);
   if (c.documentsAdded) lines.push(`${plural(c.documentsAdded, 'document')} added to passengers not applied yet.`);
   for (const f of c.fields) lines.push(`Changed: ${f}`);
   return (
@@ -139,7 +141,6 @@ function DetailsTab({ ws, idProofs }: { ws: VisaWorkspace; idProofs?: ReactNode 
                 </div>
               ))}
             </dl>
-            <Notice tone="restricted">Private applicant documents: Visa and passport desk and branch Manager only.</Notice>
           </CardBody>
         </section>
       </Card>
@@ -166,10 +167,7 @@ function FilesTab({ ws }: { ws: VisaWorkspace }) {
     <Card>
       <section aria-labelledby="visa-files-heading">
         <CardHeader>
-          <div className="min-w-0">
-            <CardTitle id="visa-files-heading">Files</CardTitle>
-            <CardDescription>Only files for this task. Private: every open is recorded.</CardDescription>
-          </div>
+          <CardTitle id="visa-files-heading">Files</CardTitle>
           <FolderOpen aria-hidden="true" className="size-4 text-faint" />
         </CardHeader>
         <CardBody className="flex flex-col gap-4">
@@ -209,11 +207,13 @@ export interface VisaTaskPageProps {
   history?: TaskHistoryVM | null;
   /** Details tab: ID proofs card (assignee only). */
   idProofs?: ReactNode;
+  /** Work tab: the shared "Payments made" card ("Fees for all travellers"), after the passenger tables. */
+  paymentsMade?: ReactNode;
   /** Preview gallery only. */
   preview?: { popup?: Popup | null; claimState?: VisaResult | null; editId?: string | null; selected?: string[]; seed?: PopupSeed };
 }
 
-export function VisaTaskPage({ ws, tabs, actions, history, idProofs, preview }: VisaTaskPageProps) {
+export function VisaTaskPage({ ws, tabs, actions, history, idProofs, paymentsMade, preview }: VisaTaskPageProps) {
   const base = `/app/visa/${ws.taskId}`;
   const current = tabs.current;
   const passport = ws.serviceType === 'passport';
@@ -246,14 +246,11 @@ export function VisaTaskPage({ ws, tabs, actions, history, idProofs, preview }: 
           {VISA_TEXT.addedAfterCompletion.replace('{n}', String(ws.addedAfterCompletion)).replace(/^1 travellers added after completion have/, '1 traveller added after completion has')}.
         </Notice>
       ) : null}
-      <div className="mb-4">
-        <InternalTaskLine>Internal task. The CRM does not send anything to the embassy or the customer; the desk records what it did.</InternalTaskLine>
-      </div>
       <SummaryCard ws={ws} />
       {/* D6: the bare address opens Work for the holder, so Details gets "?tab=details". */}
       <TaskTabsNav basePath={base} tabs={tabs} defaultTab={defaultTaskTab(tabs.tabs, ws.assignee.isYou)} variant="pill" />
       {current === 'work' ? (
-        <VisaWorkTab ws={ws} actions={actions} initialPopup={preview?.popup ?? null} initialEditId={preview?.editId ?? null} initialSelected={preview?.selected ?? []} initialSeed={preview?.seed} />
+        <VisaWorkTab ws={ws} actions={actions} initialPopup={preview?.popup ?? null} initialEditId={preview?.editId ?? null} initialSelected={preview?.selected ?? []} initialSeed={preview?.seed} paymentsMade={paymentsMade} />
       ) : current === 'files' ? (
         <FilesTab ws={ws} />
       ) : current === 'history' ? (

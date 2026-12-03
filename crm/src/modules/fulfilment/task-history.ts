@@ -88,9 +88,10 @@ export const PURCHASE_BUILD_HISTORY_TITLE = {
   booking_request_sent: 'Booking request sent to the supplier',
   email_sent: 'E-mail sent from the CRM',
   email_failed: 'E-mail could not be sent from the CRM',
-  go_ahead_requested: 'Accounts go-ahead requested',
-  go_ahead_approved: 'Accounts gave the go-ahead',
-  go_ahead_returned: 'Accounts returned the go-ahead',
+  // DC3 (contract section 5): the hotel go-ahead is the package approval.
+  go_ahead_requested: 'Waiting for package approval',
+  go_ahead_approved: 'Package approved',
+  go_ahead_returned: 'Package returned by Accounts',
   cancellation_charge_saved: 'Cancellation charges saved',
 } as const satisfies Partial<Record<TaskHistoryKind, string>>;
 

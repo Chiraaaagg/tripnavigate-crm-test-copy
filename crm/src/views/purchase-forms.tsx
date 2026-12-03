@@ -11,7 +11,7 @@ import { ActionNotice } from './intake-forms';
 function TakeButton() {
   const { pending } = useFormStatus();
   return (
-    <Button type="submit" variant="primary" size="lg" loading={pending} aria-describedby="claim-help" className="min-h-11">
+    <Button type="submit" variant="primary" size="lg" loading={pending} className="min-h-11">
       {pending ? 'Taking the task…' : 'Take this task'}
     </Button>
   );
@@ -33,14 +33,8 @@ export function ClaimTaskForm({
   return (
     <form action={action} noValidate className="flex flex-col items-start gap-2 sm:items-end">
       <input type="hidden" name={FIELD.taskId} value={taskId} />
-      {canTake ? (
-        <>
-          <p id="claim-help" className="m-0 text-sm text-quiet">
-            Shows colleagues you are handling it. It does not book the hotel.
-          </p>
-          <TakeButton />
-        </>
-      ) : null}
+      {/* Declutter (fixes-desks.md, Purchase task page): the take help sentence is removed, as on Flight. */}
+      {canTake ? <TakeButton /> : null}
       <ActionNotice result={state} className="w-full" />
       {state?.ok ? (
         <p role="status" className="m-0 text-sm text-copy">

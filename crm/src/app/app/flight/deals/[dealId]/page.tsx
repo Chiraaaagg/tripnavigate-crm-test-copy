@@ -16,17 +16,18 @@ import {
   withdrawFlightChangeAction,
 } from '@/modules/flight/server/actions';
 import {
-  addFlightSupplierBeneficiaryAction,
   createFlightSupplierAction,
   saveFlightSupplierInvoiceAction,
   updateFlightSupplierAction,
   uploadFlightSupplierFileAction,
   withdrawFlightFareApprovalAction,
 } from '@/modules/flight/server/money-actions';
-import { loadFlightFareApprovalSets, loadFlightMoney, loadFlightPaymentContext, loadFlightSuppliers } from '@/modules/flight/server/money-queries';
+import { loadFlightFareApprovalSets, loadFlightMoney, loadFlightSuppliers } from '@/modules/flight/server/money-queries';
 import { loadFlightWorkspace } from '@/modules/flight/server/queries';
 import { setFlightCancellationChargeAction } from '@/modules/cancellations/server/actions';
 import { requireStaff } from '@/modules/identity/server/session';
+import { recordPaymentMadeAction, uploadPaymentMadeProofAction, voidPaymentMadeAction } from '@/modules/payments-made/server/actions';
+import { loadPaymentsMadeForTask } from '@/modules/payments-made/server/queries';
 import { uploadBoardingPassAction } from '@/modules/customer-messages/server/actions';
 import { loadTaskCustomerFiles } from '@/modules/customer-messages/server/queries';
 import { TaskBoardingPassPanel } from '@/views/customer-messages/task-panels';
@@ -36,7 +37,8 @@ import type { DecisionAction } from '@/views/accounts/supplier-forms';
 import { TravellerIdProofsCard } from '@/views/b11/id-proofs-list';
 import { toTaskHistoryVM } from '@/views/department/task-history-vm';
 import type { FlightWorkActions } from '@/views/flight/actions';
-import type { FlightPaymentContext, FlightWorkspace } from '@/views/flight/types';
+import type { PaymentsMadeActions } from '@/views/department/payments-made';
+import type { FlightWorkspace } from '@/views/flight/types';
 import { FlightWorkspaceNotFound, FlightWorkspacePage } from '@/views/flight/workspace';
 import {
   flightConfirmTicketsUi,
@@ -73,9 +75,17 @@ const ACTIONS: FlightWorkActions = {
   saveDirectPayment: act(flightDirectPaymentUi),
   createPaymentRequest: act(flightPaymentRequestUi),
   invoices: { uploadSupplierFile: act(uploadFlightSupplierFileAction), saveInvoice: act(saveFlightSupplierInvoiceAction) },
-  suppliers: { createSupplier: act(createFlightSupplierAction), addBeneficiary: act(addFlightSupplierBeneficiaryAction), updateSupplier: act(updateFlightSupplierAction) },
+  // DC3: no bank details screen (supplier bank details are hidden).
+  suppliers: { createSupplier: act(createFlightSupplierAction), updateSupplier: act(updateFlightSupplierAction) },
   // Accounts phase 2 (contract 7.4 C9): airline charges per ticket batch after a trip cancellation.
   setCancellationCharge: setFlightCancellationChargeAction as unknown as DecisionAction,
+};
+
+/** Payments made (declutter DC3): record, cancel an entry, upload a proof file. The database decides every rule. */
+const PAYMENTS_MADE_ACTIONS: PaymentsMadeActions = {
+  upload: act(uploadPaymentMadeProofAction),
+  record: act(recordPaymentMadeAction),
+  void: act(voidPaymentMadeAction),
 };
 
 const TABS: TaskTab[] = ['details', 'work', 'files', 'history'];
@@ -94,6 +104,11 @@ function mergeHistories(loads: Array<Awaited<ReturnType<typeof loadTaskHistory>>
  * it to the Flight role and the branch Manager only; flight money comes from
  * flight_money, built per role by the database (Purchase and Visa get none).
  * Only the open tab's extra data is read.
+ *
+ * Declutter DC3: the Work tab reads the Deal's "Payments made" (any flight
+ * task of the Deal gives the Deal's flight payments) instead of the old
+ * payment contexts; the Files tab no longer reads flight money (its invoice
+ * copy is gone).
  */
 export default async function FlightWorkspaceRoute({
   params,
@@ -117,26 +132,17 @@ export default async function FlightWorkspaceRoute({
     flights: dto.flights.map((f) => ({ ...f, screenshots: f.screenshots.map((s) => ({ ...s, href: `/app/flight/files/${s.fileId}` })) })),
   };
 
-  const needMoney = current === 'work' || current === 'details' || current === 'files';
-  const [money, suppliers, idProofs, approvalSets, boardingFiles] = await Promise.all([
+  const needMoney = current === 'work' || current === 'details';
+  const [money, suppliers, idProofs, approvalSets, boardingFiles, paymentsMade] = await Promise.all([
     needMoney ? loadFlightMoney(staff, dto.dealId).catch(() => 'error' as const) : Promise.resolve(null),
     current === 'work' && dto.canWork ? loadFlightSuppliers(staff).catch(() => []) : Promise.resolve([]),
     current === 'details' && dto.assignee.isYou && taskIds[0] ? loadTaskIdProofs(staff, taskIds[0]).catch(() => 'error' as const) : Promise.resolve(null),
     current === 'work' && dto.canWork ? loadFlightFareApprovalSets(staff, dto.dealId).catch(() => null) : Promise.resolve(null),
     // Accounts phase 3 (contract 5.6, screen 15.3): each task's boarding-pass slot; null = not this person's task or no batch yet.
     current === 'work' ? Promise.all(taskIds.map((id) => loadTaskCustomerFiles(staff, id).catch(() => 'error' as const))) : Promise.resolve([]),
+    // DC3: the Deal's payments made (null = refused or failed; the card then says it could not load).
+    current === 'work' && taskIds[0] ? loadPaymentsMadeForTask(staff, taskIds[0]).catch(() => null) : Promise.resolve(undefined),
   ]);
-
-  // Payment drawers: only for batches the Flight person can pay or request now.
-  const paymentContexts: Record<string, FlightPaymentContext> = {};
-  if (current === 'work' && money && money !== 'error') {
-    const open = money.batches.filter((b) => b.canPayDirect || b.canRequest);
-    const contexts = await Promise.all(open.map((b) => loadFlightPaymentContext(staff, b.batchId).catch(() => null)));
-    open.forEach((b, i) => {
-      const c = contexts[i];
-      if (c) paymentContexts[b.batchId] = c;
-    });
-  }
 
   const files =
     current === 'files'
@@ -168,7 +174,7 @@ export default async function FlightWorkspaceRoute({
         actions={ACTIONS}
         money={money}
         suppliers={suppliers}
-        paymentContexts={paymentContexts}
+        paymentsMade={paymentsMade !== undefined ? { data: paymentsMade, actions: PAYMENTS_MADE_ACTIONS } : undefined}
         files={files}
         history={history}
         idProofs={idProofs !== null ? <TravellerIdProofsCard state={idProofs} /> : undefined}

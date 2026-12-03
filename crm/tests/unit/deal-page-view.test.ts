@@ -26,9 +26,8 @@ const ws = (over: Omit<Partial<DealWorkspaceVM>, 'header'> & { header?: Partial<
       reference: 'D-0001',
       title: 'Synthetic Goa trip',
       status: { state: 'in_progress', word: 'Booking in progress' },
-      stage: { code: 'C1:NEW', name: null, labelState: 'switched_off' },
       owner: { kind: 'colleague', displayName: 'Synthetic Sales A' },
-      next: { text: 'finish 5 things', actor: 'You' },
+      next: { text: 'finish 5 things' },
       primary: { kind: 'continue_booking', label: 'Continue booking', href: '/app/deals/x/book' },
       waitsForWon: false,
       bitrixLate: false,
@@ -43,13 +42,17 @@ const ws = (over: Omit<Partial<DealWorkspaceVM>, 'header'> & { header?: Partial<
       { tab: 'history', label: 'History', href: '/app/deals/x?tab=history', current: false },
     ],
     current: 'overview',
-    overview: { branchName: 'Jodhpur', createdOn: '2026-10-06', relation: 'assigned', team: [{ kindLabel: 'Purchase', isYou: false }], tripText: null, travellersText: null, services: [] },
+    overview: { team: [{ kindLabel: 'Purchase', isYou: false }], tripText: null, travellersText: null, services: [] },
     ...rest,
   };
 };
-const MONEY: DealMoneyVM = { dealValue: { state: 'shown', sellingTotal: '₹1,000.00', estimatedMargin: '₹100.00' } };
+const MONEY: DealMoneyVM = {
+  booking: { finalSellingTotal: '₹1,000.00', plan: [{ label: 'Advance', amount: '₹400.00', dueDate: '2026-10-20' }] },
+  claims: { reported: '₹0.00', reportedIsZero: true, confirmed: '₹400.00', balance: '₹600.00', open: [] },
+  receipts: [{ id: 'r1', receiptNo: 'RCPT-0001', amount: '₹400.00', mode: 'upi', receivedOn: '2026-10-12', status: 'verified' }],
+};
 const render = (props: Parameters<typeof DealWorkspaceView>[0]) => renderToStaticMarkup(createElement(DealWorkspaceView, props));
-/** R2: the Deal header block (record header, Next row, notices, folded Details), up to the tab strip. */
+/** R2: the Deal header block (record header, Next row, notices), up to the tab strip. DC1: no Details fold. */
 const headerOf = (html: string) => {
   const from = html.indexOf('data-slot="deal-header"');
   const to = html.indexOf('aria-label="Deal sections"');
@@ -82,10 +85,11 @@ describe('DealWorkspaceView header (P-HEADER)', () => {
     expect(headerOf(html)).toContain('D-0001');
     expect(html).toMatch(/Owner: <span[^>]*>Synthetic Sales A<\/span>/);
     expect(html).toMatch(/<svg[^>]*aria-hidden="true"[^>]*>[\s\S]*?<span class="sr-only">Booking status: <\/span>Booking in progress/);
-    // DA-115: no "Stage:" label before the fallback, and "Details" names the disclosure.
-    expect(html).toContain('Stage not recognised (code in Details)');
-    expect(html).not.toContain('Stage:');
-    expect(html).toContain('Next: </span>finish 5 things');
+    // Declutter DC1: the stage and the "Details" fold left the header (the stage is on Overview).
+    expect(headerOf(html)).not.toMatch(/Stage|Details|<details/);
+    // The Next text reads as a sentence, with no "· You" after it.
+    expect(html).toContain('Next: </span>Finish 5 things.');
+    expect(html).not.toContain('· You');
   });
 
   it('exactly one primary action; none when the viewer does not act next; Start booking is the route form', () => {
@@ -99,7 +103,8 @@ describe('DealWorkspaceView header (P-HEADER)', () => {
       startBookingForm: createElement('form', { 'data-test': 'start' }, createElement('button', null, 'Start booking')),
     });
     expect(headerOf(start)).toContain('<form data-test="start"><button>Start booking</button></form>');
-    expect(start).toContain('Starts the booking form. Nothing is booked or paid.');
+    // Declutter DC1: no hint under the button.
+    expect(start).not.toContain('Starts the booking form. Nothing is booked or paid.');
   });
 
   it('no status word when none is provable (amended contract): no badge, Next line still there', () => {
@@ -117,7 +122,7 @@ describe('DealWorkspaceView header (P-HEADER)', () => {
   it('test record, late Bitrix update, lost deal and returned booking say so in words', () => {
     const html = render({
       workspace: ws({
-        header: { testRecord: true, stage: undefined, bitrixLate: true, lostInBitrix: true, returnNotice: { reviewedAt: null, reason: 'Synthetic reason', reasonHidden: false } },
+        header: { testRecord: true, bitrixLate: true, lostInBitrix: true, returnNotice: { reviewedAt: null, reason: 'Synthetic reason', reasonHidden: false } },
       }),
     });
     expect(html).toMatch(/data-tone="warning"[^>]*>.*?Test record \(not from Bitrix\)/);
@@ -131,12 +136,15 @@ describe('DealWorkspaceView header (P-HEADER)', () => {
     expect(hidden).toContain('Accounts did not share the reason');
   });
 
-  it('From lead only when the route passes it; the live indicator sits in the header; no style attribute', () => {
-    expect(render({ workspace: ws() })).not.toContain('From lead');
-    const html = render({ workspace: ws({ header: { leadLink: { href: '/app/leads/l1', reference: 'BXL-1' } } }), live: createElement('p', { role: 'status' }, 'Live') });
-    expect(html).toContain('href="/app/leads/l1"');
+  it('no "From lead" in the header (DC1: it is on Overview); the live indicator stays mounted but hidden; no style attribute', () => {
+    const html = render({
+      workspace: ws({ overview: { team: [], tripText: null, travellersText: null, leadLink: { href: '/app/leads/l1', reference: 'BXL-1' } } }),
+      live: createElement('p', { role: 'status' }, 'Live'),
+    });
     const header = headerOf(html);
-    expect(header).toMatch(/<div[^>]*><p role="status">Live<\/p><\/div>/);
+    expect(header).not.toMatch(/From lead|from lead|\/app\/leads\/l1/);
+    expect(html).toContain('href="/app/leads/l1"');
+    expect(header).toMatch(/<div hidden="" data-slot="deal-live"><p role="status">Live<\/p><\/div>/);
     expect(header).not.toMatch(/<span[^>]*><p role="status">/);
     expect(html).not.toMatch(/\sstyle="/);
   });
@@ -158,17 +166,17 @@ describe('DealWorkspaceView tabs and money per role', () => {
     expect(html).not.toMatch(/estimated margin|selling/i);
   });
 
-  it('a price reader on the Money tab sees deal value and margin; not recorded is not hidden', () => {
+  it('a price reader on the Money tab sees Booking, Payments and the checked receipts; no deal value or margin (DC1)', () => {
     const html = render({ workspace: ws({ current: 'money', overview: undefined, money: MONEY }) });
     expect(html).toContain('₹1,000.00');
-    expect(html).toContain('Estimated margin');
-    // DA-118: deal values exist on test records only, and the screen says so.
-    expect(html).toContain('Deal value (test record only)');
-    expect(html).toContain('Test figures. No tax is calculated here.');
-    // DA-118 / DA-121: nothing recorded hides the block and says what will appear; never "Hidden for your role".
-    const nr = render({ workspace: ws({ current: 'money', overview: undefined, money: { dealValue: { state: 'not_recorded' } } }) });
-    expect(nr).toContain('No money recorded on this deal yet. The selling total shows here once the booking has a price.');
-    expect(nr).not.toContain('Deal value');
+    expect(html).toContain('Final selling total');
+    expect(html).toContain('Checked by Accounts');
+    expect(html).toContain('Receipts checked by Accounts');
+    expect(html).toContain('RCPT-0001');
+    expect(html).not.toMatch(/Estimated margin|Deal value|Test figures/);
+    // Nothing yet says what will appear; never "Hidden for your role".
+    const nr = render({ workspace: ws({ current: 'money', overview: undefined, money: {} }) });
+    expect(nr).toContain('No selling total yet. It shows here once the booking has a price.');
     expect(nr).not.toContain('Hidden for your role');
   });
 
@@ -183,7 +191,7 @@ describe('DealWorkspaceView tabs and money per role', () => {
     for (const tab of ['overview', 'services', 'quotations', 'documents', 'money', 'history']) {
       const workspace = buildDealWorkspace({
         dealId: 'd1', deal, tab, book: { state: 'none' }, legacyBooking: { ok: true, exists: false }, services: { ok: true, view: null },
-        quotations: null, itinerariesReadable: false, leadLink: null, documentsAvailable: true, documents: [],
+        leadLink: null, documentsAvailable: true, documents: [],
       });
       expect(workspace.tabs.map((t) => t.tab), tab).not.toContain('money');
       expect(workspace, tab).not.toHaveProperty('money');
@@ -231,7 +239,7 @@ describe('DealWorkspaceView tabs and money per role', () => {
 describe('R2 Deal tabs in the view', () => {
   it('Overview summary: services with their words; money lines only when the route built them, linked to Money', () => {
     const services = [{ itemNo: 1, title: 'Synthetic hotel', departmentLabel: 'Purchase', statusWord: 'In progress', done: false }];
-    const base = { branchName: 'Jodhpur', createdOn: '2026-10-06', relation: 'owner' as const, team: [], tripText: null, travellersText: null, services, links: { services: '/app/deals/x?tab=services' } };
+    const base = { team: [], tripText: null, travellersText: null, services, links: { services: '/app/deals/x?tab=services' } };
     const desk = render({ workspace: ws({ overview: base }) });
     expect(desk).toContain('Synthetic hotel');
     expect(desk).toContain('In progress');
@@ -244,17 +252,16 @@ describe('R2 Deal tabs in the view', () => {
     expect(reader).toContain('Not known yet');
   });
 
-  it('Money places the report control in its header and the dues and refunds cards after it; Documents and Messages show their slots', () => {
+  it('Money places the report control in its header and no route card after it; Documents comes from its model only; Messages shows its slot', () => {
     const money = render({
       workspace: ws({ current: 'money', overview: undefined, money: MONEY }),
       reportPayment: createElement('button', { 'data-test': 'report' }, 'Tell Accounts about a payment'),
-      moneyTab: createElement('p', { 'data-test': 'dues' }, 'dues'),
     });
     expect(money.indexOf('data-test="report"')).toBeGreaterThan(money.indexOf('id="deal-money-heading"'));
-    expect(money.indexOf('data-test="dues"')).toBeGreaterThan(money.indexOf('data-test="report"'));
-    const docs = render({ workspace: ws({ current: 'documents', overview: undefined }), documentsTab: createElement('p', null, 'quotations here') });
-    expect(docs).toContain('quotations here');
-    expect(docs).not.toContain('Documents did not load');
+    expect(money).not.toMatch(/data-slot="deal-moved-cards"|Customer dues|Refunds/);
+    // Declutter DC1: Documents has no route slot any more; without a model it says it did not load.
+    expect(render({ workspace: ws({ current: 'documents', overview: undefined }) })).toContain('Documents did not load. Nothing was changed.');
+    expect(render({ workspace: ws({ current: 'documents', overview: undefined, documents: { state: 'ok', rows: [] } }) })).not.toContain('Documents did not load');
     expect(render({ workspace: ws({ current: 'messages', overview: undefined }), messagesTab: createElement('p', null, 'messages here') })).toContain('messages here');
     expect(render({ workspace: ws({ current: 'messages', overview: undefined }) })).toContain('Messages did not load. Nothing was changed.');
   });

@@ -2,6 +2,8 @@ import { ChevronRight } from 'lucide-react';
 import type React from 'react';
 import { cn, focusRing } from '@/components/ui/cn';
 import { JumpLinks } from '@/components/ui/jump-links';
+import type { PaymentsMadeForTask } from '@/modules/payments-made/contracts';
+import { PaymentsMadeCard, type PaymentMadePayeeOption, type PaymentsMadeActions } from '../department/payments-made';
 import type { FlightWorkActions } from './actions';
 import { ConfirmTicketsBar } from './confirm-tickets';
 import { FinishCard } from './finish';
@@ -13,7 +15,7 @@ import { FlightSuppliersCard } from './suppliers';
 import { ConfirmedTicketsCard } from './tickets';
 import { cancelledBatches } from '../cancellations/flight-model';
 import { FlightTripCancelledCard } from './trip-cancelled';
-import type { FareApprovalSet, FlightMoney, FlightPaymentContext, FlightSupplierOption, FlightWorkspace, ProgressKey, ProgressStep } from './types';
+import type { FareApprovalSet, FlightMoney, FlightSupplierOption, FlightWorkspace, ProgressKey, ProgressStep } from './types';
 import { BookingChangedCard, ChangesCard, ScreenshotSectorsCard } from './work-parts';
 
 /*
@@ -27,11 +29,67 @@ import { BookingChangedCard, ChangesCard, ScreenshotSectorsCard } from './work-p
  * O9 (owner, 16 November 2026; design plan 2.4): the tracker steps are jump
  * links at the top of the tab, and a finished step folds to one line
  * ("Show details" opens it): the itinerary once every ticket is confirmed and
- * nothing waits on a flight, and Cost and payment once the supplier is paid
- * and no invoice is missing. Nothing that still needs someone folds.
+ * nothing waits on a flight, and Cost and payment once the supplier is paid.
+ * Nothing that still needs someone folds.
+ *
+ * Declutter DC3 (owner, 3 December 2026): the fare is paid outside the CRM
+ * and recorded under the shared "Payments made" card, once per Deal, right
+ * after Cost and payment and never folded. Its agreed figure is the Deal's
+ * approved flight budget. The "Payments" step links to that card. While the
+ * switch payments_tracking is On, the step is done once every ticket is
+ * confirmed and the database reports no fare payment missing (a payment made
+ * on the Deal counts, migration 0340); the old batch count in its sub-line is
+ * not shown, since it counts only the old payment records.
  */
 
 const STEP_STATE_TEXT = { done: 'done', current: 'current step', todo: 'not started' } as const;
+
+/** Anchor of the Payments made card (the "Payments" step and the "Still to do" line jump here). */
+export const PAYMENTS_MADE_ID = 'payments';
+
+/** What the work tab needs to mount the shared "Payments made" card. */
+export interface FlightPaymentsMade {
+  /** payments_made_for_task for a flight task of the Deal (the Deal's flights); null = refused or failed (the card says so). */
+  data: PaymentsMadeForTask | null;
+  actions: PaymentsMadeActions;
+}
+
+/**
+ * DC3: the progress steps with the "Payments" step read from the new rule
+ * while the switch is On (see the comment above). Steps after it keep their
+ * own state; "current" moves to the first step not done.
+ */
+export function progressWithPaymentsMade(ws: FlightWorkspace, paymentsMade: FlightPaymentsMade | undefined): ProgressStep[] {
+  if (!paymentsMade?.data?.switchOn) return ws.progress;
+  const ticketsDone = ws.progress.find((p) => p.key === 'tickets')?.state === 'done';
+  const paymentDone = ws.status.code === 'done' || (ticketsDone && !ws.doneIssues.includes('payment_missing') && !ws.doneIssues.includes('payment_returned'));
+  let currentSet = false;
+  return ws.progress.map((step) => {
+    const done = step.key === 'payment' ? paymentDone : step.state === 'done';
+    const state: ProgressStep['state'] = done ? 'done' : currentSet ? 'todo' : 'current';
+    if (!done) currentSet = true;
+    return { ...step, state, sub: step.key === 'payment' ? null : step.sub };
+  });
+}
+
+/** "Paid to" choices: the Deal's ticket batch suppliers first, then the other active flight suppliers. */
+function payeesOf(money: FlightMoney | null, suppliers: FlightSupplierOption[]): PaymentMadePayeeOption[] {
+  const out: PaymentMadePayeeOption[] = [];
+  const seen = new Set<string>();
+  for (const b of money?.batches ?? []) {
+    if (!seen.has(b.supplierId)) {
+      seen.add(b.supplierId);
+      out.push({ id: b.supplierId, name: b.supplierName });
+    }
+  }
+  for (const s of suppliers) {
+    if (s.status !== 'archived' && !seen.has(s.supplierId)) {
+      seen.add(s.supplierId);
+      out.push({ id: s.supplierId, name: s.name });
+    }
+  }
+  return out;
+}
 
 /**
  * The tracker steps as in-page links (shared JumpLinks): a jump opens a folded
@@ -84,7 +142,7 @@ export function FlightWorkTab({
   actions,
   money,
   suppliers,
-  paymentContexts,
+  paymentsMade,
   eTicketBase,
   focusTaskId,
   approvalSets,
@@ -94,7 +152,8 @@ export function FlightWorkTab({
   actions: FlightWorkActions;
   money: FlightMoney | null | 'error';
   suppliers: FlightSupplierOption[];
-  paymentContexts: Record<string, FlightPaymentContext>;
+  /** DC3: the shared "Payments made" card (data and actions). Absent = no card (nothing loaded it). */
+  paymentsMade?: FlightPaymentsMade;
   eTicketBase?: string;
   focusTaskId: string | null;
 }) {
@@ -103,22 +162,24 @@ export function FlightWorkTab({
   const deciderWord = 'Sales';
   const moneyOk = money && money !== 'error' ? money : null;
   const flights = focusTaskId ? [...ws.flights].sort((a, b) => (a.taskId === focusTaskId ? -1 : b.taskId === focusTaskId ? 1 : 0)) : ws.flights;
-  const stepOf = (key: ProgressKey) => ws.progress.find((p) => p.key === key);
+  const progress = progressWithPaymentsMade(ws, paymentsMade);
+  const stepOf = (key: ProgressKey) => progress.find((p) => p.key === key);
   const ticketsStep = stepOf('tickets');
   const paymentStep = stepOf('payment');
-  // O9: fold only what nobody needs any more.
+  // O9: fold only what nobody needs any more. DC3: the Payments made card never folds; Cost and payment
+  // (read only now) folds once the payment step is done, nothing is above budget and no batch is cancelled.
   const flightsWaiting = ws.flights.some((f) => f.bookingChanged || f.changes.some((c) => c.status === 'pending' || c.needsAck));
   const foldItinerary = ticketsStep?.state === 'done' && !flightsWaiting && !focusTaskId;
-  const foldPayment = paymentStep?.state === 'done' && !!moneyOk && !moneyOk.invoiceMissing && !moneyOk.overBudget && cancelledBatches(money).length === 0;
+  const foldPayment = paymentStep?.state === 'done' && !!moneyOk && !moneyOk.overBudget && cancelledBatches(money).length === 0;
   const firstChanges = flights.find((f) => f.changes.some((c) => c.status === 'pending' || c.status === 'rejected' || c.needsAck || c.status === 'approved'));
   const target: Partial<Record<ProgressKey, string>> = {
     approvals: foldItinerary ? 'step-itinerary' : firstChanges ? `changes-${firstChanges.taskId}` : working ? 'confirm-tickets' : undefined,
     tickets: working && ticketsStep?.state !== 'done' ? 'confirm-tickets' : 'tickets',
-    payment: foldPayment ? 'step-payment' : 'cost-payment',
+    payment: paymentsMade ? PAYMENTS_MADE_ID : foldPayment ? 'step-payment' : 'cost-payment',
     etickets: 'finish',
     done: 'finish',
   };
-  const links = ws.assignee.name || ws.assignee.isYou ? ws.progress.flatMap((step) => (target[step.key] ? [{ step, targetId: target[step.key]! }] : [])) : [];
+  const links = ws.assignee.name || ws.assignee.isYou ? progress.flatMap((step) => (target[step.key] ? [{ step, targetId: target[step.key]! }] : [])) : [];
   const flightBlocks = flights.map((f) => {
     const blocked = f.bookingChanged ? FLIGHT_TEXT.reviewFirst : null;
     return (
@@ -132,7 +193,23 @@ export function FlightWorkTab({
       </div>
     );
   });
-  const costCard = <CostAndPaymentCard money={money} canWork={working} canUploadInvoice={ws.assignee.isYou} dealId={ws.dealId} paymentContexts={paymentContexts} actions={actions} />;
+  const costCard = <CostAndPaymentCard money={money} canUploadInvoice={ws.assignee.isYou} dealId={ws.dealId} actions={actions} />;
+  const firstTaskId = ws.flights[0]?.taskId;
+  const paymentsCard =
+    paymentsMade && firstTaskId ? (
+      <PaymentsMadeCard
+        id={PAYMENTS_MADE_ID}
+        taskId={firstTaskId}
+        data={paymentsMade.data}
+        agreedLabel="Approved budget"
+        context={`Flights · ${ws.dealReference}`}
+        payees={payeesOf(moneyOk, suppliers)}
+        defaultSupplierId={moneyOk?.batches[0]?.supplierId ?? null}
+        flightBatches={moneyOk?.batches.map((b) => ({ id: b.batchId, label: `Batch ${b.batchNo} · ${b.supplierName}` }))}
+        actions={paymentsMade.actions}
+        viewerHolds={ws.assignee.isYou}
+      />
+    ) : null;
   return (
     <SelectionProvider>
       <div className="flex flex-col gap-5" id="itinerary" tabIndex={-1}>
@@ -160,8 +237,9 @@ export function FlightWorkTab({
         ) : (
           costCard
         )}
+        {paymentsCard}
         {working && actions.suppliers ? <FlightSuppliersCard suppliers={suppliers} actions={actions.suppliers} /> : null}
-        <FinishCard ws={ws} money={moneyOk} actions={actions} eTicketBase={eTicketBase} />
+        <FinishCard ws={ws} actions={actions} eTicketBase={eTicketBase} paymentTarget={paymentsMade ? PAYMENTS_MADE_ID : 'cost-payment'} />
       </div>
     </SelectionProvider>
   );

@@ -69,13 +69,17 @@ export interface FlightWorkActions {
   confirmTickets: DecisionAction;
   /** B2 flight_supplier_create (payload = {name, city, ...}, requestId). */
   createSupplier: DecisionAction;
-  /** B9 flight_direct_payment_save (batchId, expectedRowVersion, payload, requestId). */
+  /**
+   * B9 flight_direct_payment_save (batchId, expectedRowVersion, payload, requestId).
+   * Declutter DC3: no screen offers it any more (the database refuses while payments_tracking is On);
+   * kept so payment-forms.tsx still type-checks until the lead removes it.
+   */
   saveDirectPayment: DecisionAction;
-  /** B10 flight_payment_request_create (batchId, payload, requestId). */
+  /** B10 flight_payment_request_create (batchId, payload, requestId). DC3: no screen offers it (as B9). */
   createPaymentRequest: DecisionAction;
   /** Supplier invoices of the flights (B: supplier-money file upload + supplier_document_upload). */
   invoices?: InvoiceActions;
-  /** Flight suppliers and their bank details (B2, B3). */
+  /** Flight suppliers (B2; DC3: bank details B3 are hidden). */
   suppliers?: SupplierActions;
   /**
    * Accounts phase 2 C9 flight_cancellation_charge_set (setFlightCancellationChargeAction): batchId,

@@ -2,10 +2,7 @@ import {
   Briefcase,
   ClipboardCheck,
   ClipboardList,
-  FileCheck2,
-  FilePen,
   Hourglass,
-  Info,
   ListChecks,
   Plane,
   Receipt,
@@ -13,7 +10,6 @@ import {
   Stamp,
   Sparkles,
   Undo2,
-  FileSpreadsheet,
   HandCoins,
   UserPlus,
   type LucideIcon,
@@ -22,7 +18,6 @@ import Link from 'next/link';
 import { mayOpenAddress, type SectionsViewer } from '@/app/app/sections';
 import { buttonVariants } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
-import { cn, focusRing } from '@/components/ui/cn';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Fold } from '@/components/ui/fold';
 import { Notice } from '@/components/ui/notice';
@@ -30,15 +25,33 @@ import { PageHeader } from '@/components/ui/page-header';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { plural } from '@/lib/format';
 import type { MyWorkCounts } from '@/modules/fulfilment/contracts';
-import { SUPPLIER_MONEY_HOME_LABEL, type SupplierMoneyHomeCounts } from '@/modules/supplier-money/contracts';
-import { HOME_QUOTATION_ROW_FILTER, type HomeQuotationRowKey } from '@/modules/quotations/work-contract';
+import type { SupplierMoneyHomeCounts } from '@/modules/supplier-money/contracts';
+import { VISA_HOME_ROW_LABEL } from '@/modules/visa/contracts';
 import type { MembershipLine } from './staff-views';
 import type { FlightHomeCounts } from './flight/types';
-import { VISA_HOME_ROW_LABEL } from '@/modules/visa/contracts';
 import type { VisaHomeCounts } from './visa/types';
-import { dealsWorkHref, type FlightMoneyHomeKey, type HomeDealsWork, type HomeDealsWorkFilter, type HomeRow, homeRowButtonText, homeRowsFor } from './home-rows';
+import {
+  dealsWorkHref,
+  HOME_ROW_LABEL,
+  type FlightMoneyHomeKey,
+  type HomeDealsWork,
+  type HomeDealsWorkFilter,
+  type HomeRow,
+  homeRowButtonText,
+  homeRowsFor,
+  homeSummaryText,
+} from './home-rows';
 
-export { dealsWorkHref, type FlightMoneyHomeKey, type HomeDealsWork, type HomeRow, homeRowButtonText, homeRowsFor } from './home-rows';
+export {
+  dealsWorkHref,
+  HOME_ROW_LABEL,
+  type FlightMoneyHomeKey,
+  type HomeDealsWork,
+  type HomeRow,
+  homeRowButtonText,
+  homeRowsFor,
+  homeSummaryText,
+} from './home-rows';
 
 const numberFormat = new Intl.NumberFormat('en-IN');
 
@@ -52,8 +65,9 @@ export interface HomeRoles {
   visa: boolean;
   accounts: boolean;
   /**
-   * Batch 3 (FP-081): the person may see the Quotations menu item (canSeeQuotations). Shows the
-   * rows "Quotation drafts to finish" and "Accepted quotations to link". Optional; absent = hidden.
+   * Batch 3 (FP-081) flag for the quotation rows. Declutter (build contract
+   * section 4): Quotations are a hidden area, so the flag is ignored and no
+   * quotation row is ever shown. Kept so older callers still compile.
    */
   quotations?: boolean;
 }
@@ -64,26 +78,33 @@ export const NO_HOME_ROLES: HomeRoles = { bookings: false, branchManager: false,
 export const MY_WORK_UNAVAILABLE_TEXT = 'Counts unavailable. Reload; nothing is affected.';
 export const NOTHING_NEEDS_YOU_TEXT = 'Nothing needs you right now';
 
+type QueueRole = Exclude<keyof HomeRoles, 'branchManager' | 'quotations'>;
+
 /** Where the combined "waiting" count leads when only one role adds to it. */
-const WAITING_BY_ROLE: Record<Exclude<keyof HomeRoles, 'branchManager' | 'quotations'>, { label: string; href: string; action: string; icon: LucideIcon }> = {
-  bookings: { label: 'Booking drafts you can continue', href: '/app/deals', action: 'Open deals', icon: Hourglass },
-  purchase: { label: 'Purchase tasks not taken yet, or yours in progress', href: '/app/purchase', action: 'Open Purchase tasks', icon: ClipboardList },
-  flight: { label: 'Flight tasks not taken yet, or yours in progress', href: '/app/flight', action: 'Open Flight tasks', icon: Plane },
-  visa: { label: 'Visa and passport tasks not taken yet, or yours in progress', href: '/app/visa', action: 'Open Visa and passport tasks', icon: Stamp },
-  accounts: { label: 'Bookings to review in your companies', href: '/app/accounts?filter=needs_review', action: 'Open To check', icon: ClipboardCheck },
+const WAITING_BY_ROLE: Record<QueueRole, { label: string; href: string; action: string; icon: LucideIcon }> = {
+  bookings: { label: HOME_ROW_LABEL.drafts, href: '/app/deals', action: 'Open deals', icon: Hourglass },
+  purchase: { label: HOME_ROW_LABEL.purchaseQueue, href: '/app/purchase', action: 'Open Purchase tasks', icon: ClipboardList },
+  flight: { label: HOME_ROW_LABEL.flightQueue, href: '/app/flight', action: 'Open Flight tasks', icon: Plane },
+  visa: { label: HOME_ROW_LABEL.visaQueue, href: '/app/visa', action: 'Open Visa and passport tasks', icon: Stamp },
+  accounts: { label: HOME_ROW_LABEL.packagesToApprove, href: '/app/accounts', action: 'Open Packages to approve', icon: ClipboardCheck },
 };
-const ROLE_ORDER: Array<Exclude<keyof HomeRoles, 'branchManager' | 'quotations'>> = ['bookings', 'purchase', 'flight', 'visa', 'accounts'];
+const ROLE_ORDER: QueueRole[] = ['bookings', 'purchase', 'flight', 'visa', 'accounts'];
 
 /**
  * The "What needs you" rows (Direction A HO-01, plan T4) from the existing
  * my_work_counts read only. A count shows only when it applies to one of the
  * viewer's roles and the database returned a number for it (null = not
- * applicable). The Manager "Requests to approve" placeholder is never shown
- * until that work exists. Every button opens an address that works today; no
- * new filter or read is needed.
+ * applicable). Every button opens an address that works today; no new filter
+ * or read is needed.
  *
- * Deals work filters (switch deals_work_filters): with `dealsWork` the four
- * Sales and Manager rows open the Deals list with the matching filter
+ * Declutter (build contract section 4): short row names without "(your
+ * deals)"; one "Booking drafts to finish" row (draftsToContinue; the old
+ * "missing details" row counted a part of the same drafts); no quotation rows
+ * and no rows for hidden areas (Department costs). "Receipts left unchecked"
+ * shows only when above zero.
+ *
+ * Deals work filters (switch deals_work_filters): with `dealsWork` the Sales
+ * and Manager rows open the Deals list with the matching filter
  * (dealsWorkHref), so the list shows exactly the deals behind the number.
  * Without it (switch off, older callers) every row opens /app/deals as before.
  */
@@ -108,118 +129,89 @@ export function homeRows(counts: MyWorkCounts, roles: HomeRoles, dealsWork?: Hom
   const queues = num(counts.waitingForMe) ? counts.waitingForMe - (draftsSeparate ? (counts.draftsToContinue as number) : 0) : null;
   const visaOnly = contributors.length === 1 && contributors[0] === 'visa' && num(counts.visaTasksWaiting);
   if (contributors.length > 0 && queues !== null && queues >= 0 && !visaOnly) {
-    const first = WAITING_BY_ROLE[contributors[0]!];
+    const one = contributors[0]!;
+    const first = WAITING_BY_ROLE[one];
     rows.push({
       key: 'waitingForMe',
-      label: contributors.length === 1 ? first.label : 'Waiting for you across your roles',
+      label: contributors.length === 1 ? first.label : HOME_ROW_LABEL.acrossRoles,
       count: queues,
-      href: first.href,
+      href: one === 'bookings' ? deals('drafts') : first.href,
       action: first.action,
       icon: first.icon,
     });
   }
   if (roles.bookings) {
-    // Scope named in the words (owner handoff 19 October): Sales counts cover their own deals;
-    // a Manager's also cover their branches' deals (my_work_counts decides).
-    const scope = roles.branchManager ? 'your deals and branches' : 'your deals';
     rows.push(
-      { key: 'returnedToMe', label: `Returned by Accounts (${scope})`, count: counts.returnedToMe, href: deals('returned'), action: 'Open deals', icon: Undo2 },
-      { key: 'missingDetails', label: `Booking drafts missing details (${scope})`, count: counts.missingDetails, href: deals('missing_details'), action: 'Open deals', icon: ListChecks },
-      { key: 'intakeNeeded', label: `Confirmed deals needing a booking (${scope})`, count: counts.intakeNeeded, href: deals('needs_booking'), action: 'Open deals', icon: Briefcase },
+      { key: 'returnedToMe', label: HOME_ROW_LABEL.returnedToMe, count: counts.returnedToMe, href: deals('returned'), action: 'Open deals', icon: Undo2 },
+      { key: 'intakeNeeded', label: HOME_ROW_LABEL.intakeNeeded, count: counts.intakeNeeded, href: deals('needs_booking'), action: 'Open deals', icon: Briefcase },
     );
   }
-  if (roles.quotations) {
-    // FP-081: my_work_counts counts every quotation the person can open (scope "all"), so the
-    // button opens the list in that scope with the same filter: the count equals the rows.
-    const scope = roles.branchManager ? 'yours and your branches’' : 'yours';
-    const quoteRow = (key: HomeQuotationRowKey, label: string, icon: LucideIcon): HomeRow => ({
-      key,
-      label,
-      count: counts[key] as number,
-      href: homeQuotationHref(key),
-      action: 'Open quotations',
-      icon,
-    });
-    if (num(counts.quotationDraftsToFinish)) rows.push(quoteRow('quotationDraftsToFinish', `Quotation drafts to finish (${scope})`, FilePen));
-    if (num(counts.acceptedQuotesToLink)) rows.push(quoteRow('acceptedQuotesToLink', `Accepted quotations to link to a deal (${scope})`, FileCheck2));
-  }
-  if (roles.accounts && num(counts.receiptsToVerify)) {
-    rows.push({ key: 'receiptsToVerify', label: 'Receipts to verify (recorded by someone else)', count: counts.receiptsToVerify, href: '/app/accounts?filter=awaiting_verification', action: 'Open To check', icon: Receipt });
-  }
   if (roles.accounts && num(counts.claimsToProcess)) {
-    rows.push({ key: 'claimsToProcess', label: 'Reported payments to check in your companies', count: counts.claimsToProcess, href: '/app/accounts/claims', action: 'Open Reported payments', icon: HandCoins });
+    rows.push({ key: 'claimsToProcess', label: HOME_ROW_LABEL.claimsToProcess, count: counts.claimsToProcess, href: '/app/accounts/claims', action: 'Open Customer payments', icon: HandCoins });
   }
-  if (roles.accounts && num(counts.expensesToReview)) {
-    rows.push({ key: 'expensesToReview', label: 'Department costs to review (submitted by someone else)', count: counts.expensesToReview, href: '/app/accounts/expenses', action: 'Open Department costs', icon: FileSpreadsheet });
+  if (roles.accounts && num(counts.receiptsToVerify) && counts.receiptsToVerify > 0) {
+    rows.push({ key: 'receiptsToVerify', label: HOME_ROW_LABEL.receiptsToVerify, count: counts.receiptsToVerify, href: '/app/accounts/claims', action: 'Open Customer payments', icon: Receipt });
   }
   if (roles.visa && num(counts.visaTasksWaiting)) {
-    rows.push({ key: 'visaTasksWaiting', label: 'Visa and passport tasks not taken yet, or yours in progress', count: counts.visaTasksWaiting, href: '/app/visa', action: 'Open Visa and passport tasks', icon: Stamp });
+    rows.push({ key: 'visaTasksWaiting', label: HOME_ROW_LABEL.visaQueue, count: counts.visaTasksWaiting, href: '/app/visa', action: 'Open Visa and passport tasks', icon: Stamp });
   }
   return rows.filter((r) => num(r.count));
 }
 
-/** The Quotations list address a Home quotation row opens (a menu address with a query; scope "all" as the count). */
 /**
- * Purchase build (2 Nov 2026): supplier-money and go-ahead rows from
+ * Purchase build (2 Nov 2026): the Purchase and Manager rows from
  * supplier_money_home_counts, per role, each opening the list that shows the
  * same items. A null count (not applicable, or an older database) is hidden,
- * never shown as 0. The Manager's rows fold into one "Waiting for your
- * approval" row that opens Approvals.
+ * never shown as 0.
+ *
+ * Declutter (build contract section 4): payment requests, supplier invoices,
+ * hotel go-ahead, supplier payments and company funding are hidden areas, so
+ * their counts are never shown (the keys stay in the read). The Manager's row
+ * reads `approvalsTotal` (the narrowed approvals count) when the caller has it,
+ * else the count in this read.
  */
-export function supplierMoneyRows(counts: SupplierMoneyHomeCounts, roles: HomeRoles): HomeRow[] {
-  const L = SUPPLIER_MONEY_HOME_LABEL;
+export function supplierMoneyRows(counts: SupplierMoneyHomeCounts, roles: HomeRoles, approvalsTotal?: number | null): HomeRow[] {
   const rows: HomeRow[] = [];
-  const add = (key: keyof SupplierMoneyHomeCounts, href: string, action: string, icon: LucideIcon) => {
+  const add = (key: keyof SupplierMoneyHomeCounts, label: string, href: string, action: string, icon: LucideIcon) => {
     const count = counts[key];
-    if (typeof count === 'number') rows.push({ key, label: L[key], count, href, action, icon });
+    if (typeof count === 'number') rows.push({ key, label, count, href, action, icon });
   };
   if (roles.purchase) {
-    add('purchaseTasksNotTaken', '/app/purchase', 'Open Purchase tasks', ClipboardList);
-    add('purchaseWaitingForGoAhead', '/app/purchase?show=mine', 'Open my Purchase tasks', Hourglass);
-    add('purchaseCostsWaitingForManager', '/app/purchase?show=mine', 'Open my Purchase tasks', Hourglass);
-    add('paymentRequestsReturned', '/app/purchase/payments?show=returned', 'Open Payment requests', Undo2);
-    add('supplierInvoicesMissing', '/app/purchase?show=mine', 'Open my Purchase tasks', Receipt);
-  }
-  if (roles.accounts) {
-    add('goAheadToApprove', '/app/accounts/go-ahead', 'Open Hotel go-ahead', ClipboardCheck);
-    add('supplierPaymentsToApprove', '/app/accounts/supplier-payments', 'Open Supplier payments', HandCoins);
-    add('supplierPaymentsToRecord', '/app/accounts/supplier-payments?tab=to_record', 'Open Supplier payments', HandCoins);
-    add('supplierPaymentsToVerify', '/app/accounts/supplier-payments?tab=to_verify', 'Open Supplier payments', HandCoins);
-    add('supplierDocumentsToReview', '/app/accounts/supplier-invoices', 'Open Supplier invoices', Receipt);
-    add('fundingToApprove', '/app/accounts/funding', 'Open Company funding', HandCoins);
-    add('fundingToRecover', '/app/accounts/funding?tab=to_recover', 'Open Company funding', HandCoins);
+    add('purchaseTasksNotTaken', HOME_ROW_LABEL.purchaseNotTaken, '/app/purchase', 'Open Purchase tasks', ClipboardList);
+    add('purchaseWaitingForGoAhead', HOME_ROW_LABEL.purchaseWaitingForGoAhead, '/app/purchase?show=mine', 'Open my Purchase tasks', Hourglass);
+    add('purchaseCostsWaitingForManager', HOME_ROW_LABEL.purchaseCostsWaitingForManager, '/app/purchase?show=mine', 'Open my Purchase tasks', Hourglass);
   }
   if (roles.branchManager) {
-    const n = counts.managerApprovals ?? counts.requestsToApprove;
-    if (typeof n === 'number') rows.push({ key: 'managerApprovals', label: L.managerApprovals, count: n, href: '/app/approvals', action: 'Open Approvals', icon: ListChecks });
+    const n = typeof approvalsTotal === 'number' ? approvalsTotal : (counts.managerApprovals ?? counts.requestsToApprove);
+    if (typeof n === 'number') rows.push({ key: 'managerApprovals', label: HOME_ROW_LABEL.managerApprovals, count: n, href: '/app/approvals', action: 'Open Approvals', icon: ListChecks });
   }
   return rows;
 }
 
 /**
  * Flight build (4 Nov 2026): the personal Flight and Sales rows from
- * flight_home_counts, plus the flight payment rows from
- * supplier_money_home_counts. A null count (not for this viewer, or an older
+ * flight_home_counts. A null count (not for this viewer, or an older
  * database) is hidden, never 0. Each row opens the list that shows the same
- * items. The Manager's flight fares fold into "Waiting for your approval".
+ * items.
+ *
+ * Declutter (build contract section 4): "not taken" and "yours in progress"
+ * are one row, "Flight tasks to take or finish" (the two counts never
+ * overlap, so they are added); "Tickets to mark done"; the flight payment
+ * rows are gone (Payments made has no Home row). `money` is kept so older
+ * callers still compile and is not read.
  */
-export function flightRows(counts: FlightHomeCounts | null | undefined, money: SupplierMoneyHomeCounts | null | undefined, roles: HomeRoles): HomeRow[] {
+export function flightRows(counts: FlightHomeCounts | null | undefined, _money: SupplierMoneyHomeCounts | null | undefined, roles: HomeRoles): HomeRow[] {
   const rows: HomeRow[] = [];
   const add = (key: HomeRow['key'], count: unknown, label: string, href: string, action: string, icon: LucideIcon) => {
     if (typeof count === 'number') rows.push({ key, label, count, href, action, icon });
   };
-  const m = (money ?? {}) as Partial<Record<FlightMoneyHomeKey, number | null>>;
   if (roles.flight && counts) {
-    add('flightDealsNotTaken', counts.flightDealsNotTaken, 'Flights not taken yet', '/app/flight', 'Open Flight tasks', Plane);
-    add('flightDealsMine', counts.flightDealsMine, 'Your flights in progress', '/app/flight?show=mine', 'Open my flights', Plane);
+    const parts = [counts.flightDealsNotTaken, counts.flightDealsMine].filter((n): n is number => typeof n === 'number');
+    if (parts.length > 0) add('flightDealsNotTaken', parts.reduce((a, n) => a + n, 0), HOME_ROW_LABEL.flightQueue, '/app/flight', 'Open Flight tasks', Plane);
     add('flightBookingChanged', counts.flightBookingChanged, 'Booking changed — review', '/app/flight?show=mine&only=booking_changed', 'Open flights with a booking change', RefreshCw);
     add('flightChangesDecided', counts.flightChangesDecided, 'Change decisions to see', '/app/flight?show=mine&only=change_decision', 'Open flights with a decision', ListChecks);
     if ((counts.flightTravellersNamed ?? 0) > 0) add('flightTravellersNamed', counts.flightTravellersNamed, 'Travellers Sales has named', '/app/flight?show=mine', 'Open my flights', UserPlus);
-    add('flightReadyToFinish', counts.flightReadyToFinish, 'Flights ready to mark done', '/app/flight?show=mine&only=ready', 'Open flights ready to mark done', ClipboardCheck);
-  }
-  if (roles.flight) {
-    add('flightPaymentsReturned', m.flightPaymentsReturned, 'Flight payments returned', '/app/flight?show=mine&only=payment', 'Open flights needing payment', Undo2);
-    add('flightPaymentsMissing', m.flightPaymentsMissing, 'Flight batches to pay', '/app/flight?show=mine&only=payment', 'Open flights needing payment', HandCoins);
+    add('flightReadyToFinish', counts.flightReadyToFinish, HOME_ROW_LABEL.flightReadyToFinish, '/app/flight?show=mine&only=ready', 'Open flights ready to mark done', ClipboardCheck);
   }
   if (roles.bookings && counts) {
     // One Deal behind the row: open it on its Services tab (the approval card / the travellers notice); else the Deals list.
@@ -235,6 +227,9 @@ export function flightRows(counts: FlightHomeCounts | null | undefined, money: S
  * and the Sales owner's "Visa results to see". A null count (not for this
  * viewer, or an older database) is hidden, never 0. Each row opens the first
  * task (Work tab) or Deal (Services tab) behind it, else the list.
+ *
+ * Declutter (build contract section 4): the fee rows ("returned", "waiting
+ * for a receipt") are gone with the fee review.
  */
 export function visaRows(counts: VisaHomeCounts | null | undefined, roles: HomeRoles): HomeRow[] {
   if (!counts) return [];
@@ -247,8 +242,6 @@ export function visaRows(counts: VisaHomeCounts | null | undefined, roles: HomeR
   if (roles.visa) {
     add('visaApplicantsWaitingResult', task(counts.visaApplicantsWaitingResultTaskId), counts.visaApplicantsWaitingResultTaskId ? 'Open the task' : 'Open my tasks', Hourglass);
     add('visaHandoverPending', task(counts.visaHandoverPendingTaskId), counts.visaHandoverPendingTaskId ? 'Open the task' : 'Open my tasks', ClipboardCheck);
-    add('visaFeesReturned', task(counts.visaFeesReturnedTaskId), counts.visaFeesReturnedTaskId ? 'Open the task' : 'Open my tasks', Undo2);
-    add('visaFeesWithoutReceipt', task(counts.visaFeesWithoutReceiptTaskId), counts.visaFeesWithoutReceiptTaskId ? 'Open the task' : 'Open my tasks', Receipt);
     add('visaTravellerChanged', task(counts.visaTravellerChangedTaskId), counts.visaTravellerChangedTaskId ? 'Open the task' : 'Open my tasks', RefreshCw);
   }
   if (roles.bookings) {
@@ -270,7 +263,7 @@ export function purchaseChangeRows(counts: PurchaseChangeHomeCounts | null | und
   return [
     {
       key: 'purchaseBookingChanged',
-      label: 'Bookings changed on your tasks',
+      label: HOME_ROW_LABEL.purchaseBookingChanged,
       count: counts.purchaseBookingChanged,
       href: id ? `/app/purchase/${id}` : '/app/purchase?show=mine',
       action: id ? 'Open the oldest' : 'Open my Purchase tasks',
@@ -279,13 +272,9 @@ export function purchaseChangeRows(counts: PurchaseChangeHomeCounts | null | und
   ];
 }
 
-export function homeQuotationHref(key: HomeQuotationRowKey): string {
-  return `/app/quotations?filter=${HOME_QUOTATION_ROW_FILTER[key]}&scope=all`;
-}
-
 /**
- * The person's main queue, used as the page's one primary action when no row
- * is waiting (FP-008: the Visa desk is one click from Home). With `open` (the
+ * The person's main queue, the page's one primary action when no row is
+ * waiting (FP-008: the Visa desk is one click from Home). With `open` (the
  * menu's answer, sections.ts) only a queue this person may open is offered.
  */
 function primaryAction(roles: HomeRoles, adminPrimary: { href: string; label: string } | undefined, open: (href: string) => boolean): { href: string; label: string } {
@@ -294,7 +283,7 @@ function primaryAction(roles: HomeRoles, adminPrimary: { href: string; label: st
     roles.visa && { href: '/app/visa', label: 'Open Visa and passport tasks' },
     roles.purchase && { href: '/app/purchase', label: 'Open Purchase tasks' },
     roles.flight && { href: '/app/flight', label: 'Open Flight tasks' },
-    roles.accounts && { href: '/app/accounts', label: 'Open To check' },
+    roles.accounts && { href: '/app/accounts', label: 'Open Packages to approve' },
     // Echo L10: no work role (Super Admin): their work is in Settings, not an empty Deals list.
     adminPrimary,
   ];
@@ -303,20 +292,24 @@ function primaryAction(roles: HomeRoles, adminPrimary: { href: string; label: st
   return first ?? { href: '/app/deals', label: 'Go to deals' };
 }
 
-/** DA-134: "Work is waiting for you below." / "Nothing needs you right now." — never a total of overlapping rows. */
-export function homeSummary(rows: HomeRow[]): string {
-  return rows.some((r) => r.count > 0) ? 'Work is waiting for you below.' : `${NOTHING_NEEDS_YOU_TEXT}.`;
+/**
+ * Declutter (build contract section 4): "N lists have work waiting for you."
+ * ("… in your branch." for a Manager) or "Nothing needs you right now.".
+ * Counts lists, never a total of their overlapping counts (DA-134).
+ */
+export function homeSummary(rows: HomeRow[], branchManager = false): string {
+  return homeSummaryText(rows, branchManager);
 }
 
 /**
  * Home "What needs you" (Direction A HO-01; UX redesign R2, SL-1, SL-19,
- * DM-18). The greeting, then straight to the work: rows with something
- * waiting, each with one button named for the count; rows with nothing
- * waiting have no button and sit folded under the table. The page's one
- * primary action is the top waiting row's button, else the person's main
- * queue. The "Your deals" counts are gone (they repeated the Deals list
- * chips and were noise for desk roles), so Home makes one read fewer.
- * Reads nothing new. "Counts unavailable" is never shown as zero.
+ * DM-18; declutter 3 December 2026). The greeting and how many lists wait,
+ * then straight to the work: rows with something waiting, each with one
+ * button named for the count; rows with nothing waiting have no button and
+ * sit folded under the table. The first waiting row's button is the page's
+ * one primary action; the header carries a button only when nothing waits
+ * (the person's main queue). Reads nothing new. "Counts unavailable" is never
+ * shown as zero.
  */
 export function HomeView({
   displayName,
@@ -329,6 +322,7 @@ export function HomeView({
   flight,
   visa,
   purchaseChanges,
+  managerApprovalsTotal,
   adminPrimary,
   sections,
   dealsWork,
@@ -341,6 +335,12 @@ export function HomeView({
   flight?: FlightHomeCounts | null;
   /** Purchase build: supplier_money_home_counts (null or absent = hidden, never zero). */
   supplierMoney?: SupplierMoneyHomeCounts | null;
+  /**
+   * Declutter: the Manager's approvals count from the narrowed approvals read
+   * (the same number as the Approvals page and menu). Absent or null = the
+   * count in supplier_money_home_counts, as before.
+   */
+  managerApprovalsTotal?: number | null;
   /** Primary action when no work role applies (Super Admin): a Settings page they can open. */
   adminPrimary?: { href: string; label: string };
   displayName: string;
@@ -380,19 +380,17 @@ export function HomeView({
   const rows = homeRowsFor(
     [
       ...(myWork ? homeRows(myWork, roles, dealsWork) : []),
-      ...(supplierMoney ? supplierMoneyRows(supplierMoney, roles) : []),
+      ...(supplierMoney ? supplierMoneyRows(supplierMoney, roles, managerApprovalsTotal) : []),
       ...flightRows(flight, supplierMoney, roles),
       ...visaRows(visa, roles),
       ...purchaseChangeRows(purchaseChanges, roles),
     ],
     sections,
   );
-  // The first waiting row is the page's one primary action (shown only when the counts were read).
-  const top = myWork ? rows.find((r) => r.count > 0) : undefined;
+  // The first waiting row's button is the page's one primary action (only when the counts were read).
+  const waitingRows = myWork ? rows.filter((r) => r.count > 0) : [];
   const fallback = primaryAction(roles, adminPrimary, open);
-  // DA-134 (Echo M3, Mercury F4): no total. The rows overlap (drafts missing details are drafts;
-  // a returned booking is also a draft), so a sum would overstate the work.
-  const summary = myWork === undefined || myWork === null ? undefined : homeSummary(rows);
+  const summary = myWork === undefined || myWork === null ? undefined : homeSummary(rows, roles.branchManager);
 
   return (
     <div className="font-sans text-base text-copy">
@@ -400,41 +398,15 @@ export function HomeView({
         title={`Welcome, ${displayName}`}
         description={summary}
         actions={
-          top ? (
-            <Link href={top.href} className={buttonVariants({ variant: 'primary' })} data-slot="home-primary">
-              {homeRowButtonText(top)}
-              <span className="sr-only">: {top.label}</span>
-            </Link>
-          ) : (
+          waitingRows.length === 0 ? (
             <Link href={fallback.href} className={buttonVariants({ variant: 'primary' })} data-slot="home-primary">
               {fallback.label}
             </Link>
-          )
+          ) : undefined
         }
       />
 
       {myWork !== undefined ? <WhatNeedsYou counts={myWork} rows={rows} /> : null}
-
-      <details className="group mt-6 rounded-card border border-dashed border-line-strong bg-card">
-        <summary
-          className={cn(
-            'flex min-h-11 cursor-pointer list-none items-center gap-2.5 rounded-card px-4.5 py-2.5 text-base font-medium text-copy hover:bg-wash [&::-webkit-details-marker]:hidden',
-            focusRing,
-          )}
-        >
-          <Info aria-hidden="true" className="size-4 shrink-0 text-status-info" />
-          What this CRM does not do yet
-        </summary>
-        <section aria-label="Not available yet" className="border-t border-line px-4.5 py-3">
-          <p className="m-0 text-base text-copy">
-            Invoices, supplier payments and reports are not in the CRM yet.{' '}
-            {canUseAccounts
-              ? 'Customer billing details and receipts are in Accounts.'
-              : 'Customer billing details and receipts are handled by Accounts staff.'}{' '}
-            Sales leads, follow-ups and stages stay in Bitrix.
-          </p>
-        </section>
-      </details>
     </div>
   );
 }
@@ -442,8 +414,8 @@ export function HomeView({
 /**
  * "What needs you" (catalog gap G9: the arrangement is a composition of the
  * design-system table rows). Waiting rows in the table, one button each named
- * for the count; rows with nothing waiting folded below without a button
- * (SL-19). The section keeps its name for screen readers; the table's first
+ * for the count, the first one primary (declutter: the page's one main
+ * action); rows with nothing waiting folded below without a button (SL-19). The section keeps its name for screen readers; the table's first
  * column header is the only visible heading (no repeated heading).
  */
 function WhatNeedsYou({ counts, rows }: { counts: MyWorkCounts | null; rows: HomeRow[] }) {
@@ -464,7 +436,7 @@ function WhatNeedsYou({ counts, rows }: { counts: MyWorkCounts | null; rows: Hom
         </Card>
       ) : (
         <Card className="overflow-hidden" data-tour="home-needs-you">
-          <Table label="What needs you: counts" stackOnMobile wrapperClassName="rounded-card">
+          <Table label="Waiting work counts" stackOnMobile wrapperClassName="rounded-card">
             <TableHeader>
               <TableRow>
                 <TableHead>What needs you</TableHead>
@@ -473,7 +445,7 @@ function WhatNeedsYou({ counts, rows }: { counts: MyWorkCounts | null; rows: Hom
               </TableRow>
             </TableHeader>
             <TableBody>
-              {waiting.map((row) => (
+              {waiting.map((row, i) => (
                 <TableRow key={row.key}>
                   <TableCell>
                     <span className="flex items-center gap-2.5 font-medium text-ink">
@@ -487,7 +459,11 @@ function WhatNeedsYou({ counts, rows }: { counts: MyWorkCounts | null; rows: Hom
                     </span>
                   </TableCell>
                   <TableCell label="Next step" className="text-right">
-                    <Link href={row.href} className={buttonVariants({ variant: 'secondary', size: 'sm' })}>
+                    <Link
+                      href={row.href}
+                      className={buttonVariants({ variant: i === 0 ? 'primary' : 'secondary', size: 'sm' })}
+                      data-slot={i === 0 ? 'home-primary' : undefined}
+                    >
                       {homeRowButtonText(row)}
                       <span className="sr-only">: {row.label}</span>
                     </Link>

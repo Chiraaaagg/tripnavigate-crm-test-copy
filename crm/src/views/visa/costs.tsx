@@ -2,7 +2,7 @@ import { FileText } from 'lucide-react';
 import { Card, CardBody, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { inr } from './format';
-import { COST_KIND_LABEL, EXPENSE_STATUS_LABEL, PAID_BY_LABEL, plural } from './labels';
+import { COST_KIND_LABEL, PAID_BY_LABEL, plural } from './labels';
 import type { VisaApplicationState, VisaWorkspace } from './types';
 import { otherCostsOf } from './work-model';
 
@@ -10,7 +10,9 @@ import { otherCostsOf } from './work-model';
  * Visa costs per traveller (contract 11.1, V9: the HTML "Visa lines for the
  * invoice" H:15035 retitled and read from the real cost entries). Costs only,
  * never the customer's price. Task-level fees recorded before per-passenger
- * fees are listed below. Visa desk and branch Manager only.
+ * fees are listed below. Visa desk and branch Manager only. Declutter DC3
+ * (owner, 3 December 2026): no Accounts status column; payments to the
+ * embassy or centre are recorded on the "Payments made" card above.
  */
 
 const RESULT: Record<VisaApplicationState, string> = {
@@ -29,22 +31,13 @@ export function VisaCostsCard({ ws }: { ws: VisaWorkspace }) {
   const passport = ws.serviceType === 'passport';
   const kind = 'visa' in ws.facts ? `${ws.facts.visa.country} · ${ws.facts.visa.purpose}` : 'Passport';
   const title = passport ? 'Passport costs per applicant' : 'Visa costs per traveller';
-  /** Accounts status per fee kind from the passenger's own entries (a returned fee can sit next to an accepted one). */
-  const statusOf = (t: (typeof cs.travellers)[number]): string => {
-    const fees = ws.applicants.find((a) => a.seq === t.seq)?.fees ?? [];
-    const lines = fees
-      .filter((f) => f.paidBy === 'company' && f.expenseStatus)
-      .map((f) => `${COST_KIND_LABEL[f.costKind]}: ${EXPENSE_STATUS_LABEL[f.expenseStatus!]}`);
-    if (lines.length) return lines.join(' · ');
-    return t.expenseStatus ? EXPENSE_STATUS_LABEL[t.expenseStatus] : t.paidBy === 'customer_direct' ? 'Recorded only' : '—';
-  };
   return (
     <Card>
       <section aria-labelledby={`visa-costs-${ws.taskId}`}>
         <CardHeader>
           <div className="min-w-0">
             <CardTitle id={`visa-costs-${ws.taskId}`}>{title}</CardTitle>
-            <CardDescription>Fees recorded per {passport ? 'applicant' : 'traveller'} for Accounts. These are costs, not the customer’s price.</CardDescription>
+            <CardDescription>Fees recorded per {passport ? 'applicant' : 'traveller'}. These are costs, not the customer’s price.</CardDescription>
           </div>
           <FileText aria-hidden="true" className="size-4 text-faint" />
         </CardHeader>
@@ -65,7 +58,6 @@ export function VisaCostsCard({ ws }: { ws: VisaWorkspace }) {
                 <TableHead numeric>Service fee</TableHead>
                 {others ? <TableHead numeric>Other costs</TableHead> : null}
                 <TableHead>Paid by</TableHead>
-                <TableHead>Accounts status</TableHead>
                 <TableHead>Result</TableHead>
               </TableRow>
             </TableHeader>
@@ -90,7 +82,6 @@ export function VisaCostsCard({ ws }: { ws: VisaWorkspace }) {
                     </TableCell>
                   ) : null}
                   <TableCell label="Paid by">{t.paidBy ? PAID_BY_LABEL[t.paidBy] : '—'}</TableCell>
-                  <TableCell label="Accounts status">{statusOf(t)}</TableCell>
                   <TableCell label="Result">{t.state ? RESULT[t.state] : '—'}</TableCell>
                 </TableRow>
               ))}
@@ -104,7 +95,6 @@ export function VisaCostsCard({ ws }: { ws: VisaWorkspace }) {
               {cs.taskLevel.map((f) => (
                 <li key={f.entryId} className="m-0">
                   {f.costKind === 'fare' ? 'Fare' : COST_KIND_LABEL[f.costKind]} · {inr(f.amountPaise)} · {PAID_BY_LABEL[f.paidBy]}
-                  {f.expenseStatus ? ` · ${EXPENSE_STATUS_LABEL[f.expenseStatus]}` : ''}
                 </li>
               ))}
             </ul>

@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { SUPPLIER_BANK_RECORD_ID, SUPPLIER_TABS, supplierNext, supplierTabFrom, supplierTabHref } from '@/views/suppliers/tabs';
+import { SUPPLIER_TABS, supplierTabFrom, supplierTabHref } from '@/views/suppliers/tabs';
+import { supplierPaymentTaskHref, SUPPLIER_PAYMENTS_TEXT } from '@/views/suppliers/supplier-page';
 
 /**
- * UX redesign R3 (DM-21): the supplier page gains a "Bank details" tab. Every
- * address that worked before must open the same tab, and the header's
- * "Next:" line must point at the right place for each reader.
+ * UX redesign R3 (DM-21) and declutter DC3 (3 Dec 2026): every supplier page
+ * address that worked before still opens a page. DC3 removed the "Bank
+ * details" tab and the header's "Next:" line, so the old ?tab=bank opens
+ * Details. The new "Payments made" card links each payment to its task.
  */
 
 describe('supplier page tabs: old addresses keep their tab', () => {
@@ -15,9 +17,9 @@ describe('supplier page tabs: old addresses keep their tab', () => {
   it('the four tabs that existed before open the same tab', () => {
     for (const t of ['details', 'contacts', 'hotels', 'history'] as const) expect(supplierTabFrom(t)).toBe(t);
   });
-  it('?tab=bank opens the new Bank details tab', () => {
-    expect(supplierTabFrom('bank')).toBe('bank');
-    expect(SUPPLIER_TABS).toContain('bank');
+  it('declutter DC3: the Bank details tab is gone and ?tab=bank opens Details', () => {
+    expect(SUPPLIER_TABS).toEqual(['details', 'contacts', 'hotels', 'history']);
+    expect(supplierTabFrom('bank')).toBe('details');
   });
   it('an unknown, misspelt or repeated value falls back the same way as before', () => {
     expect(supplierTabFrom('Bank')).toBe('details');
@@ -27,37 +29,20 @@ describe('supplier page tabs: old addresses keep their tab', () => {
   });
   it('tab addresses: Details has no ?tab=, the others carry their value', () => {
     expect(supplierTabHref('/app/purchase/suppliers', 's1', 'details')).toBe('/app/purchase/suppliers/s1');
-    expect(supplierTabHref('/app/purchase/suppliers', 's1', 'bank')).toBe('/app/purchase/suppliers/s1?tab=bank');
+    expect(supplierTabHref('/app/purchase/suppliers', 's1', 'contacts')).toBe('/app/purchase/suppliers/s1?tab=contacts');
     expect(supplierTabHref('/app/purchase/suppliers', 's1', 'history')).toBe('/app/purchase/suppliers/s1?tab=history');
   });
 });
 
-const can = (over: Partial<{ edit: boolean; verify: boolean; linkHotel: boolean; approveBank: boolean }> = {}) => ({ edit: false, verify: false, linkHotel: false, approveBank: false, ...over });
-const base = { serviceTypes: ['hotel' as const], verification: 'verified' as const, bankState: 'approved' as const, can: can() };
-const o = (tab: Parameters<typeof supplierNext>[1]['tab'], canEdit = false) => ({ canEdit, tab, bankHref: '/app/purchase/suppliers/s1?tab=bank' });
-
-describe('supplier page header: next step', () => {
-  it('not verified: the Manager who may verify is told to check; everyone else is told who does', () => {
-    expect(supplierNext({ ...base, verification: 'unverified', can: can({ verify: true }) }, o('details'))).toEqual({ text: 'Check these details, then verify them.', mine: true });
-    expect(supplierNext({ ...base, verification: 'unverified' }, o('details', true))).toEqual({ text: 'A Manager checks and verifies these details.', mine: false });
+describe('supplier page: Payments made card (declutter DC3)', () => {
+  it('each payment links to the task it was recorded on', () => {
+    expect(supplierPaymentTaskHref({ department: 'purchase', taskId: 't1' })).toBe('/app/purchase/t1?tab=work');
+    expect(supplierPaymentTaskHref({ department: 'flight', taskId: 't2' })).toBe('/app/flight/t2');
+    expect(supplierPaymentTaskHref({ department: 'visa', taskId: 't3' })).toBe('/app/visa/t3');
   });
-  it('payments on hold: a bank approver gets a link to the Bank details tab (none on that tab); Purchase is told who acts', () => {
-    const hold = { ...base, bankState: 'on_hold' as const };
-    expect(supplierNext({ ...hold, can: can({ approveBank: true }) }, o('details')).button).toEqual({ label: 'Open bank details', href: '/app/purchase/suppliers/s1?tab=bank' });
-    expect(supplierNext({ ...hold, can: can({ approveBank: true }) }, o('bank')).button).toBeUndefined();
-    const purchase = supplierNext({ ...hold, can: can({ edit: true }) }, o('details', true));
-    expect(purchase.mine).toBe(false);
-    expect(purchase.button).toBeUndefined();
-    expect(purchase.text).toMatch(/Manager who did not record them approves/);
-  });
-  it('no bank details: the editor records them (link to the tab, or a jump on the tab); others are told who', () => {
-    const none = { ...base, bankState: 'none' as const };
-    expect(supplierNext(none, o('details', true)).button).toEqual({ label: 'Record bank details', href: '/app/purchase/suppliers/s1?tab=bank' });
-    expect(supplierNext(none, o('bank', true)).button).toEqual({ label: 'Record bank details', jumpTo: SUPPLIER_BANK_RECORD_ID });
-    expect(supplierNext(none, o('details'))).toEqual({ text: 'Purchase records bank details before any payment to this supplier.', mine: false });
-    expect(supplierNext({ ...none, serviceTypes: ['flight'] }, o('details')).text).toMatch(/^Flight records bank details/);
-  });
-  it('verified with approved bank details: ready, no button', () => {
-    expect(supplierNext(base, o('details', true))).toEqual({ text: 'Ready to use for rates and payments.', mine: true });
+  it('uses the prototype words', () => {
+    expect(SUPPLIER_PAYMENTS_TEXT.title).toBe('Payments made');
+    expect(SUPPLIER_PAYMENTS_TEXT.subtitle).toBe('Recorded on tasks.');
+    expect(SUPPLIER_PAYMENTS_TEXT.empty).toBe('No payments recorded for this supplier yet.');
   });
 });

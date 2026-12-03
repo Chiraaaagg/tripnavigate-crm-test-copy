@@ -220,16 +220,13 @@ const PREVIEW_LINKS = [
     links: ACC3_CHANGES_STATES.map((state) => ({ label: state, href: `/preview/${state}` })),
   },
   {
-    group: 'Accounts phase 0 (10 Nov 2026): flight-only ID proof, return blocked, Flight cancel request',
+    // Declutter DC3: the Flight cancel request states are gone with the payment request.
+    group: 'Accounts phase 0 (10 Nov 2026): flight-only ID proof, return blocked',
     links: [
       { label: 'Book now - flight-only booking (no adult ID proof needed), step 1', href: '/preview/bookform-flight-only--travellers' },
       { label: 'Book now - flight-only booking, step 3 ready list', href: '/preview/bookform-flight-only--finish' },
       { label: 'Task ID proofs - flight-only booking', href: '/preview/acc-id-proofs-flight-only' },
       { label: 'Accounts deal - Return blocked after commitment', href: '/preview/finance-deal-return-blocked-committed--review' },
-      { label: 'Flight money - Cancel request (requester or task owner)', href: '/preview/flight-ws-cancel-request' },
-      { label: 'Flight money - Cancel request refused', href: '/preview/flight-ws-cancel-refused' },
-      { label: 'Flight money - Cancel request, requester no longer assigned', href: '/preview/flight-ws-cancel-former-requester' },
-      { label: 'Flight money - Pending request, not yours to cancel', href: '/preview/flight-ws-cancel-not-yours' },
     ],
   },
 ];

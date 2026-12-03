@@ -111,7 +111,7 @@ export function FeaturesSettingsView({
   const links = [
     moneyRulesHref ? { href: moneyRulesHref, text: 'Open Money rules', what: 'payment modes' } : null,
     bitrixHref ? { href: bitrixHref, text: 'Open Bitrix connection', what: 'the Bitrix switches, ID-proof copies and “Bring in deals only when won”' } : null,
-    customerMessagesHref ? { href: customerMessagesHref, text: 'Open Customer messages', what: 'the nine booking messages to customers' } : null,
+    customerMessagesHref ? { href: customerMessagesHref, text: 'Open Customer messages', what: 'the booking messages to customers' } : null,
   ].filter((l): l is { href: string; text: string; what: string } => l !== null);
   return (
     <>

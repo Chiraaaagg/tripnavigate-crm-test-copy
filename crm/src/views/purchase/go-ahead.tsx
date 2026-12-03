@@ -1,28 +1,52 @@
-import { CircleCheck, CircleX, Hourglass, RefreshCw, Send } from 'lucide-react';
+import { CircleCheck, Hourglass } from 'lucide-react';
 import { StatusBadge } from '@/components/ui/badge';
-import { GO_AHEAD_STATE_LABEL, type GoAheadState } from '@/modules/procurement/contracts';
+import type { GoAheadState } from '@/modules/procurement/contracts';
 
 /*
- * Accounts go-ahead for hotel commitments (owner decision 1, 2 Nov 2026).
- * Purchase's "Send booking request" also asks Accounts; Accounts approves or
- * returns it. Validity is computed by the database (state below); this file
- * only names the state with an icon and words (never colour alone).
+ * Package approval for hotel tasks (declutter DC3; build contract section 5,
+ * owner answer 3 Dec 2026). Accounts approves the package once; that
+ * approval is the hotel go-ahead, and Purchase may send the booking request
+ * only after it. The database keeps the GoAheadState union; with the package
+ * switch On it answers only not_needed, pending and approved. The old values
+ * (not_requested, returned, stale) read as "Waiting for package approval".
+ * Icon and words, never colour alone.
  */
 
 export type { GoAheadState };
 
-/** Frozen wording from the procurement contract. */
-export const GO_AHEAD_LABEL = GO_AHEAD_STATE_LABEL;
+export const PACKAGE_WAITING_TEXT = 'Waiting for package approval';
+export const PACKAGE_APPROVED_TEXT = 'Package approved';
 
-/** One short sentence for the Work tab and the queue's screen-reader text. */
-export const GO_AHEAD_HELP: Record<GoAheadState, string> = {
-  not_needed: 'Transfers and activities need no Accounts go-ahead.',
-  not_requested: 'Accounts is asked when you send the booking request. Rates, the final rate and files can be added before.',
-  pending: 'Accounts approves every hotel commitment. You can record the supplier’s confirmation once Accounts gives the go-ahead.',
-  approved: 'Accounts approved this hotel commitment for the current booking and final rate.',
-  returned: 'Accounts returned the go-ahead. Read the reason, fix it, then send the booking request again.',
-  stale: 'The booking or the final rate changed after the go-ahead. Send the booking request again to ask Accounts.',
+/** The refusal and the blocked "Send booking request" reason (contract section 5, `go_ahead_missing`). */
+export const GO_AHEAD_MISSING_TEXT = 'Waiting for package approval. Accounts approves the package once; then you can book.';
+
+/** Screen words per state; not_needed has none on screen (transfers and activities). */
+export const GO_AHEAD_LABEL: Record<GoAheadState, string> = {
+  not_needed: 'No package approval needed',
+  not_requested: PACKAGE_WAITING_TEXT,
+  pending: PACKAGE_WAITING_TEXT,
+  approved: PACKAGE_APPROVED_TEXT,
+  returned: PACKAGE_WAITING_TEXT,
+  stale: PACKAGE_WAITING_TEXT,
 };
+
+/** True when a hotel task's words say "Waiting for package approval" (every state but not_needed and approved). */
+export function waitingForPackage(state: GoAheadState | null | undefined): boolean {
+  return !!state && state !== 'not_needed' && state !== 'approved';
+}
+
+/**
+ * True when the hotel booking request (or, if it went out earlier, the
+ * supplier confirmation) waits for the package approval. With the package
+ * switch On the database answers `pending` until Accounts approves the
+ * package. `not_requested` only exists with the switch Off: there the old
+ * order stays (send the booking request first; the database then asks
+ * Accounts), so the request is not blocked on screen. The database decides
+ * again either way (`go_ahead_missing`).
+ */
+export function bookingWaitsForPackage(state: GoAheadState | null | undefined): boolean {
+  return state === 'pending' || state === 'returned' || state === 'stale';
+}
 
 /** Reads `goAheadState` from a list row when the database sends it; older rows have none. */
 export function goAheadOf(row: object): GoAheadState | null {
@@ -30,22 +54,13 @@ export function goAheadOf(row: object): GoAheadState | null {
   return typeof v === 'string' && v in GO_AHEAD_LABEL ? (v as GoAheadState) : null;
 }
 
-export function GoAheadBadge({ state, compact = false }: { state: GoAheadState | null | undefined; compact?: boolean }) {
-  // The queue shows only states that need someone's attention; the task header shows every hotel state.
-  if (!state || state === 'not_needed' || (compact && state === 'not_requested')) return null;
-  const look =
-    state === 'approved'
-      ? { tone: 'success' as const, icon: CircleCheck }
-      : state === 'pending'
-        ? { tone: 'warning' as const, icon: Hourglass }
-        : state === 'returned'
-          ? { tone: 'danger' as const, icon: CircleX }
-          : state === 'stale'
-            ? { tone: 'warning' as const, icon: RefreshCw }
-            : { tone: 'neutral' as const, icon: Send };
+/** "Waiting for package approval" (warning) or "Package approved" (success); nothing for not_needed. */
+export function GoAheadBadge({ state }: { state: GoAheadState | null | undefined }) {
+  if (!state || state === 'not_needed') return null;
+  const approved = state === 'approved';
   return (
-    <StatusBadge tone={look.tone} icon={look.icon} wrap>
-      <span className="sr-only">Accounts: </span>
+    <StatusBadge tone={approved ? 'success' : 'warning'} icon={approved ? CircleCheck : Hourglass} wrap>
+      <span className="sr-only">Package: </span>
       {GO_AHEAD_LABEL[state]}
     </StatusBadge>
   );

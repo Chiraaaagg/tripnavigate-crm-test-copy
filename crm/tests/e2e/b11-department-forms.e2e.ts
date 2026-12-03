@@ -60,18 +60,24 @@ test.describe('B1.1 department cost block', () => {
 
   // Flight build (contract D3 / B13, 4 Nov 2026): the manual flight cost card ("Record a cost") is retired; the
   // per-passenger fares confirmed with the tickets are the only flight cost record. Track C points the old
-  // b11-flight-task-* states at the new Flight workspace; the rules these four tests covered are checked there.
-  test('Flight: travellers on this flight, the ₹50,000 direct-payment rule, proof upload', async ({ page }) => {
+  // b11-flight-task-* states at the new Flight workspace; the rules these tests covered are checked there.
+  // Declutter DC3 (3 Dec 2026): the direct payment, the ₹50,000 rule, the payment request and the Accounts review are
+  // gone; the fare paid to the supplier is recorded under the shared "Payments made" card.
+  test('Flight: travellers on this flight; the fare paid is recorded under "Payments made"', async ({ page }) => {
     await open(page, 'b11-flight-task-cost-empty');
     const main = page.locator('main');
     // Kept: the travellers on this flight are listed (D7: by name).
     await expect(main).toContainText('Example Traveller One');
-    // The ₹50,000 rule is now cumulative per supplier and Deal (C1/L1), stated on the Cost and payment card.
-    const card = page.getByRole('region', { name: 'Cost and payment' });
-    await expect(card).toContainText('within ₹50,000 for this supplier on this Deal');
-    // Retired: no manual cost form; the direct payment (with its proof upload) replaces it.
+    // Kept: the fares confirmed with the tickets are the flight cost; no manual cost form.
+    await expect(page.getByRole('region', { name: 'Cost and payment' })).toBeVisible();
     await expect(main.getByRole('button', { name: 'Record a cost' })).toHaveCount(0);
-    await expect(card.getByRole('button', { name: 'Record direct payment' })).toBeVisible();
+    // Retired with DC3: no direct payment, no payment request, no ₹50,000 rule.
+    await expect(main.getByRole('button', { name: /^Record direct payment/ })).toHaveCount(0);
+    await expect(main.getByRole('button', { name: /^Raise payment request/ })).toHaveCount(0);
+    await expect(main).not.toContainText('₹50,000');
+    const paid = page.getByRole('region', { name: 'Payments made' });
+    await expect(paid).toContainText('Approved budget');
+    await expect(paid.getByRole('button', { name: 'Record a payment made' })).toBeVisible();
   });
 
   test('Flight on an international trip: the assigned person sees identity in full; none when absent', async ({ page }) => {
@@ -82,29 +88,32 @@ test.describe('B1.1 department cost block', () => {
     await expect(page.locator('main')).not.toContainText('passport');
   });
 
-  test('over the limit: the refusal is in words and the field is marked', async ({ page }) => {
-    // Flight build (C1, 11.1): above ₹50,000 for the supplier on the Deal, "Record direct payment" is unavailable
-    // with aria-disabled and one short reason in words (no form to mark any more).
+  test('no amount limit and no request route: a large fare is recorded the same way', async ({ page }) => {
+    // Was: above ₹50,000 "Record direct payment" was unavailable and a payment request went to the Manager.
+    // Declutter DC3: payments are made outside the CRM and only recorded, so there is no limit or route to show.
     await open(page, 'b11-flight-task-cost-over-limit');
-    const card = page.getByRole('region', { name: 'Cost and payment' });
-    const direct = card.getByRole('button', { name: 'Record direct payment' });
-    await expect(direct).toHaveAttribute('aria-disabled', 'true');
-    await expect(direct).toHaveAccessibleDescription('Above ₹50,000 for this supplier on this Deal: raise a payment request.');
-    await expect(card.getByRole('button', { name: 'Raise payment request' })).toBeVisible();
+    const main = page.locator('main');
+    await expect(main).not.toContainText('Above ₹50,000 for this supplier on this Deal');
+    await expect(main.getByRole('button', { name: /^Raise payment request/ })).toHaveCount(0);
+    await expect(page.getByRole('region', { name: 'Payments made' }).getByRole('button', { name: 'Record a payment made' })).toBeEnabled();
   });
 
-  test('a company-paid cost is sent to Accounts as an expense record, never an approval', async ({ page }) => {
-    // Flight build (B9, L16): a direct payment goes to Accounts for review (accept/return), not as an approval.
+  test('a payment made is a record, never an approval or an Accounts review', async ({ page }) => {
+    // Was (B9, L16): a direct payment went to Accounts for review (accept/return). Declutter DC3: no Accounts review.
     await open(page, 'b11-flight-task-cost-filled');
-    const card = page.getByRole('region', { name: 'Cost and payment' });
-    await expect(card).toContainText('returned by Accounts');
-    await expect(card.getByRole('button', { name: 'Fix and send the payment again' })).toBeVisible();
+    const main = page.locator('main');
+    await expect(main).not.toContainText('returned by Accounts');
+    await expect(main.getByRole('button', { name: 'Fix and send the payment again' })).toHaveCount(0);
     await open(page, 'b11-flight-task-cost-sent');
-    // R3 (O9): a finished payment step folds to one line on the Work tab; open it to read the card.
+    const paid = page.getByRole('region', { name: 'Payments made' });
+    await expect(paid).toContainText('Part paid');
+    await expect(paid).toContainText('Proof: reference SYNUTR0901');
+    await expect(paid).toContainText('Recorded by Synthetic Flight Jodhpur');
+    // "Approved budget" is the budget line; the payment itself is never described as waiting for an approval.
+    await expect(paid).not.toContainText(/waiting for (an )?approval|payment approval|with Accounts/i);
+    // R3 (O9): once the payment step is done, Cost and payment folds to one line on the Work tab; open it to read the card.
     const paymentFold = page.locator('details#step-payment');
     if ((await paymentFold.count()) > 0 && (await paymentFold.getAttribute('open')) === null) await paymentFold.locator('summary').click();
-    await expect(page.getByRole('region', { name: 'Cost and payment' })).toContainText('Paid directly · with Accounts');
-    // "Approved budget" is the budget line; the payment itself is never described as waiting for an approval.
     await expect(page.getByRole('region', { name: 'Cost and payment' })).not.toContainText(/waiting for (an )?approval|payment approval/i);
     await pillsHaveIconAndWord(page);
   });
@@ -169,14 +178,14 @@ test.describe('B1.1 Visa & Passport desk (now the Visa build screens)', () => {
     await expect(page.locator('main')).toContainText('Completed');
   });
 
-  test('a company-paid fee is a cost for Accounts review, never a payment', async ({ page }) => {
+  test('a company-paid fee is a cost, never a payment', async ({ page }) => {
     // Was: region "Fees and costs" with "It does not approve or make a payment." / "Sent to Accounts". Now "Visa costs per
-    // traveller" (V9) and the returned-fee "Fix fee" (C12).
+    // traveller" (V9). Declutter DC3: fees are no longer reviewed by Accounts, so the returned-fee "Fix fee" is gone.
     await open(page, 'b11-visa-task-fee-expense');
     const main = page.locator('main');
     await expect(main).toContainText('Visa costs per traveller');
     await expect(main).toContainText(/These are costs, not the customer.s price\./);
-    await expect(main.getByRole('button', { name: 'Fix fee' }).first()).toBeVisible();
+    await expect(main.getByRole('button', { name: 'Fix fee' })).toHaveCount(0);
   });
 
   test('a branch Manager reads the desk task without working it', async ({ page }) => {
@@ -203,6 +212,7 @@ test.describe('B1.1 Visa & Passport desk (now the Visa build screens)', () => {
  * design plan 2.4): O5 "What Sales booked" as one line with a fold, O6 the
  * "Next:" target ids, O7 jump links, "Add a rate" folded after the final rate,
  * finished payment requests as one line each. No field, label or rule changed.
+ * Declutter DC3: payment requests are gone; the Payments made card takes their place and never folds.
  */
 test.describe('R3 Purchase Work tab (O5, O6, O7)', () => {
   test('O5: what Sales booked is one line; the special request stays in full; the facts fold', async ({ page }) => {
@@ -241,18 +251,23 @@ test.describe('R3 Purchase Work tab (O5, O6, O7)', () => {
     await expect(form.getByRole('button', { name: 'Add rate' })).toBeVisible();
   });
 
-  test('O7: a finished payment request is one line; the waiting ones stay open', async ({ page }) => {
+  test('O7 (DC3): no payment requests list; the Payments made card never folds and shows every entry', async ({ page }) => {
+    // Was: a finished payment request folded to one line ("Paid and verified"); returned ones stayed open.
+    // Declutter DC3 (Purchase Work tab): the supplier payment requests are replaced by the shared "Payments made" card.
     await open(page, 'pb-task-work-confirmed');
-    const list = page.getByRole('list', { name: 'Payment requests on this service' });
-    const verified = list.locator('details').filter({ hasText: 'SP-2026-00004' });
-    await expect(verified.locator('summary')).toContainText('Paid and verified');
-    await expect(verified).not.toHaveAttribute('open', '');
-    await expect(verified.getByText('reference SYNUTR0001')).toBeHidden();
-    await verified.locator('summary').click();
-    await expect(verified.getByText(/reference SYNUTR0001/)).toBeVisible();
-    // Returned (can be sent again) and on-hold requests are not folded.
-    await expect(list.locator('details')).toHaveCount(1);
-    await expect(list.getByRole('button', { name: 'Change and send again' })).toBeVisible();
+    const main = page.locator('main');
+    await expect(main.getByRole('list', { name: 'Payment requests on this service' })).toHaveCount(0);
+    await expect(main).not.toContainText('Paid and verified');
+    await expect(main.getByRole('button', { name: 'Change and send again' })).toHaveCount(0);
+    const card = page.getByRole('region', { name: 'Payments made' });
+    await expect(card).toBeVisible();
+    await expect(card).toContainText('Paid in full');
+    // The card itself is never inside a fold (each entry may carry its own small "cancel" fold, which is fine).
+    await expect(card.locator('xpath=ancestor::details')).toHaveCount(0);
+    const entries = card.getByRole('list', { name: 'Payments made' }).getByRole('listitem');
+    await expect(entries).toHaveCount(2);
+    for (const entry of await entries.all()) await expect(entry).toBeVisible();
+    await expect(card.getByText('Proof: reference SYNUPI0002')).toBeVisible();
   });
 
   test('O6: the Work tab carries the "Next:" target ids of the header (helper C1)', async ({ page }) => {

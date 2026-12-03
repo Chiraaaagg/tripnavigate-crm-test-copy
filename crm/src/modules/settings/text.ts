@@ -89,8 +89,10 @@ export interface SwitchWords {
 
 /**
  * DA-257 / DA-258 / DA-239 / DA-172 / DA-174 / DA-141 per switch. The detail
- * paragraphs of Referral drafts, Fill from Bitrix and Read trip facts stay in
- * WORKFLOW_SETTING_LABEL / B12_SWITCH_TEXT (DA-239, DA-172, DA-174); titles here equal theirs.
+ * paragraphs of Referral drafts and Read trip facts stay in
+ * WORKFLOW_SETTING_LABEL / B12_SWITCH_TEXT (DA-239, DA-174). Declutter (DC6, 3 Dec 2026): Referral drafts has
+ * no Features row any more (it is off with Quotations); the prefill switch has its own shorter words here (its
+ * title equals WORKFLOW_SETTING_LABEL.prefill_auto_fill.title again since the declutter integration fixes).
  */
 export const SWITCH_WORDS: Record<WorkflowSettingKey | BitrixSwitchKey, SwitchWords> = {
   service_items_enabled: {
@@ -119,7 +121,7 @@ export const SWITCH_WORDS: Record<WorkflowSettingKey | BitrixSwitchKey, SwitchWo
   deals_work_filters: {
     title: 'Work filters on the Deals list',
     on: 'Sales and branch Managers see the filters Needs booking, Drafts, Missing details and Returned on the Deals list, and the Home rows for those numbers open the list with that filter. Needs booking shows only while “Count of won deals with no booking (on Home)” is on.',
-    off: 'The Deals list shows All, Owned by you and Assigned to you as before, and the Home rows open the full list. Nothing else changes.',
+    off: 'The Deals list shows All, Mine and Assigned to you as before, and the Home rows open the full list. Nothing else changes.',
   },
   // Phone search (phone-search-contract.md section 9: ST-1 title, ST-2 on, ST-3 off).
   phone_search: {
@@ -137,28 +139,33 @@ export const SWITCH_WORDS: Record<WorkflowSettingKey | BitrixSwitchKey, SwitchWo
   // with the switch release.
   package_single_approval: {
     title: 'One approval per package',
+    detail: 'Accounts approves each package once, and Purchase books its hotels only after that approval.',
     on: 'Accounts approves each package once. That approval is the go-ahead for every hotel of the package and also marks its billing details as checked; Purchase sends a hotel booking request only after it.',
     off: 'Accounts checks the billing details and gives each hotel its own go-ahead, as before. Approvals already given stay.',
   },
   payments_tracking: {
     title: 'Payments made tracking',
+    detail: 'Purchase, Flight and Visa record the supplier payments they make, instead of raising payment requests.',
     on: 'Purchase, Flight and Visa record the payments they make to suppliers, each with a proof file or a payment reference. New supplier payment requests and company funding requests can no longer be started.',
     off: 'Supplier payments go through payment requests, as before. Payments already recorded stay.',
   },
   receipt_one_person: {
     title: 'One-person payment check',
+    detail: 'The Accounts person who records a customer payment also checks it. No second Accounts person is needed.',
     on: "The Accounts person who records a customer payment may also check it, reverse it and mark its cheque cleared. The Deal's own Sales person never checks that Deal's money.",
     off: 'A second Accounts person checks each customer payment, as before. Payments already checked stay checked.',
   },
+  // Declutter (DC6): shorter wording, bookings only (quotations are hidden).
   prefill_auto_fill: {
-    title: 'Fill new bookings and quotations from Bitrix',
-    on: 'When staff start a booking or create a quotation, empty fields get the Bitrix dates and contact details once, marked “From Bitrix”. Billing, GSTIN, ID consent and the contact check are never filled.',
-    off: 'Staff use the “Use Bitrix value” buttons as before. Values already filled stay.',
+    title: 'Fill new bookings from Bitrix',
+    detail: 'Empty fields of new bookings get the Bitrix dates and contact details once.',
+    on: 'Empty fields of new bookings get the Bitrix dates and contact details once, marked “From Bitrix”. Billing, GSTIN and ID consent are never filled.',
+    off: 'Nothing is filled from Bitrix any more. What staff typed stays.',
   },
   bitrix_trip_facts_read: {
     title: 'Read trip facts from Bitrix',
     on: 'Reads Bitrix trip facts from now on. Nothing is written to Bitrix.',
-    off: 'Stops reading Bitrix trip facts. “Fill new bookings and quotations from Bitrix” then fills nothing. Values already in bookings and quotations stay.',
+    off: 'Stops reading Bitrix trip facts. “Fill new bookings from Bitrix” then fills nothing. Values already in bookings stay.',
   },
   lead_intake_unowned: {
     title: 'Bring in leads whose Bitrix owner is not a CRM salesperson',
@@ -258,7 +265,7 @@ export const SYNC_SCOPE_TEXT = {
 /** DA-261: Company and branches. */
 export const COMPANY_TEXT = {
   title: 'Company and branches',
-  line: 'Printed on quotations and itineraries. Read only: these details change only through a reviewed update by the CRM team, using the details Accounts approved.',
+  line: 'Read only: these details change only through a reviewed update by the CRM team, using the details Accounts approved.',
   company: 'Company',
   address: 'Registered address',
   pan: 'PAN',
@@ -266,20 +273,31 @@ export const COMPANY_TEXT = {
   state: 'State',
   gstin: 'GSTIN',
   pilot: 'Bitrix pilot',
-  gstinMissing: 'Not given yet. Final PDFs for this branch are blocked until it is added.',
+  gstinMissing: 'Not given yet. Bill PDFs are blocked.',
+  // Declutter (DC6, owner answer 20): bill numbering and title, read only. No "Not a tax invoice" line.
+  billNumbers: 'Bill numbers',
+  billNumbersValue: 'Deal number, service and count, for example 10101-PKG-INV-1',
+  billTitle: 'Bill title',
+  billTitleValue: 'Bills are titled Invoice.',
   pilotYes: 'Pilot branch',
   pilotNo: '—',
   pilotUnknown: 'Not known (could not be read)',
-  notApproved: '{branch} is not in the approved company details yet. Its documents print “[GSTIN for {branch}]” and the final PDF is blocked.',
+  notApproved: '{branch} is not in the approved company details yet. Its bill PDFs are blocked.',
   footer: 'To change these details, ask the CRM team. Accounts gives the approved details and the owner approves the change.',
   loadFailed: 'Company details did not load. Nothing was changed. Reload the page. If it keeps happening, tell the CRM team.',
   noPermission: 'Only staff with a Settings right can open this page.',
 } as const;
 
+/** Declutter (DC6): the two read-only bill rows under the company details. */
+export const COMPANY_BILL_ROWS: ReadonlyArray<{ label: string; value: string }> = [
+  { label: COMPANY_TEXT.billNumbers, value: COMPANY_TEXT.billNumbersValue },
+  { label: COMPANY_TEXT.billTitle, value: COMPANY_TEXT.billTitleValue },
+];
+
 /** DA-252 tab descriptions. */
 export const SETTINGS_TAB_DESCRIPTION = {
   people: 'Staff accounts, sign-in recovery and extra access to deals.',
-  company: 'Company details printed on documents, and the branches. Read only.',
+  company: 'Company details printed on bills, and the branches. Read only.',
   money: 'Receipt and cash limits, and which payment modes are available.',
   accounts: 'Staff notices, customer documents and refunds switches, Tally export, Tally ledger mapping and who owns Tally exceptions.',
   bitrix: 'How the CRM reads from Bitrix: status, which deals and leads come in, and the Bitrix switches.',

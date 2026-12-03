@@ -44,7 +44,8 @@ describe('staff views list keys', () => {
   it('two other staff with the same assignment kind get distinct keys', () => {
     // Batch 1: the team list moved to the Deal workspace Overview tab.
     const team = deal.assignments.map((a) => ({ kindLabel: a.kind, isYou: a.isYou }));
-    const tree = DealOverviewTab({ overview: { branchName: deal.branchName, createdOn: deal.createdOn, relation: deal.relation, team, tripText: null, travellersText: null } });
+    // Declutter DC1: Overview no longer carries the branch, created date or relation.
+    const tree = DealOverviewTab({ overview: { team, tripText: null, travellersText: null } });
     expect(duplicateKeys(tree)).toEqual([]);
     // The check is live: the rendered team list really holds the three people, two of one kind.
     const html = renderToStaticMarkup(tree);

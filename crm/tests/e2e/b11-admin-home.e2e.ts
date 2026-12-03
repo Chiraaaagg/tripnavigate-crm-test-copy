@@ -20,14 +20,15 @@ test.describe('B1.1 Home counts', () => {
   test('the desk and Accounts see their new counts; the desk has its own menu item and is one click from Home', async ({ page }) => {
     await open(page, 'b11-home-visa');
     const visa = page.getByRole('region', { name: 'What needs you', exact: true });
-    await expect(visa).toContainText('Visa and passport tasks not taken yet, or yours in progress');
+    await expect(visa).toContainText('Visa and passport tasks to take or finish');
     // R2 (SL-19): the row's button is named for the count; its accessible name ends with the row's words.
     await expect(visa.getByRole('link', { name: /^Open 2 tasks\W+Visa and passport tasks/ })).toHaveAttribute('href', '/app/visa');
     await expect(page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Visa and passport tasks' })).toBeVisible();
     await open(page, 'b11-home-accounts-claims');
     const work = page.getByRole('region', { name: 'What needs you', exact: true });
-    await expect(work).toContainText('Reported payments to check in your companies');
-    await expect(work).toContainText('Department costs to review (submitted by someone else)');
+    await expect(work).toContainText('Customer payments to check');
+    // Declutter: Department costs is a hidden area, so it has no Home row.
+    await expect(work).not.toContainText('Department costs');
     await expect(work).not.toContainText('Visa and passport tasks');
   });
 });

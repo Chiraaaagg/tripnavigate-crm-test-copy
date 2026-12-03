@@ -1,8 +1,4 @@
 import type { Metadata } from 'next';
-import { loadDealDues } from '@/modules/accounts-desk/server/queries';
-import { addTallyInvoiceAction, withdrawTallyInvoiceAction } from '@/modules/accounts-desk/server/actions';
-import { DealDuesCard } from '@/views/accounts-desk/deal-money';
-import { customerDocumentsCard, refundsCard } from '../../accounts/acc2-cards';
 import { resendCustomerMessageAction, restartWhatsappAction, setDealMessagePrefsAction } from '@/modules/customer-messages/server/actions';
 import { loadDealCustomerMessages } from '@/modules/customer-messages/server/queries';
 import { DealCustomerMessagesCard } from '@/views/customer-messages/deal-card';
@@ -17,28 +13,30 @@ import { getAppConfig } from '@/lib/config';
 import { loadDealDocuments } from '@/modules/deals/server/documents';
 import { loadDealLeadLink } from '@/modules/deals/server/lead-link';
 import { getVisibleDeal, loadBitrixNameLookup } from '@/modules/deals/server/queries';
-import { buildDealWorkspace, canListDealMessages, canListDealMoney, DEAL_TAB_LABEL, dealHref, isDealMoneyReader, isDeskOnlyViewer, requestedDealTab, type DealBookingInput } from '@/modules/deals/workspace';
+import {
+  buildDealWorkspace,
+  canListDealMessages,
+  canListDealMoney,
+  dealTabsFor,
+  isDealMoneyReader,
+  isDeskOnlyViewer,
+  requestedDealTab,
+  toDealCheckedReceipts,
+  type DealBookingInput,
+} from '@/modules/deals/workspace';
+import type { DealCheckedReceiptVM } from '@/modules/deals/workspace-contract';
+import type { StaffContext } from '@/modules/identity/server/session';
 import { loadDealServices, loadWorkflowSettings } from '@/modules/fulfilment/server/intake';
 import { loadBookingForDeal } from '@/modules/fulfilment/server/queries';
 import { BOOK_NOW_NOT_INSTALLED, loadBookNow } from '@/modules/fulfilment/server/book-now';
 import { startBookNowAction } from '@/modules/fulfilment/server/book-now-actions';
 import { WorkErrorBoundary } from '@/components/WorkErrorBoundary';
 import { requireStaff } from '@/modules/identity/server/session';
-import { loadQuotationsForDeal, QUOTATIONS_NOT_INSTALLED } from '@/modules/quotations/server/queries';
-import { SubjectQuotationsCard } from '@/views/b12/quote-page';
-import { QUOTE_ACTIONS } from '../../quotations/quote-actions';
-import { ITINERARIES_NOT_INSTALLED, loadItinerariesForDeal } from '@/modules/itineraries/server/queries';
-import { ItinerariesCard } from '@/views/b12/itin-views';
-import { loadReferralDraftsForSubject } from '@/modules/quotations/server/referral';
-import { subjectReferralDraftsVM } from '@/modules/quotations/work-model';
-import { SubjectReferralDraftsSection } from '@/views/b12/referral-views';
-import { ITINERARY_ACTIONS } from '../../itineraries/itinerary-actions';
 import { HotelBookingPanel, HotelBookingUnavailable } from '@/views/booking-views';
 import { DealServicesCard, DealServicesEmpty, DealServicesUnavailable, DealServicesUseHeader } from '@/views/deal-services-view';
 import { DealNotFoundView } from '@/views/staff-views';
 import { DealWorkspaceView } from '@/views/deal-workspace/workspace';
 import { ReportPaymentDialog } from '@/views/deal-workspace/claim-dialog';
-import { MovedCardsNote, type MovedCardLink } from '@/views/deal-workspace/moved-cards';
 import { StateBlock } from '@/components/ui/state-block';
 import { reportPaymentClaimAction, withdrawPaymentClaimAction } from '@/modules/finance/server/claim-actions';
 import { blockingCount } from '@/views/b11/book-fields';
@@ -79,8 +77,8 @@ export default async function DealPage({
   // Every read starts together with the deal read (speed plan C4). All run under the viewer's own
   // session (RLS), are read-only, and their results are used only after the deal is known to be
   // visible. A booking or services read failure must not hide the deal, and must not look like
-  // "no booking yet" / "no services yet" (DA-31). The Lead link shows nothing on any failure and is
-  // refused for Purchase before any query (lead-link.ts).
+  // "no booking yet" / "no services yet" (DA-31). Declutter DC1: no quotation or itinerary read on
+  // any tab; the Lead link and the Bitrix names are read only for Overview.
   const bookingRead = loadBookingForDeal(staff, id).then(
     (view) => ({ ok: true as const, view }),
     () => ({ ok: false as const }),
@@ -89,18 +87,11 @@ export default async function DealPage({
     (view) => ({ ok: true as const, view }),
     () => ({ ok: false as const }),
   );
-  const leadLinkRead = loadDealLeadLink(staff, id).catch(() => null);
   // B1.1 Book now (editors and acceptors only; null for everyone else, 'not_installed' on an older database).
   const bookRead = loadBookNow(staff, id).then(
     (value) => ({ ok: true as const, value }),
     () => ({ ok: false as const }),
   );
-  // B1.2 quotations and itineraries: Sales owner, assignee and branch Manager only (null for everyone
-  // else). Needed on every tab: Documents tab visibility and DA-22 depend on them.
-  const quotationsRead = loadQuotationsForDeal(staff, id).catch(() => null);
-  const itinerariesRead = loadItinerariesForDeal(staff, id).catch(() => null);
-  // Bitrix stage names (B1-1, switch Off by default): a failure shows the fallback wording.
-  const namesRead = loadBitrixNameLookup(staff).catch(() => ({ state: 'list_unreadable' as const }));
   // Tab-only reads, started early only when the address names the tab (speed plan C4); otherwise started
   // below once the open tab is known. A tab named in the address that turns out to be refused only costs a read.
   const readSettings = () =>
@@ -110,7 +101,15 @@ export default async function DealPage({
     );
   const readFlightSummary = () => loadDealFlightSummary(staff, id).catch(() => 'error' as const);
   const readVisaSummary = () => loadDealVisaSummary(staff, id).catch(() => 'error' as const);
+  // Overview only: "from lead …" (nothing on any failure; refused for Purchase before any query, lead-link.ts)
+  // and the Bitrix stage name (B1-1, switch Off by default; a failure shows the fallback wording).
+  const readLeadLink = () => loadDealLeadLink(staff, id).catch(() => null);
+  const readNames = () => loadBitrixNameLookup(staff).catch(() => ({ state: 'list_unreadable' as const }));
+  // Overview is the default tab for most viewers, so an address without a tab starts these early too.
+  const overviewLikely = requestedTab === null || requestedTab === 'overview';
   const early = {
+    leadLink: overviewLikely ? readLeadLink() : null,
+    names: overviewLikely ? readNames() : null,
     // Services tab only: the "Open intake" secondary link (navigation convenience; the intake route decides).
     settings: requestedTab === 'services' ? readSettings() : null,
     // Documents tab only (B1-2).
@@ -127,53 +126,54 @@ export default async function DealPage({
   // Same response for "does not exist" and "not yours" so IDs cannot be probed.
   if (!deal) return <DealNotFoundView />;
   const config = getAppConfig();
-  const [booking, services, leadLink, bookResult, quotationResult, itineraryResult, names] = await Promise.all([
-    bookingRead,
-    servicesRead,
-    leadLinkRead,
-    bookRead,
-    quotationsRead,
-    itinerariesRead,
-    namesRead,
-  ]);
+  const [booking, services, bookResult] = await Promise.all([bookingRead, servicesRead, bookRead]);
   const documentsResult = early.documents ? await early.documents : null;
   const [flightHistory, visaHistory] = await Promise.all([early.flightHistory ?? Promise.resolve(undefined), early.visaHistory ?? Promise.resolve(undefined)]);
-  const quotationList = quotationResult && quotationResult !== QUOTATIONS_NOT_INSTALLED ? quotationResult : null;
-  const itineraryList = itineraryResult && itineraryResult !== ITINERARIES_NOT_INSTALLED ? itineraryResult : null;
   const bookView: BookNowView | null = bookResult.ok && bookResult.value && bookResult.value !== BOOK_NOW_NOT_INSTALLED ? bookResult.value : null;
   const bookFailed = !bookResult.ok;
   const servicesView = services.ok ? services.view : null;
   const bookInput: DealBookingInput['book'] = bookFailed ? { state: 'failed' } : bookView ? { state: 'ok', view: bookView } : { state: 'none' };
 
-  // View models only: BookNowView, DealDetail and the quotation list stay on the server.
-  const workspace = buildDealWorkspace({
-    dealId: deal.id,
+  const tabInput = {
     deal,
     tab: query.tab,
     book: bookInput,
+    services: services.ok ? { ok: true as const, view: servicesView } : { ok: false as const },
+    // Documents tab (B1-2): listed for every Deal reader; the read lists only files the viewer may
+    // open. Read only when the tab is open; a database without the read hides the files (never partial).
+    documentsAvailable: documentsResult?.state !== 'not_installed',
+    // Messages tab: Sales owner, branch Manager, Accounts (never a desk-only viewer); the read decides the rest.
+    messagesListed: canListDealMessages(deal.relation, roleCodes),
+    // Money tab: price readers only, never a desk-only viewer (declutter DC1: no dues or refunds cards here).
+    moneyListed: canListDealMoney(deal, roleCodes),
+  };
+  // The open tab decides the tab-only reads that were not started early (fewer reads per page).
+  const opened = dealTabsFor(tabInput).current;
+  const [leadLink, names, receipts] = await Promise.all([
+    opened === 'overview' ? (early.leadLink ?? readLeadLink()) : Promise.resolve(null),
+    opened === 'overview' ? (early.names ?? readNames()) : Promise.resolve(undefined),
+    // Receipts are read only once the Money tab is known to be listed for this viewer (never started early:
+    // a viewer without the price, such as a branch Manager through deal.read, must not cause the read).
+    opened === 'money' && !deskOnly && tabInput.moneyListed ? loadDealCheckedReceipts(staff, deal.id) : Promise.resolve(undefined),
+  ]);
+
+  // View models only: BookNowView and DealDetail stay on the server.
+  const workspace = buildDealWorkspace({
+    ...tabInput,
+    dealId: deal.id,
     legacyBooking: booking.ok ? { ok: true, exists: booking.view !== null } : { ok: false },
-    services: services.ok ? { ok: true, view: servicesView } : { ok: false },
-    quotations: quotationList,
-    itinerariesReadable: itineraryList !== null,
     leadLink,
     names,
     flightHistory,
     visaHistory,
-    // Documents tab (B1-2): listed for every Deal reader; the read lists only files the viewer may
-    // open. Read only when the tab is open; a database without the read hides the files (never partial).
-    documentsAvailable: documentsResult?.state !== 'not_installed',
     ...(documentsResult && documentsResult.state !== 'not_installed'
       ? { documents: documentsResult.state === 'ok' ? documentsResult.files : ('error' as const) }
       : {}),
-    // Messages tab: Sales owner, branch Manager, Accounts (never a desk-only viewer); the read decides the rest.
-    messagesListed: canListDealMessages(deal.relation, roleCodes),
-    // Money tab: price readers and money readers (a branch Manager through a deal.read grant reads dues and
-    // refunds without the price summary); never a desk-only viewer.
-    moneyListed: canListDealMoney(deal, roleCodes),
+    ...(receipts !== undefined ? { receipts } : {}),
   });
   const current = workspace.current;
-  // People who may read customer money on this Deal; a failed money read shows its error card only to them
-  // (review item 16). Purchase, Flight and Visa see nothing about customer money.
+  // People who may read customer money on this Deal; a failed changes or messages read shows its error card
+  // only to them (review item 16). Purchase, Flight and Visa see nothing about customer money.
   const moneyReader = isDealMoneyReader(deal.relation, roleCodes);
 
   const bookHref = `/app/deals/${deal.id}/book`;
@@ -245,6 +245,7 @@ export default async function DealPage({
         linkLabel={bookState ? 'Open the booking' : undefined}
         canOpenFlightWorkspace={roleCodes.some((r) => r === 'flight' || r === 'manager')}
         canOpenVisaDesk={canOpenVisaDesk()}
+        packageApprovalPending={packageApprovalPending(bookView)}
         headerAction={askInServicesHeader && changesView ? <RequestChangeHeaderAction changes={changesView} actions={changeActions} /> : undefined}
       />
     ) : null;
@@ -309,29 +310,6 @@ export default async function DealPage({
       ) : (
         <DealServicesEmpty />
       );
-    // R2: older saved links (bookmarks, notices already pushed) still say `?tab=services#dues` and the like; keep those anchors
-    // here with a pointer to the card's new tab, for money readers and only to tabs they may open.
-    if (moneyReader) {
-      const listed = new Set(workspace.tabs.map((t) => t.tab));
-      const moved: MovedCardLink[] = (
-        [
-          ['dues', 'Customer dues', 'money'],
-          ['refunds', 'Refunds', 'money'],
-          ['customer-documents', 'Customer documents', 'documents'],
-          ['customer-messages', 'Messages to customer', 'messages'],
-        ] as const
-      )
-        .filter(([, , tab]) => listed.has(tab))
-        .map(([anchor, label, tab]) => ({ anchor, label, href: `${dealHref(deal.id, tab)}#${anchor}`, tabLabel: DEAL_TAB_LABEL[tab] }));
-      if (moved.length > 0) {
-        servicesTab = (
-          <>
-            {servicesTab}
-            <MovedCardsNote links={moved} />
-          </>
-        );
-      }
-    }
     // Purchase build (owner decision 4): the branch Manager's "Trip cancelled". Shown only when the
     // database says this viewer may open it or a cancellation exists; a failed read shows nothing.
     const cancellation = await loadDealCancellation(staff, deal.id).catch(() => null);
@@ -345,36 +323,11 @@ export default async function DealPage({
     }
   }
 
-  // Money tab (R2: dues and plan, reported payments, refunds). The tab is listed for price readers and money
-  // readers, never for Purchase, Flight or Visa, so these reads never start for them; deskOnly is checked again
-  // on purpose. A money reader without the price summary (workspace.money absent) still gets dues and refunds.
-  let moneyTab: ReactNode;
+  // Money tab (declutter DC1: booking total and plan, payments, receipts checked by Accounts; no dues, Tally
+  // invoice references or refunds). Listed for price readers only, never for Purchase, Flight or Visa;
+  // deskOnly is checked again on purpose. The tab body is the workspace money model (no route-placed card).
   let reportPayment: ReactNode;
   if (current === 'money' && !deskOnly) {
-    // Accounts phase (contract 8.3 deal_dues, 11.4) and phase 2 (7.5 R-C1): Customer dues and Refunds. The reads
-    // fence every viewer (null = no card); a failed read shows the error card only to money readers.
-    const [dues, refundCard] = await Promise.all([loadDealDues(staff, deal.id).catch(() => 'error' as const), refundsCard(staff, deal.id, { moneyReader })]);
-    const duesCard =
-      dues === 'error' ? (
-        moneyReader ? (
-          <DealDuesCard dues="error" viewer="sales" />
-        ) : null
-      ) : dues ? (
-        <DealDuesCard
-          dues={dues}
-          viewer={dues.viewer}
-          actions={dues.viewer === 'accounts' ? { addTallyInvoice: addTallyInvoiceAction as unknown as DecisionAction, withdrawTallyInvoice: withdrawTallyInvoiceAction as unknown as DecisionAction } : null}
-        />
-      ) : null;
-    moneyTab =
-      duesCard || refundCard ? (
-        <>
-          {duesCard}
-          {refundCard}
-        </>
-      ) : workspace.money ? undefined : (
-        <StateBlock kind="empty" title="No customer money to show" text="Customer dues and refunds on this deal are shown to its Sales owner, the branch Manager and Accounts." />
-      );
     // "Tell Accounts about a payment": the existing Book now claim panel in a dialog, for price readers the
     // claims read lets report (deal_payment_claims; canReport). The same server actions as Book now.
     const claims = bookView?.claims;
@@ -383,44 +336,8 @@ export default async function DealPage({
     ) : undefined;
   }
 
-  // Documents tab (R2): files, then Customer documents (bills and vouchers), then the quotations and
-  // itineraries that were the old Quotations tab (`?tab=quotations` opens here).
-  let documentsTab: ReactNode;
-  if (current === 'documents') {
-    // Batch 3 (DA-71): referral drafts actively linked to this Deal that the viewer can open. null (not an
-    // editor), a failed read or an older database shows no section, never an error.
-    const [customerDocsCard, referralRead] = await Promise.all([
-      // Accounts phase 2 (contract 6.9 R-B1; screen 11.1): no customer-money read for a desk-only viewer.
-      deskOnly ? Promise.resolve(null) : customerDocumentsCard(staff, deal.id, { moneyReader, numberPrefix: deal.source?.sourceDealId ?? deal.reference }),
-      quotationList ? loadReferralDraftsForSubject(staff, 'deal', deal.id) : Promise.resolve(null),
-    ]);
-    const referralDrafts = quotationList ? subjectReferralDraftsVM(referralRead) : null;
-    documentsTab =
-      customerDocsCard || quotationList || referralDrafts || itineraryList ? (
-        <>
-          {customerDocsCard}
-          {quotationList ? (
-            <SubjectQuotationsCard
-              list={quotationList}
-              subjectId={deal.id}
-              defaultTitle={deal.title}
-              createAction={QUOTE_ACTIONS.create}
-              // One primary per page (copy §16.3): the Deal header holds it, so the card's create button is secondary.
-              createVariant="secondary"
-              blockedReason={
-                quotationList.canCreate
-                  ? null
-                  : bookView?.dealNotActive
-                    ? 'Lost or rejected in Bitrix: no new quotations.'
-                    : 'You cannot start a quotation on this deal right now.'
-              }
-            />
-          ) : null}
-          {referralDrafts ? <SubjectReferralDraftsSection vm={referralDrafts} /> : null}
-          {itineraryList ? <ItinerariesCard list={itineraryList} defaultTitle={deal.title} createAction={ITINERARY_ACTIONS.create} /> : null}
-        </>
-      ) : undefined;
-  }
+  // Documents tab (declutter DC1): the file list only (workspace.documents). The Customer documents,
+  // Quotations, Referral drafts and Branded itineraries cards left the Deal page; `?tab=quotations` still opens here.
 
   // Messages tab (R2, new): the customer messages card (Accounts phase 3, contract 5.10 R-A1, screen 15.2,
   // LD9). Listed only for the Sales owner, branch Manager and Accounts; the read still decides (null = none).
@@ -448,16 +365,40 @@ export default async function DealPage({
       startBookingForm={startForm}
       servicesTab={servicesTab}
       reportPayment={reportPayment}
-      moneyTab={moneyTab}
-      documentsTab={documentsTab}
       messagesTab={messagesTab}
       live={<LiveDealsRefresh supabaseUrl={config.supabaseUrl} supabasePublishableKey={config.supabasePublishableKey} dealId={deal.id} />}
     />
   );
 }
 
-/** Header primaries that the Book now card would repeat or contradict (start, start from quotation, Continue, Review, Fix, View). */
-const headerBookingActionKinds = new Set<string>(['start_booking', 'start_from_quotation', 'continue_booking', 'review_and_submit', 'fix_and_send_again', 'view_booking']);
+/** Header primaries that the Book now card would repeat or contradict (start, Continue, Review, Fix, View). */
+const headerBookingActionKinds = new Set<string>(['start_booking', 'continue_booking', 'review_and_submit', 'fix_and_send_again', 'view_booking']);
+
+/**
+ * "Package approval: Waiting for package approval" on the Services tab (build contract section 5: shown only while
+ * the go-ahead is pending). Sales has no go-ahead read, so it is derived from the Book now read: a submitted version
+ * whose Accounts review is still pending. Viewers without the Book now read (Purchase, Flight, Visa) see no row.
+ */
+function packageApprovalPending(view: BookNowView | null): boolean {
+  return view?.version?.status === 'confirmed' && view.accountsReview?.status === 'pending';
+}
+
+const FUNCTION_MISSING = new Set(['PGRST202', '42883']);
+type Rpc = { rpc(fn: string, args?: Record<string, unknown>): PromiseLike<{ data: unknown; error: { code?: string } | null }> };
+
+/**
+ * Declutter DC1: public.deal_checked_receipts (20261214000250) under the viewer's own session. undefined = no
+ * section (refused with 42501, or a database without the read); 'error' = the list could not be loaded.
+ */
+async function loadDealCheckedReceipts(staff: Pick<StaffContext, 'supabase'>, dealId: string): Promise<DealCheckedReceiptVM[] | 'error' | undefined> {
+  try {
+    const { data, error } = await (staff.supabase as unknown as Rpc).rpc('deal_checked_receipts', { p_deal_id: dealId });
+    if (error) return error.code === '42501' || FUNCTION_MISSING.has(error.code ?? '') ? undefined : 'error';
+    return toDealCheckedReceipts(data);
+  } catch {
+    return 'error';
+  }
+}
 
 /**
  * The Book now card for this Deal on the Services and tasks tab, or null when

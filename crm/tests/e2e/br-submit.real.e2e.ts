@@ -124,7 +124,7 @@ test.describe('Fix batch 1: journey to a stored Submit and the Accounts queue @b
       await plan.locator('#payment-1-due').fill(istToday());
       await pillIs(page, 'pill-plan', /^saved$/, 30_000);
 
-      await page.getByLabel('Acceptance file').setInputFiles({ name: 'synthetic-acceptance.pdf', mimeType: 'application/pdf', buffer: syntheticPdf(`Synthetic acceptance ${tag}`) });
+      await page.getByLabel('Screenshot or PDF of the customer saying yes').setInputFiles({ name: 'synthetic-acceptance.pdf', mimeType: 'application/pdf', buffer: syntheticPdf(`Synthetic acceptance ${tag}`) });
       await expect(page.locator('section#ok')).toContainText('synthetic-acceptance.pdf', { timeout: 30_000 });
       await footerSettled(page);
       rec.facts.readyBeforeSubmit = ((await page.locator('#bf-ready').textContent().catch(() => '')) ?? '').replace(/\s+/g, ' ').slice(0, 600);

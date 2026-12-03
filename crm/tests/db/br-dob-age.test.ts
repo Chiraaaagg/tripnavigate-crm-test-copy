@@ -331,7 +331,11 @@ function lineDiff(a: string, b: string): { removed: string[]; added: string[] } 
   return { removed, added };
 }
 
-const RESTATED: Array<{ name: string; from: string; lang: string; volatility: string; removed: string[]; added: string[] }> = [
+/**
+ * later: migrations after 20261210000100 that restate the function again. Each must keep every B2-1 line
+ * (checked below), so B2-1 is never lost; a new restatement must be added here on purpose.
+ */
+const RESTATED: Array<{ name: string; from: string; lang: string; volatility: string; removed: string[]; added: string[]; later?: string[] }> = [
   {
     name: 'public.traveller_identity_save',
     from: '20261128000110_vn_booking_trip_rules.sql',
@@ -382,6 +386,8 @@ const RESTATED: Array<{ name: string; from: string; lang: string; volatility: st
       '    -- Booking reliability B2-1 (20261210000100): a saved date of birth counts as the age source.',
       "    case when authz.child_age_missing(d.id) then 'child_age_missing' end,",
     ],
+    // DC (contact tick removed from readiness) restates it, keeping B2-1. Billing S1 adds its own file on its branch.
+    later: ['20261214000200_dc_contact_tick_readiness.sql'],
   },
   {
     name: 'public.intake_checklist',
@@ -396,6 +402,8 @@ const RESTATED: Array<{ name: string; from: string; lang: string; volatility: st
       '  -- Booking reliability B2-1 (20261210000100): a saved date of birth counts as the age source.',
       '  v_seqs := authz.child_age_missing_seqs(p_deal_id);',
     ],
+    // DC (contact tick removed from readiness) restates it, keeping B2-1. Billing S1 adds its own file on its branch.
+    later: ['20261214000200_dc_contact_tick_readiness.sql'],
   },
 ];
 
@@ -409,9 +417,13 @@ describe('definition diff of the restated functions', () => {
       // Sorted: where a repeated line (such as "end if;") is matched does not matter, only which lines differ.
       const diff = lineDiff(prev.text, next!);
       expect({ removed: [...diff.removed].sort(), added: [...diff.added].sort() }).toEqual({ removed: [...r.removed].sort(), added: [...r.added].sort() });
-      // No later migration restates it again.
-      const later = readdirSync(MIGRATIONS).filter((f) => f.endsWith('.sql') && f > AGE_MIGRATION && definitionIn(f, r.name));
-      expect(later).toEqual([]);
+      // Only the listed later migrations restate it again, and each keeps every B2-1 line.
+      const later = readdirSync(MIGRATIONS).filter((f) => f.endsWith('.sql') && f > AGE_MIGRATION && definitionIn(f, r.name)).sort();
+      expect(later).toEqual(r.later ?? []);
+      for (const f of later) {
+        const body = definitionIn(f, r.name)!.split('\n');
+        for (const line of r.added) expect(body, `${f} keeps: ${line}`).toContain(line);
+      }
       await resetActor(db);
       const [schema, fn] = r.name.split('.');
       const [p] = await owner<{ lang: string; volatility: string; definer: boolean; config: string[] | null }>(

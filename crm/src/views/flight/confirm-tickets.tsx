@@ -806,7 +806,6 @@ function AddSupplierInline({ action, onAdded, onCancel }: { action: FlightWorkAc
           <Input id={`${base}-city`} value={city} maxLength={80} onChange={(e) => setCity(e.target.value)} />
         </LineField>
       </div>
-      <p className="m-0 text-xs text-quiet">Bank details are added later on the supplier and approved by a verifier.</p>
       {state && !state.ok ? (
         <p role="alert" className="m-0 text-sm font-medium text-status-danger">
           {messageOf(state)}

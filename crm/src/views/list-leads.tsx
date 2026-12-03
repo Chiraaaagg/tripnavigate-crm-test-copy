@@ -18,7 +18,7 @@ import type {
 } from '@/modules/deals/workspace-contract';
 import { dayText } from './deal-labels';
 import type { LeadRelation } from './lead-views';
-import { FreshnessLine, ListLoading, ListToolbar, namesSwitchedOff, nothingVisible } from './list-parts';
+import { ListLoading, ListToolbar, nothingVisible } from './list-parts';
 import { LeadListRow, LeadsTableHeader } from './list-rows';
 import { type LeadSearchAction, LeadsServerSearch, ListSearch } from './list-search';
 import { LEAD_SEEN_BECAUSE } from './list-seen-because';
@@ -48,18 +48,19 @@ export interface LeadListRowVM {
   createdInBitrixAt: string;
   /** Row badge "Not updated from Bitrix for over a day" (DA-45). */
   late: boolean;
-  /** Row Details on demand (L-04, L-05, L-15). */
+  /** Bitrix facts of the row. Declutter: no longer shown (the row "Details" fold is gone); kept in the row model. */
   details: { sourceLeadId: string; lastCheckedAt: string; relation: LeadRelation };
 }
 
 export interface LeadsListScreenProps {
   rows: LeadListRowVM[];
   filters: ListFiltersVM<LeadListFilter>;
+  /** Declutter: the freshness line under the title is gone; the late badge on each row stays. Kept for callers, not shown. */
   freshness: ListFreshnessVM;
   pager: ListPagerVM;
-  /** ISO clock for "updated … ago" (tests and previews); default: render time. */
+  /** Kept for callers (the freshness line is gone). */
   now?: string;
-  /** The viewer may change the Bitrix names switch (Super Admin): the freshness line then says when names are off (DA-94a). */
+  /** Kept for callers (the freshness line that named the Bitrix names switch is gone). */
   namesSwitchable?: boolean;
   /**
    * Batch 5: search every lead the viewer can see (server action, POST only).
@@ -136,12 +137,13 @@ export function LeadsListLoading() {
 }
 
 /**
- * Leads list (LE-01; UX redesign R2 queue pattern C2): freshness line, one
- * toolbar row (search, filter chips with exact counts), compact table where
- * the customer name is the row's link, true pager.
+ * Leads list (LE-01; UX redesign R2 queue pattern C2): one toolbar row
+ * (search, filter chips "All" / "Mine" with exact counts), compact table
+ * where the customer name is the row's link, true pager. Declutter (3
+ * December 2026): no line under the title, no freshness or sort line and no
+ * row "Details"; late rows keep their badge.
  */
-export function LeadsListScreen({ rows, filters, freshness, pager, now, namesSwitchable = false, search }: LeadsListScreenProps) {
-  const namesOff = namesSwitchable && namesSwitchedOff(rows.flatMap((r) => [r.status, r.source]));
+export function LeadsListScreen({ rows, filters, pager, search }: LeadsListScreenProps) {
   const list = (
     <>
       {rows.length === 0 ? (
@@ -163,16 +165,11 @@ export function LeadsListScreen({ rows, filters, freshness, pager, now, namesSwi
       {rows.length === 0 && (pager.previousHref || pager.nextHref) ? (
         <ListPager pager={pager} noun="leads" label="Lead pages" className="mt-3 rounded-card border border-line bg-card" />
       ) : null}
-      <p className="m-0 mt-3 text-sm text-quiet">Sorted by Bitrix lead number, newest first.</p>
     </>
   );
   return (
     <div className="font-sans text-base text-copy">
-      <PageHeader
-        title="Leads"
-        description="Leads from Bitrix. Follow them up in Bitrix; make quotations here."
-        status={<FreshnessLine freshness={freshness} now={now} namesOff={namesOff ? 'statuses' : undefined} />}
-      />
+      <PageHeader title="Leads" />
       {search && !nothingVisible(rows.length, filters, pager) ? (
         <>
           {/* Batch 5: the box searches every lead the viewer can see, so it shows even when this page or filter is empty. The chips hide while search results show. */}

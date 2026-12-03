@@ -2,25 +2,22 @@ import { FileQuestion } from 'lucide-react';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { buttonVariants } from '@/components/ui/button';
-import { Card, CardBody } from '@/components/ui/card';
+import { Card } from '@/components/ui/card';
 import { PageHeader } from '@/components/ui/page-header';
 import { FocusHashTarget } from '@/components/ui/jump-links';
 import { RecordHeader, type NextButton } from '@/components/ui/record-header';
 import { Skeleton } from '@/components/ui/skeleton';
 import type { DepartmentTaskTabsVM, TaskHistoryVM } from '@/modules/settings/contracts';
 import { defaultTaskTab } from '../department/task-default-tab';
-import { InternalTaskLine, TaskFilesPanel, TaskHistoryPanel, TaskTabsNav, type TaskFilesVM } from '../department/task-frame';
-import { formatIst } from '../deal-labels';
+import { TaskFilesPanel, TaskHistoryPanel, TaskTabsNav, type TaskFilesVM } from '../department/task-frame';
 import type { FlightWorkActions } from './actions';
 import { chipsOf, FlightStatusBadge } from './bits';
 import { FlightDetailsTab } from './details-tab';
 import { FlightETicketsCard } from './files';
-import { FlightInvoicesSection } from './invoices';
 import { ClaimGroupForm, ReassignGroupDrawer } from './header-forms';
 import { SectorHistoryCard } from './history-tab';
-import { FLIGHT_TEXT } from './labels';
-import type { FareApprovalSet, FlightMoney, FlightPaymentContext, FlightSupplierOption, FlightWorkspace } from './types';
-import { FlightWorkTab } from './work-tab';
+import type { FareApprovalSet, FlightMoney, FlightSupplierOption, FlightWorkspace } from './types';
+import { FlightWorkTab, type FlightPaymentsMade } from './work-tab';
 
 /*
  * Flight workspace (contract 11.1, prototype flightTask FV:1615): one page
@@ -28,6 +25,12 @@ import { FlightWorkTab } from './work-tab';
  * title, status words + chips, "Taken by"; ONE primary action chosen by
  * state; the Next line (R3: the steps are the Work tab's jump links, O9); link tabs Details · Work · Files ·
  * History (?tab=, server allowlist). `?flight=<taskId>` scrolls to one flight.
+ *
+ * Declutter DC3 (fixes-desks, Flight desk): no "Internal task…" line under
+ * the header, no "Payment needed" fact, "Next:" without "on the Work tab",
+ * and the supplier invoices show once, on the Work tab's Cost and payment
+ * card (the Files tab copy is gone). The Work tab mounts the shared
+ * "Payments made" card.
  */
 
 export function workspaceTitle(ws: FlightWorkspace): string {
@@ -44,7 +47,8 @@ export function workspaceChips(ws: FlightWorkspace, money?: FlightMoney | null |
       unnamed: ws.flights.reduce((n, f) => n + f.unnamedCount, 0),
       changesWaiting: pending,
       faresWaiting: !!m?.approvals?.some((a) => a.status === 'pending'),
-      paymentNeeded: !!m?.batches.some((b) => b.payment.state === 'unpaid' || b.payment.state.endsWith('returned')),
+      // DC3: no "Payment needed" fact; the fare is recorded under "Payments made".
+      paymentNeeded: false,
     },
     ws.dealKind,
   );
@@ -56,10 +60,10 @@ export function flightNextText(ws: FlightWorkspace): string {
   if (!ws.assignee.name && !ws.assignee.isYou) return ws.canTake ? 'take these flights' : 'the Flight team takes these flights. You can follow them here';
   if (!ws.assignee.isYou) return ws.canReassign ? `${ws.assignee.name} works on these flights. You can follow them here or move them to another colleague` : `${ws.assignee.name} works on these flights`;
   if (ws.flights.some((f) => f.bookingChanged)) return 'review the booking change Sales sent, then apply it';
-  if (ws.flights.some((f) => f.changes.some((c) => c.status === 'pending'))) return ws.dealKind === 'package' ? 'wait for Sales to decide the flight change, then confirm tickets' : 'confirm each traveller’s ticket on the Work tab';
-  if (ws.status.code === 'in_progress') return 'confirm each traveller’s ticket on the Work tab';
-  if (ws.canComplete) return 'mark the flight done on the Work tab';
-  return 'finish the steps listed under “Finish this flight” on the Work tab';
+  if (ws.flights.some((f) => f.changes.some((c) => c.status === 'pending'))) return ws.dealKind === 'package' ? 'wait for Sales to decide the flight change, then confirm tickets' : 'confirm each traveller’s ticket';
+  if (ws.status.code === 'in_progress') return 'confirm each traveller’s ticket';
+  if (ws.canComplete) return 'mark the flight done';
+  return 'finish the steps listed under “Finish this flight”';
 }
 
 /**
@@ -84,7 +88,8 @@ export interface FlightWorkspaceProps {
   /** Work tab only: flight_money for this viewer; 'error' = could not load (never "no money"). */
   money?: FlightMoney | null | 'error';
   suppliers?: FlightSupplierOption[];
-  paymentContexts?: Record<string, FlightPaymentContext>;
+  /** DC3, Work tab: the shared "Payments made" card (data and actions); absent = no card. */
+  paymentsMade?: FlightPaymentsMade;
   /** Files tab content (only when Files is open). */
   files?: TaskFilesVM;
   /** History tab: merged task history of the group (only when History is open). */
@@ -109,12 +114,6 @@ export function FlightWorkspacePage(p: FlightWorkspaceProps) {
   const taken = ws.assignee.isYou ? 'You' : (ws.assignee.name ?? 'Not taken yet');
   const button = nextButton(ws, current, base);
   const facts = workspaceChips(ws, p.money).map((c) => c.text).join(' · ');
-  const internal =
-    ws.status.code === 'done'
-      ? `Internal task. Tickets issued and marked done${ws.completedAt ? ` on ${formatIst(ws.completedAt)}` : ''}${ws.completedByName ? ` by ${ws.completedByName}` : ''}. Nothing has been sent to the airline or the customer by the CRM.`
-      : !ws.canWork && !ws.canTake && !ws.assignee.isYou
-        ? 'You are viewing these flights read-only. The Flight team issues the tickets outside the CRM; nothing is sent to the airline or the customer by the CRM.'
-        : `${FLIGHT_TEXT.internal}${ws.assignee.isYou ? ' Taking the flights did not book them.' : ''}`;
   return (
     <div className="font-sans text-base text-copy">
       {/* UX redesign R3 (C4, owner Q6): the shared record header around the approved Work form. */}
@@ -143,9 +142,6 @@ export function FlightWorkspacePage(p: FlightWorkspaceProps) {
         next={{ text: flightNextText(ws), button }}
         className="mb-4"
       />
-      <div className="mb-4">
-        <InternalTaskLine>{internal}</InternalTaskLine>
-      </div>
       {/* O9 (R3): the steps show once, as the Work tab's step links; the header keeps the status and "Next:". */}
       {/* D6: the bare address opens Work for the holder, so Details gets "?tab=details". */}
       <TaskTabsNav basePath={base} tabs={tabs} defaultTab={defaultTaskTab(tabs.tabs, ws.assignee.isYou)} variant="pill" />
@@ -153,20 +149,22 @@ export function FlightWorkspacePage(p: FlightWorkspaceProps) {
         <div className="flex flex-col gap-5">
           {/* O6: arriving from another tab at "?tab=work#…" moves focus to that control. */}
           <FocusHashTarget />
-          <FlightWorkTab ws={ws} actions={p.actions} money={p.money ?? null} suppliers={p.suppliers ?? []} paymentContexts={p.paymentContexts ?? {}} eTicketBase={p.eTicketBase} focusTaskId={p.focusTaskId ?? null} approvalSets={p.approvalSets} />
+          <FlightWorkTab
+            ws={ws}
+            actions={p.actions}
+            money={p.money ?? null}
+            suppliers={p.suppliers ?? []}
+            paymentsMade={p.paymentsMade}
+            eTicketBase={p.eTicketBase}
+            focusTaskId={p.focusTaskId ?? null}
+            approvalSets={p.approvalSets}
+          />
           {p.boardingPasses}
         </div>
       ) : current === 'files' ? (
         <div className="flex flex-col gap-5">
           <TaskFilesPanel files={p.files ?? {}} />
           {ws.eTickets.length > 0 && p.eTicketBase ? <FlightETicketsCard files={ws.eTickets} base={p.eTicketBase} /> : null}
-          {p.money && p.money !== 'error' ? (
-            <Card>
-              <CardBody>
-                <FlightInvoicesSection money={p.money} canUpload={ws.assignee.isYou} actions={p.actions.invoices} dealId={ws.dealId} />
-              </CardBody>
-            </Card>
-          ) : null}
         </div>
       ) : current === 'history' ? (
         <div className="flex flex-col gap-5">

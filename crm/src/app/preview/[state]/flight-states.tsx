@@ -1,11 +1,12 @@
 import type { ReactNode } from 'react';
 import { PageHeader } from '@/components/ui/page-header';
+import type { PaymentMadeRow, PaymentsMadeForTask } from '@/modules/payments-made/contracts';
 import type { TaskTab } from '@/modules/settings/contracts';
+import type { PaymentsMadeActions } from '@/views/department/payments-made';
 import { toTaskHistoryVM } from '@/views/department/task-history-vm';
-import type { DealFlightActions, FlightWorkActions, ManagerFlightActions } from '@/views/flight/actions';
+import type { DealFlightActions, FlightWorkActions } from '@/views/flight/actions';
 import { DealHistoryTab } from '@/views/deal-workspace/history';
 import { DealFlightCard } from '@/views/flight/deal-flight-card';
-import { FlightFaresApprovals } from '@/views/flight/manager-fares';
 import { FlightQueuePage } from '@/views/flight/queue';
 import { FlightWorkspaceLoading, FlightWorkspaceNotFound, FlightWorkspacePage, type FlightWorkspaceProps } from '@/views/flight/workspace';
 import type { DecisionAction } from '@/views/accounts/supplier-forms';
@@ -15,8 +16,6 @@ import { StaffShell, type ShellViewer } from '@/views/StaffShell';
 import {
   BATCH,
   DEAL,
-  ctxDirect,
-  ctxOver,
   DEAL_SUMMARY,
   diff,
   FARE_ROWS,
@@ -40,14 +39,18 @@ import {
   workspace,
 } from './flight-fixtures';
 import * as A from './flight-preview-actions';
-import * as ACC from './acc-preview-actions';
 
 /*
  * Flight build preview states (fl-): the grouped queue, the Flight workspace
  * in each state, the Confirm tickets popup (within / over / approved budget:
- * open it from the Work tab), payment drawers, the Deal page approval card,
- * Manager Approvals and Home rows. Synthetic props only; rendered by the
- * design-review gallery only.
+ * open it from the Work tab), the Deal page approval card, Manager Approvals
+ * and Home rows. Synthetic props only; rendered by the design-review gallery
+ * only.
+ *
+ * Declutter DC3: the direct payment, payment request, cancel request,
+ * invoice-missing and bank details states are gone (the screens no longer
+ * exist); the Work tab states carry the shared "Payments made" card, and the
+ * queue rows "Take" through a stub. No state was added.
  */
 
 const flightViewer: ShellViewer = {
@@ -84,13 +87,44 @@ function actions(over: Partial<FlightWorkActions> = {}): FlightWorkActions {
     saveDirectPayment: act(A.flDirectPaymentAction),
     createPaymentRequest: act(A.flPaymentRequestAction),
     invoices: { uploadSupplierFile: act(A.flInvoiceUploadAction), saveInvoice: act(A.flInvoiceSaveAction) },
-    suppliers: { createSupplier: act(A.flCreateSupplierAction), addBeneficiary: act(A.flBeneficiaryAction), updateSupplier: act(A.flUpdateSupplierAction) },
+    suppliers: { createSupplier: act(A.flCreateSupplierAction), updateSupplier: act(A.flUpdateSupplierAction) },
     ...over,
   };
 }
 
+/* Payments made (declutter DC3): the Deal's flight payments, agreed figure = the approved budget (₹42,000). */
+const PM_ACTIONS: PaymentsMadeActions = { upload: act(A.flPaymentMadeUploadAction), record: act(A.flPaymentMadeRecordAction), void: act(A.flPaymentMadeVoidAction) };
+const pmRow = (over: Partial<PaymentMadeRow> = {}): PaymentMadeRow => ({
+  id: 'e0000000-0000-4000-8000-0000000000f3',
+  rowVersion: 1,
+  taskId: T1,
+  amountPaise: '3360000',
+  paymentMode: 'bank_transfer',
+  paidOn: '2026-11-04',
+  payee: SUPPLIERS[0]!.name,
+  supplierId: SUPPLIERS[0]!.supplierId,
+  reference: 'SYNUTR0901',
+  proofEvidenceId: null,
+  flightBatchId: BATCH,
+  recordedBy: 'Synthetic Flight Jodhpur',
+  recordedAt: '2026-11-04T09:20:00Z',
+  voided: false,
+  voidReason: null,
+  canVoid: true,
+  ...over,
+});
+/** Nothing paid yet; the holder may record. */
+const PM_NONE: PaymentsMadeForTask = { agreedPaise: '4200000', paidPaise: '0', remainingPaise: '4200000', canRecord: true, switchOn: true, taskClosed: false, payments: [] };
+/** The batch fare paid (₹33,600 of the ₹42,000 budget). */
+const PM_PAID: PaymentsMadeForTask = { ...PM_NONE, paidPaise: '3360000', remainingPaise: '840000', payments: [pmRow()] };
+/** After "done": the entry stays, nobody records or cancels on a closed task. */
+const PM_CLOSED: PaymentsMadeForTask = { ...PM_PAID, canRecord: false, taskClosed: true, payments: [pmRow({ canVoid: false })] };
+/** The branch Manager reads; only the holder records. */
+const PM_READ: PaymentsMadeForTask = { ...PM_PAID, canRecord: false, payments: [pmRow({ canVoid: false })] };
+const pm = (data: PaymentsMadeForTask | null) => ({ data, actions: PM_ACTIONS });
+
 const dealActions: DealFlightActions = { decideChange: act(A.flDecideChangeAction) };
-const managerActions: ManagerFlightActions = { decideFares: act(A.flDecideFaresAction) };
+const managerApprovalActions = { approveCost: act(A.flDecideFaresAction), decideFares: act(A.flDecideFaresAction), decideCancellation: act(A.flDecideFaresAction), decideChange: act(A.flDecideFaresAction) };
 
 function shell(viewer: ShellViewer, path: string, body: ReactNode) {
   return (
@@ -107,6 +141,8 @@ function ws(tab: TaskTab, p: Partial<FlightWorkspaceProps> & Pick<FlightWorkspac
     suppliers: SUPPLIERS,
     money: money({ batches: [] }),
     eTicketBase: '/preview/flight-ws-files#',
+    // DC3: every Work tab shows the Payments made card (nothing paid yet unless a state says otherwise).
+    paymentsMade: tab === 'work' ? pm(PM_NONE) : undefined,
     ...p,
   };
   return shell(viewer, '/app/flight', <FlightWorkspacePage {...props} />);
@@ -226,11 +262,6 @@ const HISTORY = toTaskHistoryVM(
 
 const queue = { groups: queueGroups() };
 
-/** As the server sends it above ₹50,000 for the supplier: no direct payment, a request routed to the Manager. */
-function overLimit(m: ReturnType<typeof money>) {
-  return { ...m, batches: m.batches.map((b) => ({ ...b, canPayDirect: false, canRequest: true, routePreview: 'manager' as const })) };
-}
-
 function nameFillState(slots: Array<{ seq: number; type: 'adult' | 'child' | 'infant' | null }>, fillName: DecisionAction = act(A.flFillNameAction), initial?: import('@/views/accounts/supplier-forms').UiResult) {
   return shell(
     salesViewer,
@@ -253,11 +284,11 @@ function nameFillState(slots: Array<{ seq: number; type: 'adult' | 'child' | 'in
 }
 
 const states: Record<string, () => ReactNode> = {
-  'flight-queue': () => shell(flightViewer, '/app/flight', <FlightQueuePage queue={queue} canTakeTasks show="not_taken" />),
+  'flight-queue': () => shell(flightViewer, '/app/flight', <FlightQueuePage queue={queue} canTakeTasks takeAction={act(A.flClaimAction)} show="not_taken" />),
   'flight-queue-mine': () => shell(flightViewer, '/app/flight', <FlightQueuePage queue={queue} canTakeTasks show="mine" />),
   'flight-queue-mine-ready': () => shell(flightViewer, '/app/flight', <FlightQueuePage queue={queue} canTakeTasks show="mine" only="ready" />),
   'flight-queue-mine-decisions': () => shell(flightViewer, '/app/flight', <FlightQueuePage queue={queue} canTakeTasks show="mine" only="change_decision" />),
-  'flight-queue-all': () => shell(flightViewer, '/app/flight', <FlightQueuePage queue={queue} canTakeTasks show="all" />),
+  'flight-queue-all': () => shell(flightViewer, '/app/flight', <FlightQueuePage queue={queue} canTakeTasks takeAction={act(A.flClaimAction)} show="all" />),
   'flight-queue-empty': () => shell(flightViewer, '/app/flight', <FlightQueuePage queue={{ groups: [] }} canTakeTasks show="not_taken" />),
   'flight-queue-manager': () => shell(managerViewer, '/app/flight', <FlightQueuePage queue={queue} canTakeTasks={false} show="all" />),
   /* UX redesign R3 (C2): the queue toolbar's search, filter chip, sort and "nothing matches" states. */
@@ -321,7 +352,7 @@ const states: Record<string, () => ReactNode> = {
       money: money({ batches: [], approvals: [{ approvalId: 'a0000000-0000-4000-8000-0000000000a1', approvalNo: 1, status: 'approved', batchSupplierCostPaise: '5040000', projectedSupplierCostPaise: '5040000', budgetPaise: '4200000', requestedAt: '2026-11-04T08:05:00Z', requestedByName: 'Synthetic Flight Jodhpur', decidedAt: '2026-11-04T08:20:00Z', decidedByName: 'Synthetic Manager Jodhpur', returnReason: null, rowVersion: 2, canDecide: false, canWithdraw: false }] }),
     }),
   'flight-ws-popup-refused': () => ws('work', { ws: withScreenshot, actions: actions({ confirmTickets: act(A.flConfirmRefusedAction) }) }),
-  'flight-ws-tickets': () => ws('work', { ws: ticketed, money: money(), paymentContexts: { [BATCH]: ctxDirect } }),
+  'flight-ws-tickets': () => ws('work', { ws: ticketed, money: money() }),
   'flight-ws-legacy-paid': () =>
     ws('work', {
       ws: ticketed,
@@ -330,7 +361,6 @@ const states: Record<string, () => ReactNode> = {
         m.batches = m.batches.map((b) => ({ ...b, legacyPaidPaise: '1200000', duePaise: '2160000' }));
         return m;
       })(),
-      paymentContexts: { [BATCH]: { ...ctxDirect, amountPaise: '2160000', supplierCostPaise: '3360000', legacyPaidPaise: '1200000' } },
     }),
   'flight-ws-flight-only-margins': () =>
     ws('work', {
@@ -344,30 +374,13 @@ const states: Record<string, () => ReactNode> = {
         }));
         return m;
       })(),
-      paymentContexts: { [BATCH]: ctxDirect },
     }),
   'flight-ws-flight-only-purchase-holder': () => ws('work', { ws: { ...withScreenshot, dealKind: 'flight_only' }, money: money({ dealKind: 'flight_only', batches: [], marginsAllowed: false }) }),
   'flight-ws-flight-only-no-margins': () =>
-    ws('work', { ws: { ...ticketed, dealKind: 'flight_only' }, money: money({ dealKind: 'flight_only' }), paymentContexts: { [BATCH]: ctxDirect } }),
-  'flight-ws-payment-over': () => ws('work', { ws: ticketed, money: overLimit(money({}, { state: 'unpaid', route: null })), paymentContexts: { [BATCH]: ctxOver } }),
-  'flight-ws-payment-over-flight-only': () =>
-    ws('work', { ws: { ...ticketed, dealKind: 'flight_only' }, money: overLimit(money({ dealKind: 'flight_only', marginsAllowed: true }, { state: 'unpaid', route: null })), paymentContexts: { [BATCH]: ctxOver } }),
-  'flight-ws-payment-returned': () =>
-    ws('work', { ws: ticketed, money: money({}, { state: 'direct_returned', route: 'direct', returnReason: 'The bank slip is unreadable. Upload a clearer copy (synthetic).', entryRowVersion: 2 }), paymentContexts: { [BATCH]: { ...ctxDirect, proofs: [{ evidenceId: 'e0000000-0000-4000-8000-000000000561', fileName: 'synthetic-bank-slip.pdf' }] } } }),
-  // Accounts phase 0 (contract 5.3, 11.6): a pending request the viewer may cancel (requester or current cost-task owner).
-  'flight-ws-cancel-request': () =>
-    ws('work', { ws: ticketed, money: money({}, { state: 'request_pending', route: 'accounts', refNo: 'SP-2026-000123', paymentId: 'p0000000-0000-4000-8000-000000000123', paymentRowVersion: 1, canCancel: true }), paymentContexts: { [BATCH]: ctxDirect }, actions: actions({ cancelPaymentRequest: act(ACC.accCancelOk) } as Partial<FlightWorkActions>) }),
-  'flight-ws-cancel-refused': () =>
-    ws('work', { ws: ticketed, money: money({}, { state: 'request_pending', route: 'accounts', refNo: 'SP-2026-000123', paymentId: 'p0000000-0000-4000-8000-000000000123', paymentRowVersion: 1, canCancel: true }), paymentContexts: { [BATCH]: ctxDirect }, actions: actions({ cancelPaymentRequest: act(ACC.accCancelRefused) } as Partial<FlightWorkActions>) }),
-  // The requester who no longer holds the task still gets "Cancel request" (canCancel from flight_money); the rest stays read-only.
-  'flight-ws-cancel-former-requester': () =>
-    ws('work', { ws: { ...ticketed, canWork: false, assignee: { ...ticketed.assignee, isYou: false, name: 'Synthetic Flight Delhi' } }, money: money({}, { state: 'request_pending', route: 'accounts', refNo: 'SP-2026-000123', paymentId: 'p0000000-0000-4000-8000-000000000123', paymentRowVersion: 1, canCancel: true }), paymentContexts: { [BATCH]: ctxDirect }, actions: actions({ cancelPaymentRequest: act(ACC.accCancelOk) } as Partial<FlightWorkActions>) }),
-  'flight-ws-cancel-not-yours': () =>
-    ws('work', { ws: ticketed, money: money({}, { state: 'request_pending', route: 'accounts', refNo: 'SP-2026-000123', paymentId: 'p0000000-0000-4000-8000-000000000123', paymentRowVersion: 1, canCancel: false }), paymentContexts: { [BATCH]: ctxDirect } }),
-  'flight-ws-ready': () => ws('work', { ws: ready, money: money({}, { state: 'direct_submitted', route: 'direct' }), actions: actions({ complete: act(A.flCompleteOkAction) }) }),
-  'flight-ws-done': () => ws('work', { ws: done, money: money({}, { state: 'direct_accepted', route: 'direct' }) }),
-  'flight-ws-invoice-missing': () =>
-    ws('work', { ws: done, money: money({ invoiceMissing: true, invoices: [] }, { state: 'direct_accepted', route: 'direct' }) }),
+    ws('work', { ws: { ...ticketed, dealKind: 'flight_only' }, money: money({ dealKind: 'flight_only' }) }),
+  // DC3: the fare is recorded under Payments made (the batch has no old payment record).
+  'flight-ws-ready': () => ws('work', { ws: ready, money: money(), paymentsMade: pm(PM_PAID), actions: actions({ complete: act(A.flCompleteOkAction) }) }),
+  'flight-ws-done': () => ws('work', { ws: done, money: money(), paymentsMade: pm(PM_CLOSED) }),
   'flight-ws-invoices': () =>
     ws('work', {
       ws: done,
@@ -379,15 +392,15 @@ const states: Record<string, () => ReactNode> = {
             { documentId: 'd0000000-0000-4000-8000-000000000772', supplierId: SUPPLIERS[0]!.supplierId, number: 'SYN-INV-1043', docDate: '2026-11-21', totalPaise: '3360000', status: 'uploaded' },
           ],
         },
+        // An old record: the fare was paid directly before DC3 (its badge stays as a record).
         { state: 'direct_accepted', route: 'direct' },
       ),
+      paymentsMade: pm(PM_CLOSED),
     }),
-  'flight-ws-suppliers': () => ws('work', { ws: ticketed, money: money(), paymentContexts: { [BATCH]: ctxDirect } }),
-  'flight-ws-bank-refused': () =>
-    ws('work', { ws: ticketed, money: money(), paymentContexts: { [BATCH]: ctxDirect }, actions: actions({ suppliers: { createSupplier: act(A.flCreateSupplierAction), addBeneficiary: act(A.flBeneficiaryRefusedAction) } }) }),
-  'flight-ws-files': () => ws('files', { ws: ready, money: money({ invoiceMissing: true }, { state: 'direct_submitted', route: 'direct' }), files: { flight: [{ fileId: 'b0000000-0000-4000-8000-000000000501', kind: 'flight_screenshot', fileName: 'synthetic-fare-quote.png', sizeLabel: '240 KB', uploadedAt: '2026-11-03T12:00:00Z', uploadedByYou: false, downloadHref: '/preview/flight-ws-files' }] as never } }),
+  'flight-ws-suppliers': () => ws('work', { ws: ticketed, money: money() }),
+  'flight-ws-files': () => ws('files', { ws: ready, money: null, files: { flight: [{ fileId: 'b0000000-0000-4000-8000-000000000501', kind: 'flight_screenshot', fileName: 'synthetic-fare-quote.png', sizeLabel: '240 KB', uploadedAt: '2026-11-03T12:00:00Z', uploadedByYou: false, downloadHref: '/preview/flight-ws-files' }] as never } }),
   'flight-ws-history': () => ws('history', { ws: pendingPkg, history: HISTORY }),
-  'flight-ws-manager': () => ws('work', { ws: managerView, money: money() }, managerViewer),
+  'flight-ws-manager': () => ws('work', { ws: managerView, money: money(), paymentsMade: pm(PM_READ) }, managerViewer),
   'flight-deal-approval': () =>
     shell(
       salesViewer,
@@ -447,36 +460,25 @@ const states: Record<string, () => ReactNode> = {
         <DealHistoryTab history={{ state: 'ok', events: [], flightUnavailable: true }} />
       </div>,
     ),
+  // Declutter DC5: the fares sit in the Manager's "Costs above budget" table (no supplier checks or bank details here any more).
   'flight-approvals': () =>
     shell(
       managerViewer,
       '/app/approvals',
       <ManagerApprovalsPage
-        view={{
-          costsAboveBudget: [],
-          payments: [],
-          funding: [],
-          bankDetails: [
-            { supplierId: SUPPLIERS[1]!.supplierId, supplierName: SUPPLIERS[1]!.name, revisionNo: 1, accountHolder: 'Synthetic Airline Direct', bankName: 'Example Bank', ifsc: 'EXMP0000002', accountLast4: '9876', createdAt: '2026-11-04T08:00:00Z', createdByName: 'Synthetic Flight Jodhpur', canApprove: true },
-          ],
-          suppliersToVerify: [{ supplierId: SUPPLIERS[1]!.supplierId, name: SUPPLIERS[1]!.name, city: null, serviceTypes: ['flight'], rowVersion: 1, updatedAt: '2026-11-04T08:00:00Z', canVerify: true }],
-          cancellations: [],
-          flightFares: FARE_ROWS as never,
-        }}
-        today="2026-11-04"
-        actions={{ decidePayment: act(A.flDecideFaresAction), decideFunding: act(A.flDecideFaresAction), decideCancellation: act(A.flDecideFaresAction) } as never}
-        flightSection={<FlightFaresApprovals rows={FARE_ROWS} actions={managerActions} />}
+        counts={{ costs: 0, fares: FARE_ROWS.filter((r) => r.canApprove).length, cancellations: 0, changes: 0, total: FARE_ROWS.filter((r) => r.canApprove).length }}
+        costs={[]}
+        fares={FARE_ROWS}
+        cancellations={[]}
+        changes={[]}
+        actions={managerApprovalActions}
       />,
     ),
   'flight-approvals-empty': () =>
     shell(
       managerViewer,
       '/app/approvals',
-      <ManagerApprovalsPage
-        view={{ costsAboveBudget: [], payments: [], funding: [], bankDetails: [], suppliersToVerify: [], cancellations: [], flightFares: [] }}
-        today="2026-11-04"
-        actions={{ decidePayment: act(A.flDecideFaresAction), decideFunding: act(A.flDecideFaresAction), decideCancellation: act(A.flDecideFaresAction) } as never}
-      />,
+      <ManagerApprovalsPage counts={{ costs: 0, fares: 0, cancellations: 0, changes: 0, total: 0 }} costs={[]} fares={[]} cancellations={[]} changes={[]} actions={managerApprovalActions} />,
     ),
   'flight-home-flight': () =>
     shell(
@@ -539,8 +541,9 @@ const LEGACY_ALIASES: Record<string, string> = {
   'b4-flight-task-not-taken': 'flight-ws-not-taken',
   'b11-flight-task-cost-empty': 'flight-ws-tickets',
   'b11-flight-task-identity': 'flight-ws-details-identity',
-  'b11-flight-task-cost-filled': 'flight-ws-payment-returned',
-  'b11-flight-task-cost-over-limit': 'flight-ws-payment-over',
+  // DC3: the payment states are gone; these older names show the ticketed Work tab with its Payments made card.
+  'b11-flight-task-cost-filled': 'flight-ws-tickets',
+  'b11-flight-task-cost-over-limit': 'flight-ws-tickets',
   'b11-flight-task-cost-sent': 'flight-ws-ready',
 };
 for (const [from, to] of Object.entries(LEGACY_ALIASES)) states[from] = states[to]!;

@@ -1,12 +1,14 @@
+import { z } from 'zod';
 import { type DealDetail, formatPaise, type ViewerRelation } from '@/modules/deals/dto';
 import { parseTab } from '@/lib/parse-tab';
 import { BITRIX_NAMES_OFF, type BitrixNameLookup, bitrixName, dealRowOwner, dealStageEntity } from '@/modules/deals/list-model';
 import type { BookNowView, DealServicesView, ServiceDepartment } from '@/modules/fulfilment/contracts';
 import type { DealFlightHistoryDTO } from '@/modules/flight/contracts';
 import type { DealVisaHistoryDTO } from '@/modules/visa/contracts';
-import type { QuotationListView, QuotationStatus, QuotationSummary } from '@/modules/quotations/contracts';
 import type {
   DealBookingState,
+  DealCheckedReceiptVM,
+  DealClaimsSummaryVM,
   DealDefaultTabInput,
   DealDocumentRow,
   DealDocumentsVM,
@@ -45,6 +47,10 @@ import type {
  *     reads claims (and then without amounts).
  *   - The Lead link is passed through from loadDealLeadLink, which refuses
  *     Purchase before any query; it is never derived here.
+ *   - Declutter DC1 (3 December 2026): quotations and itineraries are retired;
+ *     nothing here reads or shows them. The Money tab is for price readers who
+ *     hold no desk role; receipts come from deal_checked_receipts, which the
+ *     database refuses to everyone else.
  */
 
 // ---------------------------------------------------------------------------
@@ -63,7 +69,7 @@ export const DEAL_TAB_LABEL: Record<DealTab, string> = {
   history: 'History',
 };
 
-/** Retired `?tab=` values (R2): the old Quotations tab is now part of Documents. */
+/** Retired `?tab=` values (R2): the old Quotations tab address opens Documents. */
 export const DEAL_TAB_ALIASES: { readonly [K in keyof DealTabAlias]: DealTabAlias[K] } = { quotations: 'documents' };
 
 /** True when the viewer may read this Deal's prices (the DTO already applied the commercial policy). */
@@ -86,10 +92,9 @@ export function isDeskOnlyViewer(roleCodes: readonly string[]): boolean {
 }
 
 /**
- * People who may read customer money on this Deal (dues, refunds) even
- * without the selling-price summary: the Deal's Sales owner, a branch
- * Manager, Accounts. Never a desk-only viewer. The dues and refunds reads
- * still decide what each one sees (null = no card).
+ * People who may read customer money on this Deal: the Deal's Sales owner, a
+ * branch Manager, Accounts. Never a desk-only viewer. Declutter DC1: the dues
+ * and refunds cards left the Deal page, so this no longer lists the Money tab.
  */
 export function isDealMoneyReader(relation: ViewerRelation, roleCodes: readonly string[]): boolean {
   if (isDeskOnlyViewer(roleCodes)) return false;
@@ -97,14 +102,14 @@ export function isDealMoneyReader(relation: ViewerRelation, roleCodes: readonly 
 }
 
 /**
- * The Money tab is listed for price readers (canSeeDealMoney) and for money
- * readers (isDealMoneyReader: a branch Manager reading the Deal through a
- * deal.read grant has no price summary but does read dues and refunds).
- * Never for a desk-only viewer (Purchase, Flight, Visa).
+ * The Money tab is listed for price readers (canSeeDealMoney) only, and never
+ * for a desk-only viewer (Purchase, Flight, Visa). Declutter DC1: the dues and
+ * refunds cards are gone, so a reader without the price summary has nothing
+ * to see there.
  */
 export function canListDealMoney(deal: Pick<DealDetail, 'commercialAbsence' | 'relation'>, roleCodes: readonly string[]): boolean {
   if (isDeskOnlyViewer(roleCodes)) return false;
-  return canSeeDealMoney(deal) || isDealMoneyReader(deal.relation, roleCodes);
+  return canSeeDealMoney(deal);
 }
 
 /**
@@ -120,7 +125,7 @@ export function canListDealMessages(relation: ViewerRelation, roleCodes: readonl
 export interface DealTabAccess {
   /** canListDealMoney(deal, roleCodes) (the route); canSeeDealMoney(deal) when the route does not say. */
   money: boolean;
-  /** The combined documents read (B1-2) is installed, or the quotation or itinerary list was readable. */
+  /** The combined documents read (B1-2) is installed. */
   documents: boolean;
   /** canListDealMessages(...). */
   messages: boolean;
@@ -193,20 +198,19 @@ export function dealHasServices(view: BookNowView | null, services: DealServices
  *     editor or acceptor) or not installed; 'ok' = the view.
  *   - legacyBooking: loadBookingForDeal (B1 hotel panel). `exists` = a panel view came back.
  *   - services: loadDealServices.
- *   - quotations: loadQuotationsForDeal (null when not readable or failed).
+ * No quotation read (declutter DC1): a Deal with an accepted quotation reads
+ * "Not started" and starts an empty booking.
  */
 export interface DealBookingInput {
   dealId: string;
   book: { state: 'failed' } | { state: 'none' } | { state: 'ok'; view: BookNowView };
   legacyBooking: { ok: false } | { ok: true; exists: boolean };
   services: { ok: false } | { ok: true; view: DealServicesView | null };
-  quotations: QuotationListView | null;
 }
 
 /** Status word per state; 'own_task' takes its word from the viewer's task (DA-44, ownTaskWord). */
 export const DEAL_STATUS_WORD: Record<Exclude<DealBookingState, 'own_task'>, DealStatusWord> = {
   not_started: 'Not started',
-  quotation_accepted: 'Quotation accepted',
   in_progress: 'Booking in progress',
   ready_to_submit: 'Ready to submit',
   waiting_for_accounts: 'Waiting for Accounts',
@@ -254,12 +258,6 @@ function hasReadableTask(services: DealServicesView | null): boolean {
   return (services?.items ?? []).some((i) => i.task !== null);
 }
 
-/** An accepted quotation on this Deal that has not started a booking yet (DA-22), newest first. */
-export function acceptedQuotationToBook(list: QuotationListView | null): QuotationSummary | null {
-  if (!list) return null;
-  return list.quotations.find((q) => q.acceptedVersionId !== null && !q.converted && q.bookingVersionId === null) ?? null;
-}
-
 function blockingCount(view: BookNowView): number {
   return view.checklist.filter((c) => c.blocking).length;
 }
@@ -278,7 +276,7 @@ export function dealBookingState(input: DealBookingInput): DealBookingState | nu
     // Book now switched off with nothing started: the B1 hotel panel rules apply (as today).
     if (!v && !view.serviceItemsEnabled) return limitedState(input);
     if (view.dealNotActive) return 'lost';
-    if (!v) return acceptedQuotationToBook(input.quotations) ? 'quotation_accepted' : 'not_started';
+    if (!v) return 'not_started';
     if (v.status === 'draft') return blockingCount(view) > 0 ? 'in_progress' : 'ready_to_submit';
     const review = view.accountsReview?.status ?? null;
     if (review === 'returned') return 'returned';
@@ -330,7 +328,7 @@ const DEPARTMENT_WORD: Record<ServiceDepartment, string> = {
   visa: 'the Visa and passport desk',
 };
 
-/** "Purchase and Flight" etc. from the services still open (DA-27). */
+/** "Purchase and Flight" etc. from the services still open (DA-27); "the teams" when none is open. */
 function arrangingDepartments(view: BookNowView | null, services: DealServicesView | null): string {
   const items = view?.items ?? services?.items ?? [];
   const open = new Set<ServiceDepartment>();
@@ -340,9 +338,8 @@ function arrangingDepartments(view: BookNowView | null, services: DealServicesVi
     if (!done) open.add(item.department);
   }
   const words = (['purchase', 'flight', 'visa'] as const).filter((d) => open.has(d)).map((d) => DEPARTMENT_WORD[d]);
-  if (words.length === 0) return 'The teams';
-  const text = words.length === 1 ? words[0]! : `${words.slice(0, -1).join(', ')} and ${words[words.length - 1]}`;
-  return text.charAt(0).toUpperCase() + text.slice(1);
+  if (words.length === 0) return 'the teams';
+  return words.length === 1 ? words[0]! : `${words.slice(0, -1).join(', ')} and ${words[words.length - 1]}`;
 }
 
 /** Next line for viewers whose reads prove no booking step (lead ruling, 19 October; DA-112 lower case). */
@@ -356,7 +353,8 @@ export interface DealActionResult {
 /**
  * The one header primary and the "Next:" line for a state (copy §16.3). A
  * viewer who may not do the next step gets no primary; the Next line then
- * names who acts. Booking links go to existing pages only.
+ * names who acts. Booking links go to existing pages only. Declutter DC1: no
+ * actor ("· You"); the header writes the line with a capital and a final dot.
  */
 export function dealPrimaryAction(state: DealBookingInput & { bookingState?: DealBookingState | null }): DealActionResult {
   const bookingState = state.bookingState === undefined ? dealBookingState(state) : state.bookingState;
@@ -376,28 +374,12 @@ export function dealPrimaryAction(state: DealBookingInput & { bookingState?: Dea
       return { primary: null, next: { text: 'Booking did not load. Nothing was changed. Reload the page.' } };
     case 'not_started':
       return canEdit
-        ? { primary: { kind: 'start_booking', label: 'Start booking' }, next: { text: 'start the booking', actor: 'You' } }
+        ? { primary: { kind: 'start_booking', label: 'Start booking' }, next: { text: 'start the booking' } }
         : { primary: null, next: { text: 'Sales on this deal or the branch Manager starts the booking' } };
-    case 'quotation_accepted': {
-      const q = acceptedQuotationToBook(state.quotations);
-      const reference = q?.reference ?? '';
-      if (canEdit && q?.acceptedVersionId) {
-        return {
-          primary: {
-            kind: 'start_from_quotation',
-            label: 'Start booking from quotation',
-            href: `/app/quotations/${q.acceptedVersionId}`,
-            quotationReference: reference,
-          },
-          next: { text: `start the booking from quotation ${reference}`, actor: 'You' },
-        };
-      }
-      return { primary: null, next: { text: `Sales on this deal or the branch Manager starts the booking from quotation ${reference}` } };
-    }
     case 'in_progress': {
       const n = view ? blockingCount(view) : 0;
       const things = n === 1 ? '1 thing' : `${n} things`;
-      if (canEdit) return { primary: { kind: 'continue_booking', label: 'Continue booking', href: bookHref }, next: { text: `finish ${things}`, actor: 'You' } };
+      if (canEdit) return { primary: { kind: 'continue_booking', label: 'Continue booking', href: bookHref }, next: { text: `finish ${things}` } };
       return { primary: null, next: { text: 'Sales on this deal or the branch Manager finishes the booking' } };
     }
     case 'ready_to_submit':
@@ -405,7 +387,7 @@ export function dealPrimaryAction(state: DealBookingInput & { bookingState?: Dea
         return {
           // Batch 2 (lead ruling): step 3 opened at the review section.
           primary: { kind: 'review_and_submit', label: 'Review and submit', href: `${bookHref}/finish#review` },
-          next: { text: 'review and submit (step 3)', actor: 'You' },
+          next: { text: 'review and submit (step 3)' },
         };
       }
       return { primary: null, next: { text: 'the deal owner or branch Manager reviews and submits the booking' } };
@@ -415,7 +397,7 @@ export function dealPrimaryAction(state: DealBookingInput & { bookingState?: Dea
       if (view?.canOpenRevision) {
         return {
           primary: { kind: 'fix_and_send_again', label: 'Fix and send again', href: bookHref },
-          next: { text: 'fix what Accounts asked for', actor: 'You' },
+          next: { text: 'fix what Accounts asked for' },
         };
       }
       return {
@@ -426,7 +408,7 @@ export function dealPrimaryAction(state: DealBookingInput & { bookingState?: Dea
     case 'being_arranged':
       return {
         primary: { kind: 'see_team_tasks', label: 'See team tasks', href: dealHref(state.dealId, 'services') },
-        next: { text: `${arrangingDepartments(view, services)} arrange the services. Nothing is booked until the supplier confirms.` },
+        next: { text: `waiting for ${arrangingDepartments(view, services)} to arrange the services` },
       };
     case 'all_confirmed':
       return { primary: view ? { kind: 'view_booking', label: 'View booking', href: bookHref } : null, next: { text: 'Nothing waiting.' } };
@@ -465,6 +447,7 @@ function servicesProgressText(view: BookNowView | null, services: DealServicesVi
 
 export interface DealHeaderInput extends DealBookingInput {
   deal: DealDetail;
+  /** loadDealLeadLink; shown on Overview only (the route reads it only for that tab). */
   leadLink: LeadLinkVM | null;
   /** Bitrix name map for this render (loadBitrixNameLookup); default switched off (DA-93). */
   names?: BitrixNameLookup;
@@ -484,9 +467,7 @@ export function buildDealHeader(input: DealHeaderInput): DealHeaderVM {
     reference: deal.reference,
     title: deal.title,
     ...(status ? { status } : {}),
-    ...(deal.source ? { stage: dealStageName(deal.source.stageId, input.names) } : {}),
     owner: dealOwnerVM(deal),
-    ...(input.leadLink ? { leadLink: { href: input.leadLink.href, reference: input.leadLink.reference } } : {}),
     next,
     primary,
     // DA-20 chip: only with the start action, while the Bitrix stage is not the Won stage.
@@ -560,6 +541,8 @@ export interface DealOverviewExtras {
   view?: BookNowView | null;
   /** Tabs this viewer may open (the summary links only to these). */
   visible?: readonly DealTab[];
+  /** loadDealLeadLink ("from lead …" in the Bitrix row); null or absent = not readable. */
+  leadLink?: LeadLinkVM | null;
 }
 
 export function buildDealOverview(
@@ -575,10 +558,8 @@ export function buildDealOverview(
   const items: ReadableItem[] = view?.items ?? services?.items ?? [];
   const money = buildDealOverviewMoney(deal, view);
   const progressText = servicesProgressText(view, services);
+  const leadLink = extras.leadLink;
   return {
-    branchName: deal.branchName,
-    createdOn: deal.createdOn,
-    relation: deal.relation,
     team: deal.assignments.map((a) => ({
       kindLabel: ASSIGNMENT_KIND_LABEL[a.kind] ?? a.kind.charAt(0).toUpperCase() + a.kind.slice(1),
       isYou: a.isYou,
@@ -593,17 +574,8 @@ export function buildDealOverview(
       services: dealHref(deal.id, 'services'),
       ...(money && visible.includes('money') ? { money: dealHref(deal.id, 'money') } : {}),
     },
-    ...(source
-      ? {
-          bitrix: {
-            sourceDealId: source.sourceDealId,
-            stage: dealStageName(source.stageId, names),
-            lastCheckedAt: source.lastVerifiedAt,
-            lastChangeAt: source.lastSyncedAt,
-            late: source.stale,
-          },
-        }
-      : {}),
+    ...(source ? { bitrix: { sourceDealId: source.sourceDealId, stage: dealStageName(source.stageId, names) } } : {}),
+    ...(leadLink ? { leadLink: { href: leadLink.href, reference: leadLink.reference } } : {}),
   };
 }
 
@@ -616,48 +588,60 @@ function paise(value: string | number | null | undefined): string | null {
   return formatPaise(value);
 }
 
-function signedPaise(value: string | number | null | undefined): string | null {
-  const text = paise(value);
-  if (text === null) return null;
-  return BigInt(value as string | number) > 0n ? `+${text}` : text;
+/** Claim states still waiting for Accounts ("Reported, waiting for Accounts"). */
+const OPEN_CLAIM_STATUSES = new Set(['reported', 'recorded', 'pending_clearance']);
+
+/** Exactly the keys of one checked receipt (deal_checked_receipts, 20261214000250). */
+const CheckedReceiptSchema = z.object({
+  id: z.string().min(1),
+  receiptNo: z.string().min(1).max(60),
+  amountPaise: z.string().regex(/^(0|[1-9][0-9]{0,18})$/),
+  mode: z.enum(['bank_transfer', 'upi', 'cash', 'cheque']),
+  receivedOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  status: z.enum(['verified', 'cleared']),
+});
+
+/**
+ * Parses the deal_checked_receipts reply. A malformed reply is 'error' (the
+ * list says it could not be loaded), never an empty list. Keys are copied
+ * explicitly; the amount is formatted here from whole paise.
+ */
+export function toDealCheckedReceipts(data: unknown): DealCheckedReceiptVM[] | 'error' {
+  const parsed = z.array(CheckedReceiptSchema).safeParse(data);
+  if (!parsed.success) return 'error';
+  return parsed.data.map((r) => ({ id: r.id, receiptNo: r.receiptNo, amount: formatPaise(r.amountPaise), mode: r.mode, receivedOn: r.receivedOn, status: r.status }));
+}
+
+function claimsSummary(c: NonNullable<BookNowView['claims']>): DealClaimsSummaryVM {
+  return {
+    reported: formatPaise(c.reportedPaise),
+    reportedIsZero: BigInt(c.reportedPaise) === 0n,
+    confirmed: formatPaise(c.confirmedPaise),
+    balance: paise(c.balancePaise),
+    open: c.claims
+      .filter((x) => OPEN_CLAIM_STATUSES.has(x.displayStatus))
+      .map((x) => ({ claimId: x.claimId, amount: formatPaise(x.amountPaise), paidOn: x.paidOn, mode: x.mode, status: x.displayStatus })),
+  };
 }
 
 /**
  * Money tab model, or undefined for every viewer whose deal DTO says
- * 'withheld' (Purchase, Flight, Visa, Sales without price access). Copies
- * exactly today's Sales figures: never destinations, receipt amounts, cheque
- * numbers, payer names, references or Accounts names.
+ * 'withheld' (Purchase, Flight, Visa, Sales without price access). Never
+ * destinations, cheque numbers, payer names, references, proof files or
+ * Accounts names. `receipts` is the parsed deal_checked_receipts reply; the
+ * route reads it only for a price reader with no desk role.
  */
-export function buildDealMoney(deal: DealDetail, view: BookNowView | null): DealMoneyVM | undefined {
+export function buildDealMoney(deal: DealDetail, view: BookNowView | null, receipts?: DealCheckedReceiptVM[] | 'error'): DealMoneyVM | undefined {
   if (!canSeeDealMoney(deal)) return undefined;
-  const money: DealMoneyVM = {
-    dealValue: deal.commercial.visible
-      ? { state: 'shown', sellingTotal: deal.commercial.sellingTotal, estimatedMargin: deal.commercial.estimatedMargin }
-      : { state: 'not_recorded' },
-  };
+  const money: DealMoneyVM = {};
   if (view && (view.commercials !== undefined || view.plan !== undefined)) {
     money.booking = {
       finalSellingTotal: paise(view.commercials?.sellingTotalPaise),
       plan: view.plan && view.plan.length > 0 ? view.plan.map((p) => ({ label: p.label, amount: formatPaise(p.amountPaise), dueDate: p.dueDate || null })) : null,
     };
   }
-  if (view?.claims) {
-    const c = view.claims;
-    money.claims = {
-      reported: formatPaise(c.reportedPaise),
-      confirmed: formatPaise(c.confirmedPaise),
-      balance: paise(c.balancePaise),
-      own: c.claims.map((x) => ({ claimId: x.claimId, amount: formatPaise(x.amountPaise), paidOn: x.paidOn, mode: x.mode, status: x.displayStatus })),
-    };
-  }
-  const totals = (view?.history ?? []).filter((h) => h.sellingTotalPaise !== undefined);
-  if (totals.length > 0) {
-    money.versionTotals = totals.map((h) => ({
-      versionNo: h.versionNo,
-      sellingTotal: paise(h.sellingTotalPaise),
-      sellingTotalDelta: signedPaise(h.sellingTotalDeltaPaise),
-    }));
-  }
+  if (view?.claims) money.claims = claimsSummary(view.claims);
+  if (receipts !== undefined) money.receipts = receipts === 'error' ? 'error' : receipts.map((r) => ({ ...r }));
   return money;
 }
 
@@ -667,33 +651,8 @@ export function buildDealMoney(deal: DealDetail, view: BookNowView | null): Deal
 
 const BOOKING_VERSION_WORD = { draft: 'Draft', confirmed: 'Submitted', superseded: 'Replaced', discarded: 'Discarded' } as const;
 
-/** DA-41 word for one quotation version. */
-export function quotationVersionWord(q: QuotationSummary, versionNo: number, status: QuotationStatus, versionId: string): string {
-  switch (status) {
-    case 'draft':
-      return 'Draft';
-    case 'ready':
-      return 'Ready to share';
-    case 'sent':
-      return 'Shared with customer';
-    case 'accepted':
-      return q.converted && q.acceptedVersionId === versionId ? 'Booking started' : 'Accepted';
-    case 'declined':
-      return 'Declined';
-    case 'expired':
-      return 'Expired';
-    case 'discarded':
-      return 'Discarded';
-    case 'superseded': {
-      const newer = q.versions.map((v) => v.versionNo).filter((n) => n > versionNo);
-      return newer.length ? `Replaced by v${Math.min(...newer)}` : 'Replaced';
-    }
-  }
-}
-
 export interface DealHistoryInput {
   book: DealBookingInput['book'];
-  quotations: QuotationListView | null;
   /** The viewer's Money model; payment events only when it carries claims. */
   money: DealMoneyVM | undefined;
   /**
@@ -713,7 +672,7 @@ export interface DealHistoryInput {
 /**
  * History events, every one from a read the database already filters by role.
  * Order: booking versions newest first (each followed by its Accounts review),
- * then quotation versions newest first, then reported payments newest first.
+ * then reported payments newest first. No quotation events (declutter DC1).
  * A failed booking read is 'error' (never an empty history).
  */
 export function buildDealHistory(input: DealHistoryInput): DealHistoryVM {
@@ -732,19 +691,6 @@ export function buildDealHistory(input: DealHistoryInput): DealHistoryVM {
         reviewStatus: h.reviewStatus,
         reason: h.reviewReasonHidden ? null : h.reviewReason,
         reasonHidden: h.reviewReasonHidden,
-      });
-    }
-  }
-  for (const q of input.quotations?.quotations ?? []) {
-    for (const v of q.versions) {
-      events.push({
-        kind: 'quotation_version',
-        id: v.versionId,
-        at: v.sentAt,
-        quotationReference: q.reference,
-        versionNo: v.versionNo,
-        statusText: quotationVersionWord(q, v.versionNo, v.status, v.versionId),
-        href: `/app/quotations/${v.versionId}`,
       });
     }
   }
@@ -795,12 +741,11 @@ export function buildDealHistory(input: DealHistoryInput): DealHistoryVM {
   return vm;
 }
 
-export type DealHistoryGroupKey = 'booking' | 'quotations' | 'payments' | 'flight' | 'visa';
+export type DealHistoryGroupKey = 'booking' | 'payments' | 'flight' | 'visa';
 
-/** One heading per History group (lead ruling 5: grouped History, each group headed). */
+/** One heading per History group (lead ruling 5: grouped History, each group headed). No Quotations group (DC1). */
 export const DEAL_HISTORY_GROUP_HEADING: Record<DealHistoryGroupKey, string> = {
   booking: 'Booking versions and Accounts reviews',
-  quotations: 'Quotations',
   payments: 'Reported payments',
   flight: 'Flight',
   visa: 'Visa and passport',
@@ -831,16 +776,8 @@ export interface DealHistoryGroup {
  */
 export function dealHistoryGroups(events: DealHistoryEventVM[], opts: { flightUnavailable?: boolean; visaUnavailable?: boolean } = {}): DealHistoryGroup[] {
   const groupOf = (e: DealHistoryEventVM): DealHistoryGroupKey =>
-    e.kind === 'quotation_version'
-      ? 'quotations'
-      : e.kind === 'payment_reported'
-        ? 'payments'
-        : e.kind === 'flight_event'
-          ? 'flight'
-          : e.kind === 'visa_event'
-            ? 'visa'
-            : 'booking';
-  const groups: DealHistoryGroup[] = (['booking', 'quotations', 'payments', 'flight', 'visa'] as const)
+    e.kind === 'payment_reported' ? 'payments' : e.kind === 'flight_event' ? 'flight' : e.kind === 'visa_event' ? 'visa' : 'booking';
+  const groups: DealHistoryGroup[] = (['booking', 'payments', 'flight', 'visa'] as const)
     .map((key) => ({ key, heading: DEAL_HISTORY_GROUP_HEADING[key], events: events.filter((e) => groupOf(e) === key) }))
     .filter((g) => g.events.length > 0);
   if (opts.flightUnavailable) groups.push({ key: 'flight', heading: DEAL_HISTORY_GROUP_HEADING.flight, events: [], unavailable: true });
@@ -869,8 +806,6 @@ export function toDealDocumentsVM(rows: DealDocumentRow[] | 'error'): DealDocume
 export interface DealWorkspaceInput extends DealHeaderInput {
   /** Raw `?tab=` value. */
   tab: unknown;
-  /** The itinerary list was readable (non-null). */
-  itinerariesReadable: boolean;
   /** Documents rows (loadDealDocuments) when the Documents tab is open; undefined = not read. */
   documents?: DealDocumentRow[] | 'error';
   /** True when the B1-2 read exists on this database (decides tab visibility before the rows are read). */
@@ -883,16 +818,21 @@ export interface DealWorkspaceInput extends DealHeaderInput {
   flightHistory?: DealFlightHistoryDTO | null | 'error';
   /** Visa build: loadDealVisaHistory when the History tab is open; undefined = not read. */
   visaHistory?: DealVisaHistoryDTO | null | 'error';
+  /**
+   * Declutter DC1: toDealCheckedReceipts(deal_checked_receipts) when the Money tab is open for a price reader with
+   * no desk role; undefined = not read (or refused: no section).
+   */
+  receipts?: DealCheckedReceiptVM[] | 'error';
 }
 
 /** The tabs this viewer may open and the one to render, from the reads the route already has. */
-export function dealTabsFor(input: Pick<DealWorkspaceInput, 'deal' | 'tab' | 'quotations' | 'itinerariesReadable' | 'documentsAvailable' | 'messagesListed' | 'moneyListed' | 'book' | 'services'>): {
+export function dealTabsFor(input: Pick<DealWorkspaceInput, 'deal' | 'tab' | 'documentsAvailable' | 'messagesListed' | 'moneyListed' | 'book' | 'services'>): {
   visible: DealTab[];
   current: DealTab;
 } {
   const visible = visibleDealTabs({
     money: input.moneyListed ?? canSeeDealMoney(input.deal),
-    documents: Boolean(input.documentsAvailable) || input.quotations !== null || input.itinerariesReadable,
+    documents: Boolean(input.documentsAvailable),
     messages: Boolean(input.messagesListed),
   });
   const view = input.book.state === 'ok' ? input.book.view : null;
@@ -911,16 +851,15 @@ export function buildDealWorkspace(input: DealWorkspaceInput): DealWorkspaceVM {
     tabs: dealTabItems(input.deal.id, visible, current),
     current,
   };
-  if (current === 'overview') workspace.overview = buildDealOverview(input.deal, services, input.names, { view, visible });
+  if (current === 'overview') workspace.overview = buildDealOverview(input.deal, services, input.names, { view, visible, leadLink: input.leadLink });
   if (current === 'money') {
-    const money = buildDealMoney(input.deal, view);
+    const money = buildDealMoney(input.deal, view, input.receipts);
     if (money) workspace.money = money;
   }
   if (current === 'history') {
     // The money model is consulted only to decide payment events; it is not attached to History.
     workspace.history = buildDealHistory({
-      book: input.book, quotations: input.quotations, money: buildDealMoney(input.deal, view), flightHistory: input.flightHistory,
-      visaHistory: input.visaHistory,
+      book: input.book, money: buildDealMoney(input.deal, view), flightHistory: input.flightHistory, visaHistory: input.visaHistory,
     });
   }
   if (current === 'documents' && input.documents !== undefined) workspace.documents = toDealDocumentsVM(input.documents);

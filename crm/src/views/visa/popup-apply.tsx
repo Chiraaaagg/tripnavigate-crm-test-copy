@@ -1,7 +1,6 @@
 'use client';
 
 import { useState } from 'react';
-import { Checkbox } from '@/components/ui/choice';
 import { Field, FieldError, fieldDescribedBy } from '@/components/ui/field';
 import { Fieldset } from '@/components/ui/fieldset';
 import { Input } from '@/components/ui/input';
@@ -25,9 +24,10 @@ import { defaultAppliedOn, isPassportTask, salesJurisdictionBlank, salesVisa, ty
  * appointment date when not after today, else today), government fee and
  * optional service fee — the first passenger's fees fill the empty boxes
  * below and are never split. Shared: kind / jurisdiction when Sales left them
- * blank, passport taken (sticker), who paid and how, one fee receipt for
- * all, remark. A fee receipt chosen here is uploaded once, then kept for a
- * retry. Any refusal saves nothing; every typed value stays.
+ * blank, who paid and how, one fee receipt for all, remark. A fee receipt
+ * chosen here is uploaded once, then kept for a retry. Any refusal saves
+ * nothing; every typed value stays. Declutter DC3 (owner, 24 November 2026):
+ * no "Passport taken from the customer" tick and no Accounts review note.
  */
 
 interface Line {
@@ -64,7 +64,6 @@ export function ApplyPopup({ ctx, list, open, onOpenChange, returnFocusId, seed 
   const [kind, setKind] = useState('');
   const [jur, setJur] = useState('');
   const [place, setPlace] = useState('');
-  const [taken, setTaken] = useState(false);
   const [paidBy, setPaidBy] = useState<VisaPaidBy>(defaultPaidBy(ws));
   const [mode, setMode] = useState(seed?.paymentMode ?? '');
   const [remark, setRemark] = useState(seed?.remark ?? '');
@@ -161,7 +160,6 @@ export function ApplyPopup({ ctx, list, open, onOpenChange, returnFocusId, seed 
         f[VF.jurisdiction] = jur;
         f[VF.jurisdictionPlace] = jur === 'yes' ? place.trim() : '';
       }
-      if (allSticker && taken) f[VF.passportTaken] = true;
       return formOf(f, rid);
     });
   };
@@ -232,7 +230,7 @@ export function ApplyPopup({ ctx, list, open, onOpenChange, returnFocusId, seed 
           </Field>
         </div>
       ) : null}
-      {needKind || showJur || allSticker ? (
+      {needKind || showJur ? (
         <div className="grid gap-3 sm:grid-cols-2">
           {needKind ? (
             <Field htmlFor={ids('kind')} label="Visa type" hint="Sales did not set this on the booking." error={problems.some((p) => p.fieldId === ids('kind')) || server.has(VF.visaKind) ? 'Choose E-visa or Sticker visa.' : null}>
@@ -244,11 +242,6 @@ export function ApplyPopup({ ctx, list, open, onOpenChange, returnFocusId, seed 
             </Field>
           ) : null}
           {kinds.every((k) => k === 'e_visa') && !passport ? <p className="m-0 text-sm text-quiet sm:col-span-2">E-visa: the passport is not collected. Only a photo of the passport is needed.</p> : null}
-          {allSticker ? (
-            <div className="sm:col-span-2">
-              <Checkbox id={ids('taken')} label={many ? 'Passports taken from the customers' : 'Passport taken from the customer'} description="Tick it when the passport is now with us." checked={taken} onChange={(ev) => setTaken(ev.currentTarget.checked)} />
-            </div>
-          ) : null}
           {showJur ? (
             <>
               <Field htmlFor={ids('jur')} label="Jurisdiction passport?" hint="Sales did not set this on the booking." optional>
@@ -368,7 +361,6 @@ export function ApplyPopup({ ctx, list, open, onOpenChange, returnFocusId, seed 
       <Field htmlFor={ids('remark')} label="Remark" optional>
         <Input id={ids('remark')} value={remark} maxLength={300} onChange={(ev) => setRemark(ev.currentTarget.value)} />
       </Field>
-      <p className="m-0 text-sm text-quiet">Company-paid fees go to Accounts for review once the receipt is attached. Customer-paid fees are recorded only.</p>
     </VisaPopup>
   );
 }

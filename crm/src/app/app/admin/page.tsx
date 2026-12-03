@@ -7,6 +7,7 @@ import { requireStaff } from '@/modules/identity/server/session';
 import {
   type OverviewFact,
   type OverviewFacts,
+  SETTINGS_HIDDEN_MESSAGE_TYPES,
   settingsAreaTarget,
   settingsOverviewRows,
   type SettingsCategory,
@@ -113,9 +114,11 @@ async function messagesFact(staff: Awaited<ReturnType<typeof requireStaff>>, ent
   try {
     const data = await loadAdminCustomerMessages(staff, entityId);
     if (!data) return undefined;
+    // Declutter (DC6): hidden messages ("Refund paid") are not counted.
+    const switches = data.switches.filter((s) => !SETTINGS_HIDDEN_MESSAGE_TYPES.includes(s.type));
     return {
-      on: data.switches.filter((s) => s.enabled).length,
-      total: data.switches.length,
+      on: switches.filter((s) => s.enabled).length,
+      total: switches.length,
       pilotOnly: data.pilotOnly,
       pilotDeals: data.pilot.length,
       keysMissing: data.providers.filter((p) => !p.configured).length,

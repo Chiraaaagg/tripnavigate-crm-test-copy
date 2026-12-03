@@ -43,11 +43,11 @@ describe('last change lines (DA-254)', () => {
   });
 });
 
-describe('Features rows: always the eleven switches; Unknown is never Off and never offers a form', () => {
+describe('Features rows: always the ten shown switches; Unknown is never Off and never offers a form', () => {
   it('a known switch is changeable by a Super Admin; a missing one is Unknown with no form and no "never changed" line', () => {
     const model = featureRows(workflow([{ key: 'service_items_enabled', state: 'on', lastChange: change() }]));
-    // Declutter DC0: the three change-over switches follow the staff walkthrough.
-    expect(model.rows.map((r) => r.key)).toEqual(['service_items_enabled', 'intake_prompt_enabled', 'visa_passport_tasks_enabled', 'prefill_auto_fill', 'referral_drafts', 'deals_work_filters', 'phone_search', 'staff_walkthrough', 'package_single_approval', 'payments_tracking', 'receipt_one_person']);
+    // Declutter DC0: the three change-over switches follow the staff walkthrough. DC6: Referral drafts has no row.
+    expect(model.rows.map((r) => r.key)).toEqual(['service_items_enabled', 'intake_prompt_enabled', 'visa_passport_tasks_enabled', 'prefill_auto_fill', 'deals_work_filters', 'phone_search', 'staff_walkthrough', 'package_single_approval', 'payments_tracking', 'receipt_one_person']);
     const [book, count] = model.rows;
     expect(book).toMatchObject({ title: 'Book now (service list)', state: 'on', control: { kind: 'switch', canChange: true }, unknownText: null });
     expect(book!.review).toMatchObject({ approvalLine: expect.stringContaining('owner’s APPROVE') });
@@ -56,9 +56,15 @@ describe('Features rows: always the eleven switches; Unknown is never Off and ne
   });
 
   it('nobody but the Super Admin gets a form; the reason is said in words', () => {
-    const rows = featureRows(workflow([{ key: 'referral_drafts', state: 'off', lastChange: null }], { canSwitch: false })).rows;
-    const referral = rows.find((r) => r.key === 'referral_drafts')!;
-    expect(referral).toMatchObject({ state: 'off', control: { canChange: false, blockedText: 'Only a Super Admin can change this.' }, review: null, lastChangeLine: 'No change recorded since change tracking started.' });
+    const rows = featureRows(workflow([{ key: 'deals_work_filters', state: 'off', lastChange: null }], { canSwitch: false })).rows;
+    const filters = rows.find((r) => r.key === 'deals_work_filters')!;
+    expect(filters).toMatchObject({ state: 'off', control: { canChange: false, blockedText: 'Only a Super Admin can change this.' }, review: null, lastChangeLine: 'No change recorded since change tracking started.' });
+  });
+
+  it('DC6: Referral drafts has no row even when its state is read (off with Quotations; its stored value is kept)', () => {
+    const rows = featureRows(workflow([{ key: 'referral_drafts', state: 'on', lastChange: change() }])).rows;
+    expect(rows.map((r) => r.key)).not.toContain('referral_drafts');
+    expect(rows.map((r) => r.title)).not.toContain('Referral drafts');
   });
 
   it('a whole section unreadable, not installed or failed: every row Unknown with the section line', () => {
@@ -296,7 +302,8 @@ describe('Batch 4 fix round', () => {
     );
     expect(model.canSwitch).toBe(false);
     expect(model.sectionText).toBeNull();
-    expect(model.rows).toHaveLength(11);
+    // DC6: eleven switches read, ten rows (Referral drafts is not shown).
+    expect(model.rows).toHaveLength(10);
     for (const row of model.rows) {
       expect(row.state).not.toBe('unknown');
       expect(row.control).toEqual({ kind: 'switch', canChange: false, blockedText: 'Only a Super Admin can change this.' });

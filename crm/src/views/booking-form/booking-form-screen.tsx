@@ -1,6 +1,6 @@
 'use client';
 
-import { ArrowLeft, ArrowRight, CalendarDays, ChevronLeft, Compass, Lock, MapPin, ReceiptText, Users } from 'lucide-react';
+import { ArrowLeft, ArrowRight, CalendarDays, ChevronLeft, CircleCheck, Compass, Lock, MapPin, ReceiptText, TriangleAlert, Users } from 'lucide-react';
 import Link from 'next/link';
 import { useSelectedLayoutSegment } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
@@ -18,28 +18,28 @@ import { PrefillInlineProvider } from '../b11/prefill-inline';
 import { AUTOSAVE_LABEL, AUTOSAVE_TARGET, SaveQueueProvider, useKeepFocus, useSaveQueue, type AutosaveKey } from './autosave-queue';
 import { ClaimCard, OkCard, PlanCard, ReviewCard, SUBMIT_TRIGGER_ID, SubmitCard } from './before-submit';
 import { BillToCard } from './bill-to-card';
-import { countsOf, CustomerTripCard, customerInitial, customerIssues, dealBacked, travellersText, type CustomerValues } from './customer-trip-card';
+import { countsOf, CustomerTripCard, customerInitial, customerIssues, travellersText, type CustomerValues } from './customer-trip-card';
 import { FormToastProvider } from './form-toast';
 import { PackagePriceCard, PriceLockedCard } from './package-price-card';
 import { PassengersCard } from './passengers-card';
 import type { PassengerRow } from './passenger-drawer';
-import { ID_PROOF_NOT_NEEDED_TEXT, ReadyList, readyItems, type ReadyKey } from './ready-list';
-import { RefreshDialog } from './refresh-dialog';
+import { ID_PROOF_NOT_NEEDED_TEXT, READY_FALLBACK_HEADING, READY_STEP, ReadyList, readyItems, readyNextLine, type ReadyItem } from './ready-list';
 import { SERVICE_CHIPS } from './service-labels';
 import { isScreenshotFlight, legsOf } from './service-model';
 import { ServicesStep } from './services-step';
 import type { ServiceType } from '@/modules/fulfilment/contracts';
 import { FormStepProvider, stepHeadingId, useFormStep } from './step-context';
-import { StepsBar, type StepState } from './steps-bar';
 import { editableOf } from './form-helpers';
 import { ChangeModeProvider } from './change-mode-context';
 import { FORM_STEPS, type BookingFormHostExtras, type BookingFormScreenProps, type FormStep } from './types';
 
 /*
  * The booking form, Book now v2 (owner-approved prototype of 26 October 2026,
- * docs/implementation/booking-form-v2-2026-10-26/). Three steps on one client
- * screen inside the staff frame: the step bar with a tick, warning or alert
- * per step, the cards, the booking summary beside them on wide screens, and a
+ * docs/implementation/booking-form-v2-2026-10-26/; declutter of 3 December
+ * 2026, fixes-booknow.md). Three steps on one client screen inside the staff
+ * frame: the step bar (a green check when a step is complete, an amber mark
+ * for missing flight times, nothing while unfinished), the cards, the booking
+ * summary beside them on wide screens, and a
  * footer that moves between steps without blocking and says what is not
  * saved ("Not saved: Package price · Go to fix"). Cards save themselves
  * through one page-level save queue; service drawers keep their Save button.
@@ -127,7 +127,7 @@ function AutoFillOnOpen({ view, prefillUi, actions }: BookingFormScreenProps) {
   return null;
 }
 
-function ScreenBody({ vm, view, actions, links, ownerText, vn, messagePrefsCard, refreshFailed = false, onRefreshAgain, refreshing = false }: BookingFormScreenProps & BookingFormHostExtras) {
+function ScreenBody({ vm, view, actions, links, ownerText, vn, refreshFailed = false, onRefreshAgain, refreshing = false }: BookingFormScreenProps & BookingFormHostExtras) {
   const { step, go, focusField, hrefs, stepButtonReady } = useFormStep();
   // When "Refresh again" works the notice and its button go away: focus moves to the page heading.
   const keepFocus = useKeepFocus('book-heading');
@@ -137,19 +137,12 @@ function ScreenBody({ vm, view, actions, links, ownerText, vn, messagePrefsCard,
   const reload = hrefs[step];
   const editable = editableOf(view);
   const dealFacts = vn?.dealFacts !== undefined ? vn.dealFacts : (vm.dealFacts ?? null);
-  const from = dealBacked(dealFacts);
   const [customer, setCustomer] = useState<CustomerValues>(() => customerInitial(vm, view, dealFacts));
   const onCustomer = useCallback((v: CustomerValues) => setCustomer(v), []);
   const [paxState, setPaxState] = useState<{ rows: PassengerRow[]; slots: number; firstBlank: number | null } | null>(null);
   const onRows = useCallback((rows: PassengerRow[], slots: number, firstBlank: number | null) => setPaxState({ rows, slots, firstBlank }), []);
   const [liveTotal, setLiveTotal] = useState<{ paise: string | null; settled: boolean; gap: string | null }>({ paise: vm.prices?.sellingTotalPaise ?? null, settled: true, gap: null });
   const onTotal = useCallback((paise: string | null, settled: boolean, gap: string | null) => setLiveTotal({ paise, settled, gap }), []);
-  const [correctOpen, setCorrectOpen] = useState(false);
-  const [correctOpener, setCorrectOpener] = useState<HTMLElement | null>(null);
-  const openCorrect = () => {
-    setCorrectOpener(document.activeElement instanceof HTMLElement ? document.activeElement : null);
-    setCorrectOpen(true);
-  };
   const [chosen, setChosen] = useState<ServiceType[]>(() => SERVICE_CHIPS.map((c) => c.type).filter((t) => vm.items.some((i) => i.serviceType === t)));
 
   const n = countsOf(customer);
@@ -166,7 +159,7 @@ function ScreenBody({ vm, view, actions, links, ownerText, vn, messagePrefsCard,
     return !g?.flightNo || !g?.departTime;
   }).length;
 
-  // The seven "Before you submit" items: the screen's own state merged with the server's readiness.
+  // The seven "Before you submit" rows (contract section 7 keys): the screen's own state merged with the server's readiness.
   const custIssues = customerIssues(customer, dealFacts);
   // Prototype svcIssues: a chosen service with no rows counts, even when it is only a chip choice.
   const svcIssues = serviceStepIssues(chosen, items);
@@ -175,18 +168,25 @@ function ScreenBody({ vm, view, actions, links, ownerText, vn, messagePrefsCard,
   // Nobody priced yet is "Not worked out yet", never ₹0.
   const total = rawTotal && BigInt(rawTotal) > 0n ? rawTotal : null;
   const cards = queue.cards;
+  // "Name 4 passengers" (at least one when a slot is still blank).
+  const unnamed = Math.max(1, slots - named);
   const ready = readyItems(vm.checklist, {
-    s1: { done: custIssues.length === 0 && unnamedIndex === null && cards.customer?.state !== 'fix' && cards.passengers?.state !== 'fix', why: custIssues[0] ?? (unnamedIndex !== null ? `Passenger ${unnamedIndex}: full name as on the ID.` : null) },
+    passengers: {
+      done: custIssues.length === 0 && unnamedIndex === null && cards.customer?.state !== 'fix' && cards.passengers?.state !== 'fix',
+      why: custIssues[0] ?? (unnamedIndex !== null ? `Name ${unnamed} ${unnamed === 1 ? 'passenger' : 'passengers'}` : null),
+      // The customer details come first: while they need a fix the row puts the cursor in the first field to fix.
+      focusId: custIssues.length > 0 || cards.customer?.state === 'fix' ? 'bf-focus-contact' : 'bf-focus-passenger-name',
+    },
     // Stored data (ID proof, Bill To, plan, the customer's yes): the server's readiness decides, so the list never
     // counts as missing what the server says is fine; the screen adds only a card that is saving or needs a fix.
     // As the prototype: nothing to prove before anyone travels (the server decides the rest).
     // Accounts phase 0 (contract 11.6): flight-only bookings need no adult ID proof; shown done with the reason.
-    id: vm.idProofRequired ? { done: slots > 0, why: 'Attach ID proof on step 1' } : { done: true, why: null, doneNote: ID_PROOF_NOT_NEEDED_TEXT },
-    s2: { done: svcIssues.length === 0, why: svcIssues[0] ?? null },
-    price: { done: !vm.prices || (liveTotal.settled && total !== null && cards.price?.state !== 'fix'), why: liveTotal.gap ?? (!countsSaved ? 'Save step 1 first. Prices follow the saved traveller counts.' : 'Fill the final sale per person') },
-    bill: { done: cards.billTo?.state !== 'fix' && cards.billTo?.state !== 'saving', why: cards.billTo?.reason ?? 'Choose or add the customer to bill' },
-    plan: { done: cards.plan?.state !== 'fix' && cards.plan?.state !== 'saving', why: cards.plan?.reason ?? 'Instalments must add up to the total' },
-    ok: { done: true, why: 'Upload the customer’s yes' },
+    'id-proofs': vm.idProofRequired ? { done: slots > 0, why: slots > 0 ? 'Attach ID proof on step 1' : 'Add the passengers first' } : { done: true, why: null, doneNote: ID_PROOF_NOT_NEEDED_TEXT },
+    services: { done: svcIssues.length === 0, why: svcIssues[0] ?? null },
+    'package-price': { done: !vm.prices || (liveTotal.settled && total !== null && cards.price?.state !== 'fix'), why: liveTotal.gap ?? (!countsSaved ? 'Finish step 1 first' : 'Type the final sale per person') },
+    'bill-to': { done: cards.billTo?.state !== 'fix' && cards.billTo?.state !== 'saving', why: cards.billTo?.reason ?? 'Choose who gets the bill' },
+    'payment-plan': { done: cards.plan?.state !== 'fix' && cards.plan?.state !== 'saving', why: cards.plan?.reason ?? 'Instalments must add up to the total' },
+    'customer-ok': { done: true, why: 'Upload the customer’s yes' },
   });
   const left = ready.filter((r) => !r.done).length;
   // B1-7: the footer step buttons ignore a second activation right after a step change.
@@ -194,18 +194,19 @@ function ScreenBody({ vm, view, actions, links, ownerText, vn, messagePrefsCard,
     if (!stepButtonReady()) return;
     go(s);
   };
-  const s2Bad = ready.find((r) => r.key === 's2')!.done === false;
-  const status: Record<FormStep, StepState> = {
+  const s2Bad = ready.find((r) => r.key === 'services')!.done === false;
+  const status: Record<FormStep, StepMark> = {
     // As the prototype's stepState: customer and passenger names only (ID proof shows in step 3's list).
     // B1-3: without the server's checklist no step reads as complete.
-    travellers: !ready.find((r) => r.key === 's1')!.done ? 'bad' : checklistMissing ? 'warn' : 'ok',
-    stay: s2Bad ? 'bad' : checklistMissing || flightFlags > 0 || vm.checklist.some((r) => !r.blocking && r.section === 'services') ? 'warn' : 'ok',
-    finish: left === 0 && !checklistMissing ? 'ok' : 'bad',
+    travellers: !ready.find((r) => r.key === 'passengers')!.done || checklistMissing ? 'unfinished' : 'complete',
+    stay: s2Bad || checklistMissing ? 'unfinished' : flightFlags > 0 ? 'flight-times' : 'complete',
+    finish: left === 0 && !checklistMissing ? 'complete' : 'unfinished',
   };
-  const goReady = (key: ReadyKey) => {
-    if (key === 's1' || key === 'id') go('travellers');
-    else if (key === 's2') go('stay');
-    else focusField(key === 'price' ? 'price-heading' : key === 'bill' ? 'billTo-heading' : key === 'plan' ? 'plan-heading' : 'ok-heading');
+  // A row opens its step and puts the cursor in the field (contract section 7); a card that is not shown falls back to its heading.
+  const goReady = (item: Pick<ReadyItem, 'key' | 'focusId'>) => {
+    if (focusField(item.focusId)) return;
+    if (focusField(READY_FALLBACK_HEADING[item.key])) return;
+    go(READY_STEP[item.key]);
   };
 
   // Footer: what is not saved, in words, with a link to the first card to fix.
@@ -234,8 +235,11 @@ function ScreenBody({ vm, view, actions, links, ownerText, vn, messagePrefsCard,
   const next = stepIndex < 2 ? FORM_STEPS[stepIndex + 1] : null;
   const serviceCounts = SERVICE_CHIPS.map((c) => ({ type: c.type, n: items.filter((i) => i.serviceType === c.type).length })).filter((c) => c.n > 0);
   const travellers = n.a !== null ? travellersText(n.a, n.c, n.i) : null;
-  const source = dealFacts ? 'Deal from Bitrix' : view.dealReference;
-  const statusLine = [source, vm.statusLine.state, vm.statusLine.owner ?? (ownerText ? `Owner: ${ownerText}` : null)].filter(Boolean).join(' · ');
+  // Declutter: "Draft, saves as you type · Owner: You" (a returned booking being fixed says so).
+  const revision = Boolean(view.version?.revisesVersionId);
+  const stateText = view.version?.status === 'draft' ? (revision ? 'Sent back by Accounts, being fixed' : 'Draft, saves as you type') : vm.statusLine.state;
+  const statusLine = [stateText, vm.statusLine.owner ?? (ownerText ? `Owner: ${ownerText}` : null)].filter(Boolean).join(' · ');
+  const returned = revision && view.accountsReview?.status === 'returned' ? view.accountsReview : null;
 
   const stepBox = (key: FormStep, children: ReactNode) => (
     <section key={key} data-form-step={key} aria-labelledby={stepHeadingId(key)} hidden={step !== key} className={cn('flex min-w-0 flex-col gap-4.5', step !== key && 'hidden')}>
@@ -259,7 +263,14 @@ function ScreenBody({ vm, view, actions, links, ownerText, vn, messagePrefsCard,
         <span className="sr-only">Status: </span>
         {statusLine}
       </p>
-      <p className="m-0 mt-0.5 text-sm text-copy">{left > 0 ? `Next: finish ${left} ${left === 1 ? 'thing' : 'things'} (marked in the steps)` : checklistMissing ? BOOK_RELIABILITY_TEXT.checklistNotLoaded : 'Next: review and submit (step 3)'}</p>
+      <p className="m-0 mt-0.5 text-sm text-copy">{checklistMissing && left === 0 ? BOOK_RELIABILITY_TEXT.checklistNotLoaded : readyNextLine(ready, step)}</p>
+      {returned ? (
+        <Notice tone="danger" className="mt-[0.5rem]">
+          <p>
+            <b>Accounts sent this back.</b> {returned.reason ? `${returned.reason} ` : ''}Fix it and submit again. Teams keep their tasks.
+          </p>
+        </Notice>
+      ) : null}
       {view.dealNotActive ? (
         <Notice tone="warning" className="mt-[0.5rem]">
           This deal is lost or rejected in Bitrix, so the booking cannot change.
@@ -287,25 +298,22 @@ function ScreenBody({ vm, view, actions, links, ownerText, vn, messagePrefsCard,
         </Notice>
       ) : null}
 
-      <StepsBar status={status} />
+      <FormStepsBar status={status} />
 
       <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_14.75rem]">
         <div className="flex min-w-0 flex-col gap-4.5">
           {stepBox(
             'travellers',
             <>
-              <CustomerTripCard vm={vm} view={view} action={actions.saveCustomer} onValues={onCustomer} dealFacts={dealFacts} onCorrect={openCorrect} />
+              <CustomerTripCard vm={vm} view={view} action={actions.saveCustomer} onValues={onCustomer} dealFacts={dealFacts} />
               <PassengersCard
                 view={view}
                 counts={{ adults: n.a, children: n.c, infants: n.i }}
-                countsLocked={from.adults}
                 onRows={onRows}
-                onMorePax={openCorrect}
                 copyApplies={vm.idProofCopyApplies}
                 idProofRequired={vm.idProofRequired}
                 actions={{ saveTravellers: actions.saveTravellers, saveIdentity: actions.saveIdentity, uploadIdProof: actions.uploadIdProof, removeIdProof: actions.removeIdProof, retryIdProofCopy: actions.retryIdProofCopy, readTravellers: actions.readTravellers }}
               />
-              {messagePrefsCard ?? null}
             </>,
           )}
           {stepBox(
@@ -380,8 +388,58 @@ function ScreenBody({ vm, view, actions, links, ownerText, vn, messagePrefsCard,
           )}
         </div>
       </div>
-      <RefreshDialog open={correctOpen} onOpenChange={setCorrectOpen} dealId={view.dealId} dealHref={dealFacts?.bitrixDealHref ?? null} refresh={actions.refreshFromBitrix} returnFocusTo={correctOpener} />
     </div>
+  );
+}
+
+type StepMark = 'complete' | 'flight-times' | 'unfinished';
+const STEP_MARK_TEXT: Record<StepMark, string> = { complete: '(complete)', 'flight-times': '(flight details to add)', unfinished: '(not finished)' };
+
+/**
+ * Step bar (declutter, 3 December 2026): three equal buttons with a number, the current one underlined in brand
+ * blue; on the right a green check when the step is complete, an amber mark for flight times still to add, and
+ * nothing while the step is unfinished (the old red alert greeted staff before they had typed anything). The state
+ * is also said in words for screen readers. Kept here because steps-bar.tsx is outside this slice's files; that
+ * file stays as it was, unused.
+ */
+function FormStepsBar({ status }: { status: Record<FormStep, StepMark> }) {
+  const { step, go } = useFormStep();
+  return (
+    <nav aria-label="Booking steps" className="my-5">
+      <ol className="m-0 grid list-none grid-cols-3 overflow-hidden rounded-card border border-line bg-card p-0">
+        {FORM_STEPS.map((key, i) => {
+          const current = key === step;
+          const s = status[key];
+          return (
+            <li key={key} className="m-0 min-w-0 border-line not-first:border-l">
+              <button
+                type="button"
+                aria-current={current ? 'step' : undefined}
+                data-step-mark={s}
+                onClick={() => go(key)}
+                className={cn(
+                  'flex h-full min-h-14 w-full cursor-pointer items-center gap-2.5 border-0 border-b-3 border-transparent bg-card px-4.5 py-3 text-left text-base text-quiet',
+                  'hover:bg-wash hover:text-ink max-sm:min-h-13 max-sm:gap-1.5 max-sm:px-2 max-sm:py-2.5 max-sm:text-xs',
+                  current && 'border-b-brand-strong bg-brand-tint/50 font-semibold text-brand-deep hover:bg-brand-tint/50 hover:text-brand-deep',
+                  focusRing,
+                  '-outline-offset-2',
+                )}
+              >
+                <span aria-hidden="true" className={cn('grid size-6.5 shrink-0 place-items-center rounded-full border border-line-strong text-sm tabular-nums max-sm:size-5.5 max-sm:text-xs', current && 'border-brand-strong bg-brand-strong text-white')}>
+                  {i + 1}
+                </span>
+                <span className="min-w-0">
+                  <span className="sr-only">Step {i + 1}: </span>
+                  {BOOKING_FORM_STEP_LABEL[key]}
+                  <span className="sr-only"> {STEP_MARK_TEXT[s]}</span>
+                </span>
+                {s === 'complete' ? <CircleCheck aria-hidden="true" className="ml-auto size-4.5 shrink-0 text-status-success" /> : s === 'flight-times' ? <TriangleAlert aria-hidden="true" className="ml-auto size-4.5 shrink-0 text-status-warning" /> : null}
+              </button>
+            </li>
+          );
+        })}
+      </ol>
+    </nav>
   );
 }
 

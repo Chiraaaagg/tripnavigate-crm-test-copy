@@ -7,6 +7,8 @@
  * synthetic answers; the gallery is a 404 outside the local preview mode.
  */
 
+import { PAYMENTS_MADE_DONE_TEXT } from '@/modules/payments-made/contracts';
+
 type Result = { ok: true; data?: unknown; message: string } | { ok: false; code: string; message: string };
 
 async function settle<T>(value: T): Promise<T> {
@@ -97,10 +99,10 @@ export async function flCreateSupplierAction(): Promise<Result> {
   return ok('Synthetic preview: supplier added.', { supplierId: 'c0000000-0000-4000-8000-0000000000c9' });
 }
 export async function flDirectPaymentAction(): Promise<Result> {
-  return ok('Synthetic preview: direct payment recorded and sent to Accounts.');
+  return ok('Synthetic preview: payment recorded.');
 }
 export async function flPaymentRequestAction(): Promise<Result> {
-  return ok('Synthetic preview: payment request sent to Accounts.');
+  return ok('Synthetic preview: payment request recorded.');
 }
 export async function flDecideChangeAction(): Promise<Result> {
   return ok('Synthetic preview: decision saved. Flight sees it.');
@@ -113,20 +115,25 @@ export async function flInvoiceUploadAction(): Promise<Result> {
   return ok('Synthetic preview: file stored.', { evidenceId: 'e0000000-0000-4000-8000-0000000000e7' });
 }
 export async function flInvoiceSaveAction(): Promise<Result> {
-  return ok('Synthetic preview: invoice recorded. Accounts checks it.');
-}
-export async function flBeneficiaryAction(): Promise<Result> {
-  return ok('Synthetic preview: bank details recorded. A supplier verifier approves them.');
-}
-export async function flBeneficiaryRefusedAction(): Promise<Result> {
-  return settle({ ok: false, code: 'invalid_input', message: 'Check the highlighted field.' });
+  return ok('Synthetic preview: invoice stored.');
 }
 export async function flUpdateSupplierAction(): Promise<Result> {
-  return ok('Synthetic preview: supplier saved. It is unverified again until a supplier verifier checks it.');
+  return ok('Synthetic preview: supplier saved.');
 }
 export async function flFillNameAction(): Promise<Result> {
   return ok('Name saved. The Flight team can now book this traveller.');
 }
 export async function flFillNameRefusedAction(): Promise<Result> {
   return settle({ ok: false, code: 'name_already_set', message: 'This traveller already has a name. Reload the page to see it.' });
+}
+
+/* Declutter DC3: the shared "Payments made" card on the Flight Work tab. */
+export async function flPaymentMadeUploadAction(): Promise<Result> {
+  return ok(PAYMENTS_MADE_DONE_TEXT.fileUploaded, { evidenceId: 'e0000000-0000-4000-8000-0000000000f1' });
+}
+export async function flPaymentMadeRecordAction(): Promise<Result> {
+  return ok(PAYMENTS_MADE_DONE_TEXT.recorded, { outcome: 'created', id: 'e0000000-0000-4000-8000-0000000000f2', rowVersion: 1 });
+}
+export async function flPaymentMadeVoidAction(): Promise<Result> {
+  return ok(PAYMENTS_MADE_DONE_TEXT.voided, { outcome: 'created', id: 'e0000000-0000-4000-8000-0000000000f2', rowVersion: 2 });
 }

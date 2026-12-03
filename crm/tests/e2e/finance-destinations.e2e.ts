@@ -23,9 +23,10 @@ const states = [
 const DISCLAIMER = 'Receipt numbers are internal. They are not tax invoices.';
 const AXE_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 const OWN_REASON = 'You submitted this version. Another Accounts person must approve or return it.';
-const NO_ACCOUNT = 'No approved company account is in use. Another Accounts person must approve one in Company accounts first.';
-const NOT_LOADED =
-  'Company accounts could not be loaded, so bank transfer and UPI receipts cannot be recorded right now. Reload the page. If this continues, finance may not be set up for company accounts yet.';
+// Declutter DC4 (owner answer 7): Company accounts is a closed page, so the receipt form names no second person
+// and links nowhere; it says to ask the owner.
+const NO_ACCOUNT = 'No company bank account or UPI ID is set up for this payment yet. Ask the owner.';
+const NOT_LOADED = 'Company accounts could not be loaded, so bank transfer and UPI receipts cannot be recorded right now. Reload the page.';
 
 async function axe(page: Page) {
   await page.waitForFunction(() =>
@@ -53,10 +54,13 @@ async function closeDrawer(page: Page) {
   await expect(page.getByRole('dialog')).toHaveCount(0);
 }
 
-/** R4: "Record a receipt" at the top of the deal page opens the existing receipt form in a drawer (a dialog). */
+/**
+ * R4, declutter DC4: "Record receipt" at the top of the deal page opens the receipt form in a drawer (a dialog).
+ * Scoped to the page header's action slot: the drawer's own submit button has the same name.
+ */
 async function recordDrawer(page: Page): Promise<Locator> {
-  await page.getByRole('button', { name: 'Record a receipt', exact: true }).click();
-  const dialog = page.getByRole('dialog', { name: 'Record a receipt' });
+  await page.locator('[data-slot="accounts-deal-primary"]').getByRole('button', { name: 'Record receipt', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Record receipt' });
   await expect(dialog).toBeVisible();
   return dialog;
 }
@@ -262,7 +266,7 @@ test.describe('Receipts and company accounts', () => {
     ]);
     await record.getByRole('radio', { name: /UPI/ }).check();
     await expect(select).toHaveValue('c5000000-0000-4000-8000-000000000051');
-    await expect(select).toHaveAccessibleDescription(/Only one approved company UPI ID is in use, so it is selected/);
+    await expect(select).toHaveAccessibleDescription(/Only one company UPI ID is in use, so it is selected/);
     await record.getByRole('radio', { name: /Cash/ }).check();
     await expect(record.getByLabel('Company account the money was paid into')).toHaveCount(0);
     await record.getByRole('radio', { name: /Cheque/ }).check();
@@ -273,18 +277,19 @@ test.describe('Receipts and company accounts', () => {
     await open(page, 'finance-deal-detail--receipts');
     const record = await recordDrawer(page);
     await record.getByLabel('Company account the money was paid into').selectOption({ label: 'Main current account · Synthetic Bank XXXX6789 · version 2' });
-    await record.getByRole('button', { name: 'Record bank transfer receipt' }).click();
+    await record.getByRole('button', { name: 'Record receipt', exact: true }).click();
     await expect(record.getByRole('alert')).toContainText('Design preview: nothing is saved.');
     await expect(record.getByLabel('Company account the money was paid into')).toHaveValue('c5000000-0000-4000-8000-000000000012');
   });
 
-  test('no approved account: honest empty state, link, and no working record button', async ({ page }) => {
+  test('no approved account: honest empty state, no link to the closed page, and no working record button', async ({ page }) => {
     await open(page, 'finance-deal-no-destination--receipts');
     const record = await recordDrawer(page);
     await expect(record).toContainText(NO_ACCOUNT);
     // Said once, next to the selector; the button repeats it only as its description.
     await expect(record.getByRole('note').filter({ hasText: NO_ACCOUNT })).toHaveCount(1);
-    await expect(record.getByRole('link', { name: 'Open Company accounts' })).toHaveAttribute('href', '/app/accounts/destinations');
+    // Company accounts is a closed page (declutter DC0): nothing links to it.
+    await expect(record.locator('a[href^="/app/accounts/destinations"]')).toHaveCount(0);
     const button = record.getByRole('button', { name: 'Record receipt' });
     await expect(button).toHaveAttribute('aria-disabled', 'true');
     await expect(button).toHaveAccessibleDescription(NO_ACCOUNT);
@@ -294,7 +299,7 @@ test.describe('Receipts and company accounts', () => {
     await open(page, 'finance-deal-destinations-unavailable--receipts');
     const record = await recordDrawer(page);
     await expect(record.getByRole('note').filter({ hasText: NOT_LOADED })).toHaveCount(1);
-    await expect(record).not.toContainText('No approved company account');
+    await expect(record).not.toContainText(NO_ACCOUNT);
     const button = record.getByRole('button', { name: 'Record receipt' });
     await expect(button).toHaveAttribute('aria-disabled', 'true');
     await expect(button).toHaveAccessibleDescription(NOT_LOADED);
@@ -309,15 +314,15 @@ test.describe('Receipts and company accounts', () => {
     await record.getByLabel('Payer name').fill('Synthetic Payer Q');
     const select = record.getByLabel('Company account the money was paid into');
     await select.selectOption({ label: 'Main current account · Synthetic Bank XXXX6789 · version 2' });
-    await record.getByRole('button', { name: 'Record bank transfer receipt' }).click();
+    await record.getByRole('button', { name: 'Record receipt', exact: true }).click();
     await expect(record.getByRole('alert')).toContainText('Choose the account again.');
     await expect(record.getByLabel('Amount received (₹)')).toHaveValue('750');
     await expect(record.getByLabel('Payer name')).toHaveValue('Synthetic Payer Q');
     await expect(select).toHaveValue('');
-    await expect(select).toHaveAccessibleDescription(/was replaced or retired. Choose the approved company bank account again/);
+    await expect(select).toHaveAccessibleDescription(/was replaced or retired. Choose the company bank account again/);
     // UPI has exactly one account; after the refusal it is not pre-selected either.
     await record.getByRole('radio', { name: /UPI/ }).check();
-    await record.getByRole('button', { name: 'Record UPI receipt' }).click();
+    await record.getByRole('button', { name: 'Record receipt', exact: true }).click();
     await expect(record.getByRole('alert')).toContainText('Choose the account again.');
     await expect(record.getByLabel('Company account the money was paid into')).toHaveValue('');
     await expect(record.getByLabel('Company account the money was paid into').locator('option').first()).toHaveText('Choose a company UPI ID');
@@ -342,20 +347,27 @@ test.describe('Receipts and company accounts', () => {
     const r1 = row('R-2026-27-000001');
     await expect(r1).toHaveCount(1);
     await expect(r1).toContainText('Paid into');
-    await expect(r1).toContainText('Main current account · Bank account · Synthetic Bank XXXX6789 · version 2');
-    await expect(row('R-2026-27-000002')).toContainText('Counter UPI · UPI ID · c***@synpay · version 1');
+    // Declutter (fixes-accounts.md, "Receipts table"): the snapshot line keeps the account, without its version
+    // or the "as approved" note.
+    await expect(r1).toContainText('Main current account · Bank account · Synthetic Bank XXXX6789');
+    await expect(row('R-2026-27-000002')).toContainText('Counter UPI · UPI ID · c***@synpay');
+    await expect(table).not.toContainText(/· version \d|As approved when this receipt was recorded/);
     await expect(row('R-2026-27-000003')).toContainText('Unmapped');
     const r4 = row('R-2026-27-000004');
     await expect(r4).toHaveCount(1);
     await expect(r4).not.toContainText('Paid into');
   });
 
-  test('company accounts stay one click from Accounts: the menu section and its tab strip', async ({ page }) => {
-    // R4: the "Also in Accounts" links on To check are gone by design; the Cash and bank section holds Company accounts.
+  test('Cash and bank and Company accounts are closed areas: not in the menu, not linked from Accounts', async ({ page }) => {
+    // Declutter DC0 (build contract section 2): branch_cash (/app/accounts/cash) and company_accounts
+    // (/app/accounts/destinations) are hidden areas. Their routes answer "not found" on the server
+    // (assertAreaOpen, covered by tests/unit/dc-hidden-areas.test.ts); here the menu no longer offers them.
     await open(page, 'finance-queue');
-    await expect(page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: /^Cash and bank/ })).toHaveAttribute('href', '/app/accounts/cash');
-    await open(page, 'finance-cash');
-    await expect(page.getByRole('navigation', { name: 'Cash and bank sections' }).getByRole('link', { name: /^Company accounts/ })).toHaveAttribute('href', '/app/accounts/destinations');
+    const menu = page.getByRole('navigation', { name: 'Main' });
+    await expect(menu.getByRole('link').first()).toBeVisible();
+    await expect(menu.getByRole('link', { name: /^Cash and bank/ })).toHaveCount(0);
+    await expect(menu.getByRole('link', { name: /^Company accounts/ })).toHaveCount(0);
+    await expect(page.locator('a[href^="/app/accounts/cash"], a[href^="/app/accounts/destinations"]')).toHaveCount(0);
   });
 });
 

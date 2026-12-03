@@ -1,7 +1,9 @@
 'use server';
 
 import { PROCUREMENT_ERROR_TEXT, PURCHASE_BUILD_TEXT, type ProcurementActionResult } from '@/modules/procurement/contracts';
-import { SUPPLIER_MONEY_DONE_TEXT, SUPPLIER_MONEY_ERROR_TEXT } from '@/modules/supplier-money/contracts';
+import { PAYMENTS_MADE_DONE_TEXT, PAYMENTS_MADE_ERROR_TEXT } from '@/modules/payments-made/contracts';
+import { SUPPLIER_MONEY_DONE_TEXT } from '@/modules/supplier-money/contracts';
+import { GO_AHEAD_MISSING_TEXT } from '@/views/purchase/go-ahead';
 
 /*
  * LOCAL DESIGN-REVIEW GALLERY ONLY. Stand-in server actions for the Purchase
@@ -54,12 +56,25 @@ export async function pbUploadAction(_prev: unknown, formData: FormData): Promis
   return settle({ ok: true, data: { evidenceId: 'b0000000-0000-4000-8000-0000000000cc' }, message: SUPPLIER_MONEY_DONE_TEXT.fileUploaded });
 }
 
-export async function pbCreatePaymentAction(): Promise<Result> {
-  return settle({ ok: false, code: 'customer_money_short', message: SUPPLIER_MONEY_ERROR_TEXT.customer_money_short });
+/* Payments made (declutter DC3): the shared card's upload, record and void, stand-ins only. */
+
+export async function pbPaymentMadeUploadAction(): Promise<Result> {
+  return settle({ ok: true, data: { evidenceId: 'b0000000-0000-4000-8000-0000000000dd' }, message: PAYMENTS_MADE_DONE_TEXT.fileUploaded });
 }
 
-export async function pbCancelPaymentAction(): Promise<Result> {
-  return settle({ ok: true, data: null, message: SUPPLIER_MONEY_DONE_TEXT.requestCancelled });
+export async function pbPaymentMadeRecordAction(): Promise<Result> {
+  return settle({ ok: true, data: { outcome: 'created', id: 'b0000000-0000-4000-8000-0000000000ee', rowVersion: 1 }, message: PAYMENTS_MADE_DONE_TEXT.recorded });
+}
+
+/** A refusal with the database's field hint: the drawer marks "Paid on". */
+export async function pbPaymentMadeRecordRefusedAction(_prev: unknown, formData: FormData): Promise<Result & { field?: string }> {
+  const values: Record<string, string> = {};
+  for (const [k, v] of formData.entries()) if (typeof v === 'string' && !k.startsWith('$')) values[k] = v;
+  return settle({ ok: false, code: 'date_invalid', message: PAYMENTS_MADE_ERROR_TEXT.date_invalid, values, field: 'paidOn' });
+}
+
+export async function pbPaymentMadeVoidAction(): Promise<Result> {
+  return settle({ ok: true, data: { outcome: 'created', id: 'b0000000-0000-4000-8000-0000000000ee', rowVersion: 2 }, message: PAYMENTS_MADE_DONE_TEXT.voided });
 }
 
 export async function pbDocumentAction(): Promise<Result> {
@@ -72,5 +87,5 @@ export async function pbConfirmAction(...args: [unknown, FormData]): Promise<Pro
 }
 
 async function pbConfirmRefusal(): Promise<ProcurementActionResult<{ outcome: 'created' | 'existing' }>> {
-  return settle({ ok: false, code: 'go_ahead_missing', message: PROCUREMENT_ERROR_TEXT.go_ahead_missing });
+  return settle({ ok: false, code: 'go_ahead_missing', message: GO_AHEAD_MISSING_TEXT });
 }

@@ -22,8 +22,11 @@ import { SectionBody, SectionCard } from './parts';
  * infant row only with infants; adult and infant counts follow step 1.
  * Purchase + markup = final sale with the approved edit directions. The
  * card saves itself; when it cannot be saved the top says "Prices are not
- * saved", the exact reason and "Fix in step 1"; a total still being worked
- * out reads "Working out, not saved yet". Commercial readers only.
+ * saved" and the exact reason, with "Fix in step 1" only when step 1 is really
+ * unsaved (the child split is typed in this table); a total still being worked
+ * out reads "Working out, not saved yet". Commercial readers only. Nothing here
+ * reads a quotation (declutter, 3 December 2026): a draft whose total was set
+ * before per-person prices only says the total is already set.
  */
 
 type Amount = 'purchase' | 'markup' | 'sale';
@@ -147,26 +150,41 @@ export function PackagePriceCard({
   }, [shownTotal, storedTotal, settled, block, gap, onTotal]);
   const sourceNote =
     prices.source === 'quotation_total'
-      ? `Total from the accepted quotation: ${formatInr(prices.sellingTotalPaise, 'not set')}. Per-person prices are optional here. If they add up to a different total, the customer must accept again.`
+      ? `Total already set: ${formatInr(prices.sellingTotalPaise, 'not set')}. Per-person prices are optional here.`
       : prices.source === 'legacy_total'
         ? `Total typed before per-person prices existed: ${formatInr(prices.sellingTotalPaise, 'not set')}. It stays as it is.`
         : null;
   const counted = lines.reduce((n, l) => n + (Number(l.quantity) || 0), 0);
   const lockedInputs = !editable || (block !== null && !countsSaved);
+  // "Before you submit" focus id (contract section 7): "Fix in step 1" while step 1 is unsaved, the child split box
+  // when it does not add up, else the first empty final sale of a counted row.
+  const priceFocusTarget = (() => {
+    if (!countsSaved && block && editable && !storedTotal) return 'price-go-step1';
+    if (block && (party.children ?? 0) > 0) return priceFieldId('child_bed', 'quantity');
+    const open = lines.filter((l) => visible.has(l.category) && (Number(l.quantity) || 0) > 0);
+    const empty = open.find((l) => l.sale.trim() === '');
+    return priceFieldId((empty ?? open[0] ?? lines[0])?.category ?? 'adult', 'sale');
+  })();
   const reason = save.state === 'fix' && save.reason && save.reason !== block ? save.reason : null;
   return (
     <SectionCard id="price" title="Package price" icon={ReceiptText} action={editable ? <SaveStatus id="pill-price" state={save.state} reason={save.reason} label="Package price" /> : null}>
       <form ref={setForm} onSubmit={(e) => e.preventDefault()} noValidate aria-labelledby="price-heading">
         <SectionBody>
           <HiddenDraftInputs view={view} base={f.base} result={f.state} />
+          <span id="bf-focus-package-price" data-focus-target={priceFocusTarget} hidden />
           {block && editable && !storedTotal ? (
             <div role="status" className="mb-3.5 flex gap-2.5 rounded-control border border-status-danger-line bg-status-danger-tint px-3.5 py-3 text-sm text-status-danger-strong">
               <CircleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
               <p className="m-0">
-                <b>Prices are not saved.</b> {block}{' '}
-                <Button variant="link" size="sm" className="text-sm" onClick={onGoStep1}>
-                  Fix in step 1
-                </Button>
+                <b>Prices are not saved.</b> {block}
+                {!countsSaved ? (
+                  <>
+                    {' '}
+                    <Button id="price-go-step1" variant="link" size="sm" className="text-sm" onClick={onGoStep1}>
+                      Fix in step 1
+                    </Button>
+                  </>
+                ) : null}
               </p>
             </div>
           ) : null}
@@ -268,7 +286,7 @@ export function PackagePriceCard({
               <span className="block text-xs text-status-warning">{totals.salePaise && !block && !settled ? 'Working out, not saved yet' : ''}</span>
             </div>
           </div>
-          <p className="m-0 mt-3 text-sm text-quiet">Purchase, Flight and the Visa desk never see these prices. No tax is calculated here.</p>
+          <p className="m-0 mt-3 text-sm text-quiet">Only Sales and the Manager see these prices. No tax is added here.</p>
           {reason ? (
             <p id="why-price" role={reasonRole(save)} className="m-0 mt-3 flex items-start gap-1.5 text-sm font-medium text-status-danger">
               <CircleAlert aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />

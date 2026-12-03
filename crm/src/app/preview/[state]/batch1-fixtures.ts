@@ -123,8 +123,8 @@ export function previewLeadsProps(input: {
 // Tab and same-page links are then pointed at the matching preview states.
 // ---------------------------------------------------------------------------
 
-type BuildInput = Omit<DealWorkspaceInput, 'tab' | 'book' | 'legacyBooking' | 'services' | 'quotations' | 'itinerariesReadable' | 'leadLink' | 'dealId'> &
-  Partial<Pick<DealWorkspaceInput, 'book' | 'legacyBooking' | 'services' | 'quotations' | 'itinerariesReadable' | 'leadLink'>>;
+type BuildInput = Omit<DealWorkspaceInput, 'tab' | 'book' | 'legacyBooking' | 'services' | 'leadLink' | 'dealId'> &
+  Partial<Pick<DealWorkspaceInput, 'book' | 'legacyBooking' | 'services' | 'leadLink'>>;
 
 /** `/app/deals/{id}?tab=x` to the preview state of that tab. */
 function previewDealHref(href: string, dealId: string, stem: string, servicesFirst: boolean): string {
@@ -150,8 +150,6 @@ export function previewBuiltDeal(input: BuildInput & { stem: string; tab: DealTa
     book: { state: 'none' },
     legacyBooking: { ok: true, exists: false },
     services: { ok: true, view: null },
-    quotations: null,
-    itinerariesReadable: false,
     leadLink: null,
     ...rest,
     tab,
@@ -163,11 +161,15 @@ export function previewBuiltDeal(input: BuildInput & { stem: string; tab: DealTa
   return ws;
 }
 
-/** Synthetic Documents read rows (the B1-2 shape); the builder copies them through its allowlist. */
+/**
+ * Synthetic Documents read rows (the B1-2 shape); the builder copies them through its allowlist. Declutter DC1:
+ * no quotation or itinerary rows; a hotel voucher and an e-ticket are listed.
+ */
 export const PREVIEW_DOCUMENT_ROWS: DealDocumentRow[] = [
-  { kind: 'quotation_acceptance', id: 'doc1', fileName: 'synthetic-acceptance.png', mime: 'image/png', uploadedAt: '2026-10-06T07:00:00Z', href: '/preview/ws-deal-sales-documents', context: { quotationReference: 'TQ-1042', versionNo: 1, evidenceKind: 'acceptance_message' } },
+  { kind: 'booking_file', id: 'doc1', fileName: 'synthetic-acceptance.png', mime: 'image/png', uploadedAt: '2026-10-06T07:00:00Z', href: '/preview/ws-deal-sales-documents', context: { versionNo: 1, evidenceKind: 'acceptance_message' } },
   { kind: 'id_proof', id: 'doc2', fileName: 'synthetic-id-traveller-1.pdf', mime: 'application/pdf', uploadedAt: '2026-10-08T05:00:00Z', href: '/preview/ws-deal-sales-documents', context: { travellerSeq: 1 } },
-  { kind: 'itinerary_pdf', id: 'doc3', fileName: 'synthetic-itinerary.pdf', mime: 'application/pdf', uploadedAt: '2026-10-09T05:00:00Z', href: '/preview/ws-deal-sales-documents', context: { pdfKind: 'final', documentId: 'it-1' } },
+  { kind: 'purchase_file', id: 'doc3', fileName: 'synthetic-hotel-voucher.pdf', mime: 'application/pdf', uploadedAt: '2026-10-09T05:00:00Z', href: '/preview/ws-deal-sales-documents', context: { department: 'purchase', fileKind: 'customer_voucher' } },
+  { kind: 'department_file', id: 'doc4', fileName: 'synthetic-e-ticket.pdf', mime: 'application/pdf', uploadedAt: '2026-10-10T05:00:00Z', href: '/preview/ws-deal-sales-documents', context: { department: 'flight', fileKind: 'e_ticket' } },
 ];
 
 /**

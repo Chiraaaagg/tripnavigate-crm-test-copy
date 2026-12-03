@@ -118,9 +118,8 @@ const goToStep = async (page: Page, next: string) => {
   await page.getByRole('button', { name: next === STEP_NAME.stay ? 'Go to step 2' : 'Go to step 3' }).click();
   await expect(page).toHaveURL(new RegExp(`/book/${next === STEP_NAME.stay ? 'stay' : 'finish'}`), { timeout: 30_000 });
 };
-const CONTACT_TICK = 'I confirmed the contact details with the customer';
 const SUBMIT_BUTTON = 'Submit booking and create tasks';
-const SUBMIT_DIALOG = 'Submit this booking and create tasks?';
+const SUBMIT_DIALOG = 'Submit this booking?';
 const syntheticPdf = (label: string) => Buffer.from(`%PDF-1.4\n% ${label}\n%%EOF\n`);
 
 test.describe('B1.1 browser-only fresh-Deal journey (real local stack)', () => {
@@ -135,7 +134,7 @@ test.describe('B1.1 browser-only fresh-Deal journey (real local stack)', () => {
     });
   });
 
-  test('Sales types every fact incl. selling total and plan, submits; tasks appear; Accounts records and verifies the reported payment', async ({ browser }, testInfo) => {
+  test('Sales types every fact incl. selling total and plan, submits; tasks appear; one Accounts person records and checks the reported payment', async ({ browser }, testInfo) => {
     test.setTimeout(900_000);
     mkdirSync(shotDir, { recursive: true });
     const tag = String(Date.now()).slice(-8);
@@ -190,8 +189,8 @@ test.describe('B1.1 browser-only fresh-Deal journey (real local stack)', () => {
       await main.getByLabel('Travel date').fill('2026-12-10');
       await main.getByRole('spinbutton', { name: 'Adults' }).fill('2');
       await main.getByLabel('Return date').fill('2026-12-13');
-      await main.getByLabel('Trip', { exact: true }).selectOption('domestic');
-      await main.getByLabel(CONTACT_TICK).check();
+      // Declutter (owner, 24 November): no contact tick; choosing the trip type completes the card.
+      await main.getByLabel('Trip type', { exact: true }).selectOption('domestic');
       // Book now v2 (change 2, ruling D1): the card saves itself once every check passes.
       await expect(sales.locator('#pill-customer')).toHaveAttribute('data-state', 'saved', { timeout: 30_000 });
       await expect.poll(() => db(async (client) => (await client.query<{ n: number | null }>(
@@ -205,7 +204,7 @@ test.describe('B1.1 browser-only fresh-Deal journey (real local stack)', () => {
     });
 
     await test.step('step 1: identity proof per adult from the passenger row, consent required', async () => {
-      await expect(sales.locator('main')).toContainText('ID proof still needed: Synthetic Traveller One, Synthetic Traveller Two', { timeout: 30_000 });
+      await expect(sales.locator('main')).toContainText('2 adults still need ID proof. Type the name first, then attach it.', { timeout: 30_000 });
       for (const [i, who] of ['Synthetic Traveller One', 'Synthetic Traveller Two'].entries()) {
         await sales.locator('main').getByRole('button', { name: `Attach ID proof for ${who}` }).click();
         const dialog = sales.getByRole('dialog', { name: `ID proof · ${who}` });
@@ -218,7 +217,9 @@ test.describe('B1.1 browser-only fresh-Deal journey (real local stack)', () => {
           : [{ name: 'synthetic-id.pdf', mimeType: 'application/pdf', buffer: syntheticPdf(`Synthetic identity proof for ${who} ${ref}`) }];
         await dialog.getByLabel('ID proof file').setInputFiles(files);
         if (i === 0) {
-          // Without the consent tick nothing is sent.
+          // The consent box comes pre-ticked (owner, 24 November 2026); without it nothing is sent.
+          await expect(dialog.getByLabel('Customer agreed to share this ID for this booking')).toBeChecked();
+          await dialog.getByLabel('Customer agreed to share this ID for this booking').uncheck();
           await dialog.getByRole('button', { name: `Attach ID proof for ${who}` }).click();
           await expect(dialog.getByRole('alert')).toContainText('Tick the customer’s agreement first. Nothing was uploaded.');
         }
@@ -228,7 +229,8 @@ test.describe('B1.1 browser-only fresh-Deal journey (real local stack)', () => {
       }
       await expect.poll(() => db(async (client) => (await client.query<{ n: string }>(
         "select count(*)::text as n from public.traveller_id_proofs where deal_id = $1 and status = 'stored'", [dealId])).rows[0]!.n), { timeout: 30_000 }).toBe('3');
-      await expect(sales.locator('main')).not.toContainText('ID proof still needed', { timeout: 30_000 });
+      await expect(sales.locator('main')).not.toContainText('still need ID proof', { timeout: 30_000 });
+      await expect(sales.locator('main')).toContainText('All adults have ID proof.');
       await sales.screenshot({ path: `${shotDir}/01-travellers.png`, fullPage: true });
       await goToStep(sales, STEP_NAME.stay);
     });
@@ -337,7 +339,7 @@ test.describe('B1.1 browser-only fresh-Deal journey (real local stack)', () => {
 
     await test.step('step 3: acceptance proof, then "Review and submit"', async () => {
       // Choosing the file uploads it (change 9: its own card).
-      await sales.getByLabel('Acceptance file').setInputFiles({ name: 'synthetic-acceptance.pdf', mimeType: 'application/pdf', buffer: syntheticPdf(`Synthetic acceptance for ${ref}`) });
+      await sales.getByLabel('Screenshot or PDF of the customer saying yes').setInputFiles({ name: 'synthetic-acceptance.pdf', mimeType: 'application/pdf', buffer: syntheticPdf(`Synthetic acceptance for ${ref}`) });
       await expect(sales.locator('section#ok')).toContainText('synthetic-acceptance.pdf', { timeout: 30_000 });
       await expect(sales.locator('#bf-ready').getByRole('heading', { name: 'Ready to submit' })).toBeVisible({ timeout: 30_000 });
       await expect(sales.locator('#bf-ready')).toContainText('7 of 7 done');
@@ -349,7 +351,7 @@ test.describe('B1.1 browser-only fresh-Deal journey (real local stack)', () => {
       await expect(sales.locator('#bf-submit-trigger')).toBeInViewport();
       await sales.locator('main').getByRole('region', { name: 'Submit' }).getByRole('button', { name: SUBMIT_BUTTON }).click();
       const dialog = sales.getByRole('dialog', { name: SUBMIT_DIALOG });
-      await expect(dialog).toContainText('It creates 2 internal tasks', { timeout: 30_000 });
+      await expect(dialog).toContainText('Tasks: 1 task for the Purchase team, 1 task for the Flight team.', { timeout: 30_000 });
       await dialog.getByRole('button', { name: SUBMIT_BUTTON }).click();
       await expect(sales).toHaveURL(new RegExp(`/app/deals/${dealId}/book$`), { timeout: 60_000 });
       await expect(sales.locator('main')).toContainText('Submitted · accepted version 1');
@@ -379,21 +381,40 @@ test.describe('B1.1 browser-only fresh-Deal journey (real local stack)', () => {
 
     const aContext = await csp.track(browser, 'accounts-a');
     const a = await signInAndEnrol(aContext, USERS.a.email);
-    await test.step('Accounts A records the receipt from the claim', async () => {
-      // Batch 4 (DA-15): reported payments sit on the Money tab of the Accounts deal page.
+    await test.step('Accounts A records the receipt from the claim and checks it in one step', async () => {
+      // Declutter DC4 (receipt_one_person On, as the CI seed sets it): reported payments sit on the Receipts tab
+      // (the old `?tab=money` address opens it) under "Payments reported by Sales"; "Record receipt" records,
+      // and checks in one step, by one Accounts person. The second-person rule (switch Off) stays covered by
+      // tests/db/finance-receipts.test.ts and tests/db/dc-receipt-one-person.test.ts.
+      const one = await db(async (client) => (await client.query<{ one: boolean }>(
+        'select receipt_one_person as one from public.workflow_settings where id')).rows[0]!.one);
+      expect(one, 'receipt_one_person must be On for this journey (CI seed)').toBe(true);
       await a.goto(`/app/accounts/deals/${dealId}?tab=money`);
-      const claims = a.getByRole('region', { name: 'Reported payments' });
-      await expect(claims).toContainText('Reported by Sales: record or link the receipt');
-      await claims.getByRole('button', { name: 'Record receipt from this claim' }).click();
-      const form = a.getByRole('form', { name: 'Record receipt from this claim' });
+      await expect(a.locator('[data-slot="accounts-deal-tab"]')).toHaveAttribute('data-tab', 'receipts');
+      const claims = a.getByRole('region', { name: 'Payments reported by Sales' });
+      await expect(claims).toContainText('Payment status: To check');
+      await claims.getByRole('group', { name: 'What to do with this payment' }).getByRole('button', { name: 'Record receipt' }).click();
+      const form = a.getByRole('form', { name: 'Record receipt for this payment' });
       await expect(form.getByLabel('Amount received (₹)')).toHaveValue(/30000/);
       await form.getByLabel('Collecting branch').selectOption({ label: BRANCH_NAME });
       await form.getByLabel('Who collected the cash').selectOption({ label: USERS.a.name });
       await form.getByLabel('Payer mobile').fill('9876500099');
-      await form.getByRole('button', { name: 'Record receipt from this claim' }).click();
-      await expect(claims).toContainText('Receipt recorded, awaiting verification', { timeout: 30_000 });
+      await form.getByRole('button', { name: 'Record receipt' }).click();
+      await expect(claims).toContainText('Payment status: Checked', { timeout: 30_000 });
+      // One person recorded and checked it (no "Verify receipt" left for anyone).
+      const receipt = await db(async (client) => (await client.query<{ id: string; status: string; recorded_by: string; verified_by: string | null }>(
+        `select r.id, r.status, r.recorded_by, r.verified_by from public.customer_payment_claims c
+           join public.customer_receipts r on r.id = c.linked_receipt_id where c.deal_id = $1`, [dealId])).rows);
+      expect(receipt).toHaveLength(1);
+      expect(receipt[0]).toMatchObject({ status: 'verified', recorded_by: USERS.a.id, verified_by: USERS.a.id });
+      const audit = await db(async (client) => (await client.query<{ one: string }>(
+        `select details ->> 'onePerson' as one from public.audit_events where action = 'finance.receipt_verified' and target_id = $1`, [receipt[0]!.id],
+      )).rows);
+      expect(audit).toEqual([{ one: 'true' }]);
+      await a.goto(`/app/accounts/deals/${dealId}?tab=receipts`);
+      await expect(a.getByRole('button', { name: /Verify receipt/ })).toHaveCount(0);
       // DEC-41: Accounts sees the travellers' ID proofs with an audited download (never Super Admin by role alone).
-      // Batch 4: on the Documents tab.
+      // DC4: the Documents tab lists the ID proofs and the receipt proof files.
       await a.goto(`/app/accounts/deals/${dealId}?tab=documents`);
       const proofs = a.getByRole('region', { name: 'Traveller ID proofs' });
       await expect(proofs.getByRole('link', { name: /Open/ })).toHaveCount(3);
@@ -403,15 +424,7 @@ test.describe('B1.1 browser-only fresh-Deal journey (real local stack)', () => {
       expect(download.status()).toBe(302);
     });
 
-    const bContext = await csp.track(browser, 'accounts-b');
-    const b = await signInAndEnrol(bContext, USERS.b.email);
-    await test.step('Accounts B verifies it; Sales sees the claim verified', async () => {
-      await b.goto(`/app/accounts/deals/${dealId}?tab=receipts`);
-      const verify = b.getByRole('form', { name: /^Verify R-/ }).first();
-      await verify.getByRole('button', { name: /Verify receipt/ }).click();
-      await expect(verify).toHaveCount(0, { timeout: 30_000 });
-      await b.goto(`/app/accounts/deals/${dealId}?tab=money`);
-      await expect(b.getByRole('region', { name: 'Reported payments' })).toContainText('Verified', { timeout: 30_000 });
+    await test.step('Sales sees the reported payment checked by Accounts', async () => {
       await sales.goto(`/app/deals/${dealId}/book`);
       // DA-291: the claim status and the summary row now use the same words; both must be there.
       await expect(sales.locator('main').getByText('Checked by Accounts')).not.toHaveCount(0);
@@ -419,6 +432,6 @@ test.describe('B1.1 browser-only fresh-Deal journey (real local stack)', () => {
     });
 
     expect(csp.violations).toEqual([]);
-    await Promise.all([salesContext.close(), aContext.close(), bContext.close()]);
+    await Promise.all([salesContext.close(), aContext.close()]);
   });
 });

@@ -309,8 +309,13 @@ test.describe('Purchase screens', () => {
     }
     await page.goto('/preview/purchase-task-open');
     await expect(page.getByRole('button', { name: 'Take this task' })).toHaveCount(1);
-    await expect(page.getByRole('button', { name: 'Take this task' })).toHaveAccessibleDescription(/does not book the hotel/);
-    await expect(page.locator('main')).toContainText('Internal task — the hotel is not booked yet.');
+    // Declutter (fixes-desks.md, Purchase task page; DC3 Purchase and integration 85830974): the take help sentence and
+    // the "Internal task" note are gone. The status badge still says the task is not taken, and the not-booked rule
+    // above (no booked claim on any state) still holds.
+    await expect(page.getByRole('button', { name: 'Take this task' })).toHaveAccessibleDescription('');
+    await expect(page.locator('main')).not.toContainText('does not book the hotel');
+    await expect(page.locator('main')).not.toContainText('Internal task — the hotel is not booked yet.');
+    await expect(page.locator('main')).toContainText('Waiting to be taken');
     await page.goto('/preview/purchase-task-claim-conflict');
     await expect(page.locator('main').getByRole('alert')).toContainText('Another Purchase colleague has already taken this task.');
     await expect(page.getByRole('button', { name: 'Take this task' })).toHaveCount(0);
@@ -530,19 +535,19 @@ test.describe('Phase 3.5: who acts next', () => {
 });
 
 test.describe('Phase 3.5: deal selling price vs booking total', () => {
-  test('the deal value (Money tab) and the booking (Services and tasks tab) use different names, and each says which number it is', async ({ page }) => {
+  // Declutter DC1 (3 December 2026): the Money tab has no "Deal value" block; it shows the booking's figures only.
+  test('the booking total stays on Services and tasks; the Money tab shows no deal value', async ({ page }) => {
     await page.goto('/preview/booking-draft-ready');
     await expect(page.locator('summary', { hasText: 'Money for this booking' })).toContainText('Booking total ₹52000.00');
     await expect(page.locator('#hotel-booking')).not.toContainText(/Deal selling price|Deal value/);
     await page.goto('/preview/booking-draft-ready-money');
-    const dealPrice = page.getByRole('region', { name: 'Deal value (test record only)' });
-    await expect(dealPrice).toContainText('Test figures. No tax is calculated here.');
-    await expect(dealPrice).toContainText('₹1,23,456.00');
+    await expect(page.getByRole('region', { name: /Deal value/ })).toHaveCount(0);
+    await expect(page.getByRole('region', { name: 'Money' })).not.toContainText(/Deal value|Estimated margin|Test figures/);
   });
 
-  test('an imported Bitrix deal never shows an invented deal value (deal values exist on test records only)', async ({ page }) => {
+  test('an imported Bitrix deal never shows an invented amount', async ({ page }) => {
     await page.goto('/preview/deal-detail-bitrix-money');
-    await expect(page.getByRole('region', { name: 'Money' })).toContainText('No money recorded on this deal yet.');
+    await expect(page.getByRole('region', { name: 'Money' })).toContainText('No selling total yet. It shows here once the booking has a price.');
     await expect(page.getByRole('region', { name: /Deal value/ })).toHaveCount(0);
   });
 });
@@ -555,7 +560,7 @@ test.describe('Phase 3.5: not recorded vs hidden for your role', () => {
     await page.goto('/preview/deal-detail-commercial-not-recorded-money');
     // Not recorded is never shown as hidden: the Money tab says nothing is recorded yet.
     const missing = page.getByRole('region', { name: 'Money' });
-    await expect(missing).toContainText('No money recorded on this deal yet.');
+    await expect(missing).toContainText('No selling total yet. It shows here once the booking has a price.');
     await expect(missing).not.toContainText('Hidden for your role');
   });
 

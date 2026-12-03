@@ -1,6 +1,6 @@
 'use client';
 
-import { CircleAlert, CircleCheck, Clock, Check, MoreHorizontal, Paperclip, Trash2, TriangleAlert, Users } from 'lucide-react';
+import { CircleAlert, CircleCheck, Clock, MoreHorizontal, Paperclip, Trash2, TriangleAlert, Users } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
@@ -37,8 +37,9 @@ export { displayRows, isRealPassenger, overCount, type DisplayRow, type PartyCou
  * answer 2): an empty slot is never saved, so a named row is stored as soon as
  * it is typed (an unnamed slot is listed under "Before you submit"). Each row
  * has "Attach ID proof" (private, with the customer's consent) and the
- * Details drawer. The footer names the adults still without ID proof and,
- * when the counts come from Bitrix, offers "Need another traveller?".
+ * Details drawer. The footer says how many adults still need ID proof
+ * (declutter, 3 December 2026: "2 adults still need ID proof. Type the name
+ * first, then attach it."); the copy to the Deal is quiet unless it fails.
  * Lowering a count never removes a named or saved passenger: the card says
  * which type is over the count, and those rows keep a Remove button.
  */
@@ -90,9 +91,7 @@ export function PassengersCard({
   view,
   actions,
   counts,
-  countsLocked,
   onRows,
-  onMorePax,
   copyApplies,
   idProofRequired = true,
 }: {
@@ -101,11 +100,8 @@ export function PassengersCard({
   actions: PassengerActions;
   /** The adult, child and infant counts of step 1 (the slots follow them). */
   counts: PartyCountsTyped;
-  /** The counts come from the Bitrix Deal: offer "Need another traveller?". */
-  countsLocked: boolean;
   /** Passenger rows on screen (step 1 checks use what is on screen). Empty slots are left out. */
   onRows?: (rows: PassengerRow[], slots: number, firstBlank: number | null) => void;
-  onMorePax: () => void;
   /** The ID-proof copy to the Bitrix Deal applies (BookingFormCore.idProofCopyApplies; lead ruling D5). */
   copyApplies: boolean;
   /** Accounts phase 0 (contract 5.1, 11.6): false on a flight-only booking (no adult ID proof needed). */
@@ -380,6 +376,12 @@ export function PassengersCard({
   const copiesNotLoaded = proofsVisible && copyApplies && (view.partsNotLoaded ?? []).includes('idProofCopies');
   // Named rows save at once; the pill is honest ("Saved") and a warning names the travellers still unnamed.
   const unnamedCount = shown.filter((d) => !d.row?.name.trim()).length;
+  // The first adult without ID proof: its "Attach ID proof" button once it has a name (and the button shows), else its name box.
+  const firstNeedAt = needId.length > 0 ? shown.indexOf(needId[0]!) : -1;
+  const firstNeedRow = firstNeedAt >= 0 ? shown[firstNeedAt]!.row : null;
+  const firstNeedSaved = firstNeedRow && firstNeedRow.seq !== null ? saved.get(firstNeedRow.seq) : undefined;
+  const firstNeedButton = firstNeedRow !== null && Boolean(firstNeedRow.name.trim()) && proofsVisible && editable && view.idProofCanEdit && (firstNeedSaved === undefined || firstNeedSaved.idProofs !== undefined);
+  const idProofFocusTarget = firstNeedAt < 0 ? 'passengers-heading' : firstNeedButton ? `passengers-${firstNeedAt + 1}-idproof-open` : `passengers-${firstNeedAt + 1}-name`;
   // A type over its count: the rows past the count keep a Remove button (lead ruling).
   const overTypes = new Set(over.map((o) => o.type));
   const posOverCount = (d: DisplayRow) => overTypes.has(d.type) && d.pos >= ((d.type === 'adult' ? counts.adults : d.type === 'child' ? counts.children : counts.infants) ?? 0);
@@ -439,6 +441,9 @@ export function PassengersCard({
             </Notice>
           </div>
         ) : null}
+        {/* "Before you submit" focus ids (contract section 7): aliases for the first unnamed passenger and the first adult without ID proof. */}
+        <span id="bf-focus-passenger-name" data-focus-target={blankAt >= 0 ? `passengers-${blankAt + 1}-name` : 'passengers-heading'} hidden />
+        <span id="bf-focus-id-proof" data-focus-target={idProofFocusTarget} hidden />
         <ol className="m-0 list-none p-0" aria-label="Passengers">
           {shown.map((d, i) => {
             const r = d.row;
@@ -452,7 +457,7 @@ export function PassengersCard({
             const note = rowNote?.key === d.key ? rowNote.text : null;
             const hasName = Boolean(r?.name.trim());
             return (
-              <li key={d.key} className="grid grid-cols-[1.5rem_minmax(0,1fr)_4rem_auto] items-center gap-3 border-b border-line px-5 py-3 last:border-b-0 max-sm:grid-cols-[1.25rem_minmax(0,1fr)_auto] max-sm:px-4">
+              <li key={d.key} className="grid grid-cols-[1.5rem_minmax(0,1fr)_auto] items-center gap-3 border-b border-line px-5 py-3 last:border-b-0 max-sm:grid-cols-[1.25rem_minmax(0,1fr)_auto] max-sm:px-4">
                 <span className="text-xs text-quiet tabular-nums" aria-hidden="true">
                   {i + 1}
                 </span>
@@ -461,7 +466,7 @@ export function PassengersCard({
                     id={nameId}
                     name="travellerName"
                     aria-label={`Passenger ${i + 1} full name`}
-                    placeholder={`${TYPE_TEXT[d.type]} · full name`}
+                    placeholder="Full name as on the ID"
                     maxLength={120}
                     value={r?.name ?? ''}
                     invalid={Boolean(err)}
@@ -476,25 +481,28 @@ export function PassengersCard({
                   ) : null}
                   {proofsVisible ? (
                     <p className="m-0 mt-[0.25rem] flex flex-wrap items-center gap-1 text-xs">
+                      <span className="text-quiet">{TYPE_TEXT[d.type]}</span>
+                      <span aria-hidden="true" className="text-quiet">
+                        ·
+                      </span>
                       {storedProofs.length > 0 ? (
                         <>
                           <CircleCheck aria-hidden="true" className="size-3.25 text-status-success" />
-                          <span>ID proof: {storedProofs.length === 1 ? '1 file' : `${storedProofs.length} files`}</span> <CopyState proofs={storedProofs} dealId={view.dealId} retry={actions.retryIdProofCopy} />
+                          <span>ID proof attached{storedProofs.length > 1 ? ` (${storedProofs.length} files)` : ''}</span> <CopyState proofs={storedProofs} dealId={view.dealId} retry={actions.retryIdProofCopy} />
                         </>
                       ) : d.type === 'adult' && idProofRequired ? (
                         <>
                           <CircleAlert aria-hidden="true" className="size-3.25 text-status-danger" />
                           <span className="text-status-danger">ID proof needed</span>
                         </>
-                      ) : !idProofRequired ? (
-                        <span className="text-quiet">No ID proof (optional)</span>
                       ) : (
-                        <span className="text-quiet">No ID proof yet</span>
+                        <span className="text-quiet">ID proof optional</span>
                       )}
                     </p>
-                  ) : null}
+                  ) : (
+                    <p className="m-0 mt-[0.25rem] text-xs text-quiet">{TYPE_TEXT[d.type]}</p>
+                  )}
                 </div>
-                <span className="text-sm text-quiet max-sm:hidden">{TYPE_TEXT[d.type]}</span>
                 <input type="hidden" name="travellerType" value={real ? d.type : ''} />
                 <input type="hidden" name={TRAVELLER_SEQ_FIELD} value={r?.seq ?? ''} />
                 <input type="hidden" name="travellerAge" value={!r || d.type === 'adult' ? '' : r.age} />
@@ -529,12 +537,7 @@ export function PassengersCard({
           })}
         </ol>
         <div className="flex flex-wrap justify-between gap-2.5 border-t border-line px-5 py-3 text-sm text-quiet max-sm:px-4">
-          <span>{proofsVisible && !idProofRequired ? 'ID proof is optional for flight-only bookings.' : proofsVisible ? (needId.length > 0 ? `ID proof still needed: ${needId.map((d) => d.row?.name.trim() || 'unnamed adult').join(', ')}` : 'All adults have ID proof.') : null}</span>
-          {countsLocked && editable ? (
-            <Button variant="link" onClick={onMorePax}>
-              Need another traveller?
-            </Button>
-          ) : null}
+          <span>{proofsVisible && !idProofRequired ? 'ID proof is optional for flight-only bookings.' : proofsVisible ? (needId.length > 0 ? idProofStillNeededText(needId.length) : 'All adults have ID proof.') : null}</span>
         </div>
         {!reason && editable && unnamedCount > 0 && (save.state === 'saved' || save.state === 'idle') && view.travellers.length > 0 ? (
           <p id="warn-passengers" className="m-0 flex items-start gap-1.5 px-5 pb-3 text-sm font-medium text-status-warning max-sm:px-4">
@@ -627,7 +630,12 @@ export function PassengersCard({
   );
 }
 
-/** Change 10: where the newest proof's copy to the Bitrix Deal stands, in words. */
+/** "2 adults still need ID proof. Type the name first, then attach it." */
+export function idProofStillNeededText(n: number): string {
+  return `${n} ${n === 1 ? 'adult still needs' : 'adults still need'} ID proof. Type the name first, then attach it.`;
+}
+
+/** Change 10: the newest proof's copy to the Bitrix Deal, shown only while saving or when it failed. */
 function CopyState({ proofs, dealId, retry }: { proofs: NonNullable<BookTravellerView['idProofs']>; dealId: string; retry?: B11Action }) {
   const queue = useSaveQueue();
   const [busy, setBusy] = useState(false);
@@ -638,18 +646,12 @@ function CopyState({ proofs, dealId, retry }: { proofs: NonNullable<BookTravelle
     return (
       <span className="inline-flex items-center gap-1 font-medium text-quiet">
         <Clock aria-hidden="true" className="size-3.25" />
-        Copying to Bitrix…
+        Saving…
       </span>
     );
   }
-  if (copy.status === 'sent') {
-    return (
-      <span className="inline-flex items-center gap-1 font-medium text-status-success">
-        <Check aria-hidden="true" className="size-3.25" />
-        Copied to the Bitrix Deal
-      </span>
-    );
-  }
+  // Declutter (3 December 2026): quiet when the copy to the Deal worked; only a failure shows.
+  if (copy.status === 'sent') return null;
   const doRetry = async () => {
     if (!retry || busy) return;
     setBusy(true);
@@ -663,14 +665,11 @@ function CopyState({ proofs, dealId, retry }: { proofs: NonNullable<BookTravelle
   return (
     <span className="inline-flex flex-wrap items-center gap-1 font-medium text-status-danger">
       <CircleAlert aria-hidden="true" className="size-3.25" />
-      Copy to Bitrix failed
+      Not saved to the Deal.
       {copy.canRetry && retry ? (
-        <>
-          {' · '}
-          <Button variant="link" size="sm" className={cn('text-xs')} loading={busy} onClick={() => void doRetry()}>
-            Retry
-          </Button>
-        </>
+        <Button variant="link" size="sm" className={cn('text-xs')} loading={busy} onClick={() => void doRetry()}>
+          Try again
+        </Button>
       ) : null}
       {problem ? <span role="alert">{problem}</span> : null}
     </span>

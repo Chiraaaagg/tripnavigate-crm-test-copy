@@ -86,75 +86,72 @@ test.describe('Phase 5 previews: accessibility on desktop, 390 px and 200% zoom'
 });
 
 test.describe('Imported deals: provenance wording', () => {
-  // Direction A Batch 1: stage in its own column (Bitrix name, else "not recognised"),
-  // provenance and sync times on demand in row Details and the Overview disclosure.
-  test('deal list shows the stage name or the fallback, late rows in words; deal number and sync time in Details', async ({ page }) => {
+  // Direction A Batch 1: stage in its own column (Bitrix name, else "not recognised").
+  // Declutter (3 December 2026): no row Details on the list, so the fallback names the Bitrix code in the cell.
+  test('deal list shows the stage name or the fallback with its code, late rows in words; no row Details', async ({ page }) => {
     await open(page, 'intake-deals-sales');
     const table = page.getByRole('table', { name: '1–3 of 3 deals' });
     await expect(table).toContainText('Quote sent');
-    await expect(table).toContainText('Stage not recognised (code in details)');
+    await expect(table).toContainText('Stage not recognised (Bitrix code C1:UC_SYN42)');
     await expect(table.locator('[data-slot="status-badge"]', { hasText: 'Not updated from Bitrix for over a day' })).toBeVisible();
-    // A mapped stage shows the Bitrix name in its cell; the raw id stays in Details only.
+    // A mapped stage shows the Bitrix name in its cell, never the raw id.
     await expect(table.locator('td[data-label="Stage"]', { hasText: 'Quote sent' }).first()).not.toContainText('C1:PREPARATION');
-    await expect(table).toContainText('#900301');
-    await expect(table).toContainText('3 Oct 2026');
+    await expect(table.locator('summary')).toHaveCount(0);
+    await expect(table).not.toContainText('#900301');
     // DA-131: the Bitrix-owns line lives once in the Deal's Details, not on the list.
     await expect(page.getByRole('main')).not.toContainText('Stage and salesperson change only in Bitrix.');
   });
 
-  test('fresh deal: stage name, Bitrix facts on demand, Bitrix owns stage and salesperson, no edit control', async ({ page }) => {
+  // Declutter DC1 (3 December 2026): no stage or Details fold in the Deal header; the Overview has one
+  // "Bitrix" row (Deal number and stage), and no sync times or lock note.
+  test('fresh deal: stage name in the Overview Bitrix row, no edit control', async ({ page }) => {
     await open(page, 'intake-deal-sales');
-    // UX redesign R2: the Deal record header folds the Bitrix stage under its own Details.
     const header = page.locator('[data-slot="deal-header"]');
-    await header.locator('#deal-system-details > summary').click();
-    await expect(header.locator('#deal-system-details')).toContainText('Quote sent');
+    await expect(header.locator('details')).toHaveCount(0);
+    await expect(header).not.toContainText('Quote sent');
     const overview = page.getByRole('region', { name: 'Overview' });
-    await overview.locator('summary').click();
-    await expect(overview).toContainText('Quote sent');
-    await expect(overview).toContainText('Last checked with Bitrix');
-    await expect(overview).toContainText('Title, stage and salesperson come from Bitrix. Change them there.');
+    await expect(overview.locator('[data-slot="overview-bitrix"]')).toHaveText('Deal #900301 · Quote sent');
+    await expect(overview.locator('details, summary')).toHaveCount(0);
+    await expect(overview).not.toContainText(/Last checked with Bitrix|Change them there/);
     await expect(overview.getByRole('textbox')).toHaveCount(0);
     await expect(overview.getByRole('combobox')).toHaveCount(0);
     await expect(overview.getByRole('button')).toHaveCount(0);
     await expect(page.getByRole('main')).not.toContainText('Not updated from Bitrix');
-    // Positive freshness: the last check with Bitrix is shown with its time.
-    await expect(overview).toContainText(/Last checked with Bitrix\s*\d{1,2} \w{3} 2026/);
   });
 
-  test('unmapped stage shows the fallback, with the raw id in Details', async ({ page }) => {
+  test('unmapped stage shows the fallback with its Bitrix code in the Overview row', async ({ page }) => {
     await open(page, 'intake-deal-sales-raw-stage');
-    const header = page.locator('[data-slot="deal-header"]');
-    await header.locator('#deal-system-details > summary').click();
-    await expect(header.locator('#deal-system-details')).toContainText('Stage not recognised (code in Details)');
     const overview = page.getByRole('region', { name: 'Overview' });
-    await overview.locator('summary').click();
-    await expect(overview).toContainText('Bitrix code: C1:UC_SYN42.');
+    await expect(overview.locator('[data-slot="overview-bitrix"]')).toContainText('Stage not recognised (Bitrix code C1:UC_SYN42)');
+    await expect(page.getByRole('main')).not.toContainText('(code in Details)');
   });
 
-  test('stale deal: warning in words under the title; last check time in Details', async ({ page }) => {
+  test('stale deal: warning in words under the title, with its Next line', async ({ page }) => {
     await open(page, 'intake-deal-sales-stale');
     const note = page.getByRole('main').getByRole('note').filter({ hasText: 'Not updated from Bitrix for over a day' });
     await expect(note).toContainText('Check the stage in Bitrix before you rely on it.');
-    const overview = page.getByRole('region', { name: 'Overview' });
-    await expect(overview).toContainText('Last checked with Bitrix');
-    await expect(overview).toContainText('1 Oct 2026');
+    await expect(page.getByRole('region', { name: 'Overview' }).locator('[data-slot="overview-bitrix"]')).toContainText('Deal #900303');
   });
 });
 
 test.describe('Sales, Purchase and admin visibility', () => {
-  test('Sales sees provenance and its selling price on the Money tab; no Bitrix connection in the menu', async ({ page }) => {
+  test('Sales sees provenance and its Money tab; no Bitrix connection in the menu', async ({ page }) => {
     await open(page, 'intake-deal-sales-stale');
-    await expect(page.getByRole('region', { name: 'Overview' })).toContainText('Bitrix deal');
+    await expect(page.getByRole('region', { name: 'Overview' })).toContainText('Deal #900303');
+    // Declutter DC1: Money shows the booking's figures only (no deal value); this deal has no booking yet.
     await open(page, 'intake-deal-sales-stale-money');
-    await expect(page.getByRole('region', { name: 'Money' })).toContainText('₹98,765.00');
+    await expect(page.getByRole('region', { name: 'Money' })).toContainText('No selling total yet. It shows here once the booking has a price.');
     await expect(nav(page).getByRole('link', { name: 'Settings', exact: true })).toHaveCount(0);
   });
 
   test('Purchase sees provenance of its assigned deal but no commercials and no sync page', async ({ page }) => {
+    // Provenance: the Deal page names the Bitrix deal number; the Deals list shows the Bitrix reference
+    // (declutter DC1: the list has no row Details, so the "#" number lives on the Deal page only).
+    const provenance: Record<string, string> = { 'intake-deal-purchase': '#9003', 'intake-deals-purchase': 'BX-900303' };
     for (const state of ['intake-deal-purchase', 'intake-deals-purchase']) {
       await open(page, state);
       const main = page.getByRole('main');
-      await expect(main).toContainText('#9003');
+      await expect(main).toContainText(provenance[state]!);
       await expect(main).not.toContainText('₹');
       await expect(main).not.toContainText(/estimated margin/i);
       await expect(nav(page).getByRole('link', { name: 'Settings', exact: true })).toHaveCount(0);

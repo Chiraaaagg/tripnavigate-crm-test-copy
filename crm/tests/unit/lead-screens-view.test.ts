@@ -5,10 +5,12 @@ import type { LeadWorkspaceVM } from '@/modules/deals/workspace-contract';
 import { type LeadListRowVM, LeadsListScreen, LeadWorkspaceView } from '@/views/lead-views';
 
 /**
- * Direction A Batch 1 Leads screens (LE-01 list, LE-02 record): owner column
- * instead of "why you can see it", Bitrix codes never given invented names,
- * provenance on demand, exact counts with their scope, true pager, one
- * primary action only for quotation editors, and no contact or money fields.
+ * Direction A Batch 1 Leads screens (LE-01 list, LE-02 record), after the
+ * declutter (3 December 2026): owner column instead of "why you can see it",
+ * Bitrix codes never given invented names (the code is named in the cell, as
+ * there is no Details fold any more), no line under the title, exact counts
+ * with their scope, true pager, a Lead page with one view and no quotation
+ * action, and no contact or money fields.
  */
 
 const row: LeadListRowVM = {
@@ -29,7 +31,7 @@ const list = (rows: LeadListRowVM[] = [row], filter: 'all' | 'mine' = 'all') =>
       rows,
       filters: {
         chips: [
-          { filter: 'all', label: 'All leads you can see', count: 160, href: '/app/leads', current: filter === 'all' },
+          { filter: 'all', label: 'All', count: 160, href: '/app/leads', current: filter === 'all' },
           { filter: 'mine', label: 'Mine', count: 12, href: '/app/leads?filter=mine', current: filter === 'mine' },
         ],
         scopeText: 'Counts include all pages.',
@@ -41,27 +43,34 @@ const list = (rows: LeadListRowVM[] = [row], filter: 'all' | 'mine' = 'all') =>
   );
 
 describe('LeadsListScreen', () => {
-  it('columns: customer and trip, status, source, owner, branch, created, details; no "why you can see it" column', () => {
+  it('columns: customer and trip, status, source, owner, branch, created; no Details and no "why you can see it" column', () => {
     const html = list();
     const heads = (html.match(/<th[\s>][^]*?<\/th>/g) ?? []).map((h) => h.replace(/<[^>]+>/g, ''));
-    expect(heads).toEqual(['Customer and trip', 'Status', 'Source', 'Owner', 'Branch', 'Created', 'Details']);
+    expect(heads).toEqual(['Customer and trip', 'Status', 'Source', 'Owner', 'Branch', 'Created']);
     expect(html).not.toContain('Why you can see it');
+    expect(html).not.toContain('data-slot="row-details"');
+    expect(html).not.toContain('You see this lead because');
   });
 
-  it('unknown status shows the fallback, the code goes to Details; a named source shows the Bitrix name', () => {
+  it('unknown status names its Bitrix code in the cell; a named source shows the Bitrix name as plain words', () => {
     const html = list();
-    expect(html).toContain('Status not recognised (code in details)');
-    expect(html).toContain('Bitrix code: UC_SYN7. Reading Bitrix names is switched off.');
+    expect(html).toContain('Status not recognised (Bitrix code UC_SYN7)');
+    expect(html).not.toContain('(code in details)');
     expect(html).toContain('CRM form');
-    expect(html).toContain('You see this lead because you own it.');
+    // Declutter: no Bitrix tag icon in front of a name (the tag icon's own classes in list-parts.tsx BitrixName).
+    expect(html).not.toContain('mt-1.5 size-3.5 shrink-0 text-faint');
     // DA-94a: no separate names-off line for staff who cannot change the switch.
     expect(html).not.toContain('Bitrix names are not switched on yet');
   });
 
-  it('late row badge in words; freshness line; counts with their scope; true pager', () => {
+  it('just the title (no line under it, no freshness or sort line); late row badge in words; counts with their scope; true pager', () => {
     const html = list();
+    expect(html.match(/<h1[^>]*>(.*?)<\/h1>/)?.[1]).toBe('Leads');
+    expect(html).not.toContain('Leads from Bitrix');
+    expect(html).not.toContain('data-slot="freshness"');
+    expect(html).not.toContain('Bitrix data updated');
+    expect(html).not.toContain('Sorted by Bitrix lead number');
     expect(html).toMatch(/data-tone="warning"[^>]*>.*?Not updated from Bitrix for over a day/);
-    expect(html).toContain('Bitrix data updated 1 day ago. Rows over a day old are marked.');
     expect(html).toContain('(160)');
     expect(html).toContain('Counts include all pages.');
     expect(html).toContain('1–1 of 160 leads');
@@ -90,68 +99,70 @@ const workspace = (over: Partial<LeadWorkspaceVM> = {}): LeadWorkspaceVM => ({
     branchName: 'Delhi',
     bitrixLate: false,
     next: { text: 'follow up in Bitrix' },
-    canCreateQuotation: true,
+    canCreateQuotation: false,
   },
-  tabs: [
-    { tab: 'overview', label: 'Overview', href: '/app/leads/l1', current: true },
-    { tab: 'quotations', label: 'Quotations', href: '/app/leads/l1?tab=quotations', current: false },
-    { tab: 'bitrix', label: 'Bitrix details', href: '/app/leads/l1?tab=bitrix', current: false },
-  ],
+  tabs: [{ tab: 'overview', label: 'Overview', href: '/app/leads/l1', current: true }],
   current: 'overview',
-  overview: { source: { code: 'WEBFORM', name: null, labelState: 'switched_off' }, createdInBitrixAt: '2026-10-04T04:12:00Z', branchName: 'Delhi', owner: { kind: 'you' } },
+  overview: { source: { code: 'WEBFORM', name: 'CRM form', labelState: 'named' }, createdInBitrixAt: '2026-10-04T04:12:00Z', branchName: 'Delhi', owner: { kind: 'you' } },
+  bitrix: {
+    sourceLeadId: '700601',
+    status: { code: 'UC_SYN7', name: null, labelState: 'switched_off' },
+    source: { code: 'WEBFORM', name: 'CRM form', labelState: 'named' },
+    createdInBitrixAt: '2026-10-04T04:12:00Z',
+    lastCheckedAt: '2026-10-04T11:40:00Z',
+    lastChangeAt: '2026-10-04T11:10:00Z',
+    relation: 'owner',
+  },
   ...over,
 });
-const record = (w: LeadWorkspaceVM, quotationsTab?: string) =>
-  renderToStaticMarkup(createElement(LeadWorkspaceView, { workspace: w, quotationsTab: quotationsTab ? createElement('p', null, quotationsTab) : undefined }));
+const record = (w: LeadWorkspaceVM) => renderToStaticMarkup(createElement(LeadWorkspaceView, { workspace: w }));
 
 describe('LeadWorkspaceView', () => {
-  it('one h1, Next line with the owner, one primary "New quotation" linking to the Quotations tab', () => {
+  it('one h1; "Next:" without the owner\'s name; no "New quotation" and no tab strip for the one view', () => {
     const html = record(workspace());
     expect(html.match(/<h1[\s>]/g)).toHaveLength(1);
     expect(html).toContain('Next:</span> follow up in Bitrix');
-    expect(html).toContain('· You');
-    const primary = html.match(/<a[^>]*data-slot="lead-primary"[^>]*>/)?.[0] ?? '';
-    expect(primary).toContain('href="/app/leads/l1?tab=quotations"');
-    expect(html).toContain('New quotation</a>');
-  });
-
-  it('no primary and no Quotations tab for viewers without quotation access', () => {
-    const w = workspace({ header: { ...workspace().header, canCreateQuotation: false } });
-    w.tabs = w.tabs.filter((t) => t.tab !== 'quotations');
-    const html = record(w);
+    expect(html).not.toContain('· You');
     expect(html).not.toContain('New quotation');
+    expect(html).not.toContain('data-slot="lead-primary"');
+    expect(html).not.toContain('role="tablist"');
     expect(html).not.toContain('>Quotations<');
+    expect(html).not.toContain('Bitrix details');
   });
 
-  it('only the open tab renders; the Quotations body is the route slot', () => {
-    expect(record(workspace(), 'SLOT')).not.toContain('SLOT');
-    const q = workspace({ current: 'quotations', overview: undefined });
-    expect(record(q, 'SLOT')).toContain('<p>SLOT</p>');
-    expect(record(q)).toContain('Quotations did not load.');
+  it('no header "Details" fold; the status names its code when it is not recognised', () => {
+    const html = record(workspace());
+    expect(html).not.toMatch(/<summary[^>]*>[^<]*Details/);
+    expect(html).not.toContain('<details');
+    expect(html).toContain('Status not recognised (Bitrix code UC_SYN7)');
   });
 
-  it('late warning under the title; Bitrix details tab keeps the facts and the ownership line', () => {
+  it('Overview rows: Source, Created, Branch, Bitrix lead; the owner is in the header only', () => {
+    const html = record(workspace());
+    const labels = (html.match(/<dt[^>]*>(.*?)<\/dt>/g) ?? []).map((d) => d.replace(/<[^>]+>/g, ''));
+    expect(labels).toEqual(['Source', 'Created', 'Branch', 'Bitrix lead']);
+    expect(html).toContain('#700601');
+    expect(html).toContain('CRM form');
+    expect(html).not.toContain('You see this lead because');
+  });
+
+  it('an old ?tab=quotations or ?tab=bitrix address still shows Overview; a missing Overview says so', () => {
+    expect(record(workspace({ current: 'quotations' }))).toContain('#700601');
+    expect(record(workspace({ overview: undefined }))).toContain('Overview did not load.');
+  });
+
+  it('a second tab, if one ever comes back, brings the strip back', () => {
+    const w = workspace({ tabs: [...workspace().tabs, { tab: 'bitrix', label: 'Bitrix details', href: '/app/leads/l1?tab=bitrix', current: false }] });
+    expect(record(w)).toContain('Bitrix details');
+  });
+
+  it('late warning under the title', () => {
     expect(record(workspace({ header: { ...workspace().header, bitrixLate: true } }))).toContain(
       'Not updated from Bitrix for over a day. Check the lead in Bitrix before you rely on it.',
     );
-    const html = record(
-      workspace({
-        current: 'bitrix',
-        overview: undefined,
-        bitrix: {
-          sourceLeadId: '700601',
-          status: { code: 'UC_SYN7', name: null, labelState: 'not_in_list' },
-          source: { code: 'WEBFORM', name: 'CRM form', labelState: 'named' },
-          createdInBitrixAt: '2026-10-04T04:12:00Z',
-          lastCheckedAt: '2026-10-04T11:40:00Z',
-          lastChangeAt: '2026-10-04T11:10:00Z',
-          relation: 'branch_manager',
-        },
-      }),
-    );
-    expect(html).toContain('Bitrix code: UC_SYN7. This code is not in Bitrix’s list of names.');
-    expect(html).toContain('You see this lead because you manage this branch.');
-    expect(html).toContain('Title, status, source and owner come from Bitrix. Change them in Bitrix.');
-    expect(html).toContain('It does not prove which form the customer used.');
+  });
+
+  it('no contact details or money in the record markup', () => {
+    expect(record(workspace())).not.toMatch(/₹|phone|e-?mail|@/i);
   });
 });

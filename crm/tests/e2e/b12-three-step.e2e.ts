@@ -51,9 +51,12 @@ test.describe('B1.2 traveller identity proof', () => {
     await expect(main.getByRole('link', { name: /Open sample-id-front-1\.jpg/ })).toHaveAttribute('href', '/preview/b12-submitted-id-proof');
   });
 
-  test('attaching without the consent tick is refused in words, nothing is sent, and the tick gets focus', async ({ page }) => {
+  test('the consent tick comes pre-ticked; unticked, attaching is refused in words, nothing is sent, and the tick gets focus', async ({ page }) => {
     await open(page, 'b12-submitted-id-proof');
     const slot = page.getByRole('form', { name: 'Attach ID proof for Sample Traveller B' });
+    // Owner, 24 November 2026: pre-ticked. Unticking it still blocks the upload.
+    await expect(slot.getByLabel('Customer agreed to share this ID for this booking')).toBeChecked();
+    await slot.getByLabel('Customer agreed to share this ID for this booking').uncheck();
     await slot.getByLabel('ID proof file').setInputFiles({ name: 'synthetic-id.jpg', mimeType: 'image/jpeg', buffer: Buffer.from([0xff, 0xd8, 0xff, 0xe0]) });
     await slot.getByRole('button', { name: 'Attach ID proof for Sample Traveller B' }).click();
     await expect(slot.locator('[data-slot="error-summary"]')).toContainText('Tick the customer’s agreement first. Nothing was uploaded.');

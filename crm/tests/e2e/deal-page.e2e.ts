@@ -14,6 +14,10 @@ import { primaryActions } from '../helpers/primary-actions';
  * UX redesign R2: record header with the "Next:" row, tabs Overview · Services
  * and tasks · Money · Documents · Messages · History (`-quotations` opens
  * Documents), Overview summary, the payment report dialog, Messages tab.
+ * Declutter DC1 (3 December 2026): no stage, "From lead", Details fold, hint
+ * or "· You" in the header (stage and lead are one Overview "Bitrix" row); no
+ * quotation, itinerary, dues, refunds or deal value anywhere; Money is
+ * Booking, Payments and "Receipts checked by Accounts".
  */
 
 test.use(LOCAL_NETWORK_ACCESS_OFF);
@@ -68,6 +72,9 @@ const DEAL_STATES = [
   'ws-deal-purchase-messages',
   'ws-deal-sales-services-full',
   'ws-deal-sales-money-report-open',
+  // Declutter DC1.
+  'ws-deal-sales-services-approval',
+  'ws-deal-error-receipts',
 ];
 
 async function axe(page: Page) {
@@ -176,7 +183,7 @@ test.describe('Deal page: accessibility and reflow', () => {
     expect(await page.locator('main [data-slot="status-badge"] > span').first().evaluate((el) => getComputedStyle(el).textOverflow)).toBe('ellipsis');
   });
 
-  test('long unbroken title, owner and stage wrap inside the page at 320 px', async ({ page }) => {
+  test('long unbroken title and owner (header) and stage (Overview) wrap inside the page at 320 px', async ({ page }) => {
     await page.setViewportSize({ width: 320, height: 800 });
     await open(page, 'deal-page-long-title');
     await noHorizontalScroll(page, 'deal-page-long-title at 320');
@@ -201,23 +208,22 @@ test.describe('Deal page: accessibility and reflow', () => {
 });
 
 test.describe('Deal page: header (P-HEADER)', () => {
-  test('customer and trip in the one h1, reference above, stage, owner, From lead and live status under it', async ({ page }) => {
+  test('customer and trip in the one h1, reference above, owner; no stage, From lead, Details or live line (DC1)', async ({ page }) => {
     await open(page, 'deal-page-bitrix-booking');
     const header = page.locator('[data-slot="deal-header"]');
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Synthetic honeymoon, Andaman (6 nights)');
     // Line 1 of the record header: the way back, then the Deal reference.
     await expect(header.locator('p').first()).toContainText('BX-900420');
-    await expect(header).toContainText('Stage:Quote sent');
     await expect(header).toContainText('Owner: You');
-    await expect(header.getByRole('link', { name: 'BXL-700311' })).toHaveAttribute('href', '/app/leads/c6000000-0000-4000-8000-000000000001');
-    await expect(header).toContainText('From lead BXL-700311');
-    // The Bitrix stage is folded under Details (R2); the live-update status stays outside the fold.
-    await header.locator('#deal-system-details > summary').click();
-    // Not colour alone (WCAG 1.4.1): the link is underlined.
-    expect(await header.getByRole('link', { name: 'BXL-700311' }).evaluate((a) => getComputedStyle(a).textDecorationLine)).toBe('underline');
-    await expect(header.getByRole('status')).toHaveText(/Live/);
-    // The live region holds only the indicator, never a link.
-    await expect(header.getByRole('status').getByRole('link')).toHaveCount(0);
+    await expect(header).not.toContainText(/Stage|Quote sent|From lead|BXL-700311|Details/);
+    await expect(header.locator('details')).toHaveCount(0);
+    await expect(header.getByRole('link', { name: 'BXL-700311' })).toHaveCount(0);
+    // The Next line is a sentence with no "· You" after it.
+    await expect(header.locator('[data-slot="deal-next"]')).not.toContainText('· You');
+    // The live refresh stays mounted (the page still updates itself) but its line is not shown.
+    await expect(header.locator('[data-slot="deal-live"]')).toHaveCount(1);
+    await expect(header.locator('[data-slot="deal-live"]')).toBeHidden();
+    await expect(header.getByRole('status')).toHaveCount(0);
     // A fresh Bitrix deal shows no late or test-record marker: the header's only badge is the status word.
     await expect(page.getByRole('main')).not.toContainText(/Not updated from Bitrix|Test record/);
     await expect(header.locator('[data-slot="status-badge"]')).toHaveCount(1);
@@ -251,7 +257,8 @@ test.describe('Deal page: header (P-HEADER)', () => {
   test('exactly one primary action per booking state (copy §16.3); none when the viewer does not act next', async ({ page }) => {
     const cases: Array<[string, string | null]> = [
       ['ws-deal-state-not-started', 'Start booking'],
-      ['ws-deal-state-quotation-accepted', 'Start booking from quotation'],
+      // DC1: an accepted quotation starts an empty booking, like any Deal not started.
+      ['ws-deal-state-quotation-accepted', 'Start booking'],
       ['ws-deal-sales', 'Continue booking'],
       ['ws-deal-state-ready', 'Review and submit'],
       ['ws-deal-state-waiting', 'View booking'],
@@ -270,22 +277,28 @@ test.describe('Deal page: header (P-HEADER)', () => {
         await expect(primary, state).toHaveCount(0);
         await expect(page.locator('[data-slot="deal-next"]'), state).toBeVisible();
       } else {
-        await expect(primary.getByRole(state === 'ws-deal-state-not-started' ? 'button' : 'link', { name: label, exact: true }), state).toBeVisible();
+        const form = state === 'ws-deal-state-not-started' || state === 'ws-deal-state-quotation-accepted';
+        await expect(primary.getByRole(form ? 'button' : 'link', { name: label, exact: true }), state).toBeVisible();
         expect(await primaryActions(page.locator('[data-slot="deal-header"]')), state).toHaveLength(1);
       }
     }
     await open(page, 'ws-deal-state-not-started');
-    await expect(page.getByRole('main')).toContainText('Starts the booking form. Nothing is booked or paid.');
+    // DC1: no hint under the button.
+    await expect(page.locator('[data-slot="deal-header"]')).not.toContainText('Starts the booking form. Nothing is booked or paid.');
+    await open(page, 'ws-deal-state-quotation-accepted');
+    await expect(page.locator('[data-slot="deal-header"] [data-slot="status-badge"]').filter({ hasText: 'Booking status: Not started' })).toHaveCount(1);
+    await expect(page.getByRole('main')).not.toContainText(/quotation/i);
+    await open(page, 'ws-deal-state-not-started');
     await expect(page.getByRole('main')).toContainText('Waiting for Won - Payment Received');
     await open(page, 'ws-deal-state-could-not-load');
     await expect(page.getByRole('main')).toContainText('Booking did not load. Nothing was changed. Reload the page.');
     await expect(page.getByRole('main')).not.toContainText('Not started');
   });
 
-  test('Quotations tab with the real cards: exactly one primary on the page; "Create quotation" is secondary (Echo M1)', async ({ page }) => {
+  test('old Quotations address: exactly one primary on the page; no quotation control (DC1)', async ({ page }) => {
     await open(page, 'ws-deal-sales-quotations');
     const main = page.getByRole('main');
-    await expect(main.getByRole('button', { name: 'Create quotation' })).toBeVisible();
+    await expect(main.getByRole('button', { name: 'Create quotation' })).toHaveCount(0);
     expect(await primaryActions(main)).toEqual(['Continue booking']);
     await expect(main.locator('[data-slot="deal-primary"]').getByRole('link', { name: 'Continue booking' })).toBeVisible();
   });
@@ -330,11 +343,11 @@ test.describe('Deal page: tabs (P-TABS)', () => {
     await expect(page.getByRole('navigation', { name: 'Deal sections' }).getByRole('link')).toHaveText(['Overview', 'Services and tasks', 'Documents', 'Messages', 'History']);
   });
 
-  test('old ?tab=quotations opens Documents, which holds the quotation and itinerary cards', async ({ page }) => {
+  test('old ?tab=quotations opens Documents, with no quotation or itinerary card (DC1)', async ({ page }) => {
     await open(page, 'ws-deal-sales-quotations');
     const tabs = page.getByRole('navigation', { name: 'Deal sections' });
     await expect(tabs.getByRole('link', { name: 'Documents' })).toHaveAttribute('aria-current', 'page');
-    await expect(page.getByRole('main').getByRole('button', { name: 'Create quotation' })).toBeVisible();
+    await expect(page.getByRole('main')).not.toContainText(/quotation|itinerar/i);
   });
 
   test('a tab that could not load says so; the header and tabs stay (SH-06)', async ({ page }) => {
@@ -357,24 +370,22 @@ test.describe('Deal page: tabs (P-TABS)', () => {
 });
 
 test.describe('Deal page: tab content', () => {
-  test('Overview: trip, branch, team, created; why visible and Bitrix facts on demand; no control', async ({ page }) => {
+  test('Overview: trip, team, one Bitrix row (Deal number, stage, from lead); no details fold, no control (DC1)', async ({ page }) => {
     await open(page, 'deal-page-bitrix-booking-overview');
     const overview = page.getByRole('region', { name: 'Overview' });
     await expect(overview.getByRole('term').first()).toHaveText('Trip');
-    await expect(overview).toContainText('Delhi');
-    // One date format everywhere (Echo L9); a colleague is named by role only (DEC-52 covers the owner only).
-    await expect(overview).toContainText('1 Oct 2026');
+    // A colleague is named by role only (DEC-52 covers the owner only).
     await expect(overview.getByRole('listitem').filter({ hasText: /^(Sales|Purchase): / })).toHaveText(['Sales: You', 'Purchase: a colleague']);
-    await overview.locator('summary').click();
-    await expect(overview).toContainText('Why you can see this deal');
-    await expect(overview).toContainText('You own this deal.');
-    await expect(overview).toContainText('#900420');
-    await expect(overview).toContainText('Last checked with Bitrix');
-    await expect(overview).toContainText('Last change received');
-    await expect(overview).toContainText('Title, stage and salesperson come from Bitrix. Change them there.');
+    const bitrix = overview.locator('[data-slot="overview-bitrix"]');
+    await expect(bitrix).toHaveText('Deal #900420 · Quote sent · from lead BXL-700311');
+    const lead = bitrix.getByRole('link', { name: 'BXL-700311' });
+    await expect(lead).toHaveAttribute('href', '/app/leads/c6000000-0000-4000-8000-000000000001');
+    // Not colour alone (WCAG 1.4.1): the link is underlined.
+    expect(await lead.evaluate((a) => getComputedStyle(a).textDecorationLine)).toBe('underline');
+    // Gone with the fold: branch, created date, why visible, sync times and the lock note.
+    await expect(overview.locator('details, summary')).toHaveCount(0);
+    await expect(overview).not.toContainText(/Why you can see this deal|Last checked with Bitrix|Last change received|Change them there/);
     await expect(overview.getByRole('button')).toHaveCount(0);
-    // The Bitrix facts are read-only: no control and no link inside them.
-    await expect(overview.locator('[data-slot="deal-details"]').getByRole('link')).toHaveCount(0);
     await open(page, 'deal-detail-bitrix');
     await expect(page.getByRole('region', { name: 'Overview' })).toContainText('No one assigned yet');
   });
@@ -401,8 +412,9 @@ test.describe('Deal page: tab content', () => {
   test('History: grouped with headings, newest first within each group, no amounts; Purchase gets an honest empty line', async ({ page }) => {
     await open(page, 'ws-deal-sales-history');
     const history = page.getByRole('region', { name: 'History' });
-    await expect(history.getByRole('heading', { level: 3 })).toHaveText(['Booking versions and Accounts reviews', 'Quotations', 'Reported payments']);
-    await expect(history).toContainText('Each group lists its newest event first.');
+    // DC1: no Quotations group and no "Each group lists its newest event first." line.
+    await expect(history.getByRole('heading', { level: 3 })).toHaveText(['Booking versions and Accounts reviews', 'Reported payments']);
+    await expect(history).not.toContainText(/Quotation|Each group lists/);
     await expect(history).toContainText('Booking version 1: Submitted');
     await expect(history).toContainText('Version 1: Returned by Accounts');
     await expect(history).toContainText('Reason: Synthetic: add the second traveller’s date of birth.');
@@ -416,9 +428,13 @@ test.describe('Deal page: tab content', () => {
   test('Documents: only files the viewer may open, each linking to its route, described in words', async ({ page }) => {
     await open(page, 'ws-deal-sales-documents');
     const docs = page.getByRole('region', { name: 'Documents' });
-    await expect(docs.getByRole('link')).toHaveText(['synthetic-acceptance.png', 'synthetic-id-traveller-1.pdf', 'synthetic-itinerary.pdf']);
-    await expect(docs).toContainText('Customer’s acceptance message · quotation TQ-1042 version 1');
+    await expect(docs.getByRole('link')).toHaveText(['synthetic-acceptance.png', 'synthetic-id-traveller-1.pdf', 'synthetic-hotel-voucher.pdf', 'synthetic-e-ticket.pdf']);
+    await expect(docs).toContainText('Booking version 1 · Customer acceptance message');
     await expect(docs).toContainText('ID proof · traveller 1');
+    // Owner answer Q13: hotel vouchers are listed under the Deal's Documents; e-tickets parse (DC1 enum fix).
+    await expect(docs).toContainText('Purchase file · Hotel voucher');
+    await expect(docs).toContainText('Flight file · E-ticket');
+    await expect(docs).not.toContainText(/quotation|itinerar/i);
     await open(page, 'ws-deal-purchase-documents');
     const purchase = page.getByRole('region', { name: 'Documents' });
     await expect(purchase.getByRole('link')).toHaveText(['synthetic-id-traveller-1.pdf']);
@@ -484,47 +500,65 @@ test.describe('Deal page: money and proof per role', () => {
   ]) {
     test(`amounts are never split across lines at ${size.width} px`, async ({ page }) => {
       await page.setViewportSize(size);
-      await open(page, 'deal-page-bitrix-booking-money');
+      await open(page, 'ws-deal-sales-money');
+      // Every amount on the Money tab (Booking, Payments, open reports, receipts) is one unit.
       const lines = await page
-        .getByRole('region', { name: 'Deal value (test record only)' })
-        .getByRole('definition')
-        .evaluateAll((dds) =>
-          dds.map((dd) => {
+        .getByRole('region', { name: 'Money' })
+        .locator('.tabular-nums')
+        .evaluateAll((spans) =>
+          spans.map((el) => {
             const range = document.createRange();
-            range.selectNodeContents(dd);
+            range.selectNodeContents(el);
             const tops = new Set([...range.getClientRects()].filter((r) => r.width > 0).map((r) => Math.round(r.top)));
-            return { text: dd.textContent, lines: tops.size };
+            return { text: el.textContent, lines: tops.size };
           }),
         );
-      expect(lines).toEqual([
-        { text: '₹1,23,456.00', lines: 1 },
-        { text: '₹11,111.00', lines: 1 },
-      ]);
+      expect(lines.length).toBeGreaterThan(3);
+      for (const l of lines) expect(l.lines, l.text ?? '').toBe(1);
     });
   }
 
-  test('Sales owner sees the deal value and margin on the Money tab, with the claims summary words', async ({ page }) => {
-    await open(page, 'deal-page-bitrix-booking-money');
-    const value = page.getByRole('region', { name: 'Deal value (test record only)' });
-    await expect(value).toContainText('Test figures. No tax is calculated here.');
-    await expect(value.getByRole('definition')).toHaveText(['₹1,23,456.00', '₹11,111.00']);
+  test('Sales owner: Money is Booking, Payments and the receipts checked by Accounts; no deal value, dues or refunds (DC1)', async ({ page }) => {
     await open(page, 'ws-deal-sales-money');
     const money = page.getByRole('region', { name: 'Money' });
-    await expect(money).toContainText('Reported, not checked (not money)');
-    await expect(money).toContainText('Checked by Accounts');
-    await expect(money).toContainText('Still to pay (based on checked money)');
-    // DA-119: the list holds every reported payment on the deal, not only the viewer's.
-    await expect(money.getByRole('list', { name: 'Reported payments on this deal' })).toBeVisible();
-    await expect(money).toContainText('Receipts and cheques are handled by Accounts and are not listed here.');
-    await expect(money).not.toContainText(/cheque number|receipt number|company account/i);
+    await expect(money.getByRole('heading', { level: 3 })).toHaveText(['Booking', 'Payments', 'Receipts checked by Accounts']);
+    const booking = page.getByRole('region', { name: 'Booking', exact: true });
+    await expect(booking).toContainText('Final selling total');
+    await expect(booking).toContainText('Payment plan');
+    const payments = page.getByRole('region', { name: 'Payments' });
+    await expect(payments).toContainText('Reported, not checked yet');
+    await expect(payments).toContainText('Checked by Accounts');
+    await expect(payments).toContainText('Still to pay');
+    // Only the reports still waiting for Accounts (rejected and bounced ones stay in History).
+    await expect(payments.getByRole('list', { name: 'Reported payments waiting for Accounts' }).getByRole('listitem')).toHaveCount(1);
+    // Owner answer Q15: checked payments without proof files.
+    const receipts = page.getByRole('region', { name: 'Receipts checked by Accounts' });
+    await expect(receipts.getByRole('listitem')).toHaveCount(2);
+    await expect(receipts.getByRole('listitem').first()).toContainText('₹40,000.00');
+    await expect(receipts.getByRole('listitem').first()).toContainText('Cheque');
+    await expect(receipts.getByRole('listitem').first()).toContainText('RCPT-2026-0142');
+    await expect(receipts.locator('[data-slot="status-badge"]').first()).toHaveText('Receipt status: Checked by Accounts');
+    await expect(receipts.getByRole('link')).toHaveCount(0);
+    await expect(money).not.toContainText(/Deal value|Estimated margin|Test figures|Customer dues|Refund|Tally|invoice|cheque number|company account|proof/i);
+    await expect(page.locator('[data-slot="deal-moved-cards"]')).toHaveCount(0);
+  });
+
+  test('receipts: an honest empty line, and a failed read says so without hiding the rest of Money (DC1)', async ({ page }) => {
+    await open(page, 'ws-deal-manager-money');
+    await expect(page.getByRole('region', { name: 'Receipts checked by Accounts' })).toContainText('No receipt checked by Accounts yet.');
+    await open(page, 'ws-deal-error-receipts');
+    const receipts = page.getByRole('region', { name: 'Receipts checked by Accounts' });
+    await expect(receipts.getByRole('status')).toHaveText('Receipts could not be loaded. Nothing was changed. Reload the page to try again.');
+    await expect(receipts.getByRole('listitem')).toHaveCount(0);
+    await expect(page.getByRole('region', { name: 'Payments' })).toBeVisible();
+    await expect(page.getByRole('main')).not.toContainText('No receipt checked by Accounts yet.');
   });
 
   test('a reader allowed to see money on a deal without a price is told nothing is recorded yet, never "hidden"', async ({ page }) => {
     await open(page, 'deal-detail-commercial-not-recorded-money');
     const money = page.getByRole('region', { name: 'Money' });
-    await expect(money).toContainText('No money recorded on this deal yet. The selling total shows here once the booking has a price.');
-    await expect(money).not.toContainText('Hidden for your role');
-    await expect(page.getByRole('region', { name: 'Deal value (test record only)' })).toHaveCount(0);
+    await expect(money).toContainText('No selling total yet. It shows here once the booking has a price.');
+    await expect(money).not.toContainText(/Hidden for your role|Deal value/);
   });
 });
 
@@ -550,14 +584,16 @@ test.describe('Deal page: R2 tabs and actions', () => {
     }
   });
 
-  test('Services and tasks (full tab): "Request a change" sits in the Services sold header; moved cards are pointed to', async ({ page }) => {
+  test('Services and tasks (full tab): "Request a change" sits in the Services sold header; no moved-cards note (DC1)', async ({ page }) => {
     await open(page, 'ws-deal-sales-services-full');
     const services = page.getByRole('region', { name: 'Services sold' });
     await expect(services.getByRole('button', { name: 'Request a change' })).toBeVisible();
     // Not shown twice: the changes card keeps Add and Remove only.
     await expect(page.getByRole('main').getByRole('button', { name: 'Request a change' })).toHaveCount(1);
-    const moved = page.locator('[data-slot="deal-moved-cards"]');
-    await expect(moved.getByRole('link', { name: /Customer dues: Money/ })).toHaveAttribute('href', '/preview/ws-deal-sales-money#dues');
+    await expect(page.locator('[data-slot="deal-moved-cards"]')).toHaveCount(0);
+    await expect(page.getByRole('main')).not.toContainText(/Customer dues|Refunds/);
+    // One "With:" line per service; no "Next step" line.
+    await expect(services).not.toContainText('Next step');
   });
 
   test('Money: "Tell Accounts about a payment" opens the existing form in a dialog; a refusal keeps the typed amount and focuses the error summary', async ({ page }) => {
@@ -611,7 +647,8 @@ test.describe('Deal page: focus', () => {
   ]) {
     test(`back link, Lead link, tabs and the not-found button show a full 2px brand outline at ${size.width}px`, async ({ page }) => {
       await page.setViewportSize(size);
-      await open(page, 'deal-page-bitrix-booking');
+      // DC1: the Lead link is on Overview.
+      await open(page, 'deal-page-bitrix-booking-overview');
       expect(await keyboardFocusOutline(page, page.getByRole('main').getByRole('link', { name: 'Back to deals' }))).toEqual(FOCUS_RING);
       expect(await keyboardFocusOutline(page, page.getByRole('link', { name: 'BXL-700311' }))).toEqual(FOCUS_RING);
       expect(await keyboardFocusOutline(page, page.getByRole('navigation', { name: 'Deal sections' }).getByRole('link', { name: 'Overview' }))).toEqual(FOCUS_RING);
@@ -620,17 +657,15 @@ test.describe('Deal page: focus', () => {
     });
   }
 
-  test('keyboard order: back link, Lead link, the primary action, the folded Details, then the tabs', async ({ page }) => {
+  test('keyboard order: back link, the primary action, then the tabs; the Lead link comes later, on Overview (DC1)', async ({ page }) => {
     await open(page, 'ws-deal-sales');
     await page.getByRole('main').getByRole('link', { name: 'Back to deals' }).focus();
     await page.keyboard.press('Tab');
-    await expect(page.getByRole('link', { name: 'BXL-700601' })).toBeFocused();
-    await page.keyboard.press('Tab');
     await expect(page.getByRole('link', { name: 'Continue booking' })).toBeFocused();
     await page.keyboard.press('Tab');
-    await expect(page.locator('#deal-system-details > summary')).toBeFocused();
-    await page.keyboard.press('Tab');
     await expect(page.getByRole('navigation', { name: 'Deal sections' }).getByRole('link', { name: 'Overview' })).toBeFocused();
+    // The hidden live indicator takes no focus; the Lead link sits in the Overview "Bitrix" row.
+    await expect(page.locator('[data-slot="overview-bitrix"]').getByRole('link', { name: 'BXL-700601' })).toBeVisible();
   });
 });
 

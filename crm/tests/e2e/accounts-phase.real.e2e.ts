@@ -13,21 +13,21 @@ import { USERS, type UserKey, asUser, configured, freshDeal, prepareUsers, putOb
  *    1. flight-only booking ready without ID proof (form says not needed);
  *    2. package booking -> tasks at submit -> Purchase / Flight / Visa notices;
  *       Purchase takes -> the others' "new task" notices resolved;
- *    3. Sales reports a payment -> Accounts bell; A records, B verifies ->
- *       Dues list and the Deal money card update;
- *    4. Purchase payment request -> approval / record / verify notices;
- *    5. supplier bill uploaded, duplicate refused, linked to a second Deal;
- *    6. Accounts matches, raises and clears an exception (exception owner
- *       notified), exports and downloads the CSV (masked, formula-safe, no
- *       matched column);
+ *    3. Sales reports a payment -> Accounts bell; one Accounts person records
+ *       and checks the receipt in one step (declutter DC4) -> the Deal's
+ *       Receipts tab and money figures update;
+ *    6. the Dues, Tally and Accounts records addresses cannot be opened
+ *       (declutter DC0/DC4: those parts left this journey);
  *    7. Accounts returns a booking (urgent to Sales) -> revision -> Purchase
  *       banner + urgent notice -> "OK, seen";
- *    8. a real supplier confirmation (Accounts approval, Purchase quote, cost, booking
- *       request, go-ahead, proof, confirm) -> return refused with the cancellation message;
- *    9. Flight requester, then the new cost-task owner, cancel requests;
- *   10. Manager views Documents and money and Dues read-only;
+ *    8. a real supplier confirmation (one Accounts person approves the package,
+ *       which checks the billing and gives the go-ahead for its hotel; Purchase
+ *       quote, cost, booking request, proof, confirm) -> return refused with the
+ *       cancellation message;
+ *   10. Manager: the closed Accounts addresses cannot be opened either;
  *   11. Purchase / Flight / Visa sessions get no money data (responses scanned);
  *   12. no request to any host other than the app and the local Supabase (R16.14).
+ * Steps 4, 5 and 9 are covered by their own suites (not by this file).
  * Skips without a real stack; fails when REQUIRE_REAL_STACK=1 and anything is missing.
  */
 
@@ -59,7 +59,7 @@ async function session(browser: import('@playwright/test').Browser, key: UserKey
   await signIn(page, key, secrets);
   return { ctx, page, bodies };
 }
-const bell = (page: Page) => page.getByRole('button', { name: /notices|notifications|bell/i }).first();
+const bell = (page: Page) => page.getByRole('button', { name: /^Notices:/ });
 
 type Version = { versionId: string; rowVersion: number };
 async function booking(dealId: string, items: Array<[string, unknown]>, idProofs: boolean): Promise<Version & { itemIds: string[] }> {
@@ -128,13 +128,14 @@ test.beforeAll(async () => {
   switchesBefore = (await q<{ service_items_enabled: boolean; visa_passport_tasks_enabled: boolean }>(
     'select service_items_enabled, visa_passport_tasks_enabled from public.workflow_settings where id'))[0];
   secrets = await prepareUsers();
+  // Declutter DC4: one Accounts person records, checks and approves (the CI seed turns the switches On).
+  const switches = await q<{ pkg: boolean; one: boolean }>(
+    'select package_single_approval as pkg, receipt_one_person as one from public.workflow_settings where id');
+  expect(switches[0], 'package_single_approval and receipt_one_person must be On for this journey').toEqual({ pkg: true, one: true });
   // Switches through the audited admin commands as the fixture super admin (Synthetic Admin Jodhpur).
   const SUPER = 'a0000000-0000-4000-8000-000000000007';
   const REASON = 'Synthetic: accounts phase real journey (local stack)';
-  const entity = (await q<{ id: string }>(`select id from public.legal_entities where code = 'HOLIDAY_CHACHA'`))[0]!.id;
   await asUser(SUPER, 'select public.admin_set_notices_enabled($1, $2) as r', [true, REASON]);
-  await asUser(SUPER, 'select public.admin_set_tally_export_enabled($1, $2, $3) as r', [entity, true, REASON]);
-  await asUser(SUPER, 'select public.admin_set_accounts_exception_owner($1, $2, $3) as r', [entity, USERS.accOwner.id, REASON]);
 });
 
 // Leave the stack as found: later journeys (accounts.real) use the legacy hotel flow, which needs Book now off.
@@ -159,7 +160,7 @@ test('1. flight-only booking is ready without ID proof; the form says it is not 
   await ctx.close();
 });
 
-test('2-11. package journey through notices, money, Tally, return block and Manager read-only', async ({ browser }) => {
+test('2-11. package journey through notices, money, closed addresses, return block and the money fence', async ({ browser }) => {
   const dealId = await freshDeal(`ACCPK-${stamp}`);
   const v = await booking(dealId, [['hotel', HOTEL], ['flight', FLIGHT], ['visa', VISA]], true);
   await confirm(v.versionId);
@@ -172,56 +173,29 @@ test('2-11. package journey through notices, money, Tally, return block and Mana
   await bell(pur.page).click();
   await expect(pur.page.getByText(new RegExp(`New Purchase task on ACCPK-${stamp}`)).first()).toBeVisible();
   await asUser(USERS.purchase.id, 'select public.purchase_task_claim($1) as r', [hotelTask]);
-  // 3. Payment reported -> Accounts bell; A records, B verifies -> dues.
-  const destination = await q<{ id: string }>(`select v.id from public.company_destination_versions v where v.status = 'approved' limit 1`);
+  // 3. Payment reported -> Accounts bell; one Accounts person records and checks it in one step.
   await asUser(USERS.sales.id, 'select public.payment_claim_report($1, $2::jsonb, $3) as r', [dealId, JSON.stringify({ mode: 'cash', amountPaise: '1000000',
     paidOn: istToday(), payerName: 'Synthetic Cash Payer' }), randomUUID()]);
   const accA = await session(browser, 'accA');
   await bell(accA.page).click();
   await expect(accA.page.getByText(new RegExp(`Payment reported on ACCPK-${stamp}`)).first()).toBeVisible();
   const jdh = (await q<{ id: string }>(`select id from public.branches where code = 'JDH' limit 1`))[0]!.id;
-  const rec = await asUser<{ id: string }>(USERS.accA.id, 'select public.receipt_record($1, $2::jsonb, $3) as r', [dealId, JSON.stringify({ mode: 'cash',
-    amountPaise: '1000000', receivedOn: istToday(), branchId: jdh, collectorUserId: USERS.accA.id, payerName: 'Synthetic Cash Payer', payerPan: PAN }), randomUUID()]);
-  await asUser(USERS.accB.id, 'select public.receipt_verify($1, $2) as r', [rec.id, randomUUID()]);
-  // R4 (A9): the bare Dues address opens on Overdue and Due today; every status is ?status=all.
-  await accA.page.goto('/app/accounts/dues?status=all');
-  await expect(accA.page.getByText(`ACCPK-${stamp}`).first()).toBeVisible();
-  // 6. Match, exception (owner notified), export + CSV.
-  await accA.page.goto(`/app/accounts/records?q=ACCPK-${stamp}`);
-  const entry = (await q<{ id: string }>(`select id from public.finance_journal_entries where receipt_id = $1`, [rec.id]))[0]!.id;
-  await asUser(USERS.accA.id, 'select public.accounts_tally_exception($1, $2, $3, $4::jsonb, $5) as r', ['journal_entry', entry, 0,
-    JSON.stringify({ reason: 'Synthetic: Tally shows another amount' }), randomUUID()]);
-  expect((await q(`select 1 from public.staff_notices where kind = 'tally_exception' and recipient_user_id = $1 and deal_id = $2`, [USERS.accOwner.id, dealId])).length).toBe(1);
-  await asUser(USERS.accA.id, 'select public.accounts_tally_reopen($1, $2, $3, $4, $5) as r', ['journal_entry', entry, 1,
-    'Synthetic: checked again, fine', randomUUID()]).catch(() => undefined);
-  // A second verified receipt stays ready for the export (the first one sits in its exception).
-  const rec2 = await asUser<{ id: string }>(USERS.accA.id, 'select public.receipt_record($1, $2::jsonb, $3) as r', [dealId, JSON.stringify({ mode: 'cash',
-    amountPaise: '500000', receivedOn: istToday(), branchId: jdh, collectorUserId: USERS.accA.id, payerName: '=HYPERLINK("x")', payerPan: PAN }), randomUUID()]);
-  await asUser(USERS.accB.id, 'select public.receipt_verify($1, $2) as r', [rec2.id, randomUUID()]);
-  // R4 (D11): the Tally page shows one method at a time; this step is the CSV export.
-  await accA.page.goto('/app/accounts/tally?method=csv');
-  const before = (await q<{ t: string }>('select now()::text as t'))[0]!.t;
-  await accA.page.getByRole('button', { name: /create export/i }).first().click();
-  // The export this click made (earlier runs' exports stay listed): wait for its row, then download it through the CSV route.
-  await expect.poll(async () => (await q(`select 1 from public.tally_exports where created_by = $1 and created_at > $2::timestamptz`,
-    [USERS.accA.id, before])).length, { timeout: 30_000 }).toBe(1);
-  const [made] = await q<{ id: string; export_no: string }>(`select id, export_no from public.tally_exports where created_by = $1 and created_at > $2::timestamptz`,
-    [USERS.accA.id, before]);
-  await expect(accA.page.getByText(new RegExp(made!.export_no)).first()).toBeVisible();
-  const res = await accA.page.request.get(`/app/accounts/tally/exports/${made!.id}/csv`);
-  expect(res.status()).toBe(200);
-  expect(res.headers()['content-type']).toMatch(/text\/csv/);
-  expect(res.headers()['cache-control'] ?? '').toMatch(/no-store/);
-  expect(res.headers()['content-disposition'] ?? '').toContain(`tripnavigate-${made!.export_no}.csv`);
-  const csv = await res.text();
-  expect(csv.startsWith('\uFEFF')).toBe(true);
-  expect(csv).toContain('\r\n');
-  expect(csv).not.toContain(PAN);
-  expect(csv).toContain(`XXXXX${stampDigits}X`);
-  expect(csv.split('\r\n')[0]!.toLowerCase()).not.toContain('matched');
-  expect(csv, 'formula-safe party name').toContain(`"'=HYPERLINK(""x"")"`);
-  expect((await q(`select 1 from public.audit_events where action = 'accounts.tally_export_downloaded' and target_id::text = $1`, [made!.id])).length)
-    .toBe(1);
+  const rec = await asUser<{ id: string; receiptNo: string; status: string }>(USERS.accA.id, 'select public.dc_receipt_record_checked($1, $2::jsonb, $3) as r',
+    [dealId, JSON.stringify({ mode: 'cash', amountPaise: '1000000', receivedOn: istToday(), branchId: jdh, collectorUserId: USERS.accA.id,
+      payerName: 'Synthetic Cash Payer', payerPan: PAN }), randomUUID()]);
+  expect(rec.status).toBe('verified');
+  const checked = await q<{ recorded_by: string; verified_by: string }>('select recorded_by, verified_by from public.customer_receipts where id = $1', [rec.id]);
+  expect(checked).toEqual([{ recorded_by: USERS.accA.id, verified_by: USERS.accA.id }]);
+  // The Deal's Receipts tab shows the checked receipt and the money figures count it.
+  await accA.page.goto(`/app/accounts/deals/${dealId}?tab=receipts`);
+  const receiptRow = accA.page.getByRole('table', { name: /Customer receipts/ }).locator('tbody').filter({ hasText: rec.receiptNo });
+  await expect(receiptRow.locator('td[data-label="Status"]')).toContainText('Received');
+  await expect(accA.page.getByRole('region', { name: 'Money for this deal' })).toContainText('₹10,000.00');
+  // 6. Declutter: the Dues, Tally and Accounts records addresses cannot be opened.
+  for (const path of ['/app/accounts/dues?status=all', '/app/accounts/records', '/app/accounts/tally?method=csv']) {
+    await accA.page.goto(path);
+    await expect(accA.page.getByText('Page not found', { exact: true }), path).toBeVisible();
+  }
   // 7. Return -> urgent to Sales -> (revision covered in DB suites) ; 8. after supplier confirmation the Return is refused.
   await asUser(USERS.accA.id, 'select public.accounts_review_return($1, $2, $3) as r', [v.versionId, 'Synthetic return: billing name wrong', randomUUID()]);
   const sales = await session(browser, 'sales');
@@ -229,26 +203,24 @@ test('2-11. package journey through notices, money, Tally, return block and Mana
   // Declutter DC0: the notice names the package.
   await expect(sales.page.getByText(new RegExp(`Accounts returned package ACCPK-${stamp}`)).first()).toBeVisible();
   await expect(sales.page.getByText('Urgent').first()).toBeVisible();
-  // 10. Manager: read-only workspace and dues.
+  // 10. Manager: the closed Accounts addresses cannot be opened either.
   const mgr = await session(browser, 'manager');
-  await mgr.page.goto('/app/accounts/records');
-  await expect(mgr.page.getByText(/view only/i).first()).toBeVisible();
-  await expect(mgr.page.getByRole('button', { name: 'Mark matched' })).toHaveCount(0);
-  await mgr.page.goto('/app/accounts/dues?status=all');
-  await expect(mgr.page.getByText(`ACCPK-${stamp}`).first()).toBeVisible();
+  for (const path of ['/app/accounts/records', '/app/accounts/dues?status=all']) {
+    await mgr.page.goto(path);
+    await expect(mgr.page.getByText('Page not found', { exact: true }), path).toBeVisible();
+  }
   // 11. Purchase / Flight / Visa sessions never receive money data.
   const fl = await session(browser, 'flight');
   const vi = await session(browser, 'visa');
   for (const s of [pur, fl, vi]) {
-    // R4: ?status=all, so the fence is checked over every Dues row, not only the default overdue/due-today view.
-    for (const path of ['/app/accounts/records', '/app/accounts/dues?status=all', `/app/deals/${dealId}`]) await s.page.goto(path).catch(() => undefined);
+    // Declutter: Dues and the Accounts records are closed; the Deal and each department's own work list are scanned.
+    for (const path of [`/app/deals/${dealId}`, '/app/purchase', '/app/flight', '/app/visa']) await s.page.goto(path).catch(() => undefined);
     const text = s.bodies.join('\n');
     expect(text).not.toContain(SELLING);
     expect(text).not.toContain(PAN);
     expect(text).not.toContain(MOBILE);
   }
   for (const s of [pur, accA, sales, mgr, fl, vi]) await s.ctx.close();
-  void destination;
 });
 
 test('8. after a real supplier confirmation the Accounts return is refused with the cancellation message', async ({ browser }) => {
@@ -257,19 +229,21 @@ test('8. after a real supplier confirmation the Accounts return is refused with 
   await confirm(v.versionId);
   const task = (await q<{ id: string }>(`select id from public.fulfilment_tasks where deal_id = $1 and department = 'purchase'`, [dealId]))[0]!.id;
   const jdh = (await q<{ id: string }>(`select id from public.branches where code = 'JDH' limit 1`))[0]!.id;
-  // Customer money and the real Accounts approval (billing saved and verified, then approved by Accounts B).
-  const rec = await asUser<{ id: string }>(USERS.accA.id, 'select public.receipt_record($1, $2::jsonb, $3) as r', [dealId, JSON.stringify({ mode: 'cash',
+  // Customer money and the real Accounts approval (declutter DC4: one Accounts person records and checks the
+  // receipt in one step, then approves the package, which marks the billing details as checked).
+  await asUser(USERS.accA.id, 'select public.dc_receipt_record_checked($1, $2::jsonb, $3) as r', [dealId, JSON.stringify({ mode: 'cash',
     // Own payer and a small amount: the cash cap counts every cash receipt of a payer (PAN) in the period.
     amountPaise: '100000', receivedOn: istToday(), branchId: jdh, collectorUserId: USERS.accA.id, payerName: 'Synthetic Step Eight Payer',
     payerPan: `ZXCVB${String(stamp).slice(-4)}M` }), randomUUID()]);
-  await asUser(USERS.accB.id, 'select public.receipt_verify($1, $2) as r', [rec.id, randomUUID()]);
   const billing = (await q<{ row_version: number }>('select row_version from public.customer_billing_profiles where deal_id = $1', [dealId]))[0];
   const saved = await asUser<{ rowVersion: number }>(USERS.accA.id, 'select public.accounts_billing_save($1, $2, $3::jsonb, $4) as r', [dealId,
     billing?.row_version ?? 0, JSON.stringify({ billingName: 'Synthetic Billing', addressLine1: '1 Synthetic Road', addressLine2: null, city: 'Jodhpur',
       stateCode: '08', postalCode: '342001', gstin: null }), randomUUID()]);
-  await asUser(USERS.accA.id, 'select public.accounts_billing_verify($1, $2, $3) as r', [dealId, saved.rowVersion, randomUUID()]);
+  expect(saved.rowVersion).toBeGreaterThan(0);
   const review = (await q<{ row_version: number }>('select row_version from public.accounts_booking_reviews where booking_version_id = $1', [v.versionId]))[0];
-  await asUser(USERS.accB.id, 'select public.accounts_review_approve($1, $2, $3) as r', [v.versionId, review?.row_version ?? 0, randomUUID()]);
+  await asUser(USERS.accA.id, 'select public.accounts_review_approve($1, $2, $3) as r', [v.versionId, review?.row_version ?? 0, randomUUID()]);
+  expect(await q('select status, verified_by from public.customer_billing_profiles where deal_id = $1', [dealId]))
+    .toEqual([{ status: 'verified', verified_by: USERS.accA.id }]);
   // Purchase: supplier with Manager-approved bank details, quote, cost, booking request, go-ahead, confirmation proof, confirm.
   const entity = (await q<{ id: string }>(`select id from public.legal_entities where code = 'HOLIDAY_CHACHA'`))[0]!.id;
   const { supplierId } = await asUser<{ supplierId: string }>(USERS.purchase.id, 'select public.supplier_create($1, $2::jsonb) as r', [entity, JSON.stringify({
@@ -286,9 +260,9 @@ test('8. after a real supplier confirmation the Accounts return is refused with 
     randomUUID()]);
   await asUser(USERS.purchase.id, 'select public.purchase_booking_request_send($1, $2, $3, $4::text[], $5, $6, $7) as r', [task, 1, 'desk@example.test', [],
     `Booking request · ACCSC-${stamp}`, 'Synthetic body.', randomUUID()]);
-  const ga = (await q<{ id: string; row_version: number }>(`select id, row_version from public.purchase_go_ahead_requests where task_id = $1 and status = 'pending'`,
-    [task]))[0]!;
-  await asUser(USERS.accA.id, 'select public.purchase_go_ahead_decide($1, $2, $3, $4, $5) as r', [ga.id, 'approve', null, ga.row_version, randomUUID()]);
+  // Declutter DC4: the package approval is the go-ahead for its hotel; no separate go-ahead request is made.
+  expect(await q(`select 1 from public.purchase_go_ahead_requests where task_id = $1 and status = 'pending'`, [task])).toEqual([]);
+  expect((await q<{ s: string }>('select authz.purchase_go_ahead_state($1) as s', [task]))[0]!.s).toBe('approved');
   const proof = await asUser<{ evidenceId: string; objectPath: string }>(USERS.purchase.id, 'select public.purchase_evidence_begin($1, $2, $3, $4, $5, $6) as r',
     [task, 'supplier_confirmation', 'supplier.pdf', 'application/pdf', 2048, sha()]);
   await putObject('purchase-evidence', proof.objectPath);
@@ -299,8 +273,9 @@ test('8. after a real supplier confirmation the Accounts return is refused with 
   await expect(asUser(USERS.accA.id, 'select public.accounts_review_return($1, $2, $3) as r', [v.versionId, 'Synthetic return after confirmation',
     randomUUID()])).rejects.toThrow(/^review_return_committed$/);
   const acc = await session(browser, 'accA');
-  await acc.page.goto(`/app/accounts/deals/${dealId}`);
-  await acc.page.getByRole('tab', { name: 'Review' }).or(acc.page.getByRole('link', { name: 'Review', exact: true })).first().click();
+  // Declutter DC4: the old Review tab is the Package tab (the old `?tab=review` address opens it too).
+  await acc.page.goto(`/app/accounts/deals/${dealId}?tab=review`);
+  await expect(acc.page.locator('[data-slot="accounts-deal-tab"]')).toHaveAttribute('data-tab', 'package');
   await expect(acc.page.getByText(/ask the branch Manager to start a cancellation/).first()).toBeVisible();
   await expect(acc.page.getByRole('button', { name: /^return/i })).toHaveCount(0);
   await acc.ctx.close();

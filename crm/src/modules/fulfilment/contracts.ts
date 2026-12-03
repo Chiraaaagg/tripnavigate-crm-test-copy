@@ -416,7 +416,8 @@ export const ISSUE_TEXT: Record<BookingIssueCode, string> = {
   id_proof_missing: 'Attach an identity proof (Aadhaar card or another ID) for every adult traveller.',
   // B1.2 (0200)
   // BR-10
-  quote_acceptance_stale: 'This booking differs from the quotation the customer accepted. Upload their new written OK.',
+  // Declutter (3 December 2026): Book now reads no quotation, so the text names only what to do.
+  quote_acceptance_stale: 'The booking changed after the customer’s OK. Upload their new written OK.',
   // Booking form (Mercury money-privacy-copy.md A.8; the screens add names, dates and counts where they know them)
   pax_missing: 'Enter the total number of passengers (1 to 100).',
   pax_types_exceeded: 'More passengers are named than the adult, child and infant counts allow. Change the counts or remove a passenger.',
@@ -979,7 +980,7 @@ export const WORKFLOW_SETTING_LABEL: Record<WorkflowSettingKey, { title: string;
   deals_work_filters: {
     title: 'Work filters on the Deals list',
     detail:
-      'On: Sales and branch Managers see the filters Needs booking, Drafts, Missing details and Returned on the Deals list, each showing exactly the deals behind the same number on Home, longest waiting first. The Home rows for those numbers open the Deals list with that filter. Needs booking shows only while “Count of won deals with no booking (on Home)” is on. Other roles see the list as before. Off: the Deals list shows All, Owned by you and Assigned to you as before, and the Home rows open the full list. Nothing is created, changed or deleted either way.',
+      'On: Sales and branch Managers see the filters Needs booking, Drafts, Missing details and Returned on the Deals list, each showing exactly the deals behind the same number on Home, longest waiting first. The Home rows for those numbers open the Deals list with that filter. Needs booking shows only while “Count of won deals with no booking (on Home)” is on. Other roles see the list as before. Off: the Deals list shows All, Mine and Assigned to you as before, and the Home rows open the full list. Nothing is created, changed or deleted either way.',
   },
   // Redesign leftovers item 2 (phone-search-contract.md section 9, ST-1 to ST-3).
   phone_search: {
@@ -1010,11 +1011,11 @@ export const WORKFLOW_SETTING_LABEL: Record<WorkflowSettingKey, { title: string;
     detail:
       "On: the Accounts person who records a customer payment may also check it, reverse it and mark its cheque cleared. The Deal's own Sales person never checks that Deal's money. Off: a second Accounts person checks each customer payment, as before.",
   },
-  // DA-171 / DA-172 (copy-catalogue §16.11).
+  // DA-171 / DA-172 (copy-catalogue §16.11). Declutter (3 Dec 2026): bookings only, title as on Settings (SWITCH_WORDS).
   prefill_auto_fill: {
-    title: 'Fill new bookings and quotations from Bitrix',
+    title: 'Fill new bookings from Bitrix',
     detail:
-      'On: when staff start a booking or create a quotation, empty fields get the Bitrix dates and contact details once, marked “From Bitrix”. Nothing is filled later, on reload, or over what staff typed or cleared. Billing, GSTIN, ID consent and the contact check are never filled. On also changes checking: one “I checked these Bitrix details” per section replaces the per-field buttons, a section saved without a check shows “saved, not checked”, and ticking the customer contact check also marks the mobile and email from Bitrix as checked. Older drafts get a “Fill empty fields from Bitrix” button. Off: staff use the “Use Bitrix value” buttons as before. Switching fills no existing draft, and values already filled stay. Needs “Read trip facts from Bitrix” on.',
+      'On: when staff start a booking, empty fields get the Bitrix dates and contact details once, marked “From Bitrix”. Nothing is filled later, on reload, or over what staff typed or cleared. Billing, GSTIN, ID consent and the contact check are never filled. On also changes checking: one “I checked these Bitrix details” per section replaces the per-field buttons, a section saved without a check shows “saved, not checked”, and ticking the customer contact check also marks the mobile and email from Bitrix as checked. Older drafts get a “Fill empty fields from Bitrix” button. Off: staff use the “Use Bitrix value” buttons as before. Switching fills no existing draft, and values already filled stay. Needs “Read trip facts from Bitrix” on.',
   },
 };
 
@@ -1188,9 +1189,9 @@ export const CHECKLIST_TEXT: Record<IntakeChecklistCode, string> = {
   id_proof_missing: ISSUE_TEXT.id_proof_missing,
   id_proof_missing_child: 'No identity proof is attached for this child or infant yet. Attach it when the customer sends it.',
   quote_acceptance_stale: ISSUE_TEXT.quote_acceptance_stale,
-  quote_details_changed: 'Extra beds, children without a bed, bed remarks or meals changed from the accepted quotation. Check with the customer if needed.',
+  quote_details_changed: 'Extra beds, children without a bed, bed remarks or meals changed after the customer’s OK. Check with the customer if needed.',
   // Booking form (Echo review A L3): also when the passenger counts differ (readiness then adds quote_acceptance_stale).
-  quote_party_differs: 'Passenger counts differ from the accepted quotation. Get fresh written acceptance.',
+  quote_party_differs: 'Passenger counts changed after the customer’s OK. Get fresh written acceptance.',
   prefill_unchecked: 'Some details were filled from Bitrix and nobody has checked them yet. Check them, then mark them checked.',
   billing_unverified: 'Accounts still needs to check the Bill To details. You can submit; Accounts checks them in the booking review.',
   pax_missing: ISSUE_TEXT.pax_missing,
@@ -2412,13 +2413,13 @@ export const BOOK_NOW_TEXT = {
   identityAskedLater: 'Passport details are asked in step 3.',
 } as const;
 
+/**
+ * Declutter (3 December 2026, fixes-booknow.md "Submit dialog"): two plain lines. submitDialogLines
+ * (b11/book-fields.ts) adds the "Tasks: …" line after them; the {versionNo} / {taskCount} fills stay supported.
+ */
 export const BOOK_SUBMIT_DIALOG_TEXT = {
-  title: 'Submit this booking and create tasks?',
-  body: [
-    'This freezes version {versionNo} as the accepted version. It can only change if Accounts returns it.',
-    'It creates {taskCount} internal {taskNoun}: one per sold service, once.',
-    'It does not book anything, pay anyone, contact the customer, raise an invoice or change Bitrix.',
-  ],
+  title: 'Submit this booking?',
+  body: ['The details lock and each team gets a task for its service.', 'Nothing is booked or paid yet, and the customer is not contacted.'],
   confirmLabel: 'Submit booking and create tasks',
   cancelLabel: 'Go back',
 } as const;
@@ -3188,7 +3189,7 @@ export const B12_SWITCH_TEXT: Record<B12SwitchKey, { title: string; detail: stri
   bitrix_trip_facts_read: {
     title: 'Read trip facts from Bitrix',
     // DA-174
-    detail: 'Reads Booking Notes, traveller count, tour dates, Customer Type and the linked contact from Bitrix for bookings and quotations. Read only: nothing is written to Bitrix. “Fill new bookings and quotations from Bitrix” needs this switch on.',
+    detail: 'Reads Booking Notes, traveller count, tour dates, Customer Type and the linked contact from Bitrix for bookings. Read only: nothing is written to Bitrix. “Fill new bookings from Bitrix” needs this switch on.',
     // S-12 / DA-257: "Staff still choose" is false while the fill switch is on.
     onNote: 'Reads Bitrix trip facts from now on. Nothing is written to Bitrix.',
     offNote: 'Bitrix trip facts are no longer read. Values already used stay as they are.',

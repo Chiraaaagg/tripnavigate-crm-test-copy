@@ -1,4 +1,4 @@
-import { BadgeCheck, CircleHelp, Hotel, Landmark, Mail, Phone, Star } from 'lucide-react';
+import { Hotel, Mail, Phone, Star } from 'lucide-react';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { StatusBadge } from '@/components/ui/badge';
@@ -14,23 +14,29 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Tabs } from '@/components/ui/tabs';
 import { UnavailableAction } from '@/views/accounts/supplier-forms';
 import type { DeskResult } from '@/views/accounts-desk/desk-kit';
+import { dayText } from '@/lib/format';
+import { formatPaise } from '@/modules/deals/dto';
+import { PAYMENT_MADE_MODE_LABEL, type PaymentMadeDepartment, type PaymentMadeSupplierRow } from '@/modules/payments-made/contracts';
 import { formatIst } from '@/views/deal-labels';
 import { ContactDialog, ContactIcon, DuplicateWarnings, LinkHotelDialog, RemoveContactDialog, SupplierDetailsForm, UnlinkHotelDialog, type SupplierFormActions } from './forms';
-import { BANK_WORD, CHANGE_SOURCE_WORD, fieldWord, HOTEL_SOURCE_WORD, KIND_LABEL, SERVICE_LABEL, stateText, historyValueWord, VERIFICATION_WORD } from './labels';
-import { supplierNext, supplierTabHref, type SupplierTab } from './tabs';
+import { CHANGE_SOURCE_WORD, fieldWord, HOTEL_SOURCE_WORD, KIND_LABEL, SERVICE_LABEL, stateText, historyValueWord } from './labels';
+import { SupplierStatusCell } from './register';
+import { supplierTabHref, type SupplierTab } from './tabs';
 import type { CatalogueHotelSearch, SupplierMaster, SupplierServiceType, SupplierViewer } from './types';
 
 /*
  * Supplier page (Accounts phase 2 contract 5.7 R-A2, 11.9; UX redesign R3,
- * DM-21): the record header (back link, kind, name, details and bank state,
- * "Next:" with the one button the viewer can use, or who acts next); possible
- * duplicates as a warning (never a block); pill link tabs Details · Bank
- * details · Contacts · Hotels sold · History (each a ?tab= address, so they
- * work without script; old addresses open the same tab, see tabs.ts). Bank
- * details are their own tab and keep the existing section (passed in by the
- * route), so bank approval, its permission and payment holds are unchanged.
- * "Payments on hold" in the header links to that tab. History never shows
- * bank numbers; PAN is masked unless the reader is Accounts or a Manager.
+ * DM-21; declutter DC3, 3 Dec 2026): the record header (back link, kind,
+ * name, Active or Archived); possible duplicates as a warning (never a
+ * block); pill link tabs Details · Contacts · Hotels sold · History (each a
+ * ?tab= address, so they work without script; old addresses open the same
+ * tab, and the old ?tab=bank opens Details, see tabs.ts). Declutter DC3
+ * removed the details check, the bank details tab and the "Next:" line from
+ * this page (no second-person verify; supplier payments are recorded on
+ * tasks, not approved). Details ends with "Payments made": the payments
+ * recorded on tasks to this supplier (amounts paid only; never a selling
+ * price, margin or customer payment). History never shows bank numbers; PAN
+ * is masked unless the reader is Accounts or a Manager.
  */
 
 export { SUPPLIER_TABS, supplierTabFrom, type SupplierTab } from './tabs';
@@ -53,8 +59,7 @@ export function SupplierMasterPage({
   states,
   actions,
   searchHotels,
-  verifyAction,
-  bank,
+  paymentsMade,
   justCreated,
   preview,
 }: {
@@ -67,10 +72,11 @@ export function SupplierMasterPage({
   /** Editors only (Purchase for non-flight suppliers, Flight for flight suppliers); null = read only. */
   actions?: SupplierFormActions | null;
   searchHotels?: CatalogueHotelSearch | null;
-  /** The existing Verify form (Manager); shown when can.verify. */
-  verifyAction?: ReactNode;
-  /** The existing bank details section (revisions, approve, record new). */
-  bank?: ReactNode;
+  /**
+   * Payments made to this supplier, recorded on tasks (declutter DC3). The
+   * route loads them; 'error' shows one warning line; undefined hides the card.
+   */
+  paymentsMade?: PaymentMadeSupplierRow[] | 'error';
   justCreated?: boolean;
   preview?: SupplierPagePreview;
 }) {
@@ -81,9 +87,6 @@ export function SupplierMasterPage({
   const serviceChoices: SupplierServiceType[] = s.serviceTypes.includes('flight') ? ['flight'] : ['hotel', 'transfer', 'activity'];
   const backLink = back ?? (viewer === 'flight' ? { href: '/app/flight', label: 'Back to Flight tasks' } : { href: basePath, label: 'Back to suppliers' });
   const shown: SupplierTab = tab === 'hotels' && !sellsHotels ? 'details' : tab;
-  const next = supplierNext(s, { canEdit, tab: shown, bankHref: href('bank') });
-  const v = VERIFICATION_WORD[s.verification];
-  const b = BANK_WORD[s.bankState];
   return (
     <div className="flex flex-col gap-5 font-sans text-base text-copy">
       <RecordHeader
@@ -91,41 +94,12 @@ export function SupplierMasterPage({
         back={backLink}
         recordId={`Supplier · ${KIND_LABEL[s.kind]}`}
         title={<span className="block wrap-anywhere">{s.name}</span>}
-        status={
-          <>
-            <StatusBadge tone={v.tone} icon={s.verification === 'verified' ? BadgeCheck : CircleHelp} wrap>
-              <span className="sr-only">Details: </span>
-              {v.word}
-            </StatusBadge>
-            {s.bankState === 'on_hold' ? (
-              // The hold stops payments: the badge links to the place to fix it (DM-21).
-              <Link href={href('bank')} className={cn('inline-flex max-w-full flex-wrap items-center gap-x-2 gap-y-1 rounded-chip no-underline', focusRing)} data-slot="hold-link">
-                <StatusBadge tone={b.tone} icon={Landmark} wrap>
-                  {b.word}
-                </StatusBadge>
-                <span className="font-medium text-brand-strong underline underline-offset-4 hover:text-brand-deep">Bank details</span>
-              </Link>
-            ) : (
-              <StatusBadge tone={b.tone} icon={Landmark} wrap>
-                {b.word}
-              </StatusBadge>
-            )}
-            {s.status === 'archived' ? <span className="text-copy">Archived</span> : null}
-            {s.verification === 'verified' && s.verifiedAt ? (
-              <span className="text-copy">
-                Verified{s.verifiedByName ? ` by ${s.verifiedByName}` : ''} · {formatIst(s.verifiedAt)}
-              </span>
-            ) : null}
-          </>
-        }
-        next={next.button || next.mine ? { text: next.text, button: next.button } : null}
-        nextWho={next.button || next.mine ? undefined : next.text}
-        actions={s.can.verify ? verifyAction : undefined}
+        status={<SupplierStatusCell row={s} />}
       />
       {justCreated ? (
         <Notice tone="success" role="status">
           <p>
-            <strong>Done: </strong>Supplier added. Its details are marked “Not verified”.
+            <strong>Done: </strong>Supplier added.
           </p>
         </Notice>
       ) : null}
@@ -136,7 +110,6 @@ export function SupplierMasterPage({
         variant="pill"
         items={[
           { href: href('details'), label: 'Details', current: shown === 'details' },
-          { href: href('bank'), label: 'Bank details', current: shown === 'bank' },
           // R3 integration: the counts come from the record already loaded (no extra read), as before the redesign.
           { href: href('contacts'), label: 'Contacts', current: shown === 'contacts', count: activeContacts.length },
           ...(sellsHotels ? [{ href: href('hotels'), label: 'Hotels sold', current: shown === 'hotels', count: s.hotels.length }] : []),
@@ -150,7 +123,6 @@ export function SupplierMasterPage({
             <CardHeader>
               <div className="min-w-0">
                 <CardTitle id="sup-details">Details</CardTitle>
-                {canEdit ? <CardDescription>Change and save. A change of name, kind, GSTIN, PAN or state needs a Manager’s check again.</CardDescription> : null}
               </div>
             </CardHeader>
             <CardBody>
@@ -164,7 +136,7 @@ export function SupplierMasterPage({
         </Card>
       ) : null}
 
-      {shown === 'bank' ? (bank ?? <BankSummary s={s} />) : null}
+      {shown === 'details' && paymentsMade !== undefined ? <SupplierPaymentsMade rows={paymentsMade} /> : null}
 
       {shown === 'contacts' ? (
         <Card>
@@ -345,29 +317,70 @@ function SupplierFacts({ s, states, showLedger }: { s: SupplierMaster; states: R
   );
 }
 
-/** Bank state from R-A2 when the bank details section is not shown here (revision, status and last 4 only). */
-function BankSummary({ s }: { s: SupplierMaster }) {
+export const SUPPLIER_PAYMENTS_TEXT = {
+  title: 'Payments made',
+  subtitle: 'Recorded on tasks.',
+  listLabel: 'Payments made to this supplier',
+  empty: 'No payments recorded for this supplier yet.',
+  loadFailed: 'Payments made could not be loaded. Reload the page to try again.',
+} as const;
+
+const TASK_WORD: Record<PaymentMadeDepartment, string> = { purchase: 'Purchase task', flight: 'Flight task', visa: 'Visa task' };
+
+/** Where a supplier payment row links: the task it was recorded on (Purchase opens its Work tab). */
+export function supplierPaymentTaskHref(p: Pick<PaymentMadeSupplierRow, 'department' | 'taskId'>): string {
+  const id = encodeURIComponent(p.taskId);
+  if (p.department === 'flight') return `/app/flight/${id}`;
+  if (p.department === 'visa') return `/app/visa/${id}`;
+  return `/app/purchase/${id}?tab=work`;
+}
+
+function paise(v: string): string {
+  try {
+    return formatPaise(v);
+  } catch {
+    return v;
+  }
+}
+
+/**
+ * "Payments made" on the supplier page (declutter DC3; prototype
+ * 40-purchase.js renderSupplier): one line per payment recorded on a task:
+ * task link · amount · how paid · date · Deal. Read only; payments are
+ * recorded and cancelled on the task itself.
+ */
+export function SupplierPaymentsMade({ rows }: { rows: PaymentMadeSupplierRow[] | 'error' }) {
+  const T = SUPPLIER_PAYMENTS_TEXT;
   return (
     <Card>
-      <section aria-labelledby="sup-bank-summary">
+      <section aria-labelledby="sup-payments">
         <CardHeader>
           <div className="min-w-0">
-            <CardTitle id="sup-bank-summary">Bank details</CardTitle>
-            <CardDescription>A Manager who did not record them approves new bank details. Payments wait until then.</CardDescription>
+            <CardTitle id="sup-payments">{T.title}</CardTitle>
+            <CardDescription>{T.subtitle}</CardDescription>
           </div>
         </CardHeader>
         <CardBody>
-          {s.bank ? (
-            <p className="m-0 text-ink">
-              Revision {s.bank.revisionNo} · {s.bank.status === 'approved' ? 'Approved' : 'Not approved yet'} ·{' '}
-              <span className="whitespace-nowrap tabular-nums">
-                <span aria-hidden="true">•••• </span>
-                <span className="sr-only">account ending </span>
-                {s.bank.accountLast4}
-              </span>
-            </p>
+          {rows === 'error' ? (
+            <Notice tone="warning" role="status">
+              <p>{T.loadFailed}</p>
+            </Notice>
+          ) : rows.length === 0 ? (
+            <p className="m-0 text-quiet">{T.empty}</p>
           ) : (
-            <p className="m-0 text-quiet">No bank details recorded.</p>
+            <ul className="m-0 flex list-none flex-col divide-y divide-line p-0" aria-label={T.listLabel}>
+              {rows.map((p) => (
+                <li key={p.id} className="m-0 py-2.5">
+                  <Link href={supplierPaymentTaskHref(p)} className={cn('rounded-chip font-medium text-brand-strong underline underline-offset-4 hover:text-brand-deep', focusRing)}>
+                    {TASK_WORD[p.department] ?? 'Task'}
+                    <span className="sr-only"> for {p.dealReference}</span>
+                  </Link>{' '}
+                  <span className="text-sm text-copy tabular-nums">
+                    · {paise(p.amountPaise)} · {PAYMENT_MADE_MODE_LABEL[p.paymentMode] ?? p.paymentMode} · {dayText(p.paidOn)} · {p.dealReference}
+                  </span>
+                </li>
+              ))}
+            </ul>
           )}
         </CardBody>
       </section>

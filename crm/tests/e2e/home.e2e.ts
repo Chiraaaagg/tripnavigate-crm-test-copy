@@ -9,18 +9,20 @@ import { homeRowButtonText, homeRowsFor, type HomeRow } from '../../src/views/ho
 
 /**
  * Home "What needs you" (Direction A HO-01, R0; UX redesign R2 SL-1, SL-19,
- * DM-18) through the design preview states (synthetic props). Home reads
- * nothing new: the role-scoped my_work_counts, shown only for the roles they
- * apply to (plan T4). Rows with something waiting have one button named for
- * the count; rows with nothing waiting have no button and sit folded below;
- * the top waiting row's button is the page's one primary action. Every link on
- * Home is one the menu already offers.
+ * DM-18; declutter 3 December 2026) through the design preview states
+ * (synthetic props). Home reads nothing new: the role-scoped my_work_counts,
+ * shown only for the roles they apply to (plan T4), with the declutter's short
+ * row names and no rows for hidden areas. Rows with something waiting have one
+ * button named for the count; rows with nothing waiting have no button and sit
+ * folded below; the top waiting row's button is the page's one primary action,
+ * and the header has a button only when nothing waits. Every link on Home is
+ * one the menu already offers.
  */
 
 test.use(LOCAL_NETWORK_ACCESS_OFF);
 
 const AXE_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
-// Batch 3: the Sales and Manager Home with the two quotation rows (FP-081).
+// Batch 3 states (b3-home-*) still pass the quotation counts; the declutter shows no quotation row for them.
 /**
  * The Settings area addresses of each Home preview viewer, as settingsTabsFor gives them (src/modules/settings/contracts.ts;
  * each area's link and the addresses that mark it): the Super Admin preview viewer holds every right, including the
@@ -114,13 +116,16 @@ test.describe('Home: content and permissions', () => {
   test('greeting, then straight to the work: one primary action, the top waiting row named for the count; no "Your deals" counts', async ({ page }) => {
     await open(page, 'home-manager');
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Welcome, Synthetic Manager Delhi');
-    // The top waiting row's button is the page's one primary action (design plan 2.2). Its row label is
-    // screen-reader-only text; Chromium puts a space before it in the name, so the name is matched with \W+.
-    await expect(page.locator('main header').getByRole('link', { name: /^Open 5 drafts\W+Booking drafts you can continue$/ })).toHaveAttribute('href', '/app/deals');
+    // Declutter: the top waiting row's own button is the page's one primary action; the header has no button
+    // while work waits. Its row label is screen-reader-only text; Chromium puts a space before it in the name,
+    // so the name is matched with \W+.
+    await expect(needs(page).getByRole('link', { name: /^Open 5 drafts\W+Booking drafts to finish$/ })).toHaveAttribute('href', '/app/deals');
+    await expect(needs(page).locator('tbody tr').first().locator('[data-slot="home-primary"]')).toHaveCount(1);
+    await expect(page.locator('main header').getByRole('link')).toHaveCount(0);
     // Exactly one element in main carries the brand emphasis (fill or outline), and it is the one primary action.
     expect(await brandEmphasis(page.locator('main'))).toHaveLength(1);
     // primaryActions reads innerText, which includes the screen-reader-only row label.
-    expect(await primaryActions(page.locator('main'))).toEqual([expect.stringMatching(/^Open 5 drafts(\W+Booking drafts you can continue)?$/)]);
+    expect(await primaryActions(page.locator('main'))).toEqual([expect.stringMatching(/^Open 5 drafts(\W+Booking drafts to finish)?$/)]);
     // SL-19, DM-18: the Deal ownership counts repeated the Deals list and are gone; "What needs you" comes first.
     await expect(page.getByRole('region', { name: 'Your deals' })).toHaveCount(0);
     await expect(page.locator('main')).not.toContainText('Deals you can open');
@@ -130,30 +135,24 @@ test.describe('Home: content and permissions', () => {
 
   test('"What needs you": waiting rows with one button named for the count; nothing-waiting rows folded, no button; the Manager placeholder is hidden', async ({ page }) => {
     await open(page, 'home-manager');
-    // DA-134 / Echo M3: no total of overlapping rows (5 drafts, 1 of them missing details, is not 6 things).
-    await expect(page.locator('main header')).toContainText('Work is waiting for you below.');
+    // DA-134 / Echo M3, declutter: the header counts lists, never a total of overlapping rows; a Manager's cover the branch.
+    await expect(page.locator('main header')).toContainText('2 lists have work waiting for you in your branch.');
     await expect(page.locator('main header')).not.toContainText(/\d+ things? needs?/);
-    // Each count names its scope (owner handoff 19 October): a Manager's cover their branches too.
-    await expect(rowLabels(page)).toHaveText([
-      'Booking drafts you can continue',
-      'Booking drafts missing details (your deals and branches)',
-      'Confirmed deals needing a booking (your deals and branches)',
-    ]);
+    // Declutter: short row names; "missing details" is part of the one drafts row.
+    await expect(rowLabels(page)).toHaveText(['Booking drafts to finish', 'Confirmed deals needing a booking']);
+    await expect(needs(page)).not.toContainText('(your deals');
+    await expect(needs(page)).not.toContainText('missing details');
     const buttons = needs(page).locator('tbody').getByRole('link');
     // Visible words named for the count, then the screen-reader-only row label (text content reads both).
-    await expect(buttons).toHaveText([
-      'Open 5 drafts: Booking drafts you can continue',
-      'Complete 1 draft: Booking drafts missing details (your deals and branches)',
-      'Start 2 bookings: Confirmed deals needing a booking (your deals and branches)',
-    ]);
-    await expect(needs(page).getByRole('link', { name: /^Start 2 bookings\W+Confirmed deals needing a booking \(your deals and branches\)$/ })).toHaveAttribute('href', '/app/deals');
+    await expect(buttons).toHaveText(['Open 5 drafts: Booking drafts to finish', 'Start 2 bookings: Confirmed deals needing a booking']);
+    await expect(needs(page).getByRole('link', { name: /^Start 2 bookings\W+Confirmed deals needing a booking$/ })).toHaveAttribute('href', '/app/deals');
     // SL-19: a row with nothing waiting has no button; it sits in the fold, closed until opened.
     await expect(needs(page).locator('table')).not.toContainText('Nothing waiting');
     await expect(quiet(page).locator('summary')).toHaveText('Nothing waiting in 1 other list');
     await expect(quiet(page)).not.toHaveAttribute('open', '');
     await quiet(page).locator('summary').click();
     // Each quiet row is its label plus the screen-reader-only ": nothing waiting".
-    await expect(quietLabels(page)).toHaveText(['Returned by Accounts (your deals and branches): nothing waiting']);
+    await expect(quietLabels(page)).toHaveText(['Returned by Accounts: nothing waiting']);
     await expect(quiet(page).getByRole('link')).toHaveCount(0);
     await expect(needs(page)).not.toContainText('Requests to approve');
   });
@@ -195,25 +194,27 @@ test.describe('Home: content and permissions', () => {
 
   test('each role sees only the counts that apply to it (no Sales-only zeros)', async ({ page }) => {
     await open(page, 'home-sales');
-    await expect(rowLabels(page)).toHaveText(['Booking drafts you can continue', 'Returned by Accounts (your deals)', 'Booking drafts missing details (your deals)']);
-    await expect(quietLabels(page)).toHaveText(['Confirmed deals needing a booking (your deals): nothing waiting']);
+    await expect(page.locator('main header')).toContainText('2 lists have work waiting for you.');
+    await expect(rowLabels(page)).toHaveText(['Booking drafts to finish', 'Returned by Accounts']);
+    await expect(quietLabels(page)).toHaveText(['Confirmed deals needing a booking: nothing waiting']);
     await open(page, 'home-accounts');
-    await expect(rowLabels(page)).toHaveText([
-      'Bookings to review in your companies',
-      'Receipts to verify (recorded by someone else)',
-      'Reported payments to check in your companies',
-    ]);
-    await expect(quietLabels(page)).toHaveText(['Department costs to review (submitted by someone else): nothing waiting']);
-    await expect(needs(page).getByRole('link', { name: /^Verify 2 receipts\W+Receipts to verify/ })).toHaveAttribute('href', '/app/accounts?filter=awaiting_verification');
-    await expect(page.locator('main header').getByRole('link', { name: /^Review 4 bookings\W+Bookings to review/ })).toHaveAttribute('href', '/app/accounts?filter=needs_review');
+    // Declutter: Packages to approve, Customer payments to check, and receipts only while some are left; no
+    // Department costs row (a hidden area). Both payment rows open Customer payments.
+    await expect(rowLabels(page)).toHaveText(['Packages to approve', 'Customer payments to check', 'Receipts left unchecked']);
+    await expect(quiet(page)).toHaveCount(0);
+    await expect(needs(page)).not.toContainText('Department costs');
+    await expect(needs(page).getByRole('link', { name: /^Check 2 receipts\W+Receipts left unchecked$/ })).toHaveAttribute('href', '/app/accounts/claims');
+    await expect(needs(page).getByRole('link', { name: /^Check 1 payment\W+Customer payments to check$/ })).toHaveAttribute('href', '/app/accounts/claims');
+    await expect(needs(page).getByRole('link', { name: /^Review 4 packages\W+Packages to approve$/ })).toHaveAttribute('href', '/app/accounts');
+    expect(await primaryActions(page.locator('main'))).toEqual([expect.stringMatching(/^Review 4 packages(\W+Packages to approve)?$/)]);
     await open(page, 'home-multi-role');
     // Batch 1: drafts read draftsToContinue on their own row; the other role's queue is a separate row
     // (waitingForMe minus the drafts), so a Sales + Purchase person sees both, never one merged total.
-    await expect(rowLabels(page).nth(0)).toHaveText('Booking drafts you can continue');
+    await expect(rowLabels(page).nth(0)).toHaveText('Booking drafts to finish');
     await expect(needs(page).locator('tbody tr td:nth-child(2)').nth(0)).toHaveText('3');
-    const purchaseRow = needs(page).locator('tbody tr', { hasText: 'Purchase tasks not taken yet, or yours in progress' });
+    const purchaseRow = needs(page).locator('tbody tr', { hasText: 'Purchase tasks to take or finish' });
     await expect(purchaseRow).toContainText('4');
-    await expect(purchaseRow.getByRole('link')).toHaveText('Open 4 tasks: Purchase tasks not taken yet, or yours in progress');
+    await expect(purchaseRow.getByRole('link')).toHaveText('Open 4 tasks: Purchase tasks to take or finish');
     await expect(purchaseRow.getByRole('link')).toHaveAttribute('href', '/app/purchase');
     // Declutter DC0: Rate contracts is a hidden area, so Purchase has no "Rate contracts" link.
     await expect(page.getByRole('navigation', { name: 'Main' }).getByRole('link')).toHaveText(['Home', 'Deals', 'Purchase tasks', 'Suppliers']);
@@ -222,7 +223,8 @@ test.describe('Home: content and permissions', () => {
   test('the Visa desk is one click from Home', async ({ page }) => {
     await open(page, 'b11-home-visa');
     // The waiting Visa row is the page's one primary action, named for the count.
-    await expect(page.locator('main header').getByRole('link', { name: /^Open 2 tasks\W+Visa and passport tasks/ })).toHaveAttribute('href', '/app/visa');
+    await expect(needs(page).getByRole('link', { name: /^Open 2 tasks\W+Visa and passport tasks to take or finish$/ })).toHaveAttribute('href', '/app/visa');
+    expect(await primaryActions(page.locator('main'))).toEqual([expect.stringMatching(/^Open 2 tasks(\W+Visa and passport tasks to take or finish)?$/)]);
   });
 
   test('Super Admin with no work role: the one primary opens Settings work, not an empty Deals list (Echo L10)', async ({ page }) => {
@@ -243,9 +245,9 @@ test.describe('Home: content and permissions', () => {
     await expect(page.locator('main header')).toContainText('Nothing needs you right now.');
     await expect(needs(page).locator('table')).toHaveCount(0);
     await expect(page.locator('main [data-slot="empty-state"]')).toHaveCount(1);
-    await expect(quiet(page).locator('summary')).toHaveText('Nothing waiting in 4 lists');
+    await expect(quiet(page).locator('summary')).toHaveText('Nothing waiting in 3 lists');
     await quiet(page).locator('summary').click();
-    await expect(quietLabels(page)).toHaveCount(4);
+    await expect(quietLabels(page)).toHaveCount(3);
     await expect(quiet(page).getByRole('link')).toHaveCount(0);
     expect(await primaryActions(page.locator('main'))).toEqual(['Go to deals']);
     await expect(page.locator('main header').getByRole('link', { name: 'Go to deals' })).toHaveAttribute('href', '/app/deals');
@@ -260,11 +262,15 @@ test.describe('Home: content and permissions', () => {
     expect(await primaryActions(page.locator('main'))).toEqual(['Go to deals']);
   });
 
-  test('"Not available yet" is on demand (closed until opened)', async ({ page }) => {
+  test('declutter: no "What this CRM does not do yet" fold and no quotation rows, also for the Batch 3 states', async ({ page }) => {
     await open(page, 'home-sales');
+    await expect(page.getByText('What this CRM does not do yet')).toHaveCount(0);
     await expect(page.getByRole('region', { name: 'Not available yet' })).toHaveCount(0);
-    await page.getByText('What this CRM does not do yet').click();
-    await expect(page.getByRole('region', { name: 'Not available yet' })).toContainText('Sales leads, follow-ups and stages stay in Bitrix.');
+    for (const state of ['b3-home-sales', 'b3-home-manager']) {
+      await open(page, state);
+      await expect(page.locator('main')).not.toContainText(/quotation/i);
+      await expect(page.locator('main a[href^="/app/quotations"]')).toHaveCount(0);
+    }
   });
 
   test('Home links show the design-system focus outline (brand blue)', async ({ page }) => {
@@ -289,10 +295,11 @@ test.describe('Home: row buttons and the menu gate (pure functions, no page)', (
     expect(homeRowButtonText(row({ count: 1 }))).toBe('Open 1 draft');
     expect(homeRowButtonText(row({ count: 1250 }))).toBe('Open 1,250 drafts');
     expect(homeRowButtonText(row({ key: 'returnedToMe', count: 2 }))).toBe('Fix 2 bookings');
-    expect(homeRowButtonText(row({ key: 'receiptsToVerify', count: 3 }))).toBe('Verify 3 receipts');
-    expect(homeRowButtonText(row({ key: 'flightPaymentsMissing', count: 2 }))).toBe('Pay 2 batches');
+    expect(homeRowButtonText(row({ key: 'receiptsToVerify', count: 3 }))).toBe('Check 3 receipts');
+    expect(homeRowButtonText(row({ key: 'claimsToProcess', count: 1 }))).toBe('Check 1 payment');
+    expect(homeRowButtonText(row({ key: 'flightReadyToFinish', count: 2 }))).toBe('Finish 2 tickets');
     // The combined row counts the queue it opens; across several roles it says "waiting".
-    expect(homeRowButtonText(row({ key: 'waitingForMe', count: 4, href: '/app/accounts?filter=needs_review' }))).toBe('Review 4 bookings');
+    expect(homeRowButtonText(row({ key: 'waitingForMe', count: 4, href: '/app/accounts', label: 'Packages to approve' }))).toBe('Review 4 packages');
     expect(homeRowButtonText(row({ key: 'waitingForMe', count: 7, label: 'Waiting for you across your roles' }))).toBe('Open 7 waiting');
     // A row that opens one record keeps its words: the count may cover more than that record.
     expect(homeRowButtonText(row({ key: 'salesFlightChangesToDecide', count: 2, href: '/app/deals/d1?tab=services', action: 'Open the deal' }))).toBe('Open the deal');
@@ -303,7 +310,7 @@ test.describe('Home: row buttons and the menu gate (pure functions, no page)', (
     const rows = [
       row({ key: 'draftsToContinue', href: '/app/deals' }),
       row({ key: 'purchaseTasksNotTaken', href: '/app/purchase' }),
-      row({ key: 'receiptsToVerify', href: '/app/accounts?filter=awaiting_verification' }),
+      row({ key: 'receiptsToVerify', href: '/app/accounts/claims' }),
       row({ key: 'salesVisaResultsToSee', href: '/app/deals/d1?tab=services#visa-results' }),
     ];
     const sales: SectionsViewer = { canAdministerStaff: false, canManageGrants: false };

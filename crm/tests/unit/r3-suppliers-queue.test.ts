@@ -13,24 +13,29 @@ const S = '/app/purchase/suppliers';
 const R = '/app/purchase/rate-contracts';
 
 describe('suppliers register chips', () => {
-  it('each chip is one of the existing filter addresses', () => {
+  it('declutter DC3: only "All suppliers" and "Archived"; each is one of the existing filter addresses', () => {
     const chips = supplierStateChips(S, {});
     expect(chips.map((c) => [c.label, c.href])).toEqual([
       ['All suppliers', S],
-      ['Not verified', `${S}?verification=unverified`],
-      ['Payments on hold', `${S}?bankState=on_hold`],
-      ['No bank details', `${S}?bankState=none`],
       ['Archived', `${S}?status=archived`],
     ]);
     expect(chips.filter((c) => c.current).map((c) => c.label)).toEqual(['All suppliers']);
+    expect(chips.map((c) => c.label)).not.toContain('Not verified');
+    expect(chips.map((c) => c.label)).not.toContain('Payments on hold');
+    expect(chips.map((c) => c.label)).not.toContain('No bank details');
   });
-  it('the Manager approvals link (?bankState=on_hold) marks "Payments on hold"', () => {
-    expect(supplierStateChips(S, { bankState: 'on_hold' }).filter((c) => c.current).map((c) => c.label)).toEqual(['Payments on hold']);
+  it('an old address (?bankState=on_hold) still opens the list; no chip is current and the chips clear the old key', () => {
+    const chips = supplierStateChips(S, { bankState: 'on_hold' });
+    expect(chips.some((c) => c.current)).toBe(false);
+    expect(chips[0]!.href).toBe(S);
   });
   it('a combination from "More filters" marks no chip; chips keep the search, kind, city and hotel', () => {
     const chips = supplierStateChips(S, { verification: 'unverified', status: 'active', q: 'Sam', kind: 'channel', city: 'Jaisalmer' });
     expect(chips.some((c) => c.current)).toBe(false);
-    expect(chips[2]!.href).toBe(`${S}?q=Sam&kind=channel&city=Jaisalmer&bankState=on_hold`);
+    expect(chips[1]!.href).toBe(`${S}?q=Sam&kind=channel&city=Jaisalmer&status=archived`);
+  });
+  it('"Archived" is current for ?status=archived', () => {
+    expect(supplierStateChips(S, { status: 'archived' }).filter((c) => c.current).map((c) => c.label)).toEqual(['Archived']);
   });
   it('a search keeps every filter but its own words, and never the page cursor', () => {
     expect(supplierSearchKeep({ q: 'Sam', bankState: 'on_hold', hotelId: 'h1' })).toEqual({ bankState: 'on_hold', hotelId: 'h1' });

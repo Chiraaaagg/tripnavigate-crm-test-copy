@@ -69,37 +69,34 @@ test.describe('Cards that save themselves (change 2)', () => {
   });
 });
 
-test.describe('Trip facts from the Bitrix Deal (change 1)', () => {
-  test('the locked bar shows the Deal facts; N of M named; Correct opens the refresh dialog', async ({ page }) => {
+test.describe('Trip facts from the Bitrix Deal (change 1, declutter)', () => {
+  // Declutter (fixes-booknow.md row 1, owner answer Q17): no grey box, no "Correct" dialog and no "Refresh from Bitrix now";
+  // the Deal's values are grey read-only fields in "Customer & trip" with one note under them.
+  test('Deal values are labelled read-only fields with the note; N of M named; no Correct or Refresh', async ({ page }) => {
     await open(page, 'bookform-v2--travellers');
-    await expect(main(page)).toContainText('Trip facts from the Bitrix Deal');
+    const card = main(page).locator('section#customer');
+    await expect(main(page)).not.toContainText('Trip facts from the Bitrix Deal');
+    for (const [label, value] of [['Destination', 'Himachal'], ['Trip type', 'Domestic']] as const) {
+      const field = card.getByLabel(label, { exact: true });
+      await expect(field).toHaveAttribute('readonly', '');
+      await expect(field).toHaveValue(value);
+      await expect(field).toHaveAccessibleDescription(/Grey fields come from the Deal\. To change them, change the Deal\./);
+    }
+    await expect(card.getByLabel('Adults', { exact: true })).toHaveAttribute('readonly', '');
+    await expect(card).toContainText('Changes made on the Deal show here within a few minutes.');
     await expect(page.locator('#bf-pax-named')).toHaveText('4 of 4 named');
-    await main(page).getByRole('button', { name: 'Correct' }).click();
-    const dialog = drawer(page);
-    await expect(dialog.getByRole('heading', { name: 'Correct trip details in Bitrix' })).toBeVisible();
-    await expect(dialog.getByRole('link', { name: /Open the Deal in Bitrix/ })).toHaveAttribute('target', '_blank');
+    await expect(main(page).getByRole('button', { name: 'Correct' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Refresh from Bitrix now' })).toHaveCount(0);
+    await expect(main(page)).not.toContainText('From Bitrix');
+    await expect(main(page)).not.toContainText('Need another traveller?');
   });
 
-  test('"Refresh from Bitrix now" shows Refreshing… and is disabled while the read runs, then closes with a toast', async ({ page }) => {
-    await open(page, 'bookform-v2--travellers');
-    // Hold the stand-in action's answer so the busy state can be seen.
-    let release: () => void = () => {};
-    const held = new Promise<void>((resolve) => {
-      release = resolve;
-    });
-    await page.route('**/preview/bookform-v2--travellers', async (route) => {
-      if (route.request().method() === 'POST') await held;
-      await route.continue();
-    });
-    await main(page).getByRole('button', { name: 'Correct' }).click();
-    const dialog = drawer(page);
-    await dialog.getByRole('button', { name: 'Refresh from Bitrix now' }).click();
-    const busy = dialog.getByRole('button', { name: /Refreshing…/ });
-    await expect(busy).toBeVisible();
-    await expect(busy).toBeDisabled();
-    release();
-    await expect(dialog).toHaveCount(0);
-    await expect(page.getByText('Read from Bitrix. Nothing had changed on the Deal.')).toBeVisible();
+  test('without Deal values the trip fields are ordinary inputs and there is no note', async ({ page }) => {
+    await open(page, 'bookform-v2-empty--travellers');
+    const card = main(page).locator('section#customer');
+    await expect(card.getByLabel('Destination', { exact: true })).not.toHaveAttribute('readonly', '');
+    await expect(card.getByLabel('Trip type', { exact: true })).toHaveValue('');
+    await expect(card).not.toContainText('Grey fields come from the Deal.');
   });
 });
 
@@ -252,7 +249,10 @@ test.describe('Before you submit (change 9)', () => {
     const ready = page.locator('#bf-ready');
     await expect(ready.getByRole('heading', { name: /Before you submit|Ready to submit/ })).toBeVisible();
     await expect(ready).toContainText(/\d of 7 done/);
-    await expect(ready.getByRole('button')).toHaveCount(7);
+    // Declutter (contract section 7): every row carries its key; only rows still to do are buttons.
+    await expect(ready.locator('[data-ready-key]')).toHaveCount(7);
+    const doneRows = await ready.locator('[data-ready-key][data-done="true"]').count();
+    await expect(ready.getByRole('button')).toHaveCount(7 - doneRows);
     await expect(ready.getByRole('progressbar')).toHaveAttribute('aria-valuemax', '7');
     await ready.getByRole('button', { name: /Customer’s written OK/ }).click();
     await expect(page.locator('#ok')).toBeInViewport();

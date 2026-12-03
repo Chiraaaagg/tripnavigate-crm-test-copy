@@ -20,16 +20,16 @@ import {
 } from '@/modules/deals/workspace';
 import type { BookNowView, DealServicesView } from '@/modules/fulfilment/contracts';
 import { toDealDocumentViews } from '@/modules/deals/documents';
-import type { QuotationListView } from '@/modules/quotations/contracts';
 
 /*
  * Batch 1 Deal workspace (DE-02): tab allowlist, the one primary action per
  * state (copy §16.3, DA-20 to DA-31) and the money-privacy rules of the view
  * models (money-privacy-settings.md P5, P6, P12). Synthetic data only.
+ * Declutter DC1 (3 December 2026): no quotation state, action, history or
+ * read; the dedicated DC1 cases are in dc-deal-workspace.test.ts.
  */
 
 const DEAL_ID = '00000000-0000-4000-8000-000000000001';
-const QV_ID = '00000000-0000-4000-8000-0000000000a1';
 
 const salesDeal: DealDetail = {
   id: DEAL_ID,
@@ -97,39 +97,11 @@ function input(over: Partial<DealBookingInput> = {}): DealBookingInput {
     book: { state: 'none' },
     legacyBooking: { ok: true, exists: false },
     services: { ok: true, view: null },
-    quotations: null,
     ...over,
   };
 }
 
 const ok = (view: BookNowView): DealBookingInput['book'] => ({ state: 'ok', view });
-
-const acceptedQuotations: QuotationListView = {
-  subjectKind: 'deal',
-  subjectId: DEAL_ID,
-  canCreate: true,
-  quotations: [
-    {
-      quotationId: 'q1',
-      reference: 'TQ-12',
-      title: 'Goa',
-      subjectKind: 'lead',
-      leadId: 'l1',
-      dealId: null,
-      linkedDealId: DEAL_ID,
-      acceptedVersionId: QV_ID,
-      converted: false,
-      bookingVersionId: null,
-      createdAt: '2026-10-10T00:00:00Z',
-      rowVersion: 1,
-      currentVersionId: QV_ID,
-      versions: [
-        { versionId: QV_ID, versionNo: 2, status: 'accepted', validUntil: null, sentAt: '2026-10-12T00:00:00Z', acceptedTierKey: 'quoted' },
-        { versionId: 'qv1', versionNo: 1, status: 'superseded', validUntil: null, sentAt: null, acceptedTierKey: null },
-      ],
-    },
-  ],
-};
 
 describe('Deal tabs: server allowlist (R2 tab contract)', () => {
   it('unknown or missing ?tab values render the fallback; a repeated value uses its first entry', () => {
@@ -183,14 +155,6 @@ describe('one primary action per Deal state (copy §16.3)', () => {
       next: 'Sales on this deal or the branch Manager starts the booking',
     },
     {
-      id: 'DA-22',
-      input: input({ book: ok(bookView()), quotations: acceptedQuotations }),
-      state: 'quotation_accepted',
-      word: 'Quotation accepted',
-      primary: { kind: 'start_from_quotation', label: 'Start booking from quotation', href: `/app/quotations/${QV_ID}` },
-      next: 'start the booking from quotation TQ-12',
-    },
-    {
       id: 'DA-23',
       input: input({ book: ok(bookView({ version: { status: 'draft' }, checklist: [blocking, blocking] })) }),
       state: 'in_progress',
@@ -242,7 +206,7 @@ describe('one primary action per Deal state (copy §16.3)', () => {
       state: 'being_arranged',
       word: 'Being arranged',
       primary: { kind: 'see_team_tasks', label: 'See team tasks', href: `/app/deals/${DEAL_ID}?tab=services` },
-      next: 'Purchase arrange the services. Nothing is booked until the supplier confirms.',
+      next: 'waiting for Purchase to arrange the services',
     },
     {
       id: 'DA-28',
@@ -312,15 +276,9 @@ describe('one primary action per Deal state (copy §16.3)', () => {
     }
   });
 
-  it('DA-22 without the right to start: no primary, the Next line names who acts', () => {
-    const action = dealPrimaryAction(input({ book: ok(bookView({ canEdit: false })), quotations: acceptedQuotations }));
-    expect(action.primary).toBeNull();
-    expect(action.next.text).toContain('TQ-12');
-  });
-
   it('non-actor Next lines name who may act (copy §16.10 DA-21a, DA-113; lead ruling on the fix predicate)', () => {
-    const quote = dealPrimaryAction(input({ book: ok(bookView({ canEdit: false })), quotations: acceptedQuotations }));
-    expect(quote.next.text).toBe('Sales on this deal or the branch Manager starts the booking from quotation TQ-12');
+    const start = dealPrimaryAction(input({ book: ok(bookView({ canEdit: false })) }));
+    expect(start.next.text).toBe('Sales on this deal or the branch Manager starts the booking');
     const draft = dealPrimaryAction(input({ book: ok(bookView({ canEdit: false, version: { status: 'draft' }, checklist: [blocking] })) }));
     expect(draft).toEqual({ primary: null, next: { text: 'Sales on this deal or the branch Manager finishes the booking' } });
     // Submitting needs can_confirm_booking (owner or branch Manager only): that line keeps the owner wording.
@@ -331,11 +289,6 @@ describe('one primary action per Deal state (copy §16.3)', () => {
       input({ book: ok(bookView({ version: { status: 'confirmed' }, canOpenRevision: false, accountsReview: { status: 'returned', reviewedAt: null, reason: null, reasonHidden: true } })) }),
     );
     expect(returned.next.text).toBe('Sales on this deal or the branch Manager fixes what Accounts asked for');
-  });
-
-  it('a converted quotation does not offer to start again', () => {
-    const converted: QuotationListView = { ...acceptedQuotations, quotations: [{ ...acceptedQuotations.quotations[0]!, converted: true, bookingVersionId: 'bv1' }] };
-    expect(dealBookingState(input({ book: ok(bookView()), quotations: converted }))).toBe('not_started');
   });
 
   it('a returned booking without the revision right falls back to reading it', () => {
@@ -447,10 +400,10 @@ describe('one primary action per Deal state (copy §16.3)', () => {
 });
 
 describe('header (no money)', () => {
-  it('DA-20 chip only with the start action and a non-Won stage; stage shows the switched-off fallback', () => {
-    const header = buildDealHeader({ ...input({ book: ok(bookView({ stage: { stageId: 'C2:NEW', label: null, isTriggerStage: false } })) }), deal: salesDeal, leadLink: null });
+  it('DA-20 chip only with the start action and a non-Won stage; no stage or lead link in the header (DC1: on Overview)', () => {
+    const header = buildDealHeader({ ...input({ book: ok(bookView({ stage: { stageId: 'C2:NEW', label: null, isTriggerStage: false } })) }), deal: salesDeal, leadLink: { href: '/app/leads/x', reference: 'BXL-1' } });
     expect(header.waitsForWon).toBe(true);
-    expect(header.stage).toEqual({ code: 'C2:WON', name: null, labelState: 'switched_off' });
+    expect('stage' in header).toBe(false);
     expect(header.owner).toEqual({ kind: 'you' });
     expect(header.testRecord).toBe(false);
     expect('leadLink' in header).toBe(false);
@@ -466,7 +419,6 @@ describe('header (no money)', () => {
   it('never carries an amount, even for a price reader', () => {
     const header = buildDealHeader({ ...input({ book: ok(bookView()) }), deal: salesDeal, leadLink: { href: '/app/leads/x', reference: 'BXL-1' } });
     expect(JSON.stringify(header)).not.toMatch(/₹|selling|margin/i);
-    expect(header.leadLink).toEqual({ href: '/app/leads/x', reference: 'BXL-1' });
   });
 
   it('a synthetic record is a test record without a stage', () => {
@@ -486,7 +438,7 @@ describe('overview (no money)', () => {
     expect(overview.team).toEqual([{ kindLabel: 'Purchase', isYou: false }]);
     expect(overview.tripText).toBe('Goa · 12 Nov 2026 to 15 Nov 2026');
     expect(overview.travellersText).toBe('2 travellers');
-    expect(overview.bitrix?.lastCheckedAt).toBe('2026-10-19T10:00:00Z');
+    expect(overview.bitrix).toEqual({ sourceDealId: '9411', stage: { code: 'C2:WON', name: null, labelState: 'switched_off' } });
     expect(JSON.stringify(overview)).not.toMatch(/₹|selling|margin/i);
   });
 
@@ -568,7 +520,7 @@ describe('Money tab model (the only model with amounts)', () => {
     expect(buildDealMoney(purchaseDeal, view)).toBeUndefined();
   });
 
-  it('copies exactly the Sales figures: deal value, final total, plan, claims summary, own claims, version totals', () => {
+  it('copies exactly the Sales figures: final total, plan, payments summary and open reports (DC1: no deal value or version totals)', () => {
     const view = bookView({
       commercials: { listPricePaise: null, discountPaise: null, sellingTotalPaise: '10000000' },
       plan: [{ seq: 1, label: 'Advance', amountPaise: '2500000', dueDate: '2026-11-01' }],
@@ -576,31 +528,27 @@ describe('Money tab model (the only model with amounts)', () => {
       history,
     });
     const money = buildDealMoney(salesDeal, view)!;
-    expect(money.dealValue).toEqual({ state: 'shown', sellingTotal: '₹1,23,456.00', estimatedMargin: '₹11,111.00' });
+    expect(money).not.toHaveProperty('dealValue');
+    expect(money).not.toHaveProperty('versionTotals');
     expect(money.booking).toEqual({ finalSellingTotal: '₹1,00,000.00', plan: [{ label: 'Advance', amount: '₹25,000.00', dueDate: '2026-11-01' }] });
     expect(money.claims).toEqual({
       reported: '₹20,000.00',
+      reportedIsZero: false,
       confirmed: '₹10,000.00',
       balance: '₹90,000.00',
-      own: [{ claimId: 'c1', amount: '₹20,000.00', paidOn: '2026-10-10', mode: 'cheque', status: 'reported' }],
+      open: [{ claimId: 'c1', amount: '₹20,000.00', paidOn: '2026-10-10', mode: 'cheque', status: 'reported' }],
     });
-    expect(money.versionTotals).toEqual([
-      { versionNo: 2, sellingTotal: '₹1,00,000.00', sellingTotalDelta: '+₹5,000.00' },
-      { versionNo: 1, sellingTotal: '₹95,000.00', sellingTotalDelta: null },
-    ]);
     // Never destinations, receipt amounts, cheque numbers, payer names, references or Accounts names.
     expect(JSON.stringify(money)).not.toMatch(/SECRET|Synthetic Bank|XX1234|777/);
   });
 
-  it('no commercial row is "not recorded", never zero', () => {
+  it('no booking read is an empty model (the tab says there is no selling total yet), never zero', () => {
     const money = buildDealMoney({ ...salesDeal, commercial: { visible: false }, commercialAbsence: 'not_recorded' }, null)!;
-    expect(money).toEqual({ dealValue: { state: 'not_recorded' } });
+    expect(money).toEqual({});
   });
 });
 
 describe('History tab model (money-free)', () => {
-  const quotations = acceptedQuotations;
-
   it('has no amount and no payment events for a viewer without claims', () => {
     const withoutMoney = history.map((h) => {
       const copy: Record<string, unknown> = { ...h };
@@ -609,7 +557,7 @@ describe('History tab model (money-free)', () => {
       return copy;
     });
     const view = bookView({ history: withoutMoney as unknown as BookNowView['history'] });
-    const h = buildDealHistory({ book: ok(view), quotations, money: undefined });
+    const h = buildDealHistory({ book: ok(view), money: undefined });
     expect(h.state).toBe('ok');
     expect(JSON.stringify(h)).not.toMatch(/₹|Paise|amount/i);
     expect(h.state === 'ok' && h.events.some((e) => e.kind === 'payment_reported')).toBe(false);
@@ -618,14 +566,14 @@ describe('History tab model (money-free)', () => {
   it('even with commercial history rows, the History model carries no amount', () => {
     const view = bookView({ history, claims: salesClaims });
     const money = buildDealMoney(salesDeal, view);
-    const h = buildDealHistory({ book: ok(view), quotations, money });
+    const h = buildDealHistory({ book: ok(view), money });
     expect(JSON.stringify(h)).not.toMatch(/₹|10000000|20000|Paise/);
     if (h.state !== 'ok') throw new Error('expected ok');
     expect(h.events.filter((e) => e.kind === 'payment_reported')).toEqual([{ kind: 'payment_reported', id: 'c1', at: '2026-10-10T05:00:00Z', status: 'reported' }]);
   });
 
   it('booking versions newest first, each followed by its review; hidden reasons stay hidden', () => {
-    const h = buildDealHistory({ book: ok(bookView({ history })), quotations: null, money: undefined });
+    const h = buildDealHistory({ book: ok(bookView({ history })), money: undefined });
     if (h.state !== 'ok') throw new Error('expected ok');
     expect(h.events.map((e) => `${e.kind}:${e.id}`)).toEqual(['booking_version:v2', 'accounts_review:v2:review', 'booking_version:v1', 'accounts_review:v1:review']);
     expect(h.events[0]).toMatchObject({ statusText: 'Submitted', at: '2026-10-15T00:00:00Z' });
@@ -634,35 +582,24 @@ describe('History tab model (money-free)', () => {
     expect(JSON.stringify(h)).not.toContain('Hidden reason');
   });
 
-  it('quotation versions use DA-41 words and link to the quotation page', () => {
-    const h = buildDealHistory({ book: { state: 'none' }, quotations, money: undefined });
-    if (h.state !== 'ok') throw new Error('expected ok');
-    expect(h.events).toEqual([
-      { kind: 'quotation_version', id: QV_ID, at: '2026-10-12T00:00:00Z', quotationReference: 'TQ-12', versionNo: 2, statusText: 'Accepted', href: `/app/quotations/${QV_ID}` },
-      { kind: 'quotation_version', id: 'qv1', at: null, quotationReference: 'TQ-12', versionNo: 1, statusText: 'Replaced by v2', href: '/app/quotations/qv1' },
-    ]);
-  });
-
   it('a failed booking read is an error, never an empty history; nothing readable is an honest empty list', () => {
-    expect(buildDealHistory({ book: { state: 'failed' }, quotations: null, money: undefined })).toEqual({ state: 'error' });
-    expect(buildDealHistory({ book: { state: 'none' }, quotations: null, money: undefined })).toEqual({ state: 'ok', events: [] });
+    expect(buildDealHistory({ book: { state: 'failed' }, money: undefined })).toEqual({ state: 'error' });
+    expect(buildDealHistory({ book: { state: 'none' }, money: undefined })).toEqual({ state: 'ok', events: [] });
   });
 });
 
 describe('History groups (lead ruling 5)', () => {
   it('every shown group has a heading and at least one event; empty groups are left out', () => {
     const view = bookView({ history, claims: salesClaims });
-    const h = buildDealHistory({ book: ok(view), quotations: acceptedQuotations, money: buildDealMoney(salesDeal, view) });
+    const h = buildDealHistory({ book: ok(view), money: buildDealMoney(salesDeal, view) });
     if (h.state !== 'ok') throw new Error('expected ok');
     const groups = dealHistoryGroups(h.events);
+    // Declutter DC1: no Quotations group.
     expect(groups.map((g) => [g.key, g.heading, g.events.length])).toEqual([
       ['booking', 'Booking versions and Accounts reviews', 4],
-      ['quotations', 'Quotations', 2],
       ['payments', 'Reported payments', 1],
     ]);
     expect(dealHistoryGroups([])).toEqual([]);
-    const onlyQuotes = buildDealHistory({ book: { state: 'none' }, quotations: acceptedQuotations, money: undefined });
-    expect(onlyQuotes.state === 'ok' && dealHistoryGroups(onlyQuotes.events).map((g) => g.key)).toEqual(['quotations']);
   });
 });
 
@@ -696,11 +633,11 @@ describe('documents rows (Atlas B1-2 rows, Atlas hrefs)', () => {
 describe('whole workspace', () => {
   function ws(deal: DealDetail, tab: unknown, over: Partial<DealWorkspaceInput> = {}) {
     const view = bookView({ commercials: { listPricePaise: null, discountPaise: null, sellingTotalPaise: '10000000' }, claims: salesClaims, history });
-    return buildDealWorkspace({ ...input({ book: ok(view), quotations: acceptedQuotations }), deal, leadLink: null, tab, itinerariesReadable: false, ...over });
+    return buildDealWorkspace({ ...input({ book: ok(view) }), deal, leadLink: null, tab, ...over });
   }
 
   it('Purchase: ?tab=money renders Overview, no Money tab, no amount anywhere in the model', () => {
-    const vm = buildDealWorkspace({ ...input(), deal: purchaseDeal, leadLink: null, tab: 'money', itinerariesReadable: false });
+    const vm = buildDealWorkspace({ ...input(), deal: purchaseDeal, leadLink: null, tab: 'money' });
     expect(vm.current).toBe('overview');
     expect(vm.tabs.map((t) => t.tab)).toEqual(['overview', 'services', 'history']);
     expect('money' in vm).toBe(false);
@@ -708,7 +645,7 @@ describe('whole workspace', () => {
   });
 
   it('Purchase: History is an honest, money-free model', () => {
-    const vm = buildDealWorkspace({ ...input(), deal: purchaseDeal, leadLink: null, tab: 'history', itinerariesReadable: false });
+    const vm = buildDealWorkspace({ ...input(), deal: purchaseDeal, leadLink: null, tab: 'history' });
     expect(vm.history).toEqual({ state: 'ok', events: [] });
     expect(JSON.stringify(vm)).not.toMatch(/₹/);
   });
@@ -721,18 +658,17 @@ describe('whole workspace', () => {
     expect('history' in overview).toBe(false);
     const money = ws(salesDeal, 'money');
     expect(money.current).toBe('money');
-    expect(money.money?.dealValue.state).toBe('shown');
+    expect(money.money?.booking?.finalSellingTotal).toBe('₹1,00,000.00');
     expect('overview' in money).toBe(false);
     expect(money.tabs.find((t) => t.current)).toEqual({ tab: 'money', label: 'Money', href: `/app/deals/${DEAL_ID}?tab=money`, current: true });
     // Every tab link carries ?tab= (R2), so Overview stays reachable when the default is Services and tasks.
     expect(money.tabs[0]).toEqual({ tab: 'overview', label: 'Overview', href: `/app/deals/${DEAL_ID}?tab=overview`, current: false });
   });
 
-  it('Documents holds the old Quotations tab: listed when a quotation or itinerary list was readable or the files read exists', () => {
-    expect(ws(salesDeal, 'quotations', { quotations: null }).current).toBe('overview');
-    expect(ws(salesDeal, 'quotations', { quotations: null, itinerariesReadable: true }).current).toBe('documents');
-    expect(ws(salesDeal, 'quotations').current).toBe('documents');
-    expect(ws(salesDeal, 'documents', { quotations: null }).current).toBe('overview');
+  it('?tab=quotations opens Documents; Documents is listed only when the files read exists (DC1: no quotation or itinerary list)', () => {
+    expect(ws(salesDeal, 'quotations').current).toBe('overview');
+    expect(ws(salesDeal, 'quotations', { documentsAvailable: true }).current).toBe('documents');
+    expect(ws(salesDeal, 'documents').current).toBe('overview');
     const docs = ws(salesDeal, 'documents', { documentsAvailable: true, documents: [] });
     expect(docs.current).toBe('documents');
     expect(docs.documents).toEqual({ state: 'ok', rows: [] });

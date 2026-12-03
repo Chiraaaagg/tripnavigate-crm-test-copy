@@ -20,7 +20,6 @@ import { dateText } from '../b11/book-fields';
 import { SalesClaimsPanel } from '../b11/book-claims';
 import { PartNotLoadedNotice } from '../b11/book-views';
 import { ChangeClassForm, DiscardRevisionForm, SubmitBookingForm } from '../b11/book-review';
-import { QuotationSourceNote } from '../b11/quotation-source';
 import { useSectionForm } from '../b11/draft-sync';
 import { newRequestId, normaliseResult, type UiResult } from '../b11/form-kit';
 import type { BookNowView } from '../b11/shapes';
@@ -37,7 +36,10 @@ import type { BookingFormActions } from './types';
  * card, saves itself), Customer's written OK (its own card), "Payment already
  * received? (optional)" and "Review trip and services" (both collapsed), and
  * the submit card. The shared Book now parts (payment reports, submit with
- * its confirmation, the revision forms) are wrapped, not changed.
+ * its confirmation, the revision forms) are wrapped, not changed. Declutter
+ * (3 December 2026, fixes-booknow.md): shorter wording, no quotation note,
+ * and each card names the "Before you submit" focus id it answers to
+ * (contract section 7).
  */
 
 export const SUBMIT_TRIGGER_ID = 'bf-submit-trigger';
@@ -109,6 +111,9 @@ export function PlanCard({ view, action, totalPaise }: { view: BookNowView; acti
   }, 0n);
   const total = totalPaise ? BigInt(totalPaise) : null;
   const diff = total === null ? null : sum - total;
+  // "Before you submit" focus id: "Pay in full" (or "Add instalment") with no rows, else the first empty amount.
+  const emptyAmount = rows.findIndex((r) => !r.amount.trim());
+  const planFocusTarget = !editable ? 'plan-heading' : rows.length === 0 ? (total !== null ? 'plan-pay-full' : 'plan-add') : `payment-${(emptyAmount >= 0 ? emptyAmount : 0) + 1}-amount`;
   const sumText = total === null ? 'of a total not worked out yet' : diff === 0n ? `of ${formatInr(String(total))} · matches the total` : `of ${formatInr(String(total))} · ${diff! > 0n ? 'more' : 'less'} than the total by ${formatInr(String(diff! < 0n ? -diff! : diff!))}`;
   return (
     <SectionCard id="plan" title="Payment plan" icon={CalendarDays} action={editable ? <SaveStatus id="pill-plan" state={save.state} reason={save.reason} label="Payment plan" /> : null}>
@@ -118,7 +123,8 @@ export function PlanCard({ view, action, totalPaise }: { view: BookNowView; acti
       <form ref={setForm} onSubmit={(e) => e.preventDefault()} noValidate aria-labelledby="plan-heading">
         <SectionBody>
           <HiddenDraftInputs view={view} base={f.base} result={f.state} />
-          <p className="m-0 mb-3.5 text-sm text-quiet">When the customer will pay. Instalments must add up to the final total. No advance is required. A plan is not money received.</p>
+          <span id="bf-focus-payment-plan" data-focus-target={planFocusTarget} hidden />
+          <p className="m-0 mb-3.5 text-sm text-quiet">When the customer will pay. Instalments must add up to the total.</p>
           {!view.commercials ? <p className="m-0 mb-3.5 text-quiet">The payment plan is filled by Sales on this deal.</p> : null}
           <ol className="m-0 list-none p-0" aria-label="Instalments">
             {rows.map((r, i) => (
@@ -145,14 +151,14 @@ export function PlanCard({ view, action, totalPaise }: { view: BookNowView; acti
           {editable ? (
             <div className="mb-3 flex flex-wrap gap-2">
               {rows.length < 12 ? (
-                <Button size="sm" onClick={() => setRows((x) => [...x, { label: x.length ? 'Balance' : 'Advance', amount: '', due: '' }])}>
+                <Button id="plan-add" size="sm" onClick={() => setRows((x) => [...x, { label: x.length ? 'Balance' : 'Advance', amount: '', due: '' }])}>
                   <Plus aria-hidden="true" />
                   Add instalment
                 </Button>
               ) : null}
               {total !== null ? (
-                <Button size="sm" onClick={() => setRows(() => [{ label: 'Full payment', amount: paiseToRupeesText(String(total)), due: '' }])}>
-                  Use the full total as one instalment
+                <Button id="plan-pay-full" size="sm" onClick={() => setRows(() => [{ label: 'Full payment', amount: paiseToRupeesText(String(total)), due: '' }])}>
+                  Pay in full (one instalment)
                 </Button>
               ) : null}
             </div>
@@ -180,7 +186,7 @@ async function run(action: unknown, fd: FormData): Promise<UiResult> {
   return normaliseResult(await guard(action as never)(null, fd)) as UiResult;
 }
 
-/** "Customer’s written OK for this version": its own card (change 9). Choosing a file uploads it. */
+/** "Customer’s written OK": its own card (change 9). Choosing a file uploads it. Nothing here reads a quotation. */
 export function OkCard({ view, actions }: { view: BookNowView; actions: BookingFormActions }) {
   const router = useRouter();
   const queue = useSaveQueue();
@@ -189,7 +195,6 @@ export function OkCard({ view, actions }: { view: BookNowView; actions: BookingF
   const version = view.version;
   const evidence = view.evidence.filter((e) => e.status !== 'removed');
   const stored = evidence.filter((e) => e.status === 'stored');
-  const stale = view.checklist.some((i) => i.code === 'quote_acceptance_stale');
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [key, setKey] = useState(0);
@@ -211,7 +216,7 @@ export function OkCard({ view, actions }: { view: BookNowView; actions: BookingF
     setKey((k) => k + 1);
     if (r.ok) {
       router.refresh();
-      toast('Acceptance proof stored for this version.');
+      toast('Customer’s OK uploaded.');
     } else setProblem(r.code === 'upload_failed' ? 'The upload did not finish. The file is not stored. Try again.' : refusalReason(r));
   };
   const remove = async (id: string) => {
@@ -223,11 +228,10 @@ export function OkCard({ view, actions }: { view: BookNowView; actions: BookingF
     else setProblem(refusalReason(r));
   };
   return (
-    <SectionCard id="ok" title="Customer’s written OK for this version" icon={FileText} action={stored.length > 0 || (view.quotationSource && !stale) ? <SaveStatus state="saved" text="Stored" label="Customer’s written OK" /> : null}>
+    <SectionCard id="ok" title="Customer’s written OK" icon={FileText} action={stored.length > 0 ? <SaveStatus state="saved" text="Uploaded" label="Customer’s written OK" /> : null}>
       <span id="bf-acceptance" data-focus-target="ok-heading" />
+      <span id="bf-focus-customer-ok" data-focus-target={editable && version && evidence.length === 0 && view.evidenceVisible ? 'bk-proof-file' : 'ok-heading'} hidden />
       <SectionBody className="flex flex-col gap-3">
-        <p className="m-0 text-sm text-quiet">A Bitrix stage is not proof. If you change anything after uploading, upload a new OK.</p>
-        <QuotationSourceNote source={view.quotationSource} stale={stale} />
         {!view.evidenceVisible ? (
           <Notice tone="locked">Only Sales on this deal and the branch Manager can open proof files.</Notice>
         ) : (
@@ -244,7 +248,7 @@ export function OkCard({ view, actions }: { view: BookNowView; actions: BookingF
                     e.fileName
                   )}
                   {' · '}
-                  {e.status === 'stored' ? 'Stored' : 'Upload did not finish: not stored'}
+                  {e.status === 'stored' ? 'Uploaded' : 'Upload did not finish: not stored'}
                 </span>
                 {editable ? (
                   <Button variant="link" size="sm" onClick={() => void remove(e.id)}>
@@ -253,10 +257,11 @@ export function OkCard({ view, actions }: { view: BookNowView; actions: BookingF
                 ) : null}
               </div>
             ))}
+            {stored.length > 0 ? <p className="m-0 text-sm text-quiet">Changed the booking after this? Upload the new OK.</p> : null}
             {editable && version && evidence.length === 0 ? (
               <div className="flex flex-col gap-2.5 rounded-control border border-dashed border-control bg-canvas p-3.5">
                 <label htmlFor="bk-proof-file" className="font-semibold text-ink">
-                  Acceptance file
+                  Screenshot or PDF of the customer saying yes
                 </label>
                 <input
                   key={key}
@@ -269,7 +274,7 @@ export function OkCard({ view, actions }: { view: BookNowView; actions: BookingF
                   className={cn('block w-full text-base text-ink file:mr-3 file:cursor-pointer file:rounded-control file:border file:border-line-strong file:bg-card file:px-3 file:py-1.5 file:font-semibold file:text-ink', focusRing)}
                 />
                 <p id="bk-proof-hint" className="m-0 text-sm text-quiet" aria-live="polite">
-                  {busy ? 'Uploading…' : 'Screenshot or PDF of the customer saying yes. PDF, JPG, PNG or WebP, up to 4 MB.'}
+                  {busy ? 'Uploading…' : 'PDF, JPG, PNG or WebP, up to 4 MB.'}
                 </p>
               </div>
             ) : null}
@@ -313,7 +318,7 @@ export function ClaimCard({ view, actions }: { view: BookNowView; actions: Booki
         </>
       }
     >
-      <SalesClaimsPanel dealId={view.dealId} claims={view.claims} reportAction={actions.reportClaim} withdrawAction={actions.withdrawClaim} headingLevel={4} />
+      <SalesClaimsPanel dealId={view.dealId} claims={view.claims} reportAction={actions.reportClaim} withdrawAction={actions.withdrawClaim} headingLevel={4} plainIntro />
     </Collapsed>
   );
 }
@@ -330,16 +335,16 @@ export function ReviewCard({ vm, view, travellersText }: { vm: BookingFormVM; vi
         <div>
           <b>Customer</b>
           <p className="m-0 text-sm text-quiet">
-            {c?.contactName || '—'} · {c?.mobile || c?.email || '—'}
+            {c?.contactName || 'No name yet'} · {c?.mobile || c?.email || 'No phone or email yet'}
           </p>
           <p className="m-0 text-sm text-quiet">
-            {vm.trip.destination || '—'} · {vm.trip.start ? dateText(vm.trip.start) : '—'}
+            {vm.trip.destination || 'No destination yet'} · {vm.trip.start ? dateText(vm.trip.start) : 'No travel date yet'}
             {vm.trip.end ? ` – ${dateText(vm.trip.end)}` : ''}
           </p>
-          <p className="m-0 text-sm text-quiet">{travellersText ?? '—'}</p>
+          <p className="m-0 text-sm text-quiet">{travellersText ?? 'Travellers not set'}</p>
           <Button variant="link" className="mt-1.5" onClick={() => go('travellers')}>
             <Pencil aria-hidden="true" />
-            Edit<span className="sr-only"> customer and passengers</span>
+            Edit step 1<span className="sr-only">: customer and passengers</span>
           </Button>
         </div>
         <div>
@@ -357,7 +362,7 @@ export function ReviewCard({ vm, view, travellersText }: { vm: BookingFormVM; vi
           </ul>
           <Button variant="link" onClick={() => go('stay')}>
             <Pencil aria-hidden="true" />
-            Edit<span className="sr-only"> services</span>
+            Edit step 2<span className="sr-only">: services</span>
           </Button>
         </div>
       </div>
@@ -365,7 +370,7 @@ export function ReviewCard({ vm, view, travellersText }: { vm: BookingFormVM; vi
   );
 }
 
-/** The submit card: the note, the live submit with its confirmation, and "Finish N things first". */
+/** The submit card: one plain line, the live submit with its confirmation, and "N items left in “Before you submit”". */
 export function SubmitCard({
   view,
   actions,
@@ -392,25 +397,21 @@ export function SubmitCard({
   return (
     <section aria-label="Submit" className="flex flex-col gap-3 rounded-card border border-line bg-card px-5 py-4.5 shadow-card max-sm:px-4">
       {revision && version ? <ChangeClassForm view={view} action={actions.classifyRevision} reloadHref={reloadHref} /> : null}
-      <div className="flex gap-2.5 rounded-control border border-status-info-line bg-status-info-tint px-3.5 py-3 text-sm text-copy">
-        <Info aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-status-info" />
-        <p className="m-0">
-          {revision
-            ? 'Saving the fixed booking replaces the returned version. Accounts checks it again; departments keep their tasks. Nothing is booked or paid.'
-            : 'Submitting locks this version and creates one task per service.'}
-        </p>
-      </div>
+      <p className="m-0 text-sm text-copy">
+        {revision
+          ? 'Saving the fixed booking replaces the returned version. Accounts checks it again; departments keep their tasks. Nothing is booked or paid.'
+          : 'Submitting locks these details and creates one task per service for the teams.'}
+      </p>
       <div className="flex flex-wrap items-center gap-3">
         {version ? <SubmitBookingForm view={view} disabled={!canSubmit} describedBy="bf-submit-reason" action={actions.submit} reloadHref={reloadHref} triggerId={SUBMIT_TRIGGER_ID} /> : null}
         {revision && editable && version ? <DiscardRevisionForm view={view} action={actions.discardRevision} /> : null}
         <span id="bf-submit-reason" className="text-sm text-quiet">
           {left > 0 && !checklistMissing ? (
             <>
-              Finish {left} {left === 1 ? 'thing' : 'things'} first (see{' '}
+              {left} {left === 1 ? 'item' : 'items'} left in{' '}
               <button type="button" onClick={onShowList} className={cn('cursor-pointer border-0 bg-transparent p-0 text-sm text-brand-strong underline underline-offset-4', focusRing)}>
-                the list at the top
+                “Before you submit”
               </button>
-              ).
             </>
           ) : (
             reason

@@ -92,9 +92,9 @@ export async function customerDocumentsCard(
       previews={Object.fromEntries(previewEntries.filter(([, node]) => node !== null))}
       tallyInvoices={tallyInvoices}
       numberPrefix={opts.numberPrefix}
-      billingHref={accounts ? `/app/accounts/deals/${dealId}?tab=review` : undefined}
+      billingHref={accounts ? `/app/accounts/deals/${dealId}?tab=package` : undefined}
       // Accounts phase 3 (screen 15.5): the repair link of a bill held as "newer version waiting".
-      reviewHref={accounts ? `/app/accounts/deals/${dealId}?tab=review` : undefined}
+      reviewHref={accounts ? `/app/accounts/deals/${dealId}?tab=package` : undefined}
     />
   );
 }

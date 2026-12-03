@@ -77,7 +77,11 @@ test.describe('Booking reliability investigation: stress cases @investigation', 
     });
     await rec.run(page, 'Save message settings clicked 5 times fast', async () => {
       const card = page.locator('#book-message-prefs');
-      if (!(await card.count())) throw new Error('Messages to the customer card not shown');
+      // Declutter (owner answer Q17): the card is hidden on Book now; recorded, not a failure.
+      if (!(await card.count())) {
+        rec.facts.messageCardHidden = true;
+        return;
+      }
       const before = rec.requests.filter((r) => r.kind === 'server-action').length;
       const button = card.getByRole('button', { name: /Save message settings|Saving…/ });
       for (let i = 0; i < 5; i += 1) await button.click({ delay: 0, timeout: 5_000 }).catch(() => undefined);
@@ -328,7 +332,11 @@ test.describe('Booking reliability investigation: stress cases @investigation', 
       await rec.shot(page, 'after-autosave-signed-out');
     });
     await rec.run(page, 'press Save message settings while signed out', async () => {
-      if (!(await page.locator('#book-message-prefs').count())) throw new Error('Messages to the customer card not shown');
+      // Declutter (owner answer Q17): the card is hidden on Book now; recorded, not a failure.
+      if (!(await page.locator('#book-message-prefs').count())) {
+        rec.facts.messageCardHidden = true;
+        return;
+      }
       await saveMessageSettings(rec, page, 'signed out').catch((e: unknown) => rec.problem('save-message-signed-out', String(e).slice(0, 200), page.url()));
       await sleep(3_000);
       rec.facts.urlAfterSave = new URL(page.url()).pathname;
