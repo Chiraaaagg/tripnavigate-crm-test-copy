@@ -269,6 +269,10 @@ test.describe('Walkthrough: motion, zoom and phones', () => {
     expect(Math.abs(first.x - Math.max(0, target.x - 6))).toBeLessThan(2);
     await next(page).click();
     await expectStep(page, 'Find a Deal or Lead', 3, 5);
+    // The step text can paint a frame before the highlight is placed on the new
+    // target; wait for it to sit on the find box, then check it stays put.
+    const findBox = await box(page.locator('[data-tour="find-box"]'));
+    await expect.poll(async () => Math.abs((await box(spot)).y - Math.max(0, findBox.y - 6))).toBeLessThan(2);
     const moved = await box(spot);
     await page.waitForTimeout(400);
     expect(await box(spot)).toEqual(moved);
