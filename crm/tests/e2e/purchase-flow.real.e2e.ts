@@ -742,7 +742,10 @@ test.describe('Purchase department: real end-to-end flow (Purchase build, declut
            where kind = 'package_approved' and deal_id = $1 and recipient_user_id = $2`, [seeded.dealId, USERS.purchase.id])).rows);
         expect(notices, 'one package_approved notice to the task holder').toHaveLength(1);
         expect(notices[0]!.task).toBe(seeded.taskId);
-        expect(Object.keys(notices[0]!.params).sort(), 'notice params carry no amount').toEqual(['department', 'serviceType', 'status', 'versionNo']);
+        // DC0 (20261214000110) writes department, serviceType, versionNo and status; the shared writer authz.notice_write
+        // (20261205000800_notices_phase3b.sql) adds the Deal's own reference to every Deal notice. No amount, no name.
+        expect(Object.keys(notices[0]!.params).sort(), 'notice params carry no amount').toEqual(['dealReference', 'department', 'serviceType', 'status', 'versionNo']);
+        expect(notices[0]!.params.dealReference).toBe(seeded.dealRef);
         expect(String(notices[0]!.params.status)).toBe('1');
         expect(leaksIn(JSON.stringify(notices[0]!.params))).toEqual([]);
         const page = P.page;

@@ -463,10 +463,9 @@ language sql stable security definer set search_path = '' as $$
   left join public.deal_message_prefs p on p.deal_id = p_deal
 $$;
 
--- STOP / START replies are matched to Deals by any saved booking contact mobile
--- (the existing index 20261205000120:35 covers confirmed contacts only).
-create index booking_version_contacts_saved_mobile_idx on public.booking_version_contacts (mobile)
-  where mobile is not null;
+-- STOP / START replies are matched to Deals by any saved booking contact mobile.
+-- The index for that look-up already exists: booking_version_contacts_mobile_any_idx
+-- (20261211000200_phone_search.sql), on (mobile) where mobile is not null.
 
 -- Replaces 20261205000190_customer_message_unknown_outcome.sql:106 (newest body;
 -- 20261205000120:596 is older). One change, marked "DC (20261214000200)": the

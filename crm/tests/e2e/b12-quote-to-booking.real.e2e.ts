@@ -372,7 +372,10 @@ test.describe('B1.2 Lead to booking journey, no quotation (real local stack)', (
       await expect(sales.locator('#pill-plan')).toHaveAttribute('data-state', 'saved', { timeout: 30_000 });
 
       // The customer's written OK is uploaded in Book now (its own card, change 9): no quotation acceptance exists.
-      await sales.getByLabel('Acceptance file').setInputFiles({ name: 'synthetic-acceptance.pdf', mimeType: 'application/pdf', buffer: syntheticPdf(`Synthetic acceptance ${tag}`) });
+      // Declutter DC2 (dc2-brief step 3): the card is "Customer’s written OK" and the file label reads
+      // "Screenshot or PDF of the customer saying yes" (was "Acceptance file").
+      await expect(main.locator('section#ok')).toContainText('Customer’s written OK');
+      await sales.getByLabel('Screenshot or PDF of the customer saying yes', { exact: true }).setInputFiles({ name: 'synthetic-acceptance.pdf', mimeType: 'application/pdf', buffer: syntheticPdf(`Synthetic acceptance ${tag}`) });
       await expect(main.locator('section#ok')).toContainText('synthetic-acceptance.pdf', { timeout: 30_000 });
       await expect(main.locator('section#ok')).not.toContainText(/Customer said yes to quotation/);
       await expect(sales.locator('#bf-ready').getByRole('heading', { name: 'Ready to submit' })).toBeVisible({ timeout: 30_000 });
@@ -512,7 +515,7 @@ test.describe('B1.2 Lead to booking journey, no quotation (real local stack)', (
       await buyer.goto(`/app/deals/${dealId}?tab=documents`);
       const documents = buyer.locator('main');
       await expect(buyer.getByRole('heading', { name: 'Documents', exact: true })).toBeVisible();
-      for (const hidden of ['Customer’s acceptance message', 'Acceptance file', 'Payment proof', 'Booking version', 'Booking file']) {
+      for (const hidden of ['Customer’s acceptance message', 'Acceptance file', 'Screenshot or PDF of the customer saying yes', 'Payment proof', 'Booking version', 'Booking file']) {
         await expect(documents, `documents: ${hidden}`).not.toContainText(hidden);
       }
       await buyer.screenshot({ path: `${shotDir}/purchase-deal-documents.png`, fullPage: true });

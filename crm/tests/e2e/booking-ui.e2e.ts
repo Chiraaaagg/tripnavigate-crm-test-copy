@@ -286,8 +286,10 @@ test.describe('Purchase screens', () => {
   test('queue states the task is internal and shows no selling price or proof', async ({ page }) => {
     await page.goto('/preview/purchase-queue');
     const main = page.locator('main');
-    // The queue can hold supplier-confirmed tasks, so its line states the rule instead of "not booked yet" (DA-273).
-    await expect(main).toContainText('Each counts as booked only after you record the supplier’s confirmation.');
+    // Declutter DC3 (dc3-brief Purchase list "no description"; inspect-desks 1.3 "Remove the line under the title"): the
+    // DA-273 rule line under the title is gone; the title stays.
+    await expect(main.getByRole('heading', { level: 1, name: 'Purchase tasks' })).toBeVisible();
+    await expect(main).not.toContainText('Each counts as booked only after you record the supplier’s confirmation.');
     // R3 (DM-17): the standing "never shown here" line is gone; the fence itself is checked below (no price, no proof).
     await expect(main).not.toContainText(/Selling/i);
     await expect(main).not.toContainText(/synthetic-acceptance|\.pdf|\.png|Download/i);
@@ -450,9 +452,13 @@ test.describe('review findings (contract §12 A4)', () => {
   test('Sales/manager queue view does not invite them to take tasks', async ({ page }) => {
     await page.goto('/preview/purchase-queue-sales-view');
     const main = page.locator('main');
-    await expect(main).toContainText('Purchase colleagues take these tasks. You can follow progress here.');
+    // Declutter DC3 (dc3-brief Purchase list "no description"): the line under the title is gone for every viewer, so
+    // the fence is the controls: no row "Take" (DC3 takes from the row) and no "Take this task".
+    await expect(main.getByRole('heading', { level: 1, name: 'Purchase tasks' })).toBeVisible();
+    await expect(main).not.toContainText('Purchase colleagues take these tasks. You can follow progress here.');
     await expect(main).not.toContainText(/take it/i);
     await expect(page.getByRole('button', { name: 'Take this task' })).toHaveCount(0);
+    await expect(main.getByRole('button', { name: /^Take\b/ })).toHaveCount(0);
   });
 
   test('unexpected failures do not claim nothing was saved', async ({ page }) => {
@@ -517,10 +523,12 @@ test.describe('Phase 3.5: who acts next', () => {
       await expect(nextLine.getByText(role, { exact: true }), state).toBeVisible();
     }
     // Batch 4 (G-18, DA-262, DA-272, DA-273): Purchase list, Purchase task and System health say who acts in words.
-    // Echo-B L3: the queue names who records the confirmation and shows who took each task.
+    // Echo-B L3: the queue shows who took each task. Declutter DC3 (dc3-brief, inspect-desks 1.3): no line under the
+    // title, and the "Taken by" column is now "Who" (same place, same values).
     await page.goto('/preview/purchase-queue');
-    await expect(page.locator('main')).toContainText('Each counts as booked only after you record the supplier’s confirmation.');
-    await expect(page.locator('main').getByRole('columnheader', { name: 'Taken by' })).toBeVisible();
+    await expect(page.locator('main')).not.toContainText('Each counts as booked only after you record the supplier’s confirmation.');
+    await expect(page.locator('main').getByRole('columnheader', { name: 'Who', exact: true })).toBeVisible();
+    await expect(page.locator('main').getByRole('columnheader', { name: 'Taken by' })).toHaveCount(0);
     // An open task: Purchase takes it; the header says nobody has taken it yet.
     await page.goto('/preview/purchase-task-open');
     await expect(page.locator('main [data-slot="next-step"] p')).toContainText('Next: take this task');

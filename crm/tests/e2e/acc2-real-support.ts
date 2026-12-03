@@ -245,8 +245,8 @@ export async function releaseDoc(documentId: string, actor: string = USERS.accA.
 }
 
 /**
- * SYNTHETIC FIXTURE STEP: the E2E Flight user takes the Deal's flight group, adds a Flight supplier with
- * Manager-approved bank details and confirms tickets for travellers 1 and 2 on the first active sector.
+ * SYNTHETIC FIXTURE STEP: the E2E Flight user takes the Deal's flight group, adds a Flight supplier (no bank
+ * details: declutter DC3) and confirms tickets for travellers 1 and 2 on the first active sector.
  * Returns the ticket batch id. PNR and ticket numbers are unique per run.
  */
 export async function ticketBatch(dealId: string, slot: number): Promise<string> {
@@ -257,11 +257,8 @@ export async function ticketBatch(dealId: string, slot: number): Promise<string>
   await asUser(USERS.flight.id, 'select public.flight_supplier_create($1::jsonb, $2) as r', [JSON.stringify({ name, city: 'Synthetic City',
     contactName: 'Synthetic Air Desk', contactPhone: '+91 00000 00000', contactEmail: 'air.desk@example.test' }), randomUUID()]);
   const supplierId = (await q<{ id: string }>('select id from public.suppliers where name = $1', [name]))[0]!.id;
-  const rev = await asUser<{ revisionNo: number }>(USERS.flight.id, 'select public.flight_supplier_add_beneficiary($1, $2, $3::jsonb) as r', [supplierId,
-    randomUUID(), JSON.stringify({ accountHolder: 'Synthetic Air Ltd', bankName: 'Synthetic Bank', ifsc: 'SYNB0000001', accountNumber: '000033334444' })])
-    .catch(async () => asUser<{ revisionNo: number }>(USERS.flight.id, 'select public.supplier_add_beneficiary($1, $2, $3::jsonb) as r', [supplierId, randomUUID(),
-      JSON.stringify({ accountHolder: 'Synthetic Air Ltd', bankName: 'Synthetic Bank', ifsc: 'SYNB0000001', accountNumber: '000033334444' })]));
-  await asUser(USERS.manager.id, 'select public.supplier_approve_beneficiary($1, $2) as r', [supplierId, rev.revisionNo]);
+  // Declutter DC3 (migration 20261214000330): with payments_tracking On the bank-details commands refuse feature_off and
+  // payments are tracked only, so the Flight supplier carries no bank details; confirming tickets does not need them.
   const tail = String((stamp + slot) % 1_000_000).padStart(6, '0');
   const kind = (await q<{ k: string }>('select authz.flight_deal_kind($1) as k', [dealId]))[0]!.k;
   const fare = { paxType: 'adult', basicPaise: '500000', kPaise: '50000', yqPaise: '30000', yrPaise: '10000', otherPaise: '10000',

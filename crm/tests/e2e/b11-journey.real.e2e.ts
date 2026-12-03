@@ -157,9 +157,11 @@ test.describe('B1.1 browser-only fresh-Deal journey (real local stack)', () => {
       await sales.goto(`/app/deals/${dealId}`);
       const main = sales.getByRole('main');
       await expect(main).toContainText('Not started');
-      await expect(main).toContainText('start the booking');
-      // DA-20 honesty line beside the action: starting books nothing and approves no money.
-      await expect(main).toContainText('Nothing is booked or paid');
+      // Declutter DC1 (dc1-brief, Deal header): the "Next:" line reads as a sentence, with no "· You" and no hint under the
+      // button (the old DA-20 "Nothing is booked or paid" line is gone from the header).
+      await expect(main).toContainText('Next: Start the booking.');
+      await expect(main).not.toContainText('· You');
+      await expect(main).not.toContainText('Nothing is booked or paid');
       await expect(sales.getByRole('button', { name: 'Start booking', exact: true })).toHaveCount(1);
       // Exactly one primary action in the header (copy §16.3).
       const start = sales.getByRole('button', { name: 'Start booking' });

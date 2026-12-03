@@ -244,14 +244,13 @@ test('8. after a real supplier confirmation the Accounts return is refused with 
   await asUser(USERS.accA.id, 'select public.accounts_review_approve($1, $2, $3) as r', [v.versionId, review?.row_version ?? 0, randomUUID()]);
   expect(await q('select status, verified_by from public.customer_billing_profiles where deal_id = $1', [dealId]))
     .toEqual([{ status: 'verified', verified_by: USERS.accA.id }]);
-  // Purchase: supplier with Manager-approved bank details, quote, cost, booking request, go-ahead, confirmation proof, confirm.
+  // Purchase: supplier (no bank details, DC3), quote, cost, booking request, go-ahead, confirmation proof, confirm.
   const entity = (await q<{ id: string }>(`select id from public.legal_entities where code = 'HOLIDAY_CHACHA'`))[0]!.id;
   const { supplierId } = await asUser<{ supplierId: string }>(USERS.purchase.id, 'select public.supplier_create($1, $2::jsonb) as r', [entity, JSON.stringify({
     name: `E2E Acc Stays ${stamp}`, serviceTypes: ['hotel'], city: 'Synthetic City', contactName: null, contactPhone: null, contactEmail: 'desk@example.test',
     paymentTerms: null })]);
-  const bank = await asUser<{ revisionNo: number }>(USERS.purchase.id, 'select public.supplier_add_beneficiary($1, $2, $3::jsonb) as r', [supplierId, randomUUID(),
-    JSON.stringify({ accountHolder: 'Synthetic Stays', bankName: 'Synthetic Bank', ifsc: 'SYNB0000001', accountNumber: '000011112299' })]);
-  await asUser(USERS.manager.id, 'select public.supplier_approve_beneficiary($1, $2) as r', [supplierId, bank.revisionNo]);
+  // Declutter DC3 (migration 20261214000330): no bank details while payments are tracked only (the commands refuse
+  // feature_off); the booking request and the supplier confirmation do not need them.
   await asUser(USERS.purchase.id, 'select public.purchase_task_claim($1) as r', [task]);
   const { quoteId } = await asUser<{ quoteId: string }>(USERS.purchase.id, 'select public.purchase_quote_add($1, $2, $3::jsonb) as r', [task, randomUUID(),
     JSON.stringify({ supplierId, hotelName: 'Synthetic Hotel (e2e)', roomType: null, mealPlan: null, quotedCostPaise: '10000000', holdUntil: null,

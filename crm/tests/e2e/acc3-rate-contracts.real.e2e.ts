@@ -93,8 +93,11 @@ test('6. rate contracts (closed area): sheet → drafts → Manager approves in 
   await asUser(USERS.purchase.id, 'select public.rate_contract_submit($1, $2, $3) as r', [contract!.id, contract!.row_version, randomUUID()]);
   const mgr = await session(browser, 'manager', secrets);
   await mgr.page.goto(ROUTES.approvals);
-  // DC5: Approvals has no rate contract group; the submitted contract is not listed.
-  await expect(mgr.page.locator('main section[data-group="costs"]')).toBeVisible();
+  // DC5: Approvals has no rate contract group; the submitted contract is not listed. Positive control: the page opens (its
+  // groups render only when they hold rows, so nothing else may be on it yet).
+  await expect(mgr.page.getByRole('heading', { level: 1 })).toBeVisible();
+  await expect(mgr.page.getByText('Page not found', { exact: true })).toHaveCount(0);
+  await expect(mgr.page.locator('main section[data-group="rate_contracts"], main section[data-group="rateContracts"]')).toHaveCount(0);
   await expect(mgr.page.locator('main')).not.toContainText(/[Rr]ate contracts/);
   await expect(mgr.page.getByText(contract!.contract_no)).toHaveCount(0);
   const rv = (await q<{ v: number }>('select row_version as v from public.rate_contracts where id = $1', [contract!.id]))[0]!.v;
