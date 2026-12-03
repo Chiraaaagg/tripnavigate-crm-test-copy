@@ -49,10 +49,23 @@ async function noHorizontalScroll(page: Page) {
   expect(scrollWidth).toBeLessThanOrEqual(clientWidth);
 }
 
+/*
+ * States whose confirmation dialog opens on load. ConfirmDialog calls showModal() in an effect after
+ * hydration, then fades in; without this wait axe could measure the half-faded dialog (seen in CI as a
+ * contrast failure on #supplier-ref-hint, whose colour is #5c5c5c on white, 6.7:1, when fully shown).
+ */
+const DIALOG_ON_LOAD = new Set(['procurement-confirm-not-ready', 'procurement-confirm-version-changed']);
+
 async function open(page: Page, state: string) {
   await page.goto(`/preview/${state}`);
   await expect(page.getByRole('heading', { level: 1 })).toBeAttached();
   await pageReady(page);
+  if (DIALOG_ON_LOAD.has(state)) {
+    await expect(page.getByRole('dialog')).toBeVisible();
+    // Visible is true from the first faded frame: wait until the fade has finished.
+    await page.waitForFunction(() =>
+      document.getAnimations().every((a) => a.playState !== 'running' || a.effect?.getTiming().iterations === Infinity));
+  }
 }
 
 test.describe('Phase 4 previews: accessibility on desktop and 390 px mobile', () => {

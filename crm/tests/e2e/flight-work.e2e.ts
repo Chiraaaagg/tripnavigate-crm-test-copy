@@ -100,7 +100,9 @@ test.describe('R3 Flight Work tab (O9, O10)', () => {
     await open(page, 'flight-ws-tickets');
     const button = page.locator('#finish').getByRole('button', { name: 'Mark flight done' });
     await expect(button).toHaveAttribute('aria-disabled', 'true');
-    await button.click();
+    // Playwright will not click an aria-disabled button; a keyboard user can still press it (that is the point).
+    await button.focus();
+    await page.keyboard.press('Enter');
     const alert = page.locator('#finish').getByRole('alert');
     await expect(alert).toContainText('The flight cannot be marked done yet.');
     await expect(alert).toContainText('The fare payment is recorded: ');

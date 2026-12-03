@@ -169,7 +169,6 @@ export function PaymentMadeDrawer({
       const data = (uploaded as { data?: { evidenceId?: string } }).data;
       if (!data?.evidenceId) return { ok: false, code: 'unexpected', message: PAYMENTS_MADE_UNKNOWN_OUTCOME_TEXT };
       evidenceId = data.evidenceId;
-      setProofId(evidenceId);
     }
     fd.delete(PM_FIELD.file);
     if (evidenceId) fd.set(PM_FIELD.proofEvidenceId, evidenceId);
@@ -177,6 +176,9 @@ export function PaymentMadeDrawer({
     if (fd.get(PM_FIELD.supplierId)) fd.delete(PM_FIELD.payeeName);
     else fd.delete(PM_FIELD.supplierId);
     const result = await guard(actions.record)(prev as never, fd);
+    // The proof is remembered only when the save is refused, so a second press does not upload it
+    // again. No state changes while the two calls run: the drawer shows one result, once.
+    if (!result.ok) setProofId(evidenceId);
     if (result.ok) {
       setProofId(null);
       setUploadRequestId(crypto.randomUUID());
@@ -358,7 +360,8 @@ export function PaymentMadeDrawer({
                 ) : null}
               </div>
               {proofId ? (
-                <Notice tone="success" role="status">
+                // Not a live region: the refusal above (role="alert") is the one announcement.
+                <Notice tone="success">
                   <p>{T.proofUploaded}</p>
                 </Notice>
               ) : (
