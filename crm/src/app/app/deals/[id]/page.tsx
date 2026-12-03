@@ -110,8 +110,6 @@ export default async function DealPage({
   const early = {
     leadLink: overviewLikely ? readLeadLink() : null,
     names: overviewLikely ? readNames() : null,
-    // Money tab only, never for a desk-only viewer (the database refuses them too: 42501).
-    receipts: requestedTab === 'money' && !deskOnly ? loadDealCheckedReceipts(staff, id) : null,
     // Services tab only: the "Open intake" secondary link (navigation convenience; the intake route decides).
     settings: requestedTab === 'services' ? readSettings() : null,
     // Documents tab only (B1-2).
@@ -154,7 +152,9 @@ export default async function DealPage({
   const [leadLink, names, receipts] = await Promise.all([
     opened === 'overview' ? (early.leadLink ?? readLeadLink()) : Promise.resolve(null),
     opened === 'overview' ? (early.names ?? readNames()) : Promise.resolve(undefined),
-    opened === 'money' && !deskOnly && tabInput.moneyListed ? (early.receipts ?? loadDealCheckedReceipts(staff, deal.id)) : Promise.resolve(undefined),
+    // Receipts are read only once the Money tab is known to be listed for this viewer (never started early:
+    // a viewer without the price, such as a branch Manager through deal.read, must not cause the read).
+    opened === 'money' && !deskOnly && tabInput.moneyListed ? loadDealCheckedReceipts(staff, deal.id) : Promise.resolve(undefined),
   ]);
 
   // View models only: BookNowView and DealDetail stay on the server.
