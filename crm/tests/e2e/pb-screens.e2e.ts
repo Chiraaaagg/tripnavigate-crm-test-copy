@@ -150,7 +150,10 @@ test('declutter DC3: a hotel booking request waits for the package approval; ask
   const send = page.getByRole('button', { name: 'Send booking request' });
   await expect(send).toHaveAttribute('aria-disabled', 'true');
   await expect(send).toHaveAccessibleDescription(PACKAGE_WAITING);
-  await expect(page.getByRole('form', { name: 'Add a rate' })).toBeVisible();
+  // A final rate is chosen, so "Add a rate" is folded to one line (O7); it opens with one press.
+  const rateFold = page.locator('main [data-slot="fold"]').filter({ has: page.locator('summary', { hasText: 'Add a rate' }) });
+  await rateFold.locator('summary').click();
+  await expect(rateFold.getByRole('form', { name: 'Add a rate' })).toBeVisible();
   const header = page.locator('main [data-slot="record-header"]');
   await expect(header).toContainText('Waiting for package approval');
   await expect(header.locator('[data-slot="next-step"]').getByRole('link')).toHaveCount(0);
@@ -218,7 +221,14 @@ test.describe('R3 Purchase queue pattern', () => {
     const current = chips.getByRole('link', { name: /^Waiting for package approval/ });
     await expect(current).toHaveAttribute('aria-current', 'page');
     await expect(current).toHaveAttribute('href', '/app/purchase?show=all&sort=deal');
-    await expect(page.getByRole('table', { name: /^1 hotel task of 5/ })).toContainText('Synthetic Fort Retreat, Jaisalmer');
+    // Contract section 5: every hotel state but not_needed and approved reads "Waiting for package approval", so the
+    // chip lists the pending task, the not-yet-requested one (old data, switch Off) and the returned one, never the
+    // transfer (not_needed) or the confirmed stay (approved).
+    const table = page.getByRole('table', { name: /^3 hotel tasks of 5/ });
+    await expect(table).toContainText('Synthetic Fort Retreat, Jaisalmer');
+    await expect(table).toContainText('Example Lake Palace, Udaipur');
+    await expect(table).toContainText('Example Beach Resort, Goa');
+    await expect(table).not.toContainText('Example Hill Lodge, Manali');
   });
 
   test('nothing matches: says so and offers one way back', async ({ page }) => {
