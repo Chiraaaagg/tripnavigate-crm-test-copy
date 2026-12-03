@@ -182,7 +182,7 @@ test('Sales submits a two-hotel package, Accounts approves it once, Purchase con
 
     const [audit] = await q<{ hotels: number; billing: string }>(
       `select jsonb_array_length(details -> 'hotelTaskIds') as hotels, details ->> 'billingCheckedByApproval' as billing
-       from public.audit_events where action = 'finance.review_approved' and target_id = $1 order by created_at desc limit 1`, [versionId]);
+       from public.audit_events where action = 'finance.review_approved' and target_id = $1 order by occurred_at desc limit 1`, [versionId]);
     expect(audit).toEqual({ hotels: 2, billing: 'true' });
     expect(await q('select status, verified_by from public.customer_billing_profiles where deal_id = $1', [dealId]))
       .toEqual([{ status: 'verified', verified_by: USERS.accA.id }]);

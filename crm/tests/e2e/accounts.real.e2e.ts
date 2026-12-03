@@ -546,7 +546,7 @@ test.describe('real Accounts browser journey (Phase 5B Milestone A section 8, de
       const state = await db(async (client) => (await client.query<{ billing: string; checker: string; reviewer: string; by_approval: string }>(
         `select b.status as billing, b.verified_by as checker, r.reviewed_by as reviewer,
            (select a.details ->> 'byPackageApproval' from public.audit_events a
-             where a.action = 'finance.billing_verified' and a.target_id = $1 order by a.created_at desc limit 1) as by_approval
+             where a.action = 'finance.billing_verified' and a.target_id = $1 order by a.occurred_at desc limit 1) as by_approval
          from public.customer_billing_profiles b
          join public.accounts_booking_reviews r on r.deal_id = b.deal_id
          where b.deal_id = $1 and r.status = 'approved'`,
