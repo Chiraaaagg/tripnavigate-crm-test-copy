@@ -4,13 +4,13 @@ import { useActionState, useState } from 'react';
 import { HandForm } from '@/components/hand-form';
 import { Card, CardBody, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Notice } from '@/components/ui/notice';
-import { PageHeader } from '@/components/ui/page-header';
 import { SummaryList, SummaryRow } from '@/components/ui/summary-list';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { isNothingToDelete, PURGE_CONFIRM, PURGE_REASON_MAX, PURGE_TEXT, type PurgeReply, type StoredObject } from '@/modules/maintenance/purge';
 import type { PurgeFormState } from '@/modules/maintenance/server/purge-actions';
 import { AreaField, TextField } from '@/views/b11/controls';
 import { PendingButton } from '@/views/b11/form-kit';
+import { SettingsSectionHeading } from '@/views/settings/settings-frame';
 
 /*
  * Declutter release step 9: the quotation purge page (Super Admin only, in no
@@ -119,7 +119,7 @@ export function PurgeQuotationsView({ preview, action, initial }: { preview: Pur
   const reply = preview.kind === 'ready' ? preview.reply : null;
   return (
     <div className="flex flex-col gap-5">
-      <PageHeader title={PURGE_TEXT.title} description={PURGE_TEXT.intro} />
+      <SettingsSectionHeading description={PURGE_TEXT.intro}>{PURGE_TEXT.title}</SettingsSectionHeading>
       {preview.kind === 'error' ? <Notice tone="danger">{PURGE_TEXT.readFailed}</Notice> : null}
       {preview.kind === 'not_installed' ? <Notice tone="warning">{PURGE_TEXT.notInstalled}</Notice> : null}
 
@@ -199,7 +199,7 @@ export function PurgeQuotationsView({ preview, action, initial }: { preview: Pur
 export function PurgeQuotationsNoAccessView({ secondStep = false }: { secondStep?: boolean }) {
   return (
     <div className="flex flex-col gap-5">
-      <PageHeader title={PURGE_TEXT.title} />
+      <SettingsSectionHeading>{PURGE_TEXT.title}</SettingsSectionHeading>
       <Notice tone="restricted">{secondStep ? PURGE_TEXT.noAccessSecondStep : PURGE_TEXT.noAccess}</Notice>
     </div>
   );

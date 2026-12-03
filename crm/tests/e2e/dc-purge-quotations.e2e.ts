@@ -22,7 +22,7 @@ test.describe('DC purge page: dry run', () => {
   test('shows the counts, the bookings whose link is cleared and the stored files; nothing deleted yet', async ({ page }) => {
     await open(page, 'dc-purge-dry-run');
     const main = page.getByRole('main');
-    await expect(main.getByRole('heading', { level: 1 })).toHaveText('Delete old quotations and itineraries');
+    await expect(main.getByRole('heading', { level: 2, name: 'Delete old quotations and itineraries' })).toBeVisible();
     await expect(main).toContainText('Bookings stay. Only their link to a quotation is cleared. This cannot be undone.');
     const dry = main.getByRole('region', { name: 'What will be deleted' });
     await expect(dry).toContainText('Nothing has been deleted yet.');
