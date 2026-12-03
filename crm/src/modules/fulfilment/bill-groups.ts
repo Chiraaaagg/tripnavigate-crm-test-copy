@@ -279,7 +279,7 @@ export function billProblemText(card: BillPricesCard): string | null {
 
 /** The totals lines at the bottom right of the card. */
 export function billTotalsLines(card: BillPricesCard): { label: string; value: string }[] {
-  const lines = [{ label: BILL_CARD_TEXT.dealTotal, value: formatInr(card.sellingTotalPaise) }];
+  const lines: { label: string; value: string }[] = [{ label: BILL_CARD_TEXT.dealTotal, value: formatInr(card.sellingTotalPaise) }];
   if (card.hasPackage) {
     lines.push({ label: BILL_CARD_TEXT.separateTotal, value: formatInr(card.typedSumPaise) });
     lines.push({ label: BILL_CARD_TEXT.packageBill, value: formatInr(card.packagePaise) });
