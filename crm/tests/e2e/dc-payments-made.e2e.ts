@@ -169,7 +169,13 @@ test.describe('Payments made card', () => {
     await open(page, 'dc-pm-purchase-switch-off');
     const button = card(page).getByRole('button', { name: 'Record a payment made' });
     await expect(button).toBeDisabled();
+    await expect(button).toHaveAttribute('aria-disabled', 'true');
     await expect(button).toHaveAccessibleDescription('Recording payments made is not switched on yet.');
+    // Still reachable by keyboard, so the reason is heard; pressing it opens nothing.
+    await button.focus();
+    await expect(button).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('dialog', { name: 'Record a payment made' })).toHaveCount(0);
   });
 
   test('not the holder (branch Manager): reads the entries, no button, no cancel', async ({ page }) => {

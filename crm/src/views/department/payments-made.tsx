@@ -233,7 +233,9 @@ export function PaymentsMadeCard({
           </div>
         ) : showOff ? (
           <div className="flex flex-col items-start gap-2">
-            <Button variant="secondary" disabled aria-describedby={offLineId}>
+            {/* aria-disabled, not disabled: the button stays focusable so keyboard and screen reader users
+                reach it and hear the reason (the UnavailableAction pattern). type="button" outside a form does nothing. */}
+            <Button type="button" variant="secondary" aria-disabled="true" aria-describedby={offLineId}>
               Record a payment made
             </Button>
             <p id={offLineId} className="m-0 text-sm text-copy">

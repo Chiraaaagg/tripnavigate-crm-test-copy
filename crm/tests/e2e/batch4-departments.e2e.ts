@@ -159,9 +159,10 @@ test.describe('Batch 4 department lists: Not taken · Mine · All', () => {
   test('tabs are links; the current one is marked in words and aria-current; counts from the rows shown', async ({ page }) => {
     await open(page, 'b4-purchase-queue');
     const filters = page.getByRole('navigation', { name: 'Purchase task filters' });
-    // R3 (C1, DM-19): Payment requests is a fourth tab for Purchase.
-    await expect(filters.getByRole('link')).toHaveCount(4);
-    await expect(filters.getByRole('link', { name: 'Payment requests' })).toHaveAttribute('href', '/app/purchase/payments');
+    // Declutter DC3: no Payment requests tab (payments made are recorded on each task); three tabs.
+    await expect(filters.getByRole('link')).toHaveCount(3);
+    await expect(filters.getByRole('link', { name: 'Payment requests' })).toHaveCount(0);
+    await expect(filters.locator('a[href="/app/purchase/payments"]')).toHaveCount(0);
     await expect(filters.getByRole('link', { name: /^Not taken/ })).toHaveAttribute('aria-current', 'page');
     await expect(filters.getByRole('link', { name: /^Mine/ })).toHaveAttribute('href', '/app/purchase?show=mine');
     await expect(filters.getByRole('link', { name: /^All/ })).toContainText('4');
