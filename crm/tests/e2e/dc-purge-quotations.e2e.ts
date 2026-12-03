@@ -87,7 +87,12 @@ test.describe('DC purge page: dry run', () => {
     await form.getByRole('button', { name: 'Delete permanently' }).click();
     const main = page.getByRole('main');
     await expect(main.getByRole('heading', { name: 'Deleted', exact: true })).toBeVisible();
-    await expect(main.getByRole('status').filter({ hasText: 'Deleted:' })).toContainText('3 of 4 stored files deleted.');
+    const doneLine = main.getByRole('status').filter({ hasText: 'Deleted:' });
+    await expect(doneLine).toContainText('3 of 4 stored files deleted.');
+    await expect(doneLine).toContainText('2 booking links to a quotation cleared.');
+    // Review 1 (R1-01): the done line ends with what was kept, and the kept counts stay on the card.
+    await expect(doneLine).toContainText(/ Kept: 3 quotations linked to a confirmed booking\.$/);
+    await expect(main.getByRole('region', { name: 'Bookings that keep their quotation', exact: true }).getByRole('row')).toHaveCount(5);
     await expect(main.getByRole('alert')).toContainText('Delete these files in Supabase Storage');
     await expect(main.getByRole('list', { name: /Files that could not be deleted/ }).getByRole('listitem')).toHaveText(['rendered-documents / synthetic/entity-1/itinerary-b/render-2.pdf']);
     await expect(page.getByRole('form', { name: 'Delete permanently' })).toHaveCount(0);

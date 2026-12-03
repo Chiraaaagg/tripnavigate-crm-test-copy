@@ -155,8 +155,22 @@ describe('admin_purge_quotations: saved file list and later runs (R1-03, R1-10)'
   it('saves the files pending with the deletes; marking them done empties the list; a later real run retries, then is refused', async () => {
     await asOwner(db, async () => {
       await scene();
+      // The scene leaves one stored file to delete (the evidence of the quotation behind the
+      // booking draft; the confirmed booking's quotation and its file are kept, and a new
+      // referral itinerary has no stored file). A second accepted quotation adds a second file.
+      const extra = await h.acceptedReferral();
+      const paths = (await owner<{ path: string }>(
+        `select e.object_path as path from public.quotation_evidence e
+         join public.quotations q on q.id = e.quotation_id
+         where e.status <> 'removed' and not exists (
+           select 1 from public.booking_versions b join public.quotation_versions v on v.id = b.source_quotation_version_id
+           where b.status <> 'draft' and v.quotation_id = q.id)
+         order by 1`)).map((r) => r.path);
+      expect(paths).toHaveLength(2);
+      expect(paths).toContain((await owner<{ p: string }>(
+        `select object_path as p from public.quotation_evidence where quotation_id = $1 and status <> 'removed'`, [extra.quotationId]))[0]!.p);
       const done = await one<Purge>(SUPER, PURGE, [WORDS, REASON, false]);
-      expect(done.storageObjects.length).toBeGreaterThanOrEqual(2);
+      expect(done.storageObjects).toEqual(paths.map((path) => ({ bucket: 'quotation-evidence', path })));
       expect(done.files).toBe(done.storageObjects.length);
       expect(await n('select count(*)::text as n from public.quotation_purge_runs')).toBe(1);
       expect(await pendingFiles()).toEqual(done.storageObjects.map((o) => ({ ...o, status: 'pending' })));

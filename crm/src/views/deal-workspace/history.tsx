@@ -56,7 +56,7 @@ function item(e: DealHistoryEventVM): TimelineItem {
       return {
         id: e.id,
         icon: Banknote,
-        // Declutter: the status words follow receipt_one_person (ReceiptOnePersonProvider on the Deal page).
+        // Declutter: the status words follow receipt_one_person (OnePersonCheckProvider on the Deal page).
         title: (
           <>
             Payment reported: <ClaimStatusText status={e.status} />

@@ -8,7 +8,7 @@ import { requireStaff } from '@/modules/identity/server/session';
 import { dealOwnerText } from '@/views/deal-labels';
 import { BookNowNotAvailableView } from '@/views/b11/book-views';
 import { BookingFormHost } from '@/views/booking-form/booking-form-host';
-import { ReceiptOnePersonProvider } from '@/views/b11/book-claims';
+import { OnePersonCheckProvider } from '@/views/b11/book-claims';
 import { loadDcAccountsSwitches } from '@/app/app/accounts/deals/[id]/dc-switches';
 import { loadChangePreview, loadDealChangeRequests } from '@/modules/booking-changes/server/queries';
 import type { DecisionAction } from '@/views/accounts/supplier-forms';
@@ -99,9 +99,9 @@ function BookingFormFrame({ banner, load, onePerson, children }: { banner: React
   return (
     <WorkErrorBoundary title="Book now">
       {banner}
-      <ReceiptOnePersonProvider value={onePerson}>
+      <OnePersonCheckProvider value={onePerson}>
         <BookingFormHost load={load} />
-      </ReceiptOnePersonProvider>
+      </OnePersonCheckProvider>
       {children}
     </WorkErrorBoundary>
   );

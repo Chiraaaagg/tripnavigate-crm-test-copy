@@ -797,6 +797,20 @@ export function previewServicesView(viewer: 'sales' | 'purchase' | 'sales-draft'
   return servicesView(items, { travellers: undefined, canEdit: false, canConfirm: false });
 }
 
+/**
+ * Declutter DC1: a submitted package that Accounts has not approved yet. Only a hotel waits for the
+ * package approval (its booking request is refused until then), so the hotel is still being worked on
+ * here, not confirmed by the supplier; the other services are as in the Sales read.
+ */
+export function previewServicesAwaitingApprovalView(): DealServicesView {
+  return servicesView([
+    withTask(hotelItem, 1, 'in_progress', 'Synthetic Purchase Jodhpur'),
+    withTask(transferItem, 2, 'in_progress', 'Synthetic Purchase Colleague'),
+    withTask(activityItem, 3, 'not_started', null),
+    withTask(flightItem, 4, 'not_started', null),
+  ]);
+}
+
 /** Today's services card for the Services and tasks tab, from the same synthetic read. */
 export function previewServicesTabCard(viewer: 'sales' | 'purchase' | 'sales-draft'): ReactNode {
   const editor = viewer !== 'purchase';

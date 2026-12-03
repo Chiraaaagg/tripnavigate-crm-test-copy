@@ -13,7 +13,7 @@ import { DealServicesCard, DealServicesEmpty, DealServicesUnavailable } from '@/
 import { ReportPaymentDialog } from '@/views/deal-workspace/claim-dialog';
 import { DealWorkspaceView } from '@/views/deal-workspace/workspace';
 import { StaffShell, type ShellViewer } from '@/views/StaffShell';
-import { previewServicesTabCard, previewServicesView } from './b1-states';
+import { previewServicesAwaitingApprovalView, previewServicesTabCard, previewServicesView } from './b1-states';
 import { CLAIMS_EMPTY, draftView } from './b11-fixtures';
 import { previewB11ClaimDuplicateAction, previewB11SavedAction } from './b11-preview-actions';
 import { PREVIEW_DOCUMENT_ROWS, previewBuiltDeal, previewWorkspaceFromDetail } from './batch1-fixtures';
@@ -354,11 +354,13 @@ function r2State(state: string): ReactNode | null {
   }
   if (state === 'ws-deal-sales-services-approval') {
     // A submitted package that Accounts has not approved yet: the route passes packageApprovalPending.
-    const waiting = { ...read, book: { state: 'ok' as const, view: submitted({ items: salesDraft.items, progress: previewServicesView('sales').progress }) }, services: { ok: true as const, view: previewServicesView('sales') } };
+    // Only a hotel waits for the package approval (H2), so the hotel here is not confirmed yet.
+    const awaiting = previewServicesAwaitingApprovalView();
+    const waiting = { ...read, book: { state: 'ok' as const, view: submitted({ items: salesDraft.items, progress: awaiting.progress }) }, services: { ok: true as const, view: awaiting } };
     const ws = previewBuiltDeal({ ...waiting, stem: 'ws-deal-sales', tab: 'services' });
     return (
       <StaffShell viewer={sales} currentPath="/app/deals">
-        <DealWorkspaceView workspace={ws} live={<PreviewLiveIndicator />} servicesTab={<DealServicesCard services={previewServicesView('sales')} intakeHref="/preview/bookform-owner--travellers" linkLabel="Open the booking" packageApprovalPending />} />
+        <DealWorkspaceView workspace={ws} live={<PreviewLiveIndicator />} servicesTab={<DealServicesCard services={awaiting} intakeHref="/preview/bookform-owner--travellers" linkLabel="Open the booking" packageApprovalPending />} />
       </StaffShell>
     );
   }

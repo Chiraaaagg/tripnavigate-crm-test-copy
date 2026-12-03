@@ -46,10 +46,10 @@ const REPORT_BLOCK_TEXT: Record<string, string> = {
  * records and checks a receipt, so the Sales words never mention a second check. Off (and the default,
  * for example a preview without the provider): the words as before.
  */
-const ReceiptOnePersonContext = createContext(false);
+const OnePersonCheckContext = createContext(false);
 
-export function ReceiptOnePersonProvider({ value, children }: { value: boolean; children: ReactNode }) {
-  return <ReceiptOnePersonContext.Provider value={value}>{children}</ReceiptOnePersonContext.Provider>;
+export function OnePersonCheckProvider({ value, children }: { value: boolean; children: ReactNode }) {
+  return <OnePersonCheckContext.Provider value={value}>{children}</OnePersonCheckContext.Provider>;
 }
 
 /** The Sales words of a reported payment's status, following receipt_one_person. */
@@ -59,11 +59,11 @@ export function claimSalesLabel(status: ClaimDisplayStatus, onePerson: boolean):
 
 /** The status words alone (for a line such as the Deal History title). */
 export function ClaimStatusText({ status }: { status: ClaimDisplayStatus }) {
-  return <>{claimSalesLabel(status, useContext(ReceiptOnePersonContext))}</>;
+  return <>{claimSalesLabel(status, useContext(OnePersonCheckContext))}</>;
 }
 
 export function ClaimStatusPill({ status }: { status: ClaimDisplayStatus }) {
-  const onePerson = useContext(ReceiptOnePersonContext);
+  const onePerson = useContext(OnePersonCheckContext);
   return (
     <StatusBadge tone={CLAIM_TONE[status]} wrap>
       <span className="sr-only">Payment status: </span>
@@ -110,7 +110,7 @@ export function SalesClaimsPanel({
   plainIntro?: boolean;
 }) {
   const H = `h${headingLevel}` as const;
-  const onePerson = useContext(ReceiptOnePersonContext);
+  const onePerson = useContext(OnePersonCheckContext);
   if (claims === undefined || claims === null) {
     return (
       <section aria-labelledby="bk-claims-heading" className="flex flex-col gap-3">

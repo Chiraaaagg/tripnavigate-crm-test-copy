@@ -6,7 +6,7 @@ import { BOOK_NOW_NOT_INSTALLED, loadBookingForm } from '@/modules/fulfilment/se
 import { requireStaff } from '@/modules/identity/server/session';
 import { dealOwnerText } from '@/views/deal-labels';
 import { BookOverviewScreen } from '@/views/b11/book-screen';
-import { ReceiptOnePersonProvider } from '@/views/b11/book-claims';
+import { OnePersonCheckProvider } from '@/views/b11/book-claims';
 import { loadDcAccountsSwitches } from '@/app/app/accounts/deals/[id]/dc-switches';
 import { BookNowNotAvailableView, BookNowUnavailableView } from '@/views/b11/book-views';
 import { BOOKING_FORM_ACTIONS, bookLinks } from './book-actions';
@@ -41,9 +41,9 @@ export default async function BookOverviewPage({ params }: { params: Promise<{ i
   const { receiptOnePerson } = await loadDcAccountsSwitches(staff);
   return (
     <WorkErrorBoundary title="Book now">
-      <ReceiptOnePersonProvider value={receiptOnePerson}>
+      <OnePersonCheckProvider value={receiptOnePerson}>
         <BookOverviewScreen view={loaded.view} actions={BOOKING_FORM_ACTIONS} links={bookLinks(id, `/app/deals/${id}/book`)} ownerText={dealOwnerText(deal)} />
-      </ReceiptOnePersonProvider>
+      </OnePersonCheckProvider>
     </WorkErrorBoundary>
   );
 }

@@ -153,6 +153,8 @@ describe('purgeQuotationsAction: the real run', () => {
       [{ code: '22023', hint: 'confirm' }, 'confirm'],
       [{ code: '22023', hint: 'reason' }, 'reason'],
       [{ code: '55P03' }, 'busy'],
+      // Review 1 R1-10: the purge has run and no stored file is pending (purge_done).
+      [{ code: '55000' }, 'done'],
       [{ code: '42883' }, 'not_installed'],
       [{ code: 'PGRST202' }, 'not_installed'],
       [{ code: 'XX000' }, 'failed'],

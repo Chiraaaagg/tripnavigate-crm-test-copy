@@ -36,7 +36,7 @@ import { HotelBookingPanel, HotelBookingUnavailable } from '@/views/booking-view
 import { DealServicesCard, DealServicesEmpty, DealServicesUnavailable, DealServicesUseHeader } from '@/views/deal-services-view';
 import { DealNotFoundView } from '@/views/staff-views';
 import { DealWorkspaceView } from '@/views/deal-workspace/workspace';
-import { ReceiptOnePersonProvider } from '@/views/b11/book-claims';
+import { OnePersonCheckProvider } from '@/views/b11/book-claims';
 import { loadDcAccountsSwitches } from '@/app/app/accounts/deals/[id]/dc-switches';
 import { ReportPaymentDialog } from '@/views/deal-workspace/claim-dialog';
 import { StateBlock } from '@/components/ui/state-block';
@@ -361,20 +361,23 @@ export default async function DealPage({
       );
   }
 
-  // Declutter: the reported-payment words follow receipt_one_person (a failed read keeps the words as before).
-  const { receiptOnePerson } = await loadDcAccountsSwitches(staff);
-  return (
-    <ReceiptOnePersonProvider value={receiptOnePerson}>
-      <DealWorkspaceView
-        workspace={workspace}
-        startBookingForm={startForm}
-        servicesTab={servicesTab}
-        reportPayment={reportPayment}
-        messagesTab={messagesTab}
-        live={<LiveDealsRefresh supabaseUrl={config.supabaseUrl} supabasePublishableKey={config.supabasePublishableKey} dealId={deal.id} />}
-      />
-    </ReceiptOnePersonProvider>
+  const view = (
+    <DealWorkspaceView
+      workspace={workspace}
+      startBookingForm={startForm}
+      servicesTab={servicesTab}
+      reportPayment={reportPayment}
+      messagesTab={messagesTab}
+      live={<LiveDealsRefresh supabaseUrl={config.supabaseUrl} supabasePublishableKey={config.supabasePublishableKey} dealId={deal.id} />}
+    />
   );
+  // Declutter: the reported-payment words follow receipt_one_person. Read only on the two tabs that show
+  // them (Money with its claim dialog, and History), and only for a customer-money reader: no extra read on
+  // the other tabs, and nothing about receipts reaches Purchase, Flight or Visa. A failed read keeps the
+  // words as before.
+  if (!moneyReader || deskOnly || (current !== 'money' && current !== 'history')) return view;
+  const { receiptOnePerson } = await loadDcAccountsSwitches(staff);
+  return <OnePersonCheckProvider value={receiptOnePerson}>{view}</OnePersonCheckProvider>;
 }
 
 /** Header primaries that the Book now card would repeat or contradict (start, Continue, Review, Fix, View). */
