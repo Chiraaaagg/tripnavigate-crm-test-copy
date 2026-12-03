@@ -145,10 +145,13 @@ test.describe('Sales, Purchase and admin visibility', () => {
   });
 
   test('Purchase sees provenance of its assigned deal but no commercials and no sync page', async ({ page }) => {
+    // Provenance: the Deal page names the Bitrix deal number; the Deals list shows the Bitrix reference
+    // (declutter DC1: the list has no row Details, so the "#" number lives on the Deal page only).
+    const provenance: Record<string, string> = { 'intake-deal-purchase': '#9003', 'intake-deals-purchase': 'BX-900303' };
     for (const state of ['intake-deal-purchase', 'intake-deals-purchase']) {
       await open(page, state);
       const main = page.getByRole('main');
-      await expect(main).toContainText('#9003');
+      await expect(main).toContainText(provenance[state]!);
       await expect(main).not.toContainText('₹');
       await expect(main).not.toContainText(/estimated margin/i);
       await expect(nav(page).getByRole('link', { name: 'Settings', exact: true })).toHaveCount(0);

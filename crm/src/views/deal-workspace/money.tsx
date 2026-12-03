@@ -24,6 +24,15 @@ function Amount({ value }: { value: string }) {
   return <span className="font-semibold whitespace-nowrap tabular-nums">{value}</span>;
 }
 
+/*
+ * Money rows: the shared label column is at least 10rem wide from the sm
+ * breakpoint, which at 200% text on a 640px screen leaves an amount (one
+ * unbreakable unit) too little room and scrolls the page sideways. Here the
+ * label column is at most 40% and never narrower than its longest word, so
+ * the amount always fits; at desktop widths 40% is wider than 10rem anyway.
+ */
+const MONEY_ROW = 'sm:grid-cols-[minmax(min-content,40%)_1fr]';
+
 function SubHeading({ id, children }: { id: string; children: string }) {
   return (
     <h3 id={id} className="m-0 text-base font-semibold text-ink">
@@ -85,10 +94,10 @@ export function DealMoneyTab({ money, reportPayment }: { money: DealMoneyVM; rep
                 <section aria-labelledby="money-booking" className="flex flex-col gap-2">
                   <SubHeading id="money-booking">Booking</SubHeading>
                   <SummaryList>
-                    <SummaryRow label="Final selling total" numeric>
+                    <SummaryRow className={MONEY_ROW} label="Final selling total" numeric>
                       {booking.finalSellingTotal ? <Amount value={booking.finalSellingTotal} /> : <NotEntered />}
                     </SummaryRow>
-                    <SummaryRow label="Payment plan">
+                    <SummaryRow className={MONEY_ROW} label="Payment plan">
                       {booking.plan === null || booking.plan.length === 0 ? (
                         <NotEntered />
                       ) : (
@@ -114,14 +123,14 @@ export function DealMoneyTab({ money, reportPayment }: { money: DealMoneyVM; rep
                   <SubHeading id="money-claims">Payments</SubHeading>
                   <SummaryList>
                     {claims.reportedIsZero ? null : (
-                      <SummaryRow label="Reported, not checked yet" numeric>
+                      <SummaryRow className={MONEY_ROW} label="Reported, not checked yet" numeric>
                         <Amount value={claims.reported} />
                       </SummaryRow>
                     )}
-                    <SummaryRow label="Checked by Accounts" numeric>
+                    <SummaryRow className={MONEY_ROW} label="Checked by Accounts" numeric>
                       <Amount value={claims.confirmed} />
                     </SummaryRow>
-                    <SummaryRow label="Still to pay" numeric total>
+                    <SummaryRow className={MONEY_ROW} label="Still to pay" numeric total>
                       {claims.balance ? <Amount value={claims.balance} /> : <NotEntered>Not known until the total is entered</NotEntered>}
                     </SummaryRow>
                   </SummaryList>
@@ -131,7 +140,7 @@ export function DealMoneyTab({ money, reportPayment }: { money: DealMoneyVM; rep
                       <ul className="m-0 flex list-none flex-col divide-y divide-line p-0" aria-label="Reported payments waiting for Accounts">
                         {claims.open.map((c) => (
                           <li key={c.claimId} className="m-0 flex flex-wrap items-center justify-between gap-2 py-2">
-                            <span>
+                            <span className="min-w-0">
                               <Amount value={c.amount} />
                               <span className="text-sm text-quiet">
                                 {' '}

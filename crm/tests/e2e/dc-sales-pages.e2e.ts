@@ -213,9 +213,14 @@ test.describe('DC1 Deal page', () => {
     await open(page, 'ws-deal-sales');
     expect(await primaryActions(main(page))).toEqual(['Continue booking']);
     await expect(header(page).locator('[data-slot="deal-next"]')).toHaveText(/^Next: [A-Z].*\.$/);
-    await expect(header(page)).not.toContainText(/· You|Stage|From lead|Details|Starts the booking form|Live updates/);
+    // The live refresh stays mounted inside a hidden wrapper, so its words are in textContent; check
+    // the text a person sees or hears (innerText skips the hidden wrapper) and that the wrapper is hidden.
+    await expect.poll(() => header(page).innerText()).not.toMatch(/· You|Stage|From lead|Details|Starts the booking form|Live updates/);
     await expect(header(page).locator('details')).toHaveCount(0);
+    await expect(header(page).locator('[data-slot="deal-live"]')).toHaveCount(1);
     await expect(header(page).locator('[data-slot="deal-live"]')).toBeHidden();
+    await expect(header(page).getByText(/Live updates/)).toBeHidden();
+    await expect(header(page).getByRole('status')).toHaveCount(0);
   });
 
   test('an accepted quotation reads "Not started" with "Start booking"; no quotation anywhere', async ({ page }) => {

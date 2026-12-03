@@ -176,9 +176,13 @@ test.describe('Deals list: content, links and status words', () => {
     await expect(page.getByRole('navigation', { name: 'Deal pages' }).getByRole('link', { name: 'Previous page' })).toHaveAttribute('rel', 'prev');
   });
 
-  test('live indicator sits under the title as a status', async ({ page }) => {
+  test('live indicator: not under the title and not announced (declutter: the live refresh is mounted out of sight)', async ({ page }) => {
     await open(page, 'deals-mixed');
-    await expect(page.locator('[data-slot="page-header"]').getByRole('status')).toHaveText(/Live/);
+    await expect(page.locator('[data-slot="page-header"]').getByRole('status')).toHaveCount(0);
+    await expect(page.getByRole('status').filter({ hasText: /Live/ })).toHaveCount(0);
+    const live = page.locator('main [data-slot="live-refresh"]');
+    await expect(live).toHaveCount(1);
+    await expect(live).toBeHidden();
   });
 
   test('empty list: one honest message and no table', async ({ page }) => {

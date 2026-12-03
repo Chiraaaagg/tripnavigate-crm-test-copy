@@ -436,7 +436,7 @@ function WhatNeedsYou({ counts, rows }: { counts: MyWorkCounts | null; rows: Hom
         </Card>
       ) : (
         <Card className="overflow-hidden" data-tour="home-needs-you">
-          <Table label="What needs you: counts" stackOnMobile wrapperClassName="rounded-card">
+          <Table label="Waiting work counts" stackOnMobile wrapperClassName="rounded-card">
             <TableHeader>
               <TableRow>
                 <TableHead>What needs you</TableHead>
