@@ -122,11 +122,16 @@ describe('purgeQuotationsAction: guards before any call', () => {
 });
 
 describe('purgeQuotationsAction: the real run', () => {
-  it('calls the command once under the own session with the exact words, the trimmed reason and p_dry_run false', async () => {
+  // Review 1 (R1-03, purge-actions.ts step 5): after the files are deleted, the ones now gone are marked done with a
+  // second call under the same own session; the purge command itself still runs once.
+  it('calls the command once under the own session with the exact words, the trimmed reason and p_dry_run false; then marks the deleted files done', async () => {
     mocks.rpc.mockResolvedValue({ data: reply(), error: null });
     const r = await purgeQuotationsAction(idle, form({ reason: `  ${REASON}  `, confirm: ` ${PURGE_CONFIRM} ` }));
-    expect(mocks.rpc).toHaveBeenCalledTimes(1);
-    expect(mocks.rpc).toHaveBeenCalledWith('admin_purge_quotations', { p_confirm: PURGE_CONFIRM, p_reason: REASON, p_dry_run: false });
+    expect(mocks.rpc).toHaveBeenCalledTimes(2);
+    expect(mocks.rpc.mock.calls.filter((c) => c[0] === 'admin_purge_quotations')).toHaveLength(1);
+    expect(mocks.rpc).toHaveBeenNthCalledWith(1, 'admin_purge_quotations', { p_confirm: PURGE_CONFIRM, p_reason: REASON, p_dry_run: false });
+    expect(mocks.rpc).toHaveBeenNthCalledWith(2, 'admin_purge_quotation_files_done', { p_objects: reply().storageObjects });
+    expect(mocks.rpc.mock.invocationCallOrder[1]!).toBeGreaterThan(mocks.remove.mock.invocationCallOrder.at(-1)!);
     expect(r.status).toBe('success');
     expect(r.done?.files).toEqual({ removed: 3, notFound: 0, failed: [] });
     expect(r.values).toEqual({ reason: '', confirm: '' });
@@ -184,6 +189,8 @@ describe('purgeQuotationsAction: the real run', () => {
     const r = await purgeQuotationsAction(idle, good());
     expect(r.status).toBe('success');
     expect(r.done?.files.failed).toEqual(reply().storageObjects);
+    // No file is gone, so none is marked done: they stay pending for the next press (R1-03).
+    expect(mocks.rpc.mock.calls.map((c) => c[0])).toEqual(['admin_purge_quotations']);
     expect(r.message).toContain('0 of 3 stored files deleted.');
     expect(r.message).toContain('3 files could not be deleted');
   });

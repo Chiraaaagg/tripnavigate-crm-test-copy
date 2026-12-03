@@ -34,7 +34,10 @@ export function purgeRefusalOf(error: RpcError): PurgeRefusal {
   const code = error.code ?? '';
   if (code === '42501') return 'not_authorized';
   if (code === '22023') return error.hint === 'confirm' ? 'confirm' : error.hint === 'reason' ? 'reason' : 'failed';
+  // purge_busy: another real run is working, or a table stayed locked for 5 seconds.
   if (code === '55P03') return 'busy';
+  // purge_done (review 1 finding R1-10): the purge has run and no stored file is pending.
+  if (code === '55000') return 'done';
   if (FUNCTION_MISSING.has(code)) return 'not_installed';
   return 'failed';
 }

@@ -5,10 +5,10 @@ import type { FileRemoval, PurgeReply } from '@/modules/maintenance/purge';
  * gallery (declutter release step 9). Made-up references and paths only.
  */
 
+/** Review 1 finding R1-01: the command lists booking DRAFTS only; confirmed bookings keep their link (see kept). */
 const linkedBookings: PurgeReply['linkedBookings'] = [
-  { bookingVersionId: 'b9000000-0000-4000-8000-000000000001', dealId: 'd9000000-0000-4000-8000-000000000001', dealReference: 'SYN-PRG-001', versionNo: 1, status: 'confirmed' },
   { bookingVersionId: 'b9000000-0000-4000-8000-000000000002', dealId: 'd9000000-0000-4000-8000-000000000001', dealReference: 'SYN-PRG-001', versionNo: 2, status: 'draft' },
-  { bookingVersionId: 'b9000000-0000-4000-8000-000000000003', dealId: 'd9000000-0000-4000-8000-000000000002', dealReference: 'SYN-PRG-002', versionNo: 1, status: 'superseded' },
+  { bookingVersionId: 'b9000000-0000-4000-8000-000000000005', dealId: 'd9000000-0000-4000-8000-000000000004', dealReference: 'SYN-PRG-004', versionNo: 1, status: 'draft' },
 ];
 
 const storageObjects: PurgeReply['storageObjects'] = [
@@ -20,19 +20,25 @@ const storageObjects: PurgeReply['storageObjects'] = [
 
 /*
  * Review 1 finding R1-01: quotations linked to a booking that is not a draft
- * are kept whole. The real command lists only drafts in linkedBookings; the
- * gallery keeps its three-row list (the end-to-end check counts those rows)
- * until the page renders the kept section.
+ * (confirmed, superseded or discarded) are kept whole, with their itineraries,
+ * stored files and referral draft; those bookings are listed with the
+ * quotation they keep.
  */
 const kept: NonNullable<PurgeReply['kept']> = {
-  quotations: 1,
-  quotationVersions: 2,
-  itineraries: 1,
+  quotations: 3,
+  quotationVersions: 4,
+  itineraries: 2,
   referralDrafts: 1,
-  files: 2,
+  files: 3,
   bookings: [
-    { bookingVersionId: 'b9000000-0000-4000-8000-000000000004', dealId: 'd9000000-0000-4000-8000-000000000003', dealReference: 'SYN-PRG-003', versionNo: 1,
+    { bookingVersionId: 'b9000000-0000-4000-8000-000000000001', dealId: 'd9000000-0000-4000-8000-000000000001', dealReference: 'SYN-PRG-001', versionNo: 1,
       status: 'confirmed', quotationId: 'a9000000-0000-4000-8000-000000000001' },
+    { bookingVersionId: 'b9000000-0000-4000-8000-000000000003', dealId: 'd9000000-0000-4000-8000-000000000002', dealReference: 'SYN-PRG-002', versionNo: 1,
+      status: 'superseded', quotationId: 'a9000000-0000-4000-8000-000000000002' },
+    { bookingVersionId: 'b9000000-0000-4000-8000-000000000004', dealId: 'd9000000-0000-4000-8000-000000000002', dealReference: 'SYN-PRG-002', versionNo: 2,
+      status: 'confirmed', quotationId: 'a9000000-0000-4000-8000-000000000002' },
+    { bookingVersionId: 'b9000000-0000-4000-8000-000000000006', dealId: 'd9000000-0000-4000-8000-000000000005', dealReference: 'SYN-PRG-005', versionNo: 1,
+      status: 'discarded', quotationId: 'a9000000-0000-4000-8000-000000000003' },
   ],
 };
 

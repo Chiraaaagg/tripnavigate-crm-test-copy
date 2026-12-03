@@ -12,13 +12,18 @@ import { batch3Helpers } from './batch3-support';
  *     character reason, on every call.
  *   - A dry run counts and lists the stored files; it changes nothing and
  *     writes no audit row.
- *   - linkedBookings lists every booking version (draft or confirmed) that
- *     points at a quotation version, on the dry run and the real run.
- *   - A real run removes every quotation, itinerary and referral draft with
- *     their child rows, keeps every booking (draft or confirmed) and clears
- *     its quotation link only, keeps counters, prefill history and audit
- *     history, writes one admin.quotations_purged audit row and enables the
- *     guard triggers again. A second run returns zeros.
+ *   - linkedBookings lists the booking DRAFTS that point at a quotation
+ *     version, on the dry run and the real run. A quotation linked to a booking
+ *     that is not a draft (confirmed) is kept whole with its link and listed
+ *     under kept (review 1 finding R1-01).
+ *   - A real run removes every other quotation, itinerary and referral draft
+ *     with their child rows, keeps every booking and clears the quotation link
+ *     of drafts only, keeps counters, prefill history and audit history, writes
+ *     one admin.quotations_purged audit row, enables the guard triggers again and
+ *     answers completed. A later real run deletes nothing: it hands back the
+ *     pending stored files (retry), or is refused purge_done when none is
+ *     pending (R1-03, R1-10; the file list, retry and refusal in detail are in
+ *     dc-purge-review-fixes.test.ts).
  *   - No migration calls the command (checked in dc-switches.test.ts).
  *
  * Every scenario runs in one rolled-back owner transaction. Synthetic data only.
@@ -41,12 +46,18 @@ const PURGE = 'select public.admin_purge_quotations($1, $2, $3) as r';
 const WORDS = 'DELETE QUOTATIONS AND ITINERARIES';
 
 type Purge = {
-  dryRun: boolean; quotations: number; quotationVersions: number; itineraries: number; referralDrafts: number; files: number;
-  bookingLinksCleared: number; linkedBookings: Linked[]; storageObjects: Array<{ bucket: string; path: string }>;
+  dryRun: boolean; completed: boolean; retry: boolean; quotations: number; quotationVersions: number; itineraries: number;
+  referralDrafts: number; files: number; bookingLinksCleared: number; linkedBookings: Linked[];
+  storageObjects: Array<{ bucket: string; path: string }>; kept: Kept;
 };
 type Linked = { bookingVersionId: string; dealId: string; dealReference: string; versionNo: number; status: string };
-const KEYS = ['bookingLinksCleared', 'dryRun', 'files', 'itineraries', 'linkedBookings', 'quotationVersions', 'quotations',
-  'referralDrafts', 'storageObjects'];
+type Kept = {
+  quotations: number; quotationVersions: number; itineraries: number; referralDrafts: number; files: number;
+  bookings: Array<Linked & { quotationId: string }>;
+};
+const KEYS = ['bookingLinksCleared', 'completed', 'dryRun', 'files', 'itineraries', 'kept', 'linkedBookings', 'quotationVersions',
+  'quotations', 'referralDrafts', 'retry', 'storageObjects'];
+const NOTHING_KEPT: Kept = { quotations: 0, quotationVersions: 0, itineraries: 0, referralDrafts: 0, files: 0, bookings: [] };
 
 const TABLES = [
   'quotations', 'quotation_versions', 'quotation_version_tiers', 'quotation_version_items', 'quotation_version_contacts',
@@ -54,7 +65,9 @@ const TABLES = [
   'quotation_version_instalments', 'itinerary_documents', 'itinerary_source_files', 'itinerary_fact_drafts', 'itinerary_difference_runs',
   'itinerary_fact_differences', 'itinerary_render_jobs', 'itinerary_rendered_documents', 'referral_drafts', 'referral_draft_links',
 ] as const;
-const GUARDS = [...TABLES.map((t) => `${t}_a_guard`), 'booking_versions_a_guard', 'booking_versions_c_change_guard'];
+const GUARDS = TABLES.map((t) => `${t}_a_guard`);
+/** Review 1: the purge no longer turns the booking guards off (dc-purge-review-fixes.test.ts); they must stay on. */
+const BOOKING_GUARDS = ['booking_versions_a_guard', 'booking_versions_c_change_guard'];
 const KEPT_TABLES = ['quotation_counters', 'referral_draft_counters', 'prefill_field_history', 'prefill_fill_runs', 'prefill_marks', 'audit_events'];
 
 async function counts(tables: readonly string[]): Promise<Record<string, number>> {
@@ -118,6 +131,9 @@ describe('admin_purge_quotations: dry run', () => {
       expect(Object.keys(dry).sort()).toEqual(KEYS);
       expect(dry).toMatchObject({
         dryRun: true,
+        completed: false,
+        retry: false,
+        kept: NOTHING_KEPT,
         quotations: before['quotations'],
         quotationVersions: before['quotation_versions'],
         itineraries: before['itinerary_documents'],
@@ -157,7 +173,7 @@ describe('admin_purge_quotations: real run', () => {
       const purgedBefore = await h.auditCount('admin.quotations_purged');
 
       const done = await one<Purge>(SUPER, PURGE, [WORDS, `  ${REASON}  `, false]);
-      expect(done).toEqual({ ...dry, dryRun: false });
+      expect(done).toEqual({ ...dry, dryRun: false, completed: true });
 
       for (const [t, n] of Object.entries(await counts(TABLES))) expect(n, t).toBe(0);
       // The booking draft stays, without the quotation link.
@@ -192,17 +208,25 @@ describe('admin_purge_quotations: real run', () => {
       const again = await h.acceptedReferral();
       await expectDbError(db, () => owner('delete from public.quotations where id = $1', [again.quotationId]), { code: '42501' });
 
-      // A second run returns zeros once the new rows are gone too.
-      await one(SUPER, PURGE, [WORDS, REASON, false]);
-      const zero = await one<Purge>(SUPER, PURGE, [WORDS, REASON, false]);
-      expect(zero).toEqual({
-        dryRun: false, quotations: 0, quotationVersions: 0, itineraries: 0, referralDrafts: 0, files: 0,
-        bookingLinksCleared: 0, linkedBookings: [], storageObjects: [],
+      // R1-10: a second real run never deletes again. The stored files of the first run are still pending (nobody marked
+      // them done here), so it only hands them back (retry); the quotation made after the purge stays.
+      const purged = await h.auditCount('admin.quotations_purged');
+      const second = await one<Purge>(SUPER, PURGE, [WORDS, REASON, false]);
+      expect(second).toMatchObject({
+        dryRun: false, completed: true, retry: true, quotations: 0, quotationVersions: 0, itineraries: 0, referralDrafts: 0,
+        bookingLinksCleared: 0, linkedBookings: [], files: dry.files,
       });
+      expect([...second.storageObjects].sort((a, b) => `${a.bucket}/${a.path}`.localeCompare(`${b.bucket}/${b.path}`)))
+        .toEqual([...dry.storageObjects].sort((a, b) => `${a.bucket}/${a.path}`.localeCompare(`${b.bucket}/${b.path}`)));
+      expect(await h.count('select 1 from public.quotations where id = $1', [again.quotationId])).toBe(1);
+      expect(await h.auditCount('admin.quotations_purged')).toBe(purged);
     });
   });
 
-  it('a confirmed booking linked to a quotation version is listed and kept: only its link is cleared', async () => {
+  // Review 1 finding R1-01 (migration header "What is kept"): only booking DRAFTS lose their link. A confirmed booking
+  // keeps its link and its quotation stays whole; the mixed draft-and-confirmed case and the audit row are in
+  // dc-purge-review-fixes.test.ts. Here: a confirmed booking alone, whose row must not change at all.
+  it('a confirmed booking linked to a quotation version keeps its link and its quotation; its row does not change', async () => {
     await asOwner(db, async () => {
       await h.referralSwitch(true);
       const quote = await h.acceptedReferral();
@@ -215,35 +239,35 @@ describe('admin_purge_quotations: real run', () => {
          where id = $1`, [ready.versionId, quote.versionId, 'f'.repeat(64)]);
       await owner('alter table public.booking_versions enable trigger user');
       const snapshot = async () => (await owner<Record<string, unknown>>(
-        `select to_jsonb(b) - array['source_quotation_version_id', 'source_quotation_hash', 'source_accepted_tier'] as row
-         from public.booking_versions b where b.id = $1`, [ready.versionId]))[0]!;
+        `select to_jsonb(b) as row from public.booking_versions b where b.id = $1`, [ready.versionId]))[0]!;
       const before = await snapshot();
       const bookings = await h.count('select 1 from public.booking_versions');
       const tasks = await h.count('select 1 from public.fulfilment_tasks where booking_version_id = $1', [ready.versionId]);
+      const versions = await h.count('select 1 from public.quotation_versions where quotation_id = $1', [quote.quotationId]);
 
       const dry = await one<Purge>(SUPER, PURGE, [WORDS, REASON, true]);
-      expect(dry.bookingLinksCleared).toBe(1);
-      expect(dry.linkedBookings).toEqual([expect.objectContaining({ bookingVersionId: ready.versionId, dealId: DEAL, status: 'confirmed' })]);
-      expect(typeof dry.linkedBookings[0]!.dealReference).toBe('string');
-      expect(Number.isInteger(dry.linkedBookings[0]!.versionNo)).toBe(true);
+      expect(dry.bookingLinksCleared).toBe(0);
+      expect(dry.linkedBookings).toEqual([]);
+      expect(dry.kept).toMatchObject({ quotations: 1, quotationVersions: versions, referralDrafts: 1 });
+      expect(dry.kept.bookings).toEqual([expect.objectContaining({
+        bookingVersionId: ready.versionId, dealId: DEAL, status: 'confirmed', quotationId: quote.quotationId })]);
+      expect(typeof dry.kept.bookings[0]!.dealReference).toBe('string');
+      expect(Number.isInteger(dry.kept.bookings[0]!.versionNo)).toBe(true);
 
       const done = await one<Purge>(SUPER, PURGE, [WORDS, REASON, false]);
-      expect(done).toEqual({ ...dry, dryRun: false });
-      for (const [t, n] of Object.entries(await counts(TABLES))) expect(n, t).toBe(0);
-      // The confirmed booking stays: same row (content hash included) except the cleared link; nothing else removed.
-      const [link] = await owner<{ status: string; v: string | null; hash: string | null; tier: string | null }>(
-        `select status, source_quotation_version_id::text as v, source_quotation_hash as hash, source_accepted_tier as tier
-         from public.booking_versions where id = $1`, [ready.versionId]);
-      expect(link).toEqual({ status: 'confirmed', v: null, hash: null, tier: null });
-      const after = await snapshot();
-      expect({ ...after, row: { ...(after['row'] as object), updated_at: null } })
-        .toEqual({ ...before, row: { ...(before['row'] as object), updated_at: null } });
+      expect(done).toEqual({ ...dry, dryRun: false, completed: true });
+      // The kept quotation, its versions and its referral draft stay.
+      expect(await h.count('select 1 from public.quotations where id = $1', [quote.quotationId])).toBe(1);
+      expect(await h.count('select 1 from public.quotation_versions where quotation_id = $1', [quote.quotationId])).toBe(versions);
+      expect(await h.count('select 1 from public.referral_drafts where id = $1', [quote.referralDraftId])).toBe(1);
+      // The confirmed booking is the same row, link and content hash included; nothing else on it is removed.
+      expect(await snapshot()).toEqual(before);
       expect(await h.count('select 1 from public.booking_versions')).toBe(bookings);
       expect(await h.count('select 1 from public.fulfilment_tasks where booking_version_id = $1', [ready.versionId])).toBe(tasks);
-      // The booking guards are on again: the confirmed version refuses edits.
+      // Every guard is on: the quotation tables again, the booking guards never turned off.
       const triggers = await owner<{ enabled: string }>(
-        `select tgenabled::text as enabled from pg_trigger where not tgisinternal and tgname = any ($1::text[])`, [GUARDS]);
-      expect(triggers).toHaveLength(GUARDS.length);
+        `select tgenabled::text as enabled from pg_trigger where not tgisinternal and tgname = any ($1::text[])`, [[...GUARDS, ...BOOKING_GUARDS]]);
+      expect(triggers).toHaveLength(GUARDS.length + BOOKING_GUARDS.length);
       for (const t of triggers) expect(t.enabled).toBe('O');
       await expectDbError(db, () => owner(`update public.booking_versions set special_requests = 'x' where id = $1`, [ready.versionId]),
         { code: '42501' });

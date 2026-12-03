@@ -152,6 +152,17 @@ describe('every page, layout and route handler of a closed area calls the gate f
     expect(text.indexOf('assertAreaOpen('), `${file}: first gate call names another area`).toBe(call);
   });
 
+  // Contract 2.1 (review 2, G3): the print view of a customer document sits outside the closed prefixes (its address is
+  // not hidden by the list) but is closed in release 1 by its own gate, like its PDF.
+  it('the Deal document print view calls assertAreaOpen(customer_documents) before any await', () => {
+    const file = 'app/deals/[id]/documents/[documentId]/page.tsx';
+    const text = readFileSync(join(appDir, file), 'utf8');
+    expect(text).toContain("import { assertAreaOpen } from '@/lib/hidden-gate';");
+    const call = text.indexOf("assertAreaOpen('customer_documents');");
+    expect(call, `${file}: gate missing`).toBeGreaterThan(-1);
+    expect(call, `${file}: an await runs before the gate`).toBeLessThan(text.indexOf('await '));
+  });
+
   it('the browser walk (tests/e2e/dc-hidden-support.ts) visits every closed page and route handler', () => {
     const fits = (pattern: string, address: string) => {
       const a = pattern.split('/');
@@ -214,6 +225,36 @@ const ACTION_FILES: Array<{ file: string; keys: HiddenAreaKey[]; open: string[];
     count: 24,
   },
   { file: 'src/modules/finance/server/expense-actions.ts', keys: ['department_costs'], open: [], count: 2 },
+  // Review 2: the hotel go-ahead decision is the one closed action of the Purchase file (contract 2.1, go_ahead); the
+  // rest of Purchase stays open.
+  {
+    file: 'src/modules/procurement/server/actions.ts',
+    keys: ['go_ahead'],
+    open: [
+      'createSupplierAction',
+      'updateSupplierAction',
+      'addBeneficiaryAction',
+      'addQuoteAction',
+      'withdrawQuoteAction',
+      'proposeCostAction',
+      'uploadPurchaseEvidenceAction',
+      'removePurchaseEvidenceAction',
+      'confirmSupplierAction',
+      'verifySupplierAction',
+      'approveBeneficiaryAction',
+      'approveOverBudgetAction',
+      'releaseTaskAction',
+      'reassignTaskAction',
+      'recordRateRequestAction',
+      'sendBookingRequestAction',
+      'openTripCancellationAction',
+      'setCancellationChargeAction',
+      'sendCancellationChargesAction',
+      'decideCancellationAction',
+      'setSupplierEmailSendingAction',
+    ],
+    count: 22,
+  },
   {
     file: 'src/modules/supplier-money/server/actions.ts',
     keys: ['supplier_payments', 'funding', 'supplier_invoices'],
@@ -232,7 +273,8 @@ function actionsOf(text: string): Array<{ name: string; key: string | null }> {
   const starts = [...text.matchAll(/^export async function (\w+)/gm)];
   return starts.map((m, i) => {
     const segment = text.slice(m.index, starts[i + 1]?.index ?? text.length);
-    const gate = /\{\n\s*(?:const \w+ = )?await requireStaff\(\);\n\s*const hidden = refuseIfHidden\('([a-z_]+)'\);\n\s*if \(hidden\) return [^;\n]*\bhidden\b[^;\n]*;/.exec(segment);
+    // Comment lines may sit between the session gate and the refusal (no statement may).
+    const gate = /\{\n\s*(?:const \w+ = )?await requireStaff\(\);\n(?:[ \t]*\/\/[^\n]*\n)*\s*const hidden = refuseIfHidden\('([a-z_]+)'\);\n\s*if \(hidden\) return [^;\n]*\bhidden\b[^;\n]*;/.exec(segment);
     const before = gate ? segment.slice(0, gate.index) : '';
     return { name: m[1] ?? '', key: gate && !before.includes('await ') ? (gate[1] ?? null) : null };
   });

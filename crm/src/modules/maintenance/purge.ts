@@ -98,7 +98,7 @@ export interface FileRemoval {
   failed: StoredObject[];
 }
 
-export type PurgeRefusal = 'not_super_admin' | 'not_authorized' | 'confirm' | 'reason' | 'busy' | 'not_installed' | 'failed';
+export type PurgeRefusal = 'not_super_admin' | 'not_authorized' | 'confirm' | 'reason' | 'busy' | 'done' | 'not_installed' | 'failed';
 
 /** Why a quotation is kept, per booking in kept.bookings (status confirmed, superseded or discarded). */
 export function keptBookingText(status: string): string {
@@ -120,8 +120,15 @@ export const PURGE_TEXT = {
   nothing: 'Nothing to delete. Anything still in the CRM is kept because it is linked to a confirmed booking.',
   keptTitle: 'Kept: linked to a confirmed booking',
   keptNote: 'These quotations, with their itineraries and stored files, stay because a confirmed booking points at them. The owner decides about them at the release.',
+  keptBookingsTitle: 'Bookings that keep their quotation',
+  keptWhy: 'Why kept',
+  /** Review 1 finding R1-01: only booking drafts are listed here; confirmed bookings keep their link (see kept). */
   bookingsTitle: 'Bookings whose quotation link will be cleared',
-  bookingsNone: 'No booking points at a quotation.',
+  bookingsNone: 'No booking draft points at a quotation.',
+  /** Review 1 finding R1-10: the purge has run and no stored file is pending. */
+  completedNothing: 'The purge has already run. Nothing is left to delete.',
+  /** R1-10: the purge has run and stored files from it are still pending. */
+  retryNote: 'The purge has already run, so no row is deleted again. Delete permanently only tries these stored files again.',
   filesTitle: 'Stored files that will be deleted',
   filesNone: 'No stored files.',
   formTitle: 'Delete permanently',
@@ -145,7 +152,8 @@ export const PURGE_REFUSAL_TEXT: Record<PurgeRefusal, string> = {
   not_authorized: 'Only a Super Admin of every company, signed in with the second step, can do this. Nothing was deleted.',
   confirm: `Type ${PURGE_CONFIRM} exactly. Nothing was deleted.`,
   reason: `Write a reason of ${PURGE_REASON_MIN} to ${PURGE_REASON_MAX} characters. Nothing was deleted.`,
-  busy: 'The CRM is busy. Nothing was deleted. Try again in a minute.',
+  busy: 'Another delete is running or the CRM is busy. Nothing was deleted. Try again in a minute.',
+  done: 'The purge has already run and no stored file is left to delete. Nothing was deleted.',
   not_installed: 'The delete command is not installed on this database yet. Nothing was deleted.',
   failed: 'The CRM could not confirm the delete. Reload this page to see what is left.',
 };

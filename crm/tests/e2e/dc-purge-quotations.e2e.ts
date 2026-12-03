@@ -32,15 +32,32 @@ test.describe('DC purge page: dry run', () => {
       ['Itineraries', '2'],
       ['Referral drafts', '3'],
       ['Stored files', '4'],
-      ['Booking links to clear (bookings kept)', '3'],
+      ['Booking links to clear (bookings kept)', '2'],
     ] as const) {
       await expect(main.locator('dt', { hasText: new RegExp(`^${label.replace(/[()]/g, '\\$&')}$`) }).locator('xpath=following-sibling::dd[1]'), label).toHaveText(n);
     }
-    await expect(main.getByRole('heading', { name: 'Bookings whose quotation link will be cleared (3)' })).toBeVisible();
-    const bookings = main.getByRole('table');
-    await expect(bookings.getByRole('row')).toHaveCount(4);
+    // Review 1 (R1-01): only booking drafts lose their link; bookings pointing at a quotation otherwise keep it.
+    await expect(main.getByRole('heading', { name: 'Bookings whose quotation link will be cleared (2)' })).toBeVisible();
+    const bookings = main.getByRole('region', { name: 'Bookings whose quotation link will be cleared', exact: true });
+    await expect(bookings.getByRole('row')).toHaveCount(3);
     await expect(bookings.getByRole('row').nth(1)).toContainText('SYN-PRG-001');
-    await expect(bookings.getByRole('row').nth(3)).toContainText('superseded');
+    await expect(bookings.getByRole('row').nth(2)).toContainText('SYN-PRG-004');
+    await expect(bookings).not.toContainText('superseded');
+    await expect(main.getByRole('heading', { name: 'Kept: linked to a confirmed booking' })).toBeVisible();
+    for (const [label, n] of [
+      ['Quotations kept', '3'],
+      ['Quotation versions kept', '4'],
+      ['Itineraries kept', '2'],
+      ['Referral drafts kept', '1'],
+      ['Stored files kept', '3'],
+    ] as const) {
+      await expect(main.locator('dt', { hasText: new RegExp(`^${label}$`) }).locator('xpath=following-sibling::dd[1]'), label).toHaveText(n);
+    }
+    const keptRows = main.getByRole('region', { name: 'Bookings that keep their quotation', exact: true }).getByRole('row');
+    await expect(keptRows).toHaveCount(5);
+    await expect(keptRows.nth(2)).toContainText('superseded');
+    await expect(keptRows.nth(4)).toContainText('Kept: linked to a discarded booking');
+    await expect(keptRows.nth(1)).toContainText('Kept: linked to a confirmed booking');
     await expect(main.getByRole('heading', { name: 'Stored files that will be deleted (4)' })).toBeVisible();
     await expect(main.getByRole('list', { name: /Stored files that will be deleted/ }).getByRole('listitem')).toHaveCount(4);
     await expect(main).toContainText('rendered-documents / synthetic/entity-1/itinerary-b/render-2.pdf');

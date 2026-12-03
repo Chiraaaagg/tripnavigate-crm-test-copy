@@ -216,7 +216,8 @@ export type PaymentsMadeActionResult<T> =
     };
 
 export interface PaymentMadeSaved {
-  outcome: 'created' | 'existing';
+  /** 'created' for a new entry, 'updated' for a cancel (supplier_payment_made_void), 'existing' for a replayed request. */
+  outcome: 'created' | 'updated' | 'existing';
   id: string;
   rowVersion: number;
 }

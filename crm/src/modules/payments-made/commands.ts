@@ -73,6 +73,8 @@ const signedPaise = z.string().regex(/^(0|-?[1-9][0-9]{0,17})$/);
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const timestamp = z.string().min(1).refine((v) => !Number.isNaN(Date.parse(v)));
 const outcome = z.enum(['created', 'existing']);
+/** A cancel changes an existing entry, so it answers 'updated' (review 1 finding R1-13, migration 0310). */
+const voidOutcome = z.enum(['updated', 'existing']);
 const MODE = z.enum(['bank_transfer', 'upi', 'cheque', 'cash', 'card']);
 const DEPARTMENT = z.enum(['purchase', 'flight', 'visa']);
 
@@ -126,6 +128,7 @@ export const ForDealSchema = z.object({
 export type ForDealRecord = z.output<typeof ForDealSchema>;
 
 const SavedSchema = z.object({ outcome, id: z.uuid(), rowVersion: z.number().int().positive() });
+const VoidedSchema = z.object({ outcome: voidOutcome, id: z.uuid(), rowVersion: z.number().int().positive() });
 const BegunSchema = z.object({ outcome, evidenceId: z.uuid(), objectPath: z.string().min(1) });
 const FinishedSchema = z.object({ evidenceId: z.uuid(), status: z.enum(['stored', 'failed']) });
 const DownloadSchema = z.object({ objectPath: z.string().min(1), fileName: z.string().min(1), mime: z.string().min(1) });
@@ -155,7 +158,7 @@ export async function paymentMadeVoid(client: RpcClient, id: string, expectedRow
   const fn = 'supplier_payment_made_void';
   return parse(
     fn,
-    SavedSchema,
+    VoidedSchema,
     await invoke(client, fn, { p_id: id, p_expected_row_version: expectedRowVersion, p_reason: reason, p_request_id: requestId }),
   );
 }

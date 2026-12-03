@@ -75,4 +75,13 @@ test.describe('DC0 hidden areas: signed out', () => {
       await expect(page, path).toHaveURL(new RegExp(`/sign-in\\?next=${encodeURIComponent(path).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`));
     }
   });
+
+  // Contract 2.1 (review 2, G3): the Deal's customer document print view is closed by its own gate
+  // (assertAreaOpen('customer_documents')); signed out it still goes to sign-in with the address kept.
+  test('the Deal document print view, signed out, goes to the sign-in page with the address kept', async ({ page }) => {
+    const path = '/app/deals/00000000-0000-4000-8000-000000000001/documents/00000000-0000-4000-8000-000000000002';
+    const response = await page.goto(path);
+    expect(response?.status(), path).toBe(200);
+    await expect(page, path).toHaveURL(new RegExp(`/sign-in\\?next=${encodeURIComponent(path).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`));
+  });
 });

@@ -79,6 +79,9 @@ export const TASK_HISTORY_KINDS = [
   'fee_sent',
   'booking_synced',
   'applicant_back',
+  // Declutter (20261214000320, review 1 finding R1-06): payments made, on every department.
+  'payment_made_recorded',
+  'payment_made_cancelled',
 ] as const;
 export type TaskHistoryKind = (typeof TASK_HISTORY_KINDS)[number];
 
@@ -152,6 +155,16 @@ export const VISA_TASK_HISTORY_TITLE = {
   applicant_back: 'Passenger back on the booking',
 } as const satisfies Partial<Record<TaskHistoryKind, string>>;
 
+/**
+ * Declutter: History titles of the payments made kinds (20261214000320). No
+ * amount and no payee is part of the event; payment_made_cancelled carries the
+ * cancel reason as its note.
+ */
+export const PAYMENTS_MADE_HISTORY_TITLE = {
+  payment_made_recorded: 'Payment made recorded',
+  payment_made_cancelled: 'Payment made cancelled',
+} as const satisfies Partial<Record<TaskHistoryKind, string>>;
+
 /** Visa build: "Applied together: {n} travellers" for an applied event with clubSize > 1. */
 export const VISA_APPLIED_TOGETHER_TITLE = 'Applied together: {n} travellers';
 
@@ -167,7 +180,7 @@ const EventSchema = z.object({
   applicantSeq: z.number().int().positive().nullable().catch(null),
   /** applicant_stage: the visa application stage code the screen maps to words. */
   state: z.string().regex(/^[a-z_]{1,40}$/).nullable().catch(null),
-  /** accounts_returned and go_ahead_returned: Accounts' reason; applicant_withdrawn: the fixed revision text; flight reasons (see above). */
+  /** accounts_returned and go_ahead_returned: Accounts' reason; payment_made_cancelled: the cancel reason; applicant_withdrawn: the fixed revision text; flight reasons (see above). */
   note: z.string().max(500).nullable().catch(null),
   /** Flight build: the change number of change_* events; absent (null) elsewhere. */
   changeNo: z.number().int().positive().nullable().optional().catch(null),

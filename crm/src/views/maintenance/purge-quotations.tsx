@@ -6,7 +6,7 @@ import { Card, CardBody, CardDescription, CardHeader, CardTitle } from '@/compon
 import { Notice } from '@/components/ui/notice';
 import { SummaryList, SummaryRow } from '@/components/ui/summary-list';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { isNothingToDelete, PURGE_CONFIRM, PURGE_REASON_MAX, PURGE_TEXT, type PurgeReply, type StoredObject } from '@/modules/maintenance/purge';
+import { isNothingToDelete, keptBookingText, PURGE_CONFIRM, PURGE_REASON_MAX, PURGE_TEXT, type PurgeReply, type StoredObject } from '@/modules/maintenance/purge';
 import type { PurgeFormState } from '@/modules/maintenance/server/purge-actions';
 import { AreaField, TextField } from '@/views/b11/controls';
 import { PendingButton } from '@/views/b11/form-kit';
@@ -89,6 +89,66 @@ function Bookings({ reply }: { reply: PurgeReply }) {
   );
 }
 
+/** Review 1 finding R1-01: what stays because a booking that is not a draft points at it. Nothing here is deleted. */
+function Kept({ id, kept }: { id: string; kept: NonNullable<PurgeReply['kept']> }) {
+  const rows = kept.bookings;
+  return (
+    <section aria-labelledby={id} className="flex flex-col gap-2">
+      <h3 id={id} className="m-0 text-base font-semibold text-ink">
+        {PURGE_TEXT.keptTitle}
+      </h3>
+      <p className="m-0 text-copy">{PURGE_TEXT.keptNote}</p>
+      <SummaryList>
+        <SummaryRow label="Quotations kept" numeric>
+          {kept.quotations}
+        </SummaryRow>
+        <SummaryRow label="Quotation versions kept" numeric>
+          {kept.quotationVersions}
+        </SummaryRow>
+        <SummaryRow label="Itineraries kept" numeric>
+          {kept.itineraries}
+        </SummaryRow>
+        <SummaryRow label="Referral drafts kept" numeric>
+          {kept.referralDrafts}
+        </SummaryRow>
+        <SummaryRow label="Stored files kept" numeric>
+          {kept.files}
+        </SummaryRow>
+      </SummaryList>
+      {rows.length > 0 ? (
+        <Table label={PURGE_TEXT.keptBookingsTitle} stackOnMobile>
+          <TableHeader>
+            <TableRow>
+              <TableHead scope="col">Deal</TableHead>
+              <TableHead scope="col" numeric>
+                Booking version
+              </TableHead>
+              <TableHead scope="col">Status</TableHead>
+              <TableHead scope="col">{PURGE_TEXT.keptWhy}</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {rows.slice(0, SHOWN).map((b) => (
+              <TableRow key={b.bookingVersionId}>
+                <TableCell label="Deal">{b.dealReference}</TableCell>
+                <TableCell label="Booking version" numeric>
+                  {b.versionNo}
+                </TableCell>
+                <TableCell label="Status">{b.status}</TableCell>
+                <TableCell label={PURGE_TEXT.keptWhy}>{keptBookingText(b.status)}</TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      ) : null}
+      {rows.length > SHOWN ? <p className="m-0 text-sm text-quiet">{rows.length - SHOWN} more not shown. The counts are complete.</p> : null}
+    </section>
+  );
+}
+
+const hasKept = (r: PurgeReply): r is PurgeReply & { kept: NonNullable<PurgeReply['kept']> } =>
+  Boolean(r.kept && (r.kept.quotations + r.kept.quotationVersions + r.kept.itineraries + r.kept.referralDrafts + r.kept.files > 0 || r.kept.bookings.length > 0));
+
 function FileList({ id, title, files, empty }: { id: string; title: string; files: readonly StoredObject[]; empty: string }) {
   return (
     <section aria-labelledby={id} className="flex flex-col gap-2">
@@ -133,7 +193,8 @@ export function PurgeQuotationsView({ preview, action, initial }: { preview: Pur
               <Notice tone="success" role="status">
                 {state.message}
               </Notice>
-              <Counts reply={done.reply} done />
+              {done.reply.retry ? null : <Counts reply={done.reply} done />}
+              {!done.reply.retry && hasKept(done.reply) ? <Kept id="purge-kept-done-heading" kept={done.reply.kept} /> : null}
               {done.files.failed.length > 0 ? (
                 <>
                   <Notice tone="warning" role="alert" title={PURGE_TEXT.failedFilesTitle}>
@@ -153,17 +214,30 @@ export function PurgeQuotationsView({ preview, action, initial }: { preview: Pur
             <CardHeader>
               <div className="min-w-0">
                 <CardTitle id="purge-dry-heading">{PURGE_TEXT.dryRunTitle}</CardTitle>
-                <CardDescription>{PURGE_TEXT.dryRunNote}</CardDescription>
+                {/* R1-10: once the purge has run, the page counts only the stored files still pending. */}
+                {reply.completed ? (
+                  isNothingToDelete(reply) ? null : <CardDescription>{PURGE_TEXT.retryNote}</CardDescription>
+                ) : (
+                  <CardDescription>{PURGE_TEXT.dryRunNote}</CardDescription>
+                )}
               </div>
             </CardHeader>
             <CardBody className="flex flex-col gap-5">
               {isNothingToDelete(reply) ? (
-                <Notice tone="success">{PURGE_TEXT.nothing}</Notice>
+                <>
+                  <Notice tone="success">{reply.completed ? PURGE_TEXT.completedNothing : PURGE_TEXT.nothing}</Notice>
+                  {hasKept(reply) ? <Kept id="purge-kept-heading" kept={reply.kept} /> : null}
+                </>
               ) : (
                 <>
-                  <Counts reply={reply} />
-                  <Bookings reply={reply} />
+                  {reply.completed ? null : (
+                    <>
+                      <Counts reply={reply} />
+                      <Bookings reply={reply} />
+                    </>
+                  )}
                   <FileList id="purge-files-heading" title={PURGE_TEXT.filesTitle} files={reply.storageObjects} empty={PURGE_TEXT.filesNone} />
+                  {hasKept(reply) ? <Kept id="purge-kept-heading" kept={reply.kept} /> : null}
                   <HandForm
                     action={run}
                     noValidate

@@ -4505,6 +4505,56 @@ isOneToOne: false
       referencedColumns: ["user_id"]
     }
                   ]
+                },"quotation_purge_files": {
+                  Row: {
+                    "bucket": string,"done_at": string | null,"done_by": string | null,"id": number,"legal_entity_id": string,"object_path": string,"run_id": number,"saved_at": string,"status": string
+                  }
+                  Insert: {
+                    "bucket": string,"done_at"?: string | null,"done_by"?: string | null,"id"?: never,"legal_entity_id": string,"object_path": string,"run_id": number,"saved_at"?: string,"status"?: string
+                  }
+                  Update: {
+                    "bucket"?: string,"done_at"?: string | null,"done_by"?: string | null,"id"?: never,"legal_entity_id"?: string,"object_path"?: string,"run_id"?: number,"saved_at"?: string,"status"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "quotation_purge_files_done_by_fkey"
+      columns: ["done_by"]
+isOneToOne: false
+      referencedRelation: "staff_profiles"
+      referencedColumns: ["user_id"]
+    },{
+      foreignKeyName: "quotation_purge_files_legal_entity_id_fkey"
+      columns: ["legal_entity_id"]
+isOneToOne: false
+      referencedRelation: "legal_entities"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "quotation_purge_files_run_id_fkey"
+      columns: ["run_id"]
+isOneToOne: false
+      referencedRelation: "quotation_purge_runs"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"quotation_purge_runs": {
+                  Row: {
+                    "id": number,"run_at": string,"run_by": string
+                  }
+                  Insert: {
+                    "id"?: never,"run_at"?: string,"run_by": string
+                  }
+                  Update: {
+                    "id"?: never,"run_at"?: string,"run_by"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "quotation_purge_runs_run_by_fkey"
+      columns: ["run_by"]
+isOneToOne: false
+      referencedRelation: "staff_profiles"
+      referencedColumns: ["user_id"]
+    }
+                  ]
                 },"quotation_version_contacts": {
                   Row: {
                     "booking_for": string | null,"company_name": string | null,"contact_name": string,"created_at": string,"email": string | null,"legal_entity_id": string,"mobile": string | null,"quotation_version_id": string,"updated_at": string,"updated_by": string
@@ -7108,6 +7158,9 @@ isOneToOne: false
                            },
 "admin_customer_messages":
 { Args: { "p_entity": string }; Returns: Json
+                           },
+"admin_purge_quotation_files_done":
+{ Args: { "p_objects": Json }; Returns: Json
                            },
 "admin_purge_quotations":
 { Args: { "p_confirm": string,"p_dry_run"?: boolean,"p_reason": string }; Returns: Json
