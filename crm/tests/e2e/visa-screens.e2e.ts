@@ -42,6 +42,9 @@ async function open(page: Page, state: string): Promise<boolean> {
   return response?.status() === 200;
 }
 async function axe(page: Page) {
+  // A dialog opened on load (or re-laid out after a resize) may not have started its fade yet: let two frames pass
+  // so its animation exists before waiting for it to finish (lead pitfall 12).
+  await page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))));
   await page.waitForFunction(() =>
     document.getAnimations().every((a) => a.playState !== 'running' || a.effect?.getTiming().iterations === Infinity));
   const results = await new AxeBuilder({ page }).withTags(AXE_TAGS).analyze();
