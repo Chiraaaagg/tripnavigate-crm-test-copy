@@ -126,7 +126,8 @@ test.describe('Passenger slots and details (items 2 and 3)', () => {
     const pax = main(page).locator('section#passengers');
     const counts = main(page).locator('section#customer');
     // Declutter (fixes-booknow.md "Passengers"): the type is named under each name box, not in the placeholder.
-    const adultRows = pax.getByRole('list', { name: 'Passengers' }).getByRole('listitem').filter({ hasText: /\bAdult\b/ });
+    // The row's text runs the row number into the type ("1Adult"), so match the type element itself, exactly.
+    const adultRows = pax.getByRole('list', { name: 'Passengers' }).getByRole('listitem').filter({ has: page.getByText('Adult', { exact: true }) });
     await expect(pax.getByRole('button', { name: 'Add passenger' })).toHaveCount(0);
     // Book now v2: the Deal gave only the total; the rows follow the adults typed here.
     await counts.getByRole('spinbutton', { name: 'Adults' }).fill('3');
@@ -278,10 +279,16 @@ test.describe('Hotel, car and flight editors (items 4, 6, 7, 8)', () => {
     await main(page).getByRole('button', { name: 'Add flight' }).click();
     const drawer = page.getByRole('dialog', { name: 'Add flight' });
     await settled(page);
+    // The pointer still rests where "Add flight" was clicked. With the drawer subtitle gone (declutter) the airport
+    // list opens under it, and hovering an option highlights it (onMouseEnter), so Enter would pick that option.
+    // Park the pointer outside the drawer; the keyboard then picks the first result, as staff typing would.
+    await page.mouse.move(0, 0);
     await drawer.locator('#ap-from').fill('DEL');
     await drawer.locator('#ap-from').press('Enter');
+    await expect(drawer.locator('#ap-from')).toHaveValue('Delhi (DEL)');
     await drawer.locator('#ap-to').fill('JDH');
     await drawer.locator('#ap-to').press('Enter');
+    await expect(drawer.locator('#ap-to')).toHaveValue('Jodhpur (JDH)');
     await drawer.getByRole('group', { name: 'Passengers flying' }).getByRole('button', { name: /^All \d/ }).click();
     await drawer.getByRole('button', { name: 'Save flight' }).click();
     await expect(drawer.locator('#svc-problem')).toContainText('Choose who flies.');
