@@ -189,9 +189,9 @@ function doneText(result: { outcome: string }, text: string): string {
 
 /** Fields: dealId, kind, outcome, customerChargeRupees, amountRupees, payeeKind, payeeReceiptId, payeeName, payeeReason, reason, requestId. */
 export async function requestRefundAction(_prev: Prev<RefundCommandResult>, formData: FormData): Promise<RefundActionResult<RefundCommandResult>> {
+  const staff = await requireStaff();
   const hidden = refuseIfHidden('refunds');
   if (hidden) return hidden;
-  const staff = await requireStaff();
   const values = typed(formData, REQUEST_VALUES);
   const dealId = readUuid(formData, F.dealId);
   const requestId = readUuid(formData, F.requestId);
@@ -209,9 +209,9 @@ export async function requestRefundAction(_prev: Prev<RefundCommandResult>, form
 
 /** Fields: refundRequestId, expectedRowVersion, dealId (optional), the C1 fields, requestId. */
 export async function resubmitRefundAction(_prev: Prev<RefundCommandResult>, formData: FormData): Promise<RefundActionResult<RefundCommandResult>> {
+  const staff = await requireStaff();
   const hidden = refuseIfHidden('refunds');
   if (hidden) return hidden;
-  const staff = await requireStaff();
   const values = typed(formData, REQUEST_VALUES);
   const id = readUuid(formData, F.refundRequestId);
   const rowVersion = readRowVersion(formData);
@@ -230,9 +230,9 @@ export async function resubmitRefundAction(_prev: Prev<RefundCommandResult>, for
 
 /** Fields: refundRequestId, expectedRowVersion, reason, dealId (optional), requestId. */
 export async function withdrawRefundAction(_prev: Prev<RefundCommandResult>, formData: FormData): Promise<RefundActionResult<RefundCommandResult>> {
+  const staff = await requireStaff();
   const hidden = refuseIfHidden('refunds');
   if (hidden) return hidden;
-  const staff = await requireStaff();
   const values = typed(formData, [F.reason]);
   const id = readUuid(formData, F.refundRequestId);
   const rowVersion = readRowVersion(formData);
@@ -251,9 +251,9 @@ export async function withdrawRefundAction(_prev: Prev<RefundCommandResult>, for
 
 /** Fields: refundRequestId, decision (approve|return), expectedAmountPaise, expectedChargePaise (hidden), reason (return), expectedRowVersion, dealId (optional), requestId. */
 export async function decideRefundAction(_prev: Prev<RefundCommandResult>, formData: FormData): Promise<RefundActionResult<RefundCommandResult>> {
+  const staff = await requireStaff();
   const hidden = refuseIfHidden('refunds');
   if (hidden) return hidden;
-  const staff = await requireStaff();
   const values = typed(formData, [F.reason]);
   const id = readUuid(formData, F.refundRequestId);
   const rowVersion = readRowVersion(formData);
@@ -282,9 +282,9 @@ export async function decideRefundAction(_prev: Prev<RefundCommandResult>, formD
 
 /** Fields: subjectKind (customer_refund|supplier_refund), subjectId (refund request / cancellation case), file, requestId. */
 export async function uploadRefundProofAction(_prev: Prev<{ evidenceId: string }>, formData: FormData): Promise<RefundActionResult<{ evidenceId: string }>> {
+  const staff = await requireStaff();
   const hidden = refuseIfHidden('refunds');
   if (hidden) return hidden;
-  const staff = await requireStaff();
   const subjectKind = readEnum<RefundEvidenceSubject>(formData, F.subjectKind, REFUND_EVIDENCE_SUBJECTS);
   const subjectId = readUuid(formData, F.subjectId);
   const requestId = readUuid(formData, F.requestId);
@@ -308,9 +308,9 @@ async function proofFor(staff: Awaited<ReturnType<typeof requireStaff>>, formDat
 
 /** Fields: refundRequestId, expectedRowVersion, mode, paidOn, reference (blank only for cash), file or evidenceId, dealId (optional), requestId. */
 export async function payOutRefundAction(_prev: Prev<RefundCommandResult>, formData: FormData): Promise<RefundActionResult<RefundCommandResult>> {
+  const staff = await requireStaff();
   const hidden = refuseIfHidden('refunds');
   if (hidden) return hidden;
-  const staff = await requireStaff();
   const values = typed(formData, [F.mode, F.paidOn, F.reference]);
   const id = readUuid(formData, F.refundRequestId);
   const rowVersion = readRowVersion(formData);
@@ -342,9 +342,9 @@ export async function payOutRefundAction(_prev: Prev<RefundCommandResult>, formD
 
 /** Fields: cancellationId or changeRequestId (subject of the proof; a 'reconfirmation' source names its change request), sourceKind, sourceId, amountRupees, receivedOn, mode, reference, overExpectedReason, file or evidenceId, dealId (optional), requestId. */
 export async function recordSupplierRefundAction(_prev: Prev<SupplierRefundResult>, formData: FormData): Promise<RefundActionResult<SupplierRefundResult>> {
+  const staff = await requireStaff();
   const hidden = refuseIfHidden('refunds');
   if (hidden) return hidden;
-  const staff = await requireStaff();
   const values = typed(formData, [F.amountRupees, F.receivedOn, F.mode, F.reference, F.overExpectedReason]);
   const requestId = readUuid(formData, F.requestId);
   const sourceKind = readEnum<SupplierRefundSource>(formData, F.sourceKind, SUPPLIER_REFUND_SOURCES);
@@ -376,9 +376,9 @@ export async function recordSupplierRefundAction(_prev: Prev<SupplierRefundResul
 
 /** Fields: supplierRefundId, expectedRowVersion, reason, dealId (optional), requestId. */
 export async function cancelSupplierRefundAction(_prev: Prev<SupplierRefundResult>, formData: FormData): Promise<RefundActionResult<SupplierRefundResult>> {
+  const staff = await requireStaff();
   const hidden = refuseIfHidden('refunds');
   if (hidden) return hidden;
-  const staff = await requireStaff();
   const values = typed(formData, [F.reason]);
   const id = readUuid(formData, F.supplierRefundId);
   const rowVersion = readRowVersion(formData);

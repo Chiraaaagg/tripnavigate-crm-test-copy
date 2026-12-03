@@ -74,9 +74,9 @@ function revalidateItineraries(): void {
 
 /** "Make branded itinerary" from a quotation or a Deal. */
 export async function createItineraryAction(_prev: Prev<ItineraryCreateResult>, formData: FormData): Promise<ItineraryActionResult<ItineraryCreateResult>> {
+  const staff = await requireStaff();
   const hidden = refuseIfHidden('itineraries');
   if (hidden) return hidden;
-  const staff = await requireStaff();
   const parsed = parseCreateItineraryForm(formData);
   if (!parsed.ok) return ifail('invalid_input', parsed.fields);
   try {
@@ -90,9 +90,9 @@ export async function createItineraryAction(_prev: Prev<ItineraryCreateResult>, 
 
 /** Attach the existing itinerary (or another source file) privately. */
 export async function uploadItinerarySourceAction(_prev: Prev<{ fileId: string }>, formData: FormData): Promise<ItineraryActionResult<{ fileId: string }>> {
+  const staff = await requireStaff();
   const hidden = refuseIfHidden('itineraries');
   if (hidden) return hidden;
-  const staff = await requireStaff();
   const parsed = parseDocumentForm(formData);
   if (!parsed.ok) return ifail('invalid_input', parsed.fields);
   const file = formData.get(IFIELD.file);
@@ -130,9 +130,9 @@ export async function uploadItinerarySourceAction(_prev: Prev<{ fileId: string }
 }
 
 export async function removeItinerarySourceAction(_prev: Prev<{ fileId: string }>, formData: FormData): Promise<ItineraryActionResult<{ fileId: string }>> {
+  const staff = await requireStaff();
   const hidden = refuseIfHidden('itineraries');
   if (hidden) return hidden;
-  const staff = await requireStaff();
   const parsed = parseSourceRemoveForm(formData);
   if (!parsed.ok) return ifail('invalid_input', parsed.fields);
   try {
@@ -146,9 +146,9 @@ export async function removeItinerarySourceAction(_prev: Prev<{ fileId: string }
 
 /** Save the whole facts draft (full replace; a ready draft returns to draft). Customer text is scanned first. */
 export async function saveItineraryFactsAction(_prev: Prev<ItineraryFactsSaveResult>, formData: FormData): Promise<ItineraryActionResult<ItineraryFactsSaveResult>> {
+  const staff = await requireStaff();
   const hidden = refuseIfHidden('itineraries');
   if (hidden) return hidden;
-  const staff = await requireStaff();
   const parsed = parseItineraryFactsForm(formData);
   if (!parsed.ok) return ifail('invalid_input', parsed.fields);
   const v = parsed.value;
@@ -195,9 +195,9 @@ async function recheck(staff: Staff, documentId: string): Promise<ItineraryActio
 }
 
 export async function checkItineraryDifferencesAction(_prev: Prev<ItineraryDifferencesResult>, formData: FormData): Promise<ItineraryActionResult<ItineraryDifferencesResult>> {
+  const staff = await requireStaff();
   const hidden = refuseIfHidden('itineraries');
   if (hidden) return hidden;
-  const staff = await requireStaff();
   const parsed = parseDocumentForm(formData);
   if (!parsed.ok) return ifail('invalid_input', parsed.fields);
   return recheck(staff, parsed.value.documentId);
@@ -212,9 +212,9 @@ export async function checkItineraryDifferencesAction(_prev: Prev<ItineraryDiffe
  * kind that name the difference.
  */
 export async function useItineraryBasisValueAction(_prev: Prev<ItineraryDifferencesResult>, formData: FormData): Promise<ItineraryActionResult<ItineraryDifferencesResult>> {
+  const staff = await requireStaff();
   const hidden = refuseIfHidden('itineraries');
   if (hidden) return hidden;
-  const staff = await requireStaff();
   const parsed = parseUseBasisForm(formData);
   if (!parsed.ok) return ifail('invalid_input', parsed.fields);
   const { documentId, path, kind } = parsed.value;
@@ -250,9 +250,9 @@ export async function useItineraryBasisValueAction(_prev: Prev<ItineraryDifferen
 
 /** Settle one difference: keep the itinerary value (optional note) or keep it with a note. "Use the quotation value" is an edit of the facts, not this. */
 export async function acknowledgeItineraryDifferenceAction(_prev: Prev<{ differenceId: string }>, formData: FormData): Promise<ItineraryActionResult<{ differenceId: string }>> {
+  const staff = await requireStaff();
   const hidden = refuseIfHidden('itineraries');
   if (hidden) return hidden;
-  const staff = await requireStaff();
   if (String(formData.get(IFIELD.choice) ?? '') === 'use_basis') return ifail('invalid_input', [IFIELD.choice], ITINERARY_TEXT.useBasisHint);
   const parsed = parseAcknowledgeForm(formData);
   if (!parsed.ok) return ifail('invalid_input', parsed.fields);
@@ -269,9 +269,9 @@ export async function acknowledgeItineraryDifferenceAction(_prev: Prev<{ differe
 
 /** "Facts ready": needs a current difference check with nothing open. */
 export async function markItineraryReadyAction(_prev: Prev<{ rowVersion: number }>, formData: FormData): Promise<ItineraryActionResult<{ rowVersion: number }>> {
+  const staff = await requireStaff();
   const hidden = refuseIfHidden('itineraries');
   if (hidden) return hidden;
-  const staff = await requireStaff();
   const parsed = parseDraftRowForm(formData);
   if (!parsed.ok) return ifail('invalid_input', parsed.fields);
   try {
@@ -291,9 +291,9 @@ export async function markItineraryReadyAction(_prev: Prev<{ rowVersion: number 
  * maker is not built yet: the job waits and the screen says so.
  */
 export async function requestItineraryRenderAction(_prev: Prev<ItineraryRenderResult>, formData: FormData): Promise<ItineraryActionResult<ItineraryRenderResult>> {
+  const staff = await requireStaff();
   const hidden = refuseIfHidden('itineraries');
   if (hidden) return hidden;
-  const staff = await requireStaff();
   const parsed = parseRenderForm(formData);
   if (!parsed.ok) return ifail('invalid_input', parsed.fields);
   const { documentId, kind } = parsed.value;

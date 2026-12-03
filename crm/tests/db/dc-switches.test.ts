@@ -118,7 +118,8 @@ describe('admin_set_workflow_setting: the three new keys', () => {
       }
       await refused(ANON, SETTING_SQL, ['package_single_approval', true, REASON], '42501');
       await refused(SVC, SETTING_SQL, ['package_single_approval', true, REASON], '42501');
-      await refused(SUPER, SETTING_SQL, ['payments_tracking', true, 'too short'], '22023', 'invalid_input');
+      // The shared settings reason rule (authz.settings_change_reason, 20261114000100:100) keeps its own message.
+      await refused(SUPER, SETTING_SQL, ['payments_tracking', true, 'too short'], '22023', 'a reason of 10 to 500 characters is required');
       await refused(SUPER, SETTING_SQL, ['payments_tracking', null, REASON], '22023', 'invalid_input');
       await refused(SUPER, SETTING_SQL, ['payments_tracking_on', true, REASON], '22023', 'invalid_input');
       for (const k of KEYS) expect(await switchOn(k), k).toBe(false);

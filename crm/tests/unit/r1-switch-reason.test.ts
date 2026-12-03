@@ -158,10 +158,11 @@ describe('Features and Bitrix switches (changeSettingSwitchAction)', () => {
   });
 });
 
-describe('staff notices and the Tally exception owner (optional)', () => {
+// Declutter DC0: the Tally exception owner is part of the closed Tally area (build contract section 2: the
+// accounts-desk actions are closed except setTallyExportEnabledAction); see the closed-area block below.
+describe('staff notices (optional reason)', () => {
   const cases: Array<[string, (fd: FormData) => Promise<unknown>, Record<string, string>]> = [
     ['staff notices', (fd) => notices.setNoticesEnabledAction(null, fd), { enabled: 'true' }],
-    ['Tally exception owner', (fd) => desk.setExceptionOwnerAction(null as never, fd), { entityId: ENTITY, userId: OTHER }],
   ];
 
   it.each(cases)('%s: an empty reason reaches the database as "No reason given"', async (_name, run, fields) => {
@@ -253,7 +254,7 @@ describe('finance modes: the Settings › Accounts switches keep a required reas
     ['automatic bills (drafts and release)', (fd) => documents.setAutoBillsAction(null as never, fd), { entityId: ENTITY, drafts: 'true', release: 'true' }],
     ['refunds', (fd) => refunds.setRefundsEnabledAction(null as never, fd), { entityId: ENTITY, enabled: 'true' }],
     ['write-offs', (fd) => writeOffs.setWriteOffAction(null as never, fd), { entityId: ENTITY, enabled: 'true', limitRupees: '5000' }],
-    ['Tally import file', (fd) => tallyFile.setTallyXmlAction(null as never, fd), { entityId: ENTITY, enabled: 'true', companyName: 'Synthetic Company (Tally)' }],
+    // Declutter DC0: the Tally import file switch is closed with the Tally area (block below).
   ];
 
   it.each(cases)('%s: an empty or blank reason is refused as today, with no database call', async (_name, run, fields) => {
@@ -268,6 +269,20 @@ describe('finance modes: the Settings › Accounts switches keep a required reas
     await run(form({ ...fields, reason: 'Owner approved on 17 Nov (synthetic)' }));
     expect(rpc).toHaveBeenCalledTimes(1);
     expect(sentReasons()).toEqual(['Owner approved on 17 Nov (synthetic)']);
+  });
+});
+
+describe('Declutter DC0: the Tally exception owner and the Tally import file switch are closed with the Tally area', () => {
+  const closed: Array<[string, (fd: FormData) => Promise<unknown>, Record<string, string>]> = [
+    ['Tally exception owner', (fd) => desk.setExceptionOwnerAction(null as never, fd), { entityId: ENTITY, userId: OTHER }],
+    ['Tally import file', (fd) => tallyFile.setTallyXmlAction(null as never, fd), { entityId: ENTITY, enabled: 'true', companyName: 'Synthetic Company (Tally)' }],
+  ];
+
+  it.each(closed)('%s: refused as not available whatever the reason, with no database call', async (_name, run, fields) => {
+    for (const reason of ['', ' \n  ', 'Owner approved on 17 Nov (synthetic)']) {
+      expect(await run(form({ ...fields, reason })), reason).toEqual({ ok: false, code: 'not_authorized', message: 'This part of the CRM is not available.' });
+    }
+    expect(rpc).not.toHaveBeenCalled();
   });
 });
 

@@ -80,9 +80,9 @@ function cleanFileName(raw: string): string {
 }
 
 export async function checkRateSheetAction(_prev: RateActionResult<RateSheetCheckView> | null, formData: FormData): Promise<RateActionResult<RateSheetCheckView>> {
+  const staff = await requireStaff();
   const hidden = refuseIfHidden('rate_contracts');
   if (hidden) return hidden;
-  const staff = await requireStaff();
   const requestId = readUuid(formData, FIELD.requestId);
   if (!requestId) return bad(FIELD.requestId, RATE_ERROR_TEXT.invalid_input);
   const entity = rateSheetEntity(staff.access);
@@ -134,9 +134,9 @@ export async function checkRateSheetAction(_prev: RateActionResult<RateSheetChec
 
 export async function applyRateSheetAction(_prev: RateActionResult<{ contracts: number; lines: number; roomTypes: number }> | null, formData: FormData):
   Promise<RateActionResult<{ contracts: number; lines: number; roomTypes: number }>> {
+  const staff = await requireStaff();
   const hidden = refuseIfHidden('rate_contracts');
   if (hidden) return hidden;
-  const staff = await requireStaff();
   const batchId = readUuid(formData, FIELD.batchId);
   const rvRaw = formData.get(FIELD.batchRowVersion);
   const rowVersion = typeof rvRaw === 'string' && /^(0|[1-9][0-9]{0,8})$/.test(rvRaw) ? Number(rvRaw) : null;

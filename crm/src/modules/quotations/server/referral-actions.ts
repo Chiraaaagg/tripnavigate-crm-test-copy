@@ -129,9 +129,9 @@ function createdVM(input: { referralDraftId: string; referralReference: string; 
 
 /** "Create referral quotation" (quotation_create_standalone; replay-safe by request id; refused while the switch is off). */
 export async function createReferralQuotationAction(_prev: Prev<ReferralCreatedVM>, formData: FormData): Promise<QuotationActionResult<ReferralCreatedVM>> {
+  const staff = await requireStaff();
   const hidden = refuseIfHidden('quotations');
   if (hidden) return hidden;
-  const staff = await requireStaff();
   const parsed = parseReferralCreateForm(formData);
   if (!parsed.ok) return rfail('invalid_input', parsed.fields);
   try {
@@ -146,9 +146,9 @@ export async function createReferralQuotationAction(_prev: Prev<ReferralCreatedV
 
 /** "Create referral itinerary" (itinerary_create_standalone; no quotation is made). */
 export async function createReferralItineraryAction(_prev: Prev<ReferralCreatedVM>, formData: FormData): Promise<QuotationActionResult<ReferralCreatedVM>> {
+  const staff = await requireStaff();
   const hidden = refuseIfHidden('quotations');
   if (hidden) return hidden;
-  const staff = await requireStaff();
   const parsed = parseReferralCreateForm(formData);
   if (!parsed.ok) return rfail('invalid_input', parsed.fields);
   try {
@@ -163,9 +163,9 @@ export async function createReferralItineraryAction(_prev: Prev<ReferralCreatedV
 
 /** "Edit customer details" (referral_draft_save; the audit lists changed field names only). */
 export async function saveReferralDraftAction(_prev: Prev<ReferralSaveResult>, formData: FormData): Promise<QuotationActionResult<ReferralSaveResult>> {
+  const staff = await requireStaff();
   const hidden = refuseIfHidden('quotations');
   if (hidden) return hidden;
-  const staff = await requireStaff();
   const parsed = parseReferralSaveForm(formData);
   if (!parsed.ok) return rfail('invalid_input', parsed.fields);
   try {
@@ -179,9 +179,9 @@ export async function saveReferralDraftAction(_prev: Prev<ReferralSaveResult>, f
 
 /** "Close draft" (DA-72): reason required; never deletes. Due for automatic closing: that closure is kept (alreadyClosed). */
 export async function closeReferralDraftAction(_prev: Prev<ReferralCloseResult>, formData: FormData): Promise<QuotationActionResult<ReferralCloseResult>> {
+  const staff = await requireStaff();
   const hidden = refuseIfHidden('quotations');
   if (hidden) return hidden;
-  const staff = await requireStaff();
   const parsed = parseReferralCloseForm(formData);
   if (!parsed.ok) return rfail('invalid_input', parsed.fields);
   try {
@@ -200,9 +200,9 @@ export async function closeReferralDraftAction(_prev: Prev<ReferralCloseResult>,
 
 /** "Reopen draft" (DA-75): the 90 days start again. */
 export async function reopenReferralDraftAction(_prev: Prev<ReferralReopenResult>, formData: FormData): Promise<QuotationActionResult<ReferralReopenResult>> {
+  const staff = await requireStaff();
   const hidden = refuseIfHidden('quotations');
   if (hidden) return hidden;
-  const staff = await requireStaff();
   const parsed = parseReferralReopenForm(formData);
   if (!parsed.ok) return rfail('invalid_input', parsed.fields);
   try {
@@ -217,9 +217,9 @@ export async function reopenReferralDraftAction(_prev: Prev<ReferralReopenResult
 
 /** "Change owner" (DA-76): branch Manager only; reason 10-500; never to themselves. */
 export async function reassignReferralDraftAction(_prev: Prev<ReferralReassignResult>, formData: FormData): Promise<QuotationActionResult<ReferralReassignResult>> {
+  const staff = await requireStaff();
   const hidden = refuseIfHidden('quotations');
   if (hidden) return hidden;
-  const staff = await requireStaff();
   const parsed = parseReferralReassignForm(formData);
   if (!parsed.ok) return rfail('invalid_input', parsed.fields);
   try {
@@ -237,9 +237,9 @@ export async function reassignReferralDraftAction(_prev: Prev<ReferralReassignRe
  * from the draft's own links, outside the form that the new link replaces (Echo M1).
  */
 export async function linkReferralDraftAction(_prev: Prev<ReferralLinkResult>, formData: FormData): Promise<QuotationActionResult<ReferralLinkResult>> {
+  const staff = await requireStaff();
   const hidden = refuseIfHidden('quotations');
   if (hidden) return hidden;
-  const staff = await requireStaff();
   const parsed = parseReferralLinkForm(formData);
   if (!parsed.ok) return rfail('invalid_input', parsed.fields, 'link');
   let result: ReferralLinkResult;
@@ -259,9 +259,9 @@ export async function linkReferralDraftAction(_prev: Prev<ReferralLinkResult>, f
  * ?done=unlinked&link={id} (DA-68 names the record there); without it, the message comes back here.
  */
 export async function unlinkReferralDraftAction(_prev: Prev<ReferralUnlinkResult>, formData: FormData): Promise<QuotationActionResult<ReferralUnlinkResult>> {
+  const staff = await requireStaff();
   const hidden = refuseIfHidden('quotations');
   if (hidden) return hidden;
-  const staff = await requireStaff();
   const parsed = parseReferralUnlinkForm(formData);
   if (!parsed.ok) return rfail('invalid_input', parsed.fields);
   let result: ReferralUnlinkResult;

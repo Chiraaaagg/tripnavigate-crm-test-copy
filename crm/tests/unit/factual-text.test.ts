@@ -20,7 +20,21 @@ vi.mock('server-only', () => ({}));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh() {}, push() {}, replace() {} }), usePathname: () => '/app/admin/workflow' }));
 
 const actions = { change: async () => ({ ok: true }) as never, previewVisa: async () => ({ state: 'uncounted', lines: [], canConfirm: false }) as never };
-type Key = 'service_items_enabled' | 'intake_prompt_enabled' | 'visa_passport_tasks_enabled' | 'prefill_auto_fill' | 'referral_drafts' | 'deals_work_filters' | 'phone_search' | 'staff_walkthrough';
+type Key =
+  | 'service_items_enabled'
+  | 'intake_prompt_enabled'
+  | 'visa_passport_tasks_enabled'
+  | 'prefill_auto_fill'
+  | 'referral_drafts'
+  | 'deals_work_filters'
+  | 'phone_search'
+  | 'staff_walkthrough'
+  | 'package_single_approval'
+  | 'payments_tracking'
+  | 'receipt_one_person';
+/** Declutter DC0: the three change-over switches, read so that only the switch under test is Unknown. */
+const DC_OFF = { package_single_approval: 'off', payments_tracking: 'off', receipt_one_person: 'off' } as const;
+const DC_ON = { package_single_approval: 'on', payments_tracking: 'on', receipt_one_person: 'on' } as const;
 const states = (switches: Partial<Record<Key, 'on' | 'off'>>): SettingsSwitchStates => ({
   workflow: { readable: true, canSwitch: true, switches: Object.entries(switches).map(([key, state]) => ({ key: key as Key, state: state!, lastChange: null })) },
   bitrix: null,
@@ -31,26 +45,26 @@ const changeButtons = (html: string) => html.match(/>Change [^<]+</g) ?? [];
 
 describe('Settings · Features (was the Workflow switches page)', () => {
   it('every switch is named and nothing claims a default state', () => {
-    const html = render(states({ service_items_enabled: 'on', intake_prompt_enabled: 'off', visa_passport_tasks_enabled: 'off', prefill_auto_fill: 'off', referral_drafts: 'off', deals_work_filters: 'off', phone_search: 'off', staff_walkthrough: 'off' }));
-    for (const key of ['service_items_enabled', 'intake_prompt_enabled', 'visa_passport_tasks_enabled', 'prefill_auto_fill', 'referral_drafts', 'deals_work_filters', 'phone_search', 'staff_walkthrough'] as const) {
+    const html = render(states({ service_items_enabled: 'on', intake_prompt_enabled: 'off', visa_passport_tasks_enabled: 'off', prefill_auto_fill: 'off', referral_drafts: 'off', deals_work_filters: 'off', phone_search: 'off', staff_walkthrough: 'off', ...DC_OFF }));
+    for (const key of ['service_items_enabled', 'intake_prompt_enabled', 'visa_passport_tasks_enabled', 'prefill_auto_fill', 'referral_drafts', 'deals_work_filters', 'phone_search', 'staff_walkthrough', 'package_single_approval', 'payments_tracking', 'receipt_one_person'] as const) {
       expect(html).toContain(SWITCH_WORDS[key].title.replace('&', '&amp;'));
     }
     expect(html).not.toMatch(/by default|Both switches|restores the previous behaviour/);
-    expect(changeButtons(html)).toHaveLength(8);
+    expect(changeButtons(html)).toHaveLength(11);
   });
 
   it('a switch the database did not return shows Unknown with no change form; known switches keep theirs', () => {
-    const html = render(states({ service_items_enabled: 'on', intake_prompt_enabled: 'off', prefill_auto_fill: 'off', referral_drafts: 'off', deals_work_filters: 'off', phone_search: 'off', staff_walkthrough: 'off' }));
+    const html = render(states({ service_items_enabled: 'on', intake_prompt_enabled: 'off', prefill_auto_fill: 'off', referral_drafts: 'off', deals_work_filters: 'off', phone_search: 'off', staff_walkthrough: 'off', ...DC_OFF }));
     expect(html.match(/data-state="unknown"/g)).toHaveLength(1);
-    expect(html.match(/data-state="off"/g)).toHaveLength(6);
+    expect(html.match(/data-state="off"/g)).toHaveLength(9);
     expect(html.match(/data-state="on"/g)).toHaveLength(1);
     expect(html).toContain(SETTINGS_TEXT.unknownOne);
-    expect(changeButtons(html)).toHaveLength(7);
+    expect(changeButtons(html)).toHaveLength(10);
     expect(html).not.toContain(`Change ${SWITCH_WORDS.visa_passport_tasks_enabled.title}`);
   });
 
   it('Batch 2: a database without the automatic-fill switch shows it as Unknown, never Off', () => {
-    const html = render(states({ service_items_enabled: 'on', intake_prompt_enabled: 'on', visa_passport_tasks_enabled: 'on', referral_drafts: 'on', deals_work_filters: 'on', phone_search: 'on', staff_walkthrough: 'on' }));
+    const html = render(states({ service_items_enabled: 'on', intake_prompt_enabled: 'on', visa_passport_tasks_enabled: 'on', referral_drafts: 'on', deals_work_filters: 'on', phone_search: 'on', staff_walkthrough: 'on', ...DC_ON }));
     expect(html.match(/data-state="unknown"/g)).toHaveLength(1);
     expect(html).not.toMatch(/data-state="off"/);
     expect(html).not.toContain(`Change ${SWITCH_WORDS.prefill_auto_fill.title}`);

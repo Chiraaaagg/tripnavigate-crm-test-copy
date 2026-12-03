@@ -115,12 +115,12 @@ describe('hidden-gate', () => {
 });
 
 /** Every file under a folder, as paths relative to it with forward slashes. */
-function filesUnder(dir: string): string[] {
+function filesUnder(dir: string, root: string = dir): string[] {
   const out: string[] = [];
   for (const name of readdirSync(dir)) {
     const path = join(dir, name);
-    if (statSync(path).isDirectory()) out.push(...filesUnder(path));
-    else out.push(relative(dir, path).split(sep).join('/'));
+    if (statSync(path).isDirectory()) out.push(...filesUnder(path, root));
+    else out.push(relative(root, path).split(sep).join('/'));
   }
   return out;
 }
@@ -194,18 +194,23 @@ const ACTION_FILES: Array<{ file: string; keys: HiddenAreaKey[]; open: string[];
   { file: 'src/modules/parties/server/party-check-actions.ts', keys: ['accounts_customers'], open: [], count: 3 },
 ];
 
-/** Each exported async function of a file with the first statement of its body (when that is the refusal). */
+/**
+ * Each exported async function of a file, with the area it refuses when its
+ * body opens with the session gate and then, at once, the refusal. The session
+ * gate stays first (tests/unit/br-actions-gate-first.test.ts: a signed-out call
+ * does nothing before it); the refusal comes before any other statement.
+ */
 function actionsOf(text: string): Array<{ name: string; key: string | null }> {
   const starts = [...text.matchAll(/^export async function (\w+)/gm)];
   return starts.map((m, i) => {
     const segment = text.slice(m.index, starts[i + 1]?.index ?? text.length);
-    const gate = /\{\n\s*const hidden = refuseIfHidden\('([a-z_]+)'\);\n\s*if \(hidden\) return hidden;/.exec(segment);
+    const gate = /\{\n\s*(?:const \w+ = )?await requireStaff\(\);\n\s*const hidden = refuseIfHidden\('([a-z_]+)'\);\n\s*if \(hidden\) return hidden;/.exec(segment);
     const before = gate ? segment.slice(0, gate.index) : '';
     return { name: m[1] ?? '', key: gate && !before.includes('await ') ? (gate[1] ?? null) : null };
   });
 }
 
-describe('every server action of a closed area refuses before reading or writing anything', () => {
+describe('every server action of a closed area refuses right after the session gate, before reading or writing anything', () => {
   it.each(ACTION_FILES.map((a) => [a.file, a] as const))('%s', (file, spec) => {
     const text = readFileSync(join(crm, file), 'utf8');
     expect(text).toMatch(/import \{[^}]*\brefuseIfHidden\b[^}]*\} from '@\/lib\/hidden-gate';/);
@@ -216,7 +221,7 @@ describe('every server action of a closed area refuses before reading or writing
         expect(action.key, `${action.name} is kept open on purpose`).toBeNull();
         continue;
       }
-      expect(action.key, `${file}: ${action.name} does not start with refuseIfHidden`).not.toBeNull();
+      expect(action.key, `${file}: ${action.name} does not open with requireStaff() then refuseIfHidden`).not.toBeNull();
       expect(spec.keys, `${file}: ${action.name} names area ${action.key}`).toContain(action.key);
     }
   });

@@ -59,7 +59,7 @@ language sql stable security definer set search_path = '' as $$
     -- B1.1: customer and billing.
     case when not exists (select 1 from public.booking_version_contacts c where c.booking_version_id = v.id)
       then 'contact_missing' end,
-    -- DC (20261214000200): contact_not_confirmed removed (no contact tick before Book now).
+    -- DC (20261214000200): the contact tick code removed (no contact tick before Book now).
     case when not exists (select 1 from public.customer_billing_profiles b where b.deal_id = d.id) then 'billing_missing' end,
     -- Booking form: a GST-registered business needs its GSTIN; an
     -- unregistered one does not (its reason is checked below). Profiles saved
@@ -206,7 +206,7 @@ begin
     select * into v_contact from public.booking_version_contacts c where c.booking_version_id = v_ver.id;
     if v_contact.booking_version_id is null then
       v_items := v_items || jsonb_build_object('code', 'contact_missing', 'blocking', true, 'owner', 'sales', 'itemNos', '[]'::jsonb);
-    -- DC (20261214000200): contact_not_confirmed removed (no contact tick before Book now).
+    -- DC (20261214000200): the contact tick code removed (no contact tick before Book now).
     end if;
     if v_billing.deal_id is null then
       v_items := v_items || jsonb_build_object('code', 'billing_missing', 'blocking', true, 'owner', 'sales', 'itemNos', '[]'::jsonb);

@@ -414,7 +414,12 @@ describe('which tour on which page', () => {
   });
 
   it('"Show me around": the role tour of this page, else the shared tour; nothing when Off', () => {
-    const w: WalkthroughForViewer = build(['sales', 'manager'], [stored({ tourKey: 'everyone' }), stored({ tourKey: 'sales' }), stored({ tourKey: 'manager' })]);
+    // Finished at the current version of each tour (declutter: sales and manager are at version 2), so none is due.
+    const w: WalkthroughForViewer = build(['sales', 'manager'], [
+      stored({ tourKey: 'everyone', tourVersion: TOURS.everyone.version }),
+      stored({ tourKey: 'sales', tourVersion: TOURS.sales.version }),
+      stored({ tourKey: 'manager', tourVersion: TOURS.manager.version }),
+    ]);
     expect(w.due).toEqual([]);
     expect(replayTourForPage(w, '/app/deals')!.key).toBe('sales');
     expect(replayTourForPage(w, '/app/approvals')!.key).toBe('manager');

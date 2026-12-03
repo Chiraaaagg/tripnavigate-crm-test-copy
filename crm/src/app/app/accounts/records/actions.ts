@@ -12,9 +12,9 @@ import { isHiddenArea } from '../../hidden-areas';
  * the address (bound by the page). The same read and fence as the page.
  */
 export async function loadMoreRecordsAction(query: string, after: string): Promise<RecordsPage | { error: string }> {
+  const staff = await requireStaff();
   // Declutter: the Records area is closed (build contract section 2).
   if (isHiddenArea('records')) return { error: HIDDEN_AREA_MESSAGE };
-  const staff = await requireStaff();
   if (typeof query !== 'string' || typeof after !== 'string' || after.length > 200) return { error: 'The next rows could not be loaded. Reload the page.' };
   try {
     const r = await loadRecords(staff, recordsFilterFromParams(new URLSearchParams(query)), after);
@@ -31,9 +31,9 @@ export async function loadMoreRecordsAction(query: string, after: string): Promi
  * read when the dialog opens. Tasks already linked are left out. null = not available to this viewer.
  */
 export async function loadLinkTargetsAction(documentId: string): Promise<Array<{ taskId: string; label: string }> | null> {
+  const staff = await requireStaff();
   // Declutter: the Records area is closed (build contract section 2); null = not available.
   if (isHiddenArea('records')) return null;
-  const staff = await requireStaff();
   if (typeof documentId !== 'string') return null;
   try {
     const view = await loadLinkTargets(staff, documentId);

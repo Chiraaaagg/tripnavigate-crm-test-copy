@@ -119,9 +119,9 @@ function readArgs(formData: FormData, values: Record<string, string>): TallyFile
 
 /** "Show what goes in" (R-C2). Fields: entityId, from, to, kinds, branchIds. Not audited. */
 export async function previewTallyFileAction(_prev: Prev<TallyFilePreview>, formData: FormData): Promise<TallyFileActionResult<TallyFilePreview>> {
+  const staff = await requireStaff();
   const hidden = refuseIfHidden('tally');
   if (hidden) return hidden;
-  const staff = await requireStaff();
   const values = typed(formData, [F.from, F.to]);
   const args = readArgs(formData, values);
   if ('ok' in args) return args;
@@ -143,9 +143,9 @@ export async function createTallyFileAction(
   _prev: Prev<TallyFileCreated | TallyFilePreview>,
   formData: FormData,
 ): Promise<TallyFileActionResult<TallyFileCreated | TallyFilePreview>> {
+  const staff = await requireStaff();
   const hidden = refuseIfHidden('tally');
   if (hidden) return hidden;
-  const staff = await requireStaff();
   const values = typed(formData, [F.from, F.to, F.includeReason]);
   const args = readArgs(formData, values);
   if ('ok' in args) return args;
@@ -190,9 +190,9 @@ function safeFileName(name: string): string {
 
 /** "Upload Tally vouchers" (C4). Fields: entityId, file (the Day Book XML), requestId. The file is parsed here and never stored. */
 export async function stageTallyMatchAction(_prev: Prev<TallyMatchBatch>, formData: FormData): Promise<TallyFileActionResult<TallyMatchBatch>> {
+  const staff = await requireStaff();
   const hidden = refuseIfHidden('tally');
   if (hidden) return hidden;
-  const staff = await requireStaff();
   const entityId = readUuid(formData, F.entityId);
   const requestId = readUuid(formData, F.requestId);
   const file = formData.get(F.file);
@@ -231,9 +231,9 @@ export async function stageTallyMatchAction(_prev: Prev<TallyMatchBatch>, formDa
 
 /** "Apply" (C5). Fields: batchId, expectedProposalHash, requestId. */
 export async function applyTallyMatchAction(_prev: Prev<TallyMatchApplied>, formData: FormData): Promise<TallyFileActionResult<TallyMatchApplied>> {
+  const staff = await requireStaff();
   const hidden = refuseIfHidden('tally');
   if (hidden) return hidden;
-  const staff = await requireStaff();
   const batchId = readUuid(formData, F.batchId);
   const requestId = readUuid(formData, F.requestId);
   const hash = str(formData, F.proposalHash, 64);
@@ -255,9 +255,9 @@ export async function applyTallyMatchAction(_prev: Prev<TallyMatchApplied>, form
 
 /** "Cancel" (C6). Fields: batchId, requestId. */
 export async function cancelTallyMatchAction(_prev: Prev<{ batchId: string }>, formData: FormData): Promise<TallyFileActionResult<{ batchId: string }>> {
+  const staff = await requireStaff();
   const hidden = refuseIfHidden('tally');
   if (hidden) return hidden;
-  const staff = await requireStaff();
   const batchId = readUuid(formData, F.batchId);
   const requestId = readUuid(formData, F.requestId);
   if (!batchId || !requestId) return fail('invalid_input');
@@ -276,9 +276,9 @@ export async function cancelTallyMatchAction(_prev: Prev<{ batchId: string }>, f
 
 /** Tally party name of a customer party (C1). Fields: partyId, expectedRowVersion, name (blank clears), requestId. */
 export async function setPartyTallyNameAction(_prev: Prev<TallyPartyName>, formData: FormData): Promise<TallyFileActionResult<TallyPartyName>> {
+  const staff = await requireStaff();
   const hidden = refuseIfHidden('tally');
   if (hidden) return hidden;
-  const staff = await requireStaff();
   const values = typed(formData, [F.name]);
   const partyId = readUuid(formData, F.partyId);
   const requestId = readUuid(formData, F.requestId);
@@ -301,9 +301,9 @@ export async function setPartyTallyNameAction(_prev: Prev<TallyPartyName>, formD
  * Fields: entityId, enabled ('true'|'false'), companyName (blank keeps the saved name), reason (10..500).
  */
 export async function setTallyXmlAction(_prev: Prev<TallyXmlSettingResult>, formData: FormData): Promise<TallyFileActionResult<TallyXmlSettingResult>> {
+  const staff = await requireStaff();
   const hidden = refuseIfHidden('tally');
   if (hidden) return hidden;
-  const staff = await requireStaff();
   const values = typed(formData, [F.companyName, F.reason]);
   const entityId = readUuid(formData, F.entityId);
   const enabled = str(formData, F.enabled, 5);
