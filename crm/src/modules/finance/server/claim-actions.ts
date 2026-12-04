@@ -24,6 +24,7 @@ import {
   parseClaimReportForm,
   parseClaimWithdrawForm,
   parseReceiptFromClaimForm,
+  plainRecordRefusalText,
 } from '../forms';
 import { CASH_PROOF_TEXT } from '../contracts';
 import { done, invalid, refused, refusalText, UNKNOWN_OUTCOME } from './b11-results';
@@ -100,6 +101,9 @@ export async function recordReceiptFromClaimAction(_prev: Prev, formData: FormDa
     const no = result.receiptNo ? ` ${result.receiptNo}` : '';
     return done(`Receipt${no} recorded from the claim. Another Accounts person must verify it before it counts as money.`, result);
   } catch (error) {
+    // Cash from a screen loaded before the switch was turned On: the database asks for proof this form lacks.
+    const stale = error instanceof FinanceCommandError ? plainRecordRefusalText(error.code, error.hint, parsed.value.fields.mode) : null;
+    if (stale) return { status: 'error', code: 'evidence_required', message: stale };
     return refused(error, 'claim');
   }
 }

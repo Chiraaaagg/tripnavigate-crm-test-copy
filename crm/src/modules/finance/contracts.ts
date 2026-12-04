@@ -138,9 +138,42 @@ export const CASH_PROOF_TEXT = {
   uploadFailed: 'The proof file could not be uploaded. Try again, or enter the payment reference instead.',
   /** The cash proof file did not upload, but the typed reference proves the receipt. Follows the checked line. */
   referenceOnly: 'The proof file could not be uploaded, so the payment reference is the proof.',
-  /** Verify on a cash receipt without proof (b6ae7373; reached only from a stale screen or a race). */
-  verify: 'This cash receipt has no proof, so it cannot be checked.',
+  /**
+   * Verify on a cash receipt without proof (b6ae7373): the reason under the unavailable "Verify receipt"
+   * (review 3 R3-02) and the refusal from a stale screen. No proof can be added to a recorded cash receipt.
+   */
+  verify: 'This cash receipt has no proof, so it cannot be checked. Reject it and record it again with proof.',
+  /**
+   * A cash receipt sent through a plain record step (a screen loaded before receipt_one_person was turned
+   * On) has no proof fields; the database refuses it (evidence_required, hint 'proof'; d8e1ad64).
+   */
+  reload: 'Cash now needs a proof file or a payment reference. Reload the page to add one.',
 } as const;
+
+/**
+ * Review 3 R3-07: the value the cash "Payment reference" box starts with. After a refused attempt it is
+ * restored only when that attempt was cash; from a claim only when the claim is cash. A bank or UPI
+ * reference never becomes the proof of a cash receipt by switching the mode.
+ */
+export function cashReferenceDefault(restored: { mode: string; reference: string }, claim: { mode: string; reference: string | null } | null): string {
+  if (restored.mode !== '') return restored.mode === 'cash' ? restored.reference : '';
+  return claim?.mode === 'cash' ? (claim.reference ?? '') : '';
+}
+
+/**
+ * Whether a form answer is definitive, so the form issues a fresh requestId:
+ * success, or a refusal carrying a known finance code (a refusal writes
+ * nothing). upload_failed is definitive too (review 3 R3-03): the file did not
+ * store and nothing was recorded, so the retry must begin a new proof row
+ * instead of replaying the failed one. A reference-only cash receipt answers
+ * ok. Any other failure keeps the id, so a resubmit replays the committed
+ * result instead of recording a second receipt.
+ */
+export function isDefinitiveAnswer(result: { status: string; code?: string | null }, knownCodes: ReadonlySet<string>): boolean {
+  if (result.status === 'ok') return true;
+  if (result.status !== 'error' || !result.code) return false;
+  return result.code === 'upload_failed' || knownCodes.has(result.code);
+}
 
 export const FINANCE_ERROR_TEXT: Record<FinanceErrorCode, string> = {
   not_authorized: 'You do not have Accounts access for this record.',

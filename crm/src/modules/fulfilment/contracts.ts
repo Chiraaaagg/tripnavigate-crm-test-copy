@@ -995,21 +995,22 @@ export const WORKFLOW_SETTING_LABEL: Record<WorkflowSettingKey, { title: string;
       'On: Each person sees a short tour of their own screens by itself, once: the shared tour on Home and one tour per role on that role’s main page. It can be skipped at any step and opened again from “Show me around” in the account menu. A tour closed by clicking elsewhere is offered once more at the next sign-in. The CRM keeps only whether each person finished, skipped or put off each tour. Off: No tour shows and “Show me around” is hidden. What each person finished or skipped is kept for when it is turned on again. Nothing else changes.',
   },
   // Declutter change-over switches (build contract section 1: titles). Words written by the build; the owner
-  // approves them with the switch release. Owner decision 4 Dec 2026: Off is not a way back after the release.
+  // approves them with the switch release. Owner decision 4 Dec 2026: Off is not a way back after the release; the owner's
+  // sentence starts with "Off", so it follows the On text without an "Off:" label (review 3 R3-09).
   package_single_approval: {
     title: 'One approval per package',
     detail:
-      'On: Accounts approves each package once. That approval is the go-ahead for every hotel of the package and also marks its billing details as checked; Purchase sends a hotel booking request only after it. Off: Off is not a way back after this release. Turning it Off does not bring back the old screens; going back means deploying the previous version.',
+      'On: Accounts approves each package once. That approval is the go-ahead for every hotel of the package and also marks its billing details as checked; Purchase sends a hotel booking request only after it. Off is not a way back after this release. Turning it Off does not bring back the old screens; going back means deploying the previous version.',
   },
   payments_tracking: {
     title: 'Payments made tracking',
     detail:
-      'On: Purchase, Flight and Visa record the payments they make to suppliers, each with a proof file or a payment reference. New supplier payment requests and company funding requests can no longer be started. Off: Off is not a way back after this release. Turning it Off does not bring back the old screens; going back means deploying the previous version.',
+      'On: Purchase, Flight and Visa record the payments they make to suppliers, each with a proof file or a payment reference. New supplier payment requests and company funding requests can no longer be started. Off is not a way back after this release. Turning it Off does not bring back the old screens; going back means deploying the previous version.',
   },
   receipt_one_person: {
     title: 'One-person payment check',
     detail:
-      "On: the Accounts person who records a customer payment may also check it, reverse it and mark its cheque cleared. The Deal's own Sales person never checks that Deal's money. Off: Off is not a way back after this release. Turning it Off does not bring back the old screens; going back means deploying the previous version.",
+      "On: the Accounts person who records a customer payment may also check it, reverse it and mark its cheque cleared. The Deal's own Sales person never checks that Deal's money. Off is not a way back after this release. Turning it Off does not bring back the old screens; going back means deploying the previous version.",
   },
   // DA-171 / DA-172 (copy-catalogue §16.11). Declutter (3 Dec 2026): bookings only, title as on Settings (SWITCH_WORDS).
   prefill_auto_fill: {

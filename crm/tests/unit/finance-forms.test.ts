@@ -16,8 +16,11 @@ import {
   rupeesToPaise,
   afterFailedProofUpload,
   verifyRefusalText,
+  cashGoesThroughCheckedStep,
+  plainRecordRefusalText,
 } from '@/modules/finance/forms';
-import { evidenceKindLabel } from '@/views/finance-common';
+import { cashReferenceDefault, FINANCE_ERROR_TEXT, isDefinitiveAnswer } from '@/modules/finance/contracts';
+import { evidenceKindLabel, receiptBlockText } from '@/views/finance-common';
 
 /** Phase 5A form parsing (contract sections 3, 7, 9.1, 12, 6). Pure; no database. */
 
@@ -141,7 +144,7 @@ describe('receipt form', () => {
     expect(checkedReceiptProofKind('cash', fd)).toBe('bank_proof');
     expect(checkedReceiptProofKind('cash', form(cash))).toBeNull();
     expect(checkedReceiptProofKind('cheque', form(cash))).toBe('cheque_image');
-    // Without cashProof (switch Off, corrections) cash is unchanged: no proof needed, no reference sent.
+    // Without cashProof (switch Off) cash is unchanged: no proof needed, no reference sent.
     const off = parseReceiptForm(form({ ...cash, [F.reference]: 'CASH-0042' }), TODAY);
     expect(off.ok && off.value.fields.reference).toBeNull();
   });
@@ -164,10 +167,64 @@ describe('receipt form', () => {
   });
 
   it('Verify on a cash receipt without proof has its own words; other refusals keep the standard text', () => {
-    expect(verifyRefusalText('evidence_required', 'proof')).toBe('This cash receipt has no proof, so it cannot be checked.');
+    expect(verifyRefusalText('evidence_required', 'proof')).toBe('This cash receipt has no proof, so it cannot be checked. Reject it and record it again with proof.');
     expect(verifyRefusalText('evidence_required', null)).toBeNull();
     expect(verifyRefusalText('deal_conflict', null)).toBeNull();
     expect(verifyRefusalText(null, 'proof')).toBeNull();
+  });
+
+  it('review 3: with the switch On, cash (a correction too) goes through the one-step checked command', () => {
+    const cash = form({ [F.mode]: 'cash', [F.correctsReceiptId]: UUID });
+    expect(cashGoesThroughCheckedStep(true, cash)).toBe(true);
+    expect(cashGoesThroughCheckedStep(true, form({ [F.mode]: 'cash' }))).toBe(true);
+    expect(cashGoesThroughCheckedStep(false, cash)).toBe(false);
+    for (const mode of ['bank_transfer', 'upi', 'cheque']) expect(cashGoesThroughCheckedStep(true, form({ [F.mode]: mode }))).toBe(false);
+    // A cash correction keeps its link to the corrected receipt in the one-step fields.
+    const parsed = parseReceiptForm(form({ ...BANK, [F.mode]: 'cash', [F.collectorUserId]: UUID, [F.reference]: 'CASH-0042', [F.correctsReceiptId]: UUID2 }), TODAY, { accountPayeeRequired: false, cashProof: true });
+    expect(parsed.ok && parsed.value.fields.correctsReceiptId).toBe(UUID2);
+  });
+
+  it('review 3: a plain record step refusing cash for its proof tells the person to reload', () => {
+    expect(plainRecordRefusalText('evidence_required', 'proof', 'cash')).toBe('Cash now needs a proof file or a payment reference. Reload the page to add one.');
+    expect(plainRecordRefusalText('evidence_required', 'proof', 'upi')).toBeNull();
+    expect(plainRecordRefusalText('evidence_required', null, 'cash')).toBeNull();
+    expect(plainRecordRefusalText('wrong_state', null, 'cash')).toBeNull();
+  });
+
+  it('review 3: a bank or UPI reference is never carried into the cash "Payment reference" box', () => {
+    // Nothing restored: only a cash claim prefills it.
+    expect(cashReferenceDefault({ mode: '', reference: '' }, { mode: 'bank_transfer', reference: 'UTR123456' })).toBe('');
+    expect(cashReferenceDefault({ mode: '', reference: '' }, { mode: 'upi', reference: 'UPI123456' })).toBe('');
+    expect(cashReferenceDefault({ mode: '', reference: '' }, { mode: 'cash', reference: 'CASH-0042' })).toBe('CASH-0042');
+    expect(cashReferenceDefault({ mode: '', reference: '' }, { mode: 'cash', reference: null })).toBe('');
+    expect(cashReferenceDefault({ mode: '', reference: '' }, null)).toBe('');
+    // After a refused attempt: kept only when that attempt was cash, whatever the claim said.
+    expect(cashReferenceDefault({ mode: 'bank_transfer', reference: 'UTR123456' }, null)).toBe('');
+    expect(cashReferenceDefault({ mode: 'upi', reference: 'UPI123456' }, { mode: 'cash', reference: 'CASH-0042' })).toBe('');
+    expect(cashReferenceDefault({ mode: 'cash', reference: 'CASH-0099' }, { mode: 'bank_transfer', reference: 'UTR123456' })).toBe('CASH-0099');
+  });
+
+  it('review 3: a cash receipt blocked for its proof says to reject it and record it again', () => {
+    const text = 'This cash receipt has no proof, so it cannot be checked. Reject it and record it again with proof.';
+    expect(receiptBlockText('evidence_required', 'cash')).toBe(text);
+    expect(receiptBlockText('evidence_required', 'cash', 'verify')).toBe(text);
+    expect(receiptBlockText('evidence_required', 'upi', 'verify')).toBe('Upload the required proof first.');
+    expect(receiptBlockText('evidence_required', 'cheque')).toBe('Upload the bank proof first, in Details.');
+    expect(receiptBlockText('wrong_state', 'cash', 'verify')).toBe('Not possible in the current state.');
+  });
+
+  it('review 3: a failed upload issues a fresh request id; an unknown outcome keeps it', () => {
+    const known = new Set(Object.keys(FINANCE_ERROR_TEXT));
+    // Nothing was recorded, so the retry must begin a new proof row, not replay the failed one.
+    expect(isDefinitiveAnswer({ status: 'error', code: 'upload_failed' }, known)).toBe(true);
+    // Recorded (bank alone, or cash with its reference as the proof): a new receipt needs a new id.
+    expect(isDefinitiveAnswer({ status: 'ok', code: 'upload_failed' }, known)).toBe(true);
+    expect(isDefinitiveAnswer({ status: 'ok' }, known)).toBe(true);
+    expect(isDefinitiveAnswer({ status: 'error', code: 'evidence_required' }, known)).toBe(true);
+    // Unknown outcome: the same id, so a resubmit replays instead of recording a second receipt.
+    expect(isDefinitiveAnswer({ status: 'error' }, known)).toBe(false);
+    expect(isDefinitiveAnswer({ status: 'error', code: 'unknown' }, known)).toBe(false);
+    expect(isDefinitiveAnswer({ status: 'error', code: 'file_rejected' }, known)).toBe(false);
   });
 
   it('a cash receipt names its proof file "Payment proof", never the bank wording', () => {

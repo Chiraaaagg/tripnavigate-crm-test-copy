@@ -404,9 +404,11 @@ describe('cash needs proof: a file or a reference', () => {
   it('the older check refuses a cash receipt without proof while the switch is On; with a cash reference or a linked file it passes', async () => {
     await asOwner(db, async () => {
       await h.addAcc2();
-      await onePerson();
-      // Recorded through receipt_record (a direct call: no proof), then checked by the old path.
+      // Recorded through receipt_record before the switch went On (the only way now: a legacy receipt, no proof).
       const bare = await fin.record(ACC, DEAL, await fin.cashFields());
+      const filed = await fin.record(ACC, DEAL, await fin.cashFields({ amountPaise: '200000' }));
+      const pending = await fin.record(ACC, DEAL, await fin.cashFields({ amountPaise: '300000' }));
+      await onePerson();
       expect(bare.status).toBe('recorded');
       // No "Verify" on unproven cash (blocked reason evidence_required); Reject stays offered.
       const before = await actionsOf(ACC2, bare.id);
@@ -424,14 +426,12 @@ describe('cash needs proof: a file or a reference', () => {
       expect(await actionsOf(ACC2, bare.id)).toEqual({ ...before, verify: null });
       expect(await fin.verify(ACC2, bare.id)).toMatchObject({ status: 'verified' });
 
-      const filed = await fin.record(ACC, DEAL, await fin.cashFields({ amountPaise: '200000' }));
       await h.refused(ACC2, VERIFY, [filed.id, rid()], 'evidence_required', '55000');
       const file = await staged();
       await owner(`update public.finance_evidence set receipt_id = $2, updated_at = now() where id = $1`, [file, filed.id]);
       expect((await actionsOf(ACC2, filed.id)).verify).toBeNull();
       expect(await fin.verify(ACC2, filed.id)).toMatchObject({ status: 'verified' });
       // A staged file that never finished uploading is not proof.
-      const pending = await fin.record(ACC, DEAL, await fin.cashFields({ amountPaise: '300000' }));
       const unfinished = await staged(ACC, DEAL, 'bank_proof', false);
       await owner(`update public.finance_evidence set receipt_id = $2, updated_at = now() where id = $1`, [unfinished, pending.id]);
       await h.refused(ACC2, VERIFY, [pending.id, rid()], 'evidence_required', '55000');
@@ -446,6 +446,109 @@ describe('cash needs proof: a file or a reference', () => {
     });
   });
 
+  it('while the switch is On, receipt_record and receipt_record_from_claim refuse cash (a correction too); bank is unchanged', async () => {
+    await asOwner(db, async () => {
+      await cl.bookedDeal();
+      await h.addAcc2();
+      await onePerson();
+      const plain = await h.attempt(ACC, fin.RECORD, [DEAL, JSON.stringify(await fin.cashFields()), rid()]);
+      expect(plain).toMatchObject({ ok: false, code: '55000', error: 'evidence_required', hint: 'proof' });
+      const claimFields = cl.cashClaim();
+      const claim = await cl.report(OWNER, claimFields);
+      const fromClaim = await h.attempt(ACC, 'select public.receipt_record_from_claim($1, $2::jsonb, $3) as r',
+        [claim.id, JSON.stringify(await cl.receiptFieldsFor(claimFields)), rid()]);
+      expect(fromClaim).toMatchObject({ ok: false, code: '55000', error: 'evidence_required', hint: 'proof' });
+      expect(await cl.claimRow(claim.id)).toMatchObject({ status: 'reported' });
+      expect(await receiptsOn()).toEqual([]);
+      // A correction of a cash receipt through the plain step is refused too.
+      const proven = await one<Checked>(ACC, CHECKED, [DEAL, await body(await fin.cashFields({ reference: CASH_REF }), null), rid()]);
+      await fin.reverse(ACC, proven.id, 'data_error');
+      const plainCorrection = await h.attempt(ACC, fin.RECORD,
+        [DEAL, JSON.stringify(await fin.cashFields({ correctsReceiptId: proven.id })), rid()]);
+      expect(plainCorrection).toMatchObject({ ok: false, code: '55000', error: 'evidence_required', hint: 'proof' });
+      const [orig] = await owner<{ by: string | null }>('select corrected_by_receipt_id::text as by from public.customer_receipts where id = $1', [proven.id]);
+      expect(orig!.by, 'the refused correction left the original untouched').toBeNull();
+      // Bank through the plain step is unchanged.
+      expect((await fin.record(ACC, DEAL, await fin.bankFields())).status).toBe('recorded');
+    });
+  });
+
+  it('a cash correction is recorded and checked with proof in one step; without proof it is refused; the chain ends verified', async () => {
+    await asOwner(db, async () => {
+      await onePerson();
+      const first = await one<Checked>(ACC, CHECKED, [DEAL, await body(await fin.cashFields({ reference: CASH_REF }), null), rid()]);
+      expect(first.status).toBe('verified');
+      await fin.reverse(ACC, first.id, 'data_error');
+      // Without proof: refused, nothing recorded.
+      const none = await h.attempt(ACC, CHECKED, [DEAL, await body(await fin.cashFields({ correctsReceiptId: first.id }), null), rid()]);
+      expect(none).toMatchObject({ ok: false, code: '55000', error: 'evidence_required', hint: 'proof' });
+      // With a reference: the correction is recorded and checked by the same person.
+      const fixed = await one<Checked>(ACC, CHECKED,
+        [DEAL, await body(await fin.cashFields({ correctsReceiptId: first.id, reference: 'CB12/0458' }), null), rid()]);
+      expect(fixed).toMatchObject({ outcome: 'created', status: 'verified' });
+      const [links] = await owner<{ by: string; corrects: string }>(
+        `select o.corrected_by_receipt_id::text as by, c.corrects_receipt_id::text as corrects
+         from public.customer_receipts o join public.customer_receipts c on c.id = o.corrected_by_receipt_id where o.id = $1`, [first.id]);
+      expect(links).toEqual({ by: fixed.id, corrects: first.id });
+      expect(await cashRefs()).toContainEqual({ receipt_id: fixed.id, reference: 'CB12/0458', recorded_by: U.accountsJodhpur });
+      // A second correction of the same receipt is refused (already corrected).
+      await refused(ACC, CHECKED, [DEAL, await body(await fin.cashFields({ correctsReceiptId: first.id, reference: 'CB12/0459' }), null), rid()],
+        'wrong_state', '55000');
+      // The correction itself is reversed as a data error and corrected again, this time with a proof file.
+      await fin.reverse(ACC, fixed.id, 'data_error');
+      const file = await staged();
+      const again = await one<Checked>(ACC, CHECKED, [DEAL, await body(await fin.cashFields({ correctsReceiptId: fixed.id }), file), rid()]);
+      expect(again.status).toBe('verified');
+      expect(await evidence(file)).toMatchObject({ receipt_id: again.id });
+    });
+  });
+
+  it('a legacy cash receipt without proof: no Verify, Reject offered; after a data-error reject it is corrected with proof in one step', async () => {
+    await asOwner(db, async () => {
+      await h.addAcc2();
+      // Recorded before the switch went On, with no proof.
+      const legacy = await fin.record(ACC, DEAL, await fin.cashFields());
+      const other = await fin.record(ACC, DEAL, await fin.cashFields({ amountPaise: '200000' }));
+      await onePerson();
+      expect(await actionsOf(ACC, legacy.id)).toMatchObject({ verify: 'evidence_required', reject: null });
+      await h.refused(ACC, VERIFY, [legacy.id, rid()], 'evidence_required', '55000');
+      // Reject (as a data error) by the same person, allowed while the switch is On.
+      await fin.reject(ACC, legacy.id, 'data_error');
+      expect((await receiptsOn()).find((r) => r.id === legacy.id)!.status).toBe('rejected');
+      expect((await actionsOf(ACC, legacy.id)).correct).toBeNull();
+      // The plain correction is refused; the one-step correction with a reference is recorded and checked.
+      await h.refused(ACC, fin.RECORD, [DEAL, JSON.stringify(await fin.cashFields({ correctsReceiptId: legacy.id })), rid()],
+        'evidence_required', '55000');
+      const fixed = await one<Checked>(ACC, CHECKED,
+        [DEAL, await body(await fin.cashFields({ correctsReceiptId: legacy.id, reference: CASH_REF }), null), rid()]);
+      expect(fixed).toMatchObject({ outcome: 'created', status: 'verified' });
+      expect(await fin.entries(fixed.id)).toEqual([
+        { kind: 'receipt_cash', lines: [['cash_in_hand', 1000000, 0], ['customer_advances', 0, 1000000]] },
+      ]);
+      // Or: rejected as not received, then recorded again with proof as a new receipt.
+      await fin.reject(ACC2, other.id, 'not_received');
+      const fresh = await one<Checked>(ACC, CHECKED,
+        [DEAL, await body(await fin.cashFields({ amountPaise: '200000', reference: 'CB12/0460' }), null), rid()]);
+      expect(fresh.status).toBe('verified');
+      await fin.checkConstraints();
+    });
+  });
+
+  it('a cash reference needs at least one letter or digit', async () => {
+    await asOwner(db, async () => {
+      await onePerson();
+      for (const reference of ['------', '//////', '-/-/-/-/']) {
+        const bad = await h.attempt(ACC, CHECKED, [DEAL, await body(await fin.cashFields({ reference }), null), rid()]);
+        expect(bad, reference).toMatchObject({ ok: false, code: '22023', error: 'invalid_input', hint: 'reference' });
+      }
+      expect((await one<Checked>(ACC, CHECKED, [DEAL, await body(await fin.cashFields({ reference: '000000' }), null), rid()])).status)
+        .toBe('verified');
+      await expectDbError(db, () => owner(
+        `insert into public.customer_receipt_cash_references (receipt_id, legal_entity_id, reference, recorded_by)
+         select r.id, r.legal_entity_id, '------', $1 from public.customer_receipts r limit 1`, [U.accountsJodhpur]), { code: '23514' });
+    });
+  });
+
   it('switch Off: the old cash path is unchanged (receipt_record takes no proof and still refuses a reference)', async () => {
     await asOwner(db, async () => {
       await onePerson(false);
@@ -456,6 +559,11 @@ describe('cash needs proof: a file or a reference', () => {
       expect((await actionsOf(ACC2, rec.id)).verify).toBeNull();
       expect((await actionsOf(ACC, rec.id)).verify).toBe('own_record');
       expect(await fin.verify(ACC2, rec.id)).toMatchObject({ status: 'verified' });
+      // A plain correction without proof, checked by the second person, as before.
+      await fin.reverse(ACC, rec.id, 'data_error');
+      const fixed = await fin.record(ACC, DEAL, await fin.cashFields({ correctsReceiptId: rec.id }));
+      expect(fixed.status).toBe('recorded');
+      expect(await fin.verify(ACC2, fixed.id)).toMatchObject({ status: 'verified' });
       await refused(ACC, fin.RECORD, [DEAL, JSON.stringify(await fin.cashFields({ reference: CASH_REF })), rid()], 'invalid_input', '22023');
       await refused(ACC, CHECKED, [DEAL, await body(await fin.cashFields({ reference: CASH_REF }), null), rid()], 'feature_off', '55000');
       expect(await cashRefs()).toEqual([]);
@@ -573,6 +681,7 @@ describe('grants and migration files', () => {
       for (const fn of [
         'authz.dc_request(text, uuid)', 'authz.dc_receipt_proof_take(uuid, jsonb)', 'authz.dc_receipt_proof_link(uuid, uuid)',
         'authz.dc_receipt_cash_reference(jsonb)', 'authz.dc_receipt_cash_reference_save(uuid, text, uuid)', 'authz.dc_cash_reference_guard()',
+        'authz.dc_receipt_cash_proof_gate()',
         'authz.dc_package_hotel_tasks(uuid)', 'authz.dc_deal_hotel_count(uuid)',
       ]) {
         for (const role of ['anon', 'authenticated', 'service_role']) expect(await can(fn, role), `${fn} ${role}`).toBe(false);

@@ -30,7 +30,9 @@ describe('DC switch keys', () => {
       expect(WORKFLOW_SETTING_KEYS, key).toContain(key);
       expect(CHANGEABLE_SWITCH_KEYS, key).toContain(key);
       expect(WORKFLOW_SETTING_LABEL[key].title, key).toBe(SWITCH_WORDS[key].title);
-      expect(WORKFLOW_SETTING_LABEL[key].detail, key).toMatch(/^On: .*Off: /);
+      // Review 3 R3-09: the owner's sentence starts with "Off", so it follows the On text without an "Off:" label.
+      expect(WORKFLOW_SETTING_LABEL[key].detail, key).toMatch(/^On: /);
+      expect(WORKFLOW_SETTING_LABEL[key].detail, key).not.toContain('Off:');
     }
     expect(SWITCH_WORDS.package_single_approval.title).toBe('One approval per package');
     expect(SWITCH_WORDS.payments_tracking.title).toBe('Payments made tracking');
@@ -39,6 +41,21 @@ describe('DC switch keys', () => {
     expect(WORKFLOW_SWITCH_KEYS.indexOf('deals_work_filters')).toBe(5);
     expect(WORKFLOW_SWITCH_KEYS.indexOf('phone_search')).toBe(6);
     expect(WORKFLOW_SWITCH_KEYS.slice(-3)).toEqual([...DC_SWITCH_KEYS]);
+  });
+});
+
+// Owner decision of 4 December 2026 (review 3 R3-08): the change-over switches are released On and Off is not a way
+// back. The owner's sentence, word for word, is the Off line on Settings and ends each switch's detail text.
+const OWNER_OFF_SENTENCE =
+  'Off is not a way back after this release. Turning it Off does not bring back the old screens; going back means deploying the previous version.';
+
+describe("DC switch words: the owner's Off sentence", () => {
+  it.each(['package_single_approval', 'payments_tracking', 'receipt_one_person'] as const)('%s', (key) => {
+    expect(SWITCH_WORDS[key].off).toBe(OWNER_OFF_SENTENCE);
+    expect(WORKFLOW_SETTING_LABEL[key].detail.endsWith(` ${OWNER_OFF_SENTENCE}`)).toBe(true);
+    // Said once, and nothing promises the old behaviour back.
+    expect(WORKFLOW_SETTING_LABEL[key].detail.split(OWNER_OFF_SENTENCE)).toHaveLength(2);
+    expect(`${SWITCH_WORDS[key].on} ${WORKFLOW_SETTING_LABEL[key].detail}`).not.toMatch(/as before|old behaviour comes back|switch it back/i);
   });
 });
 

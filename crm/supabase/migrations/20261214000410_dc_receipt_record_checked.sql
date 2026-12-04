@@ -56,12 +56,14 @@
 --      the Deal by the caller, as for a bank transfer) or a reference
 --      (p_fields.reference, for example the number of the paper receipt given
 --      to the customer; trimmed, then the bank-reference pattern of
---      public.receipt_record: 6 to 40 letters, digits, "/" or "-"), or both.
+--      public.receipt_record: 6 to 40 letters, digits, "/" or "-", with at
+--      least one letter or digit (review 3 finding R3-05); no uniqueness
+--      rule), or both.
 --      Without either the command refuses evidence_required (55000, hint
 --      proof); a reference that does not fit the pattern is refused
---      invalid_input (22023, hint reference). public.receipt_record still refuses a
---      reference on cash, so the commands take it out of the fields and keep
---      it in the new table public.customer_receipt_cash_references (one row
+--      invalid_input (22023, hint reference). public.receipt_record still
+--      refuses a reference on cash, so the commands take it out of the fields
+--      and keep it in the new table public.customer_receipt_cash_references (one row
 --      per cash receipt, append-only, no table privilege), written in the same
 --      transaction, with one audit row finance.receipt_cash_proof_saved
 --      (receipt number and two flags, no amount, no reference text). The
@@ -71,12 +73,25 @@
 --      receipt that has neither a row in customer_receipt_cash_references nor
 --      a stored bank_proof file linked to it: evidence_required (55000, hint
 --      proof). The decision is authz.finance_receipt_actions (verify =
---      evidence_required, 20261214000400 item 3), so no "Verify" is offered. This closes the path receipt_record (or a direct API call)
---      then receipt_verify. A correcting receipt (corrects_receipt_id set),
---      switch Off, and bank transfer, UPI and cheque keep the old rules. No
---      API path attaches proof to a cash receipt recorded by receipt_record
---      (finance_evidence_begin refuses bank_proof on cash), so such a receipt
---      waits until the switch is Off or is rejected.
+--      evidence_required, 20261214000400 item 3), so no "Verify" is offered.
+--      Correcting receipts follow the same rule (review 3 finding R3-01).
+--      Switch Off, and bank transfer, UPI and cheque keep the old rules.
+--   8. No cash receipt without proof, by any route (review 3 finding R3-01,
+--      lead decision of 4 December 2026): while receipt_one_person is On, the
+--      new insert trigger customer_receipts_b_dc_cash_proof refuses a cash
+--      receipt (a correction too) unless the two commands above are recording
+--      it (the transaction-local marker authz.dc_receipt_checked, which they
+--      set around the record step after taking the proof):
+--      evidence_required (55000, hint proof). So public.receipt_record and
+--      public.receipt_record_from_claim refuse cash while the switch is On;
+--      cash goes through dc_receipt_record_checked (which passes
+--      correctsReceiptId on to receipt_record, so a correction of a rejected
+--      or reversed cash receipt is recorded and checked with proof in one
+--      step) or its from-claim twin. A cash receipt recorded before the switch
+--      went On and never proven stays recorded; its way out is Reject, then a
+--      new receipt or a correction with proof through dc_receipt_record_checked.
+--      No API path attaches proof to an existing cash receipt
+--      (finance_evidence_begin refuses bank_proof on cash).
 --
 -- Replaced bodies (same signatures and attributes; changed lines marked
 -- "DC (20261214000410)"; newest definitions confirmed with a sorted search):
@@ -87,13 +102,16 @@
 -- public.dc_receipt_record_checked_from_claim (execute to authenticated);
 -- authz.dc_request, authz.dc_receipt_proof_take, authz.dc_receipt_proof_link,
 -- authz.dc_receipt_cash_reference, authz.dc_receipt_cash_reference_save,
--- authz.dc_cash_reference_guard (no API role); table
--- public.customer_receipt_cash_references (item 6).
+-- authz.dc_cash_reference_guard, authz.dc_receipt_cash_proof_gate (no API
+-- role); table public.customer_receipt_cash_references (item 6); trigger
+-- customer_receipts_b_dc_cash_proof (item 8).
 --
 -- Refusal tokens: feature_off (55000) while the switch is Off; evidence_required
 -- (55000; hint proof when no proof is given at all) without a stored proof, or
 -- for cash without a proof file or a reference; invalid_input (22023, hint
--- reference) for a cash reference that does not fit ^[A-Za-z0-9/-]{6,40}$;
+-- reference) for a cash reference that does not fit ^[A-Za-z0-9/-]{6,40}$ or
+-- has no letter or digit; evidence_required (55000, hint proof) from
+-- receipt_record or receipt_record_from_claim for cash while the switch is On;
 -- invalid_input (22023) for a proof that is not
 -- a stored, unlinked proof of this Deal uploaded by the caller, of the kind the
 -- mode needs; every refusal of receipt_record, receipt_record_from_claim and
@@ -103,7 +121,9 @@
 -- named checks may stay (unused while nothing is staged).
 --
 -- Apply history: written 3 December 2026; edited in place on 4 December 2026
--- (items 6 and 7, cash proof, review 1 finding R1-02); run on no database yet
+-- (items 6 and 7, cash proof, review 1 finding R1-02; item 8 and the
+-- reference and correction changes, review 3 findings R3-01, R3-05 and R3-10);
+-- run on no database yet
 -- (live main 943840c9 has no 20261214 migration; tests run in CI only, on the
 -- public test copy).
 
@@ -158,7 +178,8 @@ create index finance_evidence_staged_idx on public.finance_evidence (staged_deal
 create table public.customer_receipt_cash_references (
   receipt_id uuid primary key,
   legal_entity_id uuid not null,
-  reference text not null check (reference ~ '^[A-Za-z0-9/-]{6,40}$'),
+  -- Only the two commands write here, and only for a cash receipt (authz.dc_receipt_cash_reference_save).
+  reference text not null check (reference ~ '^[A-Za-z0-9/-]{6,40}$' and reference ~ '[A-Za-z0-9]'),
   recorded_by uuid not null references public.staff_profiles (user_id),
   recorded_at timestamptz not null default now(),
   foreign key (legal_entity_id, receipt_id) references public.customer_receipts (legal_entity_id, id)
@@ -184,6 +205,22 @@ alter table public.customer_receipt_cash_references enable row level security;
 create policy require_valid_session on public.customer_receipt_cash_references as restrictive for all to authenticated
   using ((select authz.session_valid())) with check ((select authz.session_valid()));
 revoke all on public.customer_receipt_cash_references from public, anon, authenticated, service_role;
+
+-- DC (20261214000410, item 8): while receipt_one_person is On a cash receipt is
+-- inserted only by dc_receipt_record_checked or its from-claim twin, which take
+-- the proof first and set the marker around their record step.
+create function authz.dc_receipt_cash_proof_gate() returns trigger
+language plpgsql set search_path = '' as $$
+begin
+  if new.mode = 'cash' and authz.dc_switch_on('receipt_one_person')
+     and coalesce(current_setting('authz.dc_receipt_checked', true), '') <> 'on' then
+    raise exception 'evidence_required' using errcode = '55000', hint = 'proof';
+  end if;
+  return new;
+end;
+$$;
+create trigger customer_receipts_b_dc_cash_proof before insert on public.customer_receipts
+  for each row execute function authz.dc_receipt_cash_proof_gate();
 
 -- authz.finance_evidence_guard (replaces 20261101000100_accounts_receipts.sql:575).
 create or replace function authz.finance_evidence_guard() returns trigger
@@ -226,8 +263,8 @@ $$;
 
 -- The cash reference of p_fields (item 6): null for another mode or when none
 -- is given; trimmed, it must fit the bank-reference pattern of
--- public.receipt_record (6 to 40 letters, digits, "/" or "-"), else
--- invalid_input with hint reference.
+-- public.receipt_record (6 to 40 letters, digits, "/" or "-") and hold at least
+-- one letter or digit, else invalid_input with hint reference.
 create function authz.dc_receipt_cash_reference(p_fields jsonb) returns text
 language plpgsql stable set search_path = '' as $$
 declare
@@ -240,7 +277,7 @@ begin
   if v = '' then
     return null;
   end if;
-  if v !~ '^[A-Za-z0-9/-]{6,40}$' then
+  if v !~ '^[A-Za-z0-9/-]{6,40}$' or v !~ '[A-Za-z0-9]' then
     raise exception 'invalid_input' using errcode = '22023', hint = 'reference';
   end if;
   return v;
@@ -574,7 +611,8 @@ $$;
 
 revoke all on function authz.dc_request(text, uuid), authz.dc_receipt_proof_take(uuid, jsonb),
   authz.dc_receipt_proof_link(uuid, uuid), authz.dc_receipt_cash_reference(jsonb),
-  authz.dc_receipt_cash_reference_save(uuid, text, uuid), authz.dc_cash_reference_guard()
+  authz.dc_receipt_cash_reference_save(uuid, text, uuid), authz.dc_cash_reference_guard(),
+  authz.dc_receipt_cash_proof_gate()
 from public, anon, authenticated, service_role;
 
 revoke all on function public.dc_receipt_proof_begin(uuid, text, text, text, integer, text, uuid),

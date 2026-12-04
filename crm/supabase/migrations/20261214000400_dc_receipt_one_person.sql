@@ -19,8 +19,9 @@
 --      recorded receipts, so the count matches the "Verify" buttons.
 --   3. Cash proof (review 1 finding R1-02, owner decision of 4 December 2026,
 --      edited in place): authz.finance_receipt_actions answers
---      verify = evidence_required for a cash receipt (not a correcting one)
---      with neither a row in public.customer_receipt_cash_references nor a
+--      verify = evidence_required for a cash receipt (a correcting one too,
+--      review 3 finding R3-01) with neither a row in
+--      public.customer_receipt_cash_references nor a
 --      stored bank_proof file linked to it, so no "Verify" is offered and
 --      public.receipt_verify refuses it (20261214000410 item 7). The table is
 --      created by 20261214000410; a PL/pgSQL body resolves it when it runs.
@@ -43,7 +44,8 @@
 -- restoring the two bodies named above.
 --
 -- Apply history: written 3 December 2026; edited in place on 4 December 2026
--- (item 3, cash proof, review 1 finding R1-02); run on no database yet (live
+-- (item 3, cash proof, review 1 finding R1-02; correcting receipts included,
+-- review 3 finding R3-01); run on no database yet (live
 -- main 943840c9 has no 20261214 migration; tests run in CI only, on the public
 -- test copy).
 
@@ -80,7 +82,7 @@ begin
       when r.mode in ('bank_transfer', 'upi') and not authz.finance_has_evidence(r.id, array['bank_proof'], 0) then 'evidence_required'
       when r.mode = 'cheque' and not authz.finance_has_evidence(r.id, array['cheque_image'], 0) then 'evidence_required'
       -- DC (20261214000400, item 3): with the switch On, cash needs its reference or a stored proof file.
-      when v_one and r.mode = 'cash' and r.corrects_receipt_id is null
+      when v_one and r.mode = 'cash'
            and not exists (select 1 from public.customer_receipt_cash_references c where c.receipt_id = r.id)
            and not exists (select 1 from public.finance_evidence e
                            where e.receipt_id = r.id and e.kind = 'bank_proof' and e.status = 'stored') then 'evidence_required'

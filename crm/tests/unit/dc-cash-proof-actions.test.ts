@@ -20,12 +20,13 @@ const requireStaff = vi.fn();
 const rpc = vi.fn();
 const storeFinanceEvidence = vi.fn();
 const discardFinanceEvidence = vi.fn();
+const loadDcAccountsSwitches = vi.fn();
 
 vi.mock('@/modules/identity/server/session', () => ({ requireStaff: () => requireStaff(), staffForAction: () => requireStaff(), SESSION_ENDED: Symbol('session_ended') }));
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn(), refresh: vi.fn() }));
 vi.mock('@/lib/supabase/admin', () => ({ createSupabaseAdminClient: () => ({}) }));
 vi.mock('@/lib/hidden-gate', () => ({ refuseIfHidden: vi.fn(async () => null), assertAreaOpen: vi.fn() }));
-vi.mock('@/app/app/accounts/deals/[id]/dc-switches', () => ({ loadDcAccountsSwitches: vi.fn(async () => ({})) }));
+vi.mock('@/app/app/accounts/deals/[id]/dc-switches', () => ({ loadDcAccountsSwitches: (...args: unknown[]) => loadDcAccountsSwitches(...args) }));
 vi.mock('@/modules/finance/server/evidence', () => ({
   storeFinanceEvidence: (...args: unknown[]) => storeFinanceEvidence(...args),
   discardFinanceEvidence: (...args: unknown[]) => discardFinanceEvidence(...args),
@@ -77,6 +78,7 @@ const checked = (outcome: 'created' | 'existing' = 'created') =>
 beforeEach(() => {
   vi.clearAllMocks();
   requireStaff.mockResolvedValue({ userId: USER, supabase: { rpc }, access: { userId: USER, memberships: [], rolePermissions: [], grants: [] } });
+  loadDcAccountsSwitches.mockResolvedValue({ packageSingleApproval: true, receiptOnePerson: true });
 });
 
 const CHECKED_LINE = 'Receipt R-2026-12-000001 recorded and checked. It counts as customer money.';
@@ -193,5 +195,35 @@ describe('Record receipt for a reported payment (one step): the same cash rules'
     rpcReplies({ dc_receipt_record_checked_from_claim: { error: { code: '55000', message: 'evidence_required', hint: 'proof' } } });
     const state = await claimActions.recordCheckedReceiptFromClaimAction(null, form({ ...FROM_CLAIM, [F.reference]: 'CASH-0006' }, false));
     expect(state).toEqual({ status: 'error', code: 'evidence_required', message: CASH_PROOF_TEXT.rule, fieldErrors: { [F.file]: CASH_PROOF_TEXT.rule } });
+  });
+});
+
+// Review 3 R3-01 / R3-06: "Record a correction" (recordReceiptAction) of a cash receipt while receipt_one_person is
+// On goes through the one-step command with its proof and the corrected receipt; switch Off keeps the old step.
+describe('Record a correction (recordReceiptAction) of a cash receipt', () => {
+  const CORRECTED = 'e0000000-0000-4000-8000-000000000002';
+  const CORRECTION = { ...CASH, [F.correctsReceiptId]: CORRECTED };
+
+  it('switch On: recorded and checked in one step with the reference and correctsReceiptId; never the old step', async () => {
+    rpcReplies({ dc_receipt_record_checked: checked() });
+    const state = await actions.recordReceiptAction(null, form({ ...CORRECTION, [F.reference]: 'CASH-0007' }, false));
+    expect(state).toMatchObject({ status: 'ok' });
+    expect(calls('receipt_record')).toEqual([]);
+    expect(calls('dc_receipt_record_checked')[0]!.p_fields).toMatchObject({ mode: 'cash', reference: 'CASH-0007', correctsReceiptId: CORRECTED, proofEvidenceId: null });
+  });
+
+  it('switch On: a cash correction without a file or a reference is refused on the form, before any call', async () => {
+    const state = await actions.recordReceiptAction(null, form(CORRECTION, false));
+    expect(state).toMatchObject({ status: 'error', fieldErrors: { [F.file]: CASH_PROOF_TEXT.rule } });
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it('switch Off: the old record step, no reference sent (checked later with Verify by another person)', async () => {
+    loadDcAccountsSwitches.mockResolvedValue({ packageSingleApproval: false, receiptOnePerson: false });
+    rpcReplies({ receipt_record: { data: { outcome: 'created', id: RECEIPT, receiptNo: 'R-2026-12-000002', status: 'recorded' } } });
+    const state = await actions.recordReceiptAction(null, form(CORRECTION, false));
+    expect(state).toMatchObject({ status: 'ok' });
+    expect(calls('dc_receipt_record_checked')).toEqual([]);
+    expect(calls('receipt_record')[0]!.p_fields).toMatchObject({ mode: 'cash', reference: null, correctsReceiptId: CORRECTED });
   });
 });

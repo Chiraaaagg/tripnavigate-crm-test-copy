@@ -41,6 +41,7 @@ import {
 } from '../contracts';
 import {
   afterFailedProofUpload,
+  cashGoesThroughCheckedStep,
   checkedReceiptFieldRefusal,
   checkedReceiptProofKind,
   FINANCE_FIELD as F,
@@ -57,6 +58,7 @@ import {
   parsePolicyForm,
   parseReason,
   parseReceiptForm,
+  plainRecordRefusalText,
   parseReconciliationForm,
   parseRejectionKind,
   parseReversalKind,
@@ -237,6 +239,9 @@ export async function recordReceiptAction(_prev: Prev, formData: FormData): Prom
   // receipt_one_person On (owner answer 6; 20261214000440): no "Account payee" tick and no second person
   // (this action records a correction, checked afterwards with Verify). Off: exactly as before.
   const onePerson = (await loadDcAccountsSwitches(staff)).receiptOnePerson;
+  // Review 3 R3-01 / R3-06: while the switch is On, cash (a correction included) needs proof, so it goes
+  // through the one-step checked command; receipt_record refuses cash then. Bank, UPI and cheque unchanged.
+  if (cashGoesThroughCheckedStep(onePerson, formData)) return recordChecked(staff, formData);
   const parsed = onePerson ? parseReceiptForm(formData, istToday(), { accountPayeeRequired: false }) : parseReceiptForm(formData);
   if (!parsed.ok) return invalid(parsed.fieldErrors);
   try {
@@ -249,6 +254,9 @@ export async function recordReceiptAction(_prev: Prev, formData: FormData): Prom
     // The chosen company account was replaced or retired: refresh the page's
     // options so the person can choose again instead of resubmitting a stale one.
     if (error instanceof FinanceCommandError && error.code === 'destination_changed') revalidateDeal(parsed.value.dealId);
+    // Cash from a screen loaded before the switch was turned On: the database asks for proof this form lacks.
+    const stale = error instanceof FinanceCommandError ? plainRecordRefusalText(error.code, error.hint, parsed.value.fields.mode) : null;
+    if (stale) return { status: 'error', code: 'evidence_required', message: stale };
     return refused(error);
   }
 }
@@ -278,6 +286,11 @@ function checkedText(result: FinanceCommandResult): string {
  */
 export async function recordCheckedReceiptAction(_prev: Prev, formData: FormData): Promise<FinanceActionState> {
   const staff = await requireStaff();
+  return recordChecked(staff, formData);
+}
+
+/** The one-step record and check (receipt_one_person On), shared with recordReceiptAction for cash (review 3 R3-01). */
+async function recordChecked(staff: Awaited<ReturnType<typeof requireStaff>>, formData: FormData): Promise<FinanceActionState> {
   // Owner decision 4 Dec 2026: cash needs proof too, a proof file or a payment reference (cashProof).
   const parsed = parseReceiptForm(formData, istToday(), { accountPayeeRequired: false, cashProof: true });
   if (!parsed.ok) return invalid(parsed.fieldErrors);

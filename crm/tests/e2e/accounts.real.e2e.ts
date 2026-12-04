@@ -66,6 +66,10 @@ if (configured && (!isLoopbackUrl(supabaseUrl) || !isLoopbackDatabaseUrl(databas
 const ENTITY_ID = 'e0000000-0000-4000-8000-0000000000f0';
 const ENTITY_CODE = 'SYNTHETIC_FIN';
 const BRANCH_NAME = 'Synthetic Finance Branch';
+/** The branch named BRANCH_NAME (supabase/fixtures/journeys/accounts_journey.sql). */
+const SYN_BRANCH_ID = 'b0000000-0000-4000-8000-0000000000f2';
+/** The fixture Super Admin of scripts/seed-local.mjs (turns switches through the audited setter). */
+const SEED_SUPER_ADMIN = 'a0000000-0000-4000-8000-000000000007';
 const CASH_CAP_RUPEES = 49_999;
 const USERS = {
   a: { id: 'a0000000-0000-4000-8000-000000000101', email: 'accounts.fin.a@example.test', name: 'Synthetic Accounts Finance A' },
@@ -775,6 +779,84 @@ test.describe('real Accounts browser journey (Phase 5B Milestone A section 8, de
       );
       expect(rows).toEqual([{ receipt_no: first, amount_paise: '123400', status: 'verified' }]);
       await shot(a, 'retry-replayed-and-conflict-refused');
+    });
+
+    await test.step('legacy cash without proof (review 3 R3-08): no Verify; rejected as a data error, then corrected with a reference and checked', async () => {
+      // SYNTHETIC FIXTURE STEP: a cash receipt recorded before the one-person switch was On has no proof. The fixture
+      // Super Admin turns receipt_one_person Off through the audited setter for this one record step (Accounts A,
+      // the old record step through the Data API) and On again at once; the rest happens on screen.
+      const setOnePerson = (on: boolean) => db(async (client) => {
+        await client.query('begin');
+        try {
+          const now = Math.floor(Date.now() / 1000);
+          const claims = { sub: SEED_SUPER_ADMIN, role: 'authenticated', aal: 'aal2', aud: 'authenticated', iat: now, exp: now + 900,
+            amr: [{ method: 'password', timestamp: now - 30 }, { method: 'totp', timestamp: now - 30 }] };
+          await client.query(`select set_config('request.jwt.claims', $1, true)`, [JSON.stringify(claims)]);
+          await client.query('set local role authenticated');
+          await client.query('select public.admin_set_workflow_setting($1, $2, $3)', ['receipt_one_person', on,
+            `Synthetic: Accounts journey legacy cash receipt, run ${stamp}`]);
+          await client.query('commit');
+        } catch (error) {
+          await client.query('rollback').catch(() => undefined);
+          throw error;
+        }
+      });
+      const pan = runPan(tag, 11);
+      let legacyNo = '';
+      await setOnePerson(false);
+      try {
+        const recorded = await rpcAs(supabaseUrl!, publishableKey!, await accessTokenOf(ctxA), 'receipt_record', {
+          p_deal_id: ids.d2,
+          p_fields: { mode: 'cash', amountPaise: '50000', receivedOn: istToday(), branchId: SYN_BRANCH_ID, collectorUserId: USERS.a.id,
+            payerName: 'Synthetic Legacy Cash Payer', payerPan: pan },
+          p_request_id: crypto.randomUUID(),
+        });
+        expect(recorded.status, `legacy cash record: ${JSON.stringify(recorded.body)}`).toBeLessThan(300);
+        legacyNo = String((recorded.body as { receiptNo?: string }).receiptNo);
+      } finally {
+        await setOnePerson(true);
+      }
+      const legacy = await receiptRow(legacyNo);
+      expect(legacy).toMatchObject({ status: 'recorded', recorded_by: USERS.a.id, verified_by: null });
+
+      await openDeal(a, ids.d2, deal2.ref, 'receipts');
+      const card = await receiptDetails(a, legacyNo);
+      // R3-02: Verify is unavailable and says what to do instead; no proof can be added to a recorded cash receipt.
+      const verify = card.getByRole('button', { name: `Verify receipt ${legacyNo}` });
+      await expect(verify).toHaveAttribute('aria-disabled', 'true');
+      await expect(verify).toHaveAccessibleDescription(/This cash receipt has no proof, so it cannot be checked\. Reject it and record it again with proof\./);
+
+      await openSummary(card, 'Reject receipt');
+      const reject = a.getByRole('form', { name: `Reject receipt ${legacyNo}` });
+      await reject.getByLabel('What happened').selectOption({ label: 'Details entered wrongly' });
+      await reject.getByLabel('Reason').fill('Synthetic: recorded without proof before the switch, record again with proof');
+      await reject.getByRole('button', { name: 'Reject receipt' }).click();
+      await expect.poll(async () => (await receiptRow(legacyNo)).status, { timeout: 30_000 }).toBe('rejected');
+
+      // Record a correction: cash, so the form asks for proof and records and checks it in one step (R3-06).
+      await openDeal(a, ids.d2, deal2.ref, 'receipts');
+      const rejectedCard = await receiptDetails(a, legacyNo);
+      await openSummary(rejectedCard, 'Record a correction');
+      const correct = a.getByRole('form', { name: `Record a correction of ${legacyNo}` });
+      await correct.getByLabel('Amount received (₹)').fill('500');
+      await correct.getByLabel('Date received').fill(istToday());
+      await correct.getByLabel('Collecting branch').selectOption({ label: BRANCH_NAME });
+      await correct.getByLabel('Who collected the cash').selectOption({ label: USERS.a.name });
+      await correct.getByLabel('Payer name').fill('Synthetic Legacy Cash Payer');
+      await correct.getByLabel('Payer PAN').fill(pan);
+      await correct.getByRole('group', { name: 'Proof of payment' }).getByLabel('Payment reference', { exact: true }).fill(`SYNFIX${tag}`);
+      await correct.getByRole('button', { name: 'Record correction' }).click();
+      await expect(doneIn(correct)).toContainText('recorded and checked', { timeout: 30_000 });
+      const correctionNo = RECEIPT_NO.exec((await doneIn(correct).textContent()) ?? '')?.[1];
+      expect(correctionNo, 'receipt number of the correction').toBeTruthy();
+
+      const rows = await db(async (client) => (await client.query<{ status: string; corrects: string | null; recorded_by: string; verified_by: string | null; reference: string | null }>(
+        `select r.status, r.corrects_receipt_id as corrects, r.recorded_by, r.verified_by, x.reference
+           from public.customer_receipts r left join public.customer_receipt_cash_references x on x.receipt_id = r.id
+          where r.legal_entity_id = $1 and r.receipt_no = $2`, [ENTITY_ID, correctionNo],
+      )).rows);
+      expect(rows).toEqual([{ status: 'verified', corrects: legacy.id, recorded_by: USERS.a.id, verified_by: USERS.a.id, reference: `SYNFIX${tag}` }]);
+      await shot(a, 'legacy-cash-corrected-with-reference');
     });
 
     await test.step('no Content Security Policy violation in the Accounts journey', async () => {

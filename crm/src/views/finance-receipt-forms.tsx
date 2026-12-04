@@ -17,6 +17,7 @@ import {
   type BillingProfileView,
   type BookingReviewView,
   CASH_PROOF_TEXT,
+  cashReferenceDefault,
   type DestinationKind,
   destinationKindForMode,
   type DestinationOption,
@@ -308,8 +309,10 @@ export function RecordReceiptForm({
    * proof and checks in one step, so the form asks for the proof file (bank,
    * UPI, cheque) or, for cash, a proof file or a payment reference (owner
    * decision 4 Dec 2026), drops the "Account payee" tick and the second-person line.
-   * A correction always uses the old record step (checked later with Verify);
-   * it also drops the tick and the second-person line.
+   * A correction uses the old record step (checked later with Verify) and also
+   * drops the tick and the second-person line, except cash: no cash receipt is
+   * recorded without proof (review 3 R3-06), so a cash correction asks for the
+   * same proof and is recorded and checked in one step.
    */
   onePerson?: boolean;
 }) {
@@ -331,10 +334,12 @@ export function RecordReceiptForm({
   const policy = detail.policy;
   const legendId = `${idPrefix}-mode-legend`;
   const checked = onePerson && !correcting;
+  // Review 3 R3-01/R3-06: while receipt_one_person is On, cash (a correction too) always needs proof.
+  const cashProof = onePerson && current === 'cash';
   const submitLabel = correcting ? 'Record correction' : checked ? 'Record receipt' : fromClaim ? 'Record receipt from this claim' : `Record ${RECEIPT_MODE_LABEL[current].toLowerCase().replace('upi', 'UPI')} receipt`;
-  // A correction always uses the old record step (it is checked afterwards with Verify). While
+  // A correction uses the old record step (it is checked afterwards with Verify), except cash. While
   // receipt_one_person is On nobody second is needed, so its line names Verify, not another person.
-  const submitHelp = checked
+  const submitHelp = checked || cashProof
     ? current === 'cheque'
       ? 'It counts as money when the bank clears the cheque.'
       : null
@@ -514,7 +519,7 @@ export function RecordReceiptForm({
         </Field>
       ) : null}
 
-      {checked && current === 'cash' ? (
+      {cashProof ? (
         // Owner decision 4 Dec 2026: cash needs proof too, a proof file or a payment reference (at least one).
         <fieldset className="group" aria-describedby={`${idPrefix}-cash-proof-rule`}>
           <legend>Proof of payment</legend>
@@ -523,7 +528,8 @@ export function RecordReceiptForm({
           </span>
           <div className="form-grid">
             <Field label="Payment reference" hint="6 to 40 letters, digits, / or -." error={f.err(FIN_FIELD.reference)}>
-              {(p) => <input {...p} name={FIN_FIELD.reference} defaultValue={f.v(FIN_FIELD.reference, claimDefault(fromClaim?.reference))} maxLength={40} spellCheck={false} autoComplete="off" />}
+              {/* Review 3 R3-07: never carry a bank or UPI reference into the cash box. */}
+              {(p) => <input {...p} name={FIN_FIELD.reference} defaultValue={cashReferenceDefault({ mode: f.v(FIN_FIELD.mode), reference: f.v(FIN_FIELD.reference) }, fromClaim ? { mode: fromClaim.mode, reference: fromClaim.reference ?? null } : null)} maxLength={40} spellCheck={false} autoComplete="off" />}
             </Field>
             <Field label="Payment proof" hint={FILE_HINT} error={f.err(FIN_FIELD.file)}>
               {(p) => <input {...p} name={FIN_FIELD.file} type="file" accept={ACCEPT} />}

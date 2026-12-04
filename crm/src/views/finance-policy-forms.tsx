@@ -9,6 +9,7 @@ import {
   FINANCE_EVIDENCE_MAX_BYTES,
   FINANCE_EVIDENCE_MIME,
   type FinancePolicyPage,
+  isDefinitiveAnswer,
 } from '@/modules/finance/contracts';
 import { BlockedReason, formatInr, paiseToRupeesField } from './finance-common';
 
@@ -169,7 +170,7 @@ const KNOWN_CODES = new Set<string>(Object.keys(FINANCE_ERROR_TEXT));
  * then replays the committed result instead of recording a second receipt.
  */
 function isDefinitive(result: FinanceActionState): boolean {
-  return result.status === 'ok' || (result.status === 'error' && !!result.code && KNOWN_CODES.has(result.code));
+  return isDefinitiveAnswer(result, KNOWN_CODES);
 }
 
 function snapshot(formData: FormData): Record<string, string> {

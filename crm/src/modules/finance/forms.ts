@@ -393,11 +393,28 @@ export function checkedReceiptFieldRefusal(
 }
 
 /**
+ * Review 3 R3-01 / R3-06: while receipt_one_person is On a cash receipt, a correction included, is recorded
+ * only by the one-step checked command (with proof); the plain record step refuses cash then.
+ */
+export function cashGoesThroughCheckedStep(onePerson: boolean, formData: FormData): boolean {
+  return onePerson && raw(formData, F.mode) === 'cash';
+}
+
+/**
  * Verify's own words for a refusal with a database hint: with receipt_one_person On, receipt_verify
  * refuses a cash receipt without proof (evidence_required, hint 'proof'; b6ae7373). Null: the standard text.
  */
 export function verifyRefusalText(code: string | null, hint: string | null): string | null {
   return code === 'evidence_required' && hint === 'proof' ? CASH_PROOF_TEXT.verify : null;
+}
+
+/**
+ * A plain record step (receipt_record, receipt_record_from_claim) refusing a cash receipt for its proof
+ * (evidence_required, hint 'proof'; d8e1ad64): the screen predates receipt_one_person On and has no proof
+ * fields, so the person is told to reload. Null: the standard text.
+ */
+export function plainRecordRefusalText(code: string | null, hint: string | null, mode: ReceiptMode): string | null {
+  return code === 'evidence_required' && hint === 'proof' && mode === 'cash' ? CASH_PROOF_TEXT.reload : null;
 }
 
 /**

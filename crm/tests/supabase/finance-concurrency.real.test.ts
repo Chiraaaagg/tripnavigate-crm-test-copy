@@ -24,6 +24,15 @@ import { CONFLICT_STATE } from '../helpers/sqlstates';
  *     version, the one effective at its transaction time; an exact retry
  *     after the change returns the original result.
  *
+ * Declutter review 3 (R3-01, database 20261214000410): while receipt_one_person
+ * is On (the CI seed default) a cash receipt is created only by the one-step
+ * dc_receipt_record_checked (or its from-claim twin) with proof; receipt_record
+ * and receipt_record_from_claim refuse cash (evidence_required, hint proof).
+ * The cash steps below then run through the one-step commands with a unique
+ * synthetic payment reference: they call receipt_record inside, so the cash
+ * caps, locks, policy version and replay rules proved here are the same. With
+ * the switch Off the old commands run as before.
+ *
  * Synthetic data only: run-tagged SYN-FIN-* deals, random payer keys and
  * three Auth users created for this run (two Accounts, one Sales,
  * @example.test). The fixture Super Admin edits the policy with unchanged
@@ -170,6 +179,17 @@ async function currentPolicy(): Promise<Policy> {
   return { id: row!.id, payerCap: BigInt(row!.p), tripCap: BigInt(row!.t), receiptMax: BigInt(row!.m) };
 }
 
+/** receipt_one_person (read once in beforeAll): On = cash only through the one-step commands with proof. */
+let onePerson = false;
+/** The command that records a cash receipt under the current switch (same arguments for both). */
+const cashRecord = () => (onePerson ? 'dc_receipt_record_checked' : 'receipt_record');
+/** The command that records a cash receipt from a claim under the current switch (same arguments for both). */
+const cashRecordFromClaim = () => (onePerson ? 'dc_receipt_record_checked_from_claim' : 'receipt_record_from_claim');
+let cashRefSeq = 0;
+/** A unique synthetic payment reference (the proof of a one-step cash receipt). */
+const cashReference = () => `SYNCASH${runTag}N${++cashRefSeq}`.slice(0, 40);
+
+/** Cash receipt fields; with the switch On they carry a fresh payment reference (the proof). */
 const cashFields = (branchId: string, amount: bigint, payerPan: string) => ({
   mode: 'cash',
   amountPaise: amount.toString(),
@@ -178,6 +198,7 @@ const cashFields = (branchId: string, amount: bigint, payerPan: string) => ({
   collectorUserId: accAUser.id,
   payerName: 'Synthetic CI Cash Payer',
   payerPan,
+  ...(onePerson ? { reference: cashReference() } : {}),
 });
 
 beforeAll(async () => {
@@ -203,6 +224,7 @@ beforeAll(async () => {
   admin = await stack!.signInAal2(FIXTURE_EMAILS.adminJodhpur, U.adminJodhpur);
   accAal1 = await stack!.signIn(accBUser.email);
   expect(await stack!.aal(accAal1.client)).toBe('aal1');
+  onePerson = (await ownerQuery<{ one: boolean }>('select receipt_one_person as one from public.workflow_settings where id'))[0]?.one === true;
 });
 
 afterAll(async () => {
@@ -225,6 +247,7 @@ afterAll(async () => {
       // B1.1b: claims reference receipts and booking versions.
       await client.query('delete from public.customer_payment_claims where deal_id = any($1::uuid[])', [dealIds]);
       await client.query(`delete from public.finance_evidence where receipt_id in (${receipts})`, [dealIds]);
+      await client.query(`delete from public.customer_receipt_cash_references where receipt_id in (${receipts})`, [dealIds]);
       await client.query('delete from public.customer_receipts where deal_id = any($1::uuid[])', [dealIds]);
       await client.query('delete from public.company_destination_versions where destination_id = any($1::uuid[])', [destinationIds]);
       await client.query('delete from public.company_destinations where id = any($1::uuid[])', [destinationIds]);
@@ -308,7 +331,7 @@ describe.skipIf(!enabled)('Phase 5A finance through PostgREST: denials and concu
     const deals = await Promise.all(Array.from({ length: n }, () => newDeal()));
     const results = await Promise.all(
       deals.map((dealId, i) =>
-        settle<FinanceCommandResult>(i % 2 ? accB.client : accA.client, 'receipt_record', {
+        settle<FinanceCommandResult>(i % 2 ? accB.client : accA.client, cashRecord(), {
           p_deal_id: dealId,
           p_fields: cashFields(i % 2 ? branches.DEL : branches.AMD, amount, pan),
           p_request_id: crypto.randomUUID(),
@@ -338,7 +361,7 @@ describe.skipIf(!enabled)('Phase 5A finance through PostgREST: denials and concu
     const n = 8;
     const results = await Promise.all(
       Array.from({ length: n }, (_, i) =>
-        settle<FinanceCommandResult>(i % 2 ? accB.client : accA.client, 'receipt_record', {
+        settle<FinanceCommandResult>(i % 2 ? accB.client : accA.client, cashRecord(), {
           p_deal_id: deal,
           p_fields: cashFields(i % 2 ? branches.JDH : branches.DEL, amount, randomPan()),
           p_request_id: crypto.randomUUID(),
@@ -362,14 +385,16 @@ describe.skipIf(!enabled)('Phase 5A finance through PostgREST: denials and concu
     const requestId = crypto.randomUUID();
     const fields = cashFields(branches.JDH, 1000n, randomPan());
     const results = await Promise.all(
-      Array.from({ length: 6 }, () => settle<FinanceCommandResult>(accA.client, 'receipt_record', { p_deal_id: deal, p_fields: fields, p_request_id: requestId })),
+      Array.from({ length: 6 }, () => settle<FinanceCommandResult>(accA.client, cashRecord(), { p_deal_id: deal, p_fields: fields, p_request_id: requestId })),
     );
     for (const r of results) expect(r.error).toBeNull();
     const ids = new Set(results.map((r) => r.data!.id));
     expect(ids.size).toBe(1);
     expect(results.filter((r) => r.data!.outcome === 'created')).toHaveLength(1);
-    const rows = await ownerQuery('select id from public.customer_receipts where request_id = $1', [requestId]);
-    expect(rows).toHaveLength(1);
+    // The Deal is new to this test, so it holds exactly the one receipt (the one-step command records with a
+    // request id derived from the caller's, so the receipt row is found by its Deal).
+    const rows = await ownerQuery<{ id: string }>('select id from public.customer_receipts where deal_id = $1', [deal]);
+    expect(rows.map((r) => r.id)).toEqual([...ids]);
   });
 
   it('a duplicate bank/UPI reference sent in parallel on different deals is created once', async () => {
@@ -402,7 +427,7 @@ describe.skipIf(!enabled)('Phase 5A finance through PostgREST: denials and concu
     const before = await currentPolicy();
     const deals = await Promise.all(Array.from({ length: 6 }, () => newDeal()));
     const receiptCalls = deals.map((dealId, i) =>
-      settle<FinanceCommandResult>(i % 2 ? accB.client : accA.client, 'receipt_record', {
+      settle<FinanceCommandResult>(i % 2 ? accB.client : accA.client, cashRecord(), {
         p_deal_id: dealId,
         p_fields: cashFields(branches.JDH, 1000n, randomPan()),
         p_request_id: crypto.randomUUID(),
@@ -448,7 +473,7 @@ describe.skipIf(!enabled)('Phase 5A finance through PostgREST: denials and concu
       await a.query('set local role authenticated');
       const { rows: [start] } = await a.query<{ t: string }>('select now()::text as t');
       // Session B (Accounts, through PostgREST): a receipt is recorded and committed after A started.
-      const receipt = await rpc<FinanceCommandResult>(accA.client, 'receipt_record', {
+      const receipt = await rpc<FinanceCommandResult>(accA.client, cashRecord(), {
         p_deal_id: deal,
         p_fields: cashFields(branches.JDH, 1000n, randomPan()),
         p_request_id: crypto.randomUUID(),
@@ -483,7 +508,7 @@ describe.skipIf(!enabled)('Phase 5A finance through PostgREST: denials and concu
     const deal = await newDeal();
     const requestId = crypto.randomUUID();
     const fields = cashFields(branches.DEL, 1000n, randomPan());
-    const first = await rpc<FinanceCommandResult>(accA.client, 'receipt_record', { p_deal_id: deal, p_fields: fields, p_request_id: requestId });
+    const first = await rpc<FinanceCommandResult>(accA.client, cashRecord(), { p_deal_id: deal, p_fields: fields, p_request_id: requestId });
     await rpc(admin.client, 'finance_policy_update', {
       p_entity_id: entityId,
       p_fields: {},
@@ -491,37 +516,58 @@ describe.skipIf(!enabled)('Phase 5A finance through PostgREST: denials and concu
       p_reason: `Synthetic CI retry check ${runTag}`,
       p_request_id: crypto.randomUUID(),
     });
-    const again = await rpc<FinanceCommandResult>(accA.client, 'receipt_record', { p_deal_id: deal, p_fields: fields, p_request_id: requestId });
+    const again = await rpc<FinanceCommandResult>(accA.client, cashRecord(), { p_deal_id: deal, p_fields: fields, p_request_id: requestId });
     expect(again).toEqual({ ...first, outcome: 'existing' });
-    const changed = await accA.client.rpc('receipt_record', {
+    const changed = await accA.client.rpc(cashRecord(), {
       p_deal_id: deal,
       p_fields: { ...fields, amountPaise: '1001' },
       p_request_id: requestId,
     });
     expect(changed.error).toMatchObject({ code: CONFLICT_STATE, message: 'request_conflict' });
-    const otherActor = await accB.client.rpc('receipt_record', { p_deal_id: deal, p_fields: fields, p_request_id: requestId });
+    const otherActor = await accB.client.rpc(cashRecord(), { p_deal_id: deal, p_fields: fields, p_request_id: requestId });
     expect(otherActor.error).toMatchObject({ code: CONFLICT_STATE, message: 'request_conflict' });
   });
 
   it('self-verification and deal-owner verification are refused through the Data API', async () => {
+    // A bank transfer recorded with the old step and no proof file yet: the record step allows it with the switch
+    // On or Off (only cash goes through the one-step command), so both checks below meet a receipt that waits.
     const deal = await newDeal();
+    const destination = await approvedDestination(deal, 'bank');
     const rec = await rpc<FinanceCommandResult>(accA.client, 'receipt_record', {
       p_deal_id: deal,
-      p_fields: cashFields(branches.JDH, 1000n, randomPan()),
+      p_fields: {
+        mode: 'bank_transfer', amountPaise: '1000', receivedOn: istBusinessDate(), branchId: branches.JDH,
+        payerName: 'Synthetic CI Payer', payerPan: randomPan(), reference: `SYNSV${runTag}`.slice(0, 40), destinationVersionId: destination,
+      },
       p_request_id: crypto.randomUUID(),
     });
     const self = await accA.client.rpc('receipt_verify', { p_receipt_id: rec.id, p_request_id: crypto.randomUUID() });
     // Declutter DC4 (20261214000400): with receipt_one_person On (the seed sets it On) the recorder may check their
-    // own receipt; R1-02 (owner decision 4 Dec 2026): a cash receipt recorded with the old step has no proof, so
-    // the check is refused for that instead. With the switch Off the second-person rule refuses it.
-    const [{ one } = { one: false }] = await ownerQuery<{ one: boolean }>('select receipt_one_person as one from public.workflow_settings where id');
-    expect(self.error).toMatchObject(one
+    // own receipt, so only the missing proof file refuses it; with the switch Off the second-person rule refuses it.
+    expect(self.error).toMatchObject(onePerson
       ? { code: '55000', message: 'evidence_required' }
       : { code: '42501', message: 'not_self_approval' });
-    // The Deal's Sales person never checks a receipt of their own Deal, switch On or Off.
+    // The Deal's Sales person never checks a receipt of their own Deal, switch On or Off (checked before the proof).
     await ownerQuery('update public.deals set owner_user_id = $2 where id = $1', [deal, runUsers[1]!.id]);
     const owner = await accB.client.rpc('receipt_verify', { p_receipt_id: rec.id, p_request_id: crypto.randomUUID() });
     expect(owner.error).toMatchObject({ code: '42501', message: 'not_self_approval' });
+  });
+
+  it('declutter R3-01: with receipt_one_person On the old record step refuses cash; the one-step command records it', async () => {
+    if (!onePerson) return; // Switch Off: the old record steps record cash, as every test above proves.
+    const deal = await newDeal();
+    // Sent without a reference (receipt_record refuses a reference on cash for another reason): the refusal below
+    // comes from the insert trigger of 20261214000410.
+    const withoutReference: Record<string, unknown> = { ...cashFields(branches.JDH, 1000n, randomPan()) };
+    delete withoutReference.reference;
+    const plain = await accA.client.rpc('receipt_record', { p_deal_id: deal, p_fields: withoutReference, p_request_id: crypto.randomUUID() });
+    expect(plain.error).toMatchObject({ code: '55000', message: 'evidence_required', hint: 'proof' });
+    expect(await ownerQuery('select id from public.customer_receipts where deal_id = $1', [deal])).toEqual([]);
+    // The one-step command with its reference records and checks the same cash.
+    const checked = await rpc<FinanceCommandResult>(accA.client, 'dc_receipt_record_checked', {
+      p_deal_id: deal, p_fields: cashFields(branches.JDH, 1000n, randomPan()), p_request_id: crypto.randomUUID(),
+    });
+    expect(checked.status).toBe('verified');
   });
 
   // -------------------------------------------------------------------------
@@ -657,11 +703,13 @@ describe.skipIf(!enabled)('Phase 5A finance through PostgREST: denials and concu
       [deal, version!.id, istBusinessDate(), U.salesDelhiA],
     );
     const pan = randomPan();
-    const existing = await rpc<FinanceCommandResult>(accB.client, 'receipt_record', {
+    // Switch On: both cash receipts go through the one-step commands with a reference (recorded and checked);
+    // a checked receipt can be linked like a recorded one.
+    const existing = await rpc<FinanceCommandResult>(accB.client, cashRecord(), {
       p_deal_id: deal, p_fields: cashFields(branches.DEL, 1000n, pan), p_request_id: crypto.randomUUID(),
     });
     const [fromClaim, linked] = await Promise.all([
-      settle<FinanceCommandResult & { receiptId?: string }>(accA.client, 'receipt_record_from_claim', {
+      settle<FinanceCommandResult & { receiptId?: string }>(accA.client, cashRecordFromClaim(), {
         p_claim_id: claim!.id, p_fields: cashFields(branches.JDH, 1000n, pan), p_request_id: crypto.randomUUID(),
       }),
       settle<FinanceCommandResult>(accB.client, 'payment_claim_link_receipt', {

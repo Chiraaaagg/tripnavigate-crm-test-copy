@@ -4,6 +4,7 @@ import { PageHeader } from '@/components/ui/page-header';
 import {
   ACTION_BLOCK_TEXT,
   type ActionBlock,
+  CASH_PROOF_TEXT,
   type BillingStatus,
   type DestinationKind,
   FINANCE_DISCLAIMER,
@@ -150,6 +151,9 @@ export function blockText(block: Exclude<ActionBlock, null> | 'billing_not_verif
  */
 export function receiptBlockText(block: Exclude<ActionBlock, null>, mode: ReceiptMode, action?: string): string {
   if (block === 'evidence_required' && mode === 'cheque' && (action === undefined || action === 'cheque_clear')) return 'Upload the bank proof first, in Details.';
+  // Review 3 R3-02: an unproven cash receipt cannot get proof afterwards, so
+  // "upload the proof first" would mislead; it must be rejected and recorded again.
+  if (block === 'evidence_required' && mode === 'cash' && (action === undefined || action === 'verify')) return CASH_PROOF_TEXT.verify;
   return ACTION_BLOCK_TEXT[block];
 }
 
