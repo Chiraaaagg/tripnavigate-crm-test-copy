@@ -32,6 +32,7 @@ import {
   reviewReturn,
 } from '../commands';
 import {
+  CASH_PROOF_TEXT,
   type DestinationVersionDetail,
   FINANCE_ERROR_TEXT,
   RECEIPT_STATUS_LABEL,
@@ -39,6 +40,9 @@ import {
   type ReceiptStatus,
 } from '../contracts';
 import {
+  afterFailedProofUpload,
+  checkedReceiptFieldRefusal,
+  checkedReceiptProofKind,
   FINANCE_FIELD as F,
   type FieldErrors,
   type FinanceActionState,
@@ -59,6 +63,7 @@ import {
   readExpectedRowVersion,
   readRequestId,
   readUuidField,
+  verifyRefusalText,
 } from '../forms';
 import { discardFinanceEvidence, storeFinanceEvidence, type StoreEvidenceResult } from './evidence';
 import { dcInnerRequestId, depositSlipRequestId, receiptProofRequestId } from './slip-id';
@@ -248,12 +253,6 @@ export async function recordReceiptAction(_prev: Prev, formData: FormData): Prom
   }
 }
 
-/** Proof kind for a receipt mode (cash needs none). */
-function proofKind(mode: string): 'bank_proof' | 'cheque_image' | null {
-  if (mode === 'cheque') return 'cheque_image';
-  return mode === 'bank_transfer' || mode === 'upi' ? 'bank_proof' : null;
-}
-
 const PROOF_NOT_UPLOADED =
   'The proof file could not be uploaded, so the receipt is not checked yet. Upload the proof on the receipt, then press Verify.';
 
@@ -267,21 +266,26 @@ function checkedText(result: FinanceCommandResult): string {
 /**
  * Declutter DC4 (receipt_one_person): "Record receipt" saves, uploads the
  * proof and checks in one action, by one Accounts person. The proof of a
- * bank, UPI or cheque payment is staged on the Deal first (its request id
+ * bank, UPI or cheque payment, and of a cash payment when a file was chosen
+ * (cash needs a proof file or a payment reference), is staged on the Deal first (its request id
  * derives from the form's, so a retry replays it); dc_receipt_record_checked
  * then records, links the proof and verifies in one transaction. When the
- * upload itself fails, the receipt is recorded alone (with the inner record
- * step's request id, so a later retry of this form reuses it) and keeps its
- * "Verify" button. The cheque "Account payee" tick is not required.
+ * upload itself fails (afterFailedProofUpload): a bank, UPI or cheque receipt
+ * is recorded alone (with the inner record step's request id, so a later retry
+ * of this form reuses it) and keeps its "Verify" button; a cash receipt is
+ * checked with its typed reference as the proof, or, without a reference,
+ * nothing is recorded. The cheque "Account payee" tick is not required.
  */
 export async function recordCheckedReceiptAction(_prev: Prev, formData: FormData): Promise<FinanceActionState> {
   const staff = await requireStaff();
-  const parsed = parseReceiptForm(formData, istToday(), { accountPayeeRequired: false });
+  // Owner decision 4 Dec 2026: cash needs proof too, a proof file or a payment reference (cashProof).
+  const parsed = parseReceiptForm(formData, istToday(), { accountPayeeRequired: false, cashProof: true });
   if (!parsed.ok) return invalid(parsed.fieldErrors);
   const { dealId, requestId, fields } = parsed.value;
   const rpc = asRpcClient(staff.supabase);
-  const kind = proofKind(fields.mode);
+  const kind = checkedReceiptProofKind(fields.mode, formData);
   let proofEvidenceId: string | null = null;
+  let referenceOnly = false;
   if (kind) {
     const stored = await storeFinanceEvidence(staff, {
       targetType: 'deal',
@@ -291,30 +295,40 @@ export async function recordCheckedReceiptAction(_prev: Prev, formData: FormData
       requestId: receiptProofRequestId(requestId),
     });
     if (!stored.ok && stored.code === 'upload_failed') {
-      try {
-        const result = await receiptRecord(rpc, { dealId, fields, requestId: dcInnerRequestId('record', requestId) });
-        revalidateDeal(dealId);
-        revalidatePath(CASH_PATH);
-        const no = result.receiptNo ? ` ${result.receiptNo}` : '';
-        return { status: 'ok', code: 'upload_failed', message: `Receipt${no} recorded. ${PROOF_NOT_UPLOADED}` };
-      } catch (error) {
-        if (error instanceof FinanceCommandError && error.code === 'destination_changed') revalidateDeal(dealId);
-        return refused(error);
+      const step = afterFailedProofUpload(fields);
+      // Cash always needs proof (owner decision 4 Dec 2026): never recorded alone.
+      if (step === 'refuse') return { status: 'error', code: 'upload_failed', message: CASH_PROOF_TEXT.uploadFailed, fieldErrors: { [F.file]: CASH_PROOF_TEXT.uploadFailed } };
+      if (step === 'record_alone') {
+        try {
+          const result = await receiptRecord(rpc, { dealId, fields, requestId: dcInnerRequestId('record', requestId) });
+          revalidateDeal(dealId);
+          revalidatePath(CASH_PATH);
+          const no = result.receiptNo ? ` ${result.receiptNo}` : '';
+          return { status: 'ok', code: 'upload_failed', message: `Receipt${no} recorded. ${PROOF_NOT_UPLOADED}` };
+        } catch (error) {
+          if (error instanceof FinanceCommandError && error.code === 'destination_changed') revalidateDeal(dealId);
+          return refused(error);
+        }
       }
+      // reference_only: the one-step command runs without the file; the typed reference is the proof.
+      referenceOnly = true;
+    } else {
+      if (!stored.ok) return fromEvidence(stored);
+      proofEvidenceId = stored.evidenceId;
     }
-    if (!stored.ok) return fromEvidence(stored);
-    proofEvidenceId = stored.evidenceId;
   }
   try {
     const result = await dcReceiptRecordChecked(rpc, { dealId, fields, proofEvidenceId, requestId });
     revalidateDeal(dealId);
     revalidatePath(CASH_PATH);
-    return ok(checkedText(result), result);
+    return ok(referenceOnly ? `${checkedText(result)} ${CASH_PROOF_TEXT.referenceOnly}` : checkedText(result), result);
   } catch (error) {
     // Free the unused proof. If the command did commit, the proof is linked to
     // a checked receipt and the database refuses the removal.
     if (proofEvidenceId) await discardFinanceEvidence(rpc, proofEvidenceId);
     if (error instanceof FinanceCommandError && error.code === 'destination_changed') revalidateDeal(dealId);
+    const onField = error instanceof FinanceCommandError ? checkedReceiptFieldRefusal(error.code, error.hint, fields.mode) : null;
+    if (onField) return { status: 'error', code: onField.code, message: onField.text, fieldErrors: { [onField.field]: onField.text } };
     return refused(error);
   }
 }
@@ -333,6 +347,12 @@ export async function verifyReceiptAction(_prev: Prev, formData: FormData): Prom
     revalidatePath(CASH_PATH);
     return ok(result.status === 'pending_clearance' ? 'Cheque verified. It now waits for bank clearance; nothing counts as received yet.' : 'Receipt verified.', result);
   } catch (error) {
+    // A cash receipt without proof (receipt_one_person On): the screen was stale, so refresh it (Verify is hidden there now).
+    const text = error instanceof FinanceCommandError ? verifyRefusalText(error.code, error.hint) : null;
+    if (text) {
+      revalidateDeal(dealId);
+      return { status: 'error', code: 'evidence_required', message: text };
+    }
     return refused(error);
   }
 }

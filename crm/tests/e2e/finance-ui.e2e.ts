@@ -273,7 +273,11 @@ test.describe('Phase 5A money and wording', () => {
     await expect(record).toContainText('Cash for this trip in total: at most ₹49,999.00.');
     await expect(record.getByLabel('Who collected the cash')).toBeVisible();
     await expect(record.getByLabel('Bank reference (UTR)')).toHaveCount(0);
-    await expect(record.getByLabel('Payment proof')).toHaveCount(0);
+    // Owner decision 4 Dec 2026: cash needs proof too, a proof file or a payment reference (at least one).
+    const cashProof = record.getByRole('group', { name: 'Proof of payment' });
+    await expect(cashProof).toContainText('Add a proof file or a payment reference.');
+    await expect(cashProof.getByLabel('Payment reference')).not.toHaveAttribute('required', /.*/);
+    await expect(cashProof.getByLabel('Payment proof')).toHaveAttribute('type', 'file');
     await record.getByRole('radio', { name: /Cheque/ }).check();
     await expect(record.getByLabel('MICR code')).toBeVisible();
     await expect(record.getByLabel('Cheque number')).toBeVisible();

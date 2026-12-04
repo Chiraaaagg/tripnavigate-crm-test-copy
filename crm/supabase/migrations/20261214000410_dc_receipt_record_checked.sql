@@ -27,7 +27,7 @@
 --          entity; a staged row is not behind money, so it may be removed).
 --   2. public.dc_receipt_record_checked(p_deal_id, p_fields, p_request_id):
 --      p_fields of public.receipt_record plus proofEvidenceId (required for
---      bank_transfer, upi and cheque, refused for cash). One transaction:
+--      bank_transfer, upi and cheque; for cash see item 6). One transaction:
 --      public.receipt_record (unchanged rules, its own audit row), link the
 --      proof, then public.receipt_verify (unchanged rules: deal_conflict refuses
 --      the Deal's Sales person, evidence_required without the proof; journal
@@ -50,6 +50,33 @@
 --   5. Audit: the existing finance.receipt_recorded and finance.receipt_verified
 --      rows; finance.receipt_verified gains "onePerson": true when the checker
 --      is the recorder (possible only while receipt_one_person is On).
+--   6. Cash proof (owner decision of 4 December 2026, review 1 finding R1-02):
+--      a cash receipt recorded by the two commands above also needs proof,
+--      like the other modes: a stored proof file (kind bank_proof, staged on
+--      the Deal by the caller, as for a bank transfer) or a reference
+--      (p_fields.reference, for example the number of the paper receipt given
+--      to the customer; trimmed, then the bank-reference pattern of
+--      public.receipt_record: 6 to 40 letters, digits, "/" or "-"), or both.
+--      Without either the command refuses evidence_required (55000, hint
+--      proof); a reference that does not fit the pattern is refused
+--      invalid_input (22023, hint reference). public.receipt_record still refuses a
+--      reference on cash, so the commands take it out of the fields and keep
+--      it in the new table public.customer_receipt_cash_references (one row
+--      per cash receipt, append-only, no table privilege), written in the same
+--      transaction, with one audit row finance.receipt_cash_proof_saved
+--      (receipt number and two flags, no amount, no reference text). The
+--      receipt reads do not show the reference yet (a later read change).
+--   7. Cash proof at the check (review 1 finding R1-02, 4 December 2026):
+--      while receipt_one_person is On, public.receipt_verify refuses a cash
+--      receipt that has neither a row in customer_receipt_cash_references nor
+--      a stored bank_proof file linked to it: evidence_required (55000, hint
+--      proof). The decision is authz.finance_receipt_actions (verify =
+--      evidence_required, 20261214000400 item 3), so no "Verify" is offered. This closes the path receipt_record (or a direct API call)
+--      then receipt_verify. A correcting receipt (corrects_receipt_id set),
+--      switch Off, and bank transfer, UPI and cheque keep the old rules. No
+--      API path attaches proof to a cash receipt recorded by receipt_record
+--      (finance_evidence_begin refuses bank_proof on cash), so such a receipt
+--      waits until the switch is Off or is rejected.
 --
 -- Replaced bodies (same signatures and attributes; changed lines marked
 -- "DC (20261214000410)"; newest definitions confirmed with a sorted search):
@@ -58,11 +85,16 @@
 --   public.receipt_verify(uuid,uuid) 20261101000100_accounts_receipts.sql:1965 (only definition)
 -- New: public.dc_receipt_proof_begin, public.dc_receipt_record_checked,
 -- public.dc_receipt_record_checked_from_claim (execute to authenticated);
--- authz.dc_request, authz.dc_receipt_proof_take, authz.dc_receipt_proof_link
--- (no API role).
+-- authz.dc_request, authz.dc_receipt_proof_take, authz.dc_receipt_proof_link,
+-- authz.dc_receipt_cash_reference, authz.dc_receipt_cash_reference_save,
+-- authz.dc_cash_reference_guard (no API role); table
+-- public.customer_receipt_cash_references (item 6).
 --
 -- Refusal tokens: feature_off (55000) while the switch is Off; evidence_required
--- (55000) without a stored proof; invalid_input (22023) for a proof that is not
+-- (55000; hint proof when no proof is given at all) without a stored proof, or
+-- for cash without a proof file or a reference; invalid_input (22023, hint
+-- reference) for a cash reference that does not fit ^[A-Za-z0-9/-]{6,40}$;
+-- invalid_input (22023) for a proof that is not
 -- a stored, unlinked proof of this Deal uploaded by the caller, of the kind the
 -- mode needs; every refusal of receipt_record, receipt_record_from_claim and
 -- receipt_verify as it is.
@@ -70,8 +102,10 @@
 -- or a NEW migration restoring the three bodies named above. The column and the
 -- named checks may stay (unused while nothing is staged).
 --
--- Apply history: written 3 December 2026; run on no database yet (tests run in
--- CI only, on the public test copy).
+-- Apply history: written 3 December 2026; edited in place on 4 December 2026
+-- (items 6 and 7, cash proof, review 1 finding R1-02); run on no database yet
+-- (live main 943840c9 has no 20261214 migration; tests run in CI only, on the
+-- public test copy).
 
 begin;
 set local lock_timeout = '15s';
@@ -120,6 +154,37 @@ alter table public.finance_evidence
 create index finance_evidence_staged_idx on public.finance_evidence (staged_deal_id)
   where staged_deal_id is not null and receipt_id is null;
 
+-- DC (20261214000410, item 6): the reference that proves a cash receipt.
+create table public.customer_receipt_cash_references (
+  receipt_id uuid primary key,
+  legal_entity_id uuid not null,
+  reference text not null check (reference ~ '^[A-Za-z0-9/-]{6,40}$'),
+  recorded_by uuid not null references public.staff_profiles (user_id),
+  recorded_at timestamptz not null default now(),
+  foreign key (legal_entity_id, receipt_id) references public.customer_receipts (legal_entity_id, id)
+);
+create index customer_receipt_cash_references_receipt_idx
+  on public.customer_receipt_cash_references (legal_entity_id, receipt_id);
+create index customer_receipt_cash_references_recorded_by_idx
+  on public.customer_receipt_cash_references (recorded_by);
+comment on table public.customer_receipt_cash_references is
+  'Declutter (receipt_one_person): the reference that proves a cash receipt recorded and checked by one command (owner decision of 4 December 2026), when no proof file is given or next to it. Written once with the receipt; never changed or deleted. Internal: no table privilege.';
+
+-- The reference is written once with its receipt and never changes.
+create function authz.dc_cash_reference_guard() returns trigger
+language plpgsql set search_path = '' as $$
+begin
+  raise exception 'cash receipt references never change' using errcode = '42501';
+end;
+$$;
+create trigger customer_receipt_cash_references_a_guard before update or delete on public.customer_receipt_cash_references
+  for each row execute function authz.dc_cash_reference_guard();
+
+alter table public.customer_receipt_cash_references enable row level security;
+create policy require_valid_session on public.customer_receipt_cash_references as restrictive for all to authenticated
+  using ((select authz.session_valid())) with check ((select authz.session_valid()));
+revoke all on public.customer_receipt_cash_references from public, anon, authenticated, service_role;
+
 -- authz.finance_evidence_guard (replaces 20261101000100_accounts_receipts.sql:575).
 create or replace function authz.finance_evidence_guard() returns trigger
 language plpgsql security definer set search_path = '' as $$
@@ -159,10 +224,54 @@ language sql immutable set search_path = '' as $$
   select md5('dc-' || p_tag || ':' || p_request::text)::uuid
 $$;
 
+-- The cash reference of p_fields (item 6): null for another mode or when none
+-- is given; trimmed, it must fit the bank-reference pattern of
+-- public.receipt_record (6 to 40 letters, digits, "/" or "-"), else
+-- invalid_input with hint reference.
+create function authz.dc_receipt_cash_reference(p_fields jsonb) returns text
+language plpgsql stable set search_path = '' as $$
+declare
+  v text;
+begin
+  if authz.finance_field(p_fields, 'mode') is distinct from 'cash' then
+    return null;
+  end if;
+  v := btrim(coalesce(authz.finance_field(p_fields, 'reference'), ''), E' \t\r\n');
+  if v = '' then
+    return null;
+  end if;
+  if v !~ '^[A-Za-z0-9/-]{6,40}$' then
+    raise exception 'invalid_input' using errcode = '22023', hint = 'reference';
+  end if;
+  return v;
+end;
+$$;
+
+-- Keeps the cash reference of a receipt just recorded and writes its audit row
+-- (item 6). Nothing for a receipt that is not cash.
+create function authz.dc_receipt_cash_reference_save(p_receipt uuid, p_reference text, p_proof uuid) returns void
+language plpgsql volatile security definer set search_path = '' as $$
+declare
+  r public.customer_receipts%rowtype;
+begin
+  select * into r from public.customer_receipts x where x.id = p_receipt;
+  if r.mode is distinct from 'cash' then
+    return;
+  end if;
+  if p_reference is not null then
+    insert into public.customer_receipt_cash_references (receipt_id, legal_entity_id, reference, recorded_by)
+    values (r.id, r.legal_entity_id, p_reference, (select auth.uid()));
+  end if;
+  perform authz.write_audit('finance.receipt_cash_proof_saved', r.legal_entity_id, r.branch_id, 'customer_receipt', r.id, null,
+    jsonb_build_object('receiptNo', r.receipt_no, 'proofFile', p_proof is not null, 'reference', p_reference is not null));
+end;
+$$;
+
 -- The staged proof named by p_fields.proofEvidenceId, checked and locked.
--- Required (stored) for bank_transfer, upi and cheque; refused for cash. Null
--- when the mode needs none. A mode receipt_record would refuse returns null
--- (the record step then refuses it).
+-- Required (stored) for bank_transfer, upi and cheque; for cash a proof file
+-- or a cash reference is required (item 6). Null when no file is given and
+-- none is needed. A mode receipt_record would refuse returns null (the record
+-- step then refuses it).
 create function authz.dc_receipt_proof_take(p_deal uuid, p_fields jsonb) returns uuid
 language plpgsql volatile security definer set search_path = '' as $$
 declare
@@ -170,14 +279,20 @@ declare
   v_mode text := authz.finance_field(p_fields, 'mode');
   v_proof uuid := authz.finance_uuid(authz.finance_field(p_fields, 'proofEvidenceId'));
 begin
-  if v_mode in ('bank_transfer', 'upi', 'cheque') then
+  -- DC (20261214000410, item 6): cash needs proof too.
+  if v_mode in ('bank_transfer', 'upi', 'cheque', 'cash') then
     if v_proof is null then
-      raise exception 'evidence_required' using errcode = '55000';
+      -- Cash: a reference stands in for the file.
+      if v_mode = 'cash' and authz.dc_receipt_cash_reference(p_fields) is not null then
+        return null;
+      end if;
+      raise exception 'evidence_required' using errcode = '55000', hint = 'proof';
     end if;
     select * into v from public.finance_evidence e where e.id = v_proof for update;
     if v.id is null or v.staged_deal_id is distinct from p_deal or v.receipt_id is not null
        or v.uploaded_by is distinct from (select auth.uid())
        -- (CASE in parentheses: PL/pgSQL ends an IF condition at the first THEN.)
+       -- A cash proof file is a bank_proof file (the evidence kinds stay as they are).
        or v.kind <> (case when v_mode = 'cheque' then 'cheque_image' else 'bank_proof' end) then
       perform authz.finance_invalid();
     end if;
@@ -287,6 +402,7 @@ declare
   v_recorded jsonb;
   v_checked jsonb;
   v_receipt uuid;
+  v_cash_ref text;
 begin
   select * into v_deal from public.deals d where d.id = p_deal_id;
   perform authz.finance_require_accounts(v_deal.legal_entity_id, v_deal.is_synthetic);
@@ -302,15 +418,20 @@ begin
   if v_result is not null then
     return v_result;
   end if;
+  v_cash_ref := authz.dc_receipt_cash_reference(p_fields);   -- DC (item 6)
   v_proof := authz.dc_receipt_proof_take(v_deal.id, p_fields);
 
   -- The record step, unchanged; its insert writes no receipt_to_verify notice.
+  -- A cash reference is kept by this command, not by receipt_record (item 6).
   perform set_config('authz.dc_receipt_checked', 'on', true);
-  v_recorded := public.receipt_record(v_deal.id, p_fields - 'proofEvidenceId', authz.dc_request('record', p_request_id));
+  v_recorded := public.receipt_record(v_deal.id,
+    p_fields - 'proofEvidenceId' - case when v_cash_ref is not null then 'reference' else '' end,
+    authz.dc_request('record', p_request_id));
   perform set_config('authz.dc_receipt_checked', 'off', true);
   v_receipt := (v_recorded ->> 'id')::uuid;
 
   perform authz.dc_receipt_proof_link(v_proof, v_receipt);
+  perform authz.dc_receipt_cash_reference_save(v_receipt, v_cash_ref, v_proof);
   -- The verify step, unchanged.
   v_checked := public.receipt_verify(v_receipt, authz.dc_request('verify', p_request_id));
 
@@ -333,6 +454,7 @@ declare
   v_linked jsonb;
   v_checked jsonb;
   v_receipt uuid;
+  v_cash_ref text;
 begin
   -- Permission and gate on the claim's entity and Deal (refuses as the claim commands do).
   select x.legal_entity_id, x.deal_id into v_entity, v_deal from authz.finance_claim_for_command(p_claim_id) x;
@@ -348,15 +470,20 @@ begin
   if v_result is not null then
     return v_result;
   end if;
+  v_cash_ref := authz.dc_receipt_cash_reference(p_fields);   -- DC (item 6)
   v_proof := authz.dc_receipt_proof_take(v_deal, p_fields);
 
   -- The claim step (and its record step), unchanged; no receipt_to_verify notice.
+  -- A cash reference is kept by this command and never compared with the claim (item 6).
   perform set_config('authz.dc_receipt_checked', 'on', true);
-  v_linked := public.receipt_record_from_claim(p_claim_id, p_fields - 'proofEvidenceId', authz.dc_request('claim', p_request_id));
+  v_linked := public.receipt_record_from_claim(p_claim_id,
+    p_fields - 'proofEvidenceId' - case when v_cash_ref is not null then 'reference' else '' end,
+    authz.dc_request('claim', p_request_id));
   perform set_config('authz.dc_receipt_checked', 'off', true);
   v_receipt := (v_linked ->> 'receiptId')::uuid;
 
   perform authz.dc_receipt_proof_link(v_proof, v_receipt);
+  perform authz.dc_receipt_cash_reference_save(v_receipt, v_cash_ref, v_proof);
   v_checked := public.receipt_verify(v_receipt, authz.dc_request('verify', p_request_id));
 
   v_result := jsonb_build_object('outcome', 'created', 'id', v_receipt, 'receiptId', v_receipt,
@@ -402,13 +529,21 @@ declare
   v_payload jsonb := jsonb_build_object('receiptId', p_receipt_id);
   v_result jsonb;
   v_status text;
+  v_block text;  -- DC (20261214000410, item 7)
 begin
   r := authz.finance_receipt_for_command(p_receipt_id);
   v_result := authz.finance_replay(r.legal_entity_id, p_request_id, 'receipt_verify', v_payload);
   if v_result is not null then
     return v_result;
   end if;
-  perform authz.finance_raise_block(authz.finance_receipt_actions(r.id) ->> 'verify');
+  -- DC (20261214000410, item 7): while receipt_one_person is On, a cash receipt is
+  -- checked only with proof (decided by authz.finance_receipt_actions, 20261214000400
+  -- item 3); that refusal carries the hint proof, as in the record commands.
+  v_block := authz.finance_receipt_actions(r.id) ->> 'verify';
+  if v_block = 'evidence_required' and r.mode = 'cash' then
+    raise exception 'evidence_required' using errcode = '55000', hint = 'proof';
+  end if;
+  perform authz.finance_raise_block(v_block);
 
   -- Cheques wait for bank clearance and post nothing yet.
   v_status := case when r.mode = 'cheque' then 'pending_clearance' else 'verified' end;
@@ -438,7 +573,8 @@ $$;
 -- ===========================================================================
 
 revoke all on function authz.dc_request(text, uuid), authz.dc_receipt_proof_take(uuid, jsonb),
-  authz.dc_receipt_proof_link(uuid, uuid)
+  authz.dc_receipt_proof_link(uuid, uuid), authz.dc_receipt_cash_reference(jsonb),
+  authz.dc_receipt_cash_reference_save(uuid, text, uuid), authz.dc_cash_reference_guard()
 from public, anon, authenticated, service_role;
 
 revoke all on function public.dc_receipt_proof_begin(uuid, text, text, text, integer, text, uuid),

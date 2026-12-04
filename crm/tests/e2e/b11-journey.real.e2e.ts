@@ -401,6 +401,9 @@ test.describe('B1.1 browser-only fresh-Deal journey (real local stack)', () => {
       await form.getByLabel('Collecting branch').selectOption({ label: BRANCH_NAME });
       await form.getByLabel('Who collected the cash').selectOption({ label: USERS.a.name });
       await form.getByLabel('Payer mobile').fill('9876500099');
+      // Owner decision 4 Dec 2026 (R1-02): cash recorded and checked by one person needs proof, a file or a
+      // payment reference; the reported cash payment carries none, so Accounts types the reference.
+      await form.getByRole('group', { name: 'Proof of payment' }).getByLabel('Payment reference', { exact: true }).fill(`SYNB11CASH${tag}`);
       await form.getByRole('button', { name: 'Record receipt' }).click();
       await expect(claims).toContainText('Payment status: Checked', { timeout: 30_000 });
       // One person recorded and checked it (no "Verify receipt" left for anyone).
@@ -409,6 +412,9 @@ test.describe('B1.1 browser-only fresh-Deal journey (real local stack)', () => {
            join public.customer_receipts r on r.id = c.linked_receipt_id where c.deal_id = $1`, [dealId])).rows);
       expect(receipt).toHaveLength(1);
       expect(receipt[0]).toMatchObject({ status: 'verified', recorded_by: USERS.a.id, verified_by: USERS.a.id });
+      const cashRef = await db(async (client) => (await client.query<{ reference: string }>(
+        'select reference from public.customer_receipt_cash_references where receipt_id = $1', [receipt[0]!.id])).rows);
+      expect(cashRef).toEqual([{ reference: `SYNB11CASH${tag}` }]);
       const audit = await db(async (client) => (await client.query<{ one: string }>(
         `select details ->> 'onePerson' as one from public.audit_events where action = 'finance.receipt_verified' and target_id = $1`, [receipt[0]!.id],
       )).rows);

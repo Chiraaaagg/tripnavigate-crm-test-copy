@@ -181,11 +181,14 @@ test('2-11. package journey through notices, money, closed addresses, return blo
   await expect(accA.page.getByText(new RegExp(`Payment reported on ACCPK-${stamp}`)).first()).toBeVisible();
   const jdh = (await q<{ id: string }>(`select id from public.branches where code = 'JDH' limit 1`))[0]!.id;
   const rec = await asUser<{ id: string; receiptNo: string; status: string }>(USERS.accA.id, 'select public.dc_receipt_record_checked($1, $2::jsonb, $3) as r',
+    // Owner decision 4 Dec 2026 (R1-02): cash recorded and checked by one person needs proof, here the payment reference.
     [dealId, JSON.stringify({ mode: 'cash', amountPaise: '1000000', receivedOn: istToday(), branchId: jdh, collectorUserId: USERS.accA.id,
-      payerName: 'Synthetic Cash Payer', payerPan: PAN }), randomUUID()]);
+      payerName: 'Synthetic Cash Payer', payerPan: PAN, reference: `SYN-CASH-${stamp}` }), randomUUID()]);
   expect(rec.status).toBe('verified');
   const checked = await q<{ recorded_by: string; verified_by: string }>('select recorded_by, verified_by from public.customer_receipts where id = $1', [rec.id]);
   expect(checked).toEqual([{ recorded_by: USERS.accA.id, verified_by: USERS.accA.id }]);
+  expect(await q('select reference, recorded_by from public.customer_receipt_cash_references where receipt_id = $1', [rec.id]))
+    .toEqual([{ reference: `SYN-CASH-${stamp}`, recorded_by: USERS.accA.id }]);
   // The Deal's Receipts tab shows the checked receipt and the money figures count it.
   await accA.page.goto(`/app/accounts/deals/${dealId}?tab=receipts`);
   const receiptRow = accA.page.getByRole('table', { name: /Customer receipts/ }).locator('tbody').filter({ hasText: rec.receiptNo });
@@ -234,7 +237,8 @@ test('8. after a real supplier confirmation the Accounts return is refused with 
   await asUser(USERS.accA.id, 'select public.dc_receipt_record_checked($1, $2::jsonb, $3) as r', [dealId, JSON.stringify({ mode: 'cash',
     // Own payer and a small amount: the cash cap counts every cash receipt of a payer (PAN) in the period.
     amountPaise: '100000', receivedOn: istToday(), branchId: jdh, collectorUserId: USERS.accA.id, payerName: 'Synthetic Step Eight Payer',
-    payerPan: `ZXCVB${String(stamp).slice(-4)}M` }), randomUUID()]);
+    // Cash recorded and checked by one person needs proof (owner decision 4 Dec 2026): the payment reference.
+    payerPan: `ZXCVB${String(stamp).slice(-4)}M`, reference: `SYN-CASH8-${stamp}` }), randomUUID()]);
   const billing = (await q<{ row_version: number }>('select row_version from public.customer_billing_profiles where deal_id = $1', [dealId]))[0];
   const saved = await asUser<{ rowVersion: number }>(USERS.accA.id, 'select public.accounts_billing_save($1, $2, $3::jsonb, $4) as r', [dealId,
     billing?.row_version ?? 0, JSON.stringify({ billingName: 'Synthetic Billing', addressLine1: '1 Synthetic Road', addressLine2: null, city: 'Jodhpur',

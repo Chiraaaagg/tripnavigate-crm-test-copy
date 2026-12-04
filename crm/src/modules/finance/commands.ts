@@ -72,6 +72,11 @@ export class FinanceCommandError extends Error {
     readonly sqlState: string | null,
     /** For cash_cap_exceeded: which cap refused. */
     readonly capKind: CashCapKind | null = null,
+    /**
+     * The database's hint when it is one plain word (for example 'proof' or 'reference' from
+     * dc_receipt_record_checked, 20261214000410); never free text. Null otherwise.
+     */
+    readonly hint: string | null = null,
   ) {
     super(`${command} failed${sqlState ? ` (${sqlState})` : ''}${code ? `: ${code}` : ''}`);
   }
@@ -101,7 +106,8 @@ async function invoke(client: RpcClient, fn: string, args: Record<string, unknow
   }
   if (result.error) {
     const code = mapFinanceError(result.error);
-    throw new FinanceCommandError(fn, code, result.error.code ?? null, code === 'cash_cap_exceeded' ? capKindOf(result.error) : null);
+    const hint = typeof result.error.hint === 'string' && /^[a-z_]{1,40}$/.test(result.error.hint) ? result.error.hint : null;
+    throw new FinanceCommandError(fn, code, result.error.code ?? null, code === 'cash_cap_exceeded' ? capKindOf(result.error) : null, hint);
   }
   return result.data;
 }

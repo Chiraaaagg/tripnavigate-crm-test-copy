@@ -6,7 +6,7 @@ import { challengeViaUi, signInViaUi, totpCode } from '../helpers/browser-journe
 import { Counter, record } from './click-count-harness';
 import {
   FLIGHT, HOTEL, USERS, VISA, type UserKey, approvedDeal, asUser, configured, entityId, freshDeal,
-  istToday, prepareUsers, q, restoreSwitches3, saveSwitches3, session, stamp, supplierConfirmedHotel, switchesOn3, ticketBatch,
+  istToday, prepareUsers, putObject, q, restoreSwitches3, saveSwitches3, session, sha, stamp, supplierConfirmedHotel, switchesOn3, ticketBatch,
 } from './acc3-real-support';
 
 /**
@@ -392,12 +392,20 @@ test('R3 Manager approves a cost above budget', async ({ browser }) => {
 test('R4 Accounts verifies a receipt', async ({ browser }) => {
   const { dealId, reference } = await approvedDeal('R0CCVER', 8);
   const del = (await q<{ id: string }>(`select id from public.branches where code = 'DEL' limit 1`))[0]!.id;
-  // A receipt left unchecked (for example after its proof upload failed): Accounts B records a cash receipt with the
-  // old record step; Accounts A checks it. Declutter DC4: such receipts are listed under Customer payments,
+  // A receipt left unchecked (for example after its proof upload failed): Accounts B records it with the old record
+  // step and adds its proof; Accounts A checks it. Declutter DC4: such receipts are listed under Customer payments,
   // "Receipts left unchecked", with a Verify link to the Deal's Receipts tab.
-  await asUser(USERS.accB.id, 'select public.receipt_record($1, $2::jsonb, $3) as r', [dealId, JSON.stringify({
-    mode: 'cash', amountPaise: '200000', receivedOn: istToday(), branchId: del, collectorUserId: USERS.accB.id, payerName: 'Synthetic R0 Payer',
-    payerPan: `RZCCV${String(stamp % 10000).padStart(4, '0')}Q` }), randomUUID()]);
+  // Declutter R1-02 (owner decision 4 Dec 2026): with receipt_one_person On a cash receipt recorded this way can no
+  // longer be checked (it has no proof), so the unchecked receipt is a cheque with its image; checking a cheque
+  // leaves it waiting for the bank (pending_clearance). The clicks are the same.
+  const rec = await asUser<{ id: string }>(USERS.accB.id, 'select public.receipt_record($1, $2::jsonb, $3) as r', [dealId, JSON.stringify({
+    mode: 'cheque', amountPaise: '200000', receivedOn: istToday(), branchId: del, payerName: 'Synthetic R0 Payer',
+    payerPan: `RZCCV${String(stamp % 10000).padStart(4, '0')}Q`, chequeNumber: String(stamp % 1000000).padStart(6, '0'),
+    micrCode: '110002003', chequeDate: istToday(), accountPayee: true }), randomUUID()]);
+  const image = await asUser<{ id: string; objectPath: string }>(USERS.accB.id, 'select public.finance_evidence_begin($1, $2, $3, $4, $5, $6, $7, $8) as r',
+    ['receipt', rec.id, 'cheque_image', 'cheque-image.pdf', 'application/pdf', 2048, sha(), randomUUID()]);
+  await putObject('finance-evidence', image.objectPath);
+  await asUser(USERS.accB.id, 'select public.finance_evidence_finish($1, true) as r', [image.id]);
   const page = await signedIn(browser, 'accA');
   const c = await fromHome(page, 'Accounts verifies a receipt', 'R4');
   await c.click(menu(page, 'Customer payments'), 'menu Customer payments');
@@ -405,8 +413,9 @@ test('R4 Accounts verifies a receipt', async ({ browser }) => {
   await c.click(unchecked.getByRole('link', { name: `Verify the receipts of ${reference}` }), `Verify the receipts of ${reference}`);
   await expect(page).toHaveURL(/tab=receipts/);
   await c.click(page.getByRole('button', { name: 'Verify receipt' }).first(), 'Verify receipt');
-  await expect.poll(async () => (await q<{ status: string }>('select status from public.customer_receipts where deal_id = $1', [dealId])).map((r) => r.status))
-    .toEqual(['verified']);
+  await expect.poll(async () => (await q<{ status: string; verified_by: string | null }>(
+    'select status, verified_by from public.customer_receipts where deal_id = $1', [dealId])))
+    .toEqual([{ status: 'pending_clearance', verified_by: USERS.accA.id }]);
   finish(c);
 });
 
@@ -421,7 +430,8 @@ test('R4 Accounts records a receipt for a known Deal', async ({ browser }) => {
   await c.click(main.getByRole('button', { name: 'Search', exact: true }), 'Search');
   await c.click(main.locator('[data-slot="accounts-lookup"]').getByRole('link', { name: `Open ${reference}` }), `open ${reference}`);
   // DC4: "Record receipt" sits at the top of every tab and opens the drawer; it records and checks in one step
-  // (receipt_one_person On). Cash needs no proof file.
+  // (receipt_one_person On). Cash needs proof too (owner decision 4 Dec 2026): a proof file or a payment reference;
+  // the journey types the reference, one typed field more than before that decision.
   await c.click(page.getByRole('button', { name: 'Record receipt', exact: true }), 'Record receipt');
   const form = page.getByRole('dialog', { name: 'Record receipt' }).getByRole('form', { name: 'Record receipt' });
   await c.click(form.getByRole('radio', { name: 'Cash' }), 'Cash');
@@ -431,6 +441,8 @@ test('R4 Accounts records a receipt for a known Deal', async ({ browser }) => {
   await c.fill(form.getByLabel('Payer name'), 'Synthetic R0 Payer', 'Payer name');
   await c.fill(form.getByLabel('Payer PAN'), `RZCCR${String(stamp % 10000).padStart(4, '0')}Q`, 'Payer PAN');
   await c.select(form.getByLabel('Who collected the cash'), { label: USERS.accA.name }, 'Who collected the cash');
+  await c.fill(form.getByRole('group', { name: 'Proof of payment' }).getByLabel('Payment reference', { exact: true }),
+    `RZCASH${String(stamp % 100000000).padStart(8, '0')}`, 'Payment reference');
   await c.click(form.getByRole('button', { name: 'Record receipt' }), 'Record receipt (submit)');
   await expect.poll(async () => q<{ status: string; recorded_by: string; verified_by: string | null }>(
     'select status, recorded_by, verified_by from public.customer_receipts where deal_id = $1', [dealId]))

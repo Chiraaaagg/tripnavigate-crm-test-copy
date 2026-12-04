@@ -11,6 +11,7 @@ import type {
   RejectionKind,
   ReversalKind,
 } from './contracts';
+import { CASH_PROOF_TEXT } from './contracts';
 
 /**
  * Pure parsing of Phase 5A form posts. Identity, entity membership and the
@@ -348,6 +349,69 @@ export interface ReceiptForm {
  */
 export interface ReceiptFormOptions {
   accountPayeeRequired?: boolean;
+  /**
+   * Declutter (owner decision 4 Dec 2026): the one-step "record and check" of receipt_one_person. A cash
+   * receipt then needs a proof file or a payment reference (at least one); a reference, when given, is sent.
+   */
+  cashProof?: boolean;
+}
+
+/** True when the form carries a chosen, non-empty file in `field`. */
+function hasFile(formData: FormData, field: string): boolean {
+  const v = formData.get(field);
+  return v instanceof Blob && v.size > 0;
+}
+
+/**
+ * The proof kind of a receipt recorded and checked in one step: bank proof for bank transfer and UPI, the
+ * cheque image for a cheque, and for cash a proof file only when one was chosen (else the reference is the proof).
+ */
+export function checkedReceiptProofKind(mode: ReceiptMode, formData: FormData): Extract<FinanceEvidenceKind, 'bank_proof' | 'cheque_image'> | null {
+  if (mode === 'cheque') return 'cheque_image';
+  if (mode === 'cash') return hasFile(formData, F.file) ? 'bank_proof' : null;
+  return 'bank_proof';
+}
+
+/**
+ * The field a refusal of the one-step "record and check" belongs to (20261214000410), with its words:
+ * evidence_required with hint 'proof' (no proof file, and for cash no reference either) goes on the file
+ * field; invalid_input with hint 'reference' goes on the reference field. Anything else: null (the
+ * standard refusal text).
+ */
+export function checkedReceiptFieldRefusal(
+  code: string | null,
+  hint: string | null,
+  mode: ReceiptMode,
+): { code: 'evidence_required' | 'invalid_input'; field: string; text: string } | null {
+  if (code === 'evidence_required' && hint === 'proof') {
+    return { code, field: F.file, text: mode === 'cash' ? CASH_PROOF_TEXT.rule : 'Upload the required proof first.' };
+  }
+  if (code === 'invalid_input' && hint === 'reference') {
+    return { code, field: F.reference, text: mode === 'cash' ? CASH_PROOF_TEXT.reference : 'Enter the bank or UPI reference: 6 to 40 letters, digits, / or -.' };
+  }
+  return null;
+}
+
+/**
+ * Verify's own words for a refusal with a database hint: with receipt_one_person On, receipt_verify
+ * refuses a cash receipt without proof (evidence_required, hint 'proof'; b6ae7373). Null: the standard text.
+ */
+export function verifyRefusalText(code: string | null, hint: string | null): string | null {
+  return code === 'evidence_required' && hint === 'proof' ? CASH_PROOF_TEXT.verify : null;
+}
+
+/**
+ * What "Record receipt" (one step, receipt_one_person On) does when the proof file did not upload. A cash
+ * receipt always needs proof (owner decision 4 Dec 2026), so cash is never recorded alone:
+ *   - reference_only: cash with a valid reference: the one-step command runs without the file; the
+ *     reference is the proof and the receipt is checked;
+ *   - refuse: cash without a reference: nothing is recorded; the file field says why;
+ *   - record_alone: bank transfer, UPI and cheque: recorded alone, keeping its "Verify" button (as before).
+ */
+export type FailedProofUploadStep = 'reference_only' | 'refuse' | 'record_alone';
+export function afterFailedProofUpload(fields: { mode: ReceiptMode; reference: string | null }): FailedProofUploadStep {
+  if (fields.mode !== 'cash') return 'record_alone';
+  return fields.reference ? 'reference_only' : 'refuse';
 }
 
 export function parseReceiptForm(
@@ -389,6 +453,11 @@ export function parseReceiptForm(
   const reference = raw(formData, F.reference).trim();
   if ((mode === 'bank_transfer' || mode === 'upi') && !REFERENCE_PATTERN.test(reference)) {
     errors[F.reference] = 'Enter the bank or UPI reference: 6 to 40 letters, digits, / or -.';
+  }
+  const cashProof = mode === 'cash' && (options.cashProof ?? false);
+  if (cashProof) {
+    if (reference !== '' && !REFERENCE_PATTERN.test(reference)) errors[F.reference] = CASH_PROOF_TEXT.reference;
+    else if (reference === '' && !hasFile(formData, F.file)) errors[F.file] = CASH_PROOF_TEXT.rule;
   }
 
   const micr = raw(formData, F.micrCode).trim();
@@ -437,7 +506,7 @@ export function parseReceiptForm(
         payerName: payerName!,
         payerPan: pan === '' ? null : pan,
         payerMobile: mobile ?? null,
-        reference: isBank ? reference : null,
+        reference: isBank || (cashProof && reference !== '') ? reference : null,
         micrCode: isCheque ? micr : null,
         chequeNumber: isCheque ? chequeNumber : null,
         chequeDate: isCheque ? chequeDate : null,

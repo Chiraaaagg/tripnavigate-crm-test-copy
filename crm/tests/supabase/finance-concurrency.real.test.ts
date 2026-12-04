@@ -511,7 +511,14 @@ describe.skipIf(!enabled)('Phase 5A finance through PostgREST: denials and concu
       p_request_id: crypto.randomUUID(),
     });
     const self = await accA.client.rpc('receipt_verify', { p_receipt_id: rec.id, p_request_id: crypto.randomUUID() });
-    expect(self.error).toMatchObject({ code: '42501', message: 'not_self_approval' });
+    // Declutter DC4 (20261214000400): with receipt_one_person On (the seed sets it On) the recorder may check their
+    // own receipt; R1-02 (owner decision 4 Dec 2026): a cash receipt recorded with the old step has no proof, so
+    // the check is refused for that instead. With the switch Off the second-person rule refuses it.
+    const [{ one } = { one: false }] = await ownerQuery<{ one: boolean }>('select receipt_one_person as one from public.workflow_settings where id');
+    expect(self.error).toMatchObject(one
+      ? { code: '55000', message: 'evidence_required' }
+      : { code: '42501', message: 'not_self_approval' });
+    // The Deal's Sales person never checks a receipt of their own Deal, switch On or Off.
     await ownerQuery('update public.deals set owner_user_id = $2 where id = $1', [deal, runUsers[1]!.id]);
     const owner = await accB.client.rpc('receipt_verify', { p_receipt_id: rec.id, p_request_id: crypto.randomUUID() });
     expect(owner.error).toMatchObject({ code: '42501', message: 'not_self_approval' });

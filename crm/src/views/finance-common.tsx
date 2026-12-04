@@ -353,17 +353,28 @@ export const EVIDENCE_KIND_LABEL: Record<FinanceEvidenceKind, string> = {
  * problem a 503; the page never holds a Storage URL itself, so an expired
  * link is fixed by opening the file again from here.
  */
+/**
+ * The kind label of one proof file. A cash receipt's proof is stored as bank_proof (owner decision 4 Dec
+ * 2026, 20261214000410), so for cash it reads "Payment proof", never the bank-only wording.
+ */
+export function evidenceKindLabel(kind: FinanceEvidenceKind, receiptMode?: ReceiptMode): string {
+  return kind === 'bank_proof' && receiptMode === 'cash' ? 'Payment proof' : EVIDENCE_KIND_LABEL[kind];
+}
+
 export function EvidenceList({
   evidence,
   label = 'Proof files',
   emptyText = 'No proof uploaded.',
   describedBy,
+  receiptMode,
 }: {
   evidence: ReceiptEvidenceView[];
   label?: string;
   emptyText?: string;
   /** Id of a hint that applies to every stored file link. */
   describedBy?: string;
+  /** The receipt's mode, when the files belong to a receipt: cash names its proof "Payment proof". */
+  receiptMode?: ReceiptMode;
 }) {
   const visible = evidence.filter((e) => e.status !== 'removed');
   if (visible.length === 0) return <p className="offer-meta">{emptyText}</p>;
@@ -384,7 +395,7 @@ export function EvidenceList({
             )}
             <span className="file-meta">
               {' '}
-              · {EVIDENCE_KIND_LABEL[e.kind]} ·{' '}
+              · {evidenceKindLabel(e.kind, receiptMode)} ·{' '}
               {e.status === 'stored' ? 'Stored' : e.status === 'pending_upload' ? 'Upload not finished — does not count' : 'Upload failed — does not count'}
             </span>
           </span>

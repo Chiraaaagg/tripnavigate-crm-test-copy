@@ -126,6 +126,22 @@ export const FINANCE_ERROR_STATES: Record<FinanceErrorCode, string | readonly st
   billing_missing: '55000',
 };
 
+/**
+ * Declutter (owner decision 4 Dec 2026, receipt_one_person On): a cash receipt that is recorded and checked
+ * in one step needs proof too, a proof file or a payment reference, at least one. The rule text is the
+ * one the Payments made form uses.
+ */
+export const CASH_PROOF_TEXT = {
+  rule: 'Add a proof file or a payment reference.',
+  reference: 'Enter the payment reference: 6 to 40 letters, digits, / or -.',
+  /** The cash proof file did not upload and no reference was typed: nothing is recorded. */
+  uploadFailed: 'The proof file could not be uploaded. Try again, or enter the payment reference instead.',
+  /** The cash proof file did not upload, but the typed reference proves the receipt. Follows the checked line. */
+  referenceOnly: 'The proof file could not be uploaded, so the payment reference is the proof.',
+  /** Verify on a cash receipt without proof (b6ae7373; reached only from a stale screen or a race). */
+  verify: 'This cash receipt has no proof, so it cannot be checked.',
+} as const;
+
 export const FINANCE_ERROR_TEXT: Record<FinanceErrorCode, string> = {
   not_authorized: 'You do not have Accounts access for this record.',
   not_self_approval: 'Another Accounts person must do this step. You cannot approve or verify your own work or your own deal.',

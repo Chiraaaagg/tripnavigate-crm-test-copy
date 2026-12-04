@@ -136,24 +136,25 @@ export const SWITCH_WORDS: Record<WorkflowSettingKey | BitrixSwitchKey, SwitchWo
     off: 'No tour shows and “Show me around” is hidden. What each person finished or skipped is kept for when it is turned on again. Nothing else changes.',
   },
   // Declutter change-over switches (build contract section 1). Words written by the build; the owner approves them
-  // with the switch release.
+  // with the switch release. Owner decision 4 Dec 2026: released On; Off is not a way back, so no Off line promises
+  // the old behaviour.
   package_single_approval: {
     title: 'One approval per package',
     detail: 'Accounts approves each package once, and Purchase books its hotels only after that approval.',
     on: 'Accounts approves each package once. That approval is the go-ahead for every hotel of the package and also marks its billing details as checked; Purchase sends a hotel booking request only after it.',
-    off: 'Accounts checks the billing details and gives each hotel its own go-ahead, as before. Approvals already given stay.',
+    off: 'Off is not a way back after this release. Turning it Off does not bring back the old screens; going back means deploying the previous version.',
   },
   payments_tracking: {
     title: 'Payments made tracking',
     detail: 'Purchase, Flight and Visa record the supplier payments they make, instead of raising payment requests.',
     on: 'Purchase, Flight and Visa record the payments they make to suppliers, each with a proof file or a payment reference. New supplier payment requests and company funding requests can no longer be started.',
-    off: 'Supplier payments go through payment requests, as before. Payments already recorded stay.',
+    off: 'Off is not a way back after this release. Turning it Off does not bring back the old screens; going back means deploying the previous version.',
   },
   receipt_one_person: {
     title: 'One-person payment check',
     detail: 'The Accounts person who records a customer payment also checks it. No second Accounts person is needed.',
     on: "The Accounts person who records a customer payment may also check it, reverse it and mark its cheque cleared. The Deal's own Sales person never checks that Deal's money.",
-    off: 'A second Accounts person checks each customer payment, as before. Payments already checked stay checked.',
+    off: 'Off is not a way back after this release. Turning it Off does not bring back the old screens; going back means deploying the previous version.',
   },
   // Declutter (DC6): shorter wording, bookings only (quotations are hidden).
   prefill_auto_fill: {

@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
+  checkedReceiptFieldRefusal,
+  checkedReceiptProofKind,
   FINANCE_FIELD as F,
   formatPaise,
   normaliseMobile,
@@ -12,7 +14,10 @@ import {
   parseReceiptForm,
   parseReconciliationForm,
   rupeesToPaise,
+  afterFailedProofUpload,
+  verifyRefusalText,
 } from '@/modules/finance/forms';
+import { evidenceKindLabel } from '@/views/finance-common';
 
 /** Phase 5A form parsing (contract sections 3, 7, 9.1, 12, 6). Pure; no database. */
 
@@ -121,6 +126,57 @@ describe('receipt form', () => {
     }
   });
 
+  it('cash recorded and checked in one step (cashProof): a proof file or a reference, at least one', () => {
+    const cash = { ...BANK, [F.mode]: 'cash', [F.collectorUserId]: UUID, [F.reference]: '' };
+    const none = parseReceiptForm(form(cash), TODAY, { cashProof: true });
+    expect(!none.ok && none.fieldErrors[F.file]).toBe('Add a proof file or a payment reference.');
+    const bad = parseReceiptForm(form({ ...cash, [F.reference]: 'ab' }), TODAY, { cashProof: true });
+    expect(!bad.ok && bad.fieldErrors[F.reference]).toBe('Enter the payment reference: 6 to 40 letters, digits, / or -.');
+    const withRef = parseReceiptForm(form({ ...cash, [F.reference]: 'CASH-0042' }), TODAY, { cashProof: true });
+    expect(withRef.ok && withRef.value.fields.reference).toBe('CASH-0042');
+    const fd = form(cash);
+    fd.append(F.file, new Blob(['%PDF-1.4'], { type: 'application/pdf' }), 'cash.pdf');
+    const withFile = parseReceiptForm(fd, TODAY, { cashProof: true });
+    expect(withFile.ok && withFile.value.fields.reference).toBeNull();
+    expect(checkedReceiptProofKind('cash', fd)).toBe('bank_proof');
+    expect(checkedReceiptProofKind('cash', form(cash))).toBeNull();
+    expect(checkedReceiptProofKind('cheque', form(cash))).toBe('cheque_image');
+    // Without cashProof (switch Off, corrections) cash is unchanged: no proof needed, no reference sent.
+    const off = parseReceiptForm(form({ ...cash, [F.reference]: 'CASH-0042' }), TODAY);
+    expect(off.ok && off.value.fields.reference).toBeNull();
+  });
+
+  it('one-step refusals with a hint go on their field', () => {
+    expect(checkedReceiptFieldRefusal('evidence_required', 'proof', 'cash')).toEqual({ code: 'evidence_required', field: F.file, text: 'Add a proof file or a payment reference.' });
+    expect(checkedReceiptFieldRefusal('evidence_required', 'proof', 'upi')).toEqual({ code: 'evidence_required', field: F.file, text: 'Upload the required proof first.' });
+    expect(checkedReceiptFieldRefusal('invalid_input', 'reference', 'cash')).toEqual({ code: 'invalid_input', field: F.reference, text: 'Enter the payment reference: 6 to 40 letters, digits, / or -.' });
+    expect(checkedReceiptFieldRefusal('evidence_required', null, 'cash')).toBeNull();
+    expect(checkedReceiptFieldRefusal('invalid_input', null, 'cash')).toBeNull();
+  });
+
+  it('a failed proof upload never leaves a cash receipt without proof', () => {
+    // Cash with a valid reference: checked by the one-step command, the reference is the proof.
+    expect(afterFailedProofUpload({ mode: 'cash', reference: 'CASH-0042' })).toBe('reference_only');
+    // Cash without a reference: nothing is recorded.
+    expect(afterFailedProofUpload({ mode: 'cash', reference: null })).toBe('refuse');
+    // Bank transfer, UPI and cheque: recorded alone, Verify later (unchanged).
+    for (const mode of ['bank_transfer', 'upi', 'cheque'] as const) expect(afterFailedProofUpload({ mode, reference: mode === 'cheque' ? null : 'UTR123456' })).toBe('record_alone');
+  });
+
+  it('Verify on a cash receipt without proof has its own words; other refusals keep the standard text', () => {
+    expect(verifyRefusalText('evidence_required', 'proof')).toBe('This cash receipt has no proof, so it cannot be checked.');
+    expect(verifyRefusalText('evidence_required', null)).toBeNull();
+    expect(verifyRefusalText('deal_conflict', null)).toBeNull();
+    expect(verifyRefusalText(null, 'proof')).toBeNull();
+  });
+
+  it('a cash receipt names its proof file "Payment proof", never the bank wording', () => {
+    expect(evidenceKindLabel('bank_proof', 'cash')).toBe('Payment proof');
+    expect(evidenceKindLabel('bank_proof', 'upi')).toBe('Bank proof (statement line or credit advice)');
+    expect(evidenceKindLabel('bank_proof')).toBe('Bank proof (statement line or credit advice)');
+    expect(evidenceKindLabel('cheque_image', 'cheque')).toBe('Cheque image');
+  });
+
   it('requires a collector for cash and account payee for cheques; drops fields of other modes', () => {
     const cash = parseReceiptForm(form({ ...BANK, [F.mode]: 'cash' }), TODAY);
     expect(cash.ok).toBe(false);
@@ -142,6 +198,56 @@ describe('receipt form', () => {
     expect(ticked.ok && ticked.value.fields.accountPayee).toBe(true);
     const bank = parseReceiptForm(form(BANK), TODAY, { accountPayeeRequired: false });
     expect(bank.ok && bank.value.fields.accountPayee).toBeNull();
+  });
+
+  // Owner decision 4 Dec 2026 (R1-02): recorded and checked in one step (cashProof), cash needs a proof file or a
+  // payment reference, at least one; the reference, when given, is sent. Without cashProof cash stays as before.
+  describe('cash proof (one-step record and check)', () => {
+    const CASH = { ...BANK, [F.mode]: 'cash', [F.collectorUserId]: UUID, [F.reference]: '' };
+    const withFile = (entries: Record<string, string>) => {
+      const fd = form(entries);
+      fd.append(F.file, new Blob(['%PDF-1.4 synthetic'], { type: 'application/pdf' }), 'cash-proof.pdf');
+      return fd;
+    };
+
+    it('refuses cash with neither a file nor a reference, on the file field', () => {
+      const parsed = parseReceiptForm(form(CASH), TODAY, { accountPayeeRequired: false, cashProof: true });
+      expect(parsed).toEqual({ ok: false, fieldErrors: { [F.file]: 'Add a proof file or a payment reference.' } });
+      const emptyFile = form(CASH);
+      emptyFile.append(F.file, new Blob([]), '');
+      expect(parseReceiptForm(emptyFile, TODAY, { cashProof: true }).ok).toBe(false);
+    });
+
+    it('accepts cash with a reference and sends it trimmed', () => {
+      const parsed = parseReceiptForm(form({ ...CASH, [F.reference]: ' CASH-0001 ' }), TODAY, { cashProof: true });
+      expect(parsed.ok && parsed.value.fields).toMatchObject({ mode: 'cash', reference: 'CASH-0001', destinationVersionId: null });
+    });
+
+    it('refuses a cash reference outside the bank-reference pattern, on the reference field', () => {
+      for (const bad of ['CASH1', 'CASH 0001', 'CASH_0001', 'X'.repeat(41)]) {
+        const parsed = parseReceiptForm(form({ ...CASH, [F.reference]: bad }), TODAY, { cashProof: true });
+        expect(parsed, bad).toEqual({ ok: false, fieldErrors: { [F.reference]: 'Enter the payment reference: 6 to 40 letters, digits, / or -.' } });
+      }
+    });
+
+    it('accepts cash with a proof file only (no reference sent)', () => {
+      const parsed = parseReceiptForm(withFile(CASH), TODAY, { cashProof: true });
+      expect(parsed.ok && parsed.value.fields.reference).toBeNull();
+    });
+
+    it('without cashProof (switch Off record step, corrections) cash needs no proof and sends no reference', () => {
+      const parsed = parseReceiptForm(form({ ...CASH, [F.reference]: 'CASH-0001' }), TODAY);
+      expect(parsed.ok && parsed.value.fields.reference).toBeNull();
+      expect(parseReceiptForm(form(CASH), TODAY).ok).toBe(true);
+    });
+
+    it('proof kind: cash is bank_proof only with a chosen file; cheque image for cheques; bank proof otherwise', () => {
+      expect(checkedReceiptProofKind('cash', form(CASH))).toBeNull();
+      expect(checkedReceiptProofKind('cash', withFile(CASH))).toBe('bank_proof');
+      expect(checkedReceiptProofKind('cheque', form(CASH))).toBe('cheque_image');
+      expect(checkedReceiptProofKind('bank_transfer', form(CASH))).toBe('bank_proof');
+      expect(checkedReceiptProofKind('upi', form(CASH))).toBe('bank_proof');
+    });
   });
 
   it('flags a stale form (missing ids) without field errors', () => {

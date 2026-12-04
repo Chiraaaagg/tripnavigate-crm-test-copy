@@ -16,6 +16,7 @@ import {
   type AccountsDealDetail,
   type BillingProfileView,
   type BookingReviewView,
+  CASH_PROOF_TEXT,
   type DestinationKind,
   destinationKindForMode,
   type DestinationOption,
@@ -305,7 +306,8 @@ export function RecordReceiptForm({
   /**
    * Declutter DC4 (receipt_one_person On): the action records, uploads the
    * proof and checks in one step, so the form asks for the proof file (bank,
-   * UPI, cheque), drops the "Account payee" tick and the second-person line.
+   * UPI, cheque) or, for cash, a proof file or a payment reference (owner
+   * decision 4 Dec 2026), drops the "Account payee" tick and the second-person line.
    * A correction always uses the old record step (checked later with Verify);
    * it also drops the tick and the second-person line.
    */
@@ -510,6 +512,24 @@ export function RecordReceiptForm({
         <Field label={current === 'cheque' ? 'Cheque image' : 'Payment proof'} hint={FILE_HINT} error={f.err(FIN_FIELD.file)} wide>
           {(p) => <input {...p} name={FIN_FIELD.file} type="file" accept={ACCEPT} required />}
         </Field>
+      ) : null}
+
+      {checked && current === 'cash' ? (
+        // Owner decision 4 Dec 2026: cash needs proof too, a proof file or a payment reference (at least one).
+        <fieldset className="group" aria-describedby={`${idPrefix}-cash-proof-rule`}>
+          <legend>Proof of payment</legend>
+          <span id={`${idPrefix}-cash-proof-rule`} className="hint">
+            {CASH_PROOF_TEXT.rule}
+          </span>
+          <div className="form-grid">
+            <Field label="Payment reference" hint="6 to 40 letters, digits, / or -." error={f.err(FIN_FIELD.reference)}>
+              {(p) => <input {...p} name={FIN_FIELD.reference} defaultValue={f.v(FIN_FIELD.reference, claimDefault(fromClaim?.reference))} maxLength={40} spellCheck={false} autoComplete="off" />}
+            </Field>
+            <Field label="Payment proof" hint={FILE_HINT} error={f.err(FIN_FIELD.file)}>
+              {(p) => <input {...p} name={FIN_FIELD.file} type="file" accept={ACCEPT} />}
+            </Field>
+          </div>
+        </fieldset>
       ) : null}
 
       {detail.booking ? (

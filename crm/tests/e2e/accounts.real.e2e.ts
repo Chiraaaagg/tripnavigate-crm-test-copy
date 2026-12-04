@@ -251,7 +251,7 @@ interface ReceiptInput {
   reference?: string;
   collector?: string;
   cheque?: { number: string; micr: string; date: string };
-  /** Bank transfer, UPI and cheque: the proof chosen in the same form (a small synthetic PDF, unique per receipt). */
+  /** Bank transfer, UPI and cheque: the proof chosen in the same form (a small synthetic PDF, unique per receipt). Cash gives a reference. */
   proof?: { name: string; text: string };
 }
 
@@ -293,6 +293,12 @@ async function fillReceipt(page: Page, input: ReceiptInput): Promise<Locator> {
   }
   if (input.mode === 'bank_transfer') await form.getByLabel('Bank reference (UTR)').fill(input.reference!);
   if (input.mode === 'upi') await form.getByLabel('UPI transaction reference').fill(input.reference!);
+  // Owner decision 4 Dec 2026 (R1-02): cash recorded and checked in one step needs proof, a file or a payment
+  // reference; this journey gives the reference.
+  if (input.mode === 'cash') {
+    const proof = form.getByRole('group', { name: 'Proof of payment' });
+    await proof.getByLabel('Payment reference', { exact: true }).fill(input.reference!);
+  }
   if (input.mode === 'cheque') {
     await form.getByLabel('Cheque number').fill(input.cheque!.number);
     await form.getByLabel('MICR code').fill(input.cheque!.micr);
@@ -689,8 +695,8 @@ test.describe('real Accounts browser journey (Phase 5B Milestone A section 8, de
       await openDeal(a, ids.d3, deal3.ref, 'receipts');
       await openDeal(b, ids.d3, deal3.ref, 'receipts');
       const amount = String(Math.floor(CASH_CAP_RUPEES * 0.6));
-      const formA = await fillReceipt(a, { mode: 'cash', amount, payerName: 'Synthetic Capped Payer', pan, collector: USERS.a.name });
-      const formB = await fillReceipt(b, { mode: 'cash', amount, payerName: 'Synthetic Capped Payer', pan, collector: USERS.b.name });
+      const formA = await fillReceipt(a, { mode: 'cash', amount, payerName: 'Synthetic Capped Payer', pan, collector: USERS.a.name, reference: `SYNCASHA${tag}` });
+      const formB = await fillReceipt(b, { mode: 'cash', amount, payerName: 'Synthetic Capped Payer', pan, collector: USERS.b.name, reference: `SYNCASHB${tag}` });
       await Promise.all([
         formA.getByRole('button', { name: 'Record receipt', exact: true }).click(),
         formB.getByRole('button', { name: 'Record receipt', exact: true }).click(),
@@ -713,6 +719,14 @@ test.describe('real Accounts browser journey (Phase 5B Milestone A section 8, de
       });
       expect(total.n).toBe(1);
       expect(total.checked, 'the admitted cash receipt is checked by the person who recorded it').toBe(1);
+      // The admitted receipt keeps the reference typed in its own form (R1-02); the refused one left nothing.
+      const refs = await db(async (client) => (await client.query<{ reference: string }>(
+        `select x.reference from public.customer_receipt_cash_references x
+           join public.customer_receipts r on r.id = x.receipt_id
+          where r.deal_id = $1 and r.mode = 'cash' and r.payer_pan = $2`,
+        [ids.d3, pan],
+      )).rows.map((r) => r.reference));
+      expect(refs).toEqual([results[0] === 'done' ? `SYNCASHA${tag}` : `SYNCASHB${tag}`]);
       expect(BigInt(total.s) <= BigInt(CASH_CAP_RUPEES) * 100n).toBe(true);
       await shot(a, 'cash-cap-a');
       await shot(b, 'cash-cap-b');

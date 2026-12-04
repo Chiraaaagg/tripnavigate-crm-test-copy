@@ -790,7 +790,7 @@ function ReceiptRows({
                 <td colSpan={6}>
                   <Fold flat summary={<>Details<span className="visually-hidden"> of receipt {r.receiptNo}</span></>} meta="Facts, proof files and other actions">
                     <ReceiptFacts r={r} />
-                    <EvidenceList evidence={r.evidence} label={`Proof files of ${r.receiptNo}`} />
+                    <EvidenceList evidence={r.evidence} label={`Proof files of ${r.receiptNo}`} receiptMode={r.mode} />
                     {AWAITING.includes(r.status) ? <EvidenceUploadForm dealId={d.dealId} receipt={r} action={actions.uploadEvidenceAction} /> : null}
                     <ReceiptActionsPanel
                       dealId={d.dealId}
@@ -938,7 +938,7 @@ function DocumentsTab({ d, documents }: { d: AccountsDealDetail; documents?: Rea
                 <p className="m-0 font-semibold text-ink">
                   {r.receiptNo} · {RECEIPT_MODE_LABEL[r.mode]}
                 </p>
-                <EvidenceList evidence={r.evidence} label={`Proof files of ${r.receiptNo}`} describedBy="fin-documents-hint" />
+                <EvidenceList evidence={r.evidence} label={`Proof files of ${r.receiptNo}`} describedBy="fin-documents-hint" receiptMode={r.mode} />
               </li>
             ))}
           </ul>
