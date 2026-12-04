@@ -1513,6 +1513,31 @@ isOneToOne: false
       referencedColumns: ["user_id"]
     }
                   ]
+                },"customer_receipt_cash_references": {
+                  Row: {
+                    "legal_entity_id": string,"receipt_id": string,"recorded_at": string,"recorded_by": string,"reference": string
+                  }
+                  Insert: {
+                    "legal_entity_id": string,"receipt_id": string,"recorded_at"?: string,"recorded_by": string,"reference": string
+                  }
+                  Update: {
+                    "legal_entity_id"?: string,"receipt_id"?: string,"recorded_at"?: string,"recorded_by"?: string,"reference"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "customer_receipt_cash_reference_legal_entity_id_receipt_id_fkey"
+      columns: ["legal_entity_id","receipt_id"]
+isOneToOne: false
+      referencedRelation: "customer_receipts"
+      referencedColumns: ["legal_entity_id","id"]
+    },{
+      foreignKeyName: "customer_receipt_cash_references_recorded_by_fkey"
+      columns: ["recorded_by"]
+isOneToOne: false
+      referencedRelation: "staff_profiles"
+      referencedColumns: ["user_id"]
+    }
+                  ]
                 },"customer_receipts": {
                   Row: {
                     "account_payee": boolean | null,"amount_paise": number,"booking_version_id": string | null,"branch_id": string,"cheque_date": string | null,"cheque_number": string | null,"cleared_at": string | null,"cleared_by": string | null,"collector_user_id": string | null,"corrected_by_receipt_id": string | null,"corrects_receipt_id": string | null,"currency": string,"deal_id": string,"destination_snapshot": Json | null,"destination_version_id": string | null,"evidence_watermark": number,"fiscal_year": string,"id": string,"legal_entity_id": string,"marked_at": string | null,"marked_by": string | null,"micr_code": string | null,"mode": string,"note": string | null,"outcome_date": string | null,"payer_mobile": string | null,"payer_name": string,"payer_pan": string | null,"policy_version_id": string,"reason": string | null,"receipt_no": string,"received_on": string,"recorded_at": string,"recorded_by": string,"reference": string | null,"reference_norm": string | null,"rejected_at": string | null,"rejected_by": string | null,"rejection_kind": string | null,"represent_count": number,"request_id": string,"reversal_kind": string | null,"reversed_at": string | null,"reversed_by": string | null,"row_version": number,"status": string,"updated_at": string,"verified_at": string | null,"verified_by": string | null
