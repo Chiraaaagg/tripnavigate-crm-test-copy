@@ -846,16 +846,36 @@ test.describe('real Accounts browser journey (Phase 5B Milestone A section 8, de
       await correct.getByLabel('Payer PAN').fill(pan);
       await correct.getByRole('group', { name: 'Proof of payment' }).getByLabel('Payment reference', { exact: true }).fill(`SYNFIX${tag}`);
       await correct.getByRole('button', { name: 'Record correction' }).click();
-      await expect(doneIn(correct)).toContainText('recorded and checked', { timeout: 30_000 });
-      const correctionNo = RECEIPT_NO.exec((await doneIn(correct).textContent()) ?? '')?.[1];
-      expect(correctionNo, 'receipt number of the correction').toBeTruthy();
-
-      const rows = await db(async (client) => (await client.query<{ status: string; corrects: string | null; recorded_by: string; verified_by: string | null; reference: string | null }>(
-        `select r.status, r.corrects_receipt_id as corrects, r.recorded_by, r.verified_by, x.reference
+      // On success the correction form unmounts (a rejected receipt that has a correction offers no other), so its
+      // "Done:" status goes with it. The lasting evidence is the correction row in the database and on screen.
+      type CorrectionRow = { receipt_no: string; status: string; corrects: string | null; recorded_by: string; verified_by: string | null; reference: string | null };
+      const correctionRows = () => db(async (client) => (await client.query<CorrectionRow>(
+        `select r.receipt_no, r.status, r.corrects_receipt_id as corrects, r.recorded_by, r.verified_by, x.reference
            from public.customer_receipts r left join public.customer_receipt_cash_references x on x.receipt_id = r.id
-          where r.legal_entity_id = $1 and r.receipt_no = $2`, [ENTITY_ID, correctionNo],
+          where r.legal_entity_id = $1 and r.corrects_receipt_id = $2`, [ENTITY_ID, legacy.id],
       )).rows);
-      expect(rows).toEqual([{ status: 'verified', corrects: legacy.id, recorded_by: USERS.a.id, verified_by: USERS.a.id, reference: `SYNFIX${tag}` }]);
+      await expect.poll(async () => (await correctionRows()).length, { timeout: 30_000 }).toBe(1);
+      const [correction] = await correctionRows();
+      expect(correction).toEqual({ receipt_no: expect.stringMatching(/^R-\d{4}-\d{2}-\d{6,}$/), status: 'verified', corrects: legacy.id,
+        recorded_by: USERS.a.id, verified_by: USERS.a.id, reference: `SYNFIX${tag}` });
+      const correctionNo = correction.receipt_no;
+      expect(correctionNo).not.toBe(legacyNo);
+
+      // On screen: the correction is a cash receipt, Received and checked by A; the rejected one names it.
+      await openDeal(a, ids.d2, deal2.ref, 'receipts');
+      const correctionCard = receiptCard(a, correctionNo);
+      await expect(correctionCard.locator('td[data-label="Receipt"]')).toContainText(`${correctionNo} · Cash`);
+      await expect(correctionCard.locator('td[data-label="Status"]')).toContainText('Received');
+      await expect(correctionCard.locator('td[data-label="Status"]')).toContainText(`Checked by ${USERS.a.name}`);
+      await expect(correctionCard.getByRole('button', { name: `Verify receipt ${correctionNo}` })).toHaveCount(0);
+      await expect(correct).toHaveCount(0);
+      // The proof column: the correction is proved by its payment reference (no files), the legacy receipt has no
+      // proof at all, and the reference itself is never shown.
+      await expect(correctionCard.locator('td[data-label="Proof"]')).toHaveText('Payment reference given');
+      await expect(receiptCard(a, legacyNo).locator('td[data-label="Proof"]')).toHaveText('No proof');
+      await expect(a.locator('body')).not.toContainText(`SYNFIX${tag}`);
+      const legacyFacts = await receiptDetails(a, legacyNo);
+      await expect(legacyFacts.locator('dt', { hasText: /^Corrected by$/ }).locator('xpath=following-sibling::dd[1]')).toHaveText(correctionNo);
       await shot(a, 'legacy-cash-corrected-with-reference');
     });
 

@@ -371,6 +371,7 @@ export function EvidenceList({
   emptyText = 'No proof uploaded.',
   describedBy,
   receiptMode,
+  hasPaymentReference = false,
 }: {
   evidence: ReceiptEvidenceView[];
   label?: string;
@@ -379,33 +380,39 @@ export function EvidenceList({
   describedBy?: string;
   /** The receipt's mode, when the files belong to a receipt: cash names its proof "Payment proof". */
   receiptMode?: ReceiptMode;
+  /** The receipt's proof is (also) a payment reference: said in words; the reference text is never shown. */
+  hasPaymentReference?: boolean;
 }) {
   const visible = evidence.filter((e) => e.status !== 'removed');
-  if (visible.length === 0) return <p className="offer-meta">{emptyText}</p>;
+  const referenceLine = hasPaymentReference ? <p className="offer-meta">{`${CASH_PROOF_TEXT.referenceGiven}.`}</p> : null;
+  if (visible.length === 0) return referenceLine ?? <p className="offer-meta">{emptyText}</p>;
   return (
-    <ul className="file-list fin-files" aria-label={label}>
-      {visible.map((e) => (
-        <li key={e.id} className={`file-row ${e.status === 'stored' ? 'is-stored' : 'is-problem'}`}>
-          <span className="file-glyph" aria-hidden="true">
-            {e.status === 'stored' ? '✓' : '!'}
-          </span>
-          <span>
-            {e.status === 'stored' ? (
-              <a className="file-name" href={`/app/accounts/files/${e.id}`} aria-describedby={describedBy}>
-                {e.fileName}
-              </a>
-            ) : (
-              <span className="file-name">{e.fileName}</span>
-            )}
-            <span className="file-meta">
-              {' '}
-              · {evidenceKindLabel(e.kind, receiptMode)} ·{' '}
-              {e.status === 'stored' ? 'Stored' : e.status === 'pending_upload' ? 'Upload not finished — does not count' : 'Upload failed — does not count'}
+    <>
+      {referenceLine}
+      <ul className="file-list fin-files" aria-label={label}>
+        {visible.map((e) => (
+          <li key={e.id} className={`file-row ${e.status === 'stored' ? 'is-stored' : 'is-problem'}`}>
+            <span className="file-glyph" aria-hidden="true">
+              {e.status === 'stored' ? '✓' : '!'}
             </span>
-          </span>
-        </li>
-      ))}
-    </ul>
+            <span>
+              {e.status === 'stored' ? (
+                <a className="file-name" href={`/app/accounts/files/${e.id}`} aria-describedby={describedBy}>
+                  {e.fileName}
+                </a>
+              ) : (
+                <span className="file-name">{e.fileName}</span>
+              )}
+              <span className="file-meta">
+                {' '}
+                · {evidenceKindLabel(e.kind, receiptMode)} ·{' '}
+                {e.status === 'stored' ? 'Stored' : e.status === 'pending_upload' ? 'Upload not finished — does not count' : 'Upload failed — does not count'}
+              </span>
+            </span>
+          </li>
+        ))}
+      </ul>
+    </>
   );
 }
 

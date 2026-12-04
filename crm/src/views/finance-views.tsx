@@ -24,6 +24,7 @@ import {
   FINANCE_ERROR_TEXT,
   type FinanceErrorCode,
   RECEIPT_MODE_LABEL,
+  receiptProofSummary,
   type ReceiptView,
   REVIEW_RETURN_BLOCK_TEXT,
 } from '@/modules/finance/contracts';
@@ -781,7 +782,7 @@ function ReceiptRows({
                   <ReceiptStatusPill status={r.status} isCheque={r.mode === 'cheque'} rejection={r.rejectionKind} reversal={r.reversalKind} />
                   <span className="fin-sub">{r.verifiedByName ? `Checked by ${r.verifiedByName}` : r.recordedByName ? `Recorded by ${r.recordedByName}` : 'Recorded'}</span>
                 </td>
-                <td data-label="Proof">{files > 0 ? `${files} ${files === 1 ? 'file' : 'files'}` : <span className="text-quiet">No proof</span>}</td>
+                <td data-label="Proof">{receiptProofSummary(files, r.hasPaymentReference) ?? <span className="text-quiet">No proof</span>}</td>
                 <td data-label="Next step">
                   <ReceiptRowAction dealId={d.dealId} receipt={r} actions={actions} />
                 </td>
@@ -790,7 +791,7 @@ function ReceiptRows({
                 <td colSpan={6}>
                   <Fold flat summary={<>Details<span className="visually-hidden"> of receipt {r.receiptNo}</span></>} meta="Facts, proof files and other actions">
                     <ReceiptFacts r={r} />
-                    <EvidenceList evidence={r.evidence} label={`Proof files of ${r.receiptNo}`} receiptMode={r.mode} />
+                    <EvidenceList evidence={r.evidence} label={`Proof files of ${r.receiptNo}`} receiptMode={r.mode} hasPaymentReference={r.hasPaymentReference} />
                     {AWAITING.includes(r.status) ? <EvidenceUploadForm dealId={d.dealId} receipt={r} action={actions.uploadEvidenceAction} /> : null}
                     <ReceiptActionsPanel
                       dealId={d.dealId}

@@ -92,12 +92,18 @@
 --      new receipt or a correction with proof through dc_receipt_record_checked.
 --      No API path attaches proof to an existing cash receipt
 --      (finance_evidence_begin refuses bank_proof on cash).
+--   9. Proof column flag (CI run 47336579313; review 3 finding R3-04): each
+--      receipt of public.accounts_deal_detail (receipts[], built by
+--      authz.finance_receipt_json) gains hasPaymentReference, true when a row
+--      in customer_receipt_cash_references exists. A flag only: the reference
+--      text is never returned by any read. Existing fields are unchanged.
 --
 -- Replaced bodies (same signatures and attributes; changed lines marked
 -- "DC (20261214000410)"; newest definitions confirmed with a sorted search):
 --   authz.finance_evidence_guard()   20261101000100_accounts_receipts.sql:575 (only definition)
 --   authz.notices_on_receipt()       20261203000450_notices_review_fixes.sql:459
 --   public.receipt_verify(uuid,uuid) 20261101000100_accounts_receipts.sql:1965 (only definition)
+--   authz.finance_receipt_json(uuid) 20261110000100_company_destinations.sql:896 (item 9)
 -- New: public.dc_receipt_proof_begin, public.dc_receipt_record_checked,
 -- public.dc_receipt_record_checked_from_claim (execute to authenticated);
 -- authz.dc_request, authz.dc_receipt_proof_take, authz.dc_receipt_proof_link,
@@ -122,7 +128,8 @@
 --
 -- Apply history: written 3 December 2026; edited in place on 4 December 2026
 -- (items 6 and 7, cash proof, review 1 finding R1-02; item 8 and the
--- reference and correction changes, review 3 findings R3-01, R3-05 and R3-10);
+-- reference and correction changes, review 3 findings R3-01, R3-05 and R3-10;
+-- item 9, the hasPaymentReference flag, CI run 47336579313);
 -- run on no database yet
 -- (live main 943840c9 has no 20261214 migration; tests run in CI only, on the
 -- public test copy).
@@ -528,6 +535,64 @@ begin
   perform authz.finance_remember(v_entity, p_request_id, 'dc_receipt_record_checked_from_claim', v_payload, v_result);
   return v_result;
 end;
+$$;
+
+-- authz.finance_receipt_json (replaces 20261110000100_company_destinations.sql:896,
+-- the newest definition; later migrations only call it). Item 9: one new key,
+-- hasPaymentReference. Same signature, attributes, owner and grants (execute
+-- revoked from every API role in 20261101000100_accounts_receipts.sql:3117;
+-- create or replace keeps them). Only public.accounts_deal_detail (Accounts,
+-- not Purchase) calls it.
+create or replace function authz.finance_receipt_json(p_receipt uuid) returns jsonb
+language sql stable security definer set search_path = '' as $$
+  select jsonb_build_object(
+    'receiptId', r.id,
+    'receiptNo', r.receipt_no,
+    'mode', r.mode,
+    'status', r.status,
+    'amountPaise', r.amount_paise::text,
+    'receivedOn', to_char(r.received_on, 'YYYY-MM-DD'),
+    'branchName', b.name,
+    'collectorName', authz.finance_name(r.collector_user_id),
+    'payerName', r.payer_name,
+    'payerPanMasked', case when r.payer_pan is null then null else 'XXXXX' || substr(r.payer_pan, 6, 4) || 'X' end,
+    'payerMobileMasked', case when r.payer_mobile is null then null else 'XXXXXX' || right(r.payer_mobile, 4) end,
+    'reference', r.reference,
+    'chequeNumber', r.cheque_number,
+    'micrCode', r.micr_code,
+    'chequeDate', to_char(r.cheque_date, 'YYYY-MM-DD'),
+    'rejectionKind', r.rejection_kind,
+    'reversalKind', r.reversal_kind,
+    'reason', r.reason,
+    'correctsReceiptNo', (select o.receipt_no from public.customer_receipts o where o.id = r.corrects_receipt_id),
+    'correctedByReceiptNo', (select o.receipt_no from public.customer_receipts o where o.id = r.corrected_by_receipt_id),
+    'recordedByName', authz.finance_name(r.recorded_by),
+    'recordedAt', r.recorded_at,
+    'verifiedByName', authz.finance_name(r.verified_by),
+    'verifiedAt', r.verified_at,
+    'outcomeDate', to_char(r.outcome_date, 'YYYY-MM-DD'),
+    'policyVersionNo', (select v.version_no from public.finance_policy_versions v where v.id = r.policy_version_id),
+    -- Stage 2: masked snapshot (label, kind, bank name, last four), unmapped
+    -- for older bank-transfer/UPI receipts, null for cash and cheque.
+    'destination', case
+      when r.destination_snapshot is not null then jsonb_build_object(
+        'unmapped', false,
+        'label', r.destination_snapshot ->> 'label',
+        'kind', r.destination_snapshot ->> 'kind',
+        'versionNo', (r.destination_snapshot ->> 'versionNo')::integer,
+        'bankName', r.destination_snapshot ->> 'bankName',
+        'accountMasked', authz.destination_mask_account(r.destination_snapshot ->> 'accountNumber'),
+        'upiMasked', authz.destination_mask_upi(r.destination_snapshot ->> 'upiId'))
+      when r.mode in ('bank_transfer', 'upi') then jsonb_build_object('unmapped', true)
+      else null end,
+    'evidence', authz.finance_evidence_list_json(r.id, null),
+    'actions', authz.finance_receipt_actions(r.id),
+    -- DC (20261214000410, item 9): true when a cash payment reference is on
+    -- record; the reference text itself is never returned.
+    'hasPaymentReference', exists (select 1 from public.customer_receipt_cash_references c where c.receipt_id = r.id))
+  from public.customer_receipts r
+  join public.branches b on b.id = r.branch_id
+  where r.id = p_receipt
 $$;
 
 -- ===========================================================================

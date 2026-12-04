@@ -19,7 +19,8 @@ import {
   cashGoesThroughCheckedStep,
   plainRecordRefusalText,
 } from '@/modules/finance/forms';
-import { cashReferenceDefault, FINANCE_ERROR_TEXT, isDefinitiveAnswer } from '@/modules/finance/contracts';
+import { cashReferenceDefault, FINANCE_ERROR_TEXT, isDefinitiveAnswer, receiptProofSummary } from '@/modules/finance/contracts';
+import { AccountsDealDetailSchema } from '@/modules/finance/dto';
 import { evidenceKindLabel, receiptBlockText } from '@/views/finance-common';
 
 /** Phase 5A form parsing (contract sections 3, 7, 9.1, 12, 6). Pure; no database. */
@@ -228,6 +229,23 @@ describe('receipt form', () => {
     expect(isDefinitiveAnswer({ status: 'error' }, known)).toBe(false);
     expect(isDefinitiveAnswer({ status: 'error', code: 'unknown' }, known)).toBe(false);
     expect(isDefinitiveAnswer({ status: 'error', code: 'file_rejected' }, known)).toBe(false);
+  });
+
+  it('a receipt whose proof is a payment reference never reads "No proof"; the reference text is not shown', () => {
+    expect(receiptProofSummary(0, true)).toBe('Payment reference given');
+    expect(receiptProofSummary(1, true)).toBe('Payment reference given · 1 file');
+    expect(receiptProofSummary(2, true)).toBe('Payment reference given · 2 files');
+    expect(receiptProofSummary(1, false)).toBe('1 file');
+    expect(receiptProofSummary(3, undefined)).toBe('3 files');
+    expect(receiptProofSummary(0, false)).toBeNull();
+    expect(receiptProofSummary(0, undefined)).toBeNull();
+  });
+
+  it('hasPaymentReference parses as a flag; an older payload without it reads false', () => {
+    const flag = AccountsDealDetailSchema.shape.receipts.element.shape.hasPaymentReference;
+    expect(flag.parse(undefined)).toBe(false);
+    expect(flag.parse(true)).toBe(true);
+    expect(flag.safeParse('CASH-0042').success).toBe(false);
   });
 
   it('a cash receipt names its proof file "Payment proof", never the bank wording', () => {

@@ -149,7 +149,19 @@ export const CASH_PROOF_TEXT = {
    * On) has no proof fields; the database refuses it (evidence_required, hint 'proof'; d8e1ad64).
    */
   reload: 'Cash now needs a proof file or a payment reference. Reload the page to add one.',
+  /** A payment reference is the proof (CI 47336579313): the receipt list's proof cell and the details line. */
+  referenceGiven: 'Payment reference given',
 } as const;
+
+/**
+ * The short proof summary of a receipt in the receipt list: file count, and "Payment reference given" when a
+ * payment reference is the proof (the reference text is never shown). Null: no proof at all.
+ */
+export function receiptProofSummary(files: number, hasPaymentReference: boolean | undefined): string | null {
+  const fileText = files > 0 ? `${files} ${files === 1 ? 'file' : 'files'}` : null;
+  if (hasPaymentReference) return fileText ? `${CASH_PROOF_TEXT.referenceGiven} · ${fileText}` : CASH_PROOF_TEXT.referenceGiven;
+  return fileText;
+}
 
 /**
  * Review 3 R3-07: the value the cash "Payment reference" box starts with. After a refused attempt it is
@@ -424,6 +436,11 @@ export interface ReceiptView {
   payerPanMasked: string | null;
   payerMobileMasked: string | null;
   reference: string | null;
+  /**
+   * A payment reference was given as the proof (cash, owner decision 4 Dec 2026). Only the flag; the
+   * reference text is never sent. Optional for older payloads and fixtures: missing means false.
+   */
+  hasPaymentReference?: boolean;
   chequeNumber: string | null;
   micrCode: string | null;
   chequeDate: string | null;

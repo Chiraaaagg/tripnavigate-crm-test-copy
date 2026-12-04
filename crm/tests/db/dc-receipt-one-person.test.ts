@@ -3,7 +3,7 @@ import { basename } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { dcInnerRequestId } from '@/modules/finance/server/slip-id';
 import { type Actor, FIXTURE_USERS as U, type TestDb, asOwner, createTestDb, expectDbError, migrationFiles } from '../helpers/db';
-import { ACC, ACC2, DEAL, DEAL2, OWNER, rid, sha } from './acc-support';
+import { ACC, ACC2, DEAL, DEAL2, FLIGHT_2, OWNER, PURCHASE, rid, sha } from './acc-support';
 import { acc3Helpers } from './acc3-support';
 
 /**
@@ -571,6 +571,62 @@ describe('cash needs proof: a file or a reference', () => {
   });
 });
 
+describe('proof column flag: hasPaymentReference (item 9)', () => {
+  const DETAIL = 'select public.accounts_deal_detail($1) as r';
+  const CHECKED_READ = 'select public.deal_checked_receipts($1) as r';
+  type DetailReceipt = { receiptId: string; mode: string; hasPaymentReference: boolean; evidence: unknown[] };
+
+  it('true only for a cash receipt checked with a reference; the reference text is in no read', async () => {
+    await asOwner(db, async () => {
+      // A legacy cash receipt, recorded before the switch went On.
+      const legacy = await fin.record(ACC, DEAL, await fin.cashFields({ amountPaise: '200000' }));
+      await onePerson();
+      const withRef = await one<Checked>(ACC, CHECKED, [DEAL, await body(await fin.cashFields({ reference: CASH_REF }), null), rid()]);
+      const withFile = await one<Checked>(ACC, CHECKED, [DEAL, await body(await fin.cashFields({ amountPaise: '300000' }), await staged()), rid()]);
+      const bank = await one<Checked>(ACC, CHECKED, [DEAL, await body(await fin.bankFields(), await staged()), rid()]);
+
+      const detail = await one<{ receipts: DetailReceipt[] }>(ACC, DETAIL, [DEAL]);
+      const flag = (id: string) => detail.receipts.find((r) => r.receiptId === id)!.hasPaymentReference;
+      expect(flag(withRef.id)).toBe(true);
+      expect(flag(withFile.id)).toBe(false);
+      expect(flag(legacy.id)).toBe(false);
+      expect(flag(bank.id)).toBe(false);
+      for (const r of detail.receipts) expect(typeof r.hasPaymentReference, r.receiptId).toBe('boolean');
+      // The cash receipt with a reference still lists no file (the flag is separate).
+      expect(detail.receipts.find((r) => r.receiptId === withRef.id)!.evidence).toEqual([]);
+      expect(JSON.stringify(detail), 'the Accounts read never returns the reference text').not.toContain(CASH_REF);
+
+      // The Sales owner: the checked-receipts read shows the receipt, nothing new.
+      const sales = await one<Array<Record<string, unknown>>>(OWNER, CHECKED_READ, [DEAL]);
+      expect(sales.map((r) => r.id)).toContain(withRef.id);
+      for (const r of sales) expect(Object.keys(r).sort()).toEqual(['amountPaise', 'id', 'mode', 'receiptNo', 'receivedOn', 'status']);
+      expect(JSON.stringify(sales)).not.toContain(CASH_REF);
+      expect(await one(OWNER, DETAIL, [DEAL]), 'Sales has no Accounts read').toBeNull();
+
+      // Purchase, Flight and Visa: no Accounts read and no checked-receipts read.
+      await h.addRole(U.salesAhmedabad, 'flight');
+      for (const [name, actor] of [['purchase', PURCHASE], ['flight', FLIGHT_2], ['visa', ACC2]] as const) {
+        for (const sql of [DETAIL, CHECKED_READ]) {
+          const res = await h.attempt(actor, sql, [DEAL]);
+          if (res.ok) expect(res.value, `${name} ${sql}`).toBeNull();
+          const text = JSON.stringify(res);
+          expect(text, `${name} ${sql}`).not.toContain(CASH_REF);
+          expect(text, `${name} ${sql}`).not.toContain('hasPaymentReference');
+        }
+      }
+    });
+  });
+
+  it('only the Accounts receipt helper, the Verify decision and the save step read the cash references', async () => {
+    const rows = await db.query<{ fn: string }>(
+      `select n.nspname || '.' || p.proname as fn from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+       where p.prosrc like '%customer_receipt_cash_references%' order by 1`);
+    expect(rows.map((r) => r.fn)).toEqual([
+      'authz.dc_receipt_cash_reference_save', 'authz.finance_receipt_actions', 'authz.finance_receipt_json',
+    ]);
+  });
+});
+
 describe('a failed upload keeps a visible "Verify" and a matching count', () => {
   it('recorded alone with the inner request id; the count shows it; a retry of the same form checks that receipt, never a second one', async () => {
     await asOwner(db, async () => {
@@ -681,7 +737,7 @@ describe('grants and migration files', () => {
       for (const fn of [
         'authz.dc_request(text, uuid)', 'authz.dc_receipt_proof_take(uuid, jsonb)', 'authz.dc_receipt_proof_link(uuid, uuid)',
         'authz.dc_receipt_cash_reference(jsonb)', 'authz.dc_receipt_cash_reference_save(uuid, text, uuid)', 'authz.dc_cash_reference_guard()',
-        'authz.dc_receipt_cash_proof_gate()',
+        'authz.dc_receipt_cash_proof_gate()', 'authz.finance_receipt_json(uuid)',
         'authz.dc_package_hotel_tasks(uuid)', 'authz.dc_deal_hotel_count(uuid)',
       ]) {
         for (const role of ['anon', 'authenticated', 'service_role']) expect(await can(fn, role), `${fn} ${role}`).toBe(false);

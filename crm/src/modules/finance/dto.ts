@@ -182,6 +182,9 @@ const ReceiptSchema = z.object({
   payerPanMasked: nullableText,
   payerMobileMasked: nullableText,
   reference: nullableText,
+  // Review 3 CI 47336579313: a cash receipt checked with a payment reference (the text is never sent).
+  // Optional with a default so an older payload still parses.
+  hasPaymentReference: z.boolean().optional().default(false),
   chequeNumber: nullableText,
   micrCode: nullableText,
   chequeDate: isoDate.nullable(),
