@@ -856,6 +856,7 @@ test.describe('real Accounts browser journey (Phase 5B Milestone A section 8, de
       )).rows);
       await expect.poll(async () => (await correctionRows()).length, { timeout: 30_000 }).toBe(1);
       const [correction] = await correctionRows();
+      if (!correction) throw new Error('the legacy cash correction row is missing');
       expect(correction).toEqual({ receipt_no: expect.stringMatching(/^R-\d{4}-\d{2}-\d{6,}$/), status: 'verified', corrects: legacy.id,
         recorded_by: USERS.a.id, verified_by: USERS.a.id, reference: `SYNFIX${tag}` });
       const correctionNo = correction.receipt_no;

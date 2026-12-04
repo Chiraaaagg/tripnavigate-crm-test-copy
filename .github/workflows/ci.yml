@@ -13,12 +13,26 @@ on:
   push:
     branches: [main, 'phase-*']
   workflow_dispatch:
+    # Targeted rerun (owner, 4 December 2026): rerun only the job that failed,
+    # optionally only some test files in it, after a fix. A full run (only=all)
+    # is still required for the frozen release candidate.
+    inputs:
+      only:
+        description: 'Run only this job (all = the full run)'
+        type: choice
+        default: all
+        options: [all, checks, browser-e2e, supabase-integration, real-browser-journey]
+      files:
+        description: 'Playwright test files for browser-e2e or real-browser-journey, space separated (empty = all files of that job)'
+        type: string
+        default: ''
 
 permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.ref }}
+  # A targeted rerun has its own group, so reruns of different jobs run side by side.
+  group: ci-${{ github.ref }}-${{ inputs.only || 'all' }}
   cancel-in-progress: true
 
 defaults:
@@ -42,6 +56,7 @@ env:
 jobs:
   checks:
     name: Typecheck, lint, unit and policy tests, build, production CSP
+    if: github.event_name != 'workflow_dispatch' || inputs.only == 'all' || inputs.only == 'checks'
     runs-on: ubuntu-latest
     # The routing and accessibility browser tests moved to the browser-e2e job
     # (four shards): on one runner they were cut off at 80 minutes on 2 and
@@ -150,6 +165,7 @@ jobs:
 
   browser-e2e:
     name: Routing and accessibility (axe) browser tests, shard ${{ matrix.shard }}
+    if: github.event_name != 'workflow_dispatch' || inputs.only == 'all' || inputs.only == 'browser-e2e'
     runs-on: ubuntu-latest
     # Each shard runs about a sixth of the test files against its own
     # `next dev` mock server (no Supabase stack, no build needed).
@@ -186,7 +202,10 @@ jobs:
       # 41405946365, before sharding) and on 17 November (runs 44082291961 and
       # 44082298518). Every assertion is unchanged.
       - name: Routing and accessibility (axe) browser tests
-        run: npx playwright test --project=e2e --workers=4 --retries=1 --timeout=90000 --shard=${{ matrix.shard }}
+        env:
+          ONLY_FILES: ${{ inputs.files }}
+        # ONLY_FILES is word-split on purpose (a targeted rerun's file list).
+        run: npx playwright test --project=e2e --workers=4 --retries=1 --timeout=90000 --shard=${{ matrix.shard }} --pass-with-no-tests $ONLY_FILES
       - name: Annotate browser results
         if: always()
         run: node scripts/ci/annotate-test-results.mjs "e2e (mock server) shard ${{ matrix.shard }}" test-results/playwright-e2e.json --playwright
@@ -212,6 +231,7 @@ jobs:
 
   supabase-integration:
     name: Real local Supabase stack (Auth + Data API + Postgres + Mailpit)
+    if: github.event_name != 'workflow_dispatch' || inputs.only == 'all' || inputs.only == 'supabase-integration'
     runs-on: ubuntu-latest
     # 50 minutes (17 November 2026): about 24 minutes of the 35 were already
     # used on 14 November with the app build failing early and the Accounts
@@ -469,6 +489,7 @@ jobs:
 
   real-browser-journey:
     name: Real browser journey (Next production build + real local Supabase + Mailpit)
+    if: github.event_name != 'workflow_dispatch' || inputs.only == 'all' || inputs.only == 'real-browser-journey'
     runs-on: ubuntu-latest
     timeout-minutes: 50
     env:
@@ -542,10 +563,15 @@ jobs:
             echo "::error title=client bundle::the secret key value appears in the client bundle"; exit 1
           fi
       - name: Real browser journey (T14 CSP + T15)
-        run: npx playwright test --config=playwright.real.config.ts --project=real-journey
+        env:
+          ONLY_FILES: ${{ inputs.files }}
+        # ONLY_FILES is word-split on purpose (a targeted rerun's file list).
+        run: npx playwright test --config=playwright.real.config.ts --project=real-journey $ONLY_FILES
 
       - name: Required real browser journeys ran (not skipped) and passed
         if: always()
+        env:
+          ONLY_FILES: ${{ inputs.files }}
         run: |
           node --input-type=module -e '
             import { readFileSync } from "node:fs";
@@ -554,7 +580,10 @@ jobs:
             const walk = (s) => { for (const spec of s.specs ?? []) for (const t of spec.tests) tests.push({ file: spec.file, status: t.status, results: t.results.map((r) => r.status) }); for (const c of s.suites ?? []) walk(c); };
             for (const s of report.suites ?? []) walk(s);
             let failed = false;
-            for (const file of ["accounts.real.e2e.ts", "journey.real.e2e.ts", "b11-journey.real.e2e.ts", "b12-quote-to-booking.real.e2e.ts", "b2-autofill.real.e2e.ts", "b3-referral.real.e2e.ts", "bookform-journey.real.e2e.ts", "phone-search-bitrix.real.e2e.ts", "dc-package-approval.real.e2e.ts"]) {
+            const all = ["accounts.real.e2e.ts", "journey.real.e2e.ts", "b11-journey.real.e2e.ts", "b12-quote-to-booking.real.e2e.ts", "b2-autofill.real.e2e.ts", "b3-referral.real.e2e.ts", "bookform-journey.real.e2e.ts", "phone-search-bitrix.real.e2e.ts", "dc-package-approval.real.e2e.ts"];
+            // A targeted rerun requires every file it named to pass, and no others.
+            const only = (process.env.ONLY_FILES ?? "").split(/\s+/).filter(Boolean).map((f) => f.split("/").pop());
+            for (const file of only.length ? only : all) {
               const mine = tests.filter((t) => t.file.split("/").pop() === file);
               const passed = mine.filter((t) => t.status === "expected" && t.results.includes("passed")).length;
               if (mine.length === 0 || passed !== mine.length) { console.log(`::error title=real journey::${file}: ${passed}/${mine.length} passed (missing, skipped or failed)`); failed = true; }
@@ -587,7 +616,7 @@ jobs:
     name: Frozen forms pictures (pull request against its base, zero tolerance)
     # Also on a manual run, compared against main (owner, 18 November 2026:
     # the public test copy runs no pull requests).
-    if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.only == 'all')
     runs-on: ubuntu-latest
     timeout-minutes: 60
     defaults:
