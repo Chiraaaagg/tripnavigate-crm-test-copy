@@ -473,7 +473,8 @@ export function parseReceiptForm(
   }
   const cashProof = mode === 'cash' && (options.cashProof ?? false);
   if (cashProof) {
-    if (reference !== '' && !REFERENCE_PATTERN.test(reference)) errors[F.reference] = CASH_PROOF_TEXT.reference;
+    // The database also needs at least one letter or digit in a cash reference (d8e1ad64), so "------" is refused here.
+    if (reference !== '' && !(REFERENCE_PATTERN.test(reference) && /[A-Za-z0-9]/.test(reference))) errors[F.reference] = CASH_PROOF_TEXT.reference;
     else if (reference === '' && !hasFile(formData, F.file)) errors[F.file] = CASH_PROOF_TEXT.rule;
   }
 

@@ -135,6 +135,9 @@ describe('receipt form', () => {
     expect(!none.ok && none.fieldErrors[F.file]).toBe('Add a proof file or a payment reference.');
     const bad = parseReceiptForm(form({ ...cash, [F.reference]: 'ab' }), TODAY, { cashProof: true });
     expect(!bad.ok && bad.fieldErrors[F.reference]).toBe('Enter the payment reference: 6 to 40 letters, digits, / or -.');
+    // The database needs at least one letter or digit (d8e1ad64).
+    const noLetter = parseReceiptForm(form({ ...cash, [F.reference]: '------' }), TODAY, { cashProof: true });
+    expect(!noLetter.ok && noLetter.fieldErrors[F.reference]).toBe('Enter the payment reference: 6 to 40 letters, digits, / or -.');
     const withRef = parseReceiptForm(form({ ...cash, [F.reference]: 'CASH-0042' }), TODAY, { cashProof: true });
     expect(withRef.ok && withRef.value.fields.reference).toBe('CASH-0042');
     const fd = form(cash);
@@ -167,7 +170,7 @@ describe('receipt form', () => {
   });
 
   it('Verify on a cash receipt without proof has its own words; other refusals keep the standard text', () => {
-    expect(verifyRefusalText('evidence_required', 'proof')).toBe('This cash receipt has no proof, so it cannot be checked. Reject it and record it again with proof.');
+    expect(verifyRefusalText('evidence_required', 'proof')).toBe('This cash receipt has no proof, so it cannot be checked. Reject it as “Details entered wrongly”, then use “Record a correction” with proof.');
     expect(verifyRefusalText('evidence_required', null)).toBeNull();
     expect(verifyRefusalText('deal_conflict', null)).toBeNull();
     expect(verifyRefusalText(null, 'proof')).toBeNull();
@@ -205,7 +208,7 @@ describe('receipt form', () => {
   });
 
   it('review 3: a cash receipt blocked for its proof says to reject it and record it again', () => {
-    const text = 'This cash receipt has no proof, so it cannot be checked. Reject it and record it again with proof.';
+    const text = 'This cash receipt has no proof, so it cannot be checked. Reject it as “Details entered wrongly”, then use “Record a correction” with proof.';
     expect(receiptBlockText('evidence_required', 'cash')).toBe(text);
     expect(receiptBlockText('evidence_required', 'cash', 'verify')).toBe(text);
     expect(receiptBlockText('evidence_required', 'upi', 'verify')).toBe('Upload the required proof first.');

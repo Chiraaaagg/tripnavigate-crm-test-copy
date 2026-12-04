@@ -142,7 +142,8 @@ export const CASH_PROOF_TEXT = {
    * Verify on a cash receipt without proof (b6ae7373): the reason under the unavailable "Verify receipt"
    * (review 3 R3-02) and the refusal from a stale screen. No proof can be added to a recorded cash receipt.
    */
-  verify: 'This cash receipt has no proof, so it cannot be checked. Reject it and record it again with proof.',
+  // Review 3 re-check N1: a correction, not a fresh receipt, so the amount does not count twice against the cash caps.
+  verify: 'This cash receipt has no proof, so it cannot be checked. Reject it as “Details entered wrongly”, then use “Record a correction” with proof.',
   /**
    * A cash receipt sent through a plain record step (a screen loaded before receipt_one_person was turned
    * On) has no proof fields; the database refuses it (evidence_required, hint 'proof'; d8e1ad64).

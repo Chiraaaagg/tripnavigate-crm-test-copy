@@ -824,7 +824,7 @@ test.describe('real Accounts browser journey (Phase 5B Milestone A section 8, de
       // R3-02: Verify is unavailable and says what to do instead; no proof can be added to a recorded cash receipt.
       const verify = card.getByRole('button', { name: `Verify receipt ${legacyNo}` });
       await expect(verify).toHaveAttribute('aria-disabled', 'true');
-      await expect(verify).toHaveAccessibleDescription(/This cash receipt has no proof, so it cannot be checked\. Reject it and record it again with proof\./);
+      await expect(verify).toHaveAccessibleDescription(/This cash receipt has no proof, so it cannot be checked\. Reject it as “Details entered wrongly”, then use “Record a correction” with proof\./);
 
       await openSummary(card, 'Reject receipt');
       const reject = a.getByRole('form', { name: `Reject receipt ${legacyNo}` });
