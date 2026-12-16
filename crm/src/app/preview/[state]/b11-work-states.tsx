@@ -81,6 +81,7 @@ function claim(over: Partial<AccountsClaimView> = {}): AccountsClaimView {
     rowVersion: 1,
     possibleReceiptIds: financeDetail.receipts.slice(0, 2).map((r) => r.receiptId),
     actions: { recordReceipt: null, linkReceipt: null, markNotReceived: null },
+    proofs: [],
     ...over,
   };
 }

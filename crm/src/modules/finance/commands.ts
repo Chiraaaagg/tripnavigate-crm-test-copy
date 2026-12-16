@@ -42,6 +42,10 @@ import {
   AccountsClaimsPageSchema,
   AccountsExpenseRecordsPageSchema,
   SalesPaymentClaimsSchema,
+  ClaimProofBeginResultSchema,
+  ClaimProofDownloadSchema,
+  ClaimProofFinishResultSchema,
+  ClaimProofRemoveResultSchema,
 } from './dto';
 import { stateMatches } from '@/lib/sqlstate';
 
@@ -574,4 +578,51 @@ export async function accountsExpenseRecords(
   const args: Record<string, unknown> = { p_filter: filter, p_after: after };
   if (limit !== undefined) args.p_limit = limit;
   return parse(fn, AccountsExpenseRecordsPageSchema, await invoke(client, fn, args));
+}
+
+// ===========================================================================
+// Batch 4 (BN3, 20261219000210): proof files Sales attaches to a reported
+// payment. Never money. The database authorizes (Sales on the Deal or the
+// branch Manager attach and remove; Accounts of the company also opens),
+// replays begin by request id and writes the audit rows. Refusals map through
+// FinanceCommandError like every other finance command.
+// ===========================================================================
+
+export type ClaimProofBeginResult = z.infer<typeof ClaimProofBeginResultSchema>;
+export type ClaimProofFinishResult = z.infer<typeof ClaimProofFinishResultSchema>;
+export type ClaimProofRemoveResult = z.infer<typeof ClaimProofRemoveResultSchema>;
+export type ClaimProofDownload = z.infer<typeof ClaimProofDownloadSchema>;
+
+export async function paymentClaimProofBegin(
+  client: RpcClient,
+  i: { claimId: string; fileName: string; mime: string; sizeBytes: number; sha256: string; requestId: string },
+): Promise<ClaimProofBeginResult> {
+  const fn = 'payment_claim_proof_begin';
+  return parse(
+    fn,
+    ClaimProofBeginResultSchema,
+    await invoke(client, fn, {
+      p_claim_id: i.claimId,
+      p_file_name: i.fileName,
+      p_mime: i.mime,
+      p_size_bytes: i.sizeBytes,
+      p_sha256: i.sha256,
+      p_request_id: i.requestId,
+    }),
+  );
+}
+
+export async function paymentClaimProofFinish(client: RpcClient, proofId: string, ok: boolean): Promise<ClaimProofFinishResult> {
+  const fn = 'payment_claim_proof_finish';
+  return parse(fn, ClaimProofFinishResultSchema, await invoke(client, fn, { p_proof_id: proofId, p_ok: ok }));
+}
+
+export async function paymentClaimProofRemove(client: RpcClient, proofId: string): Promise<ClaimProofRemoveResult> {
+  const fn = 'payment_claim_proof_remove';
+  return parse(fn, ClaimProofRemoveResultSchema, await invoke(client, fn, { p_proof_id: proofId }));
+}
+
+export async function paymentClaimProofAuthorizeDownload(client: RpcClient, proofId: string): Promise<ClaimProofDownload> {
+  const fn = 'payment_claim_proof_authorize_download';
+  return parse(fn, ClaimProofDownloadSchema, await invoke(client, fn, { p_proof_id: proofId }));
 }

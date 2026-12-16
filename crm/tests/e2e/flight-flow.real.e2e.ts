@@ -711,7 +711,8 @@ test.describe('Flight department: real end-to-end flow (Flight build)', () => {
         const page = F.page;
         await page.goto(workspace(pkg.dealId));
         // Declutter DC3: the Flight holder records payments already made (no direct payment, no payment request).
-        const card = page.getByRole('region', { name: 'Payments made' });
+        // Issues batch 3, item 24: the "Fare payment" section of "Finish this flight".
+        const card = page.getByRole('region', { name: 'Fare payment' });
         await expect(card).toBeVisible();
         await expect(card).toContainText('Approved budget');
         await expect(page.locator('main').getByRole('button', { name: /^(Record direct payment|Raise payment request)/ })).toHaveCount(0);
@@ -904,7 +905,8 @@ test.describe('Flight department: real end-to-end flow (Flight build)', () => {
         await page.reload();
         // Declutter DC3: no direct payment or payment request any more; the fare paid is recorded under "Payments made".
         await expect(page.locator('main').getByRole('button', { name: /^(Record direct payment|Raise payment request)/ })).toHaveCount(0);
-        const card = page.getByRole('region', { name: 'Payments made' });
+        // Issues batch 3, item 24: the "Fare payment" section of "Finish this flight".
+        const card = page.getByRole('region', { name: 'Fare payment' });
         await expect(card).toContainText('Approved budget');
         await expect(card).toContainText('Nothing paid yet');
         await card.getByRole('button', { name: 'Record a payment made' }).click();

@@ -3,7 +3,7 @@
 import { CalendarDays, ChevronRight, CircleAlert, FileText, Info, Pencil, Plus, Trash2 } from 'lucide-react';
 import { isSessionEnded, SignInNewTabLink } from '../b11/session-link';
 import { useRouter } from 'next/navigation';
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Button } from '@/components/ui/button';
 import { cn, focusRing } from '@/components/ui/cn';
 import { Field } from '@/components/ui/field';
@@ -30,6 +30,7 @@ import { SectionBody, SectionCard } from './parts';
 import { SERVICE_CHIPS } from './service-labels';
 import { useFormStep } from './step-context';
 import type { BookingFormActions } from './types';
+import { AdvanceAskDialog, advancePrefill, markAdvanceAsked, noAdvancePrefill, readAdvanceAsked, shouldAskAdvance } from './advance-ask';
 
 /*
  * Step 3 cards after Bill To (Book now v2, change 9): Payment plan (its own
@@ -114,6 +115,45 @@ export function PlanCard({ view, action, totalPaise }: { view: BookNowView; acti
   // "Before you submit" focus id: "Pay in full" (or "Add instalment") with no rows, else the first empty amount.
   const emptyAmount = rows.findIndex((r) => !r.amount.trim());
   const planFocusTarget = !editable ? 'plan-heading' : rows.length === 0 ? (total !== null ? 'plan-pay-full' : 'plan-add') : `payment-${(emptyAmount >= 0 ? emptyAmount : 0) + 1}-amount`;
+  // Batch 4 (BN3, contract 3.6): ask about the advance once, right after the first plan of this draft is saved.
+  const changeMode = useChangeMode();
+  const versionId = view.version?.versionId ?? '';
+  const [storedRowsAtOpen] = useState(loaded.length);
+  const [prevSaveState, setPrevSaveState] = useState(save.state);
+  type AdvanceAsk = { single: boolean; label: string; amountPaise: string; dueDate: string; amountRupees: string };
+  const [ask, setAsk] = useState<AdvanceAsk | null>(null);
+  // Review: the question waits while focus is in the instalment rows (staff may still be typing; a
+  // dialog then would take focus and a stray Enter would spend the one-time question). It opens once
+  // focus leaves the rows.
+  const [pendingAsk, setPendingAsk] = useState<AdvanceAsk | null>(null);
+  const [inRows, setInRows] = useState(false);
+  if (save.state !== prevSaveState) {
+    // Adjusting state to the save transition during render (no effect); runs only on the client after a save.
+    setPrevSaveState(save.state);
+    const first = rows[0];
+    const firstPaise = first ? rupeesToPaise(first.amount) : null;
+    const firstRowComplete = Boolean(first && first.label.trim() && typeof firstPaise === 'string' && BigInt(firstPaise) > 0n && isIsoDate(first.due));
+    const asking = shouldAskAdvance({
+      storedRowsAtOpen,
+      justSaved: save.state === 'saved',
+      firstRowComplete,
+      canReport: view.claims?.canReport === true,
+      openReports: (view.claims?.claims ?? []).filter((c) => c.status === 'reported' || c.status === 'linked').length,
+      changeMode: changeMode !== null,
+      askedBefore: versionId ? readAdvanceAsked(versionId) : true,
+    });
+    if (asking && first && typeof firstPaise === 'string') {
+      setPendingAsk({ single: rows.length === 1, label: first.label.trim(), amountPaise: firstPaise, dueDate: first.due, amountRupees: first.amount.trim() });
+    }
+  }
+  if (pendingAsk && !inRows) {
+    setPendingAsk(null);
+    setAsk(pendingAsk);
+  }
+  useEffect(() => {
+    // The mark is set the moment the question opens, whatever the answer.
+    if (ask && versionId) markAdvanceAsked(versionId);
+  }, [ask, versionId]);
   const sumText = total === null ? 'of a total not worked out yet' : diff === 0n ? `of ${formatInr(String(total))} · matches the total` : `of ${formatInr(String(total))} · ${diff! > 0n ? 'more' : 'less'} than the total by ${formatInr(String(diff! < 0n ? -diff! : diff!))}`;
   return (
     <SectionCard id="plan" title="Payment plan" icon={CalendarDays} action={editable ? <SaveStatus id="pill-plan" state={save.state} reason={save.reason} label="Payment plan" /> : null}>
@@ -126,7 +166,14 @@ export function PlanCard({ view, action, totalPaise }: { view: BookNowView; acti
           <span id="bf-focus-payment-plan" data-focus-target={planFocusTarget} hidden />
           <p className="m-0 mb-3.5 text-sm text-quiet">When the customer will pay. Instalments must add up to the total.</p>
           {!view.commercials ? <p className="m-0 mb-3.5 text-quiet">The payment plan is filled by Sales on this deal.</p> : null}
-          <ol className="m-0 list-none p-0" aria-label="Instalments">
+          <ol
+            className="m-0 list-none p-0"
+            aria-label="Instalments"
+            onFocus={() => setInRows(true)}
+            onBlur={(e) => {
+              if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setInRows(false);
+            }}
+          >
             {rows.map((r, i) => (
               <li key={i} className="mb-2.5 grid grid-cols-[1.2fr_1fr_1fr_2.25rem] items-end gap-2.5 max-sm:grid-cols-2">
                 <Field htmlFor={`payment-${i + 1}-label`} label={`Instalment ${i + 1}`}>
@@ -178,6 +225,21 @@ export function PlanCard({ view, action, totalPaise }: { view: BookNowView; acti
           {editable ? <SaveRecovery save={save} describedBy="why-plan" focusId="plan-heading" latest={latest.latest} onLoadLatest={latest.onLoadLatest} className="mt-2" /> : null}
         </SectionBody>
       </form>
+      {ask ? (
+        <AdvanceAskDialog
+          open
+          single={ask.single}
+          label={ask.label}
+          amountPaise={ask.amountPaise}
+          dueDate={ask.dueDate}
+          onNo={() => setAsk(null)}
+          onYes={() => {
+            const amount = ask.amountRupees;
+            setAsk(null);
+            advancePrefill.set(amount);
+          }}
+        />
+      ) : null}
     </SectionCard>
   );
 }
@@ -303,9 +365,27 @@ export function OkCard({ view, actions, onRecord = false }: { view: BookNowView;
   );
 }
 
-function Collapsed({ id, summary, children }: { id?: string; summary: React.ReactNode; children: React.ReactNode }) {
+function Collapsed({
+  id,
+  summary,
+  children,
+  open,
+  onToggle,
+}: {
+  id?: string;
+  summary: React.ReactNode;
+  children: React.ReactNode;
+  /** Batch 4 (BN3): controlled only by ClaimCard (the advance question opens it). Absent: the browser owns it. */
+  open?: boolean;
+  onToggle?: (open: boolean) => void;
+}) {
   return (
-    <details id={id} className="group/col rounded-card border border-line bg-card shadow-card">
+    <details
+      id={id}
+      className="group/col rounded-card border border-line bg-card shadow-card"
+      open={open}
+      onToggle={onToggle ? (e) => onToggle(e.currentTarget.open) : undefined}
+    >
       <summary className={cn('flex cursor-pointer list-none items-center gap-2 rounded-card px-5 py-4 font-semibold text-ink max-sm:px-4 [&::-webkit-details-marker]:hidden', focusRing)}>
         <ChevronRight aria-hidden="true" className="size-4 text-quiet transition-transform group-open/col:rotate-90 motion-reduce:transition-none" />
         {summary}
@@ -315,21 +395,57 @@ function Collapsed({ id, summary, children }: { id?: string; summary: React.Reac
   );
 }
 
-/** "Payment already received? (optional)", collapsed: the live payment report, unchanged. */
+/**
+ * "Payment already received? (optional)", collapsed: the live payment report.
+ * Batch 4 (BN3): the advance question's "Yes" (advancePrefill) opens it,
+ * fills the amount once, scrolls it into view and focuses "How was it paid".
+ * The proof file box and "Attach proof" / "Remove" come with the panel.
+ */
 export function ClaimCard({ view, actions }: { view: BookNowView; actions: BookingFormActions }) {
+  const prefill = useSyncExternalStore(advancePrefill.subscribe, advancePrefill.get, noAdvancePrefill);
+  const [open, setOpen] = useState(false);
+  const [seenNonce, setSeenNonce] = useState<number | null>(null);
+  const [focusNonce, setFocusNonce] = useState(0);
+  if (prefill && prefill.nonce !== seenNonce) {
+    // Adjusting state to the store during render (no effect): open once per "Yes".
+    setSeenNonce(prefill.nonce);
+    setOpen(true);
+    setFocusNonce((n) => n + 1);
+  }
+  useEffect(() => {
+    if (focusNonce === 0) return;
+    const card = document.getElementById('sec-claim');
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    card?.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
+    document.getElementById('bk-claim-mode')?.focus({ preventScroll: true });
+  }, [focusNonce]);
+  const clearPrefill = useCallback(() => advancePrefill.clear(), []);
   // B1-3: the payment reports did not load on this render; the booking is not affected.
   if ((view.partsNotLoaded ?? []).includes('claims')) return <PartNotLoadedNotice part="claims" />;
   if (!view.claims) return null;
   return (
     <Collapsed
       id="sec-claim"
+      open={open}
+      onToggle={setOpen}
       summary={
         <>
           Payment already received? <span className="font-normal text-quiet">(optional)</span>
         </>
       }
     >
-      <SalesClaimsPanel dealId={view.dealId} claims={view.claims} reportAction={actions.reportClaim} withdrawAction={actions.withdrawClaim} headingLevel={4} plainIntro />
+      <SalesClaimsPanel
+        dealId={view.dealId}
+        claims={view.claims}
+        reportAction={actions.reportClaim}
+        withdrawAction={actions.withdrawClaim}
+        attachProofAction={actions.attachClaimProof}
+        removeProofAction={actions.removeClaimProof}
+        prefill={prefill}
+        onPrefillUsed={clearPrefill}
+        headingLevel={4}
+        plainIntro
+      />
     </Collapsed>
   );
 }

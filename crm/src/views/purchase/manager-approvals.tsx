@@ -10,6 +10,7 @@ import { SummaryList, SummaryRow } from '@/components/ui/summary-list';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { APPROVAL_GROUP_ORDER, APPROVAL_GROUP_TEXT, groupCount, type ApprovalGroupKey, type KeptApprovalsCounts } from '@/modules/approvals/contracts';
 import { PURCHASE_BUILD_TEXT, A1_TEXT, type ManagerCancellationRow } from '@/modules/procurement/contracts';
+import { PA_UNKNOWN_OUTCOME_TEXT, type ManagerSupplierPaymentRow } from '@/modules/payment-approval/contracts';
 import { PFIELD } from '@/modules/procurement/forms';
 import type { ManagerCostAboveBudgetRow } from '@/modules/supplier-money/contracts';
 import { dayText } from '../accounts-desk/labels';
@@ -22,6 +23,7 @@ import type { ManagerCancellationKeys } from '../cancellations/types';
 import { fareApprovalRow } from '../flight/manager-fares';
 import type { ManagerFlightFareRow } from '../flight/types';
 import { ApprovalDecisionCell, type ApprovalDrawerPreview, type ApprovalRowInput } from './manager-approval-forms';
+import { ManagerSupplierPaymentsGroup } from './manager-supplier-payments';
 
 /*
  * Manager · Approvals, declutter DC5 (owner, 3 December 2026; prototype
@@ -33,6 +35,12 @@ import { ApprovalDecisionCell, type ApprovalDrawerPreview, type ApprovalRowInput
  * group with nothing waiting is not shown; the empty ones are named in one
  * closing line. Supplier payments, company funding, refunds, write-offs,
  * rate contracts, bank details and supplier checks are no longer here.
+ *
+ * Payment approval (contract batch 3, section 8.2; owner, 16 December 2026):
+ * while supplier payment approval is On (or a request still waits), a
+ * "Supplier payments" group comes second, after costs above budget, with its
+ * own columns (manager-supplier-payments.tsx). A Branch Manager may approve
+ * on Deals they sell, never their own request.
  *
  * The counts come from manager_approvals_kept() (own requests left out), the
  * same numbers as the menu badge and the Home row. Who may decide stays with
@@ -49,7 +57,15 @@ export interface ManagerApprovalActions {
   decideCancellation: DecisionAction;
   /** decideChangeAction. */
   decideChange: DecisionAction;
+  /** PA: decideSupplierPaymentAction (approve or return a supplier payment request). */
+  decideSupplierPayment?: DecisionAction;
 }
+
+/** Stand-in when a caller passes no supplier payment action (old preview fixtures): every press is refused in words. */
+const noSupplierPaymentAction: DecisionAction = async () => ({ ok: false, code: 'unexpected', message: PA_UNKNOWN_OUTCOME_TEXT }) as never;
+
+const DESCRIPTION = 'Costs above budget, cancellation charges and changes after confirmation.';
+const DESCRIPTION_PA = 'Costs above budget, supplier payments, cancellation charges and changes after confirmation.';
 
 export type ManagerCancellation = ManagerCancellationRow & ManagerCancellationKeys;
 
@@ -263,6 +279,8 @@ export function ManagerApprovalsPage({
   changes,
   changeReviews = {},
   removalCharges = {},
+  supplierPayments = [],
+  supplierPaymentsOn = false,
   actions,
   preview,
 }: {
@@ -278,6 +296,10 @@ export function ManagerApprovalsPage({
   changeReviews?: Record<string, ChangeReviewView | 'error'>;
   /** Supplier charges per booked removal. */
   removalCharges?: Record<string, RemovalChargesView | 'error'>;
+  /** PA: manager_approvals_kept().supplierPayments (pending requests in the Manager's branch). */
+  supplierPayments?: ManagerSupplierPaymentRow[];
+  /** PA: supplier payment approval is On; the group is then named even when nothing waits. */
+  supplierPaymentsOn?: boolean;
   actions: ManagerApprovalActions;
   /** Preview gallery only: one row's Details drawer open on first load. */
   preview?: { open: string } & ApprovalDrawerPreview;
@@ -301,15 +323,24 @@ export function ManagerApprovalsPage({
       rows: changes === 'error' ? [] : changes.map((r) => changeApprovalRow(r, actions.decideChange, changeReviews[r.id], removalCharges[r.id])),
     },
   ];
+  const supplierCount = groupCount(counts, 'supplier_payments');
+  // PA: only while approval is On or a request still waits; otherwise the page is exactly as before.
+  if (supplierPaymentsOn || supplierPayments.length > 0 || supplierCount > 0) {
+    // Rows are drawn by ManagerSupplierPaymentsGroup; the plan only needs to know the group has work
+    // (own requests are listed without buttons but are not counted as waiting for this Manager).
+    groups.splice(1, 0, { key: 'supplier_payments', count: Math.max(supplierCount, supplierPayments.length), rows: [] });
+  }
+  const supplierDecidable = supplierPayments.filter((r) => r.canDecide).length;
   const plan = planApprovalGroups(groups);
   const closing = nothingWaitingText(plan.empty);
+  const description = supplierPaymentsOn ? DESCRIPTION_PA : DESCRIPTION;
 
   return (
     <div className="font-sans text-base text-copy">
-      <PageHeader eyebrow="Branch Manager" title="Approvals" tour="approvals-heading" description="Costs above budget, cancellation charges and changes after confirmation." />
+      <PageHeader eyebrow="Branch Manager" title="Approvals" tour="approvals-heading" description={description} />
       {plan.shown.length === 0 ? (
         <Card role="status">
-          <EmptyState icon={CircleCheck} headingLevel={2} title="Nothing waiting for you" description="Costs above budget, cancellation charges and changes after confirmation appear here." />
+          <EmptyState icon={CircleCheck} headingLevel={2} title="Nothing waiting for you" description={`${description.slice(0, -1)} appear here.`} />
         </Card>
       ) : (
         <section aria-labelledby="ap-waiting" className="flex flex-col gap-5">
@@ -320,9 +351,19 @@ export function ManagerApprovalsPage({
             </CountBadge>
           </h2>
           <div className="flex flex-col gap-5" data-tour="approvals-sections">
-            {plan.shown.map((g) => (
-              <ApprovalGroup key={g.key} group={g} preview={preview} />
-            ))}
+            {plan.shown.map((g) =>
+              g.key === 'supplier_payments' ? (
+                <ManagerSupplierPaymentsGroup
+                  key={g.key}
+                  rows={supplierPayments}
+                  count={supplierCount}
+                  action={actions.decideSupplierPayment ?? noSupplierPaymentAction}
+                  top={supplierCount > supplierDecidable ? <ShowingLine shown={supplierDecidable} total={supplierCount} /> : null}
+                />
+              ) : (
+                <ApprovalGroup key={g.key} group={g} preview={preview} />
+              ),
+            )}
           </div>
           {closing ? (
             <p className="m-0 text-sm text-quiet" data-testid="approvals-nothing-waiting">

@@ -81,7 +81,11 @@ export type PaymentsMadeErrorCode =
   | 'date_invalid'
   | 'evidence_rejected'
   | 'version_changed'
-  | 'duplicate_request';
+  | 'duplicate_request'
+  // PA (contract batch 3, 6.3): Purchase while supplier payment approval is On asks for payment instead.
+  | 'approval_required'
+  // PA review fix: a payment request of the task waits or is approved; Accounts pays it.
+  | 'payment_request_open';
 
 export const PAYMENTS_MADE_ERROR_STATES: Readonly<Record<PaymentsMadeErrorCode, string | readonly string[]>> = {
   not_authorized: '42501',
@@ -98,6 +102,8 @@ export const PAYMENTS_MADE_ERROR_STATES: Readonly<Record<PaymentsMadeErrorCode, 
   evidence_rejected: '22023',
   version_changed: CONFLICT_STATES,
   duplicate_request: CONFLICT_STATES,
+  approval_required: '55000',
+  payment_request_open: '55000',
 };
 
 export type PaymentsMadeFailureCode = PaymentsMadeErrorCode | 'upload_failed' | 'session';
@@ -118,6 +124,8 @@ export const PAYMENTS_MADE_ERROR_TEXT: Readonly<Record<PaymentsMadeFailureCode, 
   evidence_rejected: 'Upload a PDF, JPG, PNG or WebP file of at most 4 MB.',
   version_changed: 'Someone changed this entry. The page now shows the latest.',
   duplicate_request: 'This was already sent with different details. Please start again.',
+  approval_required: 'Payments for this task go through a payment request. Ask for payment above.',
+  payment_request_open: 'A payment request for this task is waiting or approved, and Accounts pays it. Cancel it or have it returned before recording a payment here.',
   upload_failed: 'The file did not upload. Please try again.',
   session: 'Your session ended. Please sign in again.',
 };
@@ -157,6 +165,13 @@ export interface PaymentMadeRow {
   voided: boolean;
   voidReason: string | null;
   canVoid: boolean;
+  /**
+   * PA (contract batch 3, 6.6): the payment request this payment finished (recorded by Accounts), else null.
+   * Optional in the type so fixtures written before PA still fit; the read always sends both keys.
+   */
+  paymentRequestId?: string | null;
+  /** The request's SP number ("SP-2026-000123"), shown after the date. */
+  requestRefNo?: string | null;
 }
 
 export interface PaymentsMadeForTask {
@@ -169,6 +184,11 @@ export interface PaymentsMadeForTask {
   switchOn: boolean;
   taskClosed: boolean;
   payments: PaymentMadeRow[];
+  /**
+   * PA: true only for a Purchase task while supplier payment approval is On (Accounts records its payments;
+   * canRecord is false). Optional in the type for fixtures written before PA; the read always sends it.
+   */
+  approvalOn?: boolean;
 }
 
 export interface PaymentMadeSupplierRow {
@@ -182,7 +202,7 @@ export interface PaymentMadeSupplierRow {
   paidOn: string;
 }
 
-export interface PaymentMadeDealRow extends Omit<PaymentMadeRow, 'canVoid'> {
+export interface PaymentMadeDealRow extends Omit<PaymentMadeRow, 'canVoid' | 'paymentRequestId' | 'requestRefNo'> {
   department: PaymentMadeDepartment;
 }
 

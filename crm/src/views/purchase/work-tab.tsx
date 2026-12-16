@@ -7,12 +7,14 @@ import { JumpLinks } from '@/components/ui/jump-links';
 import { Tabs } from '@/components/ui/tabs';
 import { Notice } from '@/components/ui/notice';
 import { formatPaise } from '@/modules/deals/dto';
+import { formatEmailRupees } from '@/modules/procurement/email-draft';
 import {
   A1_TEXT,
   CANCELLATION_STATUS_LABEL,
   PROCUREMENT_ISSUE_TEXT,
   PURCHASE_BUILD_TEXT,
   PURCHASE_EVIDENCE_KIND_LABEL,
+  PU2_TEXT,
   SERVICE_TYPE_LABEL,
   SUPPLIER_EMAIL_KIND_LABEL,
   SUPPLIER_EMAIL_STATUS_LABEL,
@@ -180,7 +182,28 @@ function bookingRequestFor(ws: PurchaseWorkspaceView, versionNo: number): Suppli
   return ws.emails.find((e) => e.kind === 'booking_request' && e.costVersionNo === versionNo && !e.failed) ?? null;
 }
 
-function FinalTileActions({ ws, latest, quote, actions, senderName, confirmState }: { ws: PurchaseWorkspaceView; latest: CostVersionView; quote: QuoteView; actions: PurchaseWorkActions; senderName: string; confirmState?: ProcUiResult | null }) {
+/** PU2: who the supplier e-mails are from (the server's fixed mailbox) and where replies go (the signed-in person). */
+export interface PurchaseSender {
+  /** The viewer's name, used to sign e-mail drafts. */
+  senderName: string;
+  /** Server value SUPPLIER_EMAIL_FROM (never typed into a view). */
+  senderMailbox: string;
+  /** The signed-in person's own e-mail. */
+  replyTo: string;
+}
+
+/** PU2 (5.3): the booking request's "Rate per night" line, only when the final cost is exactly the per-night quote's total. */
+function nightRatesFor(quote: QuoteView, latest: CostVersionView): { roomPaise: string; extraBedPaise: string | null; noBedPaise: string | null } | null {
+  if (!quote.roomNightPaise || latest.amountPaise !== quote.quotedCostPaise) return null;
+  return { roomPaise: quote.roomNightPaise, extraBedPaise: quote.extraBedNightPaise ?? null, noBedPaise: quote.noBedNightPaise ?? null };
+}
+
+/** PU2 (5.3): the suppliers who sell the booked hotel, listed first in the rate request picker. */
+function firstSupplierIdsOf(ws: PurchaseWorkspaceView): string[] {
+  return (ws.hotelSuppliers ?? []).map((s) => s.supplierId);
+}
+
+function FinalTileActions({ ws, latest, quote, actions, sender, confirmState }: { ws: PurchaseWorkspaceView; latest: CostVersionView; quote: QuoteView; actions: PurchaseWorkActions; sender: PurchaseSender; confirmState?: ProcUiResult | null }) {
   const T = PURCHASE_BUILD_TEXT;
   const hotel = ws.task.serviceType === 'hotel';
   const overBudget = BigInt(latest.amountPaise) > BigInt(ws.task.purchaseBudgetPaise || '0') && BigInt(ws.task.purchaseBudgetPaise || '0') > 0n;
@@ -194,9 +217,13 @@ function FinalTileActions({ ws, latest, quote, actions, senderName, confirmState
       taskId={ws.task.taskId}
       dealReference={ws.task.dealReference}
       task={ws.task}
-      suppliers={ws.supplierChoices.filter((s) => s.supplierId === quote.supplierId).length > 0 ? ws.supplierChoices.filter((s) => s.supplierId === quote.supplierId) : [{ supplierId: quote.supplierId, name: quote.supplierName, verificationStatus: quote.supplierVerification, email: null }]}
+      suppliers={ws.supplierChoices.filter((s) => s.supplierId === quote.supplierId).length > 0 ? ws.supplierChoices.filter((s) => s.supplierId === quote.supplierId) : [{ supplierId: quote.supplierId, name: quote.supplierName, verificationStatus: quote.supplierVerification, email: null, city: null }]}
       supplierId={quote.supplierId}
-      senderName={senderName}
+      senderName={sender.senderName}
+      senderMailbox={sender.senderMailbox}
+      replyTo={sender.replyTo}
+      firstSupplierIds={firstSupplierIdsOf(ws)}
+      nightRates={nightRatesFor(quote, latest)}
       amountPaise={latest.amountPaise}
       offerRoomType={quote.roomType}
       offerMealPlan={quote.mealPlan}
@@ -279,7 +306,7 @@ function RateTile({
   final,
   latest,
   actions,
-  senderName,
+  sender,
   confirmState,
   nextTargetId,
 }: {
@@ -290,7 +317,7 @@ function RateTile({
   nextTargetId?: string;
   latest: CostVersionView | null;
   actions: PurchaseWorkActions;
-  senderName: string;
+  sender: PurchaseSender;
   confirmState?: ProcUiResult | null;
 }) {
   const confirmed = ws.task.status === 'supplier_confirmed';
@@ -322,7 +349,21 @@ function RateTile({
       </div>
       <p className="m-0 text-lg font-semibold text-ink tabular-nums">{formatPaise(amount)}</p>
       {final && latest && latest.amountPaise !== quote.quotedCostPaise ? <p className={metaClass}>The supplier first gave {formatPaise(quote.quotedCostPaise)}.</p> : null}
-      {quote.perRoomNightPaise ? <p className={metaClass}>{formatPaise(quote.perRoomNightPaise)} per room per night</p> : null}
+      {quote.roomNightPaise ? (
+        // PU2 (5.2): the per-night split and the counts it was worked out from.
+        <>
+          <p className={metaClass}>
+            {PU2_TEXT.rateTileSplit({
+              room: formatEmailRupees(quote.roomNightPaise),
+              extraBed: quote.extraBedNightPaise != null ? formatEmailRupees(quote.extraBedNightPaise) : null,
+              noBed: quote.noBedNightPaise != null ? formatEmailRupees(quote.noBedNightPaise) : null,
+            })}
+          </p>
+          {quote.nightCounts ? <p className={metaClass}>{PU2_TEXT.rateTileCounts(quote.nightCounts.rooms, quote.nightCounts.nights)}</p> : null}
+        </>
+      ) : quote.perRoomNightPaise ? (
+        <p className={metaClass}>{formatPaise(quote.perRoomNightPaise)} per room per night</p>
+      ) : null}
       {withdrawn ? null : (
         <div>
           <DeltaBadge delta={delta} />
@@ -334,7 +375,7 @@ function RateTile({
       </p>
       {final && latest ? (
         <div className="mt-1.5 flex flex-col items-start gap-2">
-          <FinalTileActions ws={ws} latest={latest} quote={quote} actions={actions} senderName={senderName} confirmState={confirmState} />
+          <FinalTileActions ws={ws} latest={latest} quote={quote} actions={actions} sender={sender} confirmState={confirmState} />
         </div>
       ) : ws.canWork && !confirmed && !withdrawn && !ws.cancellation ? (
         <div id={nextTargetId} className="mt-1.5 flex flex-wrap items-start gap-2">
@@ -379,7 +420,27 @@ function SentEmails({ emails }: { emails: SupplierEmailView[] }) {
   );
 }
 
-export function RateNegotiationCard({ ws, actions, senderName, confirmState }: { ws: PurchaseWorkspaceView; actions: PurchaseWorkActions; senderName: string; confirmState?: ProcUiResult | null }) {
+export function RateNegotiationCard({
+  ws,
+  actions,
+  senderName,
+  senderMailbox,
+  replyTo,
+  confirmState,
+}: {
+  ws: PurchaseWorkspaceView;
+  actions: PurchaseWorkActions;
+  senderName: string;
+  /** PU2: server value SUPPLIER_EMAIL_FROM. */
+  senderMailbox: string;
+  /** PU2: the signed-in person's own e-mail (where supplier replies go). */
+  replyTo: string;
+  confirmState?: ProcUiResult | null;
+}) {
+  const sender: PurchaseSender = { senderName, senderMailbox, replyTo };
+  const firstSupplierIds = firstSupplierIdsOf(ws);
+  // PU2 (5.3): the final rate's supplier, else the first who sells the booked hotel, else the only supplier.
+  const firstSeller = firstSupplierIds.find((id) => ws.supplierChoices.some((s) => s.supplierId === id)) ?? null;
   const latestNo = latestCostVersionNo(ws);
   const latest = ws.costVersions.find((c) => c.versionNo === latestNo) ?? null;
   const finalQuote = latest ? (ws.quotes.find((q) => q.quoteId === latest.quoteId) ?? null) : null;
@@ -401,6 +462,7 @@ export function RateNegotiationCard({ ws, actions, senderName, confirmState }: {
       rooms={ws.task.rooms}
       nights={ws.task.nights}
       hotel={hotel}
+      stayCounts={ws.stayCounts ?? null}
       catalogue={hotel ? { catalogueHotelId: ws.catalogueHotelId ?? null, catalogueHotelName: ws.catalogueHotelName ?? null, hotelSuppliers: ws.hotelSuppliers ?? [] } : null}
       searchHotels={hotel ? (actions.searchHotels ?? null) : null}
       contract={
@@ -421,8 +483,11 @@ export function RateNegotiationCard({ ws, actions, senderName, confirmState }: {
           dealReference={ws.task.dealReference}
           task={ws.task}
           suppliers={ws.supplierChoices}
-          supplierId={finalQuote?.supplierId ?? ws.supplierChoices[0]?.supplierId ?? null}
+          supplierId={finalQuote?.supplierId ?? firstSeller ?? (ws.supplierChoices.length === 1 ? ws.supplierChoices[0]!.supplierId : null)}
           senderName={senderName}
+          senderMailbox={senderMailbox}
+          replyTo={replyTo}
+          firstSupplierIds={firstSupplierIds}
           sendingEnabled={ws.emailSendingEnabled}
           action={actions.rateRequest}
           triggerLabel={PURCHASE_BUILD_TEXT.rateRequestLabel}
@@ -473,7 +538,7 @@ export function RateNegotiationCard({ ws, actions, senderName, confirmState }: {
               final={!!finalQuote && q.quoteId === finalQuote.quoteId}
               latest={latest}
               actions={actions}
-              senderName={senderName}
+              sender={sender}
               confirmState={confirmState}
               nextTargetId={q === firstChoosable ? NEXT_TARGET.finalRate : undefined}
             />
@@ -699,6 +764,8 @@ export function PurchaseWorkTab({
   ws,
   actions,
   senderName,
+  senderMailbox,
+  replyTo,
   confirmState,
   paymentsMade,
   paidInFull = false,
@@ -708,6 +775,10 @@ export function PurchaseWorkTab({
   actions: PurchaseWorkActions;
   /** The viewer's name, used to sign e-mail drafts. */
   senderName: string;
+  /** PU2: who supplier e-mails are from (server value SUPPLIER_EMAIL_FROM). */
+  senderMailbox: string;
+  /** PU2: where supplier replies go (the signed-in person's own e-mail). */
+  replyTo: string;
   confirmState?: ProcUiResult | null;
   /** The shared Payments made card (the route mounts it with id "work-payments"); absent = no card, no jump link. */
   paymentsMade?: React.ReactNode;
@@ -782,7 +853,7 @@ export function PurchaseWorkTab({
         </section>
       </Card>
 
-      <RateNegotiationCard ws={ws} actions={actions} senderName={senderName} confirmState={confirmState} />
+      <RateNegotiationCard ws={ws} actions={actions} senderName={senderName} senderMailbox={senderMailbox} replyTo={replyTo} confirmState={confirmState} />
 
       {confirmed ? (
         <WorkCard id="work-confirmation" title="Supplier confirmation">

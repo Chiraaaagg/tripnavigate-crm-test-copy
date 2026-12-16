@@ -5,6 +5,7 @@ import type { BillToType, GstStatus } from '@/modules/fulfilment/booking-form-co
 import { EMAIL_SHAPE, GST_REASON_LIMITS, POSTAL_CODE, gstinMatchesState, gstinShape, normalisePhone } from '@/modules/fulfilment/booking-form-model';
 import { GST_STATES } from '../b11/book-fields';
 import { SelectField, TextField } from '../b11/controls';
+import { CityField } from './city-field';
 import type { PartyOption } from './vn-types';
 
 /*
@@ -15,6 +16,8 @@ import type { PartyOption } from './vn-types';
  * addressLine1, addressLine2, city, stateCode, postalCode, gstStatus, gstin,
  * gstReason. Local checks only catch typing slips; the server checks again.
  * GSTIN: format and state only; it is not a registration check.
+ * Batch 4 (BN3, item 01): City searches the city list kept in code, with
+ * typing still allowed (also on the Accounts customer check).
  */
 
 export interface PartyValues {
@@ -155,7 +158,7 @@ export function PartyFields({ v, set, err, idPrefix, disabled = false }: { v: Pa
         <TextField id={id('email')} name="email" label="Email" type="email" inputMode="email" optional value={v.email} onChange={(x) => set('email', x)} error={err('email')} maxLength={254} disabled={disabled} />
         <TextField id={id('addressLine1')} name="addressLine1" label="Address" value={v.addressLine1} onChange={(x) => set('addressLine1', x)} error={err('addressLine1')} maxLength={200} autoComplete="address-line1" className="min-[381px]:col-span-2" disabled={disabled} />
         <TextField id={id('addressLine2')} name="addressLine2" label="Address line 2" optional value={v.addressLine2} onChange={(x) => set('addressLine2', x)} error={err('addressLine2')} maxLength={200} autoComplete="address-line2" className="min-[381px]:col-span-2" disabled={disabled} />
-        <TextField id={id('city')} name="city" label="City" value={v.city} onChange={(x) => set('city', x)} error={err('city')} maxLength={120} disabled={disabled} />
+        <CityField id={id('city')} name="city" value={v.city} onChange={(x) => set('city', x)} error={err('city')} maxLength={120} disabled={disabled} />
         <SelectField
           id={id('stateCode')}
           name="stateCode"

@@ -1,6 +1,6 @@
 'use server';
 
-import { reportPaymentClaimAction, withdrawPaymentClaimAction } from '@/modules/finance/server/claim-actions';
+import { attachClaimProofAction, removeClaimProofAction, reportPaymentClaimAction, withdrawPaymentClaimAction } from '@/modules/finance/server/claim-actions';
 import type { FinanceActionState } from '@/modules/finance/forms';
 import { setDealMessagePrefsAction } from '@/modules/customer-messages/server/actions';
 import type { MessageActionResult } from '@/modules/customer-messages/contracts';
@@ -120,6 +120,20 @@ export async function withdrawPaymentClaimBookAction(...args: Args<typeof withdr
   const staff = await staffForAction();
   if (staff === SESSION_ENDED) return { status: 'error', code: 'session', message: SESSION_TEXT };
   return withdrawPaymentClaimAction(...args);
+}
+
+/** Batch 4 (BN3): "Attach proof" on a reported payment. */
+export async function attachClaimProofBookAction(...args: Args<typeof attachClaimProofAction>): Promise<FinanceActionState> {
+  const staff = await staffForAction();
+  if (staff === SESSION_ENDED) return { status: 'error', code: 'session', message: SESSION_TEXT };
+  return attachClaimProofAction(...args);
+}
+
+/** Batch 4 (BN3): "Remove" on a proof file of a reported payment. */
+export async function removeClaimProofBookAction(...args: Args<typeof removeClaimProofAction>): Promise<FinanceActionState> {
+  const staff = await staffForAction();
+  if (staff === SESSION_ENDED) return { status: 'error', code: 'session', message: SESSION_TEXT };
+  return removeClaimProofAction(...args);
 }
 
 /** Save message settings (the Deal's customer language and WhatsApp card on the customer step). */

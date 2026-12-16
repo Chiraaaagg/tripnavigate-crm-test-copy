@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { isHiddenAddress } from '../../src/app/app/hidden-areas';
 import { type UserKey, configured, prepareUsers, signIn } from './acc-real-support';
-import { CLOSED_FILES, CLOSED_PAGES, KEPT_OPEN } from './dc-hidden-support';
+import { CLOSED_FILES, CLOSED_PAGES, KEPT_OPEN, SWITCH_GATED_FILES, SWITCH_GATED_PAGES } from './dc-hidden-support';
 
 /**
  * Declutter DC0 (build contract section 2.1), real-stack part: for every role,
@@ -55,6 +55,16 @@ for (const role of ROLES) {
       for (const path of CLOSED_FILES) {
         const response = await page.request.get(path, { maxRedirects: 0 });
         expect(response.status(), path).toBe(404);
+      }
+
+      // Payment approval (batch 3): Supplier payments has its own gate; whoever may not use Accounts never opens
+      // it (Accounts is left out here: other journeys may switch supplier payment approval On).
+      if (role !== 'accA') {
+        for (const path of SWITCH_GATED_PAGES) await expectNotFound(page, path);
+        for (const path of SWITCH_GATED_FILES) {
+          const response = await page.request.get(path, { maxRedirects: 0 });
+          expect(response.status(), path).toBe(404);
+        }
       }
 
       for (const kept of KEPT_OPEN.filter((k) => (k.roles as readonly string[]).includes(role))) {

@@ -143,7 +143,7 @@ describe('review return, revision and the Purchase signal (kinds 3, 4; 7.6, 8.5)
       expect(JSON.stringify(change)).not.toMatch(/paise|4600000|4500000|9876543|selling|price/i);
       expect(await one(MANAGER, CHANGE, [taskIds[0]])).toMatchObject({ canAck: false });
       expect(await one(OWNER, CHANGE, [taskIds[0]])).toBeNull();
-      expect(await one(PURCHASE, HOME)).toEqual({ purchaseBookingChanged: 1, purchaseBookingChangedTaskId: taskIds[0] });
+      expect(await one(PURCHASE, HOME)).toEqual({ purchaseBookingChanged: 1, purchaseBookingChangedTaskId: taskIds[0], purchasePretourDue: 0, purchasePretourTaskId: null });
       expect(await one(OWNER, HOME)).toBeNull();
 
       // OK, seen: stale basis refused; the right one moves the basis and closes the notice.
@@ -153,7 +153,7 @@ describe('review return, revision and the Purchase signal (kinds 3, 4; 7.6, 8.5)
       expect(await one(PURCHASE, ACK, [taskIds[0], versionId, req])).toMatchObject({ outcome: 'updated', basisVersionId: opened.versionId, rowVersion: 2 });
       expect(await one(PURCHASE, ACK, [taskIds[0], versionId, req])).toMatchObject({ outcome: 'existing' });
       expect(await one(PURCHASE, CHANGE, [taskIds[0]])).toBeNull();
-      expect(await one(PURCHASE, HOME)).toEqual({ purchaseBookingChanged: 0, purchaseBookingChangedTaskId: null });
+      expect(await one(PURCHASE, HOME)).toEqual({ purchaseBookingChanged: 0, purchaseBookingChangedTaskId: null, purchasePretourDue: 0, purchasePretourTaskId: null });
       expect((await rows('booking_changed'))[0]!.done_at).not.toBeNull();
       expect(await owner(`select count(*)::int as n from public.audit_events where action = 'purchase.booking_change_seen'`)).toEqual([{ n: 1 }]);
     });

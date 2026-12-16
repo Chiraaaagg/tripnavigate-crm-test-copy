@@ -125,7 +125,9 @@ describe('Sales projection deal_payment_claims', () => {
     'reportedPaise', 'sellingTotalPaise'];
   const CLAIM_KEYS = ['amountPaise', 'canWithdraw', 'chequeDate', 'chequeNumber', 'claimId', 'destinationLabel', 'displayStatus',
     'mode', 'note', 'notReceivedReason', 'paidOn', 'payerName', 'receiptAmountPaise', 'reference', 'reportedAt',
-    'reportedByName', 'rowVersion', 'status'];
+    'reportedByName', 'rowVersion', 'status',
+    // Batch 4 (BN3, 20261219000220): proof file names and status from Sales, and whether one more may be attached.
+    'proofs', 'canAttachProof'];
   const DESTINATION_KEYS = ['accountMasked', 'bankName', 'kind', 'label', 'upiMasked', 'versionId'];
 
   it('carries exactly the allowlisted keys and no receipt internals', async () => {

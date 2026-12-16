@@ -26,6 +26,7 @@ import { RecordReceiptForm, UnavailableButton, type FinanceAction } from '../fin
 import { CLAIM_TONE } from './book-claims';
 import { RECEIPT_MODE_TEXT, dateText, inr } from './book-fields';
 import { AreaField, SelectField, problemFor } from './controls';
+import { AccountsClaimProofs } from './claim-proofs';
 import { newRequestId, PendingButton, refusedFields, ResultBox, useB11Action } from './form-kit';
 
 /*
@@ -190,6 +191,9 @@ function ClaimCard({
             {claim.closedByName ? ` · ${claim.closedByName}` : ''}
           </SummaryRow>
         ) : null}
+        <SummaryRow label="Proof from Sales">
+          <AccountsClaimProofs proofs={claim.proofs} />
+        </SummaryRow>
       </SummaryList>
 
       {open ? (

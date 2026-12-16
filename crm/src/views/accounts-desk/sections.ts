@@ -18,9 +18,14 @@ import type { ShellViewer } from '@/views/StaffShell';
  * Every tab is an address that exists today; no page moves and no address
  * changes. Navigation only; every page, command and database policy still
  * decides access on its own. tests/unit/acc-sections.test.ts proves it.
+ *
+ * Payment approval (batch 3, owner 16 December 2026): a third section,
+ * "Supplier payments" (/app/accounts/supplier-payments), for Accounts while
+ * the area is open (canSeeSupplierPayments); it leaves the retired Money out
+ * list. tests/unit/pa-sections.test.ts proves it.
  */
 
-export type AccountsSectionKey = 'to-check' | 'customer-payments';
+export type AccountsSectionKey = 'to-check' | 'customer-payments' | 'supplier-payments';
 
 /** Sections removed by the declutter; hidden pages still name them. They have no tabs. */
 export type RetiredAccountsSectionKey = 'money-in' | 'money-out' | 'cash-bank' | 'records' | 'tally';
@@ -28,7 +33,7 @@ export type RetiredAccountsSectionKey = 'money-in' | 'money-out' | 'cash-bank' |
 /** The menu flags a tab depends on (the same names as ShellViewer). */
 export type AccountsSectionViewer = Pick<
   ShellViewer,
-  'canUseAccounts' | 'canCheckCustomers' | 'canSeeAccountsDesk' | 'canSeeBranchMoney' | 'canSeeOwnDues'
+  'canUseAccounts' | 'canCheckCustomers' | 'canSeeAccountsDesk' | 'canSeeBranchMoney' | 'canSeeOwnDues' | 'canSeeSupplierPayments'
 >;
 
 export interface AccountsTab {
@@ -60,6 +65,19 @@ export const ACCOUNTS_SECTIONS: ReadonlyArray<AccountsSection & { key: AccountsS
     label: 'Customer payments',
     tabs: [{ href: '/app/accounts/claims', label: 'Customer payments', visible: accounts }],
   },
+  // Payment approval (batch 3, contract 9.2): open to Accounts while supplier payment approval is On or a
+  // request is still waiting or approved (supplier_payment_counts().open); the page gate decides again.
+  {
+    key: 'supplier-payments',
+    label: 'Supplier payments',
+    tabs: [
+      {
+        href: '/app/accounts/supplier-payments',
+        label: 'Supplier payments',
+        visible: (v) => !!v.canUseAccounts && !!v.canSeeSupplierPayments,
+      },
+    ],
+  },
 ];
 
 /**
@@ -82,7 +100,6 @@ export const RETIRED_ACCOUNTS_SECTIONS: ReadonlyArray<AccountsSection & { key: R
     label: 'Money out',
     tabs: [
       { href: '/app/accounts/go-ahead', label: 'Hotel go-ahead', visible: accounts },
-      { href: '/app/accounts/supplier-payments', label: 'Supplier payments', visible: accounts },
       { href: '/app/accounts/supplier-invoices', label: 'Supplier invoices', visible: accounts },
       { href: '/app/accounts/funding', label: 'Company funding', visible: accounts },
       { href: '/app/accounts/expenses', label: 'Department costs', visible: accounts },

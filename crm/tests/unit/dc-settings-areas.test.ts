@@ -91,7 +91,8 @@ describe('Features rows', () => {
     expect(FEATURES_HIDDEN_SWITCHES).toEqual(['referral_drafts']);
     const rows = featureRows(workflow([{ key: 'referral_drafts', state: 'on', lastChange: null }])).rows;
     expect(rows.map((r) => r.key)).not.toContain('referral_drafts');
-    expect(rows).toHaveLength(10);
+    // Issues batch 3 adds Supplier payment approval (eleven rows).
+    expect(rows).toHaveLength(11);
   });
 
   it('the three change-over rows have plain names and one line each on what changes for staff', () => {

@@ -160,7 +160,7 @@ export interface HotelEstimate {
 }
 export interface CarEstimate {
   kind: 'transfer';
-  vehicleRatePaise: string | null; // per vehicle, whole trip
+  vehicleRatePaise: string | null; // per vehicle; per day when the transfer fact rateBasis is 'day', else for the whole trip
 }
 export interface FlightEstimate {
   kind: 'flight';
@@ -250,11 +250,16 @@ export const CAR_KIND_LABEL: Record<CarKind, string> = {
   full_trip: 'Full trip',
   point_to_point: 'Point to point',
 };
+/** How a car's rate is charged (fact rateBasis). Absent or null reads as 'trip'. 'day' only for a Full trip car. */
+export const CAR_RATE_BASES = ['trip', 'day'] as const;
+export type CarRateBasis = (typeof CAR_RATE_BASES)[number];
 /** transfer (shown as "Car"): added keys. */
 export interface TransferFactKeysV2 {
   carKind?: CarKind;
   /** service_items.id of the flight it meets (format checked only); null = none. */
   flightItemId?: string | null;
+  /** 'day': Full trip car priced per vehicle per day (first to last day inclusive). Absent or null = whole trip. */
+  rateBasis?: CarRateBasis | null;
 }
 
 /** Typed total fare per person for all flights of the draft (one ticket with a layover). Used only for a type no flight prices. */

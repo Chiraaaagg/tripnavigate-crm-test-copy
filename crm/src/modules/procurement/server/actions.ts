@@ -53,6 +53,7 @@ import {
   type ProcurementErrorCode,
   PURCHASE_EVIDENCE_BUCKET,
   PURCHASE_EVIDENCE_MAX_BYTES,
+  PU2_REFUSAL_TEXT,
   QUOTE_FIELD_TEXT,
   RATE_REQUEST_FIELD_TEXT,
   RATE_REQUEST_TEXT,
@@ -168,7 +169,23 @@ export async function addBeneficiaryAction(_prev: Prev<{ revisionNo: number }>, 
 // Task work
 // ---------------------------------------------------------------------------
 
-export async function addQuoteAction(_prev: Prev<{ quoteId: string }>, formData: FormData): Promise<ProcurementActionResult<{ quoteId: string }>> {
+/** PU2 (section 5.6): "Add rate" refusals that read differently from the general wording. */
+const QUOTE_REFUSAL_TEXT: Partial<Record<Code, string>> = {
+  stay_incomplete: PU2_REFUSAL_TEXT.stay_incomplete,
+  total_changed: PU2_REFUSAL_TEXT.total_changed,
+  supplier_archived: PU2_REFUSAL_TEXT.supplier_archived,
+  supplier_exists: PU2_REFUSAL_TEXT.supplier_exists,
+};
+
+export interface AddQuoteData {
+  quoteId: string;
+  /** PU2: the supplier the rate was saved for (null on an older database's reply). */
+  supplierId: string | null;
+  /** PU2: the rate was added for a hotel picked from the hotel list (its supplier record may have been created now). */
+  fromHotel: boolean;
+}
+
+export async function addQuoteAction(_prev: Prev<AddQuoteData>, formData: FormData): Promise<ProcurementActionResult<AddQuoteData>> {
   const staff = await requireStaff();
   const taskId = readUuid(formData, PFIELD.taskId);
   const requestId = readRequestId(formData);
@@ -177,11 +194,19 @@ export async function addQuoteAction(_prev: Prev<{ quoteId: string }>, formData:
   try {
     const result = await quoteAdd(asRpcClient(staff.supabase), taskId, requestId, parsed.value);
     revalidatePath(taskPath(taskId));
-    return { ok: true, data: { quoteId: result.quoteId }, message: result.created ? 'Supplier offer added.' : 'This offer was already added.' };
+    return {
+      ok: true,
+      data: { quoteId: result.quoteId, supplierId: result.supplierId ?? parsed.value.supplierId ?? null, fromHotel: !!parsed.value.supplierHotelId },
+      message: result.created ? 'Supplier offer added.' : 'This offer was already added.',
+    };
   } catch (error) {
-    // Accounts phase 3 (E9): name the refused field (e.g. the reason for differing from the contract rate).
+    // Accounts phase 3 (E9) and PU2: name the refused field (the reason for differing from the contract rate, the supplier, a per-night rate).
     if (error instanceof ProcurementCommandError && error.code === 'invalid_input' && error.hint && QUOTE_FIELD_TEXT[error.hint]) {
       return { ok: false, code: 'invalid_input', message: QUOTE_FIELD_TEXT[error.hint]!, field: error.hint };
+    }
+    if (error instanceof ProcurementCommandError && error.code && QUOTE_REFUSAL_TEXT[error.code]) {
+      const field = error.code === 'supplier_archived' || error.code === 'supplier_exists' ? { field: PFIELD.supplierHotelId } : {};
+      return { ok: false, code: error.code, message: QUOTE_REFUSAL_TEXT[error.code]!, ...field };
     }
     return failFrom(error);
   }

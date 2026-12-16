@@ -59,8 +59,9 @@ type Card = {
   agreedPaise: string | null; paidPaise: string; remainingPaise: string | null; canRecord: boolean; switchOn: boolean; taskClosed: boolean;
   payments: Array<Record<string, unknown> & { id: string; amountPaise: string; voided: boolean; canVoid: boolean; rowVersion: number }>;
 };
-const ROW_KEYS = ['amountPaise', 'canVoid', 'flightBatchId', 'id', 'paidOn', 'payee', 'paymentMode', 'proofEvidenceId', 'recordedAt', 'recordedBy',
-  'reference', 'rowVersion', 'supplierId', 'taskId', 'voidReason', 'voided'];
+// Issues batch 3 (20261218000400) adds paymentRequestId and requestRefNo (null for a payment recorded directly).
+const ROW_KEYS = ['amountPaise', 'canVoid', 'flightBatchId', 'id', 'paidOn', 'payee', 'paymentMode', 'paymentRequestId', 'proofEvidenceId', 'recordedAt',
+  'recordedBy', 'reference', 'requestRefNo', 'rowVersion', 'supplierId', 'taskId', 'voidReason', 'voided'];
 
 async function switchOn(on = true): Promise<void> {
   await resetActor(db);

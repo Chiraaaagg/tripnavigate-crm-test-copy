@@ -7,13 +7,14 @@
  */
 
 import type { BillToType, CarKind, FlightFareTotals, GstStatus, PriceCategory, PriceLine, RequestItem, ServiceEstimate, TripSavePartyKeys } from './booking-form-contract';
-import { CAR_KINDS, CUSTOMER_MARKETS, CUSTOMER_TYPES, PAX_TOTAL_MAX, PRICE_CATEGORIES, REQUEST_ITEMS_MAX, REQUEST_TEXT_MAX, type CustomerMarket, type CustomerType } from './booking-form-contract';
-import { addDays, GST_REASON_LIMITS, GST_STATE_CODE, gstinMatchesState, isIsoDate, normalisePhone, POSTAL_CODE, rupeesToPaise, EMAIL_SHAPE } from './booking-form-model';
+import { CAR_KINDS, CAR_RATE_BASES, CUSTOMER_MARKETS, CUSTOMER_TYPES, PAX_TOTAL_MAX, PRICE_CATEGORIES, REQUEST_ITEMS_MAX, REQUEST_TEXT_MAX, type CustomerMarket, type CustomerType } from './booking-form-contract';
+import { addDays, CAR_DAY_SPAN_MAX, daysBetween, GST_REASON_LIMITS, GST_STATE_CODE, gstinMatchesState, isIsoDate, normalisePhone, POSTAL_CODE, rupeesToPaise, EMAIL_SHAPE } from './booking-form-model';
 import { parseBookCustomerForm, parseBookTripBlockForm, type BookCustomerForm, type BookTripBlockForm } from './b11-forms';
 import { derivedAdults } from './passenger-slots';
 import { PASSPORT_BATCH_MAX, type BillingProposalFields, type PassportServiceFacts, type ServiceFacts } from './contracts';
 import { FIELD, formReaders, type ParsedForm, parseServiceItemForm, readRowVersion, readUuid, requestItemsOk, type ServiceItemForm } from './forms';
 import { arrivalTimeRefused, nextDayArrivalFill } from '@/modules/flight/arrival-rule';
+import { findAirline, listedFlightNoOk } from '@/lib/airlines/airlines';
 
 const { text, strings } = formReaders;
 
@@ -60,9 +61,13 @@ export const BOOKING_FORM_FIELD = {
   // Book now v2: car type and the flight it meets ('' = none).
   carKind: 'carKind',
   flightItemId: 'flightItemId',
+  /** Batch 4 (BN3): 'day' = a full-trip car priced per vehicle per day; '' = whole trip (clears a stored value). */
+  rateBasis: 'rateBasis',
   segmentArrivalDate: 'segmentArrivalDate',
   segmentAirline: 'segmentAirline',
   segmentFlightNo: 'segmentFlightNo',
+  /** Batch 4 (BN3): per segment, the flight number as the drawer loaded it ('' for a new flight). */
+  segmentFlightNoWas: 'segmentFlightNoWas',
   segmentDepartTime: 'segmentDepartTime',
   segmentArriveTime: 'segmentArriveTime',
   // Item files
@@ -306,6 +311,16 @@ export function parseBookingServiceForm(formData: FormData): ParsedForm<BookingS
       else if (UUID_SHAPE.test(id)) extra.flightItemId = id;
       else fields.push(B.flightItemId);
     }
+    // Batch 4 (BN3): rate basis. 'day' only on a full-trip car with a valid tour end date (the
+    // database checks the same, authz.validate_service_facts, and adds the 365-day bound).
+    if (formData.has(B.rateBasis)) {
+      const basis = value(formData, B.rateBasis);
+      if (basis === '') extra.rateBasis = null;
+      else if (!(CAR_RATE_BASES as readonly string[]).includes(basis)) fields.push(B.rateBasis);
+      else if (basis === 'day' && (extra.carKind !== 'full_trip' || typeof extra.endDate !== 'string')) fields.push(B.rateBasis);
+      else if (basis === 'day' && (daysBetween(date, extra.endDate as string) ?? CAR_DAY_SPAN_MAX + 1) > CAR_DAY_SPAN_MAX) fields.push(B.endDate);
+      else extra.rateBasis = basis as (typeof CAR_RATE_BASES)[number];
+    }
     // Keys the v2 car drawer no longer shows: posted empty = cleared; not posted = kept by the database.
     if (formData.has(B.includedKms) && kms === null) extra.includedKms = null;
     if (formData.has(B.vendor) && vendor === '') extra.vendor = null;
@@ -494,6 +509,7 @@ function flightSegmentExtras(formData: FormData, fields: string[]): Array<Record
   const arrival = strings(formData, B.segmentArrivalDate);
   const airline = strings(formData, B.segmentAirline);
   const flightNo = strings(formData, B.segmentFlightNo);
+  const flightNoWas = strings(formData, B.segmentFlightNoWas);
   const depart = strings(formData, B.segmentDepartTime);
   const arrive = strings(formData, B.segmentArriveTime);
   const rows = Math.max(from.length, to.length, dates.length);
@@ -511,7 +527,11 @@ function flightSegmentExtras(formData: FormData, fields: string[]): Array<Record
     if (al.length > 60) fields.push(`${B.segmentAirline}[${i}]`);
     else if (al !== '') seg.airline = al;
     const no = (flightNo[i] ?? '').trim().toUpperCase().replace(/\s+/g, ' ');
+    const was = (flightNoWas[i] ?? '').trim().toUpperCase().replace(/\s+/g, ' ');
     if (no.length > 12) fields.push(`${B.segmentFlightNo}[${i}]`);
+    // Batch 4 (BN3): a changed number under a listed airline is "CODE - " and 1 to 4 digits. An
+    // unchanged number (an older "AI 470") is never re-checked; an airline not in the list keeps free text.
+    else if (no !== '' && no !== was && findAirline(al) !== null && !listedFlightNoOk(al, no)) fields.push(`${B.segmentFlightNo}[${i}]`);
     else if (no !== '') seg.flightNo = no;
     const d = (depart[i] ?? '').trim();
     if (d !== '' && !time.test(d)) fields.push(`${B.segmentDepartTime}[${i}]`);

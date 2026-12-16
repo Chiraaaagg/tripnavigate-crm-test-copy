@@ -11,6 +11,7 @@ import { HOTEL_REQUEST_SUGGESTIONS, REQUEST_ITEMS_MAX, REQUEST_TEXT_MAX, type Ho
 import { addDays, formatInr, hotelEstimatePaise, isIsoDate, parseCount, paiseToRupeesText, requestItemsFromStored, rupeesToPaise, stayNights } from '@/modules/fulfilment/booking-form-model';
 import { AreaField, SelectField, TextField } from '../b11/controls';
 import { dateText } from '../b11/book-fields';
+import { CityField } from './city-field';
 import { refusalReason } from './autosave-queue';
 import { useFormToast } from './form-toast';
 import { appendParticipants, appendRequests, EditorShell, initialWho, useLiveProblem, WhoChips, type EditorEnv } from './service-editor';
@@ -24,13 +25,23 @@ import type { HotelOption } from './vn-types';
  * occupancy line and the cost estimate); Requests (special requests with
  * "for everyone / for <name>", then inclusions, exclusions or other notes).
  * Nothing under More details. Check-in starts at the last hotel's check-out
- * and nights fill the rest of the trip. Removed from the screen: "Customer
+ * and nights fill the rest of the trip. Batch 4 (BN3, items 01 and 03): City
+ * searches the city list kept in code (typing still allowed) and Room
+ * category is a list (a stored value not in it is kept). Removed from the screen: "Customer
  * asked for", area, bed remarks, purchase budget (set by the server from
  * "Our cost", owner decision D2); stored values stay on older items.
  * Adults and children follow the people chosen (change 6).
  */
 
 const MEAL_PLANS = ['Room only', 'Breakfast', 'Breakfast + dinner', 'All meals', 'Other'];
+/** Batch 4 (BN3, item 03): Room category is a list, still optional. A stored value not in it stays offered and kept. */
+export const ROOM_CATEGORIES = ['Standard', 'Deluxe', 'Super Deluxe', 'Premium', 'Suite', 'Villa', 'Tent or Camp', 'Other'] as const;
+
+/** "Choose", the eight categories, then the stored value when it is not one of them (as Meal plan does). */
+export function roomCategoryOptions(stored: string): Array<{ value: string; label: string }> {
+  const listed = (ROOM_CATEGORIES as readonly string[]).includes(stored);
+  return [{ value: '', label: 'Choose' }, ...ROOM_CATEGORIES.map((c) => ({ value: c, label: c })), ...(stored && !listed ? [{ value: stored, label: stored }] : [])];
+}
 const OPTIONS = HOTEL_REQUEST_SUGGESTIONS.map((s) => ({ value: s, label: s }));
 const RATE_ROWS = [
   { qty: 'rooms', rate: 'roomRate', label: 'Rooms', one: 'room', post: ['rooms', 'roomRateRupees'] },
@@ -134,7 +145,7 @@ export function HotelEditor({ env }: { env: EditorEnv }) {
       ) : null}
       {preferencesOnly ? <p className="m-0 text-sm text-quiet">Saved as preferences: {str(f?.preferences)}. Add the hotel name to save this stay.</p> : null}
       <div className="grid grid-cols-1 gap-4 min-[381px]:grid-cols-2">
-        <TextField id="svc-city" name="city" label="City" value={v.city} onChange={(x) => set('city', x)} maxLength={120} disabled={!env.editable} />
+        <CityField id="svc-city" name="city" value={v.city} onChange={(x) => set('city', x)} maxLength={120} disabled={!env.editable} />
         {env.searchHotels ? (
           <Field htmlFor="svc-hotelName" label="Hotel" hint="Not in the hotel list? Keep typing the name; Purchase checks it.">
             <SearchCombobox<HotelOption>
@@ -183,9 +194,7 @@ export function HotelEditor({ env }: { env: EditorEnv }) {
           Room and meals
         </h3>
         <div className="grid grid-cols-1 gap-4 min-[381px]:grid-cols-2">
-          <Field htmlFor="svc-roomType" label="Room category" optional>
-            <Input id="svc-roomType" value={v.room} onChange={(e) => set('room', e.target.value)} maxLength={120} placeholder="For example: Deluxe" disabled={!env.editable} />
-          </Field>
+          <SelectField id="svc-roomType" name="roomType" label="Room category" optional value={v.room} onChange={(x) => set('room', x)} options={roomCategoryOptions(v.room)} disabled={!env.editable} />
           <SelectField id="svc-mealPlan" name="mealPlan" label="Meal plan" optional value={v.meal} onChange={(x) => set('meal', x)} options={[{ value: '', label: 'Choose' }, ...MEAL_PLANS.map((m) => ({ value: m, label: m })), ...(v.meal && !MEAL_PLANS.includes(v.meal) ? [{ value: v.meal, label: v.meal }] : [])]} disabled={!env.editable} />
         </div>
         <div className="flex justify-between">

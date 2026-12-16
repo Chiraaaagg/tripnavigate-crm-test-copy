@@ -23,12 +23,17 @@ export function ReportPaymentDialog({
   claims,
   reportAction,
   withdrawAction,
+  attachProofAction,
+  removeProofAction,
   initialOpen = false,
 }: {
   dealId: string;
   claims: SalesClaims;
   reportAction: B11Action;
   withdrawAction: B11Action;
+  /** Batch 4 (BN3): "Attach proof" and "Remove" on a reported payment. Absent: proofs show as links only. */
+  attachProofAction?: B11Action;
+  removeProofAction?: B11Action;
   /** Preview gallery: start open. */
   initialOpen?: boolean;
 }) {
@@ -47,7 +52,15 @@ export function ReportPaymentDialog({
           <DialogDescription>What the customer says they paid. It is not money until Accounts checks it.</DialogDescription>
         </DialogHeader>
         <DialogBody>
-          <SalesClaimsPanel dealId={dealId} claims={claims} reportAction={reportAction} withdrawAction={withdrawAction} headingLevel={3} />
+          <SalesClaimsPanel
+            dealId={dealId}
+            claims={claims}
+            reportAction={reportAction}
+            withdrawAction={withdrawAction}
+            attachProofAction={attachProofAction}
+            removeProofAction={removeProofAction}
+            headingLevel={3}
+          />
         </DialogBody>
       </DialogContent>
     </Dialog>

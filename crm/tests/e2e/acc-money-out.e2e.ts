@@ -150,7 +150,7 @@ test.describe('Accounts · Money out: page layout and accessibility', () => {
   test('the Money out tab strip sits under the page heading, current page marked', async ({ page }) => {
     for (const [state, current] of [
       ['pm-accounts-go-ahead', 'Hotel go-ahead'],
-      ['pm-accounts-supplier-payments-to-approve', 'Supplier payments'],
+      // Batch 3: Supplier payments left the retired Money out strip (its own Accounts section now).
       ['pm-accounts-supplier-invoices', 'Supplier invoices'],
       ['pm-accounts-funding', 'Company funding'],
     ] as const) {

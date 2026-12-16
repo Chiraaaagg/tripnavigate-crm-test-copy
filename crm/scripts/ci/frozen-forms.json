@@ -6,7 +6,7 @@
     "'currentSlice' is the slice under way; the guard checks it when no --slice is given. Per slice, 'allow' lists frozen files the slice may add or edit, 'deletes' lists frozen files the slice may only delete (gone from the working tree; once the slice is on main the file is missing at the base too and the entry is history).",
     "Checked by scripts/ci/check-frozen-forms.mjs (CI, pull requests: base origin/main; the run prints the current slice's exceptions). The guard script and its unit test are frozen. Once this file exists at the base it may change in exactly two ways: 'currentSlice' may be set, and new slice entries may be added; every other key, and every slice entry that exists at the base, must stay as it is."
   ],
-  "currentSlice": "QF",
+  "currentSlice": "IS234",
   "frozen": [
     "src/views/booking-form/**",
     "src/views/b11/**",
@@ -37,7 +37,9 @@
     "src/components/ui/choice.tsx",
     "src/components/ui/stepper.tsx",
     "src/components/ui/button.tsx",
-    "src/components/ui/tokens.css"
+    "src/components/ui/tokens.css",
+    "src/views/purchase/supplier-picker.tsx",
+    "src/views/purchase/pretour-card.tsx"
   ],
   "importedByForms": [
     "src/components/FormMessage.tsx",
@@ -289,6 +291,84 @@
         "src/views/booking-form/service-model.ts",
         "src/views/purchase/email-drawer.tsx",
         "tests/unit/check-frozen-forms.test.ts"
+      ],
+      "deletes": []
+    },
+    "PU2": {
+      "note": "Issues batch 2, Purchase (owner's issues doc v2 of 16 December 2026; plan docs implementation/crm-issues-2026-12-12/plan.md Batch 2 and contract-batch2-purchase.md, approved by the owner on 16 December 2026 with all recommended answers, Q5 to Q7 and the item 13 defaults). Item 16: the Add rate form's supplier box becomes one type-ahead 'Supplier or hotel' (new src/views/purchase/supplier-picker.tsx) over every active supplier that is not flight-only plus, on hotel tasks, the hotel list; picking a hotel with no supplier record creates one. Item 14: hotel tasks with a room count and dates open in per-night mode (Room rate per night, Extra bed per night, Child without bed per night, a worked-out 'Total for the stay'); 'The hotel gave one amount' keeps today's whole-stay input; the old 'Or per room per night' helper is removed; the rate tile on work-tab.tsx shows the per-night split. Item 13 and 13b: the supplier e-mail panel (email-drawer.tsx) shows the fixed sender and where replies go, adds 'Copy WhatsApp message' (nothing recorded) and uses the same supplier type-ahead with the preselection of contract 5.3. Item 21: a new pre-tour check card on supplier-confirmed hotel and transfer tasks (new src/views/purchase/pretour-card.tsx: hotel reconfirmation, transfer driver details). Transfer and activity rate forms are unchanged apart from the supplier picker. supplier-picker.tsx and pretour-card.tsx are added to 'frozen' by the lead (declutter precedent). Every other field, step, validation, saved value and recovery behaviour stays. Pictures (tests/e2e/frozen-forms-visual.e2e.ts): the first CI run (16 December 2026) found these pictures differ from main on purpose, at 1280 and 390 px: state pb-task-work-no-rates (the Add rate form: 'Supplier or hotel' type-ahead and per-night inputs) and dialogs purchase-ask-for-rates (sender line, 'Copy WhatsApp message', supplier type-ahead with nothing preselected when two suppliers and no seller of the booked hotel) and purchase-booking-request (sender line, 'Copy WhatsApp message'). Following the DC precedent they are removed from the picture list while PU2 is not on main, and added back unchanged in the first change after PU2 is on main; their before and after pictures (the first run's frozen-forms-differences artifact) go to the owner at step 2b. pb-task-work-final-rate and pb-task-work-transfer were identical to main and stay. No 'per room per night' picture state existed, so none is removed for it, and no picture state is added (a state that cannot open on main cannot be recorded).",
+      "allow": [
+        "src/views/purchase/work-forms.tsx",
+        "src/views/purchase/work-tab.tsx",
+        "src/views/purchase/email-drawer.tsx",
+        "src/views/purchase/supplier-picker.tsx",
+        "src/views/purchase/pretour-card.tsx",
+        "tests/unit/check-frozen-forms.test.ts"
+      ],
+      "deletes": []
+    },
+    "PA": {
+      "note": "Issues batch 3, supplier payment approval (owner's issues doc v2 of 16 December 2026, items 17, 18 and 24; contract docs implementation/crm-issues-2026-12-12/contract-batch3-payments.md, approved by the owner on 16 December 2026). Payments made card: a payment recorded from a request shows ' · request <number>' after the date, and while supplier payment approval is On the record button is replaced by the line 'Accounts records these payments after the Manager approves a request.' Flight task (item 24): the Finish card shows 'Ticket details' and 'Fare payment' (the shared Payments made section, recorded there) side by side from large screens, with 'Still to do' and 'Mark flight done' below; the fare breakup and supplier invoices sit in one fold 'Fare breakup and supplier invoices'. Recording a payment and marking the flight done stay two presses. Every other field, step, validation, saved value and recovery behaviour stays. Picture states left out of tests/e2e/frozen-forms-visual.e2e.ts for this release, because the owner-approved item 24 layout changes every Flight Work tab picture on purpose (re-add them from main after this release merges): flight-ws-work, flight-ws-screenshot, flight-ws-pending-package, flight-ws-change-refused, flight-ws-flight-only, flight-ws-booking-changed, flight-ws-popup-within, flight-ws-popup-over, flight-ws-popup-approved, flight-ws-popup-refused, flight-ws-tickets, flight-ws-legacy-paid, flight-ws-flight-only-margins, flight-ws-flight-only-purchase-holder, flight-ws-flight-only-no-margins, flight-ws-ready, flight-ws-done, flight-ws-invoices, flight-ws-suppliers, flight-ws-manager; dialog flight-mark-done. Every Book now, Purchase and Visa picture, and flight-ws-not-taken and flight-ws-claim-conflict, stay unchanged.",
+      "allow": [
+        "src/views/department/payments-made.tsx",
+        "src/views/flight/finish.tsx",
+        "src/views/flight/money.tsx",
+        "src/views/flight/work-tab.tsx",
+        "tests/unit/check-frozen-forms.test.ts"
+      ],
+      "deletes": []
+    },
+    "BN3": {
+      "note": "Issues batch 4, Book now (owner's issues doc v2 of 16 December 2026, items 01, 03, 04, 05, 07, 11 and 12; plan docs implementation/crm-issues-2026-12-12/plan.md Batch 4, answers Q8 and Q9, approved by the owner on 16 December 2026 with all recommended answers; contract contract-batch4-booknow.md). On the approved Book now form: items 01 and 11, City becomes a search over a list kept in code with typing still allowed (hotel, Bill To, shared customer fields); item 03, Room category becomes a dropdown, still optional, a stored value not in the list kept; item 07, Airline becomes a search and the flight number takes 1 to 4 digits after the locked airline code, saved as 'AI - 470' (an unchanged older number is never re-checked); item 05, a Full trip car is priced per vehicle per day with the total shown (cars saved before stay whole-trip); item 04, Airport pickup and drop fill from the booked flight without asking when there is one choice, with 'Update from flight' when the flight changed; item 12, after the first payment plan is saved a dialog asks whether the advance was received and opens the existing payment report, which now takes an optional proof file, and the Accounts check card shows 'Proof from Sales'. No other field, step, label or rule changes. Pictures (tests/e2e/frozen-forms-visual.e2e.ts; first CI run of claude/issues-b4-booknow, 16 December 2026): the step 3 pictures with the typed Bill To form (bookform-empty, -owner, -gaps, -refused, -no-price, -legacy and -auto --finish) differ only in the Bill To City box (items 01 and 11: the search box placeholder 'Type 2 letters to search' on an empty box, the text position on a filled one); that box is masked on both sides in every Book now picture, and the rest of each picture is still compared. Second CI run: the State box beside it differed too (29 to 33 pixels at 1280): its code is unchanged and its placeholder sits in the same place, but Chromium now draws that text with grey instead of colour (LCD) smoothing, a side effect of the City search box; the State box is masked the same way. The item 12 question adds nothing to step 3 until a plan is saved. Dialog booknow-add-customer: its City box (items 01 and 11) is masked the same way. Dialogs removed because they change on purpose: booknow-add-hotel (items 01 and 03), booknow-add-flight (item 07) and booknow-add-car (items 04 and 05); bn3-places.e2e.ts and bn3-flight-car.e2e.ts cover them, and they rejoin the picture list (and the masks go) in the first change after BN3 is on main. Search box fix (review): src/components/ui/search-combobox.tsx closes its list when focus leaves the box (Tab to the next field), so the list never stays open over the fields below and Escape no longer reaches the drawer behind it; nothing else in the box changes. Car drawer integration fix: switching a new car from the automatic Airport pickup fill to Airport drop (or back) takes out the automatic fill staff did not change, so the other kind can fill from its own flight.",
+      "allow": [
+        "src/views/booking-form/city-field.tsx",
+        "src/views/booking-form/airline-field.tsx",
+        "src/views/booking-form/advance-ask.tsx",
+        "src/views/booking-form/hotel-editor.tsx",
+        "src/views/booking-form/bill-to-card.tsx",
+        "src/views/booking-form/party-fields.tsx",
+        "src/views/booking-form/flight-editor.tsx",
+        "src/views/booking-form/car-editor.tsx",
+        "src/views/booking-form/service-model.ts",
+        "src/views/booking-form/services-step.tsx",
+        "src/views/booking-form/before-submit.tsx",
+        "src/views/booking-form/types.ts",
+        "src/views/b11/book-claims.tsx",
+        "src/views/b11/claim-proofs.tsx",
+        "src/views/b11/accounts-claims.tsx",
+        "src/components/ui/search-combobox.tsx",
+        "tests/unit/check-frozen-forms.test.ts"
+      ],
+      "deletes": []
+    },
+    "IS234": {
+      "note": "Issues batches 2, 3 and 4 released together (owner, 16 December 2026: 'We will put batch 2 3 4 together'). This release slice is the union of the PU2, PA and BN3 exceptions above, with no file beyond them; see each of those entries for what changes and which picture states are left out until after the merge.",
+      "allow": [
+        "src/views/purchase/work-forms.tsx",
+        "src/views/purchase/work-tab.tsx",
+        "src/views/purchase/email-drawer.tsx",
+        "src/views/purchase/supplier-picker.tsx",
+        "src/views/purchase/pretour-card.tsx",
+        "tests/unit/check-frozen-forms.test.ts",
+        "src/views/department/payments-made.tsx",
+        "src/views/flight/finish.tsx",
+        "src/views/flight/money.tsx",
+        "src/views/flight/work-tab.tsx",
+        "src/views/booking-form/city-field.tsx",
+        "src/views/booking-form/airline-field.tsx",
+        "src/views/booking-form/advance-ask.tsx",
+        "src/views/booking-form/hotel-editor.tsx",
+        "src/views/booking-form/bill-to-card.tsx",
+        "src/views/booking-form/party-fields.tsx",
+        "src/views/booking-form/flight-editor.tsx",
+        "src/views/booking-form/car-editor.tsx",
+        "src/views/booking-form/service-model.ts",
+        "src/views/booking-form/services-step.tsx",
+        "src/views/booking-form/before-submit.tsx",
+        "src/views/booking-form/types.ts",
+        "src/views/b11/book-claims.tsx",
+        "src/views/b11/claim-proofs.tsx",
+        "src/views/b11/accounts-claims.tsx",
+        "src/components/ui/search-combobox.tsx"
       ],
       "deletes": []
     }

@@ -114,9 +114,12 @@ export function ticketRangeText(first: string, last: string): string {
   return first === last ? first : `${first} – ${last}`;
 }
 
-/** The 2-character IATA prefix of a flight number ("AI 470" -> "AI", "6E211" -> "6E"); null for a bare number. */
+/**
+ * The 2-character IATA prefix of a flight number ("AI 470" -> "AI", "6E211" -> "6E"); null for a bare number.
+ * Batch 4 (BN3): Book now saves "AI - 470", so a hyphen with optional spaces around it is accepted too.
+ */
 export function carrierFromFlightNo(flightNo: string | null | undefined): string | null {
-  const m = /^([A-Z0-9]{2})\s?\d{1,4}[A-Z]?$/.exec((flightNo ?? '').trim().toUpperCase());
+  const m = /^([A-Z0-9]{2})(?:\s?-\s?|\s)?\d{1,4}[A-Z]?$/.exec((flightNo ?? '').trim().toUpperCase());
   if (!m || !/[A-Z]/.test(m[1]!)) return null;
   return m[1]!;
 }

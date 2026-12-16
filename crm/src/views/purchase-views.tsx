@@ -1,5 +1,5 @@
 import { ClipboardList, FileQuestion } from 'lucide-react';
-import type { GoAheadState, PurchaseQueueFlags } from '@/modules/procurement/contracts';
+import { type GoAheadState, PRETOUR_TEXT, type PurchaseQueueFlags } from '@/modules/procurement/contracts';
 import Link from 'next/link';
 import type React from 'react';
 import { buttonVariants } from '@/components/ui/button';
@@ -55,6 +55,7 @@ import { ClaimTaskForm } from './purchase-forms';
 import { factsSummary, ServiceTypePill } from './service-labels';
 import { WhatSalesBookedCard } from './purchase/what-sales-booked';
 import { bookingWaitsForPackage, goAheadOf, GoAheadBadge, PACKAGE_APPROVED_TEXT, PACKAGE_WAITING_TEXT, waitingForPackage } from './purchase/go-ahead';
+import { pretourChipMatches, pretourRowText } from './purchase/pretour-vm';
 
 /*
  * Purchase screens (Direction A Batch 4, screen plan PU-01 / PU-02, DA-16,
@@ -93,13 +94,15 @@ const linkClass = cn('rounded-chip font-semibold text-brand-strong underline-off
 // Queue: pure helpers (unit-tested in tests/unit/purchase-queue.test.ts)
 // ---------------------------------------------------------------------------
 
-/** Status chips, from the task rows and the queue flags only (no extra read). Prototype QCHIPS, 3 Dec 2026. */
-export const PURCHASE_QUEUE_CHIPS = ['goahead', 'budget', 'open', 'confirmed', 'cancelled'] as const;
+/** Status chips, from the task rows and the queue flags only (no extra read). Prototype QCHIPS, 3 Dec 2026; PU2 adds "pretour". */
+export const PURCHASE_QUEUE_CHIPS = ['goahead', 'budget', 'open', 'pretour', 'confirmed', 'cancelled'] as const;
 export type PurchaseQueueChip = (typeof PURCHASE_QUEUE_CHIPS)[number];
 export const PURCHASE_CHIP_LABEL: Record<PurchaseQueueChip, string> = {
   goahead: PACKAGE_WAITING_TEXT,
   budget: 'Price above budget',
   open: 'Not booked yet',
+  // PU2 (item 21): supplier-confirmed hotel and transfer tasks whose check before travel is due now.
+  pretour: PRETOUR_TEXT.chipLabel,
   confirmed: 'Confirmed',
   cancelled: 'Trip cancelled',
 };
@@ -131,6 +134,8 @@ export function purchaseChipMatches(chip: PurchaseQueueChip, t: PurchaseTaskSumm
       return !confirmed && purchaseOverBudgetWaiting(t, flags);
     case 'open':
       return !confirmed && (t.assignedToYou || !!t.assigneeName);
+    case 'pretour':
+      return pretourChipMatches(flags[t.taskId]);
     case 'confirmed':
       return confirmed;
     case 'cancelled':
@@ -166,9 +171,10 @@ export interface PurchaseQueueModel {
  * QF (review M3): a task of yours that is confirmed but whose trip was then
  * cancelled still needs you (what the supplier keeps and refunds), so it
  * stays under Mine. Reuses the queue's trip-cancelled flag.
+ * PU2 (item 21): so does a confirmed task whose check before travel is due now.
  */
 export function purchaseStillNeedsYou(t: PurchaseTaskSummary, flags: Flags): boolean {
-  return !!flags[t.taskId]?.tripCancelled;
+  return !!flags[t.taskId]?.tripCancelled || pretourChipMatches(flags[t.taskId]);
 }
 
 /** QF: the Purchase Mine tab (own open work plus own tasks a flag still marks). */
@@ -205,6 +211,14 @@ export function purchaseRowNext(t: PurchaseTaskSummary, flags: Flags, canTakeTas
 
 function purchaseRowNextFor(t: PurchaseTaskSummary, flags: Flags, canTakeTasks: boolean): RowNext {
   const href = `/app/purchase/${t.taskId}`;
+  // PU2 (item 21): a check before travel that is due (the holder continues on the Work tab) or done.
+  const pretour = flags[t.taskId]?.pretour;
+  const pretourText = pretourRowText(pretour);
+  if (pretour && pretourText) {
+    return pretour.state === 'due' && t.assignedToYou
+      ? { text: pretourText, button: { label: PRETOUR_TEXT.continueLabel, href: `${href}?tab=work#${PRETOUR_TEXT.cardId}` } }
+      : { text: pretourText };
+  }
   if (t.status === 'supplier_confirmed') return { text: 'Nothing waiting' };
   if (!t.assignedToYou && !t.assigneeName) {
     // DC3: "Take" takes the task from the row; the fallback link opens the task (where the header takes it).

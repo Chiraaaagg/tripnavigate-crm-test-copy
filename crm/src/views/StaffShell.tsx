@@ -83,6 +83,12 @@ export interface ShellViewer {
   canSeeBranchMoney?: boolean;
   /** Sales: Dues of their own Deals. */
   canSeeOwnDues?: boolean;
+  /**
+   * Payment approval (batch 3): Accounts · Supplier payments is open (supplier_payment_counts().open: the
+   * switch is On or a request is still waiting or approved; true when the read failed, the page gate decides).
+   * Optional; defaults to hidden.
+   */
+  canSeeSupplierPayments?: boolean;
 }
 
 /** Two-letter initials for the avatar (decorative; the name is always given in text). */

@@ -1,13 +1,14 @@
 'use client';
 
 import { CheckCheck, FileCheck } from 'lucide-react';
-import { useId, useRef, useState } from 'react';
+import { useId, useRef, useState, type ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card, CardBody, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { cn, focusRing } from '@/components/ui/cn';
 import { Dialog, DialogBody, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Notice } from '@/components/ui/notice';
 import { StatItem, StatList } from '@/components/ui/stat-card';
+import { PA_FLIGHT_TEXT } from '@/modules/payment-approval/contracts';
 import { Submit, type UiResult } from '@/views/accounts/supplier-forms';
 import { formatIst } from '../deal-labels';
 import { FF, type FlightWorkActions } from './actions';
@@ -32,12 +33,26 @@ import type { FlightWorkspace } from './types';
  * pressing it while something is open shows "The flight cannot be marked done
  * yet." with every open item and why, and the database refuses with the full
  * list too. No card description while work is open (the dialog keeps its text).
+ *
+ * Payment approval batch, item 24 (owner, 16 December 2026; contract batch 3
+ * section 8.5): the fare payment is recorded inside this card. From lg the
+ * card has two columns: "Ticket details" (the three figures and the
+ * e-tickets) and "Fare payment" (the shared Payments made section, passed in
+ * as `payment`). Below both, full width: the "Still to do" line and "Mark
+ * flight done". Recording a payment and marking done stay two presses.
  */
 
 const E_TICKET_ACCEPT = 'application/pdf,image/jpeg,image/png,image/webp';
 
 /** DC3 (fixes-desks): the title when "Mark flight done" cannot go ahead (the press while items are open, or a refusal). */
 export const FINISH_BLOCKED_TITLE = 'The flight cannot be marked done yet.';
+
+/** PA item 24 (contract batch 3, 8.5): the headings of the two columns and the open-item line of a missing fare payment. */
+export const FINISH_TEXT = {
+  ticketDetails: PA_FLIGHT_TEXT.ticketDetails,
+  farePayment: PA_FLIGHT_TEXT.farePayment,
+} as const;
+export const FARE_PAYMENT_WHY = PA_FLIGHT_TEXT.whyPayment;
 
 function whyTexts(ws: FlightWorkspace): Record<string, string> {
   const flights = ws.flights;
@@ -58,9 +73,9 @@ function whyTexts(ws: FlightWorkspace): Record<string, string> {
     tickets_pending: pendingPairs.length ? `Still pending: ${pendingPairs.slice(0, 6).join(', ')}${pendingPairs.length > 6 ? ` and ${pendingPairs.length - 6} more` : ''}.` : 'Every flight needs its travellers ticketed.',
     traveller_changed: `${[...new Set(changedNames)].join(', ') || 'A traveller'} changed in the booking after ticketing. Correct the ticket.`,
     fare_approval_pending: 'The Manager still has to approve the fares.',
-    // DC3: the fare paid outside the CRM is recorded under "Payments made" (one payment made on the Deal counts).
-    payment_missing: 'Record the fare paid to the supplier under “Payments made”.',
-    payment_returned: 'Record the fare paid to the supplier under “Payments made”.',
+    // DC3: one payment made on the Deal counts. PA item 24: it is recorded under "Fare payment" in this card.
+    payment_missing: FARE_PAYMENT_WHY,
+    payment_returned: FARE_PAYMENT_WHY,
     eticket_missing: 'Attach the issued e-tickets.',
   };
 }
@@ -119,12 +134,15 @@ export function FinishCard({
   actions,
   eTicketBase,
   paymentTarget = 'cost-payment',
+  payment,
 }: {
   ws: FlightWorkspace;
   actions: FlightWorkActions;
   eTicketBase?: string;
   /** DC3: where "fare payment" jumps (the Payments made card when it is shown). */
   paymentTarget?: string;
+  /** PA item 24: the embedded Payments made section ("Fare payment"), shown beside the ticket details from lg. */
+  payment?: ReactNode;
 }) {
   const done = ws.status.code === 'done';
   const confirmed = ws.flights.reduce((n, f) => n + f.status.confirmed, 0);
@@ -148,12 +166,20 @@ export function FinishCard({
           </div>
         </CardHeader>
         <CardBody className="flex flex-col gap-5">
-          <StatList>
-            <StatItem label="Tickets confirmed" value={String(confirmed)} />
-            <StatItem label="Tickets pending" value={String(Math.max(0, required - confirmed))} />
-            <StatItem label="E-tickets attached" value={String(ws.eTickets.length)} />
-          </StatList>
-          <ETicketSection ws={ws} actions={actions} eTicketBase={eTicketBase} />
+          <div className={payment ? 'grid grid-cols-1 gap-5 lg:grid-cols-2 lg:gap-6' : 'flex flex-col'} data-slot="finish-columns">
+            <section aria-labelledby="finish-tickets-heading" className="flex min-w-0 flex-col gap-4">
+              <h3 id="finish-tickets-heading" className="m-0 text-base font-semibold text-ink">
+                {FINISH_TEXT.ticketDetails}
+              </h3>
+              <StatList>
+                <StatItem label="Tickets confirmed" value={String(confirmed)} />
+                <StatItem label="Tickets pending" value={String(Math.max(0, required - confirmed))} />
+                <StatItem label="E-tickets attached" value={String(ws.eTickets.length)} />
+              </StatList>
+              <ETicketSection ws={ws} actions={actions} eTicketBase={eTicketBase} />
+            </section>
+            {payment ? <div className="min-w-0 border-t border-line pt-5 lg:border-t-0 lg:border-l lg:pt-0 lg:pl-6">{payment}</div> : null}
+          </div>
           {done ? (
             <Notice tone="success" title="Done · ticket issued">
               <p>
@@ -208,9 +234,9 @@ function ETicketSection({ ws, actions, eTicketBase }: { ws: FlightWorkspace; act
   };
   return (
     <section id="eticket" tabIndex={-1} aria-labelledby={`${base}-h`} className={cn('flex flex-col gap-2 rounded-card', focusRing)}>
-      <h3 id={`${base}-h`} className="m-0 text-base font-semibold text-ink">
+      <h4 id={`${base}-h`} className="m-0 text-sm font-semibold text-ink">
         E-ticket documents
-      </h3>
+      </h4>
       {ws.eTickets.length ? (
         <ul className="m-0 flex list-none flex-col gap-1 p-0 text-sm">
           {ws.eTickets.map((e) => (

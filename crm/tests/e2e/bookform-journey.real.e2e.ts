@@ -286,7 +286,8 @@ test.describe('Booking form on a real local stack', () => {
       await car.getByLabel('Tour end').fill('2026-12-07');
       await car.getByRole('button', { name: 'Save car' }).click();
       await expect(car).toBeHidden({ timeout: 30_000 });
-      await expect(main.getByRole('region', { name: /^Cars/ })).toContainText('₹50,000', { timeout: 30_000 });
+      // Batch 4 (BN3, item 05): a new Full trip car is priced per vehicle per day: 7 days × 2 vehicles × ₹25,000.
+      await expect(main.getByRole('region', { name: /^Cars/ })).toContainText('₹3,50,000', { timeout: 30_000 });
 
       await main.getByRole('group', { name: 'Choose services' }).getByRole('button', { name: /Flights/ }).click();
       await main.getByRole('button', { name: 'Add flight', exact: true }).click();

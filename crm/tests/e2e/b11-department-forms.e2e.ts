@@ -62,20 +62,22 @@ test.describe('B1.1 department cost block', () => {
   // per-passenger fares confirmed with the tickets are the only flight cost record. Track C points the old
   // b11-flight-task-* states at the new Flight workspace; the rules these tests covered are checked there.
   // Declutter DC3 (3 Dec 2026): the direct payment, the ₹50,000 rule, the payment request and the Accounts review are
-  // gone; the fare paid to the supplier is recorded under the shared "Payments made" card.
+  // gone; the fare paid to the supplier is recorded under the shared "Payments made" card (since issues batch 3,
+  // item 24: the "Fare payment" section of "Finish this flight").
   test('Flight: travellers on this flight; the fare paid is recorded under "Payments made"', async ({ page }) => {
     await open(page, 'b11-flight-task-cost-empty');
     const main = page.locator('main');
     // Kept: the travellers on this flight are listed (D7: by name).
     await expect(main).toContainText('Example Traveller One');
     // Kept: the fares confirmed with the tickets are the flight cost; no manual cost form.
-    await expect(page.getByRole('region', { name: 'Cost and payment' })).toBeVisible();
+    // Issues batch 3, item 24: the card is "Fare breakup and supplier invoices", folded to one line before Finish.
+    await expect(page.locator('details#step-payment > summary')).toContainText('Fare breakup and supplier invoices');
     await expect(main.getByRole('button', { name: 'Record a cost' })).toHaveCount(0);
     // Retired with DC3: no direct payment, no payment request, no ₹50,000 rule.
     await expect(main.getByRole('button', { name: /^Record direct payment/ })).toHaveCount(0);
     await expect(main.getByRole('button', { name: /^Raise payment request/ })).toHaveCount(0);
     await expect(main).not.toContainText('₹50,000');
-    const paid = page.getByRole('region', { name: 'Payments made' });
+    const paid = page.getByRole('region', { name: 'Fare payment' });
     await expect(paid).toContainText('Approved budget');
     await expect(paid.getByRole('button', { name: 'Record a payment made' })).toBeVisible();
   });
@@ -95,7 +97,7 @@ test.describe('B1.1 department cost block', () => {
     const main = page.locator('main');
     await expect(main).not.toContainText('Above ₹50,000 for this supplier on this Deal');
     await expect(main.getByRole('button', { name: /^Raise payment request/ })).toHaveCount(0);
-    await expect(page.getByRole('region', { name: 'Payments made' }).getByRole('button', { name: 'Record a payment made' })).toBeEnabled();
+    await expect(page.getByRole('region', { name: 'Fare payment' }).getByRole('button', { name: 'Record a payment made' })).toBeEnabled();
   });
 
   test('a payment made is a record, never an approval or an Accounts review', async ({ page }) => {
@@ -105,16 +107,16 @@ test.describe('B1.1 department cost block', () => {
     await expect(main).not.toContainText('returned by Accounts');
     await expect(main.getByRole('button', { name: 'Fix and send the payment again' })).toHaveCount(0);
     await open(page, 'b11-flight-task-cost-sent');
-    const paid = page.getByRole('region', { name: 'Payments made' });
+    const paid = page.getByRole('region', { name: 'Fare payment' });
     await expect(paid).toContainText('Part paid');
     await expect(paid).toContainText('Proof: reference SYNUTR0901');
     await expect(paid).toContainText('Recorded by Synthetic Flight Jodhpur');
     // "Approved budget" is the budget line; the payment itself is never described as waiting for an approval.
     await expect(paid).not.toContainText(/waiting for (an )?approval|payment approval|with Accounts/i);
-    // R3 (O9): once the payment step is done, Cost and payment folds to one line on the Work tab; open it to read the card.
+    // Issues batch 3, item 24: "Fare breakup and supplier invoices" is one folded line on the Work tab; open it to read the card.
     const paymentFold = page.locator('details#step-payment');
     if ((await paymentFold.count()) > 0 && (await paymentFold.getAttribute('open')) === null) await paymentFold.locator('summary').click();
-    await expect(page.getByRole('region', { name: 'Cost and payment' })).not.toContainText(/waiting for (an )?approval|payment approval/i);
+    await expect(page.locator('#cost-payment')).not.toContainText(/waiting for (an )?approval|payment approval/i);
     await pillsHaveIconAndWord(page);
   });
 });

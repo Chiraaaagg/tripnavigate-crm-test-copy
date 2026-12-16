@@ -16,7 +16,9 @@ import type {
   SupplierEmailStatus,
   SupplierFields,
   SupplierServiceType,
+  PretourSummary,
 } from './contracts';
+import { PretourSummarySchema } from './pretour-commands';
 import { CONFLICT_STATES, stateMatches } from '@/lib/sqlstate';
 
 /**
@@ -54,6 +56,10 @@ export const PROCUREMENT_ERROR_STATES: Record<ProcurementErrorCode, string | rea
   already_decided: '55000',
   duplicate_request: '23505',
   not_configured: '55000',
+  // Issues batch 2 (PU2, 20261217000120): per-night rates and suppliers made from hotels.
+  stay_incomplete: '55000',
+  total_changed: CONFLICT_STATES,
+  supplier_archived: '55000',
 };
 
 const SESSION_STATES = new Set(['PGRST301', 'PGRST302', 'PGRST303', '401']);
@@ -124,6 +130,16 @@ export const PROCUREMENT_ISSUE_CODES = [
 ] as const satisfies readonly ProcurementIssueCode[];
 
 const SERVICE_TYPES = ['hotel', 'transfer', 'activity'] as const satisfies readonly SupplierServiceType[];
+/**
+ * PU2: a supplier marked "hotel; flight" by an import must not break the
+ * task page. The read accepts 'flight'; the record keeps only the Purchase
+ * types (a flight-only supplier, which supplier_list leaves out anyway,
+ * reads with no types).
+ */
+const SupplierServiceTypesSchema = z
+  .array(z.enum([...SERVICE_TYPES, 'flight'] as const))
+  .min(1)
+  .transform((types) => types.filter((t): t is SupplierServiceType => t !== 'flight'));
 const QUOTE_STATUSES = ['open', 'withdrawn', 'selected'] as const satisfies readonly QuoteStatus[];
 const COST_STAGES = ['proposed', 'committed'] as const satisfies readonly CostStage[];
 const EVIDENCE_KINDS = ['quote', 'supplier_confirmation', 'other'] as const satisfies readonly PurchaseEvidenceKind[];
@@ -137,7 +153,7 @@ const SupplierSchema = z.object({
   supplierId: z.uuid(),
   legalEntityId: z.uuid(),
   name: z.string().min(1),
-  serviceTypes: z.array(z.enum(SERVICE_TYPES)).min(1),
+  serviceTypes: SupplierServiceTypesSchema,
   city: nullableText,
   contactName: nullableText,
   contactPhone: nullableText,
@@ -207,6 +223,14 @@ const EMAIL_STATUSES = ['marked_sent', 'queued', 'sent', 'failed'] as const sati
 const CANCELLATION_STATUSES = ['open', 'charges_entered', 'sent_to_manager', 'approved'] as const satisfies readonly CancellationStatus[];
 /** Absent on a database before the Purchase build: null. */
 const later = <T extends z.ZodType>(schema: T) => schema.nullable().optional().transform((v) => v ?? null);
+
+/** PU2 (20261217000130): the counts of one hotel stay; on a quote, the counts its total was worked out from. */
+const NightCountsSchema = z.object({
+  rooms: z.number().int().nonnegative(),
+  nights: z.number().int().nonnegative(),
+  extraBeds: z.number().int().nonnegative(),
+  childrenWithoutBed: z.number().int().nonnegative(),
+});
 
 const GoAheadSchema = z.object({
   state: z.enum(GO_AHEAD_STATES),
@@ -299,6 +323,11 @@ const WorkspaceSchema = z.object({
       createdByName: nullableText,
       perRoomNightPaise: later(paise),
       note: later(z.string().max(300)),
+      // PU2 (20261217000130); absent on an older database.
+      roomNightPaise: later(paise),
+      extraBedNightPaise: later(paise),
+      noBedNightPaise: later(paise),
+      nightCounts: later(NightCountsSchema),
     }),
   ),
   costVersions: z.array(
@@ -348,6 +377,8 @@ const WorkspaceSchema = z.object({
     }))
     .optional()
     .transform((v) => v ?? []),
+  // PU2 (20261217000130): hotel tasks; null otherwise and on an older database.
+  stayCounts: later(NightCountsSchema),
 });
 export type WorkspaceRecord = z.output<typeof WorkspaceSchema>;
 
@@ -415,14 +446,22 @@ export async function purchaseWorkspace(client: RpcClient, taskId: string): Prom
 }
 
 export interface QuoteInput {
-  supplierId: string;
+  /** PU2: exactly one of supplierId and supplierHotelId is set. */
+  supplierId: string | null;
+  /** PU2: a hotel from the hotel list picked as the supplier (hotel tasks); the database finds or creates its supplier record. */
+  supplierHotelId?: string | null;
   /** Hotel name, or the service name for transfer and activity tasks. */
   hotelName: string;
   roomType: string | null;
   mealPlan: string | null;
-  quotedCostPaise: string;
+  /** Required on the lump-sum path; on the per-night path the worked-out total the form showed (the database answers total_changed when it differs). */
+  quotedCostPaise: string | null;
   holdUntil: string | null;
   cancellationTerms: string | null;
+  /** PU2: per-night rates (hotel tasks). roomNightPaise set = per-night path. Omitted from the call when null. */
+  roomNightPaise?: string | null;
+  extraBedNightPaise?: string | null;
+  noBedNightPaise?: string | null;
   /** Purchase build: optional rate per room per night (hotel only). Omitted from the call when null. */
   perRoomNightPaise?: string | null;
   /** Purchase build: optional short note (up to 300 characters). Omitted from the call when null. */
@@ -446,16 +485,40 @@ export async function quoteAdd(client: RpcClient, taskId: string, requestId: str
       // Accounts phase 3 (20261205000520): absent on a replayed or older reply.
       contractState: z.enum(['none', 'matches', 'differs', 'ended']).optional(),
       contractTotalPaise: paise.nullable().optional(),
+      // PU2 (20261217000120): the supplier used (made from a hotel when supplierHotelId was sent) and the saved total.
+      supplierId: z.uuid().optional(),
+      quotedCostPaise: paise.optional(),
     }),
     await invoke(client, fn, { p_task_id: taskId, p_request_id: requestId, p_fields: quoteFields(fields) }),
   );
 }
 
-/** Older databases refuse unknown keys: the Purchase build keys are sent only when set. */
-function quoteFields(fields: QuoteInput): Record<string, string | null> {
-  const { perRoomNightPaise, note, catalogueHotelId, roomTypeId, mealPlanCode, contractDeviationReason, ...base } = fields;
+/** Older databases refuse unknown keys: the Purchase build and PU2 keys are sent only when set. */
+export function quoteFields(fields: QuoteInput): Record<string, string | null> {
+  const {
+    supplierId,
+    supplierHotelId,
+    quotedCostPaise,
+    roomNightPaise,
+    extraBedNightPaise,
+    noBedNightPaise,
+    perRoomNightPaise,
+    note,
+    catalogueHotelId,
+    roomTypeId,
+    mealPlanCode,
+    contractDeviationReason,
+    ...base
+  } = fields;
   return {
     ...base,
+    ...(supplierId ? { supplierId } : {}),
+    ...(supplierHotelId ? { supplierHotelId } : {}),
+    ...(quotedCostPaise ? { quotedCostPaise } : {}),
+    // PU2: '0' is a typed zero (the hotel does not charge), so only null leaves a rate out.
+    ...(roomNightPaise ? { roomNightPaise } : {}),
+    ...(extraBedNightPaise != null ? { extraBedNightPaise } : {}),
+    ...(noBedNightPaise != null ? { noBedNightPaise } : {}),
     ...(perRoomNightPaise ? { perRoomNightPaise } : {}),
     ...(note ? { note } : {}),
     ...(catalogueHotelId ? { catalogueHotelId } : {}),
@@ -874,20 +937,30 @@ export async function dealCancellationSummary(client: RpcClient, dealId: string)
   return parse(fn, DealCancellationSchema.nullable(), await invoke(client, fn, { p_deal_id: dealId }));
 }
 
+export interface QueueFlagRecord {
+  taskId: string;
+  goAheadState: GoAheadState;
+  tripCancelled: boolean;
+  /** PU2 (20261217000220): null when no pre-tour check applies (and on an older database). */
+  pretour: PretourSummary | null;
+}
+
 /** Purchase queue flags (purchase_task_list additions); other keys of the row are read by the fulfilment module. */
-export async function purchaseQueueFlags(client: RpcClient): Promise<Array<{ taskId: string; goAheadState: GoAheadState; tripCancelled: boolean }>> {
+export async function purchaseQueueFlags(client: RpcClient): Promise<QueueFlagRecord[]> {
   const fn = 'purchase_task_list';
   const data = await invoke(client, fn, {});
   if (data === null) return [];
-  return parse(
-    fn,
-    z.array(
-      z.object({
-        taskId: z.uuid(),
-        goAheadState: z.enum(GO_AHEAD_STATES).optional().transform((v) => v ?? 'not_needed'),
-        tripCancelled: z.boolean().optional().transform((v) => v ?? false),
-      }),
-    ),
-    data,
+  // Built at call time: pretour-commands.ts may import from this module.
+  const schema = z.array(
+    z.object({
+      taskId: z.uuid(),
+      goAheadState: z.enum(GO_AHEAD_STATES).optional().transform((v) => v ?? 'not_needed'),
+      tripCancelled: z.boolean().optional().transform((v) => v ?? false),
+      pretour: z
+        .nullable(PretourSummarySchema)
+        .optional()
+        .transform((v) => (v ?? null) as PretourSummary | null),
+    }),
   );
+  return parse(fn, schema, data);
 }

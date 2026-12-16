@@ -31,6 +31,7 @@ import { type FieldRef, type UiResult } from '../b11/form-kit';
 import { reasonRole, SaveRecovery, useAutosave } from './autosave-queue';
 import type { B11Action, BookNowView } from '../b11/shapes';
 import { AddCustomerDialog, PartyPicker, PartyStatus } from './bill-to-parties';
+import { CityField } from './city-field';
 import type { PartyActions, PartyCheckStatus, PartyOption } from './vn-types';
 import { HiddenDraftInputs, editableOf, errFor, useShownRefusal } from './form-helpers';
 import { InlineNote, SectionBody, SectionCard } from './parts';
@@ -363,7 +364,7 @@ export function BillToCard({
           </div>
           <div className="grid grid-cols-1 gap-4 min-[381px]:grid-cols-2">
             <TextField id={F.addressLine1} name="addressLine1" label="Address" value={b.addressLine1} onChange={(x) => set('addressLine1', x)} error={err('addressLine1')} maxLength={200} autoComplete="address-line1" disabled={!editable} className="min-[381px]:col-span-2" />
-            <TextField id={F.billingCity} name="billingCity" label="City" value={b.city} onChange={(x) => set('city', x)} error={err('billingCity')} maxLength={120} disabled={!editable} />
+            <CityField id={F.billingCity} name="billingCity" value={b.city} onChange={(x) => set('city', x)} error={err('billingCity')} maxLength={120} disabled={!editable} />
             <SelectField
               id={F.stateCode}
               name="stateCode"

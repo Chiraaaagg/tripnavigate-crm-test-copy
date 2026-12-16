@@ -34,6 +34,7 @@ import {
 import {
   BOOKING_FORM_FIELD_ID,
   carEstimatePaise,
+  carRateDays,
   flightEstimatePaise,
   flightFareEstimatePaise,
   type FareTravellerType,
@@ -323,7 +324,8 @@ export function estimateView(
       }),
     };
   }
-  if (estimate.kind === 'transfer' && serviceType === 'transfer') return { estimate, totalPaise: carEstimatePaise(num(facts.quantity) ?? 1, estimate.vehicleRatePaise) };
+  // Batch 4 (BN3): × days from first to last day when the car is priced per day.
+  if (estimate.kind === 'transfer' && serviceType === 'transfer') return { estimate, totalPaise: carEstimatePaise(num(facts.quantity) ?? 1, estimate.vehicleRatePaise, carRateDays(facts)) };
   if (estimate.kind === 'flight' && serviceType === 'flight') {
     return { estimate, totalPaise: counts ? flightFareEstimatePaise({ ...estimate, counts }) : flightEstimatePaise(estimate.fareTotalPaise) };
   }

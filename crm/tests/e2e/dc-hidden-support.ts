@@ -25,7 +25,6 @@ export const CLOSED_PAGES = [
   '/app/accounts/customers',
   `/app/accounts/customers/${ID}`,
   '/app/accounts/go-ahead',
-  '/app/accounts/supplier-payments',
   '/app/accounts/supplier-invoices',
   '/app/accounts/funding',
   '/app/accounts/expenses',
@@ -48,7 +47,6 @@ export const CLOSED_PAGES = [
 export const CLOSED_FILES = [
   `/app/accounts/tally/exports/${ID}/csv`,
   `/app/accounts/tally/exports/${ID}/xml`,
-  `/app/accounts/supplier-payments/files/${ID}`,
   `/app/accounts/refunds/evidence/${ID}`,
   `/app/accounts/customers/${ID}/files/${ID}`,
   `/app/purchase/rate-contracts/files/${ID}`,
@@ -57,6 +55,14 @@ export const CLOSED_FILES = [
   `/app/itineraries/sources/${ID}`,
   `/app/deals/${ID}/documents/${ID}/pdf`,
 ] as const;
+
+/**
+ * Payment approval (batch 3, contract 7.4): no longer statically hidden. Their own gate
+ * (assertSupplierPaymentsOpen) answers "not found" to everyone who may not use Accounts, and to Accounts
+ * too while the switch is Off and no request waits.
+ */
+export const SWITCH_GATED_PAGES = ['/app/accounts/supplier-payments'] as const;
+export const SWITCH_GATED_FILES = [`/app/accounts/supplier-payments/files/${ID}`, '/app/accounts/supplier-payments/export'] as const;
 
 /** Addresses kept open on purpose, with the roles that open them (contract 2.1 and section 3). */
 export const KEPT_OPEN = [

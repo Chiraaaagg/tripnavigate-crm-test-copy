@@ -74,6 +74,18 @@ const CLOSED: Array<{ name: string; file: string; line: number; sql: string; arg
     args: () => [crypto.randomUUID(), 1] },
 ];
 
+/**
+ * Issues batch 3 (payment approval) re-created five of these bodies and purchase_has_live_payment; each
+ * one's newest source is now its PA migration, which already carries the gate (see tests/db/pa-*.test.ts).
+ */
+const PA_SOURCE: Record<string, { file: string; line: number }> = {
+  supplier_payment_request_create: { file: '20261218000300_pa_request_commands.sql', line: 95 },
+  supplier_payment_request_resubmit: { file: '20261218000300_pa_request_commands.sql', line: 104 },
+  supplier_payment_decide: { file: '20261218000300_pa_request_commands.sql', line: 350 },
+  supplier_add_beneficiary: { file: '20261218000320_pa_bank_details.sql', line: 64 },
+  supplier_approve_beneficiary: { file: '20261218000320_pa_bank_details.sql', line: 122 },
+};
+
 async function switchOn(on = true): Promise<void> {
   await resetActor(db);
   await owner('update public.workflow_settings set payments_tracking = $1 where id', [on]);
@@ -153,15 +165,22 @@ describe('static proof of the replaced bodies', () => {
                 has_function_privilege('anon', p.oid, 'execute') as anon, has_function_privilege('authenticated', p.oid, 'execute') as auth
          from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and p.proname = $1`, [c.name]);
       expect(rows, c.name).toHaveLength(1);
+      const pa = PA_SOURCE[c.name];
+      if (pa) {
+        // Issues batch 3: the body is exactly its PA source (the gate is written there).
+        expect(rows[0]!.src, c.name).toBe(sourceBody(pa.file, pa.line));
+        expect(rows[0], c.name).toMatchObject({ secdef: true, config: ['search_path=""'], anon: false, auth: true });
+        continue;
+      }
       const source = sourceBody(c.file, c.line);
       expect(source.split('\nbegin\n'), `${c.name}: one top-level begin`).toHaveLength(2);
       expect(rows[0]!.src, c.name).toBe(source.replace('\nbegin\n', `\nbegin\n${GATE_LINE}\n`));
       expect(rows[0], c.name).toMatchObject({ secdef: true, config: ['search_path=""'], anon: false, auth: true });
     }
     const [live] = await db.query<{ src: string }>(`select prosrc as src from pg_proc where oid = 'authz.purchase_has_live_payment(uuid)'::regprocedure`);
-    expect(live!.src).toContain("select not authz.dc_switch_on('payments_tracking') and exists (");
-    expect(live!.src.replace("select not authz.dc_switch_on('payments_tracking') and exists (", 'select exists ('))
-      .toBe(sourceBody('20261130000200_supplier_money.sql', 569));
+    // Issues batch 3 (20261218000300): an approval-flow request still waiting or approved counts while the switch is On.
+    expect(live!.src).toContain("(not authz.dc_switch_on('payments_tracking') and p.status in ('pending', 'approved', 'paid', 'verified'))");
+    expect(live!.src).toBe(sourceBody('20261218000300_pa_request_commands.sql', 430));
     const [cancel] = await db.query<{ src: string }>(
       `select prosrc as src from pg_proc where oid = 'public.supplier_payment_request_cancel(uuid, integer, uuid)'::regprocedure`);
     expect(cancel!.src).not.toContain('dc_money_out_refuse');

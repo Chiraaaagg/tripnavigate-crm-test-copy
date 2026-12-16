@@ -94,6 +94,8 @@ describe('admin_set_workflow_setting: the three new keys', () => {
         packageSingleApproval: key === 'package_single_approval',
         paymentsTracking: key === 'payments_tracking',
         receiptOnePerson: key === 'receipt_one_person',
+        // Issues batch 3 (20261218000100): the fourth key, Off here (tests/db/pa-switch.test.ts covers it).
+        supplierPaymentApproval: false,
       });
       const again = await one<Setting>(SUPER, SETTING_SQL, [key, true, REASON]);
       expect(again).toMatchObject({ changed: false, before: true, after: true });
@@ -145,7 +147,8 @@ describe('reads', () => {
   it('dc_switches_get: every signed-in staff member; anonymous and the service role are refused', async () => {
     await asOwner(db, async () => {
       for (const actor of [OWNER, MANAGER, ACCOUNTS, PURCHASE, SUPER]) {
-        expect(await one(actor, GET_SQL)).toEqual({ packageSingleApproval: false, paymentsTracking: false, receiptOnePerson: false });
+        // Issues batch 3 (20261218000100) adds supplierPaymentApproval.
+        expect(await one(actor, GET_SQL)).toEqual({ packageSingleApproval: false, paymentsTracking: false, receiptOnePerson: false, supplierPaymentApproval: false });
       }
       await refused(ANON, GET_SQL, [], '42501');
       await refused(SVC, GET_SQL, [], '42501');
@@ -156,11 +159,12 @@ describe('reads', () => {
     await asOwner(db, async () => {
       const before = await one<States>(SUPER, STATES_SQL);
       expect(before).toMatchObject({ readable: true, canSwitch: true });
-      expect(before.switches.map((s) => [s.key, s.state, s.lastChange])).toEqual(KEYS.map((k) => [k, 'off', null]));
+      // Issues batch 3 (20261218000100): supplier_payment_approval is the fourth row.
+      expect(before.switches.map((s) => [s.key, s.state, s.lastChange])).toEqual([...KEYS, 'supplier_payment_approval'].map((k) => [k, 'off', null]));
       await one(SUPER, SETTING_SQL, ['receipt_one_person', true, REASON]);
       const after = await one<States>(SUPER, STATES_SQL);
       expect(after.switches.map((s) => [s.key, s.state])).toEqual([
-        ['package_single_approval', 'off'], ['payments_tracking', 'off'], ['receipt_one_person', 'on']]);
+        ['package_single_approval', 'off'], ['payments_tracking', 'off'], ['receipt_one_person', 'on'], ['supplier_payment_approval', 'off']]);
       expect(after.switches[2]!.lastChange).not.toBeNull();
     });
   });

@@ -35,6 +35,8 @@ const DC_ROWS = [
   ['package_single_approval', 'One approval per package'],
   ['payments_tracking', 'Payments made tracking'],
   ['receipt_one_person', 'One-person payment check'],
+  // Issues batch 3 (contract 8.7).
+  ['supplier_payment_approval', 'Supplier payment approval'],
 ] as const;
 
 test.describe('Settings frame', () => {
@@ -152,11 +154,13 @@ test.describe('Bell', () => {
     await expect(panel.getByRole('link', { name: /^Open\W+Package approved\. You may book all 3 hotels\.$/ })).toHaveAttribute('href', /^\/app\/purchase\/[0-9a-f-]+$/);
     await expect(panel.getByRole('link', { name: /^Open\W+Accounts returned package SYN-JOD-215$/ })).toHaveAttribute('href', /^\/app\/deals\//);
     // Older notices of closed areas: the text stays, there is no Open link and no link to a closed page.
-    await expect(panel).toContainText('Payment request SP-2026-000043 approved — record the payment');
+    // Issues batch 3 (contract 7.4): Supplier payments is no longer a closed area; its notice opens the Accounts page
+    // (the page itself answers not found while the switch is Off and nothing waits).
+    await expect(panel).toContainText('Payment request SP-2026-000043 approved. Pay the supplier, then record it.');
     await expect(panel).toContainText('Go-ahead on SYN-JOD-211 approved');
-    await expect(panel.getByRole('link', { name: /^Open\W+Payment request SP-2026-000043/ })).toHaveCount(0);
+    await expect(panel.getByRole('link', { name: /^Open\W+Payment request SP-2026-000043/ })).toHaveAttribute('href', '/app/accounts/supplier-payments');
     await expect(panel.getByRole('link', { name: /^Open\W+Go-ahead on SYN-JOD-211/ })).toHaveCount(0);
-    await expect(panel.locator('a[href^="/app/accounts/"]')).toHaveCount(0);
+    await expect(panel.locator('a[href^="/app/accounts/"]:not([href="/app/accounts/supplier-payments"])')).toHaveCount(0);
   });
 
   test('history keeps every notice, closed areas included, without links', async ({ page }) => {
@@ -168,11 +172,11 @@ test.describe('Bell', () => {
       'Accounts returned package SYN-JOD-215',
       'Package approved. You may book all 3 hotels.',
       'Accounts approved package SYN-JOD-213',
-      'Payment request SP-2026-000043 approved — record the payment',
+      'Payment request SP-2026-000043 approved. Pay the supplier, then record it.',
       'Go-ahead on SYN-JOD-211 approved',
     ]) {
       await expect(panel, text).toContainText(text);
     }
-    await expect(panel.locator('a[href^="/app/accounts/"]')).toHaveCount(0);
+    await expect(panel.locator('a[href^="/app/accounts/"]:not([href="/app/accounts/supplier-payments"])')).toHaveCount(0);
   });
 });

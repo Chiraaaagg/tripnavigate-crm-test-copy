@@ -173,8 +173,8 @@ test.describe('Switch rows (DA-253 to DA-256, R1 C6)', () => {
     const rows = page.locator('#feature-switches [data-slot="setting-row"]');
     // Deals work filters (20261211000100), phone search (20261211000200), staff walkthrough (20261211000300) and
     // the three declutter change-over switches (20261214000100). Declutter (DC6): Referral drafts has no row (it is
-    // off with Quotations), so ten rows.
-    await expect(rows).toHaveCount(10);
+    // off with Quotations); issues batch 3 adds Supplier payment approval (20261218000100), so eleven rows.
+    await expect(rows).toHaveCount(11);
     await expect(page.locator('#feature-switches')).not.toContainText('Referral drafts');
     await expect(rows.nth(0)).toContainText('Book now (service list)');
     await expect(rows.nth(0)).toContainText('State: On');
@@ -192,7 +192,7 @@ test.describe('Switch rows (DA-253 to DA-256, R1 C6)', () => {
     // It is not a toggle: no switch or checkbox role, one "Change" per row.
     await expect(page.locator('#feature-switches').getByRole('switch')).toHaveCount(0);
     await expect(page.locator('#feature-switches').getByRole('checkbox')).toHaveCount(0);
-    await expect(page.locator('#feature-switches').getByRole('button', { name: /^Change ./ })).toHaveCount(10);
+    await expect(page.locator('#feature-switches').getByRole('button', { name: /^Change ./ })).toHaveCount(11);
     // Big switches: read only, no Change at all, the "not here" line.
     const live = page.locator('#feature-read-only [data-slot="setting-row"]');
     await expect(live).toHaveCount(2);
@@ -297,8 +297,9 @@ test.describe('Switch rows (DA-253 to DA-256, R1 C6)', () => {
   test('D12: the staff notices switch is a row on Features (Super Admin), with its own dialog and an optional reason', async ({ page }) => {
     await open(page, 'acc2-settings-features');
     const row = page.locator('[data-slot="setting-row"][data-key="staff_notices"]');
-    // Ten workflow switches (Referral drafts has no row since the declutter, DC6) plus the staff notices row.
-    await expect(page.locator('#feature-switches [data-slot="setting-row"]')).toHaveCount(11);
+    // Eleven workflow switches (Referral drafts has no row since the declutter, DC6; issues batch 3 adds Supplier
+    // payment approval) plus the staff notices row.
+    await expect(page.locator('#feature-switches [data-slot="setting-row"]')).toHaveCount(12);
     await expect(row).toContainText('Staff notices (the bell)');
     await expect(row).toContainText('State: On');
     await row.getByRole('button', { name: 'Change Staff notices (the bell)' }).click();

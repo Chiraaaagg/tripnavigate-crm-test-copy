@@ -13,6 +13,7 @@ import {
   homeSummaryText,
   HomeView,
   NO_HOME_ROLES,
+  purchaseChangeRows,
   supplierMoneyRows,
   visaRows,
   type HomeRow,
@@ -227,6 +228,29 @@ describe('flightRows and visaRows', () => {
     } as unknown as Parameters<typeof visaRows>[0];
     const keys = visaRows(counts, { ...NO_HOME_ROLES, visa: true }).map((r) => r.key);
     expect(keys).toEqual(['visaApplicantsWaitingResult', 'visaHandoverPending', 'visaTravellerChanged']);
+  });
+});
+
+describe('purchaseChangeRows (purchase_home_counts; issues batch 2, PU2 item 21)', () => {
+  const T1 = 'a0000000-0000-4000-8000-000000000001';
+  const purchase = { ...NO_HOME_ROLES, purchase: true };
+
+  it('"Checks before travel due" opens the earliest task at the pre-tour card, else my Purchase tasks on the chip', () => {
+    const rows = purchaseChangeRows({ purchaseBookingChanged: 0, purchaseBookingChangedTaskId: null, purchasePretourDue: 2, purchasePretourTaskId: T1 }, purchase);
+    expect(shape(rows)).toEqual([['purchasePretourDue', 'Checks before travel due', 2, `/app/purchase/${T1}?tab=work#work-pretour`]]);
+    expect(rows.map(homeRowButtonText)).toEqual(['Open the task']);
+    const mine = purchaseChangeRows({ purchaseBookingChanged: 0, purchaseBookingChangedTaskId: null, purchasePretourDue: 1, purchasePretourTaskId: null }, purchase);
+    expect(shape(mine)).toEqual([['purchasePretourDue', 'Checks before travel due', 1, '/app/purchase?show=mine&chip=pretour']]);
+  });
+
+  it('hidden at 0, at null and on an older read without the keys; the booking-changed row is unchanged beside it', () => {
+    expect(purchaseChangeRows({ purchaseBookingChanged: 0, purchaseBookingChangedTaskId: null, purchasePretourDue: 0, purchasePretourTaskId: null }, purchase)).toEqual([]);
+    expect(purchaseChangeRows({ purchaseBookingChanged: 0, purchaseBookingChangedTaskId: null, purchasePretourDue: null }, purchase)).toEqual([]);
+    expect(purchaseChangeRows({ purchaseBookingChanged: 0, purchaseBookingChangedTaskId: null }, purchase)).toEqual([]);
+    const both = purchaseChangeRows({ purchaseBookingChanged: 1, purchaseBookingChangedTaskId: T1, purchasePretourDue: 1, purchasePretourTaskId: T1 }, purchase);
+    expect(both.map((r) => r.key)).toEqual(['purchaseBookingChanged', 'purchasePretourDue']);
+    // Not a Purchase holder: no row, whatever the counts.
+    expect(purchaseChangeRows({ purchaseBookingChanged: 1, purchaseBookingChangedTaskId: T1, purchasePretourDue: 1, purchasePretourTaskId: T1 }, NO_HOME_ROLES)).toEqual([]);
   });
 });
 

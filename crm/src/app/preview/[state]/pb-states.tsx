@@ -17,7 +17,7 @@ import { StaffShell, type ShellViewer } from '@/views/StaffShell';
 import { TripCancellationCard } from '@/views/purchase/trip-cancellation';
 import { HomeView, NO_HOME_ROLES } from '@/views/home-view';
 import type { SupplierMoneyHomeCounts } from '@/modules/supplier-money/contracts';
-import { PB_ACTIONS, PB_DOCUMENT_ACTION, PB_TRIP_CANCEL_ACTION, PB_UPLOAD_ACTION } from './pb-actions';
+import { PB_ACTIONS, PB_DOCUMENT_ACTION, PB_TRIP_CANCEL_ACTION, PB_UPLOAD_ACTION, PREVIEW_REPLY_TO, PREVIEW_SENDER_MAILBOX } from './pb-actions';
 import { pbPaymentMadeRecordAction, pbPaymentMadeRecordRefusedAction, pbPaymentMadeUploadAction, pbPaymentMadeVoidAction } from './pb-preview-actions';
 import { PageHeader } from '@/components/ui/page-header';
 
@@ -116,8 +116,8 @@ const quotes: QuoteView[] = [
 ];
 
 const choices = [
-  { supplierId: S1, name: 'Synthetic Fort Retreat (example)', verificationStatus: 'verified' as const, email: 'reservations@fort-retreat.example' },
-  { supplierId: S2, name: 'Example Desert Stays', verificationStatus: 'unverified' as const, email: null },
+  { supplierId: S1, name: 'Synthetic Fort Retreat (example)', verificationStatus: 'verified' as const, email: 'reservations@fort-retreat.example', city: 'Jodhpur' },
+  { supplierId: S2, name: 'Example Desert Stays', verificationStatus: 'unverified' as const, email: null, city: null },
 ];
 
 const finalCost = { versionNo: 1, quoteId: quotes[2]!.quoteId, stage: 'proposed' as const, amountPaise: '10400000', dueDate: null, note: null, payableStatus: 'not_requested' as const, createdAt: '2026-10-23T07:30:00Z', createdByName: ME, overBudgetApprovedAt: null, overBudgetApprovedByName: null };
@@ -272,7 +272,7 @@ const transferWs: PurchaseWorkspaceView = {
   quotes: [quote(5, { quotedCostPaise: '3200000', supplierName: 'Example Coaches (synthetic)', hotelName: 'Jodhpur to Jaisalmer coach' })],
   costVersions: [{ ...finalCost, quoteId: quote(5, {}).quoteId, amountPaise: '3200000' }],
   emails: [{ ...bookingEmail, subject: 'Booking request · SYN-JOD-547 · Jodhpur to Jaisalmer coach · 6 Nov 2026' }],
-  supplierChoices: [{ supplierId: S1, name: 'Example Coaches (synthetic)', verificationStatus: 'verified', email: 'desk@coaches.example' }],
+  supplierChoices: [{ supplierId: S1, name: 'Example Coaches (synthetic)', verificationStatus: 'verified', email: 'desk@coaches.example', city: 'Jodhpur' }],
 };
 
 // ---------------------------------------------------------------------------
@@ -478,7 +478,7 @@ function workPage(viewer: ShellViewer, ws: PurchaseWorkspaceView, pm: PmOptions 
       goAheadState={ws.goAhead.state}
       nextText={purchaseNextText(ws)}
       chargesEntryShown={ws.cancellation ? ws.cancellation.canEnter : undefined}
-      work={<PurchaseWorkTab ws={ws} actions={PB_ACTIONS} senderName={ME} paymentsMade={card} paidInFull={paidInFull} otherServices={pm.otherServices} />}
+      work={<PurchaseWorkTab ws={ws} actions={PB_ACTIONS} senderName={ME} senderMailbox={PREVIEW_SENDER_MAILBOX} replyTo={PREVIEW_REPLY_TO} paymentsMade={card} paidInFull={paidInFull} otherServices={pm.otherServices} />}
     />,
   );
 }
@@ -491,11 +491,23 @@ const queueTasks: PurchaseTaskSummary[] = [
   { ...hotelTask, taskId: id(105), itemTitle: 'Example Hill Lodge, Manali', dealReference: 'SYN-JOD-264', status: 'supplier_confirmed', supplierConfirmedAt: '2026-10-20T05:00:00Z' },
 ];
 const queueFlags: Record<string, PurchaseQueueFlags> = {
-  [TASK]: { goAheadState: 'pending', tripCancelled: false },
-  [id(103)]: { goAheadState: 'not_requested', tripCancelled: false },
-  [id(102)]: { goAheadState: 'not_needed', tripCancelled: false },
-  [id(104)]: { goAheadState: 'returned', tripCancelled: true },
-  [id(105)]: { goAheadState: 'approved', tripCancelled: false },
+  [TASK]: { goAheadState: 'pending', tripCancelled: false, pretour: null },
+  [id(103)]: { goAheadState: 'not_requested', tripCancelled: false, pretour: null },
+  [id(102)]: { goAheadState: 'not_needed', tripCancelled: false, pretour: null },
+  [id(104)]: { goAheadState: 'returned', tripCancelled: true, pretour: null },
+  [id(105)]: { goAheadState: 'approved', tripCancelled: false, pretour: null },
+};
+
+// Issues batch 2 (PU2, item 21): two supplier-confirmed tasks with a pre-tour check (the hotel due now, the
+// transfer saved); the list summary has no driver field.
+const pretourQueueTasks: PurchaseTaskSummary[] = [
+  ...queueTasks,
+  { ...hotelTask, taskId: id(106), itemTitle: 'Example Haveli, Jaisalmer', hotelName: 'Example Haveli', dealReference: 'SYN-JOD-612', status: 'supplier_confirmed', supplierConfirmedAt: '2026-10-21T05:00:00Z' },
+];
+const pretourQueueFlags: Record<string, PurchaseQueueFlags> = {
+  ...queueFlags,
+  [id(105)]: { goAheadState: 'approved', tripCancelled: false, pretour: { kind: 'hotel_reconfirm', startOn: '2026-11-20', dueOn: '2026-11-17', state: 'done', doneAt: '2026-11-17T05:00:00Z', doneByName: ME, rowVersion: 1, canDo: false } },
+  [id(106)]: { goAheadState: 'approved', tripCancelled: false, pretour: { kind: 'hotel_reconfirm', startOn: '2026-11-14', dueOn: '2026-11-11', state: 'due', doneAt: null, doneByName: null, rowVersion: 0, canDo: true } },
 };
 
 const history = toTaskHistoryVM(
@@ -562,6 +574,24 @@ const states: Record<string, () => ReactNode> = {
     ),
   'pb-home-manager': () =>
     shell(manager, '/app', <HomeView displayName="Synthetic Manager Jodhpur" counts={deals} roles={{ ...NO_HOME_ROLES, branchManager: true }} supplierMoney={{ ...NO_SM, requestsToApprove: 5, managerApprovals: 5 }} />),
+  // Issues batch 2 (PU2, item 21): the list's pre-tour lines and chip, and the Home row.
+  'pu2-queue-pretour': () => shell(purchase, '/app/purchase', <PurchaseQueuePage queue={{ tasks: pretourQueueTasks }} canTakeTasks show="all" flags={pretourQueueFlags} />),
+  'pu2-queue-pretour-chip': () =>
+    shell(purchase, '/app/purchase', <PurchaseQueuePage queue={{ tasks: pretourQueueTasks }} canTakeTasks show="all" flags={pretourQueueFlags} query={queueQuery({ chip: 'pretour' })} />),
+  // "What needs you" shows only once the person's work counts are read (myWork).
+  'pu2-home-pretour': () =>
+    shell(
+      purchase,
+      '/app',
+      <HomeView
+        displayName={ME}
+        counts={deals}
+        roles={{ ...NO_HOME_ROLES, purchase: true }}
+        myWork={{ waitingForMe: 1, returnedToMe: 0, missingDetails: 0, intakeNeeded: 0, receiptsToVerify: null, requestsToApprove: null }}
+        supplierMoney={{ ...NO_SM, purchaseTasksNotTaken: 2 }}
+        purchaseChanges={{ purchaseBookingChanged: 0, purchaseBookingChangedTaskId: null, purchasePretourDue: 1, purchasePretourTaskId: id(106) }}
+      />,
+    ),
   'pb-queue': () => shell(purchase, '/app/purchase', <PurchaseQueuePage queue={{ tasks: queueTasks }} canTakeTasks show="all" flags={queueFlags} />),
   'pb-queue-mine': () => shell(purchase, '/app/purchase', <PurchaseQueuePage queue={{ tasks: queueTasks }} canTakeTasks show="mine" flags={queueFlags} />),
   // R3 (C1): queue pattern states (search, chip, sort, nothing matches, the branch Manager following progress).

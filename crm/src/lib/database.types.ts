@@ -1458,6 +1458,43 @@ isOneToOne: false
       referencedColumns: ["user_id"]
     }
                   ]
+                },"customer_payment_claim_proofs": {
+                  Row: {
+                    "claim_id": string,"created_at": string,"deal_id": string,"file_name": string,"id": string,"legal_entity_id": string,"mime": string,"object_path": string,"request_id": string,"sha256": string,"size_bytes": number,"status": string,"stored_at": string | null,"updated_at": string,"uploaded_by": string
+                  }
+                  Insert: {
+                    "claim_id": string,"created_at"?: string,"deal_id": string,"file_name": string,"id"?: string,"legal_entity_id": string,"mime": string,"object_path": string,"request_id": string,"sha256": string,"size_bytes": number,"status"?: string,"stored_at"?: string | null,"updated_at"?: string,"uploaded_by": string
+                  }
+                  Update: {
+                    "claim_id"?: string,"created_at"?: string,"deal_id"?: string,"file_name"?: string,"id"?: string,"legal_entity_id"?: string,"mime"?: string,"object_path"?: string,"request_id"?: string,"sha256"?: string,"size_bytes"?: number,"status"?: string,"stored_at"?: string | null,"updated_at"?: string,"uploaded_by"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "customer_payment_claim_proofs_claim_id_fkey"
+      columns: ["claim_id"]
+isOneToOne: false
+      referencedRelation: "customer_payment_claims"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "customer_payment_claim_proofs_legal_entity_id_deal_id_fkey"
+      columns: ["legal_entity_id","deal_id"]
+isOneToOne: false
+      referencedRelation: "deals"
+      referencedColumns: ["legal_entity_id","id"]
+    },{
+      foreignKeyName: "customer_payment_claim_proofs_legal_entity_id_fkey"
+      columns: ["legal_entity_id"]
+isOneToOne: false
+      referencedRelation: "legal_entities"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "customer_payment_claim_proofs_uploaded_by_fkey"
+      columns: ["uploaded_by"]
+isOneToOne: false
+      referencedRelation: "staff_profiles"
+      referencedColumns: ["user_id"]
+    }
+                  ]
                 },"customer_payment_claims": {
                   Row: {
                     "amount_paise": number,"booking_version_id": string,"cheque_date": string | null,"cheque_number": string | null,"closed_at": string | null,"closed_by": string | null,"closed_reason": string | null,"currency": string,"deal_id": string,"destination_version_id": string | null,"id": string,"legal_entity_id": string,"link_kind": string | null,"link_reason": string | null,"linked_at": string | null,"linked_by": string | null,"linked_receipt_id": string | null,"mode": string,"note": string | null,"paid_on": string,"payer_name": string,"reference": string | null,"reference_norm": string | null,"reported_at": string,"reported_by": string,"request_id": string,"row_version": number,"status": string,"updated_at": string
@@ -4266,13 +4303,13 @@ isOneToOne: false
                   ]
                 },"purchase_quotes": {
                   Row: {
-                    "cancellation_terms": string | null,"catalogue_hotel_id": string | null,"contract_deviation_reason": string | null,"contract_state": string,"contract_total_paise": number | null,"created_at": string,"created_by": string,"currency": string,"hold_until": string | null,"hotel_name": string,"id": string,"legal_entity_id": string,"meal_plan": string | null,"meal_plan_code": string | null,"note": string | null,"per_room_night_paise": number | null,"quoted_cost_paise": number,"rate_contract_id": string | null,"request_id": string,"room_type": string | null,"room_type_id": string | null,"status": string,"supplier_id": string,"task_id": string,"updated_at": string
+                    "cancellation_terms": string | null,"catalogue_hotel_id": string | null,"contract_deviation_reason": string | null,"contract_state": string,"contract_total_paise": number | null,"created_at": string,"created_by": string,"currency": string,"extra_bed_night_paise": number | null,"hold_until": string | null,"hotel_name": string,"id": string,"legal_entity_id": string,"meal_plan": string | null,"meal_plan_code": string | null,"night_extra_beds": number | null,"night_nights": number | null,"night_no_bed": number | null,"night_rooms": number | null,"no_bed_night_paise": number | null,"note": string | null,"per_room_night_paise": number | null,"quoted_cost_paise": number,"rate_contract_id": string | null,"request_id": string,"room_night_paise": number | null,"room_type": string | null,"room_type_id": string | null,"status": string,"supplier_id": string,"task_id": string,"updated_at": string
                   }
                   Insert: {
-                    "cancellation_terms"?: string | null,"catalogue_hotel_id"?: string | null,"contract_deviation_reason"?: string | null,"contract_state"?: string,"contract_total_paise"?: number | null,"created_at"?: string,"created_by": string,"currency"?: string,"hold_until"?: string | null,"hotel_name": string,"id"?: string,"legal_entity_id": string,"meal_plan"?: string | null,"meal_plan_code"?: string | null,"note"?: string | null,"per_room_night_paise"?: number | null,"quoted_cost_paise": number,"rate_contract_id"?: string | null,"request_id": string,"room_type"?: string | null,"room_type_id"?: string | null,"status"?: string,"supplier_id": string,"task_id": string,"updated_at"?: string
+                    "cancellation_terms"?: string | null,"catalogue_hotel_id"?: string | null,"contract_deviation_reason"?: string | null,"contract_state"?: string,"contract_total_paise"?: number | null,"created_at"?: string,"created_by": string,"currency"?: string,"extra_bed_night_paise"?: number | null,"hold_until"?: string | null,"hotel_name": string,"id"?: string,"legal_entity_id": string,"meal_plan"?: string | null,"meal_plan_code"?: string | null,"night_extra_beds"?: number | null,"night_nights"?: number | null,"night_no_bed"?: number | null,"night_rooms"?: number | null,"no_bed_night_paise"?: number | null,"note"?: string | null,"per_room_night_paise"?: number | null,"quoted_cost_paise": number,"rate_contract_id"?: string | null,"request_id": string,"room_night_paise"?: number | null,"room_type"?: string | null,"room_type_id"?: string | null,"status"?: string,"supplier_id": string,"task_id": string,"updated_at"?: string
                   }
                   Update: {
-                    "cancellation_terms"?: string | null,"catalogue_hotel_id"?: string | null,"contract_deviation_reason"?: string | null,"contract_state"?: string,"contract_total_paise"?: number | null,"created_at"?: string,"created_by"?: string,"currency"?: string,"hold_until"?: string | null,"hotel_name"?: string,"id"?: string,"legal_entity_id"?: string,"meal_plan"?: string | null,"meal_plan_code"?: string | null,"note"?: string | null,"per_room_night_paise"?: number | null,"quoted_cost_paise"?: number,"rate_contract_id"?: string | null,"request_id"?: string,"room_type"?: string | null,"room_type_id"?: string | null,"status"?: string,"supplier_id"?: string,"task_id"?: string,"updated_at"?: string
+                    "cancellation_terms"?: string | null,"catalogue_hotel_id"?: string | null,"contract_deviation_reason"?: string | null,"contract_state"?: string,"contract_total_paise"?: number | null,"created_at"?: string,"created_by"?: string,"currency"?: string,"extra_bed_night_paise"?: number | null,"hold_until"?: string | null,"hotel_name"?: string,"id"?: string,"legal_entity_id"?: string,"meal_plan"?: string | null,"meal_plan_code"?: string | null,"night_extra_beds"?: number | null,"night_nights"?: number | null,"night_no_bed"?: number | null,"night_rooms"?: number | null,"no_bed_night_paise"?: number | null,"note"?: string | null,"per_room_night_paise"?: number | null,"quoted_cost_paise"?: number,"rate_contract_id"?: string | null,"request_id"?: string,"room_night_paise"?: number | null,"room_type"?: string | null,"room_type_id"?: string | null,"status"?: string,"supplier_id"?: string,"task_id"?: string,"updated_at"?: string
                   }
                   Relationships: [
                     {
@@ -5923,13 +5960,13 @@ isOneToOne: false
                   ]
                 },"supplier_payment_made_evidence": {
                   Row: {
-                    "branch_id": string,"created_at": string,"deal_id": string,"department": string,"file_name": string,"id": string,"kind": string,"legal_entity_id": string,"mime": string,"object_path": string,"request_id": string,"sha256": string,"size_bytes": number,"status": string,"stored_at": string | null,"task_id": string,"updated_at": string,"uploaded_by": string
+                    "branch_id": string,"created_at": string,"deal_id": string,"department": string,"file_name": string,"id": string,"kind": string,"legal_entity_id": string,"mime": string,"object_path": string,"payment_request_id": string | null,"request_id": string,"sha256": string,"size_bytes": number,"status": string,"stored_at": string | null,"task_id": string,"updated_at": string,"uploaded_by": string
                   }
                   Insert: {
-                    "branch_id": string,"created_at"?: string,"deal_id": string,"department": string,"file_name": string,"id"?: string,"kind"?: string,"legal_entity_id": string,"mime": string,"object_path": string,"request_id": string,"sha256": string,"size_bytes": number,"status"?: string,"stored_at"?: string | null,"task_id": string,"updated_at"?: string,"uploaded_by": string
+                    "branch_id": string,"created_at"?: string,"deal_id": string,"department": string,"file_name": string,"id"?: string,"kind"?: string,"legal_entity_id": string,"mime": string,"object_path": string,"payment_request_id"?: string | null,"request_id": string,"sha256": string,"size_bytes": number,"status"?: string,"stored_at"?: string | null,"task_id": string,"updated_at"?: string,"uploaded_by": string
                   }
                   Update: {
-                    "branch_id"?: string,"created_at"?: string,"deal_id"?: string,"department"?: string,"file_name"?: string,"id"?: string,"kind"?: string,"legal_entity_id"?: string,"mime"?: string,"object_path"?: string,"request_id"?: string,"sha256"?: string,"size_bytes"?: number,"status"?: string,"stored_at"?: string | null,"task_id"?: string,"updated_at"?: string,"uploaded_by"?: string
+                    "branch_id"?: string,"created_at"?: string,"deal_id"?: string,"department"?: string,"file_name"?: string,"id"?: string,"kind"?: string,"legal_entity_id"?: string,"mime"?: string,"object_path"?: string,"payment_request_id"?: string | null,"request_id"?: string,"sha256"?: string,"size_bytes"?: number,"status"?: string,"stored_at"?: string | null,"task_id"?: string,"updated_at"?: string,"uploaded_by"?: string
                   }
                   Relationships: [
                     {
@@ -5951,6 +5988,12 @@ isOneToOne: false
       referencedRelation: "fulfilment_tasks"
       referencedColumns: ["legal_entity_id","id"]
     },{
+      foreignKeyName: "supplier_payment_made_evidence_payment_request_id_fkey"
+      columns: ["payment_request_id"]
+isOneToOne: false
+      referencedRelation: "supplier_payment_requests"
+      referencedColumns: ["id"]
+    },{
       foreignKeyName: "supplier_payment_made_evidence_uploaded_by_fkey"
       columns: ["uploaded_by"]
 isOneToOne: false
@@ -5960,13 +6003,13 @@ isOneToOne: false
                   ]
                 },"supplier_payment_requests": {
                   Row: {
-                    "amount_paise": number,"approved_at": string | null,"approved_by": string | null,"bank_reference": string | null,"bank_revision_no": number | null,"branch_id": string,"cancelled_at": string | null,"cancelled_by": string | null,"cost_version_no": number | null,"customer_money_paise": number,"deal_id": string,"decided_at": string | null,"decided_by": string | null,"due_date": string | null,"flight_batch_id": string | null,"go_ahead_request_id": string | null,"id": string,"legal_entity_id": string,"note": string | null,"paid_on": string | null,"part": string,"payment_mode": string | null,"payment_proof_evidence_id": string | null,"proforma_evidence_id": string | null,"recorded_at": string | null,"recorded_by": string | null,"ref_no": string,"request_id": string,"requested_at": string,"requested_by": string,"resubmits_id": string | null,"return_reason": string | null,"route": string,"row_version": number,"status": string,"supplier_id": string,"task_id": string,"updated_at": string,"verified_at": string | null,"verified_by": string | null
+                    "amount_paise": number,"approval_flow": boolean,"approved_at": string | null,"approved_by": string | null,"bank_reference": string | null,"bank_revision_no": number | null,"branch_id": string,"cancelled_at": string | null,"cancelled_by": string | null,"cost_version_no": number | null,"customer_money_paise": number,"deal_id": string,"decided_at": string | null,"decided_by": string | null,"due_date": string | null,"flight_batch_id": string | null,"go_ahead_request_id": string | null,"id": string,"legal_entity_id": string,"note": string | null,"paid_on": string | null,"part": string,"payment_mode": string | null,"payment_proof_evidence_id": string | null,"proforma_evidence_id": string | null,"recorded_at": string | null,"recorded_by": string | null,"ref_no": string,"request_id": string,"requested_at": string,"requested_by": string,"resubmits_id": string | null,"return_reason": string | null,"route": string,"row_version": number,"status": string,"supplier_id": string,"task_id": string,"updated_at": string,"verified_at": string | null,"verified_by": string | null
                   }
                   Insert: {
-                    "amount_paise": number,"approved_at"?: string | null,"approved_by"?: string | null,"bank_reference"?: string | null,"bank_revision_no"?: number | null,"branch_id": string,"cancelled_at"?: string | null,"cancelled_by"?: string | null,"cost_version_no"?: number | null,"customer_money_paise": number,"deal_id": string,"decided_at"?: string | null,"decided_by"?: string | null,"due_date"?: string | null,"flight_batch_id"?: string | null,"go_ahead_request_id"?: string | null,"id"?: string,"legal_entity_id": string,"note"?: string | null,"paid_on"?: string | null,"part": string,"payment_mode"?: string | null,"payment_proof_evidence_id"?: string | null,"proforma_evidence_id"?: string | null,"recorded_at"?: string | null,"recorded_by"?: string | null,"ref_no": string,"request_id": string,"requested_at"?: string,"requested_by": string,"resubmits_id"?: string | null,"return_reason"?: string | null,"route": string,"row_version"?: number,"status"?: string,"supplier_id": string,"task_id": string,"updated_at"?: string,"verified_at"?: string | null,"verified_by"?: string | null
+                    "amount_paise": number,"approval_flow"?: boolean,"approved_at"?: string | null,"approved_by"?: string | null,"bank_reference"?: string | null,"bank_revision_no"?: number | null,"branch_id": string,"cancelled_at"?: string | null,"cancelled_by"?: string | null,"cost_version_no"?: number | null,"customer_money_paise": number,"deal_id": string,"decided_at"?: string | null,"decided_by"?: string | null,"due_date"?: string | null,"flight_batch_id"?: string | null,"go_ahead_request_id"?: string | null,"id"?: string,"legal_entity_id": string,"note"?: string | null,"paid_on"?: string | null,"part": string,"payment_mode"?: string | null,"payment_proof_evidence_id"?: string | null,"proforma_evidence_id"?: string | null,"recorded_at"?: string | null,"recorded_by"?: string | null,"ref_no": string,"request_id": string,"requested_at"?: string,"requested_by": string,"resubmits_id"?: string | null,"return_reason"?: string | null,"route": string,"row_version"?: number,"status"?: string,"supplier_id": string,"task_id": string,"updated_at"?: string,"verified_at"?: string | null,"verified_by"?: string | null
                   }
                   Update: {
-                    "amount_paise"?: number,"approved_at"?: string | null,"approved_by"?: string | null,"bank_reference"?: string | null,"bank_revision_no"?: number | null,"branch_id"?: string,"cancelled_at"?: string | null,"cancelled_by"?: string | null,"cost_version_no"?: number | null,"customer_money_paise"?: number,"deal_id"?: string,"decided_at"?: string | null,"decided_by"?: string | null,"due_date"?: string | null,"flight_batch_id"?: string | null,"go_ahead_request_id"?: string | null,"id"?: string,"legal_entity_id"?: string,"note"?: string | null,"paid_on"?: string | null,"part"?: string,"payment_mode"?: string | null,"payment_proof_evidence_id"?: string | null,"proforma_evidence_id"?: string | null,"recorded_at"?: string | null,"recorded_by"?: string | null,"ref_no"?: string,"request_id"?: string,"requested_at"?: string,"requested_by"?: string,"resubmits_id"?: string | null,"return_reason"?: string | null,"route"?: string,"row_version"?: number,"status"?: string,"supplier_id"?: string,"task_id"?: string,"updated_at"?: string,"verified_at"?: string | null,"verified_by"?: string | null
+                    "amount_paise"?: number,"approval_flow"?: boolean,"approved_at"?: string | null,"approved_by"?: string | null,"bank_reference"?: string | null,"bank_revision_no"?: number | null,"branch_id"?: string,"cancelled_at"?: string | null,"cancelled_by"?: string | null,"cost_version_no"?: number | null,"customer_money_paise"?: number,"deal_id"?: string,"decided_at"?: string | null,"decided_by"?: string | null,"due_date"?: string | null,"flight_batch_id"?: string | null,"go_ahead_request_id"?: string | null,"id"?: string,"legal_entity_id"?: string,"note"?: string | null,"paid_on"?: string | null,"part"?: string,"payment_mode"?: string | null,"payment_proof_evidence_id"?: string | null,"proforma_evidence_id"?: string | null,"recorded_at"?: string | null,"recorded_by"?: string | null,"ref_no"?: string,"request_id"?: string,"requested_at"?: string,"requested_by"?: string,"resubmits_id"?: string | null,"return_reason"?: string | null,"route"?: string,"row_version"?: number,"status"?: string,"supplier_id"?: string,"task_id"?: string,"updated_at"?: string,"verified_at"?: string | null,"verified_by"?: string | null
                   }
                   Relationships: [
                     {
@@ -6063,13 +6106,13 @@ isOneToOne: false
                   ]
                 },"supplier_payments_made": {
                   Row: {
-                    "amount_paise": number,"branch_id": string,"deal_id": string,"department": string,"flight_batch_id": string | null,"id": string,"legal_entity_id": string,"paid_on": string,"payee_name": string | null,"payment_mode": string,"proof_evidence_id": string | null,"recorded_at": string,"recorded_by": string,"reference": string | null,"request_id": string,"row_version": number,"supplier_id": string | null,"task_id": string,"updated_at": string,"void_reason": string | null,"voided_at": string | null,"voided_by": string | null
+                    "amount_paise": number,"branch_id": string,"deal_id": string,"department": string,"flight_batch_id": string | null,"id": string,"legal_entity_id": string,"paid_on": string,"payee_name": string | null,"payment_mode": string,"payment_request_id": string | null,"proof_evidence_id": string | null,"recorded_at": string,"recorded_by": string,"reference": string | null,"request_id": string,"row_version": number,"supplier_id": string | null,"task_id": string,"updated_at": string,"void_reason": string | null,"voided_at": string | null,"voided_by": string | null
                   }
                   Insert: {
-                    "amount_paise": number,"branch_id": string,"deal_id": string,"department": string,"flight_batch_id"?: string | null,"id"?: string,"legal_entity_id": string,"paid_on": string,"payee_name"?: string | null,"payment_mode": string,"proof_evidence_id"?: string | null,"recorded_at"?: string,"recorded_by": string,"reference"?: string | null,"request_id": string,"row_version"?: number,"supplier_id"?: string | null,"task_id": string,"updated_at"?: string,"void_reason"?: string | null,"voided_at"?: string | null,"voided_by"?: string | null
+                    "amount_paise": number,"branch_id": string,"deal_id": string,"department": string,"flight_batch_id"?: string | null,"id"?: string,"legal_entity_id": string,"paid_on": string,"payee_name"?: string | null,"payment_mode": string,"payment_request_id"?: string | null,"proof_evidence_id"?: string | null,"recorded_at"?: string,"recorded_by": string,"reference"?: string | null,"request_id": string,"row_version"?: number,"supplier_id"?: string | null,"task_id": string,"updated_at"?: string,"void_reason"?: string | null,"voided_at"?: string | null,"voided_by"?: string | null
                   }
                   Update: {
-                    "amount_paise"?: number,"branch_id"?: string,"deal_id"?: string,"department"?: string,"flight_batch_id"?: string | null,"id"?: string,"legal_entity_id"?: string,"paid_on"?: string,"payee_name"?: string | null,"payment_mode"?: string,"proof_evidence_id"?: string | null,"recorded_at"?: string,"recorded_by"?: string,"reference"?: string | null,"request_id"?: string,"row_version"?: number,"supplier_id"?: string | null,"task_id"?: string,"updated_at"?: string,"void_reason"?: string | null,"voided_at"?: string | null,"voided_by"?: string | null
+                    "amount_paise"?: number,"branch_id"?: string,"deal_id"?: string,"department"?: string,"flight_batch_id"?: string | null,"id"?: string,"legal_entity_id"?: string,"paid_on"?: string,"payee_name"?: string | null,"payment_mode"?: string,"payment_request_id"?: string | null,"proof_evidence_id"?: string | null,"recorded_at"?: string,"recorded_by"?: string,"reference"?: string | null,"request_id"?: string,"row_version"?: number,"supplier_id"?: string | null,"task_id"?: string,"updated_at"?: string,"void_reason"?: string | null,"voided_at"?: string | null,"voided_by"?: string | null
                   }
                   Relationships: [
                     {
@@ -6108,6 +6151,12 @@ isOneToOne: false
 isOneToOne: false
       referencedRelation: "fulfilment_tasks"
       referencedColumns: ["legal_entity_id","id"]
+    },{
+      foreignKeyName: "supplier_payments_made_payment_request_id_fkey"
+      columns: ["payment_request_id"]
+isOneToOne: false
+      referencedRelation: "supplier_payment_requests"
+      referencedColumns: ["id"]
     },{
       foreignKeyName: "supplier_payments_made_recorded_by_fkey"
       columns: ["recorded_by"]
@@ -6565,6 +6614,43 @@ isOneToOne: false
 isOneToOne: false
       referencedRelation: "purchase_quotes"
       referencedColumns: ["task_id","id"]
+    }
+                  ]
+                },"task_pretour_checks": {
+                  Row: {
+                    "branch_id": string,"confirmed_with": string | null,"deal_id": string,"done_at": string,"done_by": string,"driver_mobile": string | null,"driver_name": string | null,"id": string,"kind": string,"legal_entity_id": string,"note": string | null,"request_id": string,"row_version": number,"service_start_on": string,"task_id": string,"updated_at": string,"vehicle_number": string | null
+                  }
+                  Insert: {
+                    "branch_id": string,"confirmed_with"?: string | null,"deal_id": string,"done_at"?: string,"done_by": string,"driver_mobile"?: string | null,"driver_name"?: string | null,"id"?: string,"kind": string,"legal_entity_id": string,"note"?: string | null,"request_id": string,"row_version"?: number,"service_start_on": string,"task_id": string,"updated_at"?: string,"vehicle_number"?: string | null
+                  }
+                  Update: {
+                    "branch_id"?: string,"confirmed_with"?: string | null,"deal_id"?: string,"done_at"?: string,"done_by"?: string,"driver_mobile"?: string | null,"driver_name"?: string | null,"id"?: string,"kind"?: string,"legal_entity_id"?: string,"note"?: string | null,"request_id"?: string,"row_version"?: number,"service_start_on"?: string,"task_id"?: string,"updated_at"?: string,"vehicle_number"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "task_pretour_checks_done_by_fkey"
+      columns: ["done_by"]
+isOneToOne: false
+      referencedRelation: "staff_profiles"
+      referencedColumns: ["user_id"]
+    },{
+      foreignKeyName: "task_pretour_checks_legal_entity_id_branch_id_deal_id_fkey"
+      columns: ["legal_entity_id","branch_id","deal_id"]
+isOneToOne: false
+      referencedRelation: "deals"
+      referencedColumns: ["legal_entity_id","branch_id","id"]
+    },{
+      foreignKeyName: "task_pretour_checks_legal_entity_id_fkey"
+      columns: ["legal_entity_id"]
+isOneToOne: false
+      referencedRelation: "legal_entities"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "task_pretour_checks_legal_entity_id_task_id_fkey"
+      columns: ["legal_entity_id","task_id"]
+isOneToOne: false
+      referencedRelation: "fulfilment_tasks"
+      referencedColumns: ["legal_entity_id","id"]
     }
                   ]
                 },"task_reconfirmations": {
@@ -7025,13 +7111,13 @@ isOneToOne: false
                   ]
                 },"workflow_settings": {
                   Row: {
-                    "deals_work_filters": boolean,"id": boolean,"intake_prompt_enabled": boolean,"package_single_approval": boolean,"payments_tracking": boolean,"phone_search": boolean,"prefill_auto_fill": boolean,"receipt_one_person": boolean,"referral_auto_close_resumed_at": string | null,"referral_drafts": boolean,"service_items_enabled": boolean,"staff_walkthrough": boolean,"updated_at": string,"visa_passport_tasks_enabled": boolean
+                    "deals_work_filters": boolean,"id": boolean,"intake_prompt_enabled": boolean,"package_single_approval": boolean,"payments_tracking": boolean,"phone_search": boolean,"prefill_auto_fill": boolean,"receipt_one_person": boolean,"referral_auto_close_resumed_at": string | null,"referral_drafts": boolean,"service_items_enabled": boolean,"staff_walkthrough": boolean,"supplier_payment_approval": boolean,"updated_at": string,"visa_passport_tasks_enabled": boolean
                   }
                   Insert: {
-                    "deals_work_filters"?: boolean,"id"?: boolean,"intake_prompt_enabled"?: boolean,"package_single_approval"?: boolean,"payments_tracking"?: boolean,"phone_search"?: boolean,"prefill_auto_fill"?: boolean,"receipt_one_person"?: boolean,"referral_auto_close_resumed_at"?: string | null,"referral_drafts"?: boolean,"service_items_enabled"?: boolean,"staff_walkthrough"?: boolean,"updated_at"?: string,"visa_passport_tasks_enabled"?: boolean
+                    "deals_work_filters"?: boolean,"id"?: boolean,"intake_prompt_enabled"?: boolean,"package_single_approval"?: boolean,"payments_tracking"?: boolean,"phone_search"?: boolean,"prefill_auto_fill"?: boolean,"receipt_one_person"?: boolean,"referral_auto_close_resumed_at"?: string | null,"referral_drafts"?: boolean,"service_items_enabled"?: boolean,"staff_walkthrough"?: boolean,"supplier_payment_approval"?: boolean,"updated_at"?: string,"visa_passport_tasks_enabled"?: boolean
                   }
                   Update: {
-                    "deals_work_filters"?: boolean,"id"?: boolean,"intake_prompt_enabled"?: boolean,"package_single_approval"?: boolean,"payments_tracking"?: boolean,"phone_search"?: boolean,"prefill_auto_fill"?: boolean,"receipt_one_person"?: boolean,"referral_auto_close_resumed_at"?: string | null,"referral_drafts"?: boolean,"service_items_enabled"?: boolean,"staff_walkthrough"?: boolean,"updated_at"?: string,"visa_passport_tasks_enabled"?: boolean
+                    "deals_work_filters"?: boolean,"id"?: boolean,"intake_prompt_enabled"?: boolean,"package_single_approval"?: boolean,"payments_tracking"?: boolean,"phone_search"?: boolean,"prefill_auto_fill"?: boolean,"receipt_one_person"?: boolean,"referral_auto_close_resumed_at"?: string | null,"referral_drafts"?: boolean,"service_items_enabled"?: boolean,"staff_walkthrough"?: boolean,"supplier_payment_approval"?: boolean,"updated_at"?: string,"visa_passport_tasks_enabled"?: boolean
                   }
                   Relationships: [
                     
@@ -7670,6 +7756,9 @@ isOneToOne: false
 "deal_payment_claims":
 { Args: { "p_deal_id": string }; Returns: Json
                            },
+"deal_pretour_checks":
+{ Args: { "p_deal_id": string }; Returns: Json
+                           },
 "deal_refunds":
 { Args: { "p_deal_id": string }; Returns: Json
                            },
@@ -8119,6 +8208,18 @@ isOneToOne: false
 "payment_claim_mark_not_received":
 { Args: { "p_claim_id": string,"p_reason": string,"p_request_id": string }; Returns: Json
                            },
+"payment_claim_proof_authorize_download":
+{ Args: { "p_proof_id": string }; Returns: Json
+                           },
+"payment_claim_proof_begin":
+{ Args: { "p_claim_id": string,"p_file_name": string,"p_mime": string,"p_request_id": string,"p_sha256": string,"p_size_bytes": number }; Returns: Json
+                           },
+"payment_claim_proof_finish":
+{ Args: { "p_ok": boolean,"p_proof_id": string }; Returns: Json
+                           },
+"payment_claim_proof_remove":
+{ Args: { "p_proof_id": string }; Returns: Json
+                           },
 "payment_claim_report":
 { Args: { "p_deal_id": string,"p_fields": Json,"p_request_id": string }; Returns: Json
                            },
@@ -8184,6 +8285,15 @@ isOneToOne: false
                            },
 "purchase_payment_requests":
 { Args: { "p_scope": string }; Returns: Json
+                           },
+"purchase_pretour_driver_save":
+{ Args: { "p_expected_row_version": number,"p_fields": Json,"p_request_id": string,"p_task_id": string }; Returns: Json
+                           },
+"purchase_pretour_get":
+{ Args: { "p_task_id": string }; Returns: Json
+                           },
+"purchase_pretour_reconfirm":
+{ Args: { "p_expected_row_version": number,"p_fields": Json,"p_request_id": string,"p_task_id": string }; Returns: Json
                            },
 "purchase_quote_add":
 { Args: { "p_fields": Json,"p_request_id": string,"p_task_id": string }; Returns: Json
@@ -8500,6 +8610,9 @@ isOneToOne: false
 "supplier_approve_beneficiary":
 { Args: { "p_revision_no": number,"p_supplier_id": string }; Returns: Json
                            },
+"supplier_bank_card":
+{ Args: { "p_supplier_id": string }; Returns: Json
+                           },
 "supplier_contact_remove":
 { Args: { "p_contact_id": string,"p_expected_row_version": number,"p_reason": string,"p_request_id": string }; Returns: Json
                            },
@@ -8554,6 +8667,9 @@ isOneToOne: false
 "supplier_money_home_counts":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
+"supplier_payment_counts":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
 "supplier_payment_decide":
 { Args: { "p_decision": string,"p_expected_row_version": number,"p_payment_id": string,"p_reason": string,"p_request_id": string }; Returns: Json
                            },
@@ -8581,11 +8697,26 @@ isOneToOne: false
 "supplier_payment_request_create":
 { Args: { "p_fields": Json,"p_request_id": string,"p_task_id": string }; Returns: Json
                            },
+"supplier_payment_request_pay":
+{ Args: { "p_expected_row_version": number,"p_fields": Json,"p_payment_id": string,"p_request_id": string }; Returns: Json
+                           },
+"supplier_payment_request_proof_begin":
+{ Args: { "p_file_name": string,"p_mime": string,"p_payment_id": string,"p_request_id": string,"p_sha256": string,"p_size_bytes": number }; Returns: Json
+                           },
 "supplier_payment_request_resubmit":
 { Args: { "p_fields": Json,"p_payment_id": string,"p_request_id": string }; Returns: Json
                            },
+"supplier_payment_requests_for_task":
+{ Args: { "p_task_id": string }; Returns: Json
+                           },
+"supplier_payment_requests_pay_bulk":
+{ Args: { "p_request_id": string,"p_rows": Json }; Returns: Json
+                           },
 "supplier_payment_verify":
 { Args: { "p_expected_row_version": number,"p_payment_id": string,"p_request_id": string }; Returns: Json
+                           },
+"supplier_payments_export_rows":
+{ Args: { "p_request_id": string }; Returns: Json
                            },
 "supplier_payments_made_for_deal":
 { Args: { "p_deal_id": string }; Returns: Json
@@ -8595,6 +8726,12 @@ isOneToOne: false
                            },
 "supplier_payments_made_for_task":
 { Args: { "p_task_id": string }; Returns: Json
+                           },
+"supplier_payments_paid":
+{ Args: { "p_days": number }; Returns: Json
+                           },
+"supplier_payments_to_pay":
+{ Args: Record<PropertyKey, never>; Returns: Json
                            },
 "supplier_refund_cancel":
 { Args: { "p_expected_row_version": number,"p_id": string,"p_reason": string,"p_request_id": string }; Returns: Json

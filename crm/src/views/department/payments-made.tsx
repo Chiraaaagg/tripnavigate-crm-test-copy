@@ -13,6 +13,7 @@ import {
   type PaymentsMadeBadge,
   type PaymentsMadeForTask,
 } from '@/modules/payments-made/contracts';
+import { PA_PAYMENTS_MADE_TEXT } from '@/modules/payment-approval/contracts';
 import { paymentsMadeBadge } from '@/modules/payments-made/forms';
 import { formatIst } from '../staff-views';
 import { PaymentMadeDrawer, PaymentMadeVoidForm, type PaymentMadePayeeOption, type PaymentsMadeActions } from './payments-made-form';
@@ -25,6 +26,14 @@ import { PaymentMadeDrawer, PaymentMadeVoidForm, type PaymentMadePayeeOption, ty
  * selling price, margin or customer payment. Only the task holder sees
  * "Record a payment made"; with the switch Off the holder sees it disabled
  * with one plain line. The database decides every rule again.
+ *
+ * Payment approval (PA, contract batch 3 sections 8.1 and 8.5): a payment
+ * Accounts recorded for a payment request names the request after its date
+ * ("· request SP-2026-000123"); while supplier payment approval is On for a
+ * Purchase task (data.approvalOn) the record button gives way to one line,
+ * because Accounts records those payments. `embedded` draws the same content
+ * as a plain section with an h3 heading and no card frame (the Flight
+ * "Finish this flight" card holds it under "Fare payment").
  */
 
 export const PAYMENTS_MADE_CARD_TEXT = {
@@ -41,6 +50,7 @@ export const PAYMENTS_MADE_CARD_TEXT = {
   cancelled: 'Cancelled',
   cancelledReason: 'Reason:',
   someone: 'someone',
+  approvalOn: PA_PAYMENTS_MADE_TEXT.accountsRecords,
 } as const;
 
 const BADGE_LOOK: Record<PaymentsMadeBadge, { tone: StatusTone; icon: LucideIcon }> = {
@@ -92,6 +102,7 @@ function PaymentLine({ p, taskId, voidAction }: { p: PaymentMadeRow; taskId: str
         <span className={p.voided ? 'font-semibold text-quiet line-through tabular-nums' : 'font-semibold text-ink tabular-nums'}>{amount}</span>
         <span className="text-copy">· {PAYMENT_MADE_MODE_LABEL[p.paymentMode] ?? p.paymentMode}</span>
         <span className="text-copy">· {dayText(p.paidOn)}</span>
+        {p.requestRefNo ? <span className="text-copy">{PA_PAYMENTS_MADE_TEXT.requestSuffix(p.requestRefNo).trimStart()}</span> : null}
         {p.voided ? (
           <StatusBadge tone="neutral" icon={Ban}>
             {T.cancelled}
@@ -144,6 +155,8 @@ export function PaymentsMadeCard({
   viewerHolds,
   headingLevel = 2,
   initialOpen,
+  embedded = false,
+  title,
 }: {
   /** Anchor for the jump link. */
   id?: string;
@@ -163,23 +176,39 @@ export function PaymentsMadeCard({
   headingLevel?: 2 | 3;
   /** Preview gallery only: open the drawer on load. */
   initialOpen?: boolean;
+  /** PA (8.5): the same content as a section with an h3 heading and no card frame; the anchor id stays on the section. */
+  embedded?: boolean;
+  /** Heading text (default "Payments made"; the Flight Finish card says "Fare payment"). */
+  title?: string;
 }) {
   const T = PAYMENTS_MADE_CARD_TEXT;
   const headingId = `${id}-title`;
+  const heading = title ?? T.title;
 
   if (!data) {
+    const failed = (
+      <Notice tone="warning" role="status">
+        <p>{T.loadFailed}</p>
+      </Notice>
+    );
+    if (embedded) {
+      return (
+        <section id={id} aria-labelledby={headingId} className="flex min-w-0 flex-col gap-3">
+          <h3 id={headingId} className="m-0 text-base font-semibold text-ink">
+            {heading}
+          </h3>
+          {failed}
+        </section>
+      );
+    }
     return (
       <Card id={id} aria-labelledby={headingId} role="region">
         <CardHeader>
           <CardTitle id={headingId} level={headingLevel}>
-            {T.title}
+            {heading}
           </CardTitle>
         </CardHeader>
-        <CardBody>
-          <Notice tone="warning" role="status">
-            <p>{T.loadFailed}</p>
-          </Notice>
-        </CardBody>
+        <CardBody>{failed}</CardBody>
       </Card>
     );
   }
@@ -190,19 +219,17 @@ export function PaymentsMadeCard({
   const over = remaining !== null && BigInt(remaining) < 0n;
   const showOff = !data.switchOn && viewerHolds && !data.taskClosed;
   const offLineId = `${id}-off`;
+  // PA: while approval is On for this Purchase task, Accounts records the payments (the database refuses the holder).
+  const approvalLine = data.approvalOn && !data.canRecord;
+  const badgeEl = (
+    <StatusBadge tone={look.tone} icon={look.icon} wrap>
+      {PAYMENTS_MADE_BADGE_TEXT[badge]}
+    </StatusBadge>
+  );
 
-  return (
-    <Card id={id} aria-labelledby={headingId} role="region">
-      <CardHeader>
-        <CardTitle id={headingId} level={headingLevel}>
-          {T.title}
-        </CardTitle>
-        <StatusBadge tone={look.tone} icon={look.icon} wrap>
-          {PAYMENTS_MADE_BADGE_TEXT[badge]}
-        </StatusBadge>
-      </CardHeader>
-      <CardBody className="flex flex-col gap-4">
-        <dl className="m-0 grid grid-cols-1 gap-3 sm:grid-cols-3">
+  const body = (
+    <>
+        <dl className={embedded ? 'm-0 grid grid-cols-1 gap-3 sm:grid-cols-3 lg:grid-cols-1 xl:grid-cols-3' : 'm-0 grid grid-cols-1 gap-3 sm:grid-cols-3'}>
           <Figure label={agreedLabel} value={money(data.agreedPaise) ?? T.notKnown} />
           <Figure label={T.totalPaid} value={money(data.paidPaise) ?? data.paidPaise} strong />
           {remaining !== null ? (
@@ -232,6 +259,10 @@ export function PaymentsMadeCard({
               initialOpen={initialOpen}
             />
           </div>
+        ) : approvalLine ? (
+          <p className="m-0 text-sm text-copy" data-slot="payments-made-approval">
+            {T.approvalOn}
+          </p>
         ) : showOff ? (
           <div className="flex flex-col items-start gap-2">
             {/* aria-disabled, not disabled: the button stays focusable so keyboard and screen reader users
@@ -244,7 +275,32 @@ export function PaymentsMadeCard({
             </p>
           </div>
         ) : null}
-      </CardBody>
+    </>
+  );
+
+  if (embedded) {
+    return (
+      <section id={id} aria-labelledby={headingId} className="flex min-w-0 flex-col gap-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 id={headingId} className="m-0 text-base font-semibold text-ink">
+            {heading}
+          </h3>
+          {badgeEl}
+        </div>
+        {body}
+      </section>
+    );
+  }
+
+  return (
+    <Card id={id} aria-labelledby={headingId} role="region">
+      <CardHeader>
+        <CardTitle id={headingId} level={headingLevel}>
+          {heading}
+        </CardTitle>
+        {badgeEl}
+      </CardHeader>
+      <CardBody className="flex flex-col gap-4">{body}</CardBody>
     </Card>
   );
 }

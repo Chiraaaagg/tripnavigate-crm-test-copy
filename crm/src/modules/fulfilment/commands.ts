@@ -57,7 +57,7 @@ import {
   type VisaServiceFacts,
 } from './contracts';
 import { CONFLICT_STATES, stateMatches } from '@/lib/sqlstate';
-import { CAR_KINDS, REQUEST_ITEMS_MAX, REQUEST_TEXT_MAX } from './booking-form-contract';
+import { CAR_KINDS, CAR_RATE_BASES, REQUEST_ITEMS_MAX, REQUEST_TEXT_MAX } from './booking-form-contract';
 
 /**
  * Typed wrappers for agent B's booking / Purchase commands (contract §5) and
@@ -135,6 +135,8 @@ export const BOOKING_ERROR_STATES: Record<BookingErrorCode, string | readonly st
   // Batch 2 (migration A): admin_set_workflow_setting while the settings row is held
   settings_busy: '55P03',
   switch_off: '55000',
+  // Payment approval (20261218000100)
+  switch_dependency: '55000',
   // Booking form (20261124000110)
   priced_per_person: '55000',
   item_file_limit: '55000',
@@ -216,10 +218,12 @@ async function invoke(client: RpcClient, fn: string, args: Record<string, unknow
   let result: { data: unknown; error: RpcError | null };
   try {
     result = await client.rpc(fn, args);
-  } catch {
+  } catch (error) {
+    console.error(`[booking] ${fn} call threw:`, error instanceof Error ? error.name : typeof error);
     throw new BookingCommandError(fn, null, null);
   }
   if (result.error) {
+    if (!result.error.code) console.error(`[booking] ${fn} answered an error without a code`);
     const code = mapBookingError(result.error);
     throw new BookingCommandError(fn, code, result.error.code ?? null, code === 'invalid_input' ? safeHintKeys(result.error.hint) : []);
   }
@@ -228,7 +232,13 @@ async function invoke(client: RpcClient, fn: string, args: Record<string, unknow
 
 function parse<T>(fn: string, schema: z.ZodType<T>, data: unknown): T {
   const parsed = schema.safeParse(data);
-  if (!parsed.success) throw new BookingCommandError(fn, null, null);
+  if (!parsed.success) {
+    // Server log only: where the reply did not match (key path and check code, never a value), so a
+    // refused read can be traced. Paths are reply keys and list positions.
+    const where = parsed.error.issues.slice(0, 5).map((i) => `${i.path.map(String).join('.') || '(root)'}:${i.code}`);
+    console.error(`[booking] ${fn} reply did not match:`, where.join(', '));
+    throw new BookingCommandError(fn, null, null);
+  }
   return parsed.data;
 }
 
@@ -762,7 +772,9 @@ export const HotelFactsSchema = z.strictObject({
   .refine((f) => (f.mode === 'preferences' ? !!f.preferences : !!f.hotelName)) satisfies z.ZodType<HotelServiceFacts, unknown>;
 
 export const TransferFactsSchema = z.strictObject({
-  route: text(L.route).min(1),
+  // B1.1: the database stores no route when pickup and drop are given (it checks that both are; only the
+  // item title is derived). A car saved that way (airport pickup or drop, point to point) has none.
+  route: text(L.route).min(1).nullable().optional(),
   date: isoDate,
   /** B1.1: optional (plan §3f). */
   vehicleType: optionalNull(text(L.vehicleType).min(1)),
@@ -779,6 +791,8 @@ export const TransferFactsSchema = z.strictObject({
   // Book now v2: car type and the flight it meets.
   carKind: z.enum(CAR_KINDS).nullable().optional(),
   flightItemId: z.uuid().nullable().optional(),
+  // Batch 4 (BN3): a full-trip car priced per vehicle per day ('day'); absent or null = whole trip.
+  rateBasis: z.enum(CAR_RATE_BASES).nullable().optional(),
 }) satisfies z.ZodType<TransferServiceFacts, unknown>;
 
 export const ActivityFactsSchema = z.strictObject({

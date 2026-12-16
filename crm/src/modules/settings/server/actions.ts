@@ -13,6 +13,7 @@ import { reasonWasGiven, switchReasonRule, withOptionalReason } from '../reason'
 import { CHANGEABLE_SWITCH_KEYS, isB12Key, isWorkflowKey, normaliseReason, parseSwitchForm, SWITCH_FIELD, type ChangeableSwitchKey, type SwitchActionResult, type SwitchErrorCode } from '../switch';
 import { isSyncEnabledChosen, readSyncDraft, syncPreviewInput, syncRefusalText, syncReview, syncSavedText, type SyncApplyOutcome } from '../sync-scope';
 import { SETTINGS_TEXT, SWITCH_WORDS, SYNC_SCOPE_TEXT } from '../text';
+import { PA_SWITCH_DEPENDENCY_TEXT } from '@/modules/payment-approval/contracts';
 
 /*
  * Batch 4 Settings actions (R6, M1, M5; DA-256 to DA-259). Every action runs
@@ -38,6 +39,8 @@ const SWITCH_MESSAGE: Record<SwitchErrorCode, string> = {
   not_configured: SETTINGS_TEXT.refusedNotConfigured,
   not_installed: SETTINGS_TEXT.refusedNotInstalled,
   settings_busy: SETTINGS_TEXT.busy,
+  // Payment approval (contract section 4); switchFailFrom picks the words for the direction.
+  switch_dependency: PA_SWITCH_DEPENDENCY_TEXT.turnOn,
   session: SETTINGS_TEXT.signedOut,
   unexpected: SETTINGS_TEXT.unknownOutcome,
 };
@@ -46,8 +49,14 @@ function switchFail(code: SwitchErrorCode, fields?: Array<'state' | 'reason' | '
   return { ok: false, code, ...(fields && fields.length > 0 ? { fields } : {}), message: SWITCH_MESSAGE[code] };
 }
 
-function switchFailFrom(error: unknown): SwitchActionResult {
+function switchFailFrom(error: unknown, attempt?: { key: ChangeableSwitchKey; on: boolean }): SwitchActionResult {
   if (error instanceof BookingCommandError) {
+    if (error.code === 'switch_dependency') {
+      // Contract section 4: turning supplier payment approval On needs both money switches On; turning either of
+      // them Off needs supplier payment approval Off first.
+      const turnOn = attempt?.key === 'supplier_payment_approval' && attempt.on;
+      return { ok: false, code: 'switch_dependency', message: turnOn ? PA_SWITCH_DEPENDENCY_TEXT.turnOn : PA_SWITCH_DEPENDENCY_TEXT.turnOff };
+    }
     if (error.code === 'not_authorized') return switchFail('not_authorized');
     if (error.code === 'settings_busy') return switchFail('settings_busy');
     if (error.code === 'invalid_input') return switchFail('invalid_input', ['reason']);
@@ -114,7 +123,7 @@ export async function changeSettingSwitchAction(_prev: SwitchActionResult | null
     }
     return done(r.result.changed);
   } catch (error) {
-    return switchFailFrom(error);
+    return switchFailFrom(error, { key, on });
   }
 }
 

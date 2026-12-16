@@ -113,6 +113,8 @@ describe('session ended while Book now is open', () => {
     expect(COPIES.map(([n]) => n).sort()).toEqual(
       [
         'applyPrefillBookAction',
+        // Batch 4 (BN3): "Attach proof" and "Remove" on a reported payment.
+        'attachClaimProofBookAction',
         'createPartyBookAction',
         'dismissPrefillNoticeBookAction',
         'fillEmptyPrefillBookAction',
@@ -120,6 +122,7 @@ describe('session ended while Book now is open', () => {
         'pickPartyBookAction',
         'refreshFromBitrixBookAction',
         'removeBookingEvidenceBookAction',
+        'removeClaimProofBookAction',
         'removeServiceItemBookAction',
         'reportPaymentClaimBookAction',
         'searchHotelsBookAction',

@@ -24,8 +24,9 @@ const dc = (states: Record<string, string>, over: Record<string, unknown> = {}) 
 
 describe('DC switch keys', () => {
   it('the three keys are workflow switches with the contract titles, changeable through the shared flow', () => {
-    expect(DC_SWITCH_KEYS).toEqual(['package_single_approval', 'payments_tracking', 'receipt_one_person']);
-    for (const key of DC_SWITCH_KEYS) {
+    // Issues batch 3 adds supplier_payment_approval as the fourth key (its words: tests/unit/pa-switch-keys.test.ts).
+    expect(DC_SWITCH_KEYS).toEqual(['package_single_approval', 'payments_tracking', 'receipt_one_person', 'supplier_payment_approval']);
+    for (const key of ['package_single_approval', 'payments_tracking', 'receipt_one_person'] as const) {
       expect(WORKFLOW_SWITCH_KEYS, key).toContain(key);
       expect(WORKFLOW_SETTING_KEYS, key).toContain(key);
       expect(CHANGEABLE_SWITCH_KEYS, key).toContain(key);
@@ -40,7 +41,7 @@ describe('DC switch keys', () => {
     // Earlier positions are unchanged (deals filters sixth, phone search seventh).
     expect(WORKFLOW_SWITCH_KEYS.indexOf('deals_work_filters')).toBe(5);
     expect(WORKFLOW_SWITCH_KEYS.indexOf('phone_search')).toBe(6);
-    expect(WORKFLOW_SWITCH_KEYS.slice(-3)).toEqual([...DC_SWITCH_KEYS]);
+    expect(WORKFLOW_SWITCH_KEYS.slice(-4)).toEqual([...DC_SWITCH_KEYS]);
   });
 });
 
@@ -99,7 +100,7 @@ describe('withDcSwitches', () => {
     ]);
   });
 
-  it('drops keys that are not one of the three', () => {
+  it('drops keys that are not one of the four', () => {
     const merged = withDcSwitches(main([]), dc({ staff_walkthrough: 'on', package_single_approval: 'off' }));
     if (merged.workflow === null || merged.workflow === 'unreadable') throw new Error('workflow section missing');
     expect(merged.workflow.switches.map((s) => s.key)).toEqual(['package_single_approval']);

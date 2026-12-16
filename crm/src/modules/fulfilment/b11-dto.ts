@@ -405,6 +405,9 @@ export function copySalesClaims(c: SalesPaymentClaims): SalesPaymentClaims {
       reportedAt: x.reportedAt,
       rowVersion: x.rowVersion,
       canWithdraw: x.canWithdraw,
+      // Batch 4 (BN3): proof files and whether one more may be attached (explicit copies).
+      proofs: (x.proofs ?? []).map((p) => ({ proofId: p.proofId, fileName: p.fileName, status: p.status })),
+      canAttachProof: x.canAttachProof ?? false,
     })),
   };
 }

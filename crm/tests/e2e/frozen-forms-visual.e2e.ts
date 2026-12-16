@@ -57,21 +57,25 @@ const BOOK_NOW_SCENARIOS = [
 ] as const;
 const BOOK_NOW_STATES = BOOK_NOW_SCENARIOS.flatMap((s) => (['travellers', 'stay', 'finish'] as const).map((step) => `bookform-${s}--${step}`));
 
+// Issues batch 2 (frozen-forms.json entry PU2): 'pb-task-work-no-rates' removed while PU2 is not on main; its Add rate
+// form and Ask for rates panel change on purpose (items 13, 14 and 16). Add it back in the first change after PU2 is on main.
 const PURCHASE_STATES = [
-  'pb-task-work-no-rates', 'pb-task-work-final-rate', 'pb-task-work-waiting-go-ahead', 'pb-task-work-go-ahead-given',
+  'pb-task-work-final-rate', 'pb-task-work-waiting-go-ahead', 'pb-task-work-go-ahead-given',
   'pb-task-work-go-ahead-returned', 'pb-task-work-over-budget', 'pb-task-work-over-budget-manager', 'pb-task-work-transfer',
   'pb-task-work-cancelled', 'pb-task-work-confirmed', 'pb-task-work-confirmed-pay',
 ];
 
 // Declutter (frozen-forms.json entry DC): the supplier payment request, cancel-request, invoice-missing and
 // bank-refused states are removed; they cannot open on both the old and the new code.
-const FLIGHT_STATES = [
-  'flight-ws-not-taken', 'flight-ws-claim-conflict', 'flight-ws-work', 'flight-ws-screenshot', 'flight-ws-pending-package',
-  'flight-ws-change-refused', 'flight-ws-flight-only', 'flight-ws-booking-changed', 'flight-ws-popup-within',
-  'flight-ws-popup-over', 'flight-ws-popup-approved', 'flight-ws-popup-refused', 'flight-ws-tickets', 'flight-ws-legacy-paid',
-  'flight-ws-flight-only-margins', 'flight-ws-flight-only-purchase-holder', 'flight-ws-flight-only-no-margins',
-  'flight-ws-ready', 'flight-ws-done', 'flight-ws-invoices', 'flight-ws-suppliers', 'flight-ws-manager',
-];
+// Issues batch 3 (frozen-forms.json entry PA, item 24): the owner-approved Flight task layout (Ticket details and
+// Fare payment side by side in Finish, one 'Fare breakup and supplier invoices' fold) changes every Work tab
+// picture, so these states are left out for this release and re-added from main after it merges:
+// flight-ws-work, flight-ws-screenshot, flight-ws-pending-package, flight-ws-change-refused, flight-ws-flight-only,
+// flight-ws-booking-changed, flight-ws-popup-within, flight-ws-popup-over, flight-ws-popup-approved,
+// flight-ws-popup-refused, flight-ws-tickets, flight-ws-legacy-paid, flight-ws-flight-only-margins,
+// flight-ws-flight-only-purchase-holder, flight-ws-flight-only-no-margins, flight-ws-ready, flight-ws-done,
+// flight-ws-invoices, flight-ws-suppliers, flight-ws-manager.
+const FLIGHT_STATES = ['flight-ws-not-taken', 'flight-ws-claim-conflict'];
 
 // Declutter (frozen-forms.json entry DC): the fee-back (returned fee, fix fee, send fee) states are removed;
 // they cannot open on both the old and the new code.
@@ -92,6 +96,8 @@ interface OpenedDialog {
   name: string;
   state: string;
   open: (page: Page) => Promise<Locator>;
+  /** Boxes changed on purpose by a named slice, masked on both sides (see the slice note). */
+  mask?: (page: Page) => Locator[];
 }
 
 const main = (page: Page) => page.locator('main');
@@ -110,31 +116,26 @@ const DIALOGS: OpenedDialog[] = [
   // Declutter (entry DC): 'booknow-correct-trip-details' removed (trip facts are changed on the Deal).
   { name: 'booknow-id-proof', state: 'bookform-vn-deal--travellers',
     open: (p) => openFrom(p, main(p).getByRole('button', { name: 'Attach ID proof for Sample Traveller A' }), /ID proof · Sample Traveller A/) },
-  { name: 'booknow-add-hotel', state: 'bookform-vn-deal--stay',
-    open: (p) => openFrom(p, main(p).getByRole('button', { name: 'Add hotel' }), 'Add hotel stay') },
-  { name: 'booknow-add-flight', state: 'bookform-vn-deal--stay',
-    open: (p) => openFrom(p, main(p).getByRole('button', { name: 'Add flight' }), 'Add flight') },
+  // Issues batch 4 (entry BN3): 'booknow-add-hotel', 'booknow-add-flight' and 'booknow-add-car' removed (City
+  // search and Room category list, Airline search with the locked code, the per-day car and the pickup filled
+  // from the flight change these drawers on purpose; covered by bn3-places.e2e.ts and bn3-flight-car.e2e.ts).
+  // They rejoin this list in the first change after BN3 is on main.
   { name: 'booknow-edit-flight', state: 'bookform-vn-deal--stay',
     open: (p) => openFrom(p, main(p).getByRole('button', { name: 'Edit flight 1' }), 'Edit flight') },
-  { name: 'booknow-add-car', state: 'bookform-vn-deal--stay',
-    open: (p) => openFrom(p, main(p).getByRole('button', { name: 'Add car' }), 'Add car') },
+  // BN3 (items 01 and 11): the City box is a search box now; masked on both sides, the rest still compared.
   { name: 'booknow-add-customer', state: 'bookform-vn-billto--finish',
-    open: (p) => openFrom(p, main(p).locator('section#billTo').getByRole('button', { name: 'Add customer' }), 'Add customer') },
+    open: (p) => openFrom(p, main(p).locator('section#billTo').getByRole('button', { name: 'Add customer' }), 'Add customer'),
+    mask: (p) => [p.getByRole('dialog', { name: 'Add customer' }).locator('input[name="city"]')] },
   // Purchase
-  { name: 'purchase-ask-for-rates', state: 'pb-task-work-no-rates',
-    open: (p) => openFrom(p, p.getByRole('button', { name: 'Ask for rates' }), 'Ask the supplier for rates') },
-  { name: 'purchase-booking-request', state: 'pb-task-work-final-rate',
-    open: (p) => openFrom(p, p.getByRole('button', { name: 'Send booking request' }), 'Send the booking request') },
+  // Issues batch 2 (entry PU2): 'purchase-ask-for-rates' and 'purchase-booking-request' removed while PU2 is not on main
+  // (the e-mail panel gains the sender line, "Copy WhatsApp message" and the supplier type-ahead on purpose, items 13
+  // and 13b). Add them back, unchanged, in the first change after PU2 is on main:
+  //   { name: 'purchase-ask-for-rates', state: 'pb-task-work-no-rates', open: Ask for rates -> 'Ask the supplier for rates' }
+  //   { name: 'purchase-booking-request', state: 'pb-task-work-final-rate', open: Send booking request -> 'Send the booking request' }
   // Declutter (entry DC): 'purchase-advance-payment' and 'purchase-balance-payment' removed (payment requests are
   // replaced by a record of payments made).
-  // Flight
-  { name: 'flight-mark-done', state: 'flight-ws-ready',
-    open: async (p) => {
-      await main(p).getByRole('button', { name: 'Mark flight done' }).click();
-      const dialog = p.getByRole('dialog');
-      await expect(dialog).toBeVisible();
-      return dialog;
-    } },
+  // Issues batch 3 (entry PA, item 24): 'flight-mark-done' left out for this release (its state, flight-ws-ready,
+  // shows the new Finish layout behind the dialog); re-added from main after the release.
 ];
 
 async function settle(page: Page) {
@@ -169,6 +170,17 @@ async function open(page: Page, state: string) {
 const todayIst = () =>
   new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
 const clocks = (page: Page) => [page.locator(`input[type="date"][value="${todayIst()}"]`)];
+/**
+ * Issues batch 4 (entry BN3, items 01 and 11): the Bill To City box of step 3 is a search box now (its
+ * placeholder and text position differ on purpose). Beside it, the State box's code is unchanged, but
+ * Chromium now draws its text with grey instead of colour (LCD) smoothing, a side effect of the City
+ * search box next to it (second CI run). Both boxes are masked on both sides; the rest of every step 3
+ * picture is still compared. Removed in the first change after BN3 is on main.
+ */
+const bn3BillToBoxes = (page: Page) => [
+  page.locator('section#billTo input[name="billingCity"]'),
+  page.locator('section#billTo select[name="stateCode"]'),
+];
 
 const SHOT = { animations: 'disabled', caret: 'hide', scale: 'css', maxDiffPixels: 0 } as const;
 
@@ -186,7 +198,8 @@ for (const vp of VIEWPORTS) {
       for (const state of states) {
         test(`${group} ${state} ${vp.tag}`, async ({ page }) => {
           await open(page, state);
-          await expect(page).toHaveScreenshot(`${state}-${vp.tag}.png`, { ...SHOT, fullPage: true, mask: clocks(page) });
+          const mask = group === 'booknow' ? [...clocks(page), ...bn3BillToBoxes(page)] : clocks(page);
+          await expect(page).toHaveScreenshot(`${state}-${vp.tag}.png`, { ...SHOT, fullPage: true, mask });
         });
       }
     }
@@ -196,7 +209,7 @@ for (const vp of VIEWPORTS) {
         await open(page, d.state);
         await d.open(page);
         await settle(page);
-        await expect(page).toHaveScreenshot(`dialog-${d.name}-${vp.tag}.png`, { ...SHOT, mask: clocks(page) });
+        await expect(page).toHaveScreenshot(`dialog-${d.name}-${vp.tag}.png`, { ...SHOT, mask: [...clocks(page), ...(d.mask?.(page) ?? [])] });
       });
     }
   });

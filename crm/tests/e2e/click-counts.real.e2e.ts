@@ -177,8 +177,10 @@ test('R1 Accounts: the supplier lists are closed (declutter; not counted)', asyn
   current = page;
   await page.goto('/app');
   await expect(menu(page, 'Packages to approve')).toBeVisible();
-  await expectClosed(page, ['/app/accounts/go-ahead', '/app/accounts/supplier-payments', '/app/accounts/supplier-invoices', '/app/accounts/funding'],
-    ['Hotel go-ahead', 'Supplier payments', 'Supplier invoices', 'Company funding']);
+  // Payment approval (batch 3): Supplier payments has its own switch gate now (tests/e2e/pa-payment-approval.real.e2e.ts
+  // and dc-hidden-routes.real.e2e.ts); the other three stay closed areas.
+  await expectClosed(page, ['/app/accounts/go-ahead', '/app/accounts/supplier-invoices', '/app/accounts/funding'],
+    ['Hotel go-ahead', 'Supplier invoices', 'Company funding']);
 });
 
 // ---------------------------------------------------------------- R2 Sales
@@ -285,7 +287,11 @@ test('R3 Purchase takes a hotel task and records the confirmation', async ({ bro
   await c.click(page.getByRole('button', { name: 'Take this task' }), 'Take this task');
   await c.click(workTab(page), 'Task tab Work');
   const add = page.getByRole('form', { name: 'Add a rate' });
-  await c.select(add.getByLabel('Supplier'), { label: supplier }, 'Supplier');
+  // Issues batch 2 (PU2, items 13 and 14): type in "Supplier or hotel" and pick; one amount for the stay.
+  await c.fill(add.getByLabel('Supplier or hotel', { exact: true }), supplier, 'Supplier or hotel');
+  await c.click(add.getByRole('option', { name: new RegExp(`^${supplier}, `) }).first(), 'pick the supplier');
+  const lump = add.getByRole('button', { name: 'The hotel gave one amount', exact: true });
+  if (await lump.count()) await c.click(lump, 'The hotel gave one amount');
   await c.fill(add.getByLabel('Amount for the whole stay (₹)'), '30000', 'Amount for the whole stay');
   await c.click(add.getByRole('button', { name: 'Add rate' }), 'Add rate');
   await c.click(page.getByRole('button', { name: 'Use as final rate' }).first(), 'Use as final rate');

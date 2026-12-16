@@ -59,8 +59,8 @@ describe('notice words', () => {
 });
 
 describe('closed areas: text stays, no link', () => {
+  // Issues batch 3 (contract 7.4): supplier_payment is open again (tests/unit/pa-hidden-areas.test.ts).
   const closed = [
-    { kind: 'supplier_payment', notice: 'payment_to_record' },
     { kind: 'go_ahead', notice: 'go_ahead_decided' },
     { kind: 'funding', notice: 'task_new' },
     { kind: 'customer_document', notice: 'task_new' },
@@ -90,7 +90,7 @@ describe('closed areas: text stays, no link', () => {
 
   it('a pop-up of a closed-area notice carries its text and no address', () => {
     const open = item({ kind: 'review_returned', priority: 'urgent', link: { kind: 'deal', id: ID } });
-    const shut = item({ kind: 'review_returned', priority: 'urgent', link: { kind: 'supplier_payment', id: ID } });
+    const shut = item({ kind: 'review_returned', priority: 'urgent', link: { kind: 'go_ahead', id: ID } });
     const decision = decidePopup({ popupsOn: true, permission: 'granted', supported: true, isLeader: true, tabVisibleAndFocused: false, items: [open, shut], lastPoppedSeq: 0 });
     expect(decision.show).toBe(true);
     if (!decision.show) return;

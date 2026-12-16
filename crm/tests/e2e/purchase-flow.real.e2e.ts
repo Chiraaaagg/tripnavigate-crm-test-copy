@@ -611,7 +611,11 @@ test.describe('Purchase department: real end-to-end flow (Purchase build, declut
         const dlg = page.getByRole('dialog', { name: 'Ask the supplier for rates' });
         await expect(dlg).toBeVisible();
         const supplierSelect = dlg.getByLabel('Supplier', { exact: true });
-        if (await supplierSelect.count()) await supplierSelect.selectOption({ label: seeded.supplierA.name });
+        // Issues batch 2 (PU2, item 13): the drawer's supplier is a type-ahead; type the name and pick the option.
+        if (await supplierSelect.count()) {
+          await supplierSelect.fill(seeded.supplierA.name);
+          await dlg.getByRole('option', { name: new RegExp(`^${seeded.supplierA.name.replace(/[.*+?^$(){}|[\]\\]/g, '\\$&')}, `) }).first().click();
+        }
         await expect(dlg.getByLabel('To', { exact: true })).toHaveValue(seeded.supplierA.email);
         await dlg.getByLabel('Cc (optional)', { exact: true }).fill('e2e.cc.one@example.test, e2e.cc.two@example.test');
         await expect(dlg.getByLabel('Subject', { exact: true })).toHaveValue(new RegExp(`Rate request · ${seeded.dealRef}`));
@@ -633,7 +637,11 @@ test.describe('Purchase department: real end-to-end flow (Purchase build, declut
         await page.goto(workUrl(seeded.taskId));
         const form = page.getByRole('form', { name: 'Add a rate' });
         for (const [s, amount] of [[seeded.supplierA, RATE_A], [seeded.supplierB, RATE_B]] as const) {
-          await form.getByLabel('Supplier', { exact: true }).selectOption({ label: s.name });
+          // Issues batch 2 (PU2, items 13 and 14): type-ahead "Supplier or hotel"; one amount for the stay.
+          await form.getByLabel('Supplier or hotel', { exact: true }).fill(s.name);
+          await form.getByRole('option', { name: new RegExp(`^${s.name.replace(/[.*+?^$(){}|[\]\\]/g, '\\$&')}, `) }).first().click();
+          const lump = form.getByRole('button', { name: 'The hotel gave one amount', exact: true });
+          if (await lump.count()) await lump.click();
           await form.getByLabel('Amount for the whole stay (₹)', { exact: true }).fill(String(amount));
           await form.getByLabel('Note (optional)', { exact: true }).fill(`Synthetic rate from ${s.name}`);
           await form.getByRole('button', { name: 'Add rate' }).click();

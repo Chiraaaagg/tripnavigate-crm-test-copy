@@ -1,6 +1,8 @@
 import { formatPaise } from '@/modules/deals/dto';
 import { stayNights } from '@/modules/fulfilment/booking-form-model';
 import type { PurchaseTaskView } from '@/modules/fulfilment/contracts';
+import { type NightCounts, PU2_TEXT } from '@/modules/procurement/contracts';
+import { formatEmailRupees } from '@/modules/procurement/email-draft';
 import { maxPaiseForDigits, rupeesToPaise as readRupees } from '@/lib/money';
 
 /** Typed amounts: at most 10 rupee digits; a per-night rate at most 9 (the one rule is src/lib/money.ts). */
@@ -146,7 +148,78 @@ export function lowestPaise(amounts: string[]): string | null {
   return best === null ? null : best.toString();
 }
 
+// ---------------------------------------------------------------------------
+// PU2 (item 14): per-night rates of a hotel stay
+// ---------------------------------------------------------------------------
+
+/** The database's ceiling for a worked-out total (the form's 10-digit rupee limit), as in purchase_quote_add. */
+export const STAY_TOTAL_MAX_PAISE = AMOUNT_MAX_PAISE;
+
+export type StayTotal =
+  | { ok: true; paise: bigint; parts: { room: bigint; extraBed: bigint; noBed: bigint } }
+  | { ok: false; field: 'room' | 'extraBed' | 'noBed' | 'total' };
+
+/** One per-night rate: '' = not typed (null), a valid amount (0 allowed), or undefined (bad text). */
+function nightRate(text: string): bigint | null | undefined {
+  const paise = readRupees(text, { max: AMOUNT_MAX_PAISE });
+  if (paise === null) return null;
+  return typeof paise === 'string' ? BigInt(paise) : undefined;
+}
+
 /**
+ * Total for the stay from the per-night rates, exactly as the database works
+ * it out (purchase_quote_add, PU2): (room × rooms + extra bed × extra beds +
+ * child without bed × children without a bed) × nights, in whole paise.
+ * The room rate is required and above 0. An empty extra bed or no-bed rate
+ * counts as 0 only when its count is 0; with a count above 0 it is refused.
+ * A rate typed for a count of 0 adds nothing.
+ */
+export function stayTotalPaise(input: { roomRupees: string; extraBedRupees: string; noBedRupees: string }, counts: NightCounts): StayTotal {
+  const room = nightRate(input.roomRupees);
+  if (room === null || room === undefined || room <= 0n) return { ok: false, field: 'room' };
+  const extra = nightRate(input.extraBedRupees);
+  if (extra === undefined || (extra === null && counts.extraBeds > 0)) return { ok: false, field: 'extraBed' };
+  const noBed = nightRate(input.noBedRupees);
+  if (noBed === undefined || (noBed === null && counts.childrenWithoutBed > 0)) return { ok: false, field: 'noBed' };
+  if (counts.rooms < 1 || counts.nights < 1 || counts.nights > 366 || counts.extraBeds < 0 || counts.childrenWithoutBed < 0) return { ok: false, field: 'total' };
+  const nights = BigInt(counts.nights);
+  const parts = {
+    room: room * BigInt(counts.rooms) * nights,
+    extraBed: (extra ?? 0n) * BigInt(counts.extraBeds) * nights,
+    noBed: (noBed ?? 0n) * BigInt(counts.childrenWithoutBed) * nights,
+  };
+  const paise = parts.room + parts.extraBed + parts.noBed;
+  if (paise > STAY_TOTAL_MAX_PAISE) return { ok: false, field: 'total' };
+  return { ok: true, paise, parts };
+}
+
+/** Whole paise → rupees text for a form field ("4200000" → "42000.00"). */
+export function paiseToRupeesText(paise: bigint): string {
+  return `${paise / 100n}.${(paise % 100n).toString().padStart(2, '0')}`;
+}
+
+/**
+ * The worked-out line under the total:
+ * "(₹6,000 × 2 rooms + ₹1,000 × 1 extra bed) × 3 nights". Parts with a count
+ * of 0 are left out. Call only with a complete total (stayTotalPaise ok).
+ */
+export function stayBreakdownText(input: { roomRupees: string; extraBedRupees: string; noBedRupees: string }, counts: NightCounts): string | null {
+  const total = stayTotalPaise(input, counts);
+  if (!total.ok) return null;
+  const rate = (text: string) => formatEmailRupees((nightRate(text) ?? 0n).toString());
+  const parts = [`${rate(input.roomRupees)} × ${PU2_TEXT.unitRooms(counts.rooms)}`];
+  if (counts.extraBeds > 0) parts.push(`${rate(input.extraBedRupees)} × ${PU2_TEXT.unitExtraBeds(counts.extraBeds)}`);
+  if (counts.childrenWithoutBed > 0) parts.push(`${rate(input.noBedRupees)} × ${PU2_TEXT.unitNoBed(counts.childrenWithoutBed)}`);
+  return `(${parts.join(' + ')}) × ${PU2_TEXT.unitNights(counts.nights)}`;
+}
+
+/** Per-night mode applies to a hotel task whose booking has at least 1 room and 1 night. */
+export function canUsePerNight(counts: NightCounts | null | undefined): counts is NightCounts {
+  return !!counts && counts.rooms >= 1 && counts.nights >= 1 && counts.nights <= 366;
+}
+
+/**
+ * Old helper, kept for its tests; the form no longer uses it (PU2).
  * "Or per room per night" fills the whole-stay amount: rate × rooms × nights.
  * Returns rupees text with two decimals, or null when the input is not a
  * positive amount.

@@ -155,7 +155,7 @@ describe('recordRateRequestAction refusals say what to fix', () => {
   });
 });
 
-const choice = (supplierId: string, email: string | null = null): SupplierChoice => ({ supplierId, name: 'Synthetic Stays', verificationStatus: 'verified', email });
+const choice = (supplierId: string, email: string | null = null): SupplierChoice => ({ supplierId, name: 'Synthetic Stays', verificationStatus: 'verified', email, city: null });
 
 describe('Ask for rates drawer: supplier choice and the unusable record button', () => {
   it('starts on the given supplier only when it is in the list, else the first, else none', () => {

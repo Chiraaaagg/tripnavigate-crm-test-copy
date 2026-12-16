@@ -1,4 +1,4 @@
-import type { BitrixRefreshRefusal, CarKind, FlightEntryMode, FlightFareTotals, RequestItem, ServiceEstimateView, ServiceItemFileView } from './booking-form-contract';
+import type { BitrixRefreshRefusal, CarKind, CarRateBasis, FlightEntryMode, FlightFareTotals, RequestItem, ServiceEstimateView, ServiceItemFileView } from './booking-form-contract';
 import type { SwitchState } from '@/modules/settings/contracts';
 
 /**
@@ -162,6 +162,8 @@ export type BookingErrorCode =
   // Batch 2 (migration A): the workflow settings row is held by another change (55P03, Atlas shapes §0)
   | 'settings_busy'
   | 'switch_off'
+  // Payment approval (20261218000100): admin_set_workflow_setting refuses a switch whose dependency is not met
+  | 'switch_dependency'
   // Booking form (20261124000110): booking_commercials_save while per-person price lines exist
   | 'priced_per_person'
   // Booking form (20261124000110): five live files per item already
@@ -583,6 +585,8 @@ export const ERROR_TEXT: Record<BookingErrorCode | 'upload_failed' | 'session', 
   settings_busy: 'The workflow switches are busy right now. Nothing was changed. Try again in a minute.',
   // DA-169
   switch_off: 'Filling from Bitrix is switched off now. Nothing was changed. Reload the page.',
+  // Payment approval (contract section 4). Settings shows the direction-specific words (settings/text.ts).
+  switch_dependency: 'This switch depends on another one. Nothing was changed.',
   // Booking form (Mercury A.8)
   priced_per_person: 'This booking uses per-person prices. Change the amounts in the price table; the total follows from them. Nothing was saved.',
   item_file_limit: 'A flight can have at most 5 screenshots. Remove one first. Nothing was uploaded.',
@@ -704,8 +708,12 @@ export const HOTEL_EXTRA_LABEL = {
 } as const;
 
 export interface TransferServiceFacts {
-  /** Always stored: derived as "<pickup> to <drop>" by the database when only pickup and drop were given. */
-  route: string;
+  /**
+   * Absent (or null) when pickup and drop were given instead (B1.1: the database requires one or the other and
+   * derives only the item title, "<pickup> to <drop>"). Airport and point-to-point cars from the Book now car
+   * drawer are stored this way; a Full trip car always has one.
+   */
+  route?: string | null;
   date: string;
   /** B1 required; B1.1 optional (plan §3f, freeze note §3.1). */
   vehicleType: string | null;
@@ -726,6 +734,8 @@ export interface TransferServiceFacts {
   carKind?: CarKind | null;
   /** service_items.id of the flight the car meets (format only). */
   flightItemId?: string | null;
+  // Batch 4 (BN3): 'day' prices a Full trip car per vehicle per day; absent or null = whole trip
+  rateBasis?: CarRateBasis | null;
 }
 export interface ActivityServiceFacts {
   name: string;
@@ -838,6 +848,8 @@ export const SERVICE_FACT_KEYS: Record<ServiceType, readonly string[]> = {
     'route', 'date', 'vehicleType', 'passengers', 'pickupTime', 'notes', 'pickup', 'drop',
     // Booking form and Book now v2
     'endDate', 'quantity', 'includedKms', 'vendor', 'carKind', 'flightItemId',
+    // Batch 4 (BN3)
+    'rateBasis',
   ],
   activity: ['name', 'city', 'date', 'participants', 'time', 'notes', 'inclusions'],
   flight: [
@@ -920,7 +932,9 @@ export type WorkflowSettingKey =
   // Declutter change-over switches (off; migration 20261214000100, build contract section 1).
   | 'package_single_approval'
   | 'payments_tracking'
-  | 'receipt_one_person';
+  | 'receipt_one_person'
+  // Payment approval (off; migration 20261218000100, issues batch 3 contract section 4).
+  | 'supplier_payment_approval';
 export const WORKFLOW_SETTING_KEYS = [
   'intake_prompt_enabled',
   'service_items_enabled',
@@ -933,6 +947,7 @@ export const WORKFLOW_SETTING_KEYS = [
   'package_single_approval',
   'payments_tracking',
   'receipt_one_person',
+  'supplier_payment_approval',
 ] as const satisfies readonly WorkflowSettingKey[];
 export interface WorkflowSettingsView {
   intakePromptEnabled: boolean;
@@ -1011,6 +1026,12 @@ export const WORKFLOW_SETTING_LABEL: Record<WorkflowSettingKey, { title: string;
     title: 'One-person payment check',
     detail:
       "On: the Accounts person who records a customer payment may also check it, reverse it and mark its cheque cleared. The Deal's own Sales person never checks that Deal's money. Off is not a way back after this release. Turning it Off does not bring back the old screens; going back means deploying the previous version.",
+  },
+  // Payment approval (issues batch 3, contract 8.7).
+  supplier_payment_approval: {
+    title: 'Supplier payment approval',
+    detail:
+      'Purchase asks for each supplier payment, the branch Manager approves it, then Accounts pays and records it. Flight and Visa keep recording their own payments. Off: each desk records its own payments.',
   },
   // DA-171 / DA-172 (copy-catalogue §16.11). Declutter (3 Dec 2026): bookings only, title as on Settings (SWITCH_WORDS).
   prefill_auto_fill: {

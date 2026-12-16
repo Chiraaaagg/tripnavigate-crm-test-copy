@@ -3,6 +3,8 @@ import {
   A1_TEXT,
   PROCUREMENT_ERROR_TEXT,
   PROCUREMENT_UNKNOWN_OUTCOME_TEXT,
+  PU2_REFUSAL_TEXT,
+  QUOTE_FIELD_TEXT,
   SUPPLIER_CONFIRM_SUCCESS_TEXT,
 } from '@/modules/procurement/contracts';
 
@@ -392,5 +394,53 @@ describe('amendment A1 actions (manager decisions, release, reassignment)', () =
     });
     expect(revalidatePath).toHaveBeenCalledWith(`/app/purchase/${TASK}`);
     await expect(actions.releaseTaskAction(null, form({ taskId: TASK }))).rejects.toThrow(PROCUREMENT_UNKNOWN_OUTCOME_TEXT);
+  });
+});
+
+describe('addQuoteAction (Issues batch 2, PU2)', () => {
+  const HOTEL = '66666666-6666-4666-8666-666666666666';
+  const SUPPLIER = '77777777-7777-4777-8777-777777777777';
+  const QUOTE = '88888888-8888-4888-8888-888888888888';
+  const REQUEST = '99999999-9999-4999-8999-999999999999';
+  const perNight = (over: Record<string, string> = {}) =>
+    form({ taskId: TASK, requestId: REQUEST, supplierHotelId: HOTEL, hotelName: 'Synthetic Haveli', roomNightRupees: '6000', quotedCostRupees: '36000.00', ...over });
+
+  it('a hotel picked as the supplier: the reply names the supplier used', async () => {
+    rpcReplies({ purchase_quote_add: { data: { quoteId: QUOTE, created: true, supplierId: SUPPLIER, quotedCostPaise: '3600000' } } });
+    const result = await actions.addQuoteAction(null, perNight());
+    expect(result).toEqual({ ok: true, data: { quoteId: QUOTE, supplierId: SUPPLIER, fromHotel: true }, message: 'Supplier offer added.' });
+    expect(rpc).toHaveBeenCalledWith('purchase_quote_add', {
+      p_task_id: TASK,
+      p_request_id: REQUEST,
+      p_fields: { supplierHotelId: HOTEL, hotelName: 'Synthetic Haveli', roomType: null, mealPlan: null, quotedCostPaise: '3600000', holdUntil: null, cancellationTerms: null, roomNightPaise: '600000' },
+    });
+  });
+
+  it.each([
+    ['stay_incomplete', '55000', PU2_REFUSAL_TEXT.stay_incomplete, undefined],
+    ['total_changed', 'PT409', PU2_REFUSAL_TEXT.total_changed, undefined],
+    ['supplier_archived', '55000', PU2_REFUSAL_TEXT.supplier_archived, 'supplierHotelId'],
+    ['supplier_exists', '23505', PU2_REFUSAL_TEXT.supplier_exists, 'supplierHotelId'],
+  ])('%s is refused with its own words and keeps what was typed', async (token, code, message, field) => {
+    rpcReplies({ purchase_quote_add: { error: { code, message: token } } });
+    const result = await actions.addQuoteAction(null, perNight());
+    expect(result).toEqual({ ok: false, code: token, message, ...(field ? { field } : {}) });
+  });
+
+  it.each([
+    ['roomNightPaise', QUOTE_FIELD_TEXT.roomNightPaise],
+    ['extraBedNightPaise', QUOTE_FIELD_TEXT.extraBedNightPaise],
+    ['noBedNightPaise', QUOTE_FIELD_TEXT.noBedNightPaise],
+    ['supplierId', 'Choose a supplier or a hotel from the list.'],
+  ])('invalid_input naming %s names the field', async (hint, message) => {
+    rpc.mockResolvedValue({ data: null, error: { code: '22023', message: 'invalid_input', hint } });
+    const result = await actions.addQuoteAction(null, perNight());
+    expect(result).toEqual({ ok: false, code: 'invalid_input', message, field: hint });
+  });
+
+  it('both a supplier and a hotel, or neither, never reach the database', async () => {
+    expect(await actions.addQuoteAction(null, perNight({ supplierId: SUPPLIER }))).toMatchObject({ ok: false, code: 'invalid_input' });
+    expect(await actions.addQuoteAction(null, perNight({ supplierHotelId: '' }))).toMatchObject({ ok: false, code: 'invalid_input' });
+    expect(rpc).not.toHaveBeenCalled();
   });
 });

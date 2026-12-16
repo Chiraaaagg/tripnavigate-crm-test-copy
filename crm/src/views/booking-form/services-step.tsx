@@ -27,7 +27,7 @@ import { useFormToast } from './form-toast';
 import { CountPill, SectionCard } from './parts';
 import { ServiceEditorDrawer } from './service-editor';
 import { SERVICE_CHIPS, SERVICE_KIND_LABEL } from './service-labels';
-import { carKindOf, chipPeople, fareTypes, FARE_LABEL, flightFare, isScreenshotFlight, itemLabels, legsOf, nextFlightFrom, plural, requestText, str, travText, unnamedLine } from './service-model';
+import { carFlightDateChanged, carKindOf, chipPeople, fareTypes, FARE_LABEL, flightFare, isScreenshotFlight, itemLabels, legsOf, nextFlightFrom, plural, requestText, str, travText, unnamedLine } from './service-model';
 import type { BookingFormActions } from './types';
 import type { HotelOption, SearchAction } from './vn-types';
 
@@ -73,13 +73,25 @@ const APPLICATION_TYPE: Record<string, string> = { fresh: 'Fresh', renewal: 'Ren
 const range = (a: string, b: string) => [dateText(a), b && b !== a ? dateText(b) : null].filter(Boolean).join(' – ') || 'Date not set';
 
 /** One row's title, meta line and flag, as the prototype's rowHtml. */
-export function rowParts(item: BookingFormServiceItemView, ctx: { travellers: readonly BookTravellerView[]; estimatesVisible: boolean; airports: readonly Airport[] | null; fareKeys: ReturnType<typeof fareTypes> }) {
+export function rowParts(
+  item: BookingFormServiceItemView,
+  ctx: {
+    travellers: readonly BookTravellerView[];
+    estimatesVisible: boolean;
+    airports: readonly Airport[] | null;
+    fareKeys: ReturnType<typeof fareTypes>;
+    /** Batch 4 (BN3): every item, so a car row can say its linked flight's date changed. */
+    items?: readonly BookingFormServiceItemView[];
+  },
+) {
   const f = item.facts;
   const all = ctx.travellers.length;
   const who = travText(item.participants, all);
   let title = '';
   let meta: string[] = [];
   let flag: string | null = null;
+  /** Batch 4 (BN3): a quiet line with the warning icon (not colour alone). */
+  let note: string | null = null;
   let shot = false;
   const cost = (p: string | null | undefined) => (ctx.estimatesVisible && p ? `Our cost ${formatInr(p)}` : '');
   switch (item.serviceType) {
@@ -95,6 +107,7 @@ export function rowParts(item: BookingFormServiceItemView, ctx: { travellers: re
       title = `${str(f.quantity) || 1} × ${str(f.vehicleType) || 'Vehicle not set'} · ${CAR_KIND_LABEL[kind]}`;
       const where = kind === 'full_trip' ? str(f.route) : str(f.pickup) && str(f.drop) ? `${str(f.pickup)} to ${str(f.drop)}` : str(f.route);
       meta = [where, kind === 'full_trip' ? range(str(f.date), str(f.endDate)) : `${dateText(str(f.date)) ?? 'Date not set'}${str(f.pickupTime) ? ` · ${str(f.pickupTime)}` : ''}`, who, cost(item.estimate?.totalPaise)];
+      if (ctx.items && carFlightDateChanged(item, ctx.items)) note = 'Flight date changed. Open to update.';
       break;
     }
     case 'flight': {
@@ -138,7 +151,7 @@ export function rowParts(item: BookingFormServiceItemView, ctx: { travellers: re
       meta = [who];
       break;
   }
-  return { title, meta: meta.filter(Boolean), flag, shot };
+  return { title, meta: meta.filter(Boolean), flag, note, shot };
 }
 
 /** A service row (used on step 2 and in "Review trip and services"). */
@@ -161,6 +174,12 @@ export function ServiceRow({ item, label, ctx, actions }: { item: BookingFormSer
           <div className="mt-1.5 inline-flex items-center gap-1 text-xs font-medium text-status-warning">
             <TriangleAlert aria-hidden="true" className="size-3.25" />
             {r.flag}
+          </div>
+        ) : null}
+        {r.note ? (
+          <div className="mt-1.5 inline-flex items-center gap-1 text-xs text-quiet">
+            <TriangleAlert aria-hidden="true" className="size-3.25 shrink-0" />
+            {r.note}
           </div>
         ) : null}
       </div>
@@ -237,7 +256,7 @@ export function ServicesStep({
   const people = chipPeople(view.travellers);
   const unnamed = unnamedLine(party.total, people.length);
   const fareKeys = fareTypes(party);
-  const ctx = { travellers: view.travellers, estimatesVisible, airports, fareKeys };
+  const ctx = { travellers: view.travellers, estimatesVisible, airports, fareKeys, items };
   const cov = vm.coverage;
   const canChange = editable && !revision;
   // "Before you submit" focus ids (contract section 7). The services row puts the cursor on the "Add …" button of the

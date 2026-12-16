@@ -156,6 +156,14 @@ export const SWITCH_WORDS: Record<WorkflowSettingKey | BitrixSwitchKey, SwitchWo
     on: "The Accounts person who records a customer payment may also check it, reverse it and mark its cheque cleared. The Deal's own Sales person never checks that Deal's money.",
     off: 'Off is not a way back after this release. Turning it Off does not bring back the old screens; going back means deploying the previous version.',
   },
+  // Payment approval (issues batch 3, contract 8.7). Needs payments made tracking and one approval per package On.
+  supplier_payment_approval: {
+    title: 'Supplier payment approval',
+    detail:
+      'Purchase asks for each supplier payment, the branch Manager approves it, then Accounts pays and records it. Flight and Visa keep recording their own payments. Off: each desk records its own payments.',
+    on: 'Purchase asks for each supplier payment, the branch Manager approves it, then Accounts pays and records it. Flight and Visa keep recording their own payments.',
+    off: 'Each desk records its own payments. Payment requests already waiting or approved still finish.',
+  },
   // Declutter (DC6): shorter wording, bookings only (quotations are hidden).
   prefill_auto_fill: {
     title: 'Fill new bookings from Bitrix',

@@ -36,7 +36,7 @@ import {
   type WorkflowSettingKey,
   HOTEL_EXTRA_LIMITS,
 } from './contracts';
-import { CAR_KINDS, REQUEST_ITEMS_MAX, REQUEST_TEXT_MAX } from './booking-form-contract';
+import { CAR_KINDS, CAR_RATE_BASES, REQUEST_ITEMS_MAX, REQUEST_TEXT_MAX } from './booking-form-contract';
 
 /**
  * Pure parsing of booking form posts. Field names are the API for agent C
@@ -482,6 +482,8 @@ export function validateServiceFacts(type: ServiceType, facts: unknown): string[
       // Book now v2
       check('carKind', isOptional(f.carKind, (v) => isOneOf(CAR_KINDS, v)));
       check('flightItemId', isOptional(f.flightItemId, (v) => typeof v === 'string' && UUID.test(v)));
+      // Batch 4 (BN3)
+      check('rateBasis', isOptional(f.rateBasis, (v) => isOneOf(CAR_RATE_BASES, v)));
       break;
     case 'activity':
       check('name', isText(f.name, L.activityName));

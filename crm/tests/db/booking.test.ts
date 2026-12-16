@@ -939,6 +939,8 @@ describe('P3-07 Purchase sees scope and budget only', () => {
         // Purchase build (20261130000120): computed hotel go-ahead state and the trip-cancelled flag (no amounts).
         goAheadState: 'not_requested',
         tripCancelled: false,
+        // Issues batch 2 (PU2, 20261217000220): no pre-tour check on a task that is not supplier-confirmed.
+        pretour: null,
         // B1 (20261118000100): the sold service behind the task; hotel facts mirror the version columns.
         serviceType: 'hotel',
         department: 'purchase',

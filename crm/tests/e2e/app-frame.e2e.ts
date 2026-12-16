@@ -541,15 +541,17 @@ test.describe('R1 menu: folds, current page and counts', () => {
 
   test('Accounts list page: exactly one section tab strip, which marks the page; record pages have none', async ({ page }) => {
     // R4: the page draws the strip under its own header; the frame draws none, so there is never a second one.
-    await open(page, 'pm-accounts-supplier-payments-to-approve');
+    // Batch 3: Supplier payments left the retired Money out strip (its own Accounts section now): four tabs.
+    await open(page, 'pm-accounts-supplier-invoices');
     const strip = page.getByRole('navigation', { name: 'Money out sections' });
     await expect(strip).toHaveCount(1);
-    await expect(strip.getByRole('link', { name: /^Supplier payments/ })).toHaveAttribute('aria-current', 'page');
-    await expect(strip.getByRole('link')).toHaveCount(5);
+    await expect(strip.getByRole('link', { name: /^Supplier invoices/ })).toHaveAttribute('aria-current', 'page');
+    await expect(strip.getByRole('link')).toHaveCount(4);
     await expect(page.getByRole('navigation', { name: /sections$/ })).toHaveCount(1);
-    // The frame alone, on the same Accounts list address: Declutter DC0 closed it, so the menu marks no link (and
-    // has no Money out link), and no strip is added.
-    await openMenu(page, 'person=accounts&counts=known');
+    // The frame alone, on the same Accounts list address (/app/accounts/supplier-invoices): Declutter DC0 closed it,
+    // so the menu marks no link (and has no Money out link), and no strip is added. (Issues batch 3 reopened only
+    // /app/accounts/supplier-payments, the menu gallery's default Accounts address, so this names the address.)
+    await openMenu(page, 'person=accounts&counts=known&path=/app/accounts/supplier-invoices');
     await expect(mainNav(page).locator('[aria-current="page"]')).toHaveCount(0);
     await expect(mainNav(page).getByRole('link', { name: /^Money out/ })).toHaveCount(0);
     await expect(page.getByRole('navigation', { name: /sections$/ })).toHaveCount(0);

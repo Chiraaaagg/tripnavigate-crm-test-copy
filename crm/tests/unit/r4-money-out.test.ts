@@ -246,11 +246,12 @@ describe('Supplier payments: approval rows', () => {
 });
 
 describe('Money out tab strip under the header', () => {
-  it('shows the five Money out pages for an Accounts person, the current one marked; none without the menu flags', () => {
+  it('shows the Money out pages for an Accounts person; none without the menu flags', () => {
     const html = paymentsPage([]);
     expect(html).toContain('aria-label="Money out sections"');
     for (const href of ['/app/accounts/go-ahead', '/app/accounts/supplier-invoices', '/app/accounts/funding', '/app/accounts/expenses']) expect(html).toContain(`href="${href}"`);
-    expect(html).toMatch(/href="\/app\/accounts\/supplier-payments"[^>]*aria-current="page"|aria-current="page"[^>]*href="\/app\/accounts\/supplier-payments"/);
+    // Batch 3: Supplier payments left the retired Money out strip (it is its own Accounts section now), so this
+    // legacy, unused view has no current tab in that strip.
     // After the page heading.
     expect(html.indexOf('<h1')).toBeLessThan(html.indexOf('Money out sections'));
     expect(paymentsPage([], null)).not.toContain('Money out sections');

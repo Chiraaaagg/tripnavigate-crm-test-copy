@@ -1,3 +1,5 @@
+import { PA_NOTICE_TEXT } from '@/modules/payment-approval/contracts';
+
 /**
  * Staff notices (Accounts phase contract sections 7.5, 8.4, 9; migrations
  * 20261203000400..0420; Accounts phase 2 contract 8.3-8.6 and 13.5,
@@ -109,6 +111,8 @@ export const NOTICE_LINK_KINDS = [
   // Accounts phase 3, Release B (12): the Deal's changes card (51, 54, and 3 for Accounts); a rate contract (59, 60).
   'deal_changes',
   'rate_contract',
+  // Payment approval (contract batch 3, 6.8 and 7.2): bank details to check open the supplier's Details tab.
+  'supplier',
 ] as const;
 export type NoticeLinkKind = (typeof NOTICE_LINK_KINDS)[number];
 
@@ -299,7 +303,8 @@ export function noticeText(item: Pick<NoticeItemDTO, 'kind' | 'params' | 'dealRe
   const ref = str(p.refNo);
   const sp = ref ?? 'request';
   const status = str(p.status);
-  const decided = status === 'approved' ? 'approved' : status === 'returned' ? 'returned' : 'decided';
+  // PA (contract batch 3, 8.6): a payment request Accounts paid tells the requester "paid".
+  const decided = status === 'approved' ? 'approved' : status === 'returned' ? 'returned' : status === 'paid' ? 'paid' : 'decided';
   switch (item.kind) {
     case 'task_new':
       return dep ? `New ${DEPARTMENT_WORD[dep]} task on ${bx}` : `New task on ${bx}`;
@@ -331,7 +336,8 @@ export function noticeText(item: Pick<NoticeItemDTO, 'kind' | 'params' | 'dealRe
     case 'payment_to_approve':
       return `Payment request ${sp} waiting for approval`;
     case 'payment_to_record':
-      return `Payment request ${sp} approved — record the payment`;
+      // PA (contract batch 3, 8.6): Accounts pays from the bank, then records it.
+      return PA_NOTICE_TEXT.paymentToRecord(sp);
     case 'payment_to_verify':
       return `Payment ${sp} recorded — verify it`;
     case 'payment_decided':
@@ -339,7 +345,8 @@ export function noticeText(item: Pick<NoticeItemDTO, 'kind' | 'params' | 'dealRe
     case 'funding_to_approve':
       return `Company funding for ${sp} waiting for approval`;
     case 'bank_details_to_approve':
-      return status === 'on_hold' ? 'Bank details waiting for approval — a payment is on hold' : 'Bank details waiting for approval';
+      // PA (contract batch 3, 8.6): Accounts (or the Manager) checks new bank details.
+      return status === 'on_hold' ? PA_NOTICE_TEXT.bankToCheckOnHold : PA_NOTICE_TEXT.bankToCheck;
     case 'go_ahead_to_approve':
       return `Go-ahead request on ${bx}`;
     case 'go_ahead_decided':

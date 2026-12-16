@@ -40,13 +40,14 @@ import { OnePersonCheckProvider } from '@/views/b11/book-claims';
 import { loadDcAccountsSwitches } from '@/app/app/accounts/deals/[id]/dc-switches';
 import { ReportPaymentDialog } from '@/views/deal-workspace/claim-dialog';
 import { StateBlock } from '@/components/ui/state-block';
-import { reportPaymentClaimAction, withdrawPaymentClaimAction } from '@/modules/finance/server/claim-actions';
+import { attachClaimProofAction, removeClaimProofAction, reportPaymentClaimAction, withdrawPaymentClaimAction } from '@/modules/finance/server/claim-actions';
 import { blockingCount } from '@/views/b11/book-fields';
 import { StartBookNowForm } from '@/views/b11/book-entry-forms';
 import { DealBookingUnavailable, DealBookNowCard, type DealBookNowState } from '@/views/b11/book-views';
 import type { BookNowView } from '@/modules/fulfilment/contracts';
 import { openTripCancellationAction } from '@/modules/procurement/server/actions';
 import { loadDealCancellation } from '@/modules/procurement/server/queries';
+import { loadDealPretour } from '@/modules/procurement/server/pretour-queries';
 import type { DecisionAction } from '@/views/accounts/supplier-forms';
 import { TripCancellationCard } from '@/views/purchase/trip-cancellation';
 import { decideFlightChangeAction, fillTravellerNameAction } from '@/modules/flight/server/actions';
@@ -186,10 +187,13 @@ export default async function DealPage({
 
   let servicesTab: ReactNode;
   if (current === 'services') {
-    const [serviceItemsEnabled, flightSummary, visaSummary] = await Promise.all([
+    const [serviceItemsEnabled, flightSummary, visaSummary, pretour] = await Promise.all([
       early.settings ?? readSettings(),
       early.flightSummary ?? readFlightSummary(),
       early.visaSummary ?? readVisaSummary(),
+      // Issues batch 2 (PU2, item 21; contract 5.5): pre-tour check lines under hotel and transfer services. Only the
+      // Deal's Sales person and branch Manager get rows (the database decides); a desk-only viewer is not asked.
+      deskOnly ? Promise.resolve([]) : loadDealPretour(staff, deal.id),
     ]);
     // Visa build: the desk task page opens for Visa role holders and the branch Manager (visa_workspace decides);
     // read only where a card needs it, as canOpenFlightWorkspace is.
@@ -248,6 +252,7 @@ export default async function DealPage({
         canOpenFlightWorkspace={roleCodes.some((r) => r === 'flight' || r === 'manager')}
         canOpenVisaDesk={canOpenVisaDesk()}
         packageApprovalPending={packageApprovalPending(bookView)}
+        pretour={pretour}
         headerAction={askInServicesHeader && changesView ? <RequestChangeHeaderAction changes={changesView} actions={changeActions} /> : undefined}
       />
     ) : null;
@@ -334,7 +339,14 @@ export default async function DealPage({
     // claims read lets report (deal_payment_claims; canReport). The same server actions as Book now.
     const claims = bookView?.claims;
     reportPayment = workspace.money && claims?.canReport ? (
-      <ReportPaymentDialog dealId={deal.id} claims={claims} reportAction={reportPaymentClaimAction} withdrawAction={withdrawPaymentClaimAction} />
+      <ReportPaymentDialog
+        dealId={deal.id}
+        claims={claims}
+        reportAction={reportPaymentClaimAction}
+        withdrawAction={withdrawPaymentClaimAction}
+        attachProofAction={attachClaimProofAction}
+        removeProofAction={removeClaimProofAction}
+      />
     ) : undefined;
   }
 

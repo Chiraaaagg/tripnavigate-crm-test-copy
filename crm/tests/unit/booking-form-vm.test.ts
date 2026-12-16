@@ -163,6 +163,17 @@ describe('booking form view model: editor without price access (B4, B9)', () => 
   });
 });
 
+describe('batch 4 (BN3): a Full trip car priced per day', () => {
+  it('total = days from first to last day × vehicles × rate; without the basis it stays vehicles × rate', () => {
+    const perDay = { ...carItem, facts: { type: 'transfer', facts: { ...carItem.facts.facts, carKind: 'full_trip', rateBasis: 'day' } } };
+    // 10 to 15 December = 6 days × 2 vehicles × ₹25,000.
+    expect(build(sales, { items: [perDay] }).vm.items[0]!.estimate?.totalPaise).toBe('30000000');
+    expect(build(sales, { items: [perDay] }).vm.items[0]!.facts).toMatchObject({ rateBasis: 'day' });
+    const legacy = { ...carItem, facts: { type: 'transfer', facts: { ...carItem.facts.facts, carKind: 'full_trip' } } };
+    expect(build(sales, { items: [legacy] }).vm.items[0]!.estimate?.totalPaise).toBe('5000000');
+  });
+});
+
 describe('older database and legacy versions', () => {
   it('loads without the booking form keys: rules 1, empty party, typed total kept, no invented lines', () => {
     const { vm } = build(sales, { party: undefined, prices: undefined, itemFilesCanEdit: undefined, version: { ...raw().version, formRules: undefined }, items: [{ ...carItem, estimate: undefined, facts: { type: 'transfer', facts: { route: 'A to B', date: '2026-12-10', vehicleType: null, passengers: null } } }] });

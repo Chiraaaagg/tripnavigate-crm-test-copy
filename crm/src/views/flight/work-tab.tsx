@@ -2,6 +2,7 @@ import { ChevronRight } from 'lucide-react';
 import type React from 'react';
 import { cn, focusRing } from '@/components/ui/cn';
 import { JumpLinks } from '@/components/ui/jump-links';
+import { PA_FLIGHT_TEXT } from '@/modules/payment-approval/contracts';
 import type { PaymentsMadeForTask } from '@/modules/payments-made/contracts';
 import { PaymentsMadeCard, type PaymentMadePayeeOption, type PaymentsMadeActions } from '../department/payments-made';
 import type { FlightWorkActions } from './actions';
@@ -9,7 +10,7 @@ import { ConfirmTicketsBar } from './confirm-tickets';
 import { FinishCard } from './finish';
 import { ItineraryCard } from './itinerary';
 import { FLIGHT_TEXT, PROGRESS_LABEL } from './labels';
-import { CostAndPaymentCard, MARGINS_BLOCKED_TEXT, marginsBlocked } from './money';
+import { CostAndPaymentCard, FARE_BREAKUP_TITLE, MARGINS_BLOCKED_TEXT, marginsBlocked } from './money';
 import { SelectionProvider } from './selection';
 import { FlightSuppliersCard } from './suppliers';
 import { ConfirmedTicketsCard } from './tickets';
@@ -40,12 +41,36 @@ import { BookingChangedCard, ChangesCard, ScreenshotSectorsCard } from './work-p
  * confirmed and the database reports no fare payment missing (a payment made
  * on the Deal counts, migration 0340); the old batch count in its sub-line is
  * not shown, since it counts only the old payment records.
+ *
+ * Payment approval batch, item 24 (owner, 16 December 2026; contract batch 3
+ * section 8.5): the Payments made content moves inside "Finish this flight"
+ * as its "Fare payment" column (the anchor stays `payments`, so the
+ * "Payments" step and the "fare payment" word still jump to it). "Cost and
+ * payment" becomes "Fare breakup and supplier invoices", always folded to one
+ * line; it opens by itself when the money read failed, the supplier cost is
+ * above budget or a ticket batch is cancelled. Its content and data entry
+ * are unchanged (billing reads them). No database, action or data change.
  */
 
 const STEP_STATE_TEXT = { done: 'done', current: 'current step', todo: 'not started' } as const;
 
 /** Anchor of the Payments made card (the "Payments" step and the "Still to do" line jump here). */
 export const PAYMENTS_MADE_ID = 'payments';
+
+/** PA item 24: the one line of the folded fare breakup card (and its card title). */
+export const FARE_FOLD_ID = 'step-payment';
+export const FARE_FOLD_TITLE = FARE_BREAKUP_TITLE;
+
+/**
+ * PA item 24 (pure; unit-tested): the folded "Fare breakup and supplier invoices" opens by itself when
+ * something there needs a look: the money read failed, the supplier cost is above budget, or a ticket
+ * batch is cancelled (its charges are entered there).
+ */
+export function fareFoldOpen(money: FlightMoney | null | 'error'): boolean {
+  if (money === 'error') return true;
+  if (!money) return false;
+  return !!money.overBudget || cancelledBatches(money).length > 0;
+}
 
 /** What the work tab needs to mount the shared "Payments made" card. */
 export interface FlightPaymentsMade {
@@ -135,6 +160,29 @@ function StepJumpLinks({ links }: { links: Array<{ step: ShownStep; targetId: st
   );
 }
 
+/**
+ * PA item 24: the fare breakup and supplier invoices as one line, always folded unless `open` (native
+ * <details>, no script, no height animation). The card inside keeps its id `cost-payment`.
+ */
+function FareFold({ open, children }: { open: boolean; children: React.ReactNode }) {
+  return (
+    <details id={FARE_FOLD_ID} className="group/fold flex flex-col" data-slot="fold" open={open || undefined}>
+      <summary
+        className={cn(
+          'flex min-h-11 cursor-pointer list-none flex-wrap items-center gap-x-2.5 gap-y-1 rounded-card border border-line bg-card px-4.5 py-2.5 font-medium text-ink shadow-card hover:bg-wash [&::-webkit-details-marker]:hidden',
+          focusRing,
+          'focus-visible:-outline-offset-2',
+        )}
+      >
+        <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-quiet group-open/fold:rotate-90" />
+        <span className="min-w-0 flex-1">{FARE_FOLD_TITLE}</span>
+        <span className="sr-only">. Show details</span>
+      </summary>
+      <div className="mt-4 flex flex-col gap-4">{children}</div>
+    </details>
+  );
+}
+
 /** A finished step as one line; its blocks open below it (native <details>, no script, no height animation). */
 function StepFold({ id, title, step, children }: { id: string; title: string; step: ShownStep; children: React.ReactNode }) {
   return (
@@ -186,17 +234,15 @@ export function FlightWorkTab({
   const progress = progressWithPaymentsMade(ws, paymentsMade);
   const stepOf = (key: ProgressKey) => progress.find((p) => p.key === key);
   const ticketsStep = stepOf('tickets');
-  const paymentStep = stepOf('payment');
-  // O9: fold only what nobody needs any more. DC3: the Payments made card never folds; Cost and payment
-  // (read only now) folds once the payment step is done, nothing is above budget and no batch is cancelled.
+  // O9: fold only what nobody needs any more. PA item 24: the fare payment is recorded inside "Finish this
+  // flight" (never folded); the fare breakup and supplier invoices are always one folded line unless they need a look.
   const flightsWaiting = ws.flights.some((f) => f.bookingChanged || f.changes.some((c) => c.status === 'pending' || c.needsAck));
   const foldItinerary = ticketsStep?.state === 'done' && !flightsWaiting && !focusTaskId;
-  const foldPayment = paymentStep?.state === 'done' && !!moneyOk && !moneyOk.overBudget && cancelledBatches(money).length === 0;
   const firstChanges = flights.find((f) => f.changes.some((c) => c.status === 'pending' || c.status === 'rejected' || c.needsAck || c.status === 'approved'));
   const target: Partial<Record<ProgressKey, string>> = {
     approvals: foldItinerary ? 'step-itinerary' : firstChanges ? `changes-${firstChanges.taskId}` : working ? 'confirm-tickets' : undefined,
     tickets: working && ticketsStep?.state !== 'done' ? 'confirm-tickets' : 'tickets',
-    payment: paymentsMade ? PAYMENTS_MADE_ID : foldPayment ? 'step-payment' : 'cost-payment',
+    payment: paymentsMade ? PAYMENTS_MADE_ID : 'cost-payment',
     etickets: 'finish',
     done: 'finish',
   };
@@ -216,10 +262,14 @@ export function FlightWorkTab({
   });
   const costCard = <CostAndPaymentCard money={money} canUploadInvoice={ws.assignee.isYou} dealId={ws.dealId} actions={actions} />;
   const firstTaskId = ws.flights[0]?.taskId;
+  // The "Fare payment" title comes from the contracts module, not finish.tsx: this is a server module and
+  // finish.tsx is a client module, whose non-component exports reach the server only as client references.
   const paymentsCard =
     paymentsMade && firstTaskId ? (
       <PaymentsMadeCard
         id={PAYMENTS_MADE_ID}
+        embedded
+        title={PA_FLIGHT_TEXT.farePayment}
         taskId={firstTaskId}
         data={paymentsMade.data}
         agreedLabel="Approved budget"
@@ -251,16 +301,15 @@ export function FlightWorkTab({
           <ConfirmTicketsBar ws={ws} actions={actions} suppliers={suppliers} approvals={moneyOk?.approvals ?? []} approvalSets={approvalSets} blockedReason={anyChanged ? FLIGHT_TEXT.reviewFirst : marginsBlocked(moneyOk) ? MARGINS_BLOCKED_TEXT : null} />
         ) : null}
         <ConfirmedTicketsCard ws={ws} actions={actions} />
-        {foldPayment && paymentStep ? (
-          <StepFold id="step-payment" title="Cost and payment" step={paymentStep}>
-            {costCard}
-          </StepFold>
-        ) : (
-          costCard
-        )}
-        {paymentsCard}
+        <FareFold open={fareFoldOpen(money)}>{costCard}</FareFold>
         {working && actions.suppliers ? <FlightSuppliersCard suppliers={suppliers} actions={actions.suppliers} /> : null}
-        <FinishCard ws={ws} actions={actions} eTicketBase={eTicketBase} paymentTarget={paymentsMade ? PAYMENTS_MADE_ID : 'cost-payment'} />
+        <FinishCard
+          ws={ws}
+          actions={actions}
+          eTicketBase={eTicketBase}
+          paymentTarget={paymentsMade ? PAYMENTS_MADE_ID : 'cost-payment'}
+          payment={paymentsCard}
+        />
       </div>
     </SelectionProvider>
   );

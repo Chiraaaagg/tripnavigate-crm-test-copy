@@ -7,6 +7,8 @@ import { Card, CardBody, CardDescription, CardHeader, CardTitle } from '@/compon
 import { cn, focusRing } from '@/components/ui/cn';
 import { EmptyState } from '@/components/ui/empty-state';
 import { type DealServicesView, SERVICE_DEPARTMENT_LABEL, type ServiceItemView } from '@/modules/fulfilment/contracts';
+import type { DealPretourRow } from '@/modules/procurement/contracts';
+import { DealPretourLine } from './deal-workspace/pretour-line';
 import { ProgressPill, serviceNextHref, serviceNextLinkText, ServiceStatePill, ServiceTypePill } from './service-labels';
 
 /*
@@ -47,6 +49,7 @@ export function DealServicesCard({
   canOpenVisaDesk = false,
   packageApprovalPending = false,
   headerAction,
+  pretour,
 }: {
   services: DealServicesView;
   /** R2 (SL-8): the route's "Request a change" control, shown in this card's header. */
@@ -64,6 +67,11 @@ export function DealServicesCard({
    * services still to be booked then show "Package approval: Waiting for package approval".
    */
   packageApprovalPending?: boolean;
+  /**
+   * Issues batch 2 (PU2, item 21; contract 5.5): the Deal's pre-tour checks (deal_pretour_checks; only the Deal's
+   * Sales person and branch Manager get rows). One read-only line under the matching hotel or transfer service.
+   */
+  pretour?: DealPretourRow[];
 }) {
   const items = services.items;
   return (
@@ -107,6 +115,7 @@ export function DealServicesCard({
                   canOpenFlightWorkspace={canOpenFlightWorkspace}
                   canOpenVisaDesk={canOpenVisaDesk}
                   waitsForApproval={waitsForPackageApproval(item, packageApprovalPending)}
+                  pretour={pretour?.find((p) => p.serviceItemId === item.itemId) ?? null}
                 />
               ))}
             </ol>
@@ -130,12 +139,15 @@ function ServiceRow({
   canOpenFlightWorkspace,
   canOpenVisaDesk,
   waitsForApproval,
+  pretour,
 }: {
   item: ServiceItemView;
   dealId: string;
   canOpenFlightWorkspace: boolean;
   canOpenVisaDesk: boolean;
   waitsForApproval: boolean;
+  /** PU2: this service's pre-tour check (read only); null when none. */
+  pretour: DealPretourRow | null;
 }) {
   return (
     <li className="m-0 flex flex-col gap-2 px-4.5 py-3.5">
@@ -162,6 +174,7 @@ function ServiceRow({
           </>
         ) : null}
       </dl>
+      {pretour ? <DealPretourLine row={pretour} /> : null}
       <p className="m-0 text-sm">
         <Link href={serviceNextHref(item, dealId, { canOpenFlightWorkspace, canOpenVisaDesk })} className={cn('rounded-chip font-medium text-brand-strong underline underline-offset-4 hover:text-brand-deep', focusRing)}>
           {serviceNextLinkText(item, { canOpenFlightWorkspace, canOpenVisaDesk })}

@@ -109,6 +109,9 @@ describe('service parser: Book now v2 inputs', () => {
     expect(cleared.ok && cleared.value.facts.facts).toMatchObject({ carKind: 'full_trip', flightItemId: null });
     const bad = parseBookingServiceForm(form({ ...car, carKind: 'boat', flightItemId: 'x' }));
     expect(bad.ok ? [] : bad.fields).toEqual(expect.arrayContaining(['carKind', 'flightItemId']));
+    // Batch 4 (BN3): the drawer posts rateBasis empty for an airport car, which clears a stored value.
+    const pickup = parseBookingServiceForm(form({ ...car, carKind: 'airport_pickup', flightItemId: '', rateBasis: '' }));
+    expect(pickup.ok && pickup.value.facts.facts).toMatchObject({ carKind: 'airport_pickup', rateBasis: null });
   });
   it('visa and passport: dates the v2 drawers hide are left out (kept by the database)', () => {
     const visa = parseBookingServiceForm(form({ ...draft, itemId: ITEM, serviceType: 'visa', country: 'United Arab Emirates', purpose: 'Tourism',

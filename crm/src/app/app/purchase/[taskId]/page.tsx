@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { WorkErrorBoundary } from '@/components/WorkErrorBoundary';
+import { Notice } from '@/components/ui/notice';
 import { loadDepartmentWorkForm } from '@/modules/fulfilment/server/department';
 import { loadTaskIdProofs } from '@/modules/fulfilment/server/id-proofs';
 import { loadPurchaseQueue, loadPurchaseTask } from '@/modules/fulfilment/server/queries';
@@ -15,6 +16,9 @@ import {
   setCancellationChargeAction,
 } from '@/modules/procurement/server/actions';
 import { loadPurchaseWorkspace } from '@/modules/procurement/server/queries';
+import { reconfirmPretourAction, savePretourDriverAction } from '@/modules/procurement/server/pretour-actions';
+import { loadPretour } from '@/modules/procurement/server/pretour-queries';
+import { SUPPLIER_EMAIL_FROM } from '@/lib/email/supplier-email';
 import { acknowledgeBookingChangeAction, loadPurchaseBookingChange } from '@/modules/procurement/server/booking-change-actions';
 import { BookingChangeBanner } from '@/views/purchase/booking-change-banner';
 import { SERVICE_TYPE_LABEL, type PurchaseWorkspaceView } from '@/modules/procurement/contracts';
@@ -22,6 +26,10 @@ import { latestCostVersionNo } from '@/modules/procurement/dto';
 import { paymentsMadeBadge } from '@/modules/payments-made/forms';
 import { recordPaymentMadeAction, uploadPaymentMadeProofAction, voidPaymentMadeAction } from '@/modules/payments-made/server/actions';
 import { loadPaymentsMadeForTask } from '@/modules/payments-made/server/queries';
+import { askPaymentAction, cancelPaymentRequestAction, resubmitPaymentAction } from '@/modules/payment-approval/server/actions';
+import { loadTaskPaymentRequests } from '@/modules/payment-approval/server/queries';
+import { PaymentRequestsCard } from '@/views/purchase/payment-requests';
+import type { PaymentRequestActions } from '@/views/purchase/payment-request-form';
 import { historyTabFor, taskTabsFor } from '@/modules/settings/contracts';
 import { uploadSupplierDocumentAction, uploadSupplierMoneyFileAction } from '@/modules/supplier-money/server/actions';
 import { loadPaymentContext } from '@/modules/supplier-money/server/queries';
@@ -31,6 +39,7 @@ import { PaymentsMadeCard, type PaymentMadePayeeOption, type PaymentsMadeActions
 import { defaultTaskTab, taskTabFor } from '@/views/department/task-default-tab';
 import { toTaskHistoryVM } from '@/views/department/task-history-vm';
 import { SupplierDocumentsSection } from '@/views/purchase/supplier-documents';
+import { PretourCard, type PretourActions } from '@/views/purchase/pretour-card';
 import { purchaseNextText, PurchaseWorkTab, WorkStack, type PurchaseServiceTab, type PurchaseWorkActions } from '@/views/purchase/work-tab';
 import { PurchaseTaskNotFoundView, PurchaseTaskPage } from '@/views/purchase-views';
 import { UploadPurchaseFileForm } from '@/views/procurement-forms';
@@ -67,11 +76,28 @@ const WORK_ACTIONS: PurchaseWorkActions = {
   searchHotels: searchHotelsAction,
 };
 
+/** Issues batch 2 (PU2, item 21): the pre-tour check card's two commands. The database decides who may save. */
+const PRETOUR_ACTIONS: PretourActions = {
+  reconfirm: act(reconfirmPretourAction),
+  saveDriver: act(savePretourDriverAction),
+};
+
 /** Payments made (declutter DC3): record, cancel an entry, upload a proof file. The database decides every rule. */
 const PAYMENTS_MADE_ACTIONS: PaymentsMadeActions = {
   upload: act(uploadPaymentMadeProofAction),
   record: act(recordPaymentMadeAction),
   void: act(voidPaymentMadeAction),
+};
+
+/**
+ * Payment approval (batch 3, contract 8.1): ask for a payment, send a returned one again, cancel a waiting one.
+ * The supplier's bill goes through the open supplier-money upload (kind proforma). The database decides every rule.
+ */
+const PAYMENT_REQUEST_ACTIONS: PaymentRequestActions = {
+  upload: act(uploadSupplierMoneyFileAction),
+  ask: act(askPaymentAction),
+  resubmit: act(resubmitPaymentAction),
+  cancel: act(cancelPaymentRequestAction),
 };
 
 /**
@@ -174,9 +200,26 @@ export default async function PurchaseTaskRoute({ params, searchParams }: { para
   const payments = workspace && current === 'files' ? await loadPaymentContext(staff, taskId).catch(() => 'error' as const) : null;
   // DC3: Payments made and the Deal's other Purchase services, only on the Work tab.
   const onWork = !!workspace && current === 'work';
-  const [paymentsMade, dealServices] = onWork
-    ? await Promise.all([loadPaymentsMadeForTask(staff, taskId).catch(() => null), purchaseServicesOfDeal(staff, task.dealReference).catch(() => [])])
-    : [null, [] as PurchaseServiceTab[]];
+  // PU2 (item 21): the pre-tour check of a supplier-confirmed hotel or transfer task; null = none applies or not readable.
+  // Payment approval (batch 3, contract 9.2): the payment requests read beside the payments-made read; a refusal
+  // (null) leaves the card out, a failed read shows the card's error line.
+  const [paymentsMade, dealServices, pretour, paymentRequests] = onWork
+    ? await Promise.all([
+        loadPaymentsMadeForTask(staff, taskId).catch(() => null),
+        purchaseServicesOfDeal(staff, task.dealReference).catch(() => []),
+        loadPretour(staff, taskId).catch(() => 'error' as const),
+        loadTaskPaymentRequests(staff, taskId).catch(() => 'error' as const),
+      ])
+    : [null, [] as PurchaseServiceTab[], null, null];
+  // A failed pre-tour read says so (never "no check"); the rest of the Work tab still works.
+  const pretourPanel =
+    pretour === 'error' ? (
+      <Notice tone="warning" role="status">
+        <p>The check before travel could not be loaded just now. Reload the page to try again.</p>
+      </Notice>
+    ) : pretour ? (
+      <PretourCard taskId={taskId} check={pretour} actions={PRETOUR_ACTIONS} viewerIsHolder={!!workspace?.task.assignedToYou} />
+    ) : null;
   // E-mail drafts are signed by the person who works the task (the assignee).
   const senderName = workspace?.task.assignedToYou && workspace.task.assigneeName ? workspace.task.assigneeName : 'Purchase team';
   return (
@@ -201,23 +244,40 @@ export default async function PurchaseTaskRoute({ params, searchParams }: { para
                   ws={workspace}
                   actions={workActions}
                   senderName={senderName}
+                  // PU2 (item 13): the fixed sender and where replies go (the signed-in person).
+                  senderMailbox={SUPPLIER_EMAIL_FROM}
+                  replyTo={staff.email}
                   otherServices={dealServices}
                   paidInFull={!!paymentsMade && paymentsMadeBadge(paymentsMade.agreedPaise, paymentsMade.paidPaise) === 'paid_in_full'}
                   paymentsMade={
-                    <PaymentsMadeCard
-                      id="work-payments"
-                      taskId={task.taskId}
-                      data={paymentsMade}
-                      context={`${SERVICE_TYPE_LABEL[workspace.task.serviceType as keyof typeof SERVICE_TYPE_LABEL] ?? 'Service'} · ${workspace.task.dealReference}`}
-                      payees={payeesOf(workspace)}
-                      defaultSupplierId={finalSupplierId(workspace)}
-                      actions={PAYMENTS_MADE_ACTIONS}
-                      viewerHolds={workspace.task.assignedToYou}
-                    />
+                    <>
+                      {/* Payment approval (batch 3, contract 8.1): above Payments made, only when the read says show. */}
+                      {paymentRequests === 'error' || paymentRequests?.show ? (
+                        <PaymentRequestsCard
+                          id="payment-requests"
+                          taskId={task.taskId}
+                          data={paymentRequests}
+                          serviceTitle={task.itemTitle}
+                          dealReference={workspace.task.dealReference}
+                          actions={PAYMENT_REQUEST_ACTIONS}
+                        />
+                      ) : null}
+                      <PaymentsMadeCard
+                        id="work-payments"
+                        taskId={task.taskId}
+                        data={paymentsMade}
+                        context={`${SERVICE_TYPE_LABEL[workspace.task.serviceType as keyof typeof SERVICE_TYPE_LABEL] ?? 'Service'} · ${workspace.task.dealReference}`}
+                        payees={payeesOf(workspace)}
+                        defaultSupplierId={finalSupplierId(workspace)}
+                        actions={PAYMENTS_MADE_ACTIONS}
+                        viewerHolds={workspace.task.assignedToYou}
+                      />
+                    </>
                   }
                 />
               ) : null}
               {voucherPanel}
+              {pretourPanel}
             </WorkStack>
           ) : undefined
         }

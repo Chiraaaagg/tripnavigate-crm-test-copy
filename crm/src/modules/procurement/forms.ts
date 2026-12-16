@@ -80,6 +80,11 @@ export const PFIELD = {
   creditNoteEvidenceId: 'creditNoteEvidenceId',
   expectedRevisionNo: 'expectedRevisionNo',
   enabled: 'enabled',
+  // Issues batch 2 (PU2): a hotel picked in "Supplier or hotel", and the per-night rates (hotel tasks).
+  supplierHotelId: 'supplierHotelId',
+  roomNightRupees: 'roomNightRupees',
+  extraBedNightRupees: 'extraBedNightRupees',
+  noBedNightRupees: 'noBedNightRupees',
 } as const;
 
 export const PURCHASE_EVIDENCE_KINDS = ['quote', 'supplier_confirmation', 'other'] as const satisfies readonly PurchaseEvidenceKind[];
@@ -200,8 +205,33 @@ export function parseBeneficiaryForm(formData: FormData): Parsed<BeneficiaryInpu
   return { ok: true, value: { accountHolder, bankName, ifsc, accountNumber } };
 }
 
+/** A per-night rate: '' = not typed (null), '0' = typed zero, undefined = bad. */
+function nightRate(formData: FormData, name: string): string | null | undefined {
+  return rupeesToPaise(raw(formData, name));
+}
+
+/**
+ * "Add rate". PU2: the supplier is either supplierId or supplierHotelId
+ * (exactly one uuid). With a room rate per night the form is on the per-night
+ * path: the room rate is above 0, extra bed and child-without-bed rates are
+ * empty or 0 and above, and quotedCostRupees (the total the form showed) is
+ * sent when present so the database can answer total_changed. Without a room
+ * rate it is the lump-sum path: quotedCostRupees is required and above 0.
+ */
 export function parseQuoteForm(formData: FormData): Parsed<QuoteInput> {
-  const supplierId = readUuid(formData, PFIELD.supplierId);
+  const supplierRaw = raw(formData, PFIELD.supplierId).trim();
+  const supplierHotelRaw = raw(formData, PFIELD.supplierHotelId).trim();
+  const supplierId = supplierRaw === '' ? null : readUuid(formData, PFIELD.supplierId);
+  const supplierHotelId = supplierHotelRaw === '' ? null : readUuid(formData, PFIELD.supplierHotelId);
+  if ((supplierRaw !== '' && !supplierId) || (supplierHotelRaw !== '' && !supplierHotelId)) return bad;
+  if ((supplierId === null) === (supplierHotelId === null)) return bad;
+  const roomNightPaise = nightRate(formData, PFIELD.roomNightRupees);
+  const extraBedNightPaise = nightRate(formData, PFIELD.extraBedNightRupees);
+  const noBedNightPaise = nightRate(formData, PFIELD.noBedNightRupees);
+  if (roomNightPaise === undefined || extraBedNightPaise === undefined || noBedNightPaise === undefined) return bad;
+  const perNight = roomNightPaise !== null;
+  if (perNight && roomNightPaise === '0') return bad;
+  if (!perNight && (extraBedNightPaise !== null || noBedNightPaise !== null)) return bad;
   const hotelName = line(formData, PFIELD.hotelName, 200);
   const roomType = line(formData, PFIELD.roomType, 120);
   const mealPlan = line(formData, PFIELD.mealPlan, 60);
@@ -223,17 +253,20 @@ export function parseQuoteForm(formData: FormData): Parsed<QuoteInput> {
   if (mealRaw !== '' && !['EP', 'CP', 'MAP', 'AP', 'AI'].includes(mealRaw)) return bad;
   const contractDeviationReason = line(formData, PFIELD.contractDeviationReason, 300);
   if (contractDeviationReason === undefined) return bad;
-  if (!supplierId || !hotelName || !quotedCostPaise || quotedCostPaise === '0') return bad;
+  if (!hotelName || quotedCostPaise === undefined) return bad;
+  if (perNight ? quotedCostPaise === '0' : !quotedCostPaise || quotedCostPaise === '0') return bad;
   if ([roomType, mealPlan, holdUntil, cancellationTerms, note].includes(undefined)) return bad;
   if (perRoomNightPaise === undefined || perRoomNightPaise === '0') return bad;
   return {
     ok: true,
     value: {
       supplierId,
+      ...(supplierHotelId ? { supplierHotelId } : {}),
       hotelName,
       roomType: roomType ?? null,
       mealPlan: mealPlan ?? null,
-      quotedCostPaise,
+      quotedCostPaise: quotedCostPaise ?? null,
+      ...(perNight ? { roomNightPaise, extraBedNightPaise, noBedNightPaise } : {}),
       holdUntil: holdUntil ?? null,
       cancellationTerms: cancellationTerms ?? null,
       perRoomNightPaise: perRoomNightPaise ?? null,

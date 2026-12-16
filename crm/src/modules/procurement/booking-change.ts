@@ -47,6 +47,7 @@ export const BOOKING_CHANGE_FIELD_LABEL: Record<string, string> = {
   pickupTime: 'Pickup time',
   vehicleType: 'Vehicle',
   carKind: 'Car type',
+  rateBasis: 'Car rate basis',
   includedKms: 'Included kilometres',
   passengers: 'Passengers',
   name: 'Activity',
@@ -169,6 +170,10 @@ export interface BookingChangeAckResult {
 export interface PurchaseHomeCountsDTO {
   purchaseBookingChanged: number;
   purchaseBookingChangedTaskId: string | null;
+  /** PU2 (20261217000220): the caller's pre-tour checks due now; absent on an older database. */
+  purchasePretourDue?: number | null;
+  /** PU2: the task of the due check with the earliest start date; null when none. */
+  purchasePretourTaskId?: string | null;
 }
 
 const datePairText = (p: { before: string | null; after: string | null } | undefined) =>

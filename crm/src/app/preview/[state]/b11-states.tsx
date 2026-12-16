@@ -100,7 +100,7 @@ function claimsWith(displayStatus: NonNullable<BookNowView['claims']>['claims'][
     confirmedPaise: displayStatus === 'verified' || displayStatus === 'cleared' ? '3000000' : '0',
     balancePaise: displayStatus === 'verified' || displayStatus === 'cleared' ? '9000000' : '12000000',
     claims: [
-      { claimId: 'c1', status: displayStatus === 'reported' ? ('reported' as const) : displayStatus === 'not_received' ? ('not_received' as const) : ('linked' as const), displayStatus, amountPaise: '3000000', mode: 'bank_transfer' as const, reference: 'UTR226700009911', chequeNumber: null, chequeDate: null, paidOn: '2026-10-10', payerName: 'Sample Customer A', note: null, destinationLabel: 'Synthetic Bank •••• 4321', receiptAmountPaise: displayStatus === 'reported' ? null : '3000000', notReceivedReason: null, reportedByName: 'Synthetic Sales Delhi A', reportedAt: '2026-10-10T11:00:00.000Z', rowVersion: 1, canWithdraw: displayStatus === 'reported', ...extra },
+      { claimId: 'c1', status: displayStatus === 'reported' ? ('reported' as const) : displayStatus === 'not_received' ? ('not_received' as const) : ('linked' as const), displayStatus, amountPaise: '3000000', mode: 'bank_transfer' as const, reference: 'UTR226700009911', chequeNumber: null, chequeDate: null, paidOn: '2026-10-10', payerName: 'Sample Customer A', note: null, destinationLabel: 'Synthetic Bank •••• 4321', receiptAmountPaise: displayStatus === 'reported' ? null : '3000000', notReceivedReason: null, reportedByName: 'Synthetic Sales Delhi A', reportedAt: '2026-10-10T11:00:00.000Z', rowVersion: 1, canWithdraw: displayStatus === 'reported', proofs: [], canAttachProof: false, ...extra },
     ],
   };
 }

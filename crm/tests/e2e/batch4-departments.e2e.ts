@@ -260,7 +260,8 @@ test.describe('Batch 4 department task pages', () => {
     await expect(page.locator('main')).not.toContainText('Traveller names are not shown to the Flight team in this version.');
     await expect(page.getByRole('list', { name: /^Travellers on / }).first()).toContainText('Example Traveller One');
     await open(page, 'b4-flight-task-work');
-    await expect(page.getByRole('region', { name: 'Cost and payment' })).toBeVisible();
+    // Issues batch 3, item 24: the card is "Fare breakup and supplier invoices", folded to one line before Finish.
+    await expect(page.locator('details#step-payment > summary')).toContainText('Fare breakup and supplier invoices');
     await expect(page.getByRole('region', { name: 'Cost', exact: true })).toHaveCount(0);
     await open(page, 'b4-flight-task-files');
     // Kept: the screenshot is listed on Files (now one list item per file, opening in a new tab).

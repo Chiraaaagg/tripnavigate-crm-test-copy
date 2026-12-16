@@ -95,6 +95,19 @@ export function carKindOf(facts: Record<string, unknown> | null | undefined): Ca
   return str(facts.route) || str(facts.endDate) ? 'full_trip' : 'point_to_point';
 }
 
+/**
+ * The car rate basis the drawer posts (batch 4, item 05): 'day' for a per-day Full trip car with a
+ * tour end, '' otherwise (which clears a stored value). A person who cannot see estimates never
+ * changes the basis of a saved car: it cannot see the stored rate, so switching a saved airport or
+ * point car to Full trip must not turn that hidden rate into a per-day rate. It posts the stored
+ * basis while the car stays a Full trip car with a tour end, else ''.
+ */
+export function postedRateBasis(p: { estimatesVisible: boolean; saved: boolean; storedBasis: string; fullTrip: boolean; perDay: boolean; end: string }): 'day' | '' {
+  if (!p.fullTrip || !isIsoDate(p.end)) return '';
+  if (!p.estimatesVisible && p.saved) return p.storedBasis === 'day' ? 'day' : '';
+  return p.perDay ? 'day' : '';
+}
+
 /** "HH:MM" three hours earlier, wrapping past midnight. */
 export function threeHoursBefore(time: string): string {
   const m = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(time);
@@ -145,6 +158,79 @@ export function carFillFromFlight(kind: 'airport_pickup' | 'airport_drop', leg: 
   }
   const h = hotelOnNight(hotels, leg.date);
   return { drop: place(leg.from), date: leg.date, ...(leg.departTime ? { time: threeHoursBefore(leg.departTime) } : {}), ...(h ? { pickup: `${h.hotelName}, ${h.city}` } : {}) };
+}
+
+// ---------------------------------------------------------------------------
+// Car from flight (batch 4, BN3, owner issue 04)
+// ---------------------------------------------------------------------------
+
+/** A flight as the car drawer sees it (first leg only; a screenshot flight has none to read). */
+export interface FlightChoice {
+  itemId: string;
+  screenshot: boolean;
+  isReturn: boolean;
+  leg: FlightLeg | null;
+}
+
+export function flightChoices(flights: readonly Pick<BookingFormServiceItemView, 'itemId' | 'facts'>[]): FlightChoice[] {
+  return flights.map((f) => ({ itemId: f.itemId, screenshot: isScreenshotFlight(f.facts), isReturn: f.facts?.isReturn === true, leg: legsOf(f.facts)[0] ?? null }));
+}
+
+/**
+ * The flight to preselect, or null when staff must choose. Only typed flights
+ * with a first leg that has a destination and a date count. One such flight:
+ * that one. Otherwise a pickup meets the one outbound flight (not marked
+ * return) and a drop goes to the one return flight, when there is exactly one.
+ */
+export function flightToMeet(kind: 'airport_pickup' | 'airport_drop', flights: readonly FlightChoice[]): string | null {
+  const typed = flights.filter((f) => !f.screenshot && f.leg !== null && f.leg.to !== '' && f.leg.date !== '');
+  if (typed.length === 1) return typed[0]!.itemId;
+  const side = typed.filter((f) => (kind === 'airport_pickup' ? !f.isReturn : f.isReturn));
+  return side.length === 1 ? side[0]!.itemId : null;
+}
+
+export interface CarFlightDrift {
+  /** The car date differs from the flight's (pickup: landing date, else departure date; drop: departure date). */
+  date: boolean;
+  /** Pickup only, and only when the flight has a landing time: the car time differs from it. */
+  time: boolean;
+  flightDate: string;
+  /** Pickup: the landing time; drop: the departure time ('' when not typed). */
+  flightTime: string;
+}
+
+/** What differs between a car and the flight it is linked to; null when they agree or the flight is a screenshot or gone. */
+export function carFlightDrift(kind: 'airport_pickup' | 'airport_drop', car: { date: string; time: string }, leg: FlightLeg | null | undefined): CarFlightDrift | null {
+  if (!leg) return null;
+  if (kind === 'airport_pickup') {
+    const flightDate = leg.arrivalDate || leg.date;
+    const date = flightDate !== '' && car.date !== flightDate;
+    const time = leg.arriveTime !== '' && car.time !== leg.arriveTime;
+    return date || time ? { date, time, flightDate, flightTime: leg.arriveTime } : null;
+  }
+  const date = leg.date !== '' && car.date !== leg.date;
+  return date ? { date, time: false, flightDate: leg.date, flightTime: leg.departTime } : null;
+}
+
+/**
+ * The drift line under the flight picker (contract 4.4). `flightNo` is the
+ * flight's place among the flights ("2" of "Flight 2"); `day` formats a date.
+ */
+export function carDriftText(kind: 'airport_pickup' | 'airport_drop', flightNo: string, drift: CarFlightDrift, car: { date: string; time: string }, day: (iso: string) => string): string {
+  const carDay = car.date ? day(car.date) : 'no date';
+  if (kind === 'airport_drop') return `Flight ${flightNo} now leaves on ${day(drift.flightDate)}. This drop says ${carDay}.`;
+  if (!drift.flightTime) return `Flight ${flightNo} now lands on ${day(drift.flightDate)}. This pickup says ${carDay}.`;
+  return `Flight ${flightNo} now lands on ${day(drift.flightDate)} at ${drift.flightTime}. This pickup says ${carDay}${car.time ? ` at ${car.time}` : ''}.`;
+}
+
+/** Services list (contract 4.4): a pickup or drop car whose linked typed flight now has another date. */
+export function carFlightDateChanged(car: Pick<BookingFormServiceItemView, 'facts'>, items: readonly Pick<BookingFormServiceItemView, 'itemId' | 'serviceType' | 'facts'>[]): boolean {
+  const kind = carKindOf(car.facts);
+  if (kind !== 'airport_pickup' && kind !== 'airport_drop') return false;
+  const id = str(car.facts?.flightItemId);
+  const fl = id ? items.find((i) => i.itemId === id && i.serviceType === 'flight') : undefined;
+  if (!fl || isScreenshotFlight(fl.facts)) return false;
+  return carFlightDrift(kind, { date: str(car.facts?.date), time: str(car.facts?.pickupTime) }, legsOf(fl.facts)[0])?.date === true;
 }
 
 // ---------------------------------------------------------------------------

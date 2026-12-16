@@ -52,7 +52,9 @@ export const HIDDEN_AREAS: readonly HiddenArea[] = [
   { key: 'customer_documents', prefixes: ['/app/accounts/documents', '/app/deals/[id]/documents/[documentId]/pdf'] },
   { key: 'accounts_customers', prefixes: ['/app/accounts/customers'] },
   { key: 'go_ahead', prefixes: ['/app/accounts/go-ahead'] },
-  { key: 'supplier_payments', prefixes: ['/app/accounts/supplier-payments', '/app/purchase/payments'] },
+  // Payment approval (batch 3, contract 7.4): /app/accounts/supplier-payments is no longer statically hidden;
+  // its own gate (assertSupplierPaymentsOpen) opens it for Accounts while the area is open.
+  { key: 'supplier_payments', prefixes: ['/app/purchase/payments'] },
   { key: 'supplier_invoices', prefixes: ['/app/accounts/supplier-invoices'] },
   { key: 'funding', prefixes: ['/app/accounts/funding'] },
   { key: 'department_costs', prefixes: ['/app/accounts/expenses'] },

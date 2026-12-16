@@ -48,7 +48,11 @@ export type ProcurementErrorCode =
   | 'not_self_approval'
   | 'already_decided'
   | 'duplicate_request'
-  | 'not_configured';
+  | 'not_configured'
+  // Issues batch 2 (PU2, 20261217000120): per-night rates and suppliers made from hotels.
+  | 'stay_incomplete'
+  | 'total_changed'
+  | 'supplier_archived';
 
 export type ProcurementIssueCode =
   | 'environment_unset'
@@ -146,6 +150,15 @@ export interface QuoteView {
   perRoomNightPaise: string | null;
   /** Purchase build: short note on the rate (up to 300 characters). */
   note: string | null;
+  // --- Issues batch 2 (PU2, 20261217000130): per-night split of a hotel quote ---
+  /** Room rate for one room, one night (paise); null = a whole-stay amount (every quote before 17 December 2026, and lump-sum quotes). */
+  roomNightPaise?: string | null;
+  /** Extra bed rate per night (paise); null when not typed. */
+  extraBedNightPaise?: string | null;
+  /** Child without bed rate per night (paise); null when not typed. */
+  noBedNightPaise?: string | null;
+  /** The counts the total was worked out from (stored on the quote); null for a whole-stay amount. */
+  nightCounts?: NightCounts | null;
 }
 
 export interface CostVersionView {
@@ -217,6 +230,9 @@ export interface PurchaseWorkspaceView {
   catalogueHotelName?: string | null;
   /** Active suppliers linked to that hotel (listed first in the quote picker); [] when none. Optional so older fixtures stay valid. */
   hotelSuppliers?: Array<{ supplierId: string; name: string; kind: 'direct' | 'channel'; verification: SupplierVerification; bankState: 'approved' | 'on_hold' | 'none' }>;
+  // --- Issues batch 2 (PU2, 20261217000130) --------------------------------
+  /** Hotel tasks: the booking's counts the per-night total is worked out from (the same numbers the database uses). Null otherwise. */
+  stayCounts?: NightCounts | null;
 }
 
 export interface SupplierChoice {
@@ -225,6 +241,54 @@ export interface SupplierChoice {
   verificationStatus: SupplierVerification;
   /** Purchase build: the supplier's contact e-mail (prefills "To"); null when none recorded. */
   email: string | null;
+  /** PU2: shown under the name in the picker; null when none recorded. */
+  city: string | null;
+}
+
+/** PU2: the counts of one hotel stay (rooms, nights, extra beds, children without a bed). */
+export interface NightCounts {
+  rooms: number;
+  nights: number;
+  extraBeds: number;
+  childrenWithoutBed: number;
+}
+
+// ---------------------------------------------------------------------------
+// Issues batch 2 (PU2, 20261217000200-0220): pre-tour checks on
+// supplier-confirmed hotel and transfer tasks. Driver details are personal
+// data: only PretourDetail and DealPretourRow carry them.
+// ---------------------------------------------------------------------------
+
+export type PretourKind = 'hotel_reconfirm' | 'driver_details';
+export type PretourState = 'upcoming' | 'due' | 'done' | 'missed';
+
+export interface PretourSummary {
+  kind: PretourKind;
+  /** The service's own start date (YYYY-MM-DD): check-in, or the transfer date. */
+  startOn: string;
+  /** startOn minus 3 days (YYYY-MM-DD). */
+  dueOn: string;
+  state: PretourState;
+  doneAt: string | null;
+  doneByName: string | null;
+  /** 0 when no check is saved yet. */
+  rowVersion: number;
+  canDo: boolean;
+}
+
+export interface PretourDetail extends PretourSummary {
+  confirmedWith: string | null;
+  note: string | null;
+  driverName: string | null;
+  driverMobile: string | null;
+  vehicleNumber: string | null;
+  /** A check exists, saved for an earlier start date. */
+  savedForOtherDate: boolean;
+}
+
+export interface DealPretourRow extends Omit<PretourDetail, 'canDo'> {
+  taskId: string;
+  serviceItemId: string;
 }
 
 // ---------------------------------------------------------------------------
@@ -409,6 +473,8 @@ export interface DealCancellationSummary {
 export interface PurchaseQueueFlags {
   goAheadState: GoAheadState;
   tripCancelled: boolean;
+  /** PU2: the pre-tour check of a supplier-confirmed hotel or transfer task; null when none applies. Never driver details. */
+  pretour: PretourSummary | null;
 }
 
 // ---- Action result shapes (data of ProcurementActionResult) ----------------
@@ -505,6 +571,12 @@ export const QUOTE_FIELD_TEXT: Record<string, string> = {
   roomTypeId: 'Pick a room type of this hotel, or leave it empty.',
   mealPlanCode: 'Pick a meal plan from the list, or leave it empty.',
   catalogueHotelId: 'Pick an active hotel from the list.',
+  // PU2 (section 5.6): the per-night and supplier fields of "Add rate".
+  supplierId: 'Choose a supplier or a hotel from the list.',
+  supplierHotelId: 'Choose a supplier or a hotel from the list.',
+  roomNightPaise: 'Enter the room rate per night in rupees, for example 6500.',
+  extraBedNightPaise: 'Enter the extra bed rate per night, or 0 if the hotel does not charge.',
+  noBedNightPaise: 'Enter the rate per night for a child without a bed, or 0 if the hotel does not charge.',
 };
 
 // ---------------------------------------------------------------------------
@@ -587,6 +659,13 @@ export const PROCUREMENT_ERROR_TEXT: Record<ProcurementErrorCode | 'upload_faile
   already_decided: 'This was already decided by someone else. Reload to see the latest state.',
   duplicate_request: 'This was already sent with different details. Reload the page before you try again.',
   not_configured: 'Accounts work is not set up for this company yet. Ask an admin.',
+  // PU2 (section 5.6).
+  stay_incomplete:
+    'This booking has no room count or dates, so the total cannot be worked out. Enter the amount for the whole stay.',
+  total_changed:
+    'The booking changed while you were typing, so the total is different now. Reload the page and add the rate again. Nothing was saved.',
+  supplier_archived:
+    'This hotel’s supplier record is archived. Ask a Manager to make it active on the Suppliers page, or pick another supplier.',
   upload_failed: 'The file was not accepted and does not count. Remove it if it is listed, then upload it again.',
   // G-06
   session: 'You were signed out. Sign in again; what you typed is still on this page.',
@@ -716,6 +795,15 @@ export const PURCHASE_BUILD_TEXT = {
   chargesReturned: 'Charges returned to Purchase with your reason.',
   switchOn: 'Supplier e-mails are now sent from the CRM.',
   switchOff: 'Supplier e-mails are no longer sent from the CRM. Staff send them from their own e-mail and mark them as sent.',
+  // --- Issues batch 2 (PU2, items 13 and 13b, section 5.3) -----------------
+  copyWhatsappLabel: 'Copy WhatsApp message',
+  whatsappCopied: 'Message copied. Paste it into WhatsApp.',
+  whatsappNotRecorded: 'A WhatsApp copy is not recorded on the task.',
+  /** Sender line, switch On. mailbox = SUPPLIER_EMAIL_FROM from the server (never typed into a view). */
+  senderOn: (replyTo: string, mailbox: string) => `From ${mailbox}. Replies come to ${replyTo}.`,
+  /** Sender line, switch Off. */
+  senderOff: (replyTo: string, mailbox: string) =>
+    `E-mails are not sent from the CRM yet. Send it from your own e-mail, then press “Mark as sent”. When sending is switched on, the CRM sends from ${mailbox} and replies come to ${replyTo}.`,
 } as const;
 
 export const SUPPLIER_EMAIL_MAX_CC = 10;
@@ -749,3 +837,171 @@ export const RATE_REQUEST_FIELD_TEXT: Record<'supplierId' | 'to' | 'cc' | 'subje
   subject: `Write a subject of up to ${SUPPLIER_EMAIL_SUBJECT_MAX} characters, on one line.`,
   body: `Write a message of up to ${SUPPLIER_EMAIL_BODY_MAX} characters.`,
 };
+
+// ---------------------------------------------------------------------------
+// Issues batch 2 (PU2) frozen wording: "Add rate" supplier picker and
+// per-night rates (items 14 and 16, contract sections 5.1 and 5.2).
+// ---------------------------------------------------------------------------
+
+function plural(n: number, one: string, many: string): string {
+  return `${n} ${n === 1 ? one : many}`;
+}
+
+export const PU2_TEXT = {
+  // 5.1 Supplier or hotel
+  pickerLabelHotel: 'Supplier or hotel',
+  pickerLabel: 'Supplier',
+  pickerPlaceholder: 'Type a name',
+  pickerHintHotel: 'Suppliers who sell this hotel come first. If you pick a hotel that has no supplier record, the CRM creates one.',
+  groupFirst: 'Sell this hotel',
+  groupSuppliers: 'Suppliers',
+  groupHotels: 'Hotels from the hotel list',
+  optionSupplier: (city: string | null) => (city ? `Supplier · ${city}` : 'Supplier'),
+  /** Hotel option line 2: city, then area and category when present. */
+  optionHotel: (city: string, area?: string | null, category?: string | null) =>
+    ['Hotel', city, area ?? null, category ?? null].filter((p): p is string => Boolean(p && p.trim())).join(' · '),
+  noMatch: 'No supplier or hotel with that name.',
+  addSupplierLink: 'Add a supplier',
+  addSupplierHref: '/app/purchase/suppliers',
+  pickRequired: 'Choose a supplier or a hotel from the list.',
+  supplierCreated: (hotelName: string) =>
+    `Rate added. A supplier record was created for ${hotelName}. Add its contact and e-mail on the Suppliers page.`,
+  // 5.2 Per-night rates
+  roomLabel: 'Room rate per night (₹)',
+  roomHint: (rooms: number, nights: number) => `One room, one night. ${plural(rooms, 'room', 'rooms')} × ${plural(nights, 'night', 'nights')}.`,
+  extraBedLabel: 'Extra bed per night (₹)',
+  extraBedHint: (n: number) =>
+    n > 0 ? `${plural(n, 'extra bed', 'extra beds')} on this booking. Type 0 if the hotel does not charge.` : 'No extra beds on this booking. Leave empty.',
+  noBedLabel: 'Child without bed per night (₹)',
+  noBedHint: (n: number) =>
+    n > 0
+      ? `${plural(n, 'child', 'children')} without a bed on this booking. Type 0 if the hotel does not charge.`
+      : 'No children without a bed on this booking. Leave empty.',
+  /** "Total for the stay: ₹39,000" (amount already formatted). */
+  totalLine: (amount: string) => `Total for the stay: ${amount}`,
+  totalIncomplete: 'Total for the stay: enter the room rate.',
+  /** Unit words of the worked-out line "(₹6,000 × 2 rooms + …) × 3 nights". */
+  unitRooms: (n: number) => plural(n, 'room', 'rooms'),
+  unitExtraBeds: (n: number) => plural(n, 'extra bed', 'extra beds'),
+  unitNoBed: (n: number) => plural(n, 'child without a bed', 'children without a bed'),
+  unitNights: (n: number) => plural(n, 'night', 'nights'),
+  lumpLink: 'The hotel gave one amount',
+  perNightLink: 'Enter per night rates instead',
+  lumpLabel: 'Amount for the whole stay (₹)',
+  lumpHint: 'All rooms, all nights.',
+  noCountsNotice:
+    'This booking has no room count or dates yet, so the CRM cannot work out a total. Enter the amount for the whole stay.',
+  roomRequired: 'Enter the room rate per night in rupees, for example 6500.',
+  extraBedRequired: (n: number) =>
+    `This booking has ${plural(n, 'extra bed', 'extra beds')}. Enter the extra bed rate per night, or 0 if the hotel does not charge.`,
+  noBedRequired: (n: number) =>
+    `This booking has ${plural(n, 'child', 'children')} without a bed. Enter the rate per night, or 0 if the hotel does not charge.`,
+  // Rate tile (work-tab.tsx, lead): amounts already formatted; null parts are left out.
+  rateTileSplit: (parts: { room: string; extraBed: string | null; noBed: string | null }) =>
+    [`${parts.room} room`, parts.extraBed !== null ? `${parts.extraBed} extra bed` : null, parts.noBed !== null ? `${parts.noBed} child without bed` : null]
+      .filter((p): p is string => p !== null)
+      .join(', ') + ', per night',
+  rateTileCounts: (rooms: number, nights: number) => `${plural(rooms, 'room', 'rooms')}, ${plural(nights, 'night', 'nights')}`,
+} as const;
+
+/** PU2 (section 5.6): refusals of "Add rate" by token. Hints map through QUOTE_FIELD_TEXT. */
+export const PU2_REFUSAL_TEXT = {
+  supplier: 'Choose a supplier or a hotel from the list.',
+  roomNightPaise: QUOTE_FIELD_TEXT.roomNightPaise!,
+  extraBedNightPaise: QUOTE_FIELD_TEXT.extraBedNightPaise!,
+  noBedNightPaise: QUOTE_FIELD_TEXT.noBedNightPaise!,
+  stay_incomplete: PROCUREMENT_ERROR_TEXT.stay_incomplete,
+  total_changed: PROCUREMENT_ERROR_TEXT.total_changed,
+  supplier_archived: PROCUREMENT_ERROR_TEXT.supplier_archived,
+  /** In "Add rate" (a hotel's name is taken by another supplier); the general supplier_exists text stays for the supplier register. */
+  supplier_exists: 'A supplier with this hotel’s name already exists. Pick that supplier from the list.',
+} as const;
+
+// ---------------------------------------------------------------------------
+// Issues batch 2 (PU2) frozen wording: pre-tour checks (item 21, contract
+// sections 5.4 and 5.5). Dates are passed in already formatted.
+// ---------------------------------------------------------------------------
+
+export const PRETOUR_TEXT = {
+  // Purchase list
+  chipLabel: 'Reconfirm before travel',
+  rowDue: { hotel_reconfirm: (startOn: string) => `Reconfirm with the hotel by ${startOn}`, driver_details: (startOn: string) => `Save the driver’s details by ${startOn}` },
+  rowHotelDone: (date: string) => `Reconfirmed on ${date}`,
+  rowDriverDone: 'Driver details saved',
+  continueLabel: 'Continue',
+  // Task page card
+  cardId: 'work-pretour',
+  hotel: {
+    title: 'Reconfirm before travel',
+    description: 'Call or write to the hotel 3 days before check-in and confirm the booking still stands.',
+    badgeUpcoming: (dueOn: string) => `Due from ${dueOn}`,
+    badgeDue: (startOn: string) => `Due now, check-in ${startOn}`,
+    badgeDone: (doneAt: string, doneByName: string) => `Reconfirmed on ${doneAt} by ${doneByName}`,
+    badgeMissed: 'Not reconfirmed before check-in',
+    upcomingLine: (dueOn: string) => `You can tick this from ${dueOn}.`,
+    confirmedWithLabel: 'Who confirmed at the hotel',
+    confirmedWithHint: 'Name of the person you spoke to.',
+    noteLabel: 'Note',
+    noteHint: 'For example: early check-in agreed.',
+    submit: 'Mark as reconfirmed',
+    pending: 'Saving…',
+    doneLine: (confirmedWith: string) => `Confirmed with ${confirmedWith}`,
+    success: 'Saved. The hotel is reconfirmed.',
+  },
+  driver: {
+    title: 'Driver details before travel',
+    description: 'Get the driver’s details from the supplier 3 days before the transfer. They stay inside the CRM.',
+    badgeUpcoming: (dueOn: string) => `Due from ${dueOn}`,
+    badgeDue: (startOn: string) => `Due now, transfer on ${startOn}`,
+    badgeDone: (doneAt: string, doneByName: string) => `Saved on ${doneAt} by ${doneByName}`,
+    badgeMissed: 'Not saved before the transfer',
+    nameLabel: 'Driver’s name',
+    mobileLabel: 'Driver’s mobile',
+    mobileHint: 'Digits, spaces and + only.',
+    vehicleLabel: 'Vehicle number',
+    vehicleHint: 'For example RJ19 CA 1234.',
+    noteLabel: 'Note',
+    submit: 'Save driver details',
+    submitUpdate: 'Save changes',
+    pending: 'Saving…',
+    savedForOtherDate: 'These details were saved for an earlier date. Check they still apply and save again.',
+    success: 'Driver details saved.',
+  },
+  managerMayAct: 'The person who held this task is no longer active, so you can complete this check.',
+  fieldErrors: {
+    confirmedWith: 'Enter the name of the person at the hotel who confirmed.',
+    driverName: 'Enter the driver’s name.',
+    driverMobile: 'Enter the driver’s mobile number, 6 to 20 digits.',
+    vehicleNumber: 'Enter the vehicle number, for example RJ19 CA 1234.',
+    note: 'Keep the note under 300 characters.',
+  },
+  // Home (Purchase)
+  homeRowLabel: 'Checks before travel due',
+  homeOpenTask: 'Open the task',
+  homeOpenMine: 'Open my Purchase tasks',
+  homeTaskHref: (taskId: string) => `/app/purchase/${taskId}?tab=work#work-pretour`,
+  homeMineHref: '/app/purchase?show=mine&chip=pretour',
+  // History tab titles
+  historyTitle: { pretour_reconfirmed: 'Hotel reconfirmed before travel', pretour_driver_saved: 'Driver details saved' },
+  // Deal page, Services tab (read only)
+  deal: {
+    hotelDone: (date: string) => `Reconfirmed with the hotel on ${date}`,
+    hotelDue: (dueOn: string) => `Hotel reconfirmation due ${dueOn}`,
+    hotelMissed: 'Not reconfirmed before check-in',
+    driverDone: (driverName: string, driverMobile: string, vehicleNumber: string) => `Driver: ${driverName}, ${driverMobile}, ${vehicleNumber}`,
+    driverDue: (dueOn: string) => `Driver details due ${dueOn}`,
+    driverMissed: 'Driver details not saved before the transfer',
+  },
+} as const;
+
+/** PU2 (section 5.6): refusals of the two pre-tour commands. not_ready is told apart by the database hint. */
+export const PRETOUR_REFUSAL_TEXT = {
+  not_confirmed: 'This is for bookings the supplier has confirmed. Confirm the booking first.',
+  too_early: 'You can tick this from 3 days before check-in.',
+  trip_cancelled: 'This trip is cancelled. Nothing was saved.',
+  no_date: 'This service has no date, so there is no check before travel.',
+  version_changed: 'Someone else saved this just now. Reload the page to see it. Nothing was saved.',
+  not_authorized: 'Only the person holding this task can save this.',
+  /** service_removed keeps the existing message. */
+  service_removed: PROCUREMENT_ERROR_TEXT.service_removed,
+} as const;

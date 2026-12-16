@@ -13,7 +13,7 @@ import { loadWalkthroughAction, markTourAction } from '@/modules/walkthrough/ser
 import { loadWalkthrough } from '@/modules/walkthrough/server/load';
 import { rememberedQuiet } from '@/modules/walkthrough/server/quiet';
 import { StaffShell } from '@/views/StaffShell';
-import { accountsDeskLinks, loadMenuCounts, shellPermissions } from './shell-permissions';
+import { accountsDeskLinks, loadMenuCounts, loadSupplierPaymentsFlag, shellPermissions } from './shell-permissions';
 
 // Every staff page depends on the signed-in session; never prerender or cache.
 export const dynamic = 'force-dynamic';
@@ -28,6 +28,9 @@ export default async function StaffLayout({ children }: { children: ReactNode })
   const [financeEntities, phoneSearchEnabled, walkthroughQuiet] = await Promise.all([financeEnabledEntityIds(staff), loadPhoneSearchEnabled(staff), rememberedQuiet(staff.sessionId)]);
   const config = getAppConfig();
   const flags = shellPermissions(staff, financeEntities);
+  // Payment approval (batch 3, contract 9.2): the Accounts · Supplier payments link (Accounts only; one cached
+  // read of supplier_payment_counts, shared with the menu counts, Home and the page gate).
+  const canSeeSupplierPayments = await loadSupplierPaymentsFlag(staff, financeEntities);
   return (
     <PhoneSearchFlagProvider enabled={phoneSearchEnabled}>
     <StaffShell
@@ -59,6 +62,7 @@ export default async function StaffLayout({ children }: { children: ReactNode })
         memberships: staff.memberships.map((m) => ({ roleName: m.roleName, branchName: m.branchName, isHeadOffice: m.isHeadOffice, companyName: m.legalEntityName === 'Unknown entity' ? undefined : m.legalEntityName })),
         ...flags,
         ...accountsDeskLinks(staff, financeEntities),
+        canSeeSupplierPayments,
       }}
       // UX redesign R1 (N3): menu counts from the reads Home already makes, not awaited: the promise
       // streams to the menu, so the page never waits for it; each read fails on its own to "count not known".

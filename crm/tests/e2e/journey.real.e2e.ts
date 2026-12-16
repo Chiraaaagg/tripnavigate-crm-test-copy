@@ -489,7 +489,12 @@ test.describe('real stack browser journey (T15)', () => {
     await test.step('Purchase adds the supplier rate and uses it as the final rate (cost version 1)', async () => {
       // Purchase build: the Work tab "Rate negotiation" card replaces the offer and cost forms.
       const form = purchase.getByRole('form', { name: 'Add a rate' });
-      await form.getByLabel('Supplier', { exact: true }).selectOption({ label: supplierName });
+      // Issues batch 2 (PU2, item 13): "Supplier or hotel" is a type-ahead; type the name and pick the supplier's option.
+      await form.getByLabel('Supplier or hotel', { exact: true }).fill(supplierName);
+      await form.getByRole('option', { name: new RegExp(`^${supplierName.replace(/[.*+?^$(){}|[\]\\]/g, '\\$&')}, `) }).first().click();
+      // PU2 (item 14): the form opens in per-night mode when the stay counts are known; this journey types one amount.
+      const lump = form.getByRole('button', { name: 'The hotel gave one amount', exact: true });
+      if (await lump.count()) await lump.click();
       // A cost no Sales figure can contain (budget ₹30,000, selling ₹76,543.21): searched for in Sales' raw HTML below.
       await form.getByLabel('Amount for the whole stay (₹)', { exact: true }).fill(String(PURCHASE_COST_RUPEES));
       await form.getByRole('button', { name: 'Add rate' }).click();

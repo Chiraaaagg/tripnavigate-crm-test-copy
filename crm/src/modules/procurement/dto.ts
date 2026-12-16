@@ -7,6 +7,7 @@ import {
   type GoAheadRecord,
   type ManagerCancellationRecord,
   ProcurementCommandError,
+  type QueueFlagRecord,
   type SupplierDetailRecord,
   type SupplierRecord,
   WorkspaceHotelTaskSchema,
@@ -18,11 +19,12 @@ import type {
   DealCancellationSummary,
   GoAheadView,
   ManagerCancellationRow,
+  NightCounts,
   PurchaseQueueFlags,
   PurchaseWorkspaceView,
+  SupplierChoice,
   SupplierDetailView,
   SupplierSummary,
-  GoAheadState,
 } from './contracts';
 
 /**
@@ -112,6 +114,26 @@ function toChargeView(c: ChargeRecord): CancellationChargeView {
   };
 }
 
+function toNightCounts(c: NightCounts | null): NightCounts | null {
+  return c ? { rooms: c.rooms, nights: c.nights, extraBeds: c.extraBeds, childrenWithoutBed: c.childrenWithoutBed } : null;
+}
+
+/** A supplier that serves only flights (its Purchase types read empty); supplier_list leaves these out already. */
+function onlyFlight(s: SupplierRecord): boolean {
+  return s.serviceTypes.length === 0;
+}
+
+/**
+ * PU2 (item 16, owner Q5): every active supplier of the company that is not
+ * flight-only, whatever its service types or city, sorted by name.
+ */
+export function supplierChoices(suppliers: SupplierRecord[]): SupplierChoice[] {
+  return suppliers
+    .filter((s) => s.status === 'active' && !onlyFlight(s))
+    .map((s) => ({ supplierId: s.supplierId, name: s.name, verificationStatus: s.verificationStatus, email: s.contactEmail, city: s.city }))
+    .sort((a, b) => a.name.localeCompare(b.name, 'en', { sensitivity: 'base' }));
+}
+
 /**
  * The view's task comes from purchase_task_get (every service type) when
  * given; otherwise from the workspace's own Phase 4 hotel task shape.
@@ -125,7 +147,6 @@ export function toWorkspaceView(record: WorkspaceRecord, suppliers: SupplierReco
     if (!parsed.success) throw new ProcurementCommandError('purchase_workspace', null, null);
     taskView = toPurchaseTaskView(parsed.data);
   }
-  const serviceType = taskView.serviceType;
   return {
     task: taskView,
     canWork: record.canWork,
@@ -155,6 +176,10 @@ export function toWorkspaceView(record: WorkspaceRecord, suppliers: SupplierReco
       createdByName: q.createdByName,
       perRoomNightPaise: q.perRoomNightPaise,
       note: q.note,
+      roomNightPaise: q.roomNightPaise,
+      extraBedNightPaise: q.extraBedNightPaise,
+      noBedNightPaise: q.noBedNightPaise,
+      nightCounts: toNightCounts(q.nightCounts),
     })),
     costVersions: record.costVersions.map((c) => ({
       versionNo: c.versionNo,
@@ -180,11 +205,7 @@ export function toWorkspaceView(record: WorkspaceRecord, suppliers: SupplierReco
       uploadedByName: e.uploadedByName,
       reconfirmationId: e.reconfirmationId,
     })),
-    supplierChoices: record.canWork
-      ? suppliers
-          .filter((s) => s.status === 'active' && (s.serviceTypes as string[]).includes(serviceType))
-          .map((s) => ({ supplierId: s.supplierId, name: s.name, verificationStatus: s.verificationStatus, email: s.contactEmail }))
-      : [],
+    supplierChoices: record.canWork ? supplierChoices(suppliers) : [],
     goAhead: toGoAheadView(record.goAhead),
     emails: record.emails.map((e) => ({
       emailId: e.emailId,
@@ -224,6 +245,8 @@ export function toWorkspaceView(record: WorkspaceRecord, suppliers: SupplierReco
     catalogueHotelName: record.catalogueHotelName,
     hotelSuppliers: record.hotelSuppliers.map((h) => ({ supplierId: h.supplierId, name: h.name, kind: h.kind, verification: h.verification,
       bankState: h.bankState })),
+    // PU2 (20261217000130).
+    stayCounts: toNightCounts(record.stayCounts),
   };
 }
 
@@ -295,9 +318,19 @@ export function toDealCancellationSummary(r: DealCancellationRecord): DealCancel
   };
 }
 
-export function toQueueFlags(rows: Array<{ taskId: string; goAheadState: GoAheadState; tripCancelled: boolean }>): Record<string, PurchaseQueueFlags> {
+export function toQueueFlags(rows: Array<Pick<QueueFlagRecord, 'taskId' | 'goAheadState' | 'tripCancelled'> & { pretour?: QueueFlagRecord['pretour'] }>): Record<string, PurchaseQueueFlags> {
   const out: Record<string, PurchaseQueueFlags> = {};
-  for (const r of rows) out[r.taskId] = { goAheadState: r.goAheadState, tripCancelled: r.tripCancelled };
+  for (const r of rows) {
+    const p = r.pretour ?? null;
+    out[r.taskId] = {
+      goAheadState: r.goAheadState,
+      tripCancelled: r.tripCancelled,
+      // PU2: named fields only (the list read never carries driver details).
+      pretour: p
+        ? { kind: p.kind, startOn: p.startOn, dueOn: p.dueOn, state: p.state, doneAt: p.doneAt, doneByName: p.doneByName, rowVersion: p.rowVersion, canDo: p.canDo }
+        : null,
+    };
+  }
   return out;
 }
 

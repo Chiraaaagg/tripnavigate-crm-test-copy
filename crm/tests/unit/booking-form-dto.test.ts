@@ -78,6 +78,15 @@ describe('Purchase task: estimate only when the database sends it; never a price
     expect(view.estimate).toEqual({ estimate: { kind: 'transfer', vehicleRatePaise: '2500000' }, totalPaise: '5000000' });
     expect(keysOf(view).filter((k) => SALE.test(k))).toEqual([]);
   });
+  it('batch 4 (BN3): a per-day Full trip car: the basis is copied and the total counts the days', async () => {
+    const perDay = { type: 'transfer', facts: { route: 'Airport to hotel', date: '2026-12-10', vehicleType: 'Sedan', passengers: 3, endDate: '2026-12-15', quantity: 2, carKind: 'full_trip', rateBasis: 'day' } };
+    const record = await purchaseTaskGet(client(purchaseDetail({ facts: perDay, estimate: { kind: 'transfer', vehicleRatePaise: '2500000' } })), TASK);
+    const view = toPurchaseTaskView(record!);
+    expect(copyFacts(ServiceFactsSchema.parse(perDay)).facts).toMatchObject({ carKind: 'full_trip', rateBasis: 'day' });
+    // 6 days × 2 vehicles × ₹25,000.
+    expect(view.estimate?.totalPaise).toBe('30000000');
+    expect(ServiceFactsSchema.safeParse({ ...perDay, facts: { ...perDay.facts, rateBasis: 'week' } }).success).toBe(false);
+  });
   it('anyone else (no estimate key sent): no estimate key at all', async () => {
     const view = toPurchaseTaskView((await purchaseTaskGet(client(purchaseDetail()), TASK))!);
     expect('estimate' in view).toBe(false);

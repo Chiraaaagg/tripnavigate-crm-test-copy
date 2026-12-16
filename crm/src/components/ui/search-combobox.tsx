@@ -145,7 +145,21 @@ export function SearchCombobox<T>(p: SearchComboboxProps<T>) {
   const status = !searching ? '' : busy || asked !== q ? 'Searching…' : problem ? problem : items.length === 0 ? (p.noMatchText ?? 'No match.') : `${items.length}${more ? '+' : ''} found. Use the arrow keys to choose.`;
 
   return (
-    <div ref={root} className="relative" data-slot="search-combobox">
+    <div
+      ref={root}
+      className="relative"
+      data-slot="search-combobox"
+      onBlur={(e) => {
+        // Batch 4 review: focus leaving the box (Tab to the next field) closes the list, so it never stays
+        // open over the fields below with aria-expanded true. Focus moving inside (a footer button) keeps it;
+        // a blur with no new focus target (a click on the list's scroll bar) is left to the click-outside rule.
+        const next = e.relatedTarget as Node | null;
+        if (next && !root.current?.contains(next)) {
+          setOpen(false);
+          setActive(-1);
+        }
+      }}
+    >
       <div className="relative">
         {p.searchIcon ? <Search aria-hidden="true" className="pointer-events-none absolute top-1/2 left-2.75 size-4 -translate-y-1/2 text-quiet" /> : null}
         <input

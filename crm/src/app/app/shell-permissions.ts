@@ -9,6 +9,8 @@ import type { KeptApprovalsCounts } from '@/modules/approvals/contracts';
 import { loadManagerApprovalCounts } from '@/modules/approvals/server/queries';
 import { loadFlightHomeCounts } from '@/modules/flight/server/queries';
 import { loadMyWorkCounts } from '@/modules/fulfilment/server/counts';
+import type { SupplierPaymentCounts } from '@/modules/payment-approval/contracts';
+import { loadSupplierPaymentCounts } from '@/modules/payment-approval/server/queries';
 import { loadSupplierMoneyHomeCounts } from '@/modules/supplier-money/server/queries';
 import { isHiddenAddress } from './hidden-areas';
 import { menuCountReads, menuCountsFrom, type MenuCountRoles, type MenuCounts } from './sections';
@@ -91,6 +93,30 @@ export function shellPermissions(
     // Accounts · Customers to check: Accounts without Purchase in that company (accountsRoleEntityIds).
     canCheckCustomers: accountsRoleEntityIds(staff.access).length > 0,
   };
+}
+
+/**
+ * Payment approval (batch 3, contract 9.2): who reads supplier_payment_counts
+ * (people who may use Accounts or hold Purchase; one read per request, cached).
+ */
+export function readsSupplierPaymentCounts(staff: Pick<StaffContext, 'memberships' | 'access'>, financeEntities: string[]): boolean {
+  return canUseAccounts(staff.access, financeEntities) || staff.memberships.some((m) => m.roleCode === 'purchase');
+}
+
+/**
+ * Payment approval (batch 3, contract 9.2): the Accounts · Supplier payments
+ * link. Accounts only, and only while the area is open (counts.open: the
+ * switch is On or a request still waits). A failed read shows the link (the
+ * page gate decides); a refused read hides it. Navigation only.
+ */
+export async function loadSupplierPaymentsFlag(staff: StaffContext, financeEntities: string[]): Promise<boolean> {
+  if (!canUseAccounts(staff.access, financeEntities)) return false;
+  try {
+    const counts = await loadSupplierPaymentCounts(staff);
+    return counts?.open === true;
+  } catch {
+    return true;
+  }
 }
 
 /**
@@ -178,11 +204,21 @@ export async function loadMenuCounts(staff: StaffContext, financeEntities: strin
       return 'failed';
     }
   };
-  const [myWork, supplierMoney, flight, approvals] = await Promise.all([
+  // Payment approval (batch 3): supplier_payment_counts, cached per request (the frame's link flag read it).
+  const settleSupplierPayments = async (): Promise<SupplierPaymentCounts | 'failed' | undefined> => {
+    if (!reads.supplierPayments) return undefined;
+    try {
+      return (await loadSupplierPaymentCounts(staff)) ?? undefined;
+    } catch {
+      return 'failed';
+    }
+  };
+  const [myWork, supplierMoney, flight, approvals, supplierPayments] = await Promise.all([
     settle(reads.myWork, () => loadMyWorkCounts(staff)),
     settle(reads.supplierMoney, () => loadSupplierMoneyHomeCounts(staff)),
     settle(reads.flight, () => loadFlightHomeCounts(staff)),
     settleApprovals(),
+    settleSupplierPayments(),
   ]);
-  return menuCountsFrom({ myWork, supplierMoney, flight, approvals }, roles);
+  return menuCountsFrom({ myWork, supplierMoney, flight, approvals, supplierPayments }, roles);
 }

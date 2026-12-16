@@ -47,6 +47,13 @@ export interface BookingFormActions extends BookActions {
    * the passengers card then treats a lost answer as "could not check".
    */
   readTravellers?: (dealId: string) => Promise<BookingActionResult<SavedTravellersRead>>;
+  /**
+   * Batch 4 (BN3, contract 3.5): "Attach proof" and "Remove" on a reported
+   * payment. FormData: dealId, claimId, requestId, claimProofFile (attach);
+   * dealId, proofId (remove). Optional: where absent, proofs show as links only.
+   */
+  attachClaimProof?: B11Action;
+  removeClaimProof?: B11Action;
 }
 
 export interface BookingFormScreenProps {

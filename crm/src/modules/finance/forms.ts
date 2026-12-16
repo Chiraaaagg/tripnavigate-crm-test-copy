@@ -37,6 +37,9 @@ export const FINANCE_FIELD = {
   claimChequeDate: 'claimChequeDate',
   claimDestinationVersionId: 'claimDestinationVersionId',
   claimNote: 'claimNote',
+  // Batch 4 (BN3): the optional proof file of a reported payment, and a stored proof.
+  claimProofFile: 'claimProofFile',
+  proofId: 'proofId',
   /** Claim withdraw and expense review use rowVersion (Book now convention). */
   rowVersion: 'rowVersion',
   mismatchReason: 'mismatchReason',
@@ -839,6 +842,51 @@ export function parseClaimReportForm(formData: FormData, today: string = istToda
       },
     },
   };
+}
+
+// ---------------------------------------------------------------------------
+// Batch 4 (BN3): proof files on a reported payment. The file itself is
+// checked on the server (size, type, content) before the database is asked.
+// ---------------------------------------------------------------------------
+
+export interface ClaimProofAttachForm {
+  /** For revalidation only; the database derives the Deal from the claim. */
+  dealId: string | null;
+  claimId: string;
+  requestId: string;
+  file: Blob;
+}
+
+/** "Attach proof" on a reported payment: claimId, requestId and one file. */
+export function parseClaimProofAttachForm(formData: FormData): Parsed<ClaimProofAttachForm> {
+  const errors: FieldErrors = {};
+  const claimId = readUuidField(formData, F.claimId);
+  const requestId = readRequestId(formData);
+  const file = formData.get(F.claimProofFile);
+  const hasFile = file instanceof Blob && file.size > 0;
+  if (!hasFile) errors[F.claimProofFile] = 'Choose a PDF, JPG, PNG or WebP file up to 4 MB.';
+  if (!claimId || !requestId) errors._form = 'This form is out of date. Reload the page.';
+  const failed = errorsOf(errors);
+  if (failed) return failed;
+  return { ok: true, value: { dealId: readUuidField(formData, F.dealId), claimId: claimId!, requestId: requestId!, file: file as Blob } };
+}
+
+export interface ClaimProofRemoveForm {
+  proofId: string;
+  dealId: string | null;
+}
+
+/** "Remove" on a stored or failed proof: proofId (and the Deal for revalidation). */
+export function parseClaimProofRemoveForm(formData: FormData): Parsed<ClaimProofRemoveForm> {
+  const proofId = readUuidField(formData, F.proofId);
+  if (!proofId) return { ok: false, fieldErrors: { _form: 'This form is out of date. Reload the page.' } };
+  return { ok: true, value: { proofId, dealId: readUuidField(formData, F.dealId) } };
+}
+
+/** The proof file posted with "Send to Accounts", when one was chosen (else null). */
+export function claimReportProofFile(formData: FormData): Blob | null {
+  const file = formData.get(F.claimProofFile);
+  return file instanceof Blob && file.size > 0 ? file : null;
 }
 
 export interface ClaimWithdrawForm {

@@ -1,13 +1,18 @@
 'use client';
 
-import { createContext, useContext, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import { HandForm } from '@/components/hand-form';
 import { StatusBadge, type StatusTone } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { cn, focusRing } from '@/components/ui/cn';
+import { Field, fieldDescribedBy } from '@/components/ui/field';
 import { Fieldset } from '@/components/ui/fieldset';
 import { Notice } from '@/components/ui/notice';
 import { NotEntered, SummaryList, SummaryRow } from '@/components/ui/summary-list';
-import { CLAIM_SALES_LABEL_ONE_PERSON, CLAIM_TEXT, type ReceiptMode } from '@/modules/finance/contracts';
+import { CLAIM_PROOF_TEXT, CLAIM_SALES_LABEL_ONE_PERSON, CLAIM_TEXT, type ReceiptMode } from '@/modules/finance/contracts';
+import { EVIDENCE_MIME_TYPES } from '@/modules/fulfilment/contracts';
+import { ADVANCE_ASK_TEXT } from '../booking-form/advance-ask';
+import { claimProofFileOk, SalesClaimProofs } from './claim-proofs';
 import { CLAIM_DISCLAIMER, CLAIM_STATUS_SALES_LABEL, RECEIPT_MODE_TEXT, dateText, inr } from './book-fields';
 import { AreaField, MoneyField, SelectField, TextField, problemFor } from './controls';
 import { type FieldRef, newRequestId, PendingButton, refusedFields, ResultBox, useB11Action, type UiResult } from './form-kit';
@@ -91,6 +96,12 @@ export function ClaimsSummary({ claims }: { claims: SalesClaims }) {
   );
 }
 
+/** Batch 4 (BN3): an amount to put in the report form once (the advance question's "Yes"); a new nonce fills it again. */
+export interface ClaimPrefill {
+  amountRupees: string;
+  nonce: number;
+}
+
 export function SalesClaimsPanel({
   dealId,
   claims,
@@ -99,6 +110,10 @@ export function SalesClaimsPanel({
   reportInitialState,
   headingLevel = 3,
   plainIntro = false,
+  attachProofAction,
+  removeProofAction,
+  prefill = null,
+  onPrefillUsed,
 }: {
   dealId: string;
   claims: SalesClaims | null | undefined;
@@ -108,6 +123,13 @@ export function SalesClaimsPanel({
   headingLevel?: 2 | 3 | 4;
   /** Book now declutter (3 December 2026): one plain line instead of the notice about Bitrix stages. */
   plainIntro?: boolean;
+  /** Batch 4 (BN3): "Attach proof" and "Remove" on a reported payment. Absent: proofs show as links only. */
+  attachProofAction?: B11Action;
+  removeProofAction?: B11Action;
+  /** Batch 4 (BN3): the advance question fills the amount (Book now only). */
+  prefill?: ClaimPrefill | null;
+  /** Called once the report form has taken the prefill (the store then clears it). */
+  onPrefillUsed?: () => void;
 }) {
   const H = `h${headingLevel}` as const;
   const onePerson = useContext(OnePersonCheckContext);
@@ -141,13 +163,13 @@ export function SalesClaimsPanel({
         <ol className="m-0 flex list-none flex-col gap-3 p-0" aria-label="Reported payments, newest first">
           {claims.claims.map((c) => (
             <li key={c.claimId} className="m-0">
-              <ClaimRow claim={c} withdrawAction={withdrawAction} />
+              <ClaimRow claim={c} dealId={dealId} withdrawAction={withdrawAction} attachProofAction={attachProofAction} removeProofAction={removeProofAction} />
             </li>
           ))}
         </ol>
       )}
       {claims.canReport ? (
-        <ReportClaimForm dealId={dealId} claims={claims} action={reportAction} initialState={reportInitialState} plainHints={plainIntro} />
+        <ReportClaimForm dealId={dealId} claims={claims} action={reportAction} initialState={reportInitialState} plainHints={plainIntro} prefill={prefill} onPrefillUsed={onPrefillUsed} />
       ) : claims.reportBlock ? (
         <Notice tone="locked">{REPORT_BLOCK_TEXT[claims.reportBlock] ?? 'Payments cannot be reported right now.'}</Notice>
       ) : null}
@@ -158,7 +180,19 @@ export function SalesClaimsPanel({
 /** The one line at the top of "Payment already received?" in Book now. */
 export const CLAIM_PLAIN_INTRO = 'Tell Accounts about money the customer already paid. It counts once Accounts checks the receipt.';
 
-function ClaimRow({ claim, withdrawAction }: { claim: SalesClaim; withdrawAction: B11Action }) {
+function ClaimRow({
+  claim,
+  dealId,
+  withdrawAction,
+  attachProofAction,
+  removeProofAction,
+}: {
+  claim: SalesClaim;
+  dealId: string;
+  withdrawAction: B11Action;
+  attachProofAction?: B11Action;
+  removeProofAction?: B11Action;
+}) {
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState('');
   const [requestId] = useState(() => newRequestId());
@@ -182,6 +216,15 @@ function ClaimRow({ claim, withdrawAction }: { claim: SalesClaim; withdrawAction
         {claim.receiptAmountPaise && claim.receiptAmountPaise !== claim.amountPaise ? ` · Accounts recorded ${inr(claim.receiptAmountPaise)}` : ''}
       </p>
       {claim.notReceivedReason ? <p className="m-0 text-sm text-copy">Accounts: {claim.notReceivedReason}</p> : null}
+      <SalesClaimProofs
+        claimId={claim.claimId}
+        dealId={dealId}
+        proofs={claim.proofs ?? []}
+        canAttach={claim.canAttachProof ?? false}
+        editable={claim.status === 'reported'}
+        attachAction={attachProofAction}
+        removeAction={removeProofAction}
+      />
       {claim.canWithdraw ? (
         <form action={formAction} noValidate className="flex flex-col gap-2">
           <ResultBox result={state} successText="Report withdrawn." />
@@ -225,15 +268,48 @@ function ClaimRow({ claim, withdrawAction }: { claim: SalesClaim; withdrawAction
 
 const MODES: ReceiptMode[] = ['bank_transfer', 'upi', 'cash', 'cheque'];
 
-function ReportClaimForm({ dealId, claims, action, initialState, plainHints = false }: { dealId: string; claims: SalesClaims; action: B11Action; initialState?: UiResult | null; plainHints?: boolean }) {
+function ReportClaimForm({
+  dealId,
+  claims,
+  action,
+  initialState,
+  plainHints = false,
+  prefill = null,
+  onPrefillUsed,
+}: {
+  dealId: string;
+  claims: SalesClaims;
+  action: B11Action;
+  initialState?: UiResult | null;
+  plainHints?: boolean;
+  prefill?: ClaimPrefill | null;
+  onPrefillUsed?: () => void;
+}) {
   const blank = { mode: 'bank_transfer' as ReceiptMode, amount: '', paidOn: '', payer: '', reference: '', destination: '', chequeNumber: '', chequeDate: '', note: '' };
   const [v, setV] = useState(blank);
   const [requestId, setRequestId] = useState(() => newRequestId());
+  // Batch 4 (BN3): the optional proof file (uncontrolled; a new key empties it) and the advance prefill.
+  const [fileKey, setFileKey] = useState(0);
+  const [fileProblem, setFileProblem] = useState<string | null>(null);
+  const [seenNonce, setSeenNonce] = useState<number | null>(null);
+  const [prefilled, setPrefilled] = useState(false);
+  if (prefill && prefill.nonce !== seenNonce) {
+    // Adjusting state to a new prop during render (no effect): the amount is filled once per nonce.
+    setSeenNonce(prefill.nonce);
+    setV((cur) => ({ ...cur, amount: prefill.amountRupees }));
+    setPrefilled(true);
+  }
+  useEffect(() => {
+    if (seenNonce !== null) onPrefillUsed?.();
+  }, [seenNonce, onPrefillUsed]);
   const [state, formAction] = useB11Action(action, {
     initialState,
     onSuccess: () => {
       setV(blank);
       setRequestId(newRequestId());
+      setFileKey((k) => k + 1);
+      setFileProblem(null);
+      setPrefilled(false);
     },
   });
   const fields = refusedFields(state);
@@ -247,16 +323,34 @@ function ReportClaimForm({ dealId, claims, action, initialState, plainHints = fa
     { field: 'claimChequeNumber', id: 'bk-claim-cheque-number', label: 'Cheque number: 6 digits' },
     { field: 'claimChequeDate', id: 'bk-claim-cheque-date', label: 'Cheque date: within 90 days of today' },
     { field: 'claimNote', id: 'bk-claim-note', label: 'Note: up to 500 characters' },
+    { field: 'claimProofFile', id: 'bk-claim-proof', label: CLAIM_PROOF_TEXT.fileRefused },
   ];
   const err = (name: string) => problemFor(fields, name, refs.find((r) => r.field === name)?.label ?? 'Check this field.');
   const electronic = v.mode === 'bank_transfer' || v.mode === 'upi';
   const destinations = claims.destinations.filter((d) => (v.mode === 'upi' ? d.kind === 'upi' : d.kind === 'bank'));
+  // Batch 4 (BN3): the answer names the proof when a file was sent (with it, or "the proof file did not upload").
+  const proofLine =
+    state?.ok && (state.message.startsWith(CLAIM_PROOF_TEXT.sentWithProof) || state.message.startsWith(CLAIM_PROOF_TEXT.sentProofFailed)) ? state.message : null;
+  const fileError = fileProblem ?? err('claimProofFile');
+  const pickFile = (file: File | undefined) => {
+    if (file && !claimProofFileOk(file)) {
+      setFileProblem(CLAIM_PROOF_TEXT.fileRefused);
+      setFileKey((k) => k + 1);
+      return;
+    }
+    setFileProblem(null);
+  };
   return (
     <HandForm action={formAction} noValidate aria-labelledby="bk-claim-form-heading" className="flex flex-col gap-3">
       <h4 id="bk-claim-form-heading" className="m-0 text-base font-semibold text-ink">
         Tell Accounts about a payment
       </h4>
-      <ResultBox result={state} fields={refs} successText="Sent to Accounts. It is not money until Accounts checks it." />
+      {prefilled ? (
+        <p role="status" className="m-0 text-sm text-copy">
+          {ADVANCE_ASK_TEXT.prefilled}
+        </p>
+      ) : null}
+      <ResultBox result={state} fields={refs} successText={proofLine ?? 'Sent to Accounts. It is not money until Accounts checks it.'} />
       <input type="hidden" name="dealId" value={dealId} />
       <input type="hidden" name="requestId" value={requestId} />
       <Fieldset legend="What the customer says they paid" columns={2}>
@@ -285,6 +379,19 @@ function ReportClaimForm({ dealId, claims, action, initialState, plainHints = fa
           </>
         ) : null}
         <AreaField id="bk-claim-note" name="claimNote" label="Note for Accounts" optional className="sm:col-span-2" value={v.note} onChange={(x) => setV({ ...v, note: x })} error={err('claimNote')} rows={2} maxLength={500} />
+        <Field htmlFor="bk-claim-proof" label={CLAIM_PROOF_TEXT.fileLabel} optional hint={CLAIM_PROOF_TEXT.fileHint} error={fileError ?? undefined} className="sm:col-span-2">
+          <input
+            key={fileKey}
+            id="bk-claim-proof"
+            name="claimProofFile"
+            type="file"
+            accept={EVIDENCE_MIME_TYPES.join(',')}
+            aria-describedby={fieldDescribedBy('bk-claim-proof', { hint: CLAIM_PROOF_TEXT.fileHint, error: fileError })}
+            aria-invalid={fileError ? true : undefined}
+            onChange={(e) => pickFile(e.target.files?.[0])}
+            className={cn('block w-full text-base text-ink file:mr-3 file:cursor-pointer file:rounded-control file:border file:border-line-strong file:bg-card file:px-3 file:py-1.5 file:font-semibold file:text-ink', focusRing)}
+          />
+        </Field>
       </Fieldset>
       {v.mode === 'cash' ? <Notice tone="warning">Accounts cannot accept cash above the daily limit per payer.</Notice> : null}
       {v.mode === 'cheque' ? <Notice tone="info">A cheque counts only after the bank clears it.</Notice> : null}

@@ -2,6 +2,9 @@ import type { ReactNode } from 'react';
 import type { PurchaseTaskView } from '@/modules/fulfilment/contracts';
 import {
   PROCUREMENT_ERROR_TEXT,
+  type DealPretourRow,
+  type NightCounts,
+  type PretourDetail,
   type ProcurementErrorCode,
   type PurchaseWorkspaceView,
   type SupplierDetailView,
@@ -9,8 +12,13 @@ import {
 } from '@/modules/procurement/contracts';
 import { SupplierDetailPage, SupplierListPage } from '@/views/procurement-views';
 import type { ProcUiResult } from '@/views/procurement-forms';
-import { PurchaseWorkTab } from '@/views/purchase/work-tab';
-import { PB_ACTIONS } from './pb-actions';
+import { PageHeader } from '@/components/ui/page-header';
+import { PurchaseWorkTab, type PurchaseWorkActions } from '@/views/purchase/work-tab';
+import { PretourCard } from '@/views/purchase/pretour-card';
+import { DealServicesCard } from '@/views/deal-services-view';
+import { PB_ACTIONS, PB_PRETOUR_ACTIONS, PREVIEW_REPLY_TO, PREVIEW_SENDER_MAILBOX } from './pb-actions';
+import { acc2SupSearchHotels } from './acc2-supplier-preview-actions';
+import { previewServicesView } from './b1-states';
 import { PurchaseTaskPage } from '@/views/purchase-views';
 import { StaffShell, type ShellViewer } from '@/views/StaffShell';
 import { KeepValuesProbe } from './keep-values-probe';
@@ -71,8 +79,8 @@ export const task: PurchaseTaskView = {
 };
 
 const choices = [
-  { supplierId: S1, name: 'Synthetic Stays Pvt (example)', verificationStatus: 'unverified' as const, email: 'reservations@synthetic-stays.example' },
-  { supplierId: S2, name: 'Example Lakeview Partners', verificationStatus: 'unverified' as const, email: null },
+  { supplierId: S1, name: 'Synthetic Stays Pvt (example)', verificationStatus: 'unverified' as const, email: 'reservations@synthetic-stays.example', city: 'Udaipur' },
+  { supplierId: S2, name: 'Example Lakeview Partners', verificationStatus: 'unverified' as const, email: null, city: null },
 ];
 
 const PURCHASE_USER = 'a0000000-0000-4000-8000-000000000003';
@@ -244,10 +252,137 @@ export const managerView: PurchaseWorkspaceView = {
 
 const ENTITIES = [{ id: 'e1000000-0000-4000-8000-000000000001', name: 'Holiday Chacha Pvt LTD' }];
 
-function workPage(viewer: ShellViewer, ws: PurchaseWorkspaceView, confirmState?: ProcUiResult | null): ReactNode {
+function workPage(viewer: ShellViewer, ws: PurchaseWorkspaceView, confirmState?: ProcUiResult | null, actions: PurchaseWorkActions = PB_ACTIONS, after?: ReactNode): ReactNode {
+  const tab = <PurchaseWorkTab ws={ws} actions={actions} senderName="Synthetic Purchase Jodhpur" senderMailbox={PREVIEW_SENDER_MAILBOX} replyTo={PREVIEW_REPLY_TO} confirmState={confirmState} />;
   return (
     <StaffShell viewer={viewer} currentPath="/app/purchase">
-      <PurchaseTaskPage task={ws.task} work={<PurchaseWorkTab ws={ws} actions={PB_ACTIONS} senderName="Synthetic Purchase Jodhpur" confirmState={confirmState} />} />
+      <PurchaseTaskPage
+        task={ws.task}
+        work={
+          after ? (
+            <div className="flex flex-col gap-6">
+              {tab}
+              {after}
+            </div>
+          ) : (
+            tab
+          )
+        }
+      />
+    </StaffShell>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Issues batch 2 (PU2; contract section 9.3): per-night rates, the "Supplier
+// or hotel" picker, the e-mail panel sender line, the rate tile split and the
+// pre-tour check. Synthetic props only. Amounts: (₹6,000 × 2 rooms + ₹1,000 ×
+// 1 extra bed + ₹0 × 0 children without a bed) × 3 nights = ₹39,000.
+// ---------------------------------------------------------------------------
+
+const PU2_COUNTS: NightCounts = { rooms: 2, nights: 3, extraBeds: 1, childrenWithoutBed: 1 };
+const PU2_SELLERS: NonNullable<PurchaseWorkspaceView['hotelSuppliers']> = [
+  { supplierId: S1, name: 'Synthetic Stays Pvt (example)', kind: 'direct', verification: 'unverified', bankState: 'none' },
+];
+/** The booked hotel is on the hotel list and Synthetic Stays sells it, so Add rate preselects that supplier (PU2 5.1). */
+const PU2_CATALOGUE_HOTEL = 'b0000000-0000-4000-8000-000000000501';
+const pu2Rate: PurchaseWorkspaceView = {
+  ...empty,
+  catalogueHotelId: PU2_CATALOGUE_HOTEL,
+  catalogueHotelName: 'Synthetic Lakeside Hotel',
+  stayCounts: PU2_COUNTS,
+  hotelSuppliers: PU2_SELLERS,
+};
+/** The final rate typed per night: the tile shows the split and the booking request the per-night line. */
+const pu2SplitQuote: PurchaseWorkspaceView['quotes'][number] = {
+  ...quotes[0]!,
+  quotedCostPaise: '3900000',
+  roomNightPaise: '600000',
+  extraBedNightPaise: '100000',
+  noBedNightPaise: null,
+  nightCounts: { rooms: 2, nights: 3, extraBeds: 1, childrenWithoutBed: 0 },
+};
+const pu2Final: PurchaseWorkspaceView = {
+  ...pu2Rate,
+  stayCounts: { rooms: 2, nights: 3, extraBeds: 1, childrenWithoutBed: 0 },
+  issues: ['missing_supplier_confirmation_proof'],
+  quotes: [pu2SplitQuote, quotes[1]!],
+  costVersions: [{ ...costs[1]!, amountPaise: '3900000' }],
+  // The package is approved, so the booking request can be opened (no request sent yet).
+  goAhead: bookingSentAndApproved(1).goAhead,
+};
+const pu2Transfer: PurchaseWorkspaceView = {
+  ...empty,
+  task: {
+    ...task,
+    serviceType: 'transfer',
+    itemTitle: 'Udaipur airport to hotel (synthetic)',
+    facts: { type: 'transfer', facts: { route: 'Udaipur airport to Synthetic Lakeside Hotel', date: '2026-11-14', vehicleType: 'Sedan', passengers: 4, pickupTime: '10:30' } },
+    hotelName: null,
+    city: null,
+    checkIn: null,
+    checkOut: null,
+    nights: 0,
+    rooms: 0,
+    roomType: null,
+    mealPlan: null,
+    inclusions: null,
+    specialRequests: null,
+  },
+  stayCounts: null,
+};
+const PU2_HOTEL_SEARCH: PurchaseWorkActions = { ...PB_ACTIONS, searchHotels: acc2SupSearchHotels };
+
+const pretourHotel = (over: Partial<PretourDetail>): PretourDetail => ({
+  kind: 'hotel_reconfirm',
+  startOn: '2026-11-14',
+  dueOn: '2026-11-11',
+  state: 'due',
+  doneAt: null,
+  doneByName: null,
+  rowVersion: 0,
+  canDo: true,
+  confirmedWith: null,
+  note: null,
+  driverName: null,
+  driverMobile: null,
+  vehicleNumber: null,
+  savedForOtherDate: false,
+  ...over,
+});
+const pretourDriver = (over: Partial<PretourDetail>): PretourDetail => pretourHotel({ kind: 'driver_details', ...over });
+const PRETOUR_DONE = { doneAt: '2026-11-11T05:30:00Z', doneByName: 'Synthetic Purchase Jodhpur', rowVersion: 1 };
+const DRIVER_SAVED = { driverName: 'Synthetic Driver (example)', driverMobile: '+91 00000 00001', vehicleNumber: 'RJ27 XX 0000' };
+
+function pretourPage(ws: PurchaseWorkspaceView, check: PretourDetail, holder = true): ReactNode {
+  return workPage(purchase, ws, null, PB_ACTIONS, <PretourCard taskId={ws.task.taskId} check={check} actions={check.canDo ? PB_PRETOUR_ACTIONS : null} viewerIsHolder={holder} />);
+}
+const pu2ConfirmedTransfer: PurchaseWorkspaceView = {
+  ...pu2Transfer,
+  task: { ...pu2Transfer.task, status: 'supplier_confirmed', supplierConfirmedAt: '2026-10-03T06:30:00Z' },
+  canWork: false,
+  canRelease: false,
+  supplierChoices: [],
+};
+
+/** The Deal's Services tab for its Sales person: one line under the hotel and one under the transfer. */
+function pu2DealServices(): ReactNode {
+  const services = previewServicesView('sales');
+  const hotelItem = services.items.find((i) => i.serviceType === 'hotel');
+  const transferItem = services.items.find((i) => i.serviceType === 'transfer');
+  const row = (item: typeof hotelItem, detail: PretourDetail): DealPretourRow[] => {
+    if (!item) return [];
+    const { canDo: _canDo, ...rest } = detail;
+    return [{ ...rest, taskId: item.task?.taskId ?? TASK_ID, serviceItemId: item.itemId }];
+  };
+  const pretour = [
+    ...row(hotelItem, pretourHotel({ state: 'done', confirmedWith: 'Synthetic Front Desk', ...PRETOUR_DONE })),
+    ...row(transferItem, pretourDriver({ state: 'done', ...DRIVER_SAVED, ...PRETOUR_DONE })),
+  ];
+  return (
+    <StaffShell viewer={sales} currentPath="/app/deals">
+      <PageHeader eyebrow="Deal SYN-DEL-001" title="Synthetic Udaipur family trip" />
+      <DealServicesCard services={services} intakeHref="/preview/bookform-owner--travellers" linkLabel="Open the booking" pretour={pretour} />
     </StaffShell>
   );
 }
@@ -329,6 +464,30 @@ const states: Record<string, () => ReactNode> = {
   ),
   // AUDIT-017 browser check: typed fields survive a refused submit (not a design state).
   'procurement-form-keeps-values': () => <KeepValuesProbe />,
+  // Issues batch 2 (PU2; contract 9.3). Typed states (complete total, extra bed error, WhatsApp copied) come from
+  // tests/e2e/pu2-screens.e2e.ts typing into these.
+  'pu2-rate-per-night': () => workPage(purchase, pu2Rate),
+  'pu2-rate-per-night-no-extras': () => workPage(purchase, { ...pu2Rate, stayCounts: { rooms: 2, nights: 3, extraBeds: 0, childrenWithoutBed: 0 } }),
+  'pu2-rate-no-stay-counts': () => workPage(purchase, { ...pu2Rate, stayCounts: null }),
+  'pu2-rate-transfer': () => workPage(purchase, pu2Transfer),
+  'pu2-rate-picker-hotels': () => workPage(purchase, pu2Rate, null, PU2_HOTEL_SEARCH),
+  'pu2-rate-no-supplier-hotel-search': () => workPage(purchase, { ...pu2Rate, supplierChoices: [], hotelSuppliers: [] }, null, PU2_HOTEL_SEARCH),
+  'pu2-rate-tile-split': () => workPage(purchase, pu2Final),
+  'pu2-email-off': () => workPage(purchase, { ...pu2Final, emailSendingEnabled: false }),
+  'pu2-email-on': () => workPage(purchase, { ...pu2Final, emailSendingEnabled: true }),
+  'pu2-pretour-hotel-upcoming': () => pretourPage(confirmed, pretourHotel({ state: 'upcoming', canDo: false })),
+  'pu2-pretour-hotel-due': () => pretourPage(confirmed, pretourHotel({ state: 'due' })),
+  'pu2-pretour-hotel-done': () => pretourPage(confirmed, pretourHotel({ state: 'done', canDo: false, confirmedWith: 'Synthetic Front Desk', note: 'Early check-in agreed (synthetic).', ...PRETOUR_DONE })),
+  'pu2-pretour-hotel-missed': () => pretourPage(confirmed, pretourHotel({ state: 'missed', canDo: false })),
+  'pu2-pretour-hotel-read-only': () =>
+    pretourPage({ ...confirmed, task: { ...confirmed.task, assignedToYou: false, assigneeName: 'Synthetic Purchase Colleague' } }, pretourHotel({ state: 'due', canDo: false }), false),
+  'pu2-pretour-manager-acts': () =>
+    pretourPage({ ...confirmed, task: { ...confirmed.task, assignedToYou: false, assigneeName: 'Synthetic Purchase Left' } }, pretourHotel({ state: 'due' }), false),
+  'pu2-pretour-transfer-empty': () => pretourPage(pu2ConfirmedTransfer, pretourDriver({ state: 'due' })),
+  'pu2-pretour-transfer-saved': () => pretourPage(pu2ConfirmedTransfer, pretourDriver({ state: 'done', ...DRIVER_SAVED, ...PRETOUR_DONE })),
+  'pu2-pretour-transfer-other-date': () =>
+    pretourPage(pu2ConfirmedTransfer, pretourDriver({ state: 'due', savedForOtherDate: true, ...DRIVER_SAVED, rowVersion: 1, doneAt: '2026-11-01T05:30:00Z', doneByName: 'Synthetic Purchase Jodhpur' })),
+  'pu2-deal-services-pretour': () => pu2DealServices(),
   'supplier-detail-created': () => (
     <StaffShell viewer={purchase} currentPath="/app/purchase/suppliers">
       <SupplierDetailPage supplier={{ ...supplierDetail, beneficiaries: [] }} justCreated />

@@ -2,6 +2,7 @@ import { notFound } from 'next/navigation';
 import Link from 'next/link';
 import { isUiPreviewEnabled } from '@/lib/config';
 import { PB_PREVIEW_STATES } from './[state]/pb-states';
+import { PROCUREMENT_PREVIEW_STATES } from './[state]/procurement-states';
 import { PURCHASE_MONEY_STATES } from './[state]/purchase-money-states';
 import { FLIGHT_PREVIEW_STATES } from './[state]/flight-states';
 import { VISA_PREVIEW_STATES } from './[state]/visa-states';
@@ -157,7 +158,11 @@ const PREVIEW_LINKS = [
   },
   {
     group: 'Purchase build (2 Nov 2026): Purchase, Accounts and Manager',
-    links: [...PB_PREVIEW_STATES, ...PURCHASE_MONEY_STATES].map((state) => ({ label: state, href: `/preview/${state}` })),
+    links: [...PB_PREVIEW_STATES.filter((state) => !state.startsWith('pu2-')), ...PURCHASE_MONEY_STATES].map((state) => ({ label: state, href: `/preview/${state}` })),
+  },
+  {
+    group: 'Issues batch 2 (16 Dec 2026): Purchase per-night rates, supplier or hotel picker, e-mail panel, pre-tour checks',
+    links: [...PROCUREMENT_PREVIEW_STATES, ...PB_PREVIEW_STATES].filter((state) => state.startsWith('pu2-')).map((state) => ({ label: state, href: `/preview/${state}` })),
   },
   {
     group: 'Flight build (4 Nov 2026): Flight queue, workspace, Deal card, Approvals, Home',

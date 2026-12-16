@@ -196,21 +196,29 @@ describe('the migration data step', () => {
 });
 
 describe('static proof of the replaced body', () => {
-  it('authz.notice_row_visible is the 20261214000110 body with only the marked lines changed; attributes kept', async () => {
+  it('authz.notice_row_visible is the 20261214000110 body with only the marked QF and PA lines changed; attributes kept', async () => {
     const [live] = await db.query<{ src: string; secdef: boolean; config: string[] | null; volatile: string }>(
       `select p.prosrc as src, p.prosecdef as secdef, p.proconfig as config, p.provolatile as volatile
        from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'authz' and p.proname = 'notice_row_visible'`);
     const OLD = '  select coalesce(c.active, false) and coalesce(p_deal_live, false) and coalesce(case';
     const source = sourceBody('20261214000110_dc_notice_kinds.sql', 192);
     expect(source.split(OLD)).toHaveLength(2);
-    const changed = live!.src.split('\n').filter((l) => !source.split('\n').includes(l));
-    expect(changed.length).toBeGreaterThan(0);
     // Every new line is one of the marked QF lines or the comment block they open.
     const qf = sourceBody(MIGRATION, readFileSync(join(MIGRATIONS, MIGRATION), 'utf8').split('\n').findIndex((l) => l.startsWith('create or replace function authz.notice_row_visible(')) + 1);
-    expect(live!.src).toBe(qf);
-    const removed = source.split('\n').filter((l) => !live!.src.split('\n').includes(l));
+    const changed = qf.split('\n').filter((l) => !source.split('\n').includes(l));
+    expect(changed.length).toBeGreaterThan(0);
+    const removed = source.split('\n').filter((l) => !qf.split('\n').includes(l));
     expect(removed).toEqual([OLD]);
     for (const l of changed) expect(l.includes('QF (20261216000100)') || l.trimStart().startsWith('--'), l).toBe(true);
+    // Issues batch 3 (20261218000500) re-created the body from this one: the live body is the PA body, and every
+    // line it adds is marked PA or QF (or a comment), so the closed-area hiding above is kept.
+    const PA_MIGRATION = '20261218000500_pa_notices.sql';
+    const pa = sourceBody(PA_MIGRATION, readFileSync(join(MIGRATIONS, PA_MIGRATION), 'utf8').split('\n').findIndex((l) => l.startsWith('create or replace function authz.notice_row_visible(')) + 1);
+    expect(live!.src).toBe(pa);
+    expect(pa).toContain("'payment_to_approve', 'funding_to_approve')");
+    for (const l of pa.split('\n').filter((x) => !qf.split('\n').includes(x))) {
+      expect(l.includes('PA (20261218000500)') || l.includes('QF (20261216000100)') || l.trimStart().startsWith('--'), l).toBe(true);
+    }
     // Same attributes as before: immutable, no SET clause (inlined), not security definer.
     expect(live).toMatchObject({ secdef: false, config: null, volatile: 'i' });
   });

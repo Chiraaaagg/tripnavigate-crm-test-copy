@@ -70,15 +70,18 @@ describe('manager_approvals_kept: the two kept lists and the counts', () => {
 
       const kept = await one<Kept>(MANAGER, KEPT);
       const all = await one<Record<string, unknown>>(MANAGER, ALL);
-      expect(Object.keys(kept).sort()).toEqual(['costsAboveBudget', 'counts', 'flightFares']);
+      // Issues batch 3 (20261218000400) adds supplierPayments (requests waiting for the Manager).
+      expect(Object.keys(kept).sort()).toEqual(['costsAboveBudget', 'counts', 'flightFares', 'supplierPayments']);
       expect(kept.costsAboveBudget).toEqual(all.costsAboveBudget);
       expect(kept.flightFares).toEqual(all.flightFares);
       expect(kept.costsAboveBudget.map((c) => c.taskId)).toContain(task);
 
-      expect(Object.keys(kept.counts).sort()).toEqual(['cancellations', 'changes', 'costs', 'fares', 'total']);
+      expect(Object.keys(kept.counts).sort()).toEqual(['cancellations', 'changes', 'costs', 'fares', 'supplierPayments', 'total']);
       const want = await expectedCounts(MANAGER);
       expect(kept.counts).toMatchObject(want);
       expect(kept.counts.costs).toBeGreaterThanOrEqual(1);
+      // No payment request waits in this test, so the total is unchanged.
+      expect((kept.counts as Record<string, number>).supplierPayments).toBe(0);
       expect(kept.counts.total).toBe(want.costs + want.fares + want.cancellations + want.changes);
 
       // Supplier payments, funding, bank details and supplier checks leave the page.

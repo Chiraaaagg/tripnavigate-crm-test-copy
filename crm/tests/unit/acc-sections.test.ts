@@ -35,7 +35,7 @@ import { legacyMenuHrefs } from './helpers/legacy-menu';
  */
 
 const app = join(resolve(dirname(fileURLToPath(import.meta.url)), '../..'), 'src/app');
-const FLAGS = ['canUseAccounts', 'canCheckCustomers', 'canSeeAccountsDesk', 'canSeeBranchMoney', 'canSeeOwnDues'] as const;
+const FLAGS = ['canUseAccounts', 'canCheckCustomers', 'canSeeAccountsDesk', 'canSeeBranchMoney', 'canSeeOwnDues', 'canSeeSupplierPayments'] as const;
 
 function combinations(): AccountsSectionViewer[] {
   const out: AccountsSectionViewer[] = [];
@@ -55,20 +55,25 @@ const shell = (v: AccountsSectionViewer, extra: Partial<ShellViewer> = {}): Shel
   ...extra,
 });
 
-/** The menu before R1: its Accounts addresses (the Accounts group and the Sales "Dues" link) less the hidden areas. */
+/**
+ * The menu before R1: its Accounts addresses (the Accounts group and the Sales "Dues" link) less the hidden areas.
+ * Payment approval (batch 3): Supplier payments is open again, but only while canSeeSupplierPayments (counts.open).
+ */
 function menuAccountsHrefs(viewer: ShellViewer): string[] {
   return legacyMenuHrefs(viewer)
     .filter((href) => href.startsWith('/app/accounts') && !isHiddenAddress(href))
+    .filter((href) => href !== '/app/accounts/supplier-payments' || !!viewer.canSeeSupplierPayments)
     .sort();
 }
 
 describe('Accounts sections', () => {
-  it('are the two declutter sections, in order: Packages to approve, Customer payments', () => {
+  it('are the two declutter sections plus Supplier payments (batch 3), in order', () => {
     expect(ACCOUNTS_SECTIONS.map((s) => [s.key, s.label, s.tabs.map((t) => [t.href, t.label])])).toEqual([
       ['to-check', 'Packages to approve', [['/app/accounts', 'Packages to approve']]],
       ['customer-payments', 'Customer payments', [['/app/accounts/claims', 'Customer payments']]],
+      ['supplier-payments', 'Supplier payments', [['/app/accounts/supplier-payments', 'Supplier payments']]],
     ]);
-    expect(ACCOUNTS_SECTION_KEYS).toEqual(['to-check', 'customer-payments']);
+    expect(ACCOUNTS_SECTION_KEYS).toEqual(['to-check', 'customer-payments', 'supplier-payments']);
   });
 
   it('keep the removed sections only for the hidden pages, and every one of their tabs is a hidden area', () => {
@@ -103,6 +108,12 @@ describe('Accounts sections', () => {
     expect(accountsSectionsFor({ canSeeBranchMoney: true })).toEqual([]);
     expect(accountsSectionsFor({ canCheckCustomers: true })).toEqual([]);
     expect(accountsSectionsFor({ canUseAccounts: true }).map((s) => s.key)).toEqual(['to-check', 'customer-payments']);
+    expect(accountsSectionsFor({ canSeeSupplierPayments: true })).toEqual([]);
+    expect(accountsSectionsFor({ canUseAccounts: true, canSeeSupplierPayments: true }).map((s) => s.key)).toEqual([
+      'to-check',
+      'customer-payments',
+      'supplier-payments',
+    ]);
   });
 
   it('find the section and tab of an address, including sub-pages and query strings', () => {
@@ -137,10 +148,11 @@ describe('<SectionTabs>', () => {
   const html = (props: Parameters<typeof SectionTabs>[0]) => renderToStaticMarkup(createElement(SectionTabs, props));
 
   it('renders the visible tabs as links, the current one with aria-current, counts with words', () => {
-    const out = html({ section: 'money-out', currentHref: '/app/accounts/supplier-payments?page=2', viewer: accounts, counts: { '/app/accounts/supplier-payments': 5, '/app/accounts/funding': 'unknown' } });
+    // Batch 3: Supplier payments left the retired Money out list (it is its own section now): four tabs.
+    const out = html({ section: 'money-out', currentHref: '/app/accounts/supplier-invoices?page=2', viewer: accounts, counts: { '/app/accounts/supplier-invoices': 5, '/app/accounts/funding': 'unknown' } });
     expect(out).toContain('aria-label="Money out sections"');
-    expect(out.match(/<a /g)).toHaveLength(5);
-    expect(out).toMatch(/<a[^>]*aria-current="page"[^>]*href="\/app\/accounts\/supplier-payments"|<a[^>]*href="\/app\/accounts\/supplier-payments"[^>]*aria-current="page"/);
+    expect(out.match(/<a /g)).toHaveLength(4);
+    expect(out).toMatch(/<a[^>]*aria-current="page"[^>]*href="\/app\/accounts\/supplier-invoices"|<a[^>]*href="\/app\/accounts\/supplier-invoices"[^>]*aria-current="page"/);
     expect(out.match(/aria-current="page"/g)).toHaveLength(1);
     expect(out).toContain('<span class="sr-only">, </span>5');
     expect(out).toContain('count not known');
@@ -150,6 +162,7 @@ describe('<SectionTabs>', () => {
   it('shows nothing for the two kept sections (one tab each)', () => {
     expect(html({ section: 'to-check', currentHref: '/app/accounts', viewer: accounts })).toBe('');
     expect(html({ section: 'customer-payments', currentHref: '/app/accounts/claims', viewer: accounts })).toBe('');
+    expect(html({ section: 'supplier-payments', currentHref: '/app/accounts/supplier-payments', viewer: { ...accounts, canSeeSupplierPayments: true } })).toBe('');
   });
 
   it('shows only the tabs the viewer may open, and nothing for a one-tab section', () => {

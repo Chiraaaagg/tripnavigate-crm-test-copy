@@ -1,5 +1,6 @@
 import {
   Briefcase,
+  CalendarCheck,
   ClipboardCheck,
   ClipboardList,
   Hourglass,
@@ -25,7 +26,9 @@ import { PageHeader } from '@/components/ui/page-header';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { plural } from '@/lib/format';
 import type { MyWorkCounts } from '@/modules/fulfilment/contracts';
+import type { SupplierPaymentCounts } from '@/modules/payment-approval/contracts';
 import type { SupplierMoneyHomeCounts } from '@/modules/supplier-money/contracts';
+import { PRETOUR_TEXT } from '@/modules/procurement/contracts';
 import { VISA_HOME_ROW_LABEL } from '@/modules/visa/contracts';
 import type { MembershipLine } from './staff-views';
 import type { FlightHomeCounts } from './flight/types';
@@ -40,6 +43,7 @@ import {
   homeRowButtonText,
   homeRowsFor,
   homeSummaryText,
+  supplierPaymentRows,
 } from './home-rows';
 
 export {
@@ -51,6 +55,7 @@ export {
   homeRowButtonText,
   homeRowsFor,
   homeSummaryText,
+  supplierPaymentRows,
 } from './home-rows';
 
 const numberFormat = new Intl.NumberFormat('en-IN');
@@ -252,17 +257,22 @@ export function visaRows(counts: VisaHomeCounts | null | undefined, roles: HomeR
   return rows;
 }
 
-/** Accounts phase (contract 8.5 purchase_home_counts, 11.8): the only new Home row (AL16). */
+/** Accounts phase (contract 8.5 purchase_home_counts, 11.8): the only new Home row (AL16). PU2 adds the pre-tour checks due. */
 export interface PurchaseChangeHomeCounts {
   purchaseBookingChanged: number | null;
   purchaseBookingChangedTaskId: string | null;
+  /** Issues batch 2 (PU2, item 21): the person's own pre-tour checks due now; absent or null on an older database. */
+  purchasePretourDue?: number | null;
+  /** PU2: the task of the due check with the earliest start date; null when none. */
+  purchasePretourTaskId?: string | null;
 }
 
 export function purchaseChangeRows(counts: PurchaseChangeHomeCounts | null | undefined, roles: HomeRoles): HomeRow[] {
-  if (!counts || !roles.purchase || typeof counts.purchaseBookingChanged !== 'number' || counts.purchaseBookingChanged === 0) return [];
-  const id = counts.purchaseBookingChangedTaskId;
-  return [
-    {
+  if (!counts || !roles.purchase) return [];
+  const rows: HomeRow[] = [];
+  if (typeof counts.purchaseBookingChanged === 'number' && counts.purchaseBookingChanged > 0) {
+    const id = counts.purchaseBookingChangedTaskId;
+    rows.push({
       key: 'purchaseBookingChanged',
       label: HOME_ROW_LABEL.purchaseBookingChanged,
       count: counts.purchaseBookingChanged,
@@ -270,8 +280,21 @@ export function purchaseChangeRows(counts: PurchaseChangeHomeCounts | null | und
       href: id ? `/app/purchase/${id}` : '/app/purchase?show=all',
       action: id ? 'Open the oldest' : 'Open Purchase tasks',
       icon: RefreshCw,
-    },
-  ];
+    });
+  }
+  // PU2 (contract 5.4): "Checks before travel due"; hidden at 0 or null.
+  if (typeof counts.purchasePretourDue === 'number' && counts.purchasePretourDue > 0) {
+    const id = counts.purchasePretourTaskId ?? null;
+    rows.push({
+      key: 'purchasePretourDue',
+      label: HOME_ROW_LABEL.purchasePretourDue,
+      count: counts.purchasePretourDue,
+      href: id ? PRETOUR_TEXT.homeTaskHref(id) : PRETOUR_TEXT.homeMineHref,
+      action: id ? PRETOUR_TEXT.homeOpenTask : PRETOUR_TEXT.homeOpenMine,
+      icon: CalendarCheck,
+    });
+  }
+  return rows;
 }
 
 /**
@@ -325,10 +348,13 @@ export function HomeView({
   visa,
   purchaseChanges,
   managerApprovalsTotal,
+  supplierPayments,
   adminPrimary,
   sections,
   dealsWork,
 }: {
+  /** Payment approval (batch 3): supplier_payment_counts (null or absent = hidden, never zero). */
+  supplierPayments?: SupplierPaymentCounts | null;
   /** Accounts phase: purchase_home_counts (null or absent = hidden, never zero). */
   purchaseChanges?: PurchaseChangeHomeCounts | null;
   /** Visa build: visa_home_counts (null or absent = hidden, never zero). */
@@ -386,6 +412,7 @@ export function HomeView({
       ...flightRows(flight, supplierMoney, roles),
       ...visaRows(visa, roles),
       ...purchaseChangeRows(purchaseChanges, roles),
+      ...supplierPaymentRows(supplierPayments, roles, { toPay: HandCoins, bank: ClipboardCheck, returned: Undo2 }),
     ],
     sections,
   );

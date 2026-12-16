@@ -6,7 +6,9 @@ import {
   PROCUREMENT_ERROR_STATES,
   ProcurementCommandError,
   purchaseWorkspace,
+  quoteAdd,
   supplierGet,
+  supplierList,
 } from '@/modules/procurement/commands';
 import { PROCUREMENT_ERROR_TEXT, PROCUREMENT_ISSUE_TEXT } from '@/modules/procurement/contracts';
 import { latestCostVersionNo, toWorkspaceView } from '@/modules/procurement/dto';
@@ -219,5 +221,59 @@ describe('form parsing', () => {
     });
     expect(parseSupplierConfirmForm(form([['taskId', T], ['expectedVersionNo', '0'], ['reference', 'X']])).ok).toBe(false);
     expect(parseSupplierConfirmForm(form([['taskId', T], ['expectedVersionNo', '1'], ['reference', '']])).ok).toBe(false);
+  });
+});
+
+describe('Issues batch 2 (PU2): per-night reads and suppliers', () => {
+  const NIGHT_QUOTE = {
+    ...WORKSPACE.quotes[0]!,
+    quotedCostPaise: '3600000',
+    perRoomNightPaise: '600000',
+    roomNightPaise: '600000',
+    extraBedNightPaise: '0',
+    noBedNightPaise: null,
+    nightCounts: { rooms: 2, nights: 3, extraBeds: 0, childrenWithoutBed: 0 },
+  };
+
+  it('the workspace view carries the quote split, its counts and the booking’s stay counts', async () => {
+    const record = await purchaseWorkspace(rpc({ ...WORKSPACE, quotes: [NIGHT_QUOTE], stayCounts: { rooms: 2, nights: 3, extraBeds: 1, childrenWithoutBed: 0 } }), T);
+    const view = toWorkspaceView(record!, []);
+    expect(view.quotes[0]).toMatchObject({ roomNightPaise: '600000', extraBedNightPaise: '0', noBedNightPaise: null, nightCounts: { rooms: 2, nights: 3, extraBeds: 0, childrenWithoutBed: 0 } });
+    expect(view.stayCounts).toEqual({ rooms: 2, nights: 3, extraBeds: 1, childrenWithoutBed: 0 });
+  });
+
+  it('an older database (no new keys) reads as whole-stay quotes with no stay counts', async () => {
+    const view = toWorkspaceView((await purchaseWorkspace(rpc(WORKSPACE), T))!, []);
+    expect(view.quotes[0]).toMatchObject({ roomNightPaise: null, extraBedNightPaise: null, noBedNightPaise: null, nightCounts: null });
+    expect(view.stayCounts).toBeNull();
+  });
+
+  it('supplier choices are no longer filtered by service type; flight-only and archived suppliers are left out', async () => {
+    const base = { legalEntityId: R, contactName: null, contactPhone: null, paymentTerms: null, verificationStatus: 'unverified', verifiedAt: null, verifiedByName: null, rowVersion: 1, updatedAt: '2026-10-03T05:00:00Z' };
+    const transfer = { ...base, supplierId: S, name: 'Synthetic Coaches', serviceTypes: ['transfer'], city: 'Jaipur', contactEmail: null, status: 'active' };
+    const mixed = { ...base, supplierId: Q, name: 'Synthetic Air And Stays', serviceTypes: ['hotel', 'flight'], city: null, contactEmail: 'desk@synthetic.example', status: 'active' };
+    const flightOnly = { ...base, supplierId: T, name: 'Synthetic Air', serviceTypes: ['flight'], city: null, contactEmail: null, status: 'active' };
+    const suppliers = await supplierList(rpc([transfer, mixed, flightOnly]));
+    expect(suppliers.find((s) => s.supplierId === Q)!.serviceTypes).toEqual(['hotel']);
+    const view = toWorkspaceView((await purchaseWorkspace(rpc(WORKSPACE), T))!, suppliers);
+    expect(view.supplierChoices).toEqual([
+      { supplierId: Q, name: 'Synthetic Air And Stays', verificationStatus: 'unverified', email: 'desk@synthetic.example', city: null },
+      { supplierId: S, name: 'Synthetic Coaches', verificationStatus: 'unverified', email: null, city: 'Jaipur' },
+    ]);
+  });
+
+  it('the add-rate reply may carry the supplier used and the saved total', async () => {
+    const client = rpc({ quoteId: Q, created: true, supplierId: S, quotedCostPaise: '3600000' });
+    const out = await quoteAdd(client, T, R, { supplierId: null, supplierHotelId: Q, hotelName: 'H', roomType: null, mealPlan: null, quotedCostPaise: '3600000', holdUntil: null, cancellationTerms: null, roomNightPaise: '600000' });
+    expect(out).toMatchObject({ quoteId: Q, created: true, supplierId: S, quotedCostPaise: '3600000' });
+    expect(client.calls[0]![1]).toMatchObject({ p_fields: { supplierHotelId: Q, roomNightPaise: '600000', quotedCostPaise: '3600000' } });
+    expect((client.calls[0]![1] as { p_fields: Record<string, unknown> }).p_fields).not.toHaveProperty('supplierId');
+  });
+
+  it('the new refusal tokens map only with their own SQLSTATE', () => {
+    expect(mapProcurementError({ code: '55000', message: 'stay_incomplete' })).toBe('stay_incomplete');
+    expect(mapProcurementError({ code: '55000', message: 'supplier_archived' })).toBe('supplier_archived');
+    expect(mapProcurementError({ code: 'PT409', message: 'total_changed' })).toBe('total_changed');
+    expect(mapProcurementError({ code: '55000', message: 'total_changed' })).toBeNull();
   });
 });

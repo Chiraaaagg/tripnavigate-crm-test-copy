@@ -60,6 +60,7 @@ export function SupplierMasterPage({
   actions,
   searchHotels,
   paymentsMade,
+  bankCard,
   justCreated,
   preview,
 }: {
@@ -77,6 +78,11 @@ export function SupplierMasterPage({
    * route loads them; 'error' shows one warning line; undefined hides the card.
    */
   paymentsMade?: PaymentMadeSupplierRow[] | 'error';
+  /**
+   * Payment approval (batch 3, contract 8.4): the "Bank details" card (bank-card.tsx), shown on Details after
+   * the details card and before "Payments made". The route passes it only while the card's read says open.
+   */
+  bankCard?: ReactNode;
   justCreated?: boolean;
   preview?: SupplierPagePreview;
 }) {
@@ -135,6 +141,8 @@ export function SupplierMasterPage({
           </section>
         </Card>
       ) : null}
+
+      {shown === 'details' && bankCard ? bankCard : null}
 
       {shown === 'details' && paymentsMade !== undefined ? <SupplierPaymentsMade rows={paymentsMade} /> : null}
 

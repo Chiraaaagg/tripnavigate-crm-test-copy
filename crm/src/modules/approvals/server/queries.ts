@@ -21,7 +21,12 @@ export async function loadKeptApprovals(staff: StaffContext): Promise<KeptApprov
     return toKeptApprovalsView(await managerApprovalsKept(asRpcClient(staff.supabase)));
   } catch (error) {
     if (isRefusal(error)) {
-      return { costsAboveBudget: [], flightFares: [], counts: { costs: 0, fares: 0, cancellations: 0, changes: 0, total: 0 } };
+      return {
+        costsAboveBudget: [],
+        flightFares: [],
+        supplierPayments: [],
+        counts: { costs: 0, fares: 0, cancellations: 0, changes: 0, supplierPayments: 0, total: 0 },
+      };
     }
     throw new Error('Could not load approvals. Please retry.');
   }

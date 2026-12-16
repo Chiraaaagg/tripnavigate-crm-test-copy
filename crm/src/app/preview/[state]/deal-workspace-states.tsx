@@ -81,7 +81,7 @@ const salesDeal: DealDetail = {
 };
 const withheld = (over: Partial<DealDetail>): DealDetail => ({ ...salesDeal, commercial: { visible: false }, commercialAbsence: 'withheld', ...over });
 
-const CLAIM = { ...CLAIMS_EMPTY.claims[0], claimId: 'cl-preview-1', status: 'reported' as const, displayStatus: 'reported' as const, amountPaise: '5000000', mode: 'upi' as const, reference: null, chequeNumber: null, chequeDate: null, paidOn: '2026-10-15', payerName: 'Sample Customer A', note: null, destinationLabel: null, receiptAmountPaise: null, notReceivedReason: null, reportedByName: 'Synthetic Sales Delhi A', reportedAt: '2026-10-15T06:30:00.000Z', rowVersion: 1, canWithdraw: true };
+const CLAIM = { ...CLAIMS_EMPTY.claims[0], claimId: 'cl-preview-1', status: 'reported' as const, displayStatus: 'reported' as const, amountPaise: '5000000', mode: 'upi' as const, reference: null, chequeNumber: null, chequeDate: null, paidOn: '2026-10-15', payerName: 'Sample Customer A', note: null, destinationLabel: null, receiptAmountPaise: null, notReceivedReason: null, reportedByName: 'Synthetic Sales Delhi A', reportedAt: '2026-10-15T06:30:00.000Z', rowVersion: 1, canWithdraw: true, proofs: [], canAttachProof: true };
 
 /** Receipts checked by Accounts (deal_checked_receipts shape after parsing), newest first. */
 const RECEIPTS: DealCheckedReceiptVM[] = [

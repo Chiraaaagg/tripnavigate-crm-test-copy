@@ -129,6 +129,10 @@ test('a wrong Cc address is refused in the drawer and the typed text stays', asy
   await open(page, 'pb-task-work-no-rates');
   await page.getByRole('button', { name: 'Ask for rates' }).click();
   const drawer = page.getByRole('dialog', { name: 'Ask the supplier for rates' });
+  // Issues batch 2 (PU2, item 13): two suppliers and neither sells the booked hotel, so none starts chosen; pick one.
+  await drawer.getByLabel('Supplier', { exact: true }).fill('Synthetic Fort');
+  await drawer.getByRole('option', { name: /^Synthetic Fort Retreat \(example\), / }).first().click();
+  await expect(drawer.getByLabel('To', { exact: true })).toHaveValue('reservations@fort-retreat.example');
   await drawer.getByLabel('Cc').fill('ops@example.test, not-an-address');
   await drawer.getByRole('button', { name: 'Mark as sent' }).click();
   await expect(drawer.getByLabel('Cc')).toBeFocused();

@@ -257,10 +257,11 @@ const DC_STATES: Record<string, () => ReactNode> = {
   // The three change-over switches: on, off and Not known (their rows come from dc_switch_states(); a missing row is Not known).
   'dc-settings-features': () => dcFeatures(switchStates({ workflow: workflowSection({ ...FEATURES_ALL_KNOWN, package_single_approval: 'on', payments_tracking: 'off' }) })),
   'dc-settings-features-dc-unknown': () => {
-    const { package_single_approval: _a, payments_tracking: _b, receipt_one_person: _c, ...rest } = FEATURES_ALL_KNOWN;
+    const { package_single_approval: _a, payments_tracking: _b, receipt_one_person: _c, supplier_payment_approval: _d, ...rest } = FEATURES_ALL_KNOWN;
     void _a;
     void _b;
     void _c;
+    void _d;
     return dcFeatures(switchStates({ workflow: workflowSection(rest) }));
   },
   'dc-settings-features-dc-dialog': () => dcFeatures(switchStates(), { key: 'receipt_one_person', open: true }),

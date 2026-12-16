@@ -52,7 +52,6 @@ describe('hidden-areas list (contract section 2)', () => {
     ['/app/deals/d1/documents/x9/pdf', 'customer_documents'],
     ['/app/accounts/customers/c1', 'accounts_customers'],
     ['/app/accounts/go-ahead', 'go_ahead'],
-    ['/app/accounts/supplier-payments', 'supplier_payments'],
     ['/app/purchase/payments', 'supplier_payments'],
     ['/app/accounts/supplier-invoices', 'supplier_invoices'],
     ['/app/accounts/funding', 'funding'],
@@ -79,6 +78,9 @@ describe('hidden-areas list (contract section 2)', () => {
     '/app/accounts/deals/d1',
     '/app/accounts/cashbook',
     '/app/accounts/records-old',
+    // Payment approval (batch 3): its own gate decides (assertSupplierPaymentsOpen), not the hidden list.
+    '/app/accounts/supplier-payments',
+    '/app/accounts/supplier-payments?tab=paid',
     '/app/approvals?tab=refunds',
     '/app/deals/d1',
     '/app/deals/d1/documents/x9',
@@ -306,7 +308,8 @@ describe('notices (contract: notice kinds)', () => {
     expect(href('refund_payout_due', 'refund')).toBeNull();
     expect(href('supplier_refund_due', 'supplier_refund')).toBeNull();
     expect(href('document_to_release', 'customer_document')).toBeNull();
-    expect(href('payment_to_approve', 'supplier_payment')).toBeNull();
+    // Issues batch 3: Accounts > Supplier payments is a live page again (its page 404s while closed).
+    expect(href('payment_to_approve', 'supplier_payment')).toBe('/app/accounts/supplier-payments');
     expect(href('funding_to_approve', 'funding')).toBeNull();
     expect(href('go_ahead_to_approve', 'go_ahead')).toBeNull();
     expect(href('tally_exception', 'workspace_row')).toBeNull();

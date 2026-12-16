@@ -1,5 +1,6 @@
 import { HandCoins } from 'lucide-react';
 import { FLIGHT_PURCHASE_HOLDER_TEXT } from '@/modules/flight/money-contracts';
+import { PA_FLIGHT_TEXT } from '@/modules/payment-approval/contracts';
 import { StatusBadge } from '@/components/ui/badge';
 import { Card, CardBody, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Notice } from '@/components/ui/notice';
@@ -25,6 +26,12 @@ import type { FlightMoney, MoneyBatch, PaymentState } from './types';
  * reason are gone; the fare paid outside the CRM is recorded under the shared
  * "Payments made" card below this one. A batch paid under the old records
  * keeps its badge and "Paid earlier" figures. The supplier invoices stay.
+ *
+ * Payment approval batch, item 24 (owner, 16 December 2026; contract batch 3
+ * section 8.5): the card is titled "Fare breakup and supplier invoices" and
+ * sits in a fold on the Work tab (work-tab.tsx FareFold); the fare payment
+ * is recorded under "Fare payment" in "Finish this flight". Its content and
+ * data entry are unchanged; billing reads them. The id stays `cost-payment`.
  */
 
 /** Old payment records that mean the fare was paid (shown as a record; no action follows). */
@@ -40,6 +47,9 @@ export function marginsBlocked(money: FlightMoney | null): boolean {
 }
 
 export const MARGINS_BLOCKED_TEXT = FLIGHT_PURCHASE_HOLDER_TEXT;
+
+/** PA item 24: the card's title (was "Cost and payment"). */
+export const FARE_BREAKUP_TITLE = PA_FLIGHT_TEXT.foldTitle;
 
 function FareTable({ batch, flightOnly: flightOnlyDeal }: { batch: MoneyBatch; flightOnly: boolean }) {
   if (!batch.fares?.length) return null;
@@ -115,7 +125,7 @@ export function CostAndPaymentCard({
       <section aria-labelledby="cost-heading">
         <CardHeader>
           <div className="min-w-0">
-            <CardTitle id="cost-heading">Cost and payment</CardTitle>
+            <CardTitle id="cost-heading">{FARE_BREAKUP_TITLE}</CardTitle>
             <CardDescription>The fares confirmed with the tickets are the flight cost.</CardDescription>
           </div>
           <HandCoins aria-hidden="true" className="size-4 text-faint" />

@@ -5,6 +5,8 @@ import type { ServiceRemovalCharges } from '@/modules/booking-changes/dto';
 import { loadChangeRequests, loadChangeReview, loadServiceRemovalCharges } from '@/modules/booking-changes/server/queries';
 import { decideFlightFareApprovalAction } from '@/modules/flight/server/money-actions';
 import { requireStaff } from '@/modules/identity/server/session';
+import { decideSupplierPaymentAction } from '@/modules/payment-approval/server/actions';
+import { loadSupplierPaymentCounts } from '@/modules/payment-approval/server/queries';
 import { approveOverBudgetAction, decideCancellationAction } from '@/modules/procurement/server/actions';
 import { loadManagerCancellations } from '@/modules/procurement/server/queries';
 import type { DecisionAction } from '@/views/accounts/supplier-forms';
@@ -24,17 +26,23 @@ export const metadata: Metadata = { title: 'Approvals' };
  * payments, funding, refunds, write-offs, rate contracts, bank details or
  * suppliers to verify. Every decision command re-checks the role and refuses
  * the person's own request.
+ *
+ * Payment approval (contract batch 3, section 8.2): the pending supplier
+ * payment requests come with the same read (kept.supplierPayments); the
+ * switch state comes from supplier_payment_counts() so the group is named
+ * only while approval is On. A failed counts read only hides the empty group.
  */
 export default async function ApprovalsRoute() {
   const staff = await requireStaff();
   if (!staff.memberships.some((m) => m.roleCode === 'manager')) {
     return <ApprovalsNotForYouView />;
   }
-  const [kept, cancellations, changeRequests] = await Promise.all([
+  const [kept, cancellations, changeRequests, paCounts] = await Promise.all([
     loadKeptApprovals(staff),
     loadManagerCancellations(staff).catch(() => 'error' as const),
     // Accounts phase 3 (contract 10.5 R-G2 preset to_approve): change requests waiting for this Manager.
     loadChangeRequests(staff, { preset: 'to_approve' }, null).catch(() => 'error' as const),
+    loadSupplierPaymentCounts(staff).catch(() => null),
   ]);
   // Contract 11.3 R-H1: the supplier charges of each booked removal; addendum O2 (R-H2): the old and new booking side by side.
   const [removalCharges, changeReviews] = await Promise.all([removalChargesFor(staff, changeRequests), changeReviewsFor(staff, changeRequests)]);
@@ -56,11 +64,14 @@ export default async function ApprovalsRoute() {
       changes={changes}
       changeReviews={changeReviews}
       removalCharges={removalCharges.views}
+      supplierPayments={kept.supplierPayments}
+      supplierPaymentsOn={paCounts?.approvalOn ?? false}
       actions={{
         approveCost: approveOverBudgetAction as unknown as DecisionAction,
         decideFares: decideFlightFareApprovalAction as unknown as DecisionAction,
         decideCancellation: decideCancellationAction as unknown as DecisionAction,
         decideChange: decideChangeAction as unknown as DecisionAction,
+        decideSupplierPayment: decideSupplierPaymentAction as unknown as DecisionAction,
       }}
     />
   );

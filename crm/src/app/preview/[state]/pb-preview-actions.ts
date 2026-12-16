@@ -1,6 +1,6 @@
 'use server';
 
-import { PROCUREMENT_ERROR_TEXT, PURCHASE_BUILD_TEXT, type ProcurementActionResult } from '@/modules/procurement/contracts';
+import { PRETOUR_TEXT, PROCUREMENT_ERROR_TEXT, PURCHASE_BUILD_TEXT, type ProcurementActionResult } from '@/modules/procurement/contracts';
 import { PAYMENTS_MADE_DONE_TEXT, PAYMENTS_MADE_ERROR_TEXT } from '@/modules/payments-made/contracts';
 import { SUPPLIER_MONEY_DONE_TEXT } from '@/modules/supplier-money/contracts';
 import { GO_AHEAD_MISSING_TEXT } from '@/views/purchase/go-ahead';
@@ -88,4 +88,16 @@ export async function pbConfirmAction(...args: [unknown, FormData]): Promise<Pro
 
 async function pbConfirmRefusal(): Promise<ProcurementActionResult<{ outcome: 'created' | 'existing' }>> {
   return settle({ ok: false, code: 'go_ahead_missing', message: GO_AHEAD_MISSING_TEXT });
+}
+
+/** Issues batch 2 (PU2, item 21): "Mark as reconfirmed"; a blank name is refused on that field, as the real action does. */
+export async function pbPretourReconfirmAction(_prev: unknown, formData: FormData): Promise<Result & { field?: string }> {
+  const confirmedWith = String(formData.get('confirmedWith') ?? '').trim();
+  if (!confirmedWith) return settle({ ok: false, code: 'invalid_input', message: PRETOUR_TEXT.fieldErrors.confirmedWith, field: 'confirmedWith' });
+  return settle({ ok: true, data: null, message: PRETOUR_TEXT.hotel.success });
+}
+
+/** Issues batch 2 (PU2, item 21): "Save driver details"; synthetic answer, nothing stored. */
+export async function pbPretourDriverAction(): Promise<Result> {
+  return settle({ ok: true, data: null, message: PRETOUR_TEXT.driver.success });
 }

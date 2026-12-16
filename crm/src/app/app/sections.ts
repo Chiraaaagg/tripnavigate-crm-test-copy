@@ -1,5 +1,6 @@
 import type { KeptApprovalsCounts } from '@/modules/approvals/contracts';
 import type { MyWorkCounts } from '@/modules/fulfilment/contracts';
+import type { SupplierPaymentCounts } from '@/modules/payment-approval/contracts';
 import { SETTINGS_PREFIX, settingsHomeHref, settingsTabsFor } from '@/modules/settings/contracts';
 import type { SupplierMoneyHomeCounts } from '@/modules/supplier-money/contracts';
 import {
@@ -116,6 +117,7 @@ export type MenuCounts = AccountsCounts;
 const ACCOUNTS_ICON: Record<AccountsSectionKey, SectionIcon> = {
   'to-check': 'clipboard-check',
   'customer-payments': 'receipt-text',
+  'supplier-payments': 'arrow-up-from-line',
 };
 
 /** The address of the pinned Settings link: the person's first open Settings area, as settingsHomeHref gives it (none: no Settings link). */
@@ -322,8 +324,10 @@ export interface MenuCountSources {
   myWork?: MyWorkCounts | 'failed';
   supplierMoney?: SupplierMoneyHomeCounts | 'failed';
   flight?: FlightMenuCounts | 'failed';
-  /** The Manager's kept approvals (costs, fares, cancellations, changes). */
+  /** The Manager's kept approvals (costs, supplier payments, fares, cancellations, changes). */
   approvals?: KeptApprovalsCounts | 'failed';
+  /** Payment approval (batch 3): supplier_payment_counts (Accounts). */
+  supplierPayments?: SupplierPaymentCounts | 'failed';
 }
 
 const num = (n: unknown): n is number => typeof n === 'number' && Number.isFinite(n) && n >= 0;
@@ -341,6 +345,8 @@ const num = (n: unknown): n is number => typeof n === 'number' && Number.isFinit
  * bookings waiting for the Accounts check; Customer payments counts the
  * reported payments to check plus the receipts still only recorded;
  * Approvals keeps the Manager's approvals count. No hidden list has a count.
+ * Payment approval (batch 3): Supplier payments counts the approved payments
+ * Accounts still has to pay (supplier_payment_counts().accountsToPay).
  */
 export function menuCountsFrom(src: MenuCountSources, roles: MenuCountRoles): MenuCounts {
   const out: Record<string, number | 'unknown'> = {};
@@ -376,6 +382,11 @@ export function menuCountsFrom(src: MenuCountSources, roles: MenuCountRoles): Me
     put('/app/accounts', workFailed, [reviewsOnly ? work?.waitingForMe : null]);
     put('/app/accounts/claims', workFailed, [work?.claimsToProcess, work?.receiptsToVerify]);
   }
+  // Payment approval (batch 3, contract 9.2): approved supplier payments waiting for Accounts to pay.
+  if (roles.accounts && src.supplierPayments !== undefined) {
+    const sp = src.supplierPayments === 'failed' ? null : src.supplierPayments;
+    put('/app/accounts/supplier-payments', src.supplierPayments === 'failed', [sp?.accountsToPay]);
+  }
   for (const href of Object.keys(out)) if (isHiddenAddress(href)) delete out[href];
   return out;
 }
@@ -397,12 +408,19 @@ export function purchaseWaitingFromMyWork(work: MyWorkCounts | null | undefined,
 }
 
 /** Which existing reads the menu needs for these roles (so a person with none of them costs no read). */
-export function menuCountReads(roles: MenuCountRoles): { myWork: boolean; supplierMoney: boolean; flight: boolean; approvals: boolean } {
+export function menuCountReads(roles: MenuCountRoles): {
+  myWork: boolean;
+  supplierMoney: boolean;
+  flight: boolean;
+  approvals: boolean;
+  supplierPayments: boolean;
+} {
   return {
     // QF: Purchase reads my_work_counts too (its badge is waitingForMe when Purchase is the only queue there).
     myWork: roles.visa || roles.accounts || roles.purchase,
     supplierMoney: roles.purchase,
     flight: roles.flight,
     approvals: roles.branchManager,
+    supplierPayments: roles.accounts,
   };
 }

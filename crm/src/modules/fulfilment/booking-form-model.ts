@@ -441,12 +441,28 @@ export function hotelEstimatePaise(input: {
   return (BigInt(nights) * perNight).toString();
 }
 
-/** Car = vehicles × rate per vehicle for the whole trip. */
-export function carEstimatePaise(quantity: number | string | null, vehicleRatePaise: string | null): string | null {
+/** Longest per-day car span the database accepts: end date at most 365 days after the start. */
+export const CAR_DAY_SPAN_MAX = 365;
+
+/**
+ * Days a car is charged for (batch 4, BN3): 1 unless the basis is 'day'; then
+ * first to last day inclusive; null when the dates cannot be counted (end date
+ * missing, before the start, or more than 365 days after it). Same rule as
+ * authz.bf2_estimate_total and authz.validate_service_facts (20261219000100).
+ */
+export function carRateDays(facts: { rateBasis?: unknown; date?: unknown; endDate?: unknown }): number | null {
+  if (facts.rateBasis !== 'day') return 1;
+  const n = daysBetween(typeof facts.date === 'string' ? facts.date : null, typeof facts.endDate === 'string' ? facts.endDate : null);
+  return n === null || n < 0 || n > CAR_DAY_SPAN_MAX ? null : n + 1;
+}
+
+/** Car = vehicles × rate per vehicle × days (days = 1 for a whole-trip rate). */
+export function carEstimatePaise(quantity: number | string | null, vehicleRatePaise: string | null, days: number | null = 1): string | null {
   const q = parseCount(quantity);
   const r = toBig(vehicleRatePaise);
   if (q === null || q < 1 || r === null || r < 0n || r > ESTIMATE_MAX) return null;
-  return (BigInt(q) * r).toString();
+  if (days === null || !Number.isSafeInteger(days) || days < 1 || days > CAR_DAY_SPAN_MAX + 1) return null;
+  return (BigInt(q) * r * BigInt(days)).toString();
 }
 
 /** Flight: the estimated fare total as entered (items saved before Book now v2). */

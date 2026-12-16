@@ -21,11 +21,13 @@ import {
   type FlightEstimate,
 } from '@/modules/fulfilment/booking-form-contract';
 import { isIsoDate, paiseToRupeesText, requestItemsFromStored, rupeesToPaise } from '@/modules/fulfilment/booking-form-model';
+import { findAirline, FLIGHT_NO_PROBLEM, listedFlightNoOk } from '@/lib/airlines/airlines';
 import { ARRIVAL_DATE_CLEARED_NOTE, ARRIVAL_NEXT_DAY_NOTE, ARRIVAL_TIME_PROBLEM, arrivalTimeRefused, nextDayArrivalFill } from '@/modules/flight/arrival-rule';
 import { guard } from '../booking-forms';
 import { SelectField, TextField } from '../b11/controls';
 import { useSaveRules } from '../b11/draft-sync';
 import { newRequestId, normaliseResult, type UiResult } from '../b11/form-kit';
+import { AirlineField, FlightNumberField, flightNoToPost } from './airline-field';
 import { refusalReason, useSaveQueue } from './autosave-queue';
 import { useFormToast } from './form-toast';
 import { appendParticipants, appendRequests, EditorShell, initialWho, useLiveProblem, WhoChips, type EditorEnv } from './service-editor';
@@ -53,6 +55,13 @@ import { FARE_LABEL, fareTypes, legsOf, requestFormFields, str, toSuggestItems, 
  * date shown and the note; saving stores it (the server fills it the same
  * way). Equal times on the same date are refused at once under the arrival
  * time; a same-date earlier time is allowed (westbound).
+ *
+ * Airline and flight number (batch 4, BN3, owner issue 07, airline-field.tsx):
+ * the airline is a search over the list kept in code; once recognised, the
+ * number takes 1 to 4 digits after the locked code and is saved as "AI - 470".
+ * The drawer also posts the number it loaded (segmentFlightNoWas), so an older
+ * number that is not changed is never re-checked; a saved "AI 470" under Air
+ * India opens as the code plus 470 and is saved as "AI - 470".
  */
 
 /** Item 06: the leg with the next-day fill applied or removed, and what to read out when it changes. */
@@ -113,6 +122,8 @@ export function FlightEditor({ env, start }: { env: EditorEnv; start: FlightEdit
   // Older free text that cannot become preferences stays as it is (read-only, not posted).
   const storedPrefs = requestItemsFromStored({ requestItems: f?.requestItems, text: f?.preferences });
   const est = src?.estimate?.estimate?.kind === 'flight' ? (src.estimate.estimate as FlightEstimate) : null;
+  // Item 07: the number as loaded for leg 1 ('' for a new flight, a copy included).
+  const storedNo = env.item ? (first?.flightNo ?? '') : '';
   // Item 06: a saved overnight leg with no arrival date opens with the next day shown and the
   // note (nothing is read out on opening); the stored record changes only when it is saved.
   const [v, setV] = useState(() => ({ ...withArrivalFill({
@@ -151,6 +162,17 @@ export function FlightEditor({ env, start }: { env: EditorEnv; start: FlightEdit
   const fileCount = stored.length + newFiles.length;
   const shot = v.mode === 'screenshot';
   const types = fareTypes(env.party);
+  // Item 07: what is posted, and whether a changed number under a listed airline has the wrong shape.
+  // Review: a saved flight whose airline and number staff did not change posts them exactly as stored,
+  // so a save never rewrites an older "AI 470" or "indigo" (contract 4.3: an unchanged older number is
+  // never re-checked) and a revision does not count them as changed. Picking the same airline again,
+  // or leaving the box (which shows the list name), is not a change of airline.
+  const storedAirline = env.item ? str((f?.segments as Array<Record<string, unknown>> | undefined)?.[0]?.airline) : '';
+  const sameAirline = storedAirline !== '' && (v.airline === storedAirline || (findAirline(storedAirline) !== null && findAirline(storedAirline) === findAirline(v.airline)));
+  const airlineOut = sameAirline ? storedAirline : (findAirline(v.airline)?.name ?? v.airline.trim());
+  const noOut = env.item && storedNo !== '' && v.no === storedNo ? storedNo.trim() : flightNoToPost(v.airline, v.no);
+  const sameNo = (a: string, b: string) => a.trim().toUpperCase().replace(/\s+/g, ' ') === b.trim().toUpperCase().replace(/\s+/g, ' ');
+  const noProblem = !shot && noOut !== '' && !sameNo(noOut, storedNo) && !listedFlightNoOk(airlineOut, noOut);
   const live = useLiveProblem(() => {
     if (shot) return fileCount === 0 ? 'Attach at least one screenshot, or choose “Type the details”.' : v.who.length === 0 ? 'Choose who flies.' : '';
     if (!v.from) return 'Pick the departure airport from the list.';
@@ -159,6 +181,7 @@ export function FlightEditor({ env, start }: { env: EditorEnv; start: FlightEdit
     if (!isIsoDate(v.date)) return 'Add the departure date.';
     if (c.adate && c.adate < c.date) return 'Arrival date cannot be before departure.';
     if (arrivalTimeRefused(leg)) return ARRIVAL_TIME_PROBLEM;
+    if (noProblem) return FLIGHT_NO_PROBLEM;
     if (v.who.length === 0) return 'Choose who flies.';
     if (types.some((k) => v.fare[k].trim() !== '' && rupeesToPaise(v.fare[k]) === undefined)) return 'Enter the fare in rupees, with at most two decimal places.';
     return '';
@@ -196,8 +219,9 @@ export function FlightEditor({ env, start }: { env: EditorEnv; start: FlightEdit
           fd.append('segmentDate', v.date);
           fd.append('segmentFlex', str((f?.segments as Array<Record<string, unknown>> | undefined)?.[0]?.flex));
           fd.append('segmentArrivalDate', c.adate);
-          fd.append('segmentAirline', v.airline.trim());
-          fd.append('segmentFlightNo', v.no.trim());
+          fd.append('segmentAirline', airlineOut);
+          fd.append('segmentFlightNo', noOut);
+          fd.append('segmentFlightNoWas', storedNo);
           fd.append('segmentDepartTime', v.dep);
           fd.append('segmentArriveTime', v.arr);
           // D7: further legs of an older flight stay as saved.
@@ -209,6 +233,7 @@ export function FlightEditor({ env, start }: { env: EditorEnv; start: FlightEdit
             fd.append('segmentArrivalDate', str(g.arrivalDate));
             fd.append('segmentAirline', str(g.airline));
             fd.append('segmentFlightNo', str(g.flightNo));
+            fd.append('segmentFlightNoWas', str(g.flightNo));
             fd.append('segmentDepartTime', str(g.departTime));
             fd.append('segmentArriveTime', str(g.arriveTime));
           }
@@ -224,6 +249,7 @@ export function FlightEditor({ env, start }: { env: EditorEnv; start: FlightEdit
         live.setServer(
           refusalReason(r, [
             { field: 'segmentArriveTime[0]', id: 'svc-seg-1-arriveTime', label: ARRIVAL_TIME_PROBLEM },
+            { field: 'segmentFlightNo[0]', id: 'svc-seg-1-flightNo', label: FLIGHT_NO_PROBLEM },
             // Later legs of an older flight are posted as saved and have no box here.
             ...extraLegs.map((_, j) => ({ field: `segmentArriveTime[${j + 1}]`, id: 'svc-seg-1-arriveTime', label: `Leg ${j + 2} of this flight has the same departure and arrival time. Ask the Flight desk to correct it.` })),
           ]),
@@ -399,8 +425,8 @@ export function FlightEditor({ env, start }: { env: EditorEnv; start: FlightEdit
               }
               disabled={!env.editable}
             />
-            <TextField id="svc-seg-1-airline" name="segmentAirline" label="Airline" optional value={v.airline} onChange={(x) => set('airline', x)} maxLength={60} disabled={!env.editable} />
-            <TextField id="svc-seg-1-flightNo" name="segmentFlightNo" label="Flight number" optional value={v.no} onChange={(x) => set('no', x)} maxLength={12} disabled={!env.editable} />
+            <AirlineField id="svc-seg-1-airline" value={v.airline} onChange={(x) => set('airline', x)} disabled={!env.editable} />
+            <FlightNumberField id="svc-seg-1-flightNo" airline={v.airline} value={v.no} storedValue={storedNo} onChange={(x) => set('no', x)} error={live.problem === FLIGHT_NO_PROBLEM ? FLIGHT_NO_PROBLEM : null} disabled={!env.editable} />
             <TextField id="svc-seg-1-departTime" name="segmentDepartTime" label="Departure time (local)" type="time" optional value={v.dep} onChange={(x) => set('dep', x)} disabled={!env.editable} />
             <TextField
               id="svc-seg-1-arriveTime"

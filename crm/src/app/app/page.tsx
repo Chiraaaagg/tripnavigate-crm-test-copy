@@ -8,9 +8,10 @@ import { loadSupplierMoneyHomeCounts } from '@/modules/supplier-money/server/que
 import { loadFlightHomeCounts } from '@/modules/flight/server/queries';
 import { loadVisaHomeCounts } from '@/modules/visa/server/queries';
 import { loadPurchaseHomeCounts } from '@/modules/procurement/server/booking-change-actions';
+import { loadSupplierPaymentCounts } from '@/modules/payment-approval/server/queries';
 import { HomeView } from '@/views/home-view';
 import type { SectionsViewer } from './sections';
-import { accountsDeskLinks, homeWorkRoles, shellPermissions } from './shell-permissions';
+import { accountsDeskLinks, homeWorkRoles, loadSupplierPaymentsFlag, readsSupplierPaymentCounts, shellPermissions } from './shell-permissions';
 
 export const metadata: Metadata = { title: 'Home' };
 
@@ -41,9 +42,15 @@ export default async function HomePage() {
     manager ? loadManagerApprovalCounts(staff).catch(() => null) : Promise.resolve(null),
   ]);
   const allowed = shellPermissions(staff, financeEntities);
+  // Payment approval (batch 3, contract 9.2): supplier_payment_counts for Accounts and Purchase (cached per request:
+  // the frame read it for the menu); a failed read hides the rows.
+  const [supplierPayments, canSeeSupplierPayments] = await Promise.all([
+    readsSupplierPaymentCounts(staff, financeEntities) ? loadSupplierPaymentCounts(staff).catch(() => null) : Promise.resolve(null),
+    loadSupplierPaymentsFlag(staff, financeEntities),
+  ]);
   // UX redesign R2: the same menu flags the frame uses (layout.tsx), so Home offers only addresses the menu offers
   // (sections.ts mayOpenAddress). Navigation convenience only; every page still decides access on its own.
-  const sections: SectionsViewer = { ...allowed, ...accountsDeskLinks(staff, financeEntities) };
+  const sections: SectionsViewer = { ...allowed, ...accountsDeskLinks(staff, financeEntities), canSeeSupplierPayments };
   return (
     <HomeView
       displayName={staff.displayName}
@@ -53,6 +60,7 @@ export default async function HomePage() {
       myWork={myWork}
       supplierMoney={supplierMoney}
       managerApprovalsTotal={approvals?.total ?? null}
+      supplierPayments={supplierPayments}
       flight={flight}
       visa={visa}
       purchaseChanges={purchaseChanges}

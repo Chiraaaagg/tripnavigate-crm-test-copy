@@ -40,6 +40,23 @@ export function receiptProofRequestId(receiptRequestId: string): string {
 }
 
 /**
+ * Batch 4 (BN3): request id of the proof file posted with one "Send to
+ * Accounts" report (same derivation as the receipt proof, another prefix). A
+ * retry of the same report form (same report request id, replayed as
+ * 'existing') begins the same proof row, so the file is never stored twice.
+ */
+export function claimProofRequestId(reportRequestId: string): string {
+  const hash = createHash('sha1')
+    .update(Buffer.concat([bytes(NAMESPACE), Buffer.from(`claim-proof:${reportRequestId.toLowerCase()}`, 'utf8')]))
+    .digest();
+  const b = Buffer.from(hash.subarray(0, 16));
+  b[6] = (b[6]! & 0x0f) | 0x50;
+  b[8] = (b[8]! & 0x3f) | 0x80;
+  const h = b.toString('hex');
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
+}
+
+/**
  * Declutter DC4: the request id the database gives an inner step of a DC
  * command, authz.dc_request(tag, request) = md5('dc-' || tag || ':' || request)::uuid
  * (20261214000410). The "Record receipt" fallback records with the id of the

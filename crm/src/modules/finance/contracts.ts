@@ -94,7 +94,9 @@ export type FinanceErrorCode =
   | 'review_return_committed'
   // Declutter DC4 (20261214000410 / 0420): a command behind a switch that is Off; approval without billing details
   | 'feature_off'
-  | 'billing_missing';
+  | 'billing_missing'
+  // Batch 4 (BN3, 20261219000210): a claim proof file refused (facts outside the rules, or too many files)
+  | 'evidence_rejected';
 
 /** SQLSTATE each token must arrive with; anything else maps to null (fail closed). */
 export const FINANCE_ERROR_STATES: Record<FinanceErrorCode, string | readonly string[]> = {
@@ -124,6 +126,7 @@ export const FINANCE_ERROR_STATES: Record<FinanceErrorCode, string | readonly st
   review_return_committed: '55000',
   feature_off: '55000',
   billing_missing: '55000',
+  evidence_rejected: '22023',
 };
 
 /**
@@ -219,6 +222,8 @@ export const FINANCE_ERROR_TEXT: Record<FinanceErrorCode, string> = {
   // Declutter DC4
   feature_off: 'This action is switched off. Ask the owner to turn it on.',
   billing_missing: 'This Deal has no billing details yet. Ask Sales to add the Bill To details, then approve the package.',
+  // Batch 4 (BN3)
+  evidence_rejected: 'Use a PDF, JPG, PNG or WebP file up to 4 MB. Nothing was uploaded.',
 };
 
 /**
@@ -798,6 +803,10 @@ export interface SalesClaimView {
   reportedAt: string;
   rowVersion: number;
   canWithdraw: boolean;
+  /** Batch 4 (BN3, 20261219000220): proof files from Sales, stored or failed, oldest first. */
+  proofs: ClaimProofSalesView[];
+  /** The payment is still reported and has fewer than 3 stored files. */
+  canAttachProof: boolean;
 }
 
 export interface SalesDestinationOption {
@@ -863,6 +872,8 @@ export interface AccountsClaimView {
   rowVersion: number;
   possibleReceiptIds: string[];
   actions: Record<ClaimAction, ClaimActionBlock>;
+  /** Batch 4 (BN3, 20261219000220): stored proof files from Sales, oldest first. */
+  proofs: ClaimProofAccountsView[];
 }
 
 /** accounts_payment_claims item (appendix B §3.4). */
@@ -976,7 +987,63 @@ export const CLAIM_REPORT_BLOCK_TEXT: Record<Exclude<ClaimReportBlock, null>, st
 export const CLAIM_ERROR_TEXT: Partial<Record<FinanceErrorCode, string>> = {
   wrong_state: 'This claim was already handled. Reload the page.',
   not_self_approval: 'You reported this payment or you sell this deal, so another Accounts person must handle it.',
+  evidence_rejected: 'Use a PDF, JPG, PNG or WebP file up to 4 MB. Nothing was uploaded.',
 };
+
+// ---------------------------------------------------------------------------
+// Batch 4 (BN3, contract 3.5 and 4.6): proof files Sales attaches to a reported
+// payment (customer_payment_claim_proofs). Never money. Opened by Sales on the
+// Deal, the branch Manager and Accounts of the company, through a 60 second
+// signed link after the database authorizes and audits the view.
+// ---------------------------------------------------------------------------
+
+/** finance_claim_sales_json proofs[]: rows stored or failed. */
+export interface ClaimProofSalesView {
+  proofId: string;
+  fileName: string;
+  status: 'stored' | 'failed';
+}
+/** finance_claim_accounts_json proofs[]: stored rows only. */
+export interface ClaimProofAccountsView {
+  proofId: string;
+  fileName: string;
+  mime: string;
+  sizeBytes: number;
+  uploadedByName: string | null;
+  storedAt: string;
+}
+
+export const CLAIM_PROOF_BUCKET = 'finance-evidence';
+export const CLAIM_PROOF_MAX_BYTES = 4 * 1024 * 1024;
+export const CLAIM_PROOF_MAX_FILES = 3;
+export const CLAIM_PROOF_SIGNED_URL_SECONDS = 60;
+export const claimProofHref = (proofId: string) => `/app/bookings/claim-proof/${proofId}`;
+
+/** Contract 4.6, exact words. {file} and {name} are replaced by the caller. */
+export const CLAIM_PROOF_TEXT = {
+  fileLabel: 'Proof of payment',
+  fileHint:
+    'Screenshot or PDF of the transfer, UPI payment or deposit slip. PDF, JPG, PNG or WebP, up to 4 MB. Only Sales on this deal, the branch Manager and Accounts can open it.',
+  fileRefused: 'Use a PDF, JPG, PNG or WebP file up to 4 MB. Nothing was uploaded.',
+  sentWithProof: 'Sent to Accounts with the proof. It is not money until Accounts checks it.',
+  sentProofFailed: 'Sent to Accounts. The proof file did not upload. Attach it again on the payment below.',
+  sentNoProof: 'Sent to Accounts. It is not money until Accounts checks it.',
+  /** On a reported payment row: "Proof: {file name}" (link), then Remove. */
+  proofPrefix: 'Proof:',
+  remove: 'Remove',
+  notFinished: '{file}: upload did not finish, not stored',
+  attach: 'Attach proof',
+  uploading: 'Uploading…',
+  tooMany: 'This payment already has 3 proof files. Remove one first.',
+  /** Review: the 20-row cap (every upload attempt counts, removed and failed ones included). */
+  tooManyAttempts: 'This payment has had too many proof uploads. Ask Accounts to check the proofs it already has.',
+  /** Review: the proof was removed (another tab) while its file was uploading. */
+  removedWhileUploading: 'This proof was removed while it was uploading, so it was not kept.',
+  handled: 'Accounts has already handled this payment, so its proof cannot change.',
+  accountsLabel: 'Proof from Sales',
+  accountsNone: 'None attached',
+  attachedBy: 'attached by {name}',
+} as const;
 
 export const CLAIM_TEXT = {
   // A-19

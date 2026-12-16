@@ -66,7 +66,8 @@ test.describe('R3 Flight Work tab (O9, O10)', () => {
 
   test('DC3: "Payments made" shows the approved budget, never folds and has no old payment buttons', async ({ page }) => {
     await open(page, 'flight-ws-tickets');
-    const card = page.getByRole('region', { name: 'Payments made' });
+    // Issues batch 3, item 24: the Payments made content is the "Fare payment" section of "Finish this flight".
+    const card = page.getByRole('region', { name: 'Fare payment' });
     await expect(card).toBeVisible();
     await expect(card).toContainText('Approved budget');
     await expect(card).toContainText('Nothing paid yet');
@@ -116,7 +117,7 @@ test.describe('R3 Flight Work tab (O9, O10)', () => {
     await open(page, 'flight-ws-ready');
     await expect(page.locator('#finish').getByText(/^Still to do:/)).toHaveCount(0);
     // Any payment made (not cancelled) clears the payment item: here ₹33,600 of the ₹42,000 budget.
-    await expect(page.getByRole('region', { name: 'Payments made' })).toContainText('Part paid');
+    await expect(page.getByRole('region', { name: 'Fare payment' })).toContainText('Part paid');
   });
 
   test('O9: a decided flight change is one line; its details open below it', async ({ page }) => {

@@ -1,6 +1,6 @@
 'use client';
 
-import { Copy, Mail, Send } from 'lucide-react';
+import { Copy, Mail, MessageCircle, Send } from 'lucide-react';
 import Link from 'next/link';
 import { useActionState, useId, useState } from 'react';
 import { HandForm } from '@/components/hand-form';
@@ -9,14 +9,14 @@ import { Drawer, DrawerBody, DrawerContent, DrawerDescription, DrawerHeader, Dra
 import { Field, fieldDescribedBy } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { Notice } from '@/components/ui/notice';
-import { Select } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import type { PurchaseTaskView } from '@/modules/fulfilment/contracts';
-import { PURCHASE_BUILD_TEXT, RATE_REQUEST_TEXT, SUPPLIER_EMAIL_BODY_MAX, SUPPLIER_EMAIL_MAX_CC, SUPPLIER_EMAIL_SUBJECT_MAX, type SupplierChoice } from '@/modules/procurement/contracts';
+import { PURCHASE_BUILD_TEXT, RATE_REQUEST_FIELD_TEXT, RATE_REQUEST_TEXT, SUPPLIER_EMAIL_BODY_MAX, SUPPLIER_EMAIL_MAX_CC, SUPPLIER_EMAIL_SUBJECT_MAX, type SupplierChoice } from '@/modules/procurement/contracts';
 import { guard, Hidden, ResultLine, Submit, useRequestId, type DecisionAction, type UiResult } from '../accounts/supplier-forms';
-import { buildMailtoHref, buildSupplierEmailDraft, draftAsText } from '@/modules/procurement/email-draft';
+import { buildMailtoHref, buildSupplierEmailDraft, draftAsText, draftAsWhatsApp } from '@/modules/procurement/email-draft';
 import type { SupplierEmailKind } from '@/modules/procurement/contracts';
 import { isEmailShaped, splitEmails } from './purchase-vm';
+import { SupplierPicker } from './supplier-picker';
 import { useWorkFlash } from './work-flash';
 
 /*
@@ -35,19 +35,45 @@ import { useWorkFlash } from './work-flash';
  * links to the supplier list and keeps "Mark as sent" / "Send" unusable with
  * the reason; copying the draft still works. A refusal that names a field
  * marks that field.
+ *
+ * Issues batch 2 (PU2, items 13 and 13b): a sender line says who the e-mail
+ * is from and where replies go (the mailbox comes from the server, never
+ * typed here); "Copy WhatsApp message" copies the message only (nothing is
+ * sent or recorded); the rate request supplier is chosen with the
+ * "Supplier" type-ahead over every supplier that is not flight-only, starting
+ * on the final rate's supplier, else the first who sells the booked hotel,
+ * else the only supplier, else none.
  */
 
 const SUPPLIERS_PATH = '/app/purchase/suppliers';
+const NO_IDS: string[] = [];
 
-/** The supplier the drawer starts on: the given one when it can be chosen, else the first; '' when there is none. */
-export function initialSupplierId(given: string | null, suppliers: ReadonlyArray<Pick<SupplierChoice, 'supplierId'>>): string {
-  if (given && suppliers.some((s) => s.supplierId === given)) return given;
-  return suppliers[0]?.supplierId ?? '';
+/**
+ * The supplier the drawer starts on: the given one when it can be chosen,
+ * else the first listed seller of the booked hotel (PU2), else the only
+ * supplier; '' when there is none to start on.
+ */
+export function initialSupplierId(given: string | null, suppliers: ReadonlyArray<Pick<SupplierChoice, 'supplierId'>>, firstIds: readonly string[] = []): string {
+  const known = (id: string | null | undefined): id is string => !!id && suppliers.some((s) => s.supplierId === id);
+  if (known(given)) return given;
+  const seller = firstIds.find(known);
+  if (seller) return seller;
+  return suppliers.length === 1 ? suppliers[0]!.supplierId : '';
 }
 
-/** Why "Mark as sent" / "Send" can't be used now; null when it can. A booking request's supplier is fixed by its rate. */
-export function recordBlockedReason(kind: SupplierEmailKind, supplier: SupplierChoice | null): string | null {
-  return kind === 'rate_request' && !supplier ? RATE_REQUEST_TEXT.recordBlocked : null;
+/**
+ * Why "Mark as sent" / "Send" can't be used now; null when it can. A booking
+ * request's supplier is fixed by its rate. With suppliers to choose from but
+ * none chosen yet (PU2), the reason says to choose one.
+ */
+export function recordBlockedReason(kind: SupplierEmailKind, supplier: SupplierChoice | null, hasChoices = false): string | null {
+  if (kind !== 'rate_request' || supplier) return null;
+  return hasChoices ? RATE_REQUEST_FIELD_TEXT.supplierId : RATE_REQUEST_TEXT.recordBlocked;
+}
+
+/** PU2 (item 13): the sender line for the switch state. The mailbox is the server's fixed sender. */
+export function senderLine(sendingEnabled: boolean, senderMailbox: string, replyTo: string): string {
+  return sendingEnabled ? PURCHASE_BUILD_TEXT.senderOn(replyTo, senderMailbox) : PURCHASE_BUILD_TEXT.senderOff(replyTo, senderMailbox);
 }
 
 /** "No active supplier for this service yet. Add a supplier first, then come back." (same words and link as "Add a rate"). */
@@ -112,6 +138,15 @@ export interface EmailDrawerProps {
   triggerVariant?: 'primary' | 'secondary';
   /** Help under the trigger, e.g. what the booking request also does. */
   triggerHelp?: string;
+  // --- Issues batch 2 (PU2) -------------------------------------------------
+  /** The fixed sender (server value SUPPLIER_EMAIL_FROM). */
+  senderMailbox: string;
+  /** Where replies go: the signed-in person's own e-mail. */
+  replyTo: string;
+  /** Rate request: suppliers who sell the booked hotel (shown first; the first one starts chosen). */
+  firstSupplierIds?: string[];
+  /** Booking request: the final quote's per-night rates (paise), for the "Rate per night" line. */
+  nightRates?: { roomPaise: string; extraBedPaise: string | null; noBedPaise: string | null } | null;
 }
 
 interface Problems {
@@ -125,7 +160,8 @@ export function SupplierEmailDrawer(props: EmailDrawerProps) {
   const { kind, taskId, task, dealReference, suppliers, senderName, sendingEnabled, action, triggerLabel, triggerVariant = 'secondary', triggerHelp } = props;
   const base = useId();
   const [open, setOpen] = useState(false);
-  const [supplierId, setSupplierId] = useState(() => initialSupplierId(props.supplierId, suppliers));
+  const firstIds = props.firstSupplierIds ?? NO_IDS;
+  const [supplierId, setSupplierId] = useState(() => initialSupplierId(props.supplierId, suppliers, firstIds));
   const supplier = suppliers.find((s) => s.supplierId === supplierId) ?? null;
   const draftFor = (s: SupplierChoice | null) => {
     // One source for drafts: the procurement module's pure builder (subject with the Deal ID, no selling price).
@@ -137,6 +173,7 @@ export function SupplierEmailDrawer(props: EmailDrawerProps) {
       agreedRatePaise: kind === 'booking_request' ? (props.amountPaise ?? null) : null,
       offerRoomType: props.offerRoomType ?? null,
       offerMealPlan: props.offerMealPlan ?? null,
+      nightRates: kind === 'booking_request' ? (props.nightRates ?? null) : null,
     });
   };
   const [to, setTo] = useState(supplier?.email ?? '');
@@ -153,7 +190,7 @@ export function SupplierEmailDrawer(props: EmailDrawerProps) {
     return result;
   }, null);
   const requestId = useRequestId(state);
-  const blockedReason = recordBlockedReason(kind, supplier);
+  const blockedReason = recordBlockedReason(kind, supplier, suppliers.length > 0);
   // A refusal from the server that names a field marks that field too (the reason is in the result line).
   const refused = state && !state.ok && 'field' in state && typeof state.field === 'string' ? state.field : null;
   const serverError = (name: keyof Problems | 'supplierId') => (refused === name && state && !state.ok ? state.message : undefined);
@@ -182,6 +219,16 @@ export function SupplierEmailDrawer(props: EmailDrawerProps) {
     try {
       await navigator.clipboard.writeText(draftAsText({ to: to.trim(), cc: ccList, subject, body }));
       setCopied('Draft copied. Paste it into your e-mail.');
+    } catch {
+      setCopied('Your browser did not allow copying. Select the message and copy it by hand.');
+    }
+  };
+
+  // PU2 (item 13): the message only, for WhatsApp. Nothing is sent to the server or recorded.
+  const copyWhatsApp = async () => {
+    try {
+      await navigator.clipboard.writeText(draftAsWhatsApp(body));
+      setCopied(PURCHASE_BUILD_TEXT.whatsappCopied);
     } catch {
       setCopied('Your browser did not allow copying. Select the message and copy it by hand.');
     }
@@ -248,15 +295,9 @@ export function SupplierEmailDrawer(props: EmailDrawerProps) {
               }}
             >
               <ResultLine state={state} />
-              {!sendingEnabled ? (
-                <Notice tone="info">
-                  <p>{T.emailOffNotice}</p>
-                </Notice>
-              ) : (
-                <Notice tone="info">
-                  <p>The CRM sends this e-mail. Replies come to your own e-mail address.</p>
-                </Notice>
-              )}
+              <Notice tone="info">
+                <p>{senderLine(sendingEnabled, props.senderMailbox, props.replyTo)}</p>
+              </Notice>
               <Hidden
                 fields={{
                   taskId,
@@ -267,21 +308,22 @@ export function SupplierEmailDrawer(props: EmailDrawerProps) {
               />
               {kind === 'rate_request' && suppliers.length === 0 ? (
                 <NoSupplierNotice />
-              ) : kind === 'rate_request' && suppliers.length > 1 ? (
-                <Field htmlFor={`${base}-supplier`} label="Supplier" error={serverError('supplierId') ? `${serverError('supplierId')} ${RATE_REQUEST_TEXT.chooseAnother}` : undefined}>
-                  <Select
+              ) : kind === 'rate_request' ? (
+                <Field
+                  htmlFor={`${base}-supplier`}
+                  label="Supplier"
+                  error={serverError('supplierId') && suppliers.length > 1 ? `${serverError('supplierId')} ${RATE_REQUEST_TEXT.chooseAnother}` : undefined}
+                  extra={serverError('supplierId') && suppliers.length === 1 ? <OnlySupplierRefusedNotice /> : null}
+                >
+                  <SupplierPicker
                     id={`${base}-supplier`}
-                    value={supplierId}
-                    onChange={(e) => changeSupplier(e.target.value)}
+                    suppliers={suppliers}
+                    firstIds={firstIds}
+                    value={supplierId ? { supplierId } : null}
+                    onChange={(value) => changeSupplier(value && 'supplierId' in value ? value.supplierId : '')}
                     invalid={!!serverError('supplierId')}
-                    aria-describedby={serverError('supplierId') ? `${base}-supplier-error` : undefined}
-                  >
-                    {suppliers.map((s) => (
-                      <option key={s.supplierId} value={s.supplierId}>
-                        {s.name}
-                      </option>
-                    ))}
-                  </Select>
+                    aria-describedby={serverError('supplierId') && suppliers.length > 1 ? `${base}-supplier-error` : undefined}
+                  />
                 </Field>
               ) : (
                 <>
@@ -346,12 +388,17 @@ export function SupplierEmailDrawer(props: EmailDrawerProps) {
                   <Copy aria-hidden="true" />
                   {T.copyDraftLabel}
                 </Button>
+                <Button type="button" variant="secondary" onClick={copyWhatsApp}>
+                  <MessageCircle aria-hidden="true" />
+                  {T.copyWhatsappLabel}
+                </Button>
                 <a href={buildMailtoHref({ to: to.trim(), cc: ccList, subject, body })} className={buttonVariants({ variant: 'secondary' })}>
                   <Mail aria-hidden="true" />
                   {T.openInEmailAppLabel}
                 </a>
                 <RecordButton label={submitLabel} pendingLabel={sendingEnabled ? 'Sending…' : 'Recording…'} blockedReason={blockedReason} />
               </div>
+              <p className="m-0 text-sm text-quiet">{T.whatsappNotRecorded}</p>
               <p role="status" aria-live="polite" className="m-0 text-sm text-quiet">
                 {copied}
               </p>

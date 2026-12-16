@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
+  carEstimatePaise,
+  carRateDays,
   farePerPersonText,
   flightFareEstimatePaise,
   flightFareGapText,
@@ -92,5 +94,13 @@ describe('item labels (change 11)', () => {
       { itemNo: 4, serviceType: 'hotel' }, { itemNo: 1, serviceType: 'hotel' }, { itemNo: 2, serviceType: 'flight' }, { itemNo: 3, serviceType: 'transfer' },
     ]);
     expect([...labels.entries()]).toEqual([[1, 'Hotel 1'], [2, 'Flight 1'], [3, 'Car 1'], [4, 'Hotel 2']]);
+  });
+});
+
+describe('car estimate (batch 4, BN3)', () => {
+  it('vehicles × rate for a whole-trip rate; × days from first to last day when per day', () => {
+    expect(carEstimatePaise(2, '350000', carRateDays({ date: '2026-12-10', endDate: '2026-12-14' }))).toBe('700000');
+    expect(carEstimatePaise(2, '350000', carRateDays({ rateBasis: 'day', date: '2026-12-10', endDate: '2026-12-14' }))).toBe('3500000');
+    expect(estimateView('transfer', { quantity: 2, date: '2026-12-10', endDate: '2026-12-14', rateBasis: 'day' }, { kind: 'transfer', vehicleRatePaise: '350000' }).totalPaise).toBe('3500000');
   });
 });

@@ -237,7 +237,8 @@ test.describe('Double save guard (change 4)', () => {
     await open(page, 'bookform-v2--stay');
     await main(page).getByRole('button', { name: 'Edit hotel 1' }).click();
     const posts = countActionPosts(page);
-    await page.locator('#svc-roomType').press('Enter');
+    // Batch 4 (BN3): Room category is now a dropdown, so Enter is pressed in a text box of the drawer.
+    await page.locator('#svc-rooms').press('Enter');
     await expect(drawer(page)).toBeVisible();
     expect(posts.count).toBe(0);
   });

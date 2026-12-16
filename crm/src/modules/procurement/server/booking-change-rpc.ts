@@ -55,6 +55,10 @@ export const BookingChangeAckResultSchema = z.object({
 export const PurchaseHomeCountsSchema = z.object({
   purchaseBookingChanged: z.number().int().nonnegative(),
   purchaseBookingChangedTaskId: z.uuid().nullable(),
+  // PU2 (20261217000220): the caller's pre-tour checks due now and the first one's task. Optional: an older
+  // database (the deploy window) does not send them.
+  purchasePretourDue: z.number().int().nonnegative().nullable().optional(),
+  purchasePretourTaskId: z.uuid().nullable().optional(),
 });
 
 async function invoke(client: RpcClient, fn: string, args: Record<string, unknown>): Promise<unknown> {

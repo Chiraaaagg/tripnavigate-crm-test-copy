@@ -122,7 +122,15 @@ describe('sectionsFor: the one list of sections a person may see', () => {
     const wrong: string[] = [];
     for (const { name, viewer } of PEOPLE) {
       const now = [...reachableAddresses(viewer)].sort();
-      const before = [...new Set(legacyMenuHrefs(viewer).filter((h) => !isHiddenAddress(h)))].sort();
+      // Payment approval (batch 3): Accounts · Supplier payments is no longer a hidden area; its link follows
+      // the runtime flag canSeeSupplierPayments (counts.open), which the legacy menu did not have.
+      const before = [
+        ...new Set(
+          legacyMenuHrefs(viewer).filter(
+            (h) => !isHiddenAddress(h) && (h !== '/app/accounts/supplier-payments' || !!viewer.canSeeSupplierPayments),
+          ),
+        ),
+      ].sort();
       if (JSON.stringify(now) !== JSON.stringify(before)) wrong.push(`${name}: now ${now.join(' ')} | before ${before.join(' ')}`);
     }
     expect(wrong).toEqual([]);
@@ -354,14 +362,14 @@ describe('menu counts from the existing reads', () => {
   });
 
   it('only the reads a person needs are made (Super Admin and Sales: none)', () => {
-    expect(menuCountReads(NONE)).toEqual({ myWork: false, supplierMoney: false, flight: false, approvals: false });
-    expect(menuCountReads({ ...NONE, bookings: true })).toEqual({ myWork: false, supplierMoney: false, flight: false, approvals: false });
-    expect(menuCountReads({ ...NONE, purchase: true })).toEqual({ myWork: true, supplierMoney: true, flight: false, approvals: false });
-    expect(menuCountReads({ ...NONE, accounts: true })).toEqual({ myWork: true, supplierMoney: false, flight: false, approvals: false });
-    expect(menuCountReads({ ...NONE, branchManager: true })).toEqual({ myWork: false, supplierMoney: false, flight: false, approvals: true });
-    expect(menuCountReads({ ...NONE, flight: true })).toEqual({ myWork: false, supplierMoney: false, flight: true, approvals: false });
+    expect(menuCountReads(NONE)).toEqual({ myWork: false, supplierMoney: false, flight: false, approvals: false, supplierPayments: false });
+    expect(menuCountReads({ ...NONE, bookings: true })).toEqual({ myWork: false, supplierMoney: false, flight: false, approvals: false, supplierPayments: false });
+    expect(menuCountReads({ ...NONE, purchase: true })).toEqual({ myWork: true, supplierMoney: true, flight: false, approvals: false, supplierPayments: false });
+    expect(menuCountReads({ ...NONE, accounts: true })).toEqual({ myWork: true, supplierMoney: false, flight: false, approvals: false, supplierPayments: true });
+    expect(menuCountReads({ ...NONE, branchManager: true })).toEqual({ myWork: false, supplierMoney: false, flight: false, approvals: true, supplierPayments: false });
+    expect(menuCountReads({ ...NONE, flight: true })).toEqual({ myWork: false, supplierMoney: false, flight: true, approvals: false, supplierPayments: false });
     const roles = homeWorkRoles(staff([{ roleCode: 'super_admin' }]), [HC]);
-    expect(menuCountReads(roles)).toEqual({ myWork: false, supplierMoney: false, flight: false, approvals: false });
+    expect(menuCountReads(roles)).toEqual({ myWork: false, supplierMoney: false, flight: false, approvals: false, supplierPayments: false });
   });
 
   it('menuFor: each Accounts link shows its own count; a hidden address never gets one', () => {

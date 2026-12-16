@@ -1,4 +1,5 @@
 import type { ImportBatchRow, ImportSummaryView } from '@/views/booking-form/vn-types';
+import type { SupplierChoice } from '@/modules/procurement/contracts';
 import type { QuoteCatalogueHotel, SupplierMaster, SupplierRegisterRow } from '@/views/suppliers/types';
 
 /*
@@ -163,10 +164,11 @@ export const SUP_CATALOGUE: QuoteCatalogueHotel = {
   ],
 };
 
-export const SUP_QUOTE_SUPPLIERS = [
-  { supplierId: SUP_ROWS[0]!.supplierId, name: SUP_ROWS[0]!.name },
-  { supplierId: id(106), name: 'Sample Dune Camp Direct' },
-  { supplierId: SUP_ROWS[1]!.supplierId, name: SUP_ROWS[1]!.name },
+// PU2: the rate form takes the full supplier choice (verification, e-mail and city for the picker).
+export const SUP_QUOTE_SUPPLIERS: SupplierChoice[] = [
+  { supplierId: SUP_ROWS[0]!.supplierId, name: SUP_ROWS[0]!.name, verificationStatus: 'verified', email: null, city: SUP_ROWS[0]!.city },
+  { supplierId: id(106), name: 'Sample Dune Camp Direct', verificationStatus: 'verified', email: null, city: null },
+  { supplierId: SUP_ROWS[1]!.supplierId, name: SUP_ROWS[1]!.name, verificationStatus: 'unverified', email: null, city: SUP_ROWS[1]!.city },
 ];
 
 export const SUP_IMPORT_SUMMARY: ImportSummaryView = {

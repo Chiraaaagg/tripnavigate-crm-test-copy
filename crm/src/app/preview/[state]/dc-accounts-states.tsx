@@ -138,6 +138,7 @@ function claim(over: Partial<AccountsClaimView> = {}): AccountsClaimView {
     rowVersion: 1,
     possibleReceiptIds: [],
     actions: { recordReceipt: null, linkReceipt: null, markNotReceived: null },
+    proofs: [],
     ...over,
   };
 }

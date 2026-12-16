@@ -3,6 +3,7 @@ import { mayOpenAddress, type SectionsViewer } from '@/app/app/sections';
 import { plural } from '@/lib/format';
 import type { DealWorkFilter } from '@/modules/deals/workspace-contract';
 import type { MyWorkCounts } from '@/modules/fulfilment/contracts';
+import { PA_ACCOUNTS_PATH, PA_BANK_TO_CHECK_ID, PA_HOME_TEXT, paTaskHref, type SupplierPaymentCounts } from '@/modules/payment-approval/contracts';
 import type { SupplierMoneyHomeCounts } from '@/modules/supplier-money/contracts';
 import type { FlightHomeCounts } from './flight/types';
 import type { VisaHomeCounts } from './visa/types';
@@ -16,7 +17,15 @@ import type { VisaHomeCounts } from './visa/types';
 
 /** One "What needs you" row: what, how many, and one button to an existing address. */
 export interface HomeRow {
-  key: keyof MyWorkCounts | keyof SupplierMoneyHomeCounts | keyof FlightHomeCounts | FlightMoneyHomeKey | keyof VisaHomeCounts | 'purchaseBookingChanged';
+  key:
+    | keyof MyWorkCounts
+    | keyof SupplierMoneyHomeCounts
+    | keyof FlightHomeCounts
+    | FlightMoneyHomeKey
+    | keyof VisaHomeCounts
+    | 'purchaseBookingChanged'
+    | 'purchasePretourDue'
+    | SupplierPaymentHomeKey;
   label: string;
   count: number;
   href: string;
@@ -49,6 +58,9 @@ export function dealsWorkHref(filter: HomeDealsWorkFilter, work: HomeDealsWork |
   return `/app/deals?filter=${filter}`;
 }
 
+/** Payment approval (batch 3): the supplier_payment_counts keys Home shows. */
+export type SupplierPaymentHomeKey = 'accountsToPay' | 'accountsBankToCheck' | 'purchaseReturned';
+
 /** Flight build: the flight payment keys Track B adds to supplier_money_home_counts (read defensively: absent = hidden). */
 export type FlightMoneyHomeKey = 'flightPaymentsReturned' | 'flightPaymentsMissing' | 'flightFaresToApprove';
 
@@ -68,6 +80,8 @@ export const HOME_ROW_LABEL = {
   purchaseWaitingForGoAhead: 'Hotel tasks waiting for package approval',
   purchaseCostsWaitingForManager: 'Costs above budget waiting for the Manager',
   purchaseBookingChanged: 'Bookings changed on your tasks',
+  /** Issues batch 2 (PU2, item 21): pre-tour checks due on the person's own Purchase tasks. */
+  purchasePretourDue: 'Checks before travel due',
   flightQueue: 'Flight tasks to take or finish',
   flightReadyToFinish: 'Tickets to mark done',
   visaQueue: 'Visa and passport tasks to take or finish',
@@ -75,6 +89,9 @@ export const HOME_ROW_LABEL = {
   claimsToProcess: 'Customer payments to check',
   receiptsToVerify: 'Receipts left unchecked',
   managerApprovals: 'Approvals waiting for you',
+  accountsToPay: PA_HOME_TEXT.accountsToPay,
+  accountsBankToCheck: PA_HOME_TEXT.accountsBank,
+  purchaseReturned: PA_HOME_TEXT.purchaseReturned,
 } as const;
 
 /**
@@ -106,6 +123,10 @@ const ROW_BUTTON: Partial<Record<HomeRow['key'], readonly [string, string, strin
   visaTravellerChanged: ['Review', 'change'],
   salesVisaResultsToSee: ['See', 'result'],
   purchaseBookingChanged: ['Review', 'change'],
+  purchasePretourDue: ['Open', 'task'],
+  // Payment approval (batch 3, contract 9.2): "Pay N payments", "Check N suppliers".
+  accountsToPay: ['Pay', 'payment'],
+  accountsBankToCheck: ['Check', 'supplier'],
 };
 
 /** The combined "waiting" row: what it counts depends on the queue it opens. */
@@ -151,6 +172,47 @@ export function homeRowsFor(rows: HomeRow[], sections?: SectionsViewer): HomeRow
 export function withoutCoveredRows(rows: HomeRow[]): HomeRow[] {
   const purchaseQueue = rows.some((r) => r.key === 'waitingForMe' && r.label === HOME_ROW_LABEL.purchaseQueue);
   return purchaseQueue ? rows.filter((r) => r.key !== 'purchaseTasksNotTaken') : rows;
+}
+
+/**
+ * Payment approval (batch 3, contract 9.2): Accounts "Supplier payments to
+ * pay" and "Supplier bank details to check"; Purchase "Payment requests
+ * returned to you". Each only above zero and only while the area is open
+ * (counts.open); a null count (not for this person) is hidden. The Manager has
+ * no new row: the approvals total already counts the requests.
+ */
+export function supplierPaymentRows(
+  counts: SupplierPaymentCounts | null | undefined,
+  roles: { purchase: boolean; accounts: boolean },
+  icons: { toPay: LucideIcon; bank: LucideIcon; returned: LucideIcon },
+): HomeRow[] {
+  if (!counts || !counts.open) return [];
+  const rows: HomeRow[] = [];
+  const above = (n: number | null | undefined): n is number => typeof n === 'number' && n > 0;
+  if (roles.accounts && above(counts.accountsToPay)) {
+    rows.push({ key: 'accountsToPay', label: HOME_ROW_LABEL.accountsToPay, count: counts.accountsToPay, href: PA_ACCOUNTS_PATH, action: 'Open Supplier payments', icon: icons.toPay });
+  }
+  if (roles.accounts && above(counts.accountsBankToCheck)) {
+    rows.push({
+      key: 'accountsBankToCheck',
+      label: HOME_ROW_LABEL.accountsBankToCheck,
+      count: counts.accountsBankToCheck,
+      href: `${PA_ACCOUNTS_PATH}#${PA_BANK_TO_CHECK_ID}`,
+      action: 'Open Supplier payments',
+      icon: icons.bank,
+    });
+  }
+  if (roles.purchase && above(counts.purchaseReturned) && counts.purchaseReturnedTaskId) {
+    rows.push({
+      key: 'purchaseReturned',
+      label: HOME_ROW_LABEL.purchaseReturned,
+      count: counts.purchaseReturned,
+      href: paTaskHref(counts.purchaseReturnedTaskId),
+      action: PA_HOME_TEXT.purchaseReturnedButton,
+      icon: icons.returned,
+    });
+  }
+  return rows;
 }
 
 /**

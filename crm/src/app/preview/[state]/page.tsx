@@ -38,6 +38,9 @@ import { renderB1State } from './b1-states';
 import { LegacyDealPage, renderDealWorkspaceState } from './deal-workspace-states';
 import { renderB11BookState } from './b11-states';
 import { renderBookformState } from './bookform-states';
+import { renderBn3PlacesState } from './bn3-places-states';
+import { renderBn3FlightCarState } from './bn3-flight-car-states';
+import { renderBn3AdvanceState } from './bn3-advance-states';
 import { renderVnState } from './vn-states';
 import { renderB12ItinState } from './b12-itin-states';
 import { renderB12QuoteState } from './b12-quote-states';
@@ -47,6 +50,9 @@ import { renderBatch4DeptState } from './batch4-dept-states';
 import { renderBatch4SettingsState } from './batch4-settings-states';
 import { renderDcAccountsState } from './dc-accounts-states';
 import { renderDcPurgeState } from './dc-purge-states';
+// Payment approval (issues batch 3): Accounts > Supplier payments, the Purchase card, Manager approvals and the bank card.
+import { renderPaAccountsState } from './pa-accounts-states';
+import { renderPaDeskState } from './pa-desk-states';
 import { renderBatch5SearchState } from './batch5-search-states';
 import { renderDealsFiltersState } from './deals-filters-states';
 import { renderPhoneSearchState } from './phone-search-states';
@@ -897,7 +903,8 @@ async function render(state: string): Promise<ReactNode> {
       // Phase 6: approved import list and Bitrix Lead provenance.
       // B1: intake, services, Flight queue, Home counts and workflow switches.
       // B1.1: Book now, claims, department forms, Visa & Passport desk.
-      return renderDcPurgeState(state) ?? renderDcAccountsState(state) ?? renderWalkthroughState(state) ?? renderPhoneSearchState(state) ?? renderDealsFiltersState(state) ?? renderAcc3MessagesState(state) ?? renderAcc3BillsState(state) ?? renderAcc3WriteoffState(state) ?? renderAcc3TallyState(state) ?? renderAcc3AlertsState(state) ?? renderAcc3RatesState(state) ?? renderAcc3ChangesState(state) ?? renderAcc2DocsState(state) ?? renderAcc2RefundState(state) ?? renderAcc2SupplierState(state) ?? renderAcc2SettingsState(state) ?? renderAcc2CancelState(state) ?? renderAccState(state) ?? renderVisaState(state) ?? renderFlightState(state) ?? renderPbState(state) ?? renderPurchaseMoneyState(state) ?? renderVnState(state) ?? renderBatch5SearchState(state) ?? renderBatch4SettingsState(state) ?? renderBatch4DeptState(state) ?? renderBatch4AccountsState(state) ?? renderBookformState(state) ?? renderDealWorkspaceState(state) ?? renderBatch3State(state) ?? renderB12QuoteState(state) ?? renderB12ItinState(state) ?? renderB11BookState(state) ?? renderB11WorkState(state) ?? renderB1State(state) ?? renderBookingState(state) ?? renderProcurementState(state) ?? renderIntakeState(state) ?? renderLeadIntakeState(state) ?? renderFinanceState(state);
+      // Batch 4 of the owner's issues list (BN3): places, flights and cars, advance question and proof.
+      return renderBn3PlacesState(state) ?? renderBn3FlightCarState(state) ?? renderBn3AdvanceState(state) ?? renderPaAccountsState(state) ?? renderPaDeskState(state) ?? renderDcPurgeState(state) ?? renderDcAccountsState(state) ?? renderWalkthroughState(state) ?? renderPhoneSearchState(state) ?? renderDealsFiltersState(state) ?? renderAcc3MessagesState(state) ?? renderAcc3BillsState(state) ?? renderAcc3WriteoffState(state) ?? renderAcc3TallyState(state) ?? renderAcc3AlertsState(state) ?? renderAcc3RatesState(state) ?? renderAcc3ChangesState(state) ?? renderAcc2DocsState(state) ?? renderAcc2RefundState(state) ?? renderAcc2SupplierState(state) ?? renderAcc2SettingsState(state) ?? renderAcc2CancelState(state) ?? renderAccState(state) ?? renderVisaState(state) ?? renderFlightState(state) ?? renderPbState(state) ?? renderPurchaseMoneyState(state) ?? renderVnState(state) ?? renderBatch5SearchState(state) ?? renderBatch4SettingsState(state) ?? renderBatch4DeptState(state) ?? renderBatch4AccountsState(state) ?? renderBookformState(state) ?? renderDealWorkspaceState(state) ?? renderBatch3State(state) ?? renderB12QuoteState(state) ?? renderB12ItinState(state) ?? renderB11BookState(state) ?? renderB11WorkState(state) ?? renderB1State(state) ?? renderBookingState(state) ?? renderProcurementState(state) ?? renderIntakeState(state) ?? renderLeadIntakeState(state) ?? renderFinanceState(state);
   }
 }
 

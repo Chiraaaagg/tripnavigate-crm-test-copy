@@ -96,6 +96,11 @@ const RowBase = z.object({
   voidReason: z.string().nullable(),
 });
 
+/**
+ * PA (contract batch 3, 6.6): supplier_payments_made_for_task gains per payment paymentRequestId and
+ * requestRefNo, and approvalOn at the top. The allowlist keeps exactly these keys; a reply from before the
+ * PA migrations (keys absent) reads as no request and approval Off.
+ */
 export const ForTaskSchema = z.object({
   agreedPaise: paise.nullable(),
   paidPaise: paise,
@@ -103,7 +108,25 @@ export const ForTaskSchema = z.object({
   canRecord: z.boolean(),
   switchOn: z.boolean(),
   taskClosed: z.boolean(),
-  payments: z.array(RowBase.extend({ canVoid: z.boolean() })),
+  approvalOn: z
+    .boolean()
+    .optional()
+    .transform((v) => v ?? false),
+  payments: z.array(
+    RowBase.extend({
+      canVoid: z.boolean(),
+      paymentRequestId: z
+        .uuid()
+        .nullable()
+        .optional()
+        .transform((v) => v ?? null),
+      requestRefNo: z
+        .string()
+        .nullable()
+        .optional()
+        .transform((v) => v ?? null),
+    }),
+  ),
 });
 export type ForTaskRecord = z.output<typeof ForTaskSchema>;
 

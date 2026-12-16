@@ -82,6 +82,9 @@ export const TASK_HISTORY_KINDS = [
   // Declutter (20261214000320, review 1 finding R1-06): payments made, on every department.
   'payment_made_recorded',
   'payment_made_cancelled',
+  // Issues batch 2 (PU2, 20261217000300): pre-tour checks on Purchase tasks. No note text, no driver values.
+  'pretour_reconfirmed',
+  'pretour_driver_saved',
 ] as const;
 export type TaskHistoryKind = (typeof TASK_HISTORY_KINDS)[number];
 
@@ -163,6 +166,16 @@ export const VISA_TASK_HISTORY_TITLE = {
 export const PAYMENTS_MADE_HISTORY_TITLE = {
   payment_made_recorded: 'Payment made recorded',
   payment_made_cancelled: 'Payment made cancelled',
+} as const satisfies Partial<Record<TaskHistoryKind, string>>;
+
+/**
+ * Issues batch 2 (PU2, contract 5.4): History titles of the pre-tour check
+ * kinds (20261217000300). No note text, no hotel contact and no driver value
+ * is ever part of the event.
+ */
+export const PRETOUR_HISTORY_TITLE = {
+  pretour_reconfirmed: 'Hotel reconfirmed before travel',
+  pretour_driver_saved: 'Driver details saved',
 } as const satisfies Partial<Record<TaskHistoryKind, string>>;
 
 /** Visa build: "Applied together: {n} travellers" for an applied event with clubSize > 1. */

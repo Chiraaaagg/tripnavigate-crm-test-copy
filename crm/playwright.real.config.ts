@@ -75,6 +75,9 @@ export default defineConfig({
     url: `${baseURL}/sign-in`,
     timeout: 120_000,
     reuseExistingServer: false,
+    // The app server's own output goes to the CI log (server-side failure lines such as "[booking] unexplained failure").
+    stdout: 'pipe',
+    stderr: 'pipe',
     env: nextServerTestEnv({
       APP_ENV: 'local',
       NEXT_PUBLIC_SITE_URL: baseURL,

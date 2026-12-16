@@ -34,7 +34,17 @@ export const SWITCH_FIELD = {
 
 export type SwitchField = 'state' | 'reason' | 'confirm' | 'settingKey';
 
-export type SwitchErrorCode = 'invalid_input' | 'review_required' | 'not_authorized' | 'not_configured' | 'not_installed' | 'settings_busy' | 'session' | 'unexpected';
+export type SwitchErrorCode =
+  | 'invalid_input'
+  | 'review_required'
+  | 'not_authorized'
+  | 'not_configured'
+  | 'not_installed'
+  | 'settings_busy'
+  // Payment approval (issues batch 3, contract section 4): a switch whose dependency is not met.
+  | 'switch_dependency'
+  | 'session'
+  | 'unexpected';
 
 export type SwitchActionResult =
   | {

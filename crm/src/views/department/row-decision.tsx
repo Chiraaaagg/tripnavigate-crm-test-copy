@@ -35,6 +35,10 @@ export interface RowReturn {
   value?: string;
   /** Return is not possible now (approve may still be): the reason in one line. */
   blockedReason?: string | null;
+  /** The row's return button (default "Return with reason"). Payment approval (issues batch 3, 8.2): "Return". */
+  label?: string;
+  /** The reason box label (default "Reason for returning"). Payment approval (issues batch 3, 8.2): "Reason for Purchase". */
+  reasonLabel?: string;
 }
 
 export interface RowDecisionProps {
@@ -142,7 +146,16 @@ export function RowDecision({
     return result;
   };
   const returnDialog: ReturnDialog | undefined = ret
-    ? { formAction: runReturn, label: 'Return with reason', title: ret.title, effect: ret.effect, confirmLabel: ret.confirmLabel, reasonName: reasonField, hiddenFields: returnFields }
+    ? {
+        formAction: runReturn,
+        label: ret.label ?? 'Return with reason',
+        title: ret.title,
+        effect: ret.effect,
+        confirmLabel: ret.confirmLabel,
+        reasonName: reasonField,
+        reasonLabel: ret.reasonLabel ?? RETURN_REASON_LABEL,
+        hiddenFields: returnFields,
+      }
     : undefined;
   const approveDialog: ApproveDialog | undefined = approveConfirm
     ? { ...approveConfirm, formAction: runApproveConfirmed, initialOpen: initialApproveOpen || !!initialApproveResult, initialResult: initialApproveResult }
@@ -185,7 +198,7 @@ export function RowDecision({
           <ApprovalRowActions
             recordName={recordName}
             approve={{ formAction: approve, label: approveLabel, hiddenFields: approveFields }}
-            returnChange={returnOpen && returnDialog ? { ...returnDialog, reasonLabel: RETURN_REASON_LABEL } : undefined}
+            returnChange={returnOpen && returnDialog ? returnDialog : undefined}
             disabledReason={bothBlocked ?? undefined}
           />
         )}
@@ -214,6 +227,7 @@ interface ReturnDialog {
   effect: ReactNode;
   confirmLabel: string;
   reasonName: string;
+  reasonLabel: string;
   hiddenFields: Readonly<Record<string, string>>;
 }
 
@@ -292,7 +306,7 @@ function PartialActions({
           tone="danger"
           reason="required"
           reasonName={ret.reasonName}
-          reasonLabel={RETURN_REASON_LABEL}
+          reasonLabel={ret.reasonLabel}
           formAction={ret.formAction}
           hiddenFields={ret.hiddenFields}
           initialOpen={initialReturnOpen}

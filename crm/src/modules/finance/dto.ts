@@ -22,6 +22,8 @@ import {
   type UnresolvedCashKind,
   type AccountsClaimsPage,
   type AccountsClaimView,
+  type ClaimProofAccountsView,
+  type ClaimProofSalesView,
   type AccountsExpenseRecordsPage,
   PAYMENT_CLAIM_DISPLAY_STATUSES,
   PAYMENT_CLAIM_STATUSES,
@@ -310,6 +312,53 @@ const claimActionBlock = z.enum(['own_record', 'deal_conflict', 'wrong_state', '
 const maskedAccountOrNull = z.string().regex(/^XXXX[0-9]{4}$/).nullable();
 const maskedUpiOrNull = z.string().regex(/^.\*\*\*@[a-z]+$/).nullable();
 
+/** Batch 4 (BN3): a proof file Sales attached to a reported payment (Sales view: stored or failed rows). */
+export const ClaimProofSalesSchema = z.object({
+  proofId: uuid,
+  fileName: z.string().min(1),
+  status: z.enum(['stored', 'failed']),
+}) satisfies z.ZodType<ClaimProofSalesView>;
+
+/** Batch 4 (BN3): the Accounts view of a stored proof file. */
+export const ClaimProofAccountsSchema = z.object({
+  proofId: uuid,
+  fileName: z.string().min(1),
+  mime: z.string().min(1),
+  sizeBytes: z.number().int().positive(),
+  uploadedByName: nullableText,
+  storedAt: timestamp,
+}) satisfies z.ZodType<ClaimProofAccountsView>;
+
+/** Batch 4 (BN3, 20261219000210): payment_claim_proof_begin. */
+export const ClaimProofBeginResultSchema = z.object({
+  outcome: z.enum(['created', 'existing']),
+  proofId: uuid,
+  objectPath: z.string().regex(/^[0-9a-f-]{36}\/claim-proof\/[0-9a-f-]{36}\/[0-9a-f-]{36}$/),
+});
+
+/** payment_claim_proof_finish. */
+export const ClaimProofFinishResultSchema = z.object({
+  proofId: uuid,
+  // Review: 'removed' when the row was removed while the file uploaded; reason when a finish(true) was
+  // refused (the claim was handled meanwhile, or 3 files were already stored).
+  status: z.enum(['stored', 'failed', 'removed']),
+  reason: z.enum(['wrong_state', 'stored_limit']).optional(),
+});
+
+/** payment_claim_proof_remove: objectPath null when the proof was already removed. */
+export const ClaimProofRemoveResultSchema = z.object({
+  proofId: uuid,
+  status: z.literal('removed'),
+  objectPath: z.string().regex(/^[0-9a-f-]{36}\/claim-proof\/[0-9a-f-]{36}\/[0-9a-f-]{36}$/).nullable(),
+});
+
+/** payment_claim_proof_authorize_download. */
+export const ClaimProofDownloadSchema = z.object({
+  objectPath: z.string().regex(/^[0-9a-f-]{36}\/claim-proof\/[0-9a-f-]{36}\/[0-9a-f-]{36}$/),
+  fileName: z.string().min(1),
+  mime: z.string().min(1),
+});
+
 export const AccountsClaimViewSchema = z.object({
   claimId: uuid,
   status: claimStatus,
@@ -348,6 +397,8 @@ export const AccountsClaimViewSchema = z.object({
   rowVersion: z.number().int().positive(),
   possibleReceiptIds: z.array(uuid),
   actions: z.object({ recordReceipt: claimActionBlock, linkReceipt: claimActionBlock, markNotReceived: claimActionBlock }),
+  // Batch 4 (BN3, 20261219000220): stored proof files from Sales. Default [] so a database without 0220 still parses.
+  proofs: z.array(ClaimProofAccountsSchema).optional().default([]),
 }) satisfies z.ZodType<AccountsClaimView>;
 
 export const SalesPaymentClaimsSchema = z.object({
@@ -390,6 +441,9 @@ export const SalesPaymentClaimsSchema = z.object({
         reportedAt: timestamp,
         rowVersion: z.number().int().positive(),
         canWithdraw: z.boolean(),
+        // Batch 4 (BN3, 20261219000220): defaults so a database without 0220 still parses.
+        proofs: z.array(ClaimProofSalesSchema).optional().default([]),
+        canAttachProof: z.boolean().optional().default(false),
       }),
     ),
 }) satisfies z.ZodType<SalesPaymentClaims>;

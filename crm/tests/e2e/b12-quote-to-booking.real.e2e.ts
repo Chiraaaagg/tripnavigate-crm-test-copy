@@ -370,6 +370,15 @@ test.describe('B1.2 Lead to booking journey, no quotation (real local stack)', (
       await expect.poll(() => db(async (client) => (await client.query<{ n: string }>(
         'select count(*)::text as n from public.booking_version_instalments where deal_id = $1', [dealId])).rows[0]!.n), { timeout: 30_000 }).toBe('2');
       await expect(sales.locator('#pill-plan')).toHaveAttribute('data-state', 'saved', { timeout: 30_000 });
+      // Batch 4 (BN3, item 12): the first saved plan of a draft asks once whether the advance was received (only
+      // where payments can be reported), once focus has left the instalment rows. This journey answers
+      // "Not yet", which changes nothing.
+      await sales.locator('#plan-heading').focus();
+      const advanceAsk = sales.getByRole('dialog', { name: /^Has this (advance|payment) been received\?$/ });
+      if (await advanceAsk.waitFor({ state: 'visible', timeout: 5_000 }).then(() => true, () => false)) {
+        await advanceAsk.getByRole('button', { name: 'Not yet' }).click();
+        await expect(advanceAsk).toBeHidden();
+      }
 
       // The customer's written OK is uploaded in Book now (its own card, change 9): no quotation acceptance exists.
       // Declutter DC2 (dc2-brief step 3): the card is "Customer’s written OK" and the file label reads

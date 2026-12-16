@@ -2,7 +2,8 @@
 
 import { Plus } from 'lucide-react';
 import Link from 'next/link';
-import { useActionState, useId, useState } from 'react';
+import { useActionState, useId, useMemo, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { HandForm, useSavedKey } from '@/components/hand-form';
 import { Button } from '@/components/ui/button';
 import { Drawer, DrawerBody, DrawerContent, DrawerDescription, DrawerHeader, DrawerTitle, DrawerTrigger } from '@/components/ui/drawer';
@@ -15,6 +16,8 @@ import { Select } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import { formatPaise } from '@/modules/deals/dto';
 import { paiseToRupeesInput } from '@/modules/fulfilment/forms';
+import { type NightCounts, PU2_TEXT, QUOTE_FIELD_TEXT, type SupplierChoice } from '@/modules/procurement/contracts';
+import { formatEmailRupees } from '@/modules/procurement/email-draft';
 import { PFIELD } from '@/modules/procurement/forms';
 import {
   DOCUMENT_KIND_LABEL,
@@ -26,7 +29,8 @@ import {
 } from '@/modules/supplier-money/contracts';
 import { guard, Hidden, ResultLine, Submit, useRequestId, type DecisionAction, type UiResult } from '../accounts/supplier-forms';
 import type { CatalogueHotelOption, CatalogueHotelSearch, QuoteCatalogueHotel } from '../suppliers/types';
-import { rupeesToPaise, wholeStayFromPerNight } from './purchase-vm';
+import { canUsePerNight, paiseToRupeesText, rupeesToPaise, stayBreakdownText, stayTotalPaise } from './purchase-vm';
+import { SupplierPicker, type SupplierPickValue } from './supplier-picker';
 import { OfferContractBlock, type RawRateLookupAction } from '@/views/rate-contracts/offer-block';
 
 /*
@@ -42,18 +46,58 @@ const ACCEPT = SUPPLIER_MONEY_MIME.join(',');
 // Rates
 // ---------------------------------------------------------------------------
 
-/** "Add rate": supplier, amount for the whole stay (or per room per night, which fills it), short note. */
+/** Group ids of the suppliers who sell the hotel offered: the booked catalogue hotel's sellers, in the given list. */
+function sellerIdsFor(catalogue: QuoteCatalogueHotel | null | undefined, hotelId: string, suppliers: readonly SupplierChoice[]): string[] {
+  if (!catalogue || !hotelId || hotelId !== catalogue.catalogueHotelId) return [];
+  const known = new Set(suppliers.map((s) => s.supplierId));
+  return catalogue.hotelSuppliers.map((h) => h.supplierId).filter((id) => known.has(id));
+}
+
+/** Preselection (PU2 5.1): the first "Sell this hotel" supplier; else the only supplier; else nothing. */
+export function initialRatePick(firstIds: readonly string[], suppliers: readonly SupplierChoice[]): SupplierPickValue {
+  const first = firstIds[0];
+  if (first) return { supplierId: first };
+  return suppliers.length === 1 ? { supplierId: suppliers[0]!.supplierId } : null;
+}
+
+type RateProblem = 'supplier' | 'room' | 'extraBed' | 'noBed' | 'amount';
+
+/** Which form field a refusal from the server names (PU2 5.6), when it names one. */
+function refusedRateField(field: string | undefined): RateProblem | null {
+  switch (field) {
+    case 'supplierId':
+    case 'supplierHotelId':
+      return 'supplier';
+    case 'roomNightPaise':
+      return 'room';
+    case 'extraBedNightPaise':
+      return 'extraBed';
+    case 'noBedNightPaise':
+      return 'noBed';
+    default:
+      return null;
+  }
+}
+
+/**
+ * "Add rate" (PU2, items 14 and 16): "Supplier or hotel" (one type-ahead over
+ * every supplier that is not flight-only and, on a hotel task, the hotel
+ * list; a hotel without a supplier record gets one when the rate is saved),
+ * then, on a hotel task with rooms and dates, three per-night rates and the
+ * worked-out "Total for the stay" (or "The hotel gave one amount": the
+ * whole-stay amount), and a short note. Values of the hidden mode stay in
+ * state and are not sent. Refusals keep what was typed.
+ */
 export function AddRateForm({
   taskId,
   action,
   suppliers,
   serviceName,
-  rooms,
-  nights,
   hotel,
   catalogue,
   searchHotels,
   contract,
+  stayCounts,
 }: {
   /**
    * Accounts phase 3 (contract 9.2, 9.3 E9, screen 15.9): the contract rate block for a hotel offer from
@@ -62,11 +106,12 @@ export function AddRateForm({
   contract?: { enabled: boolean; rawLookup: RawRateLookupAction; stay: { checkIn: string; checkOut: string; rooms: number } } | null;
   taskId: string;
   action: DecisionAction;
-  suppliers: Array<{ supplierId: string; name: string }>;
+  suppliers: SupplierChoice[];
   /** Hotel name (hotel) or the service title: the offer is for this service. */
   serviceName: string;
-  rooms: number;
-  nights: number;
+  /** Kept for callers; PU2 reads the counts from stayCounts. */
+  rooms?: number;
+  nights?: number;
   hotel: boolean;
   /**
    * Accounts phase 2 (contract 13.4): the booking's catalogue hotel and the suppliers who sell it
@@ -75,41 +120,113 @@ export function AddRateForm({
   catalogue?: QuoteCatalogueHotel | null;
   /** Hotel list type-ahead (another catalogue hotel may be chosen; free text stays allowed). */
   searchHotels?: CatalogueHotelSearch | null;
+  /** PU2: the booking's counts (purchase_workspace stayCounts); per-night rates need at least 1 room and 1 night. */
+  stayCounts?: NightCounts | null;
 }) {
   const [state, run] = useActionState((prev: UiResult | null, fd: FormData) => guard(action)(prev as never, fd), null);
   const requestId = useRequestId(state);
   const base = useId();
+  const T = PU2_TEXT;
   const picker = hotel && (!!catalogue || !!searchHotels);
-  const [hotelText, setHotelText] = useState(catalogue?.catalogueHotelName ?? serviceName);
-  const [hotelId, setHotelId] = useState(catalogue?.catalogueHotelId ?? '');
-  const sellers = picker && catalogue && hotelId && hotelId === catalogue.catalogueHotelId ? catalogue.hotelSuppliers : [];
-  const sellerIds = new Set(sellers.map((x) => x.supplierId));
-  const firstGroup = suppliers.filter((x) => sellerIds.has(x.supplierId));
-  const otherGroup = suppliers.filter((x) => !sellerIds.has(x.supplierId));
-  const [supplierId, setSupplierId] = useState((firstGroup[0] ?? suppliers[0])?.supplierId ?? '');
+  const defaultHotelText = catalogue?.catalogueHotelName ?? serviceName;
+  const defaultHotelId = catalogue?.catalogueHotelId ?? '';
+  const [hotelText, setHotelText] = useState(defaultHotelText);
+  const [hotelId, setHotelId] = useState(defaultHotelId);
+  const firstIdsKey = sellerIdsFor(catalogue, hotelId, suppliers).join(',');
+  const firstIds = useMemo(() => (firstIdsKey ? firstIdsKey.split(',') : []), [firstIdsKey]);
+  const hotelSearch = hotel ? (searchHotels ?? null) : null;
+  const [pick, setPick] = useState<SupplierPickValue>(() => initialRatePick(firstIds, suppliers));
+  const [pickedHotel, setPickedHotel] = useState<CatalogueHotelOption | null>(null);
+  const counts = hotel && canUsePerNight(stayCounts) ? stayCounts : null;
+  const [mode, setMode] = useState<'night' | 'lump'>(counts ? 'night' : 'lump');
+  const perNight = mode === 'night' && counts !== null;
+  const [room, setRoom] = useState('');
+  const [extraBed, setExtraBed] = useState('');
+  const [noBed, setNoBed] = useState('');
   const [amount, setAmount] = useState('');
-  const [perNight, setPerNight] = useState('');
   const [note, setNote] = useState('');
-  const [problem, setProblem] = useState<string | null>(null);
+  const [problems, setProblems] = useState<Partial<Record<RateProblem, string>>>({});
+  // What was submitted, to tell a supplier record made from a hotel now (PU2 5.1 success line).
+  const [submitted, setSubmitted] = useState<{ hotelName: string; knownIds: Set<string> } | null>(null);
   const [seen, setSeen] = useState(state);
   if (state !== seen) {
     setSeen(state);
     if (state?.ok) {
+      setRoom('');
+      setExtraBed('');
+      setNoBed('');
       setAmount('');
-      setPerNight('');
       setNote('');
+      setProblems({});
+      const data = state.data as { supplierId?: string | null } | undefined;
+      if (data?.supplierId) {
+        setPick({ supplierId: data.supplierId });
+        setPickedHotel(null);
+      }
     }
   }
-  if (suppliers.length === 0) {
+
+  const total = counts ? stayTotalPaise({ roomRupees: room, extraBedRupees: extraBed, noBedRupees: noBed }, counts) : null;
+  const totalRupees = total?.ok ? paiseToRupeesText(total.paise) : '';
+  const breakdown = counts ? stayBreakdownText({ roomRupees: room, extraBedRupees: extraBed, noBedRupees: noBed }, counts) : null;
+  // The supplier the contract block compares against (a hotel pick has no supplier record yet).
+  const supplierIdForContract = pick && 'supplierId' in pick ? pick.supplierId : '';
+
+  // A hotel can be picked on a hotel task even when no supplier exists yet.
+  if (suppliers.length === 0 && !(hotel && hotelSearch)) {
     return (
       <Notice tone="info">
         <p>
-          No active supplier for this service yet. <Link href="/app/purchase/suppliers">Add a supplier</Link> first, then come back.
+          No active supplier for this service yet. <Link href={T.addSupplierHref}>{T.addSupplierLink}</Link> first, then come back.
         </p>
       </Notice>
     );
   }
-  const perNightHint = hotel ? `Optional. Fills the total for ${rooms} ${rooms === 1 ? 'room' : 'rooms'} × ${nights} ${nights === 1 ? 'night' : 'nights'}.` : undefined;
+
+  const refused = state && !state.ok ? refusedRateField((state as { field?: string }).field) : null;
+  const problemOf = (k: RateProblem): string | undefined => problems[k] ?? (refused === k && state && !state.ok ? state.message : undefined);
+  const fid = (k: RateProblem) => `${base}-${k}`;
+  // The link that was clicked unmounts with the mode it belongs to: render the
+  // other mode now and move focus to its first field, so focus never drops to the page.
+  const switchMode = (next: 'night' | 'lump') => {
+    flushSync(() => setMode(next));
+    document.getElementById(fid(next === 'night' ? 'room' : 'amount'))?.focus();
+  };
+
+  const check = (): Partial<Record<RateProblem, string>> => {
+    const p: Partial<Record<RateProblem, string>> = {};
+    if (!pick) p.supplier = T.pickRequired;
+    if (perNight && counts) {
+      const t = stayTotalPaise({ roomRupees: room, extraBedRupees: extraBed, noBedRupees: noBed }, counts);
+      if (!t.ok) {
+        if (t.field === 'room' || t.field === 'total') p.room = T.roomRequired;
+        else if (t.field === 'extraBed') p.extraBed = counts.extraBeds > 0 ? T.extraBedRequired(counts.extraBeds) : QUOTE_FIELD_TEXT.extraBedNightPaise;
+        else p.noBed = counts.childrenWithoutBed > 0 ? T.noBedRequired(counts.childrenWithoutBed) : QUOTE_FIELD_TEXT.noBedNightPaise;
+      }
+    } else if (!rupeesToPaise(amount)) {
+      p.amount = 'Enter the supplier’s amount in rupees, for example 42000.';
+    }
+    return p;
+  };
+
+  const hiddenSupplier: Record<string, string> = pick ? ('supplierId' in pick ? { [PFIELD.supplierId]: pick.supplierId } : { [PFIELD.supplierHotelId]: pick.hotelId }) : {};
+  const hiddenBase: Record<string, string> = picker
+    ? { [PFIELD.taskId]: taskId, [PFIELD.requestId]: requestId, [PFIELD.catalogueHotelId]: hotelId }
+    : { [PFIELD.taskId]: taskId, [PFIELD.requestId]: requestId, [PFIELD.hotelName]: serviceName };
+  const created =
+    state?.ok && submitted && (state.data as { fromHotel?: boolean; supplierId?: string | null } | undefined)?.fromHotel
+      ? (() => {
+          const id = (state.data as { supplierId?: string | null }).supplierId;
+          return id && !submitted.knownIds.has(id) ? submitted.hotelName : null;
+        })()
+      : null;
+  const shownState: UiResult | null = created && state?.ok ? { ...state, message: T.supplierCreated(created) } : state;
+
+  const supplierLabel = hotel ? T.pickerLabelHotel : T.pickerLabel;
+  const supplierHint = hotel ? T.pickerHintHotel : undefined;
+  const extraCount = counts?.extraBeds ?? 0;
+  const noBedCount = counts?.childrenWithoutBed ?? 0;
+
   return (
     <HandForm
       action={run}
@@ -117,17 +234,27 @@ export function AddRateForm({
       aria-label="Add a rate"
       className="flex flex-col gap-3"
       onSubmit={(e) => {
-        if (!rupeesToPaise(amount)) {
+        const p = check();
+        setProblems(p);
+        const order: RateProblem[] = ['supplier', 'room', 'extraBed', 'noBed', 'amount'];
+        const first = order.find((k) => p[k]);
+        if (first) {
           e.preventDefault();
-          setProblem('Enter the supplier’s amount in rupees, for example 42000.');
-          document.getElementById(`${base}-amount`)?.focus();
+          document.getElementById(fid(first))?.focus();
           return;
         }
-        setProblem(null);
+        setSubmitted({
+          hotelName: pickedHotel?.name ?? '',
+          knownIds: new Set(suppliers.map((s) => s.supplierId)),
+        });
+      }}
+      onKeyDown={(e) => {
+        // Enter in the type-ahead picks an option; it never submits the form.
+        if (e.key === 'Enter' && e.target instanceof HTMLInputElement && e.target.getAttribute('role') === 'combobox') e.preventDefault();
       }}
     >
-      <ResultLine state={state} />
-      <Hidden fields={picker ? { [PFIELD.taskId]: taskId, [PFIELD.requestId]: requestId, catalogueHotelId: hotelId } : { [PFIELD.taskId]: taskId, [PFIELD.requestId]: requestId, [PFIELD.hotelName]: serviceName }} />
+      <ResultLine state={shownState} />
+      <Hidden fields={{ ...hiddenBase, ...hiddenSupplier, ...(perNight ? { [PFIELD.quotedCostRupees]: totalRupees } : {}) }} />
       {picker ? (
         <Field
           htmlFor={`${base}-hotel`}
@@ -166,73 +293,123 @@ export function AddRateForm({
           )}
         </Field>
       ) : null}
-      <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
-        <Field htmlFor={`${base}-supplier`} label="Supplier" hint={firstGroup.length > 0 ? 'Suppliers who sell this hotel come first.' : undefined}>
-          <Select id={`${base}-supplier`} name={PFIELD.supplierId} value={supplierId} onChange={(e) => setSupplierId(e.target.value)} aria-describedby={firstGroup.length > 0 ? `${base}-supplier-hint` : undefined}>
-            {firstGroup.length > 0 ? (
+      <Field htmlFor={fid('supplier')} label={supplierLabel} hint={supplierHint} error={problemOf('supplier')}>
+        <SupplierPicker
+          id={fid('supplier')}
+          suppliers={suppliers}
+          firstIds={firstIds}
+          searchHotels={hotelSearch}
+          value={pick}
+          onChange={(value, picked) => {
+            setPick(value);
+            setPickedHotel(picked ?? null);
+            if (problems.supplier) setProblems((p) => ({ ...p, supplier: undefined }));
+            // Picking a hotel also fills "Hotel offered" while it still shows the booked hotel.
+            if (picked && picker && hotelId === defaultHotelId && hotelText === defaultHotelText) {
+              setHotelText(picked.name);
+              setHotelId(picked.hotelId);
+            }
+          }}
+          invalid={!!problemOf('supplier')}
+          aria-describedby={fieldDescribedBy(fid('supplier'), { hint: supplierHint, error: problemOf('supplier') })}
+        />
+      </Field>
+      {perNight && counts ? (
+        <>
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+            <Field htmlFor={fid('room')} label={T.roomLabel} hint={T.roomHint(counts.rooms, counts.nights)} error={problemOf('room')}>
+              <MoneyInput
+                id={fid('room')}
+                name={PFIELD.roomNightRupees}
+                value={room}
+                onChange={(e) => setRoom(e.target.value)}
+                invalid={!!problemOf('room')}
+                aria-required="true"
+                aria-describedby={fieldDescribedBy(fid('room'), { hint: true, error: problemOf('room') })}
+              />
+            </Field>
+            <Field htmlFor={fid('extraBed')} label={T.extraBedLabel} optional={extraCount === 0} hint={T.extraBedHint(extraCount)} error={problemOf('extraBed')}>
+              <MoneyInput
+                id={fid('extraBed')}
+                name={PFIELD.extraBedNightRupees}
+                value={extraBed}
+                onChange={(e) => setExtraBed(e.target.value)}
+                invalid={!!problemOf('extraBed')}
+                aria-required={extraCount > 0 ? 'true' : undefined}
+                aria-describedby={fieldDescribedBy(fid('extraBed'), { hint: true, error: problemOf('extraBed') })}
+              />
+            </Field>
+            <Field htmlFor={fid('noBed')} label={T.noBedLabel} optional={noBedCount === 0} hint={T.noBedHint(noBedCount)} error={problemOf('noBed')}>
+              <MoneyInput
+                id={fid('noBed')}
+                name={PFIELD.noBedNightRupees}
+                value={noBed}
+                onChange={(e) => setNoBed(e.target.value)}
+                invalid={!!problemOf('noBed')}
+                aria-required={noBedCount > 0 ? 'true' : undefined}
+                aria-describedby={fieldDescribedBy(fid('noBed'), { hint: true, error: problemOf('noBed') })}
+              />
+            </Field>
+          </div>
+          <div role="status" aria-live="polite" className="flex flex-col gap-0.5 rounded-control border border-line bg-wash px-3 py-2">
+            {total?.ok ? (
               <>
-                <optgroup label="Sell this hotel">
-                  {firstGroup.map((s) => (
-                    <option key={s.supplierId} value={s.supplierId}>
-                      {s.name}
-                    </option>
-                  ))}
-                </optgroup>
-                {otherGroup.length > 0 ? (
-                  <optgroup label="Other suppliers">
-                    {otherGroup.map((s) => (
-                      <option key={s.supplierId} value={s.supplierId}>
-                        {s.name}
-                      </option>
-                    ))}
-                  </optgroup>
-                ) : null}
+                <p className="m-0 font-semibold text-ink">{T.totalLine(formatEmailRupees(total.paise.toString()))}</p>
+                {breakdown ? <p className="m-0 text-sm text-quiet">{breakdown}</p> : null}
               </>
             ) : (
-              suppliers.map((s) => (
-                <option key={s.supplierId} value={s.supplierId}>
-                  {s.name}
-                </option>
-              ))
+              <p className="m-0 text-copy">{T.totalIncomplete}</p>
             )}
-          </Select>
-        </Field>
-        <Field htmlFor={`${base}-amount`} label={hotel ? 'Amount for the whole stay (₹)' : 'Amount for the service (₹)'} hint={hotel ? 'All rooms, all nights.' : undefined} error={problem}>
-          <MoneyInput
-            id={`${base}-amount`}
-            name={PFIELD.quotedCostRupees}
-            value={amount}
-            onChange={(e) => setAmount(e.target.value)}
-            invalid={!!problem}
-            aria-describedby={fieldDescribedBy(`${base}-amount`, { hint: hotel, error: problem })}
-          />
-        </Field>
-        {hotel ? (
-          <Field htmlFor={`${base}-pernight`} label="Or per room per night (₹)" hint={perNightHint}>
-            <MoneyInput
-              id={`${base}-pernight`}
-              name={PFIELD.perRoomNightRupees}
-              value={perNight}
-              onChange={(e) => {
-                setPerNight(e.target.value);
-                const total = wholeStayFromPerNight(e.target.value, rooms, nights);
-                if (total) setAmount(total);
-              }}
-              aria-describedby={`${base}-pernight-hint`}
-            />
-          </Field>
-        ) : null}
-      </div>
+          </div>
+          <div>
+            <Button type="button" variant="link" onClick={() => switchMode('lump')}>
+              {T.lumpLink}
+            </Button>
+          </div>
+        </>
+      ) : (
+        <>
+          {hotel && !counts ? (
+            <Notice tone="info">
+              <p>{T.noCountsNotice}</p>
+            </Notice>
+          ) : null}
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+            <Field
+              htmlFor={fid('amount')}
+              label={hotel ? T.lumpLabel : 'Amount for the service (₹)'}
+              hint={hotel ? T.lumpHint : undefined}
+              error={problemOf('amount')}
+            >
+              <MoneyInput
+                id={fid('amount')}
+                name={PFIELD.quotedCostRupees}
+                value={amount}
+                onChange={(e) => setAmount(e.target.value)}
+                invalid={!!problemOf('amount')}
+                aria-describedby={fieldDescribedBy(fid('amount'), { hint: hotel, error: problemOf('amount') })}
+              />
+            </Field>
+          </div>
+          {counts ? (
+            <div>
+              <Button type="button" variant="link" onClick={() => switchMode('night')}>
+                {T.perNightLink}
+              </Button>
+            </div>
+          ) : null}
+        </>
+      )}
       {hotel && contract?.enabled ? (
         <OfferContractBlock
           enabled
           rawLookup={contract.rawLookup}
           taskId={taskId}
-          supplierId={supplierId}
+          supplierId={supplierIdForContract}
           hotelId={hotelId}
           hotelName={hotelId ? hotelText : null}
           stay={contract.stay}
-          quotedRupees={amount}
+          quotedRupees={perNight ? totalRupees : amount}
           reasonError={state && !state.ok && (state as { field?: string }).field === 'contractDeviationReason' ? state.message : null}
         />
       ) : null}

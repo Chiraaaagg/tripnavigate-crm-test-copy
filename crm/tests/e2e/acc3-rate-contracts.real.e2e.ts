@@ -127,8 +127,13 @@ test('6. rate contracts (closed area): sheet → drafts → Manager approves in 
   // notice) even with the rate-contract switch On; the database still asks for the deviation reason (below).
   await pur.page.goto(ROUTES.purchaseTask(task!.id));
   const form = pur.page.getByRole('form', { name: 'Add a rate' });
-  await expect(form.getByLabel('Supplier', { exact: true })).toBeVisible();
-  await form.getByLabel('Supplier', { exact: true }).selectOption({ label: `E2E Rate Stays ${stamp}` });
+  // Issues batch 2 (PU2, items 13 and 14): the type-ahead "Supplier or hotel" and the one-amount mode.
+  const pickBox = form.getByLabel('Supplier or hotel', { exact: true });
+  await expect(pickBox).toBeVisible();
+  await pickBox.fill(`E2E Rate Stays ${stamp}`);
+  await form.getByRole('option', { name: new RegExp(`^E2E Rate Stays ${stamp}, `) }).first().click();
+  const lump = form.getByRole('button', { name: 'The hotel gave one amount', exact: true });
+  if (await lump.count()) await lump.click();
   await form.getByLabel('Amount for the whole stay (₹)').fill(String((BigInt(look.totalPaise) + 100000n) / 100n));
   await expect(form.getByRole('group', { name: /^Contract rate/ })).toHaveCount(0);
   await expect(form.getByText(/^Contract rate ₹/)).toHaveCount(0);

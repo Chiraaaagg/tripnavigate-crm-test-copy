@@ -4,7 +4,7 @@ import { createElement, type FunctionComponent } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import type { PurchaseTaskSummary, PurchaseTaskView } from '@/modules/fulfilment/contracts';
-import type { PurchaseQueueFlags } from '@/modules/procurement/contracts';
+import type { PretourSummary, PurchaseQueueFlags } from '@/modules/procurement/contracts';
 import type { PurchasePaymentRequestView } from '@/modules/supplier-money/contracts';
 import { taskTabsFor, type TaskTab } from '@/modules/settings/contracts';
 import { matchesSearch, parseQueueQuery, parseQueueShow, queueAddress, QUEUE_SEARCH_MAX, sortQueue } from '@/views/department/queue-show';
@@ -76,7 +76,20 @@ const transfer = (over: Partial<PurchaseTaskSummary> = {}) =>
     ...over,
   });
 
-const flag = (over: Partial<PurchaseQueueFlags> = {}): PurchaseQueueFlags => ({ goAheadState: 'not_requested', tripCancelled: false, ...over });
+const flag = (over: Partial<PurchaseQueueFlags> = {}): PurchaseQueueFlags => ({ goAheadState: 'not_requested', tripCancelled: false, pretour: null, ...over });
+
+// PU2 (item 21): the list summary of a check before travel (no driver field).
+const pretour = (over: Partial<PretourSummary> = {}): PretourSummary => ({
+  kind: 'hotel_reconfirm',
+  startOn: '2026-12-20',
+  dueOn: '2026-12-17',
+  state: 'due',
+  doneAt: null,
+  doneByName: null,
+  rowVersion: 0,
+  canDo: true,
+  ...over,
+});
 
 describe('queue address values (server allowlist)', () => {
   it('reads q, chip and sort; unknown values fall back, never an error', () => {
@@ -208,6 +221,46 @@ describe('Purchase chips and rows', () => {
     expect(manager).not.toContain('/app/purchase/payments');
     expect(manager).not.toContain('Open to take');
     expect(manager).not.toMatch(/>Take<span/);
+  });
+
+  it('PU2: the "Reconfirm before travel" chip counts confirmed rows whose check is due now', () => {
+    expect(PURCHASE_QUEUE_CHIPS).toEqual(['goahead', 'budget', 'open', 'pretour', 'confirmed', 'cancelled']);
+    const due = { d: flag({ goAheadState: 'approved', pretour: pretour() }) };
+    expect(purchaseChipMatches('pretour', done, due)).toBe(true);
+    for (const state of ['upcoming', 'done', 'missed'] as const) {
+      expect(purchaseChipMatches('pretour', done, { d: flag({ pretour: pretour({ state }) }) }), state).toBe(false);
+    }
+    expect(purchaseChipMatches('pretour', done, flags)).toBe(false);
+    expect(purchaseChipMatches('pretour', done, {})).toBe(false);
+    const m = purchaseQueueModel([mine, other, done, open], 'all', { q: '', chip: 'pretour', sort: 'soonest' }, due);
+    expect(m.rows.map((r) => r.taskId)).toEqual(['d']);
+    expect(m.chipCounts.pretour).toBe(1);
+    // A confirmed task of yours whose check is due stays under Mine; once done it leaves.
+    expect(purchaseQueueModel([done], 'mine', { q: '', chip: null, sort: 'soonest' }, due).rows.map((r) => r.taskId)).toEqual(['d']);
+    expect(purchaseQueueModel([done], 'mine', { q: '', chip: null, sort: 'soonest' }, { d: flag({ pretour: pretour({ state: 'done' }) }) }).rows).toEqual([]);
+  });
+
+  it('PU2: row Next step for a check before travel; the status cell stays "Confirmed"', () => {
+    const due = { d: flag({ goAheadState: 'approved', pretour: pretour() }) };
+    expect(purchaseRowNext(done, due, true)).toEqual({
+      text: 'Reconfirm with the hotel by 20 Dec 2026',
+      button: { label: 'Continue', href: '/app/purchase/d?tab=work#work-pretour' },
+    });
+    // Not the holder, or a viewer who cannot take tasks: words only.
+    expect(purchaseRowNext({ ...done, assignedToYou: false, assigneeName: 'Synthetic Colleague' }, due, true)).toEqual({ text: 'Reconfirm with the hotel by 20 Dec 2026' });
+    expect(purchaseRowNext(done, due, false)).toEqual({ text: 'Reconfirm with the hotel by 20 Dec 2026' });
+    const car = transfer({ taskId: 'd', status: 'supplier_confirmed', assignedToYou: true, assigneeName: 'Synthetic Purchase' });
+    expect(purchaseRowNext(car, { d: flag({ pretour: pretour({ kind: 'driver_details' }) }) }, true).text).toBe('Save the driver’s details by 20 Dec 2026');
+    expect(purchaseRowNext(done, { d: flag({ pretour: pretour({ state: 'done', doneAt: '2026-12-18T05:30:00+00:00' }) }) }, true)).toEqual({ text: 'Reconfirmed on 18 Dec 2026' });
+    expect(purchaseRowNext(car, { d: flag({ pretour: pretour({ kind: 'driver_details', state: 'done', doneAt: '2026-12-18T05:30:00+00:00' }) }) }, true)).toEqual({ text: 'Driver details saved' });
+    // Upcoming and missed read as today.
+    for (const state of ['upcoming', 'missed'] as const) {
+      expect(purchaseRowNext(done, { d: flag({ pretour: pretour({ state }) }) }, true)).toEqual({ text: 'Nothing waiting' });
+    }
+    const html = render(PurchaseQueuePage, { queue: { tasks: [done] }, canTakeTasks: true, show: 'all', flags: due, query: { q: '', chip: null, sort: 'soonest' } });
+    expect(html).toContain('Confirmed');
+    expect(html).toContain('Reconfirm before travel');
+    expect(html).toContain('href="/app/purchase/d?tab=work#work-pretour"');
   });
 
   it('a not-taken row shows "Take" only, without the words beside it (no take action here: a link to the task)', () => {

@@ -51,7 +51,13 @@ export const REQUIRED_REASON_FAMILIES: readonly RequiredReasonFamily[] = ['finan
 export const REAL_WORK_SWITCHES: readonly ChangeableSwitchKey[] = ['service_items_enabled', 'visa_passport_tasks_enabled'];
 
 /** Declutter change-over switches (build contract section 1): money approval and checking rules, reason required. */
-export const MONEY_RULE_SWITCHES: readonly ChangeableSwitchKey[] = ['package_single_approval', 'payments_tracking', 'receipt_one_person'];
+export const MONEY_RULE_SWITCHES: readonly ChangeableSwitchKey[] = [
+  'package_single_approval',
+  'payments_tracking',
+  'receipt_one_person',
+  // Payment approval (issues batch 3, contract 8.7): listed with the money rule switches (reason required).
+  'supplier_payment_approval',
+];
 
 /** The family of a switch of the shared change action, or null when it is outside the four (optional reason). */
 export function switchFamily(key: ChangeableSwitchKey): RequiredReasonFamily | null {

@@ -15,6 +15,7 @@ import {
 import { removeTravellerIdProofAction, retryIdProofCopyAction, uploadTravellerIdProofAction } from '@/modules/fulfilment/server/id-proof-actions';
 import { addServiceItemAction, saveServiceItemAction } from '@/modules/fulfilment/server/intake-actions';
 import {
+  attachClaimProofBookAction,
   createPartyBookAction,
   dismissPrefillNoticeBookAction,
   fillEmptyPrefillBookAction,
@@ -22,6 +23,7 @@ import {
   pickPartyBookAction,
   refreshFromBitrixBookAction,
   removeBookingEvidenceBookAction,
+  removeClaimProofBookAction,
   removeServiceItemBookAction,
   reportPaymentClaimBookAction,
   searchHotelsBookAction,
@@ -138,6 +140,9 @@ export const BOOKING_FORM_ACTIONS: BookingFormActions = {
   ...BOOKING_FORM_RELIABILITY_ACTIONS,
   // Booking reliability fix batch 2 (B2-2): one passport service per applicant from one selection
   addPassportServices: addPassportServicesAction,
+  // Batch 4 (BN3): proof files on a reported payment ("Attach proof", "Remove")
+  attachClaimProof: attachClaimProofBookAction,
+  removeClaimProof: removeClaimProofBookAction,
 };
 
 /**

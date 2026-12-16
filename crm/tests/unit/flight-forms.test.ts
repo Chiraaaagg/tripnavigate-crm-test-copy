@@ -116,4 +116,15 @@ describe('carrierFromFlightNo', () => {
     expect(valueOf(forms.carrierFromFlightNo('470'))).toBeNull();
     expect(valueOf(forms.carrierFromFlightNo(''))).toBeNull();
   });
+  it('batch 4 (BN3): reads the Book now format "AI - 470" and its hyphen variants', () => {
+    expect(valueOf(forms.carrierFromFlightNo('AI - 470'))).toBe('AI');
+    expect(valueOf(forms.carrierFromFlightNo('AI-470'))).toBe('AI');
+    expect(valueOf(forms.carrierFromFlightNo('AI -470'))).toBe('AI');
+    expect(valueOf(forms.carrierFromFlightNo('6E - 211'))).toBe('6E');
+    expect(valueOf(forms.carrierFromFlightNo('- 470'))).toBeNull();
+    expect(valueOf(forms.carrierFromFlightNo('AI -- 470'))).toBeNull();
+  });
+  it('batch 4 (BN3): "AI - 470" is shown once with its carrier', () => {
+    expect(forms.flightNoText('AI', 'AI - 470')).toBe('AI - 470');
+  });
 });

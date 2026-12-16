@@ -88,5 +88,8 @@ function linkHref(item: NoticeHrefItem): string | null {
       return `/app/deals/${id}?tab=services#changes`;
     case 'rate_contract':
       return `/app/purchase/rate-contracts/${id}`;
+    // Payment approval (contract batch 3, 7.2): bank details to check open the supplier's bank details card.
+    case 'supplier':
+      return `/app/purchase/suppliers/${id}?tab=details#bank-details`;
   }
 }

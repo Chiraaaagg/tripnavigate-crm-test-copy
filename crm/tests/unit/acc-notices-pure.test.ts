@@ -36,7 +36,8 @@ describe('9.1 frozen kinds and templates', () => {
     expect(noticeText({ kind: 'booking_changed', params: { dealReference: 'BX-1001' }, dealReference: 'BX-1001', department: 'purchase' } as never))
       .toBe('BX-1001 booking changed — check the details');
     expect(noticeText({ kind: 'payment_to_record', params: { refNo: 'SP-2026-000001' }, dealReference: 'BX-1001', department: null } as never))
-      .toBe('Payment request SP-2026-000001 approved — record the payment');
+      // Issues batch 3 (contract 8.6): Accounts pays from the bank, then records it.
+      .toBe('Payment request SP-2026-000001 approved. Pay the supplier, then record it.');
   });
   it('urgent tone for 3, 4, 8, 16 (urgent), 19, 20; normal tone only for 1 and 2; others silent', () => {
     const urgent = Object.entries(NOTICE_TONE).filter(([, t]) => t === 'urgent').map(([k]) => k).sort();
