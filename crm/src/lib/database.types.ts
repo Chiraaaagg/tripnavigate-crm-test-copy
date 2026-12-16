@@ -4266,13 +4266,13 @@ isOneToOne: false
                   ]
                 },"purchase_quotes": {
                   Row: {
-                    "cancellation_terms": string | null,"catalogue_hotel_id": string | null,"contract_deviation_reason": string | null,"contract_state": string,"contract_total_paise": number | null,"created_at": string,"created_by": string,"currency": string,"hold_until": string | null,"hotel_name": string,"id": string,"legal_entity_id": string,"meal_plan": string | null,"meal_plan_code": string | null,"note": string | null,"per_room_night_paise": number | null,"quoted_cost_paise": number,"rate_contract_id": string | null,"request_id": string,"room_type": string | null,"room_type_id": string | null,"status": string,"supplier_id": string,"task_id": string,"updated_at": string
+                    "cancellation_terms": string | null,"catalogue_hotel_id": string | null,"contract_deviation_reason": string | null,"contract_state": string,"contract_total_paise": number | null,"created_at": string,"created_by": string,"currency": string,"extra_bed_night_paise": number | null,"hold_until": string | null,"hotel_name": string,"id": string,"legal_entity_id": string,"meal_plan": string | null,"meal_plan_code": string | null,"night_extra_beds": number | null,"night_nights": number | null,"night_no_bed": number | null,"night_rooms": number | null,"no_bed_night_paise": number | null,"note": string | null,"per_room_night_paise": number | null,"quoted_cost_paise": number,"rate_contract_id": string | null,"request_id": string,"room_night_paise": number | null,"room_type": string | null,"room_type_id": string | null,"status": string,"supplier_id": string,"task_id": string,"updated_at": string
                   }
                   Insert: {
-                    "cancellation_terms"?: string | null,"catalogue_hotel_id"?: string | null,"contract_deviation_reason"?: string | null,"contract_state"?: string,"contract_total_paise"?: number | null,"created_at"?: string,"created_by": string,"currency"?: string,"hold_until"?: string | null,"hotel_name": string,"id"?: string,"legal_entity_id": string,"meal_plan"?: string | null,"meal_plan_code"?: string | null,"note"?: string | null,"per_room_night_paise"?: number | null,"quoted_cost_paise": number,"rate_contract_id"?: string | null,"request_id": string,"room_type"?: string | null,"room_type_id"?: string | null,"status"?: string,"supplier_id": string,"task_id": string,"updated_at"?: string
+                    "cancellation_terms"?: string | null,"catalogue_hotel_id"?: string | null,"contract_deviation_reason"?: string | null,"contract_state"?: string,"contract_total_paise"?: number | null,"created_at"?: string,"created_by": string,"currency"?: string,"extra_bed_night_paise"?: number | null,"hold_until"?: string | null,"hotel_name": string,"id"?: string,"legal_entity_id": string,"meal_plan"?: string | null,"meal_plan_code"?: string | null,"night_extra_beds"?: number | null,"night_nights"?: number | null,"night_no_bed"?: number | null,"night_rooms"?: number | null,"no_bed_night_paise"?: number | null,"note"?: string | null,"per_room_night_paise"?: number | null,"quoted_cost_paise": number,"rate_contract_id"?: string | null,"request_id": string,"room_night_paise"?: number | null,"room_type"?: string | null,"room_type_id"?: string | null,"status"?: string,"supplier_id": string,"task_id": string,"updated_at"?: string
                   }
                   Update: {
-                    "cancellation_terms"?: string | null,"catalogue_hotel_id"?: string | null,"contract_deviation_reason"?: string | null,"contract_state"?: string,"contract_total_paise"?: number | null,"created_at"?: string,"created_by"?: string,"currency"?: string,"hold_until"?: string | null,"hotel_name"?: string,"id"?: string,"legal_entity_id"?: string,"meal_plan"?: string | null,"meal_plan_code"?: string | null,"note"?: string | null,"per_room_night_paise"?: number | null,"quoted_cost_paise"?: number,"rate_contract_id"?: string | null,"request_id"?: string,"room_type"?: string | null,"room_type_id"?: string | null,"status"?: string,"supplier_id"?: string,"task_id"?: string,"updated_at"?: string
+                    "cancellation_terms"?: string | null,"catalogue_hotel_id"?: string | null,"contract_deviation_reason"?: string | null,"contract_state"?: string,"contract_total_paise"?: number | null,"created_at"?: string,"created_by"?: string,"currency"?: string,"extra_bed_night_paise"?: number | null,"hold_until"?: string | null,"hotel_name"?: string,"id"?: string,"legal_entity_id"?: string,"meal_plan"?: string | null,"meal_plan_code"?: string | null,"night_extra_beds"?: number | null,"night_nights"?: number | null,"night_no_bed"?: number | null,"night_rooms"?: number | null,"no_bed_night_paise"?: number | null,"note"?: string | null,"per_room_night_paise"?: number | null,"quoted_cost_paise"?: number,"rate_contract_id"?: string | null,"request_id"?: string,"room_night_paise"?: number | null,"room_type"?: string | null,"room_type_id"?: string | null,"status"?: string,"supplier_id"?: string,"task_id"?: string,"updated_at"?: string
                   }
                   Relationships: [
                     {
@@ -6567,6 +6567,43 @@ isOneToOne: false
       referencedColumns: ["task_id","id"]
     }
                   ]
+                },"task_pretour_checks": {
+                  Row: {
+                    "branch_id": string,"confirmed_with": string | null,"deal_id": string,"done_at": string,"done_by": string,"driver_mobile": string | null,"driver_name": string | null,"id": string,"kind": string,"legal_entity_id": string,"note": string | null,"request_id": string,"row_version": number,"service_start_on": string,"task_id": string,"updated_at": string,"vehicle_number": string | null
+                  }
+                  Insert: {
+                    "branch_id": string,"confirmed_with"?: string | null,"deal_id": string,"done_at"?: string,"done_by": string,"driver_mobile"?: string | null,"driver_name"?: string | null,"id"?: string,"kind": string,"legal_entity_id": string,"note"?: string | null,"request_id": string,"row_version"?: number,"service_start_on": string,"task_id": string,"updated_at"?: string,"vehicle_number"?: string | null
+                  }
+                  Update: {
+                    "branch_id"?: string,"confirmed_with"?: string | null,"deal_id"?: string,"done_at"?: string,"done_by"?: string,"driver_mobile"?: string | null,"driver_name"?: string | null,"id"?: string,"kind"?: string,"legal_entity_id"?: string,"note"?: string | null,"request_id"?: string,"row_version"?: number,"service_start_on"?: string,"task_id"?: string,"updated_at"?: string,"vehicle_number"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "task_pretour_checks_done_by_fkey"
+      columns: ["done_by"]
+isOneToOne: false
+      referencedRelation: "staff_profiles"
+      referencedColumns: ["user_id"]
+    },{
+      foreignKeyName: "task_pretour_checks_legal_entity_id_branch_id_deal_id_fkey"
+      columns: ["legal_entity_id","branch_id","deal_id"]
+isOneToOne: false
+      referencedRelation: "deals"
+      referencedColumns: ["legal_entity_id","branch_id","id"]
+    },{
+      foreignKeyName: "task_pretour_checks_legal_entity_id_fkey"
+      columns: ["legal_entity_id"]
+isOneToOne: false
+      referencedRelation: "legal_entities"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "task_pretour_checks_legal_entity_id_task_id_fkey"
+      columns: ["legal_entity_id","task_id"]
+isOneToOne: false
+      referencedRelation: "fulfilment_tasks"
+      referencedColumns: ["legal_entity_id","id"]
+    }
+                  ]
                 },"task_reconfirmations": {
                   Row: {
                     "booking_version_id": string,"budget_paise": number | null,"change_request_id": string,"created_at": string,"evidence_id": string | null,"id": string,"legal_entity_id": string,"new_rate_paise": number | null,"new_reference": string | null,"note": string | null,"over_budget": boolean,"over_budget_approved_at": string | null,"over_budget_approved_by": string | null,"recorded_at": string | null,"recorded_by": string | null,"refused_reason": string | null,"request_id": string | null,"row_version": number,"status": string,"supplier_fee_paise": number | null,"task_id": string,"updated_at": string
@@ -7670,6 +7707,9 @@ isOneToOne: false
 "deal_payment_claims":
 { Args: { "p_deal_id": string }; Returns: Json
                            },
+"deal_pretour_checks":
+{ Args: { "p_deal_id": string }; Returns: Json
+                           },
 "deal_refunds":
 { Args: { "p_deal_id": string }; Returns: Json
                            },
@@ -8184,6 +8224,15 @@ isOneToOne: false
                            },
 "purchase_payment_requests":
 { Args: { "p_scope": string }; Returns: Json
+                           },
+"purchase_pretour_driver_save":
+{ Args: { "p_expected_row_version": number,"p_fields": Json,"p_request_id": string,"p_task_id": string }; Returns: Json
+                           },
+"purchase_pretour_get":
+{ Args: { "p_task_id": string }; Returns: Json
+                           },
+"purchase_pretour_reconfirm":
+{ Args: { "p_expected_row_version": number,"p_fields": Json,"p_request_id": string,"p_task_id": string }; Returns: Json
                            },
 "purchase_quote_add":
 { Args: { "p_fields": Json,"p_request_id": string,"p_task_id": string }; Returns: Json

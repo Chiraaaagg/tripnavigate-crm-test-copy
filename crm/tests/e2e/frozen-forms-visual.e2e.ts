@@ -57,8 +57,10 @@ const BOOK_NOW_SCENARIOS = [
 ] as const;
 const BOOK_NOW_STATES = BOOK_NOW_SCENARIOS.flatMap((s) => (['travellers', 'stay', 'finish'] as const).map((step) => `bookform-${s}--${step}`));
 
+// Issues batch 2 (frozen-forms.json entry PU2): 'pb-task-work-no-rates' removed while PU2 is not on main; its Add rate
+// form and Ask for rates panel change on purpose (items 13, 14 and 16). Add it back in the first change after PU2 is on main.
 const PURCHASE_STATES = [
-  'pb-task-work-no-rates', 'pb-task-work-final-rate', 'pb-task-work-waiting-go-ahead', 'pb-task-work-go-ahead-given',
+  'pb-task-work-final-rate', 'pb-task-work-waiting-go-ahead', 'pb-task-work-go-ahead-given',
   'pb-task-work-go-ahead-returned', 'pb-task-work-over-budget', 'pb-task-work-over-budget-manager', 'pb-task-work-transfer',
   'pb-task-work-cancelled', 'pb-task-work-confirmed', 'pb-task-work-confirmed-pay',
 ];
@@ -121,10 +123,11 @@ const DIALOGS: OpenedDialog[] = [
   { name: 'booknow-add-customer', state: 'bookform-vn-billto--finish',
     open: (p) => openFrom(p, main(p).locator('section#billTo').getByRole('button', { name: 'Add customer' }), 'Add customer') },
   // Purchase
-  { name: 'purchase-ask-for-rates', state: 'pb-task-work-no-rates',
-    open: (p) => openFrom(p, p.getByRole('button', { name: 'Ask for rates' }), 'Ask the supplier for rates') },
-  { name: 'purchase-booking-request', state: 'pb-task-work-final-rate',
-    open: (p) => openFrom(p, p.getByRole('button', { name: 'Send booking request' }), 'Send the booking request') },
+  // Issues batch 2 (entry PU2): 'purchase-ask-for-rates' and 'purchase-booking-request' removed while PU2 is not on main
+  // (the e-mail panel gains the sender line, "Copy WhatsApp message" and the supplier type-ahead on purpose, items 13
+  // and 13b). Add them back, unchanged, in the first change after PU2 is on main:
+  //   { name: 'purchase-ask-for-rates', state: 'pb-task-work-no-rates', open: Ask for rates -> 'Ask the supplier for rates' }
+  //   { name: 'purchase-booking-request', state: 'pb-task-work-final-rate', open: Send booking request -> 'Send the booking request' }
   // Declutter (entry DC): 'purchase-advance-payment' and 'purchase-balance-payment' removed (payment requests are
   // replaced by a record of payments made).
   // Flight

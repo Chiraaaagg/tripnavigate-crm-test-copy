@@ -37,7 +37,9 @@ const FILTERS_CLOSED = ['public.purchase_task_list', 'public.purchase_home_count
 const REPORTED = ['public.notice_inbox'];
 /** Task-scoped helpers whose names look like lists (not work lists). */
 const TASK_SCOPED = ['authz.deal_crm_work', 'authz.flight_can_work', 'authz.flight_ticket_counts', 'authz.notice_task_or_queue',
-  'authz.visa_require_work', 'public.deal_documents_list'];
+  'authz.visa_require_work', 'public.deal_documents_list',
+  // PU2 (20261217000110): the stay counts of one named hotel task (not a work count).
+  'authz.pu2_hotel_counts'];
 
 describe('R12 sweep: a closed task is not open work', () => {
   it('every work list or count reading fulfilment_tasks is reviewed; the replaced ones filter closed_state', async () => {

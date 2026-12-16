@@ -12,6 +12,7 @@ import {
 } from '@/modules/procurement/contracts';
 import { SupplierDetailPage, SupplierListPage } from '@/views/procurement-views';
 import type { ProcUiResult } from '@/views/procurement-forms';
+import { PageHeader } from '@/components/ui/page-header';
 import { PurchaseWorkTab, type PurchaseWorkActions } from '@/views/purchase/work-tab';
 import { PretourCard } from '@/views/purchase/pretour-card';
 import { DealServicesCard } from '@/views/deal-services-view';
@@ -283,7 +284,15 @@ const PU2_COUNTS: NightCounts = { rooms: 2, nights: 3, extraBeds: 1, childrenWit
 const PU2_SELLERS: NonNullable<PurchaseWorkspaceView['hotelSuppliers']> = [
   { supplierId: S1, name: 'Synthetic Stays Pvt (example)', kind: 'direct', verification: 'unverified', bankState: 'none' },
 ];
-const pu2Rate: PurchaseWorkspaceView = { ...empty, stayCounts: PU2_COUNTS, hotelSuppliers: PU2_SELLERS };
+/** The booked hotel is on the hotel list and Synthetic Stays sells it, so Add rate preselects that supplier (PU2 5.1). */
+const PU2_CATALOGUE_HOTEL = 'b0000000-0000-4000-8000-000000000501';
+const pu2Rate: PurchaseWorkspaceView = {
+  ...empty,
+  catalogueHotelId: PU2_CATALOGUE_HOTEL,
+  catalogueHotelName: 'Synthetic Lakeside Hotel',
+  stayCounts: PU2_COUNTS,
+  hotelSuppliers: PU2_SELLERS,
+};
 /** The final rate typed per night: the tile shows the split and the booking request the per-night line. */
 const pu2SplitQuote: PurchaseWorkspaceView['quotes'][number] = {
   ...quotes[0]!,
@@ -372,6 +381,7 @@ function pu2DealServices(): ReactNode {
   ];
   return (
     <StaffShell viewer={sales} currentPath="/app/deals">
+      <PageHeader eyebrow="Deal SYN-DEL-001" title="Synthetic Udaipur family trip" />
       <DealServicesCard services={services} intakeHref="/preview/bookform-owner--travellers" linkLabel="Open the booking" pretour={pretour} />
     </StaffShell>
   );

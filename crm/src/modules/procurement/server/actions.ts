@@ -170,7 +170,7 @@ export async function addBeneficiaryAction(_prev: Prev<{ revisionNo: number }>, 
 // ---------------------------------------------------------------------------
 
 /** PU2 (section 5.6): "Add rate" refusals that read differently from the general wording. */
-const QUOTE_REFUSAL_TEXT: Partial<Record<ProcurementErrorCode, string>> = {
+const QUOTE_REFUSAL_TEXT: Partial<Record<Code, string>> = {
   stay_incomplete: PU2_REFUSAL_TEXT.stay_incomplete,
   total_changed: PU2_REFUSAL_TEXT.total_changed,
   supplier_archived: PU2_REFUSAL_TEXT.supplier_archived,

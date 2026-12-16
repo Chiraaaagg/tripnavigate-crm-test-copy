@@ -347,6 +347,9 @@ const R12_ALLOW: Record<string, (typeof R12_REASONS)[number]> = {
   'public.purchase_evidence_finish': 'one_task', 'public.purchase_evidence_remove': 'one_task', 'public.purchase_task_reassign': 'one_task',
   'public.purchase_task_release': 'one_task', 'public.purchase_voucher_mark_ready': 'one_task', 'public.task_reconfirm_record': 'one_task',
   'public.visa_applications_apply': 'one_task', 'public.visa_task_claim': 'one_task',
+  // PU2 (20261217000110): the stay counts of one named hotel task; its callers (purchase_quote_add through
+  // lock_workable_task, purchase_workspace) apply the task's own state checks.
+  'authz.pu2_hotel_counts': 'one_task',
   // access
   'authz.b11_can_edit_identity': 'access', 'authz.can_claim_purchase_task': 'access', 'authz.can_claim_visa_task': 'access',
   'authz.can_manage_purchase_task': 'access', 'authz.can_read_department_task': 'access', 'authz.can_read_flight_task': 'access',
@@ -358,6 +361,9 @@ const R12_ALLOW: Record<string, (typeof R12_REASONS)[number]> = {
   'authz.id_proof_viewer_role': 'access', 'authz.lock_visa_application': 'access', 'authz.lock_workable_task': 'access',
   'authz.service_item_file_viewer': 'access', 'authz.visa_can_manage_fees': 'access', 'authz.visa_lock_application': 'access',
   'authz.visa_require_work': 'access',
+  // PU2 (20261217000210): who may read one named task's pre-tour check; the check itself (authz.pretour_json through
+  // authz.pretour_base) is null for a closed task.
+  'authz.pretour_can_read': 'access',
   // money
   'authz.acct_original_items': 'money', 'authz.acct_row_json': 'money', 'authz.acct_rows': 'money', 'authz.cancellation_charges_json': 'money',
   'authz.cancellation_needs_charges': 'money', 'authz.cost_version_approved': 'money', 'authz.cr_visa_cancellation_json': 'money',

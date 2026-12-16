@@ -109,7 +109,8 @@ describe('per-night total (3.3 point 4)', () => {
     await asOwner(db, async () => {
       const { task, supplierId } = await hotelTask();
       for (const c of CASES) {
-        await setFacts(task, c.facts);
+        // The facts are merged onto the stored ones: drop the extra counts an earlier case set and this one does not.
+        await setFacts(task, c.facts, ['extraBeds', 'childrenWithoutBed'].filter((k) => !(k in c.facts)));
         const added = await one<Added>(PURCHASE, SQL.quoteAdd, [task, rid(), fields({ supplierId, ...c.rates })]);
         expect(added, c.name).toMatchObject({ created: true, supplierId, quotedCostPaise: c.total });
         const row = await quoteRow(added.quoteId);

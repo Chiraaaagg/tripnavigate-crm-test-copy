@@ -78,9 +78,12 @@ async function booked(items: Item[], opts: Parameters<typeof h.book>[1] = nearOp
   return { b, supplierId };
 }
 
+/** Within every fixture budget (activity 12,000 rupees, transfer 80,000), so no booking request is over budget. */
+const COST = '1000000';
+
 /** Purchase takes the task, agrees the cost, sends the booking request (go-ahead approved when one is asked) and confirms. */
 async function confirm(taskId: string, supplierId: string): Promise<void> {
-  await h.purchaseCost(taskId, supplierId);
+  await h.purchaseCost(taskId, supplierId, COST);
   await h.goAhead(taskId, false);
   await resetActor(db);
   const [pending] = await owner<{ id: string; row_version: number }>(

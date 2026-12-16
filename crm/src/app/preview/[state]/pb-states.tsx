@@ -578,6 +578,7 @@ const states: Record<string, () => ReactNode> = {
   'pu2-queue-pretour': () => shell(purchase, '/app/purchase', <PurchaseQueuePage queue={{ tasks: pretourQueueTasks }} canTakeTasks show="all" flags={pretourQueueFlags} />),
   'pu2-queue-pretour-chip': () =>
     shell(purchase, '/app/purchase', <PurchaseQueuePage queue={{ tasks: pretourQueueTasks }} canTakeTasks show="all" flags={pretourQueueFlags} query={queueQuery({ chip: 'pretour' })} />),
+  // "What needs you" shows only once the person's work counts are read (myWork).
   'pu2-home-pretour': () =>
     shell(
       purchase,
@@ -586,6 +587,7 @@ const states: Record<string, () => ReactNode> = {
         displayName={ME}
         counts={deals}
         roles={{ ...NO_HOME_ROLES, purchase: true }}
+        myWork={{ waitingForMe: 1, returnedToMe: 0, missingDetails: 0, intakeNeeded: 0, receiptsToVerify: null, requestsToApprove: null }}
         supplierMoney={{ ...NO_SM, purchaseTasksNotTaken: 2 }}
         purchaseChanges={{ purchaseBookingChanged: 0, purchaseBookingChangedTaskId: null, purchasePretourDue: 1, purchasePretourTaskId: id(106) }}
       />,

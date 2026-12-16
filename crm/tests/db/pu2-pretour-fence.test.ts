@@ -60,7 +60,8 @@ const HISTORY = 'select public.department_task_history($1) as r';
 
 const CUSTOMER_MONEY = /selling|margin|receipt|customer|markup|profit/i;
 const DRIVER_VALUES = /Synthetic Fence Driver|98765 00077|RJ14 TA 4321|Synthetic Fence Clerk|Fence note/;
-const COST = '10000000';
+/** A distinctive cost within the transfer budget (80,000 rupees), so the booking request is not over budget. */
+const COST = '7654321';
 const SUMMARY_KEYS = ['canDo', 'doneAt', 'doneByName', 'dueOn', 'kind', 'rowVersion', 'startOn', 'state'];
 const DETAIL_KEYS = [...SUMMARY_KEYS, 'confirmedWith', 'driverMobile', 'driverName', 'note', 'savedForOtherDate', 'vehicleNumber'].sort();
 const DEAL_ROW_KEYS = [...DETAIL_KEYS.filter((k) => k !== 'canDo'), 'serviceItemId', 'taskId'].sort();
