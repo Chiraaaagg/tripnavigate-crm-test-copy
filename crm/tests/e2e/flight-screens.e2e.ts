@@ -255,9 +255,12 @@ test.describe('Flight queue (R3 work-queue pattern)', () => {
     await expect(status.getByRole('link', { name: 'Clear search and filter' })).toHaveAttribute('href', '/app/flight?show=all');
   });
 
-  test('branch Manager: no tabs, no row buttons, search still works', async ({ page }) => {
+  test('branch Manager: New tasks · Completed · All keeping the search, no row buttons, search still works', async ({ page }) => {
     await open(page, 'flight-queue-manager-search');
-    await expect(page.getByRole('navigation', { name: 'Flight task filters' })).toHaveCount(0);
+    // Issues batch 5 (QU5, contract 4.1): the branch Manager gets tabs for the first time, without My tasks; each keeps the search.
+    const tabs = page.getByRole('navigation', { name: 'Flight task filters' });
+    await expect(tabs.getByRole('link')).toHaveText([/^New tasks/, /^Completed/, /^All/]);
+    for (const link of await tabs.getByRole('link').all()) await expect(link).toHaveAttribute('href', /[?&]q=/);
     expect(await dealsInOrder(page)).toEqual(['SYN-JOD-904']);
     await open(page, 'flight-queue-manager');
     await expect(page.locator('main').getByRole('link', { name: /^(Continue|Review and take)/ })).toHaveCount(0);

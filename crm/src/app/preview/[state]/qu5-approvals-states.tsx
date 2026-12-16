@@ -112,8 +112,8 @@ const claimsPage = (empty: boolean): AccountsClaimsPage => ({
   items: empty
     ? []
     : [
-        { claimId: 'qc1', dealId: id(301, 'd'), dealReference: 'SYN-JDH-12345', dealTitle: 'Synthetic package to Udaipur', branchName: 'Jodhpur', amountPaise: '2500000', mode: 'bank_transfer', paidOn: '2026-12-08', payerName: 'Synthetic Customer A', reference: 'SYNUTR0012345', chequeNumber: null, status: 'reported', displayStatus: 'reported', reportedByName: 'Synthetic Sales Jodhpur', reportedAt: '2026-12-09T06:00:00Z', linkedReceiptNo: null },
-        { claimId: 'qc2', dealId: id(302, 'd'), dealReference: 'SYN-JDH-123450', dealTitle: 'Synthetic family trip to Jaisalmer', branchName: 'Jodhpur', amountPaise: '800000', mode: 'upi', paidOn: '2026-12-07', payerName: 'Synthetic Customer B', reference: 'SYNUPI123450', chequeNumber: null, status: 'linked', displayStatus: 'linked', reportedByName: 'Synthetic Sales Jodhpur', reportedAt: '2026-12-08T06:00:00Z', linkedReceiptNo: 'R-2026-27-000009' },
+        { claimId: 'qc1', dealId: id(301, 'd'), dealReference: 'SYN-JDH-12345', dealTitle: 'Synthetic package to Udaipur', branchName: 'Jodhpur', amountPaise: '2500000', mode: 'bank_transfer', paidOn: '2026-12-08', payerName: 'Synthetic Customer A', reference: 'SYNUTR0012345', chequeNumber: null, status: 'reported' as const, displayStatus: 'reported' as const, reportedByName: 'Synthetic Sales Jodhpur', reportedAt: '2026-12-09T06:00:00Z', linkedReceiptNo: null },
+        { claimId: 'qc2', dealId: id(302, 'd'), dealReference: 'SYN-JDH-123450', dealTitle: 'Synthetic family trip to Jaisalmer', branchName: 'Jodhpur', amountPaise: '800000', mode: 'upi', paidOn: '2026-12-07', payerName: 'Synthetic Customer B', reference: 'SYNUPI123450', chequeNumber: null, status: 'linked' as const, displayStatus: 'verified' as const, reportedByName: 'Synthetic Sales Jodhpur', reportedAt: '2026-12-08T06:00:00Z', linkedReceiptNo: 'R-2026-27-000009' },
       ],
   hasMore: false,
   nextAfter: null,

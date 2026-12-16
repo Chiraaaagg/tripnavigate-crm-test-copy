@@ -1962,6 +1962,37 @@ isOneToOne: false
       referencedColumns: ["legal_entity_id","id","is_synthetic"]
     }
                   ]
+                },"deal_google_reviews": {
+                  Row: {
+                    "branch_id": string,"created_at": string,"deal_id": string,"last_request_id": string | null,"legal_entity_id": string,"marked_at": string | null,"marked_by": string | null,"received_on": string | null,"review_url": string | null,"row_version": number,"status": string,"undone_at": string | null,"undone_by": string | null,"updated_at": string
+                  }
+                  Insert: {
+                    "branch_id": string,"created_at"?: string,"deal_id": string,"last_request_id"?: string | null,"legal_entity_id": string,"marked_at"?: string | null,"marked_by"?: string | null,"received_on"?: string | null,"review_url"?: string | null,"row_version"?: number,"status": string,"undone_at"?: string | null,"undone_by"?: string | null,"updated_at"?: string
+                  }
+                  Update: {
+                    "branch_id"?: string,"created_at"?: string,"deal_id"?: string,"last_request_id"?: string | null,"legal_entity_id"?: string,"marked_at"?: string | null,"marked_by"?: string | null,"received_on"?: string | null,"review_url"?: string | null,"row_version"?: number,"status"?: string,"undone_at"?: string | null,"undone_by"?: string | null,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "deal_google_reviews_legal_entity_id_branch_id_deal_id_fkey"
+      columns: ["legal_entity_id","branch_id","deal_id"]
+isOneToOne: false
+      referencedRelation: "deals"
+      referencedColumns: ["legal_entity_id","branch_id","id"]
+    },{
+      foreignKeyName: "deal_google_reviews_marked_by_fkey"
+      columns: ["marked_by"]
+isOneToOne: false
+      referencedRelation: "staff_profiles"
+      referencedColumns: ["user_id"]
+    },{
+      foreignKeyName: "deal_google_reviews_undone_by_fkey"
+      columns: ["undone_by"]
+isOneToOne: false
+      referencedRelation: "staff_profiles"
+      referencedColumns: ["user_id"]
+    }
+                  ]
                 },"deal_list_changes": {
                   Row: {
                     "changed_at": string,"legal_entity_id": string,"removed": number,"restored": number
@@ -7171,6 +7202,9 @@ isOneToOne: false
 "accounts_deal_lookup":
 { Args: { "p_reference": string }; Returns: Json
                            },
+"accounts_deal_search":
+{ Args: { "p_text": string }; Returns: Json
+                           },
 "accounts_dues":
 { Args: { "p_after"?: string,"p_filter": Json,"p_limit"?: number }; Returns: Json
                            },
@@ -7185,6 +7219,9 @@ isOneToOne: false
                            },
 "accounts_payment_claims":
 { Args: { "p_after"?: string,"p_filter": string,"p_limit"?: number }; Returns: Json
+                           },
+"accounts_payment_claims_search":
+{ Args: { "p_filter": string,"p_limit"?: number,"p_reference": string }; Returns: Json
                            },
 "accounts_queue":
 { Args: { "p_after"?: string,"p_filter": string,"p_limit"?: number }; Returns: Json
@@ -7747,6 +7784,15 @@ isOneToOne: false
 "deal_flight_summary":
 { Args: { "p_deal_id": string }; Returns: Json
                            },
+"deal_google_review_get":
+{ Args: { "p_deal_id": string }; Returns: Json
+                           },
+"deal_google_review_mark":
+{ Args: { "p_deal_id": string,"p_expected_row_version": number,"p_received_on": string,"p_request_id": string,"p_review_url": string }; Returns: Json
+                           },
+"deal_google_review_undo":
+{ Args: { "p_deal_id": string,"p_expected_row_version": number,"p_request_id": string }; Returns: Json
+                           },
 "deal_message_prefs_get":
 { Args: { "p_deal_id": string }; Returns: Json
                            },
@@ -8160,6 +8206,9 @@ isOneToOne: false
                            },
 "manager_approvals":
 { Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"manager_approvals_decided":
+{ Args: { "p_days"?: number }; Returns: Json
                            },
 "manager_approvals_kept":
 { Args: Record<PropertyKey, never>; Returns: Json

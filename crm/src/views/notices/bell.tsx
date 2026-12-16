@@ -207,12 +207,12 @@ function Inbox({ onHistory, close }: { onHistory: () => void; close: () => void 
         </p>
       ) : null}
       <div className="mt-[0.25rem] flex flex-col gap-1 border-t border-line px-4 py-3 text-sm text-quiet">
-        {/* QU5 (contract batch 5, 5.5): the full Notices page; closes the panel. */}
-        <Link href={NOTICES_PAGE_PATH} onClick={close} className={cn('inline-flex w-fit items-center gap-1.5 rounded-chip font-medium text-brand-strong underline underline-offset-4', focusRing)}>
+        {/* QU5 (contract batch 5, 5.5): the full Notices page; closes the panel. min-h-6: two stacked links keep a 24 px target (WCAG 2.5.8). */}
+        <Link href={NOTICES_PAGE_PATH} onClick={close} className={cn('inline-flex min-h-6 w-fit items-center gap-1.5 rounded-chip font-medium text-brand-strong underline underline-offset-4', focusRing)}>
           <InboxIcon aria-hidden="true" className="size-4" />
           {NOTICES_PAGE_TEXT.bellLink}
         </Link>
-        <button type="button" onClick={onHistory} className={cn('inline-flex w-fit cursor-pointer items-center gap-1.5 rounded-chip border-0 bg-transparent p-0 font-medium text-brand-strong underline underline-offset-4', focusRing)}>
+        <button type="button" onClick={onHistory} className={cn('inline-flex min-h-6 w-fit cursor-pointer items-center gap-1.5 rounded-chip border-0 bg-transparent p-0 font-medium text-brand-strong underline underline-offset-4', focusRing)}>
           <History aria-hidden="true" className="size-4" />
           History (last 30 days)
         </button>

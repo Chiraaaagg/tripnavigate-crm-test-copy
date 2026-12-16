@@ -75,7 +75,7 @@ const UNREAD: NoticeItem[] = [
     params: { dealReference: 'SYN-JOD-203', department: 'purchase', serviceType: 'transfer' },
   }),
   // An older notice written before QU5: no service name, so no detail line.
-  notice(55, { kind: 'review_approved', dealReference: 'SYN-JOD-205', dealId: id(505), params: { dealReference: 'SYN-JOD-205', versionNo: '2' }, link: null }),
+  notice(55, { kind: 'review_approved', dealReference: 'SYN-JOD-205', dealId: id(505), params: { dealReference: 'SYN-JOD-205', versionNo: 2 }, link: null }),
 ];
 
 const INBOX: NoticeInbox = { enabled: true, unreadCount: UNREAD.length, urgentCount: 1, latestSeq: 55, soundOn: false, items: UNREAD };
@@ -87,7 +87,7 @@ const HISTORY: NoticeHistory = {
   items: [
     notice(41, { readAt: minutesAgo(300), doneAt: minutesAgo(300), createdAt: minutesAgo(320), params: { dealReference: 'SYN-JOD-201', department: 'purchase', serviceType: 'hotel', serviceName: 'Example Palace Hotel · Udaipur' } }),
     notice(40, { kind: 'task_new', readAt: minutesAgo(600), doneAt: minutesAgo(600), resolvedAt: minutesAgo(590), resolvedReason: 'taken', createdAt: minutesAgo(700), params: { dealReference: 'SYN-JOD-199', department: 'purchase', serviceType: 'activity', serviceName: 'Example camel ride · Jaisalmer' } }),
-    notice(39, { kind: 'review_approved', readAt: minutesAgo(900), doneAt: minutesAgo(900), createdAt: minutesAgo(1000), params: { dealReference: 'SYN-JOD-198', versionNo: '1' }, link: null }),
+    notice(39, { kind: 'review_approved', readAt: minutesAgo(900), doneAt: minutesAgo(900), createdAt: minutesAgo(1000), params: { dealReference: 'SYN-JOD-198', versionNo: 1 }, link: null }),
   ],
   nextBefore: 39,
 };

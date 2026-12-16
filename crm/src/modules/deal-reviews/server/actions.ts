@@ -22,7 +22,7 @@ function refused(error: unknown): GoogleReviewActionResult {
     // A session that ended reads as a plain failure here; the page's own gate sends the person to sign in.
     const code = error.code === 'session' ? 'failed' : error.code;
     const hint = error.hint ?? undefined;
-    const fields = code === 'invalid_input' && (hint === 'receivedOn' || hint === 'reviewUrl') ? [hint] : undefined;
+    const fields: Array<'receivedOn' | 'reviewUrl'> | undefined = code === 'invalid_input' && (hint === 'receivedOn' || hint === 'reviewUrl') ? [hint] : undefined;
     return { ok: false, code, ...(hint ? { hint } : {}), ...(fields ? { fields } : {}), message: googleReviewRefusalText(code, hint) };
   }
   return { ok: false, code: 'failed', message: googleReviewRefusalText('failed') };

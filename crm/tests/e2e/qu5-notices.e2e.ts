@@ -54,7 +54,7 @@ test.describe('QU5 Notices page: Unread', () => {
     const main = page.locator('main');
     const urgent = main.getByRole('region', { name: 'Urgent' });
     await expect(urgent).toContainText('Stays until you open it or press Done');
-    await expect(urgent.getByRole('button', { name: /^Done:/ })).toHaveCount(1);
+    await expect(urgent.getByRole('button', { name: /^Done\s*:/ })).toHaveCount(1);
     await expect(urgent.locator('[data-slot="notice-detail"]')).toHaveText(['Hotel · Example Lake Hotel · Udaipur']);
     const fresh = main.getByRole('region', { name: 'New' });
     await expect(fresh.getByRole('button', { name: 'Mark all read' })).toBeVisible();
@@ -64,9 +64,9 @@ test.describe('QU5 Notices page: Unread', () => {
     await expect(old.locator('[data-slot="notice-detail"]')).toHaveCount(0);
     await expect(old.getByRole('link', { name: /^Open/ })).toHaveCount(0);
     await expect(old.getByRole('button', { name: /^Mark read/ })).toBeVisible();
-    // Each Open and Mark read carries the notice text for screen readers.
-    const firstOpen = urgent.getByRole('link', { name: /^Open:/ });
-    await expect(firstOpen).toHaveAccessibleName(/^Open: .*SYN-JOD-204/);
+    // Each Open and Mark read carries the notice text for screen readers (Chromium may put a space before the colon of the hidden part).
+    const firstOpen = urgent.getByRole('link', { name: /^Open\s*:/ });
+    await expect(firstOpen).toHaveAccessibleName(/^Open\s*: .*SYN-JOD-204/);
   });
 
   test('keyboard order follows the visual order: tabs, urgent row, then Mark all read and the new rows', async ({ page }) => {

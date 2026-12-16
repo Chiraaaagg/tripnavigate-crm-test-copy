@@ -218,9 +218,11 @@ describe('manager_approvals_decided: each kind once decided', () => {
       expectSafeKeys(d);
       expect(find(await decidedAs(MANAGER_AMD), a.id)).toBeUndefined();
 
-      // The same request on a Flight task (owner SQL moves it to a Flight task row) is left out.
+      // The same request on a Flight task (owner SQL moves it to a Flight task row) is left out. Replica mode skips
+      // triggers, not checks: the task key ends in the purpose (fulfilment_tasks_task_key_check), so it moves too.
       await replica(() => owner(
-        `update public.fulfilment_tasks set department = 'flight', service_purpose = 'flight' where id = $1`, [task]));
+        `update public.fulfilment_tasks set department = 'flight', service_purpose = 'flight',
+           task_key = regexp_replace(task_key, ':[a-z]+$', ':flight') where id = $1`, [task]));
       const after = await decidedAs();
       expect(find(after, a.id)).toBeUndefined();
       expect(find(after, r.id)).toBeUndefined();
