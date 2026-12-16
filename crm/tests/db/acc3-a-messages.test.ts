@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { type TestDb, asOwner, createTestDb, expectDbError, resetActor } from '../helpers/db';
-import { CONTACT, FLIGHT, HOTEL_ITEM, FLIGHT_ITEM, OTHER_ENTITY, SALES_B, VISA, dayFrom } from './acc-support';
+import { CONTACT, FLIGHT, FUTURE_HOTEL_ITEM, FUTURE_TRIP, HOTEL_ITEM, FLIGHT_ITEM, OTHER_ENTITY, SALES_B, VISA, dayFrom } from './acc-support';
 import {
   ACC, CHANNELS, DEAL, LOUD_TYPES, VISA_J2, MANAGER, MESSAGE_TYPES, OWNER, PURCHASE, QUIET_TYPES, REASON, SQL3, SUPER, WORKER, acc3Helpers, rid,
   text,
@@ -32,8 +32,8 @@ const uniqueMobile = () => `60000${String(Math.floor(Math.random() * 100000)).pa
 const ENQ_PARAMS = { customerName: 'Synthetic Contact', dealReference: 'SYN-DEL-001', amountPaise: '2500000', balancePaise: '0' };
 
 /** Approved hotel booking on DEAL (billing verified), relabelled live, every switch On, pilot-only Off. */
-async function liveBooked() {
-  const b = await h.approvedBooking();
+async function liveBooked(opts: Parameters<typeof h.approvedBooking>[1] = {}) {
+  const b = await h.approvedBooking(DEAL, opts);
   await h.liveDeal();
   await h.messagesOn();
   return b;
@@ -515,7 +515,8 @@ describe('5.8 delivery reports, STOP and START', () => {
 
   it('STOP: WhatsApp stopped for that number, e-mail continues, one alert per Deal; START restarts', async () => {
     await asOwner(db, async () => {
-      await liveBooked();
+      // The STOP alert is raised only while the trip has not ended (the fixed HOTEL_ITEM dates are now past).
+      await liveBooked({ items: [FUTURE_HOTEL_ITEM], trip: FUTURE_TRIP });
       const MOBILE = uniqueMobile();
       await h.prefsSet({ whatsappMobile: MOBILE, whatsappSameAsMobile: false });
       await h.enqueue(DEAL, 'payment_received', 'receipt:s1', ENQ_PARAMS);

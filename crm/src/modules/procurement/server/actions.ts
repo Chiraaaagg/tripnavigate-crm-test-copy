@@ -54,6 +54,8 @@ import {
   PURCHASE_EVIDENCE_BUCKET,
   PURCHASE_EVIDENCE_MAX_BYTES,
   QUOTE_FIELD_TEXT,
+  RATE_REQUEST_FIELD_TEXT,
+  RATE_REQUEST_TEXT,
   SUPPLIER_CONFIRM_SUCCESS_TEXT,
 } from '../contracts';
 import {
@@ -65,6 +67,7 @@ import {
   parseEmailSwitchForm,
   parseGoAheadDecisionForm,
   parseRateRequestForm,
+  rateRequestRefusedField,
   parseBeneficiaryForm,
   parseCostForm,
   parseQuoteForm,
@@ -477,18 +480,33 @@ function emailMessage(status: SupplierEmailStatus, outcome: 'created' | 'existin
   return PURCHASE_BUILD_TEXT.emailMarkedSent;
 }
 
-/** "Ask for rates": switch off = "Mark as sent"; switch on = send through the CRM. */
+/**
+ * "Ask for rates": switch off = "Mark as sent"; switch on = send through the CRM.
+ * Issues batch 1, item 13b: a refusal names the field to fix (supplier, To, Cc,
+ * subject or message) instead of the general "Some details aren't valid".
+ */
 export async function recordRateRequestAction(_prev: Prev<EmailRecordResult>, formData: FormData): Promise<ProcurementActionResult<EmailRecordResult>> {
   const staff = await requireStaff();
   const values = emailValues(formData);
   const parsed = parseRateRequestForm(formData);
-  if (!parsed.ok) return { ...fail('invalid_input'), values };
+  if (!parsed.ok) {
+    if (parsed.field) return { ok: false, code: 'invalid_input', message: RATE_REQUEST_FIELD_TEXT[parsed.field], field: parsed.field, values };
+    return { ...fail('invalid_input'), values };
+  }
   const input = parsed.value;
   const rpc = asRpcClient(staff.supabase);
   let recorded;
   try {
     recorded = await emailRecord(rpc, { ...input, kind: 'rate_request' });
   } catch (error) {
+    // Item 13b: name the refused field (rateRequestRefusedField). A hint from the database wins; with
+    // no hint the refused part is the supplier (archived, of another company, or not set up for this
+    // service); an unknown hint keeps the general wording.
+    if (error instanceof ProcurementCommandError && error.code === 'invalid_input') {
+      const named = rateRequestRefusedField(error.hint);
+      if (named === 'supplierId') return { ok: false, code: 'invalid_input', message: RATE_REQUEST_TEXT.supplierRefused, field: 'supplierId', values };
+      if (named) return { ok: false, code: 'invalid_input', message: RATE_REQUEST_FIELD_TEXT[named], field: named, values };
+    }
     return { ...failFrom(error), values };
   }
   let status = recorded.status;

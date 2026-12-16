@@ -174,7 +174,7 @@ describe('supplierMoneyRows', () => {
   it('Purchase rows: words and the list each opens', () => {
     const rows = supplierMoneyRows({ ...NO_MONEY, purchaseTasksNotTaken: 2, purchaseWaitingForGoAhead: 1, purchaseCostsWaitingForManager: 0 }, { ...NO_HOME_ROLES, purchase: true });
     expect(shape(rows)).toEqual([
-      ['purchaseTasksNotTaken', 'Purchase tasks not taken yet', 2, '/app/purchase'],
+      ['purchaseTasksNotTaken', 'Purchase tasks not taken yet', 2, '/app/purchase?show=not_taken'],
       ['purchaseWaitingForGoAhead', 'Hotel tasks waiting for package approval', 1, '/app/purchase?show=mine'],
       ['purchaseCostsWaitingForManager', 'Costs above budget waiting for the Manager', 0, '/app/purchase?show=mine'],
     ]);

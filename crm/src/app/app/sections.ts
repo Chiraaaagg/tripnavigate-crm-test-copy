@@ -164,7 +164,9 @@ export function sectionsFor(v: SectionsViewer): SectionLink[] {
   if (v.canSeeLeads) add({ key: 'leads', href: '/app/leads', label: 'Leads', group: 'sales', icon: 'inbox' });
   add({ key: 'deals', href: '/app/deals', label: 'Deals', group: 'sales', icon: 'briefcase' });
 
-  if (v.canSeePurchaseTasks) add({ key: 'purchase', href: '/app/purchase', label: 'Purchase tasks', group: 'desks', icon: 'clipboard-list', countWord: 'not taken yet' });
+  // QF desk counts: the badge is tasks not taken plus the person's own open tasks (or not taken only when
+  // several roles share the count), so it reads "to take or finish", as Home's Purchase row.
+  if (v.canSeePurchaseTasks) add({ key: 'purchase', href: '/app/purchase', label: 'Purchase tasks', group: 'desks', icon: 'clipboard-list', countWord: 'to take or finish' });
   if (v.canSeeFlightTasks) add({ key: 'flight', href: '/app/flight', label: 'Flight tasks', group: 'desks', icon: 'plane', countWord: 'waiting' });
   if (v.canSeeVisaDesk) add({ key: 'visa', href: '/app/visa', label: 'Visa and passport tasks', group: 'desks', icon: 'stamp', countWord: 'waiting' });
   if (v.canSeePurchaseTasks) add({ key: 'suppliers', href: '/app/purchase/suppliers', label: 'Suppliers', group: 'desks', icon: 'building-2' });
@@ -357,7 +359,14 @@ export function menuCountsFrom(src: MenuCountSources, roles: MenuCountRoles): Me
   const flight = src.flight === 'failed' ? null : src.flight;
   const flightFailed = src.flight === 'failed';
 
-  if (roles.purchase && src.supplierMoney !== undefined) put('/app/purchase', moneyFailed, [money?.purchaseTasksNotTaken]);
+  if (roles.purchase) {
+    // QF desk counts: when Purchase is the one queue in waitingForMe (Home's "Purchase tasks to take or finish"
+    // row), the badge is that row's count: tasks not taken plus the person's own open tasks. Otherwise (several
+    // roles share waitingForMe) it stays the "not taken yet" count Home shows on its own row.
+    const own = purchaseWaitingFromMyWork(work, roles);
+    if (src.myWork !== undefined && (workFailed || own !== null)) put('/app/purchase', workFailed, [own]);
+    else if (src.supplierMoney !== undefined) put('/app/purchase', moneyFailed, [money?.purchaseTasksNotTaken]);
+  }
   if (roles.flight && src.flight !== undefined) put('/app/flight', flightFailed, [flight?.flightDealsNotTaken, flight?.flightDealsMine]);
   if (roles.visa && src.myWork !== undefined) put('/app/visa', workFailed, [work?.visaTasksWaiting]);
   if (roles.branchManager && src.approvals !== undefined) put('/app/approvals', src.approvals === 'failed', [src.approvals === 'failed' ? null : src.approvals.total]);
@@ -371,10 +380,27 @@ export function menuCountsFrom(src: MenuCountSources, roles: MenuCountRoles): Me
   return out;
 }
 
+/**
+ * QF desk counts: the Purchase desk count inside my_work_counts.waitingForMe
+ * (not taken plus the person's own open tasks), or null when waitingForMe
+ * also counts another role's queue. Same rule as Home's waiting row
+ * (home-view.tsx homeRows): Sales/Manager drafts are taken out when
+ * draftsToContinue is known; Flight is never in waitingForMe.
+ */
+export function purchaseWaitingFromMyWork(work: MyWorkCounts | null | undefined, roles: MenuCountRoles): number | null {
+  if (!work || !roles.purchase || roles.visa || roles.accounts) return null;
+  const draftsSeparate = roles.bookings && num(work.draftsToContinue);
+  if (roles.bookings && !draftsSeparate) return null;
+  if (!num(work.waitingForMe)) return null;
+  const n = work.waitingForMe - (draftsSeparate ? (work.draftsToContinue as number) : 0);
+  return n >= 0 ? n : null;
+}
+
 /** Which existing reads the menu needs for these roles (so a person with none of them costs no read). */
 export function menuCountReads(roles: MenuCountRoles): { myWork: boolean; supplierMoney: boolean; flight: boolean; approvals: boolean } {
   return {
-    myWork: roles.visa || roles.accounts,
+    // QF: Purchase reads my_work_counts too (its badge is waitingForMe when Purchase is the only queue there).
+    myWork: roles.visa || roles.accounts || roles.purchase,
     supplierMoney: roles.purchase,
     flight: roles.flight,
     approvals: roles.branchManager,

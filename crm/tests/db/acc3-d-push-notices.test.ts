@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { type Actor, type TestDb, asOwner, createTestDb, resetActor } from '../helpers/db';
-import { FLIGHT, HOTEL_ITEM, PAST_HOTEL_ITEM, PAST_TRIP, SELLING, SQL as P1 } from './acc-support';
+import { FLIGHT, FUTURE_HOTEL_ITEM, FUTURE_TRIP, HOTEL_ITEM, PAST_HOTEL_ITEM, PAST_TRIP, SELLING, SQL as P1 } from './acc-support';
 import {
   ACC, ACC_J2, DEAL, MANAGER, OWNER, PURCHASE, REASON, RELEASE_A_NOTICE_KINDS, SQL3, SUPER, U, WORKER, acc3Helpers, asItems, rid, text,
 } from './acc3-support';
@@ -332,7 +332,8 @@ describe('8.6 Release A notices', () => {
   it('43 message_failed and 44 whatsapp_stopped to SO*; 46 timer_stalled to Super Admin', async () => {
     await asOwner(db, async () => {
       await h.noticesOn();
-      await h.approvedBooking();
+      // 44 whatsapp_stopped is raised only while the trip has not ended (the fixed HOTEL_ITEM dates are now past).
+      await h.approvedBooking(DEAL, { items: [FUTURE_HOTEL_ITEM], trip: FUTURE_TRIP });
       await h.liveDeal();
       await h.messagesOn();
       // Unique synthetic WhatsApp number (Addendum L4: seeded Deals share the fixture mobile).

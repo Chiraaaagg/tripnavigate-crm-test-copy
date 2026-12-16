@@ -23,7 +23,7 @@ import { TASK_TAB_LABEL, tabHref, type DepartmentTaskTabsVM, type TaskHistoryVM,
 import type { IdProofsState } from '../b11/id-proofs-list';
 import { formatIst } from '../deal-labels';
 import { TASK_HISTORY_TEXT } from './task-history-vm';
-import { defaultQueueShow, QUEUE_SHOW_LABEL, queueAddress, queueShowsFor, type QueueShow, type QueueSort } from './queue-show';
+import { QUEUE_SHOW_LABEL, queueAddress, queueShowParam, queueShowsFor, type QueueShow, type QueueSort } from './queue-show';
 
 /*
  * Department task frame (Direction A Batch 4, DA-16, DA-270 to DA-273,
@@ -333,7 +333,8 @@ export function QueueShowTabs({
   variant?: TabsVariant;
 }) {
   const items: TabItem[] = queueShowsFor(canTakeTasks).map((s) => ({
-    href: queueAddress(basePath, { show: s === defaultQueueShow(canTakeTasks) ? null : s, q: keep?.q, sort: keep?.sort }),
+    // QF desk counts: a taker's landing tab depends on their open work, so each taker tab names itself (queueShowParam).
+    href: queueAddress(basePath, { show: queueShowParam(s, canTakeTasks), q: keep?.q, sort: keep?.sort }),
     label: (
       <>
         {QUEUE_SHOW_LABEL[s]}
@@ -355,8 +356,9 @@ export function QueueEmpty({ icon, anyTasks, show, serviceWords }: { icon: Lucid
     <EmptyState
       icon={icon}
       headingLevel={2}
-      title={show === 'mine' ? 'No tasks taken by you' : 'Nothing waiting to be taken'}
-      description={show === 'mine' ? 'Open the Not taken tab to pick one up.' : 'Open the All tab to see who has each task.'}
+      /* QF desk counts: Mine holds open work only (finished tasks are under All). */
+      title={show === 'mine' ? 'No open tasks of yours' : 'Nothing waiting to be taken'}
+      description={show === 'mine' ? 'Finished tasks are under All. Open the Not taken tab to pick one up.' : 'Open the All tab to see who has each task.'}
     />
   );
 }

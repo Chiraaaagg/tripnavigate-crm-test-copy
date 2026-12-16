@@ -17,6 +17,10 @@ export const metadata: Metadata = { title: 'Visa and passport tasks' };
  * (`?only=`) and sort (`?sort=`) only narrow and order those rows (UX
  * redesign R3). DC3: a desk row's "Take" takes the task with the same
  * action as the task header (the database decides).
+ *
+ * Desk counts (issues batch 1, QF): with no `?show=` a desk person who holds
+ * an open task (taken by them, not completed) lands on Mine, anyone else on
+ * Not taken; the branch Manager lands on All as before.
  */
 export default async function VisaQueueRoute({
   searchParams,
@@ -28,10 +32,12 @@ export default async function VisaQueueRoute({
   const queue = await loadVisaQueue(staff);
   if (!queue) return <VisaTaskNotAvailable />;
   const desk = isDeskViewer(queue);
+  // QF: "holds open work" from the rows already read.
+  const holdsOpenWork = desk && queue.tasks.some((t) => t.assignedToYou && t.status.code !== 'completed');
   return (
     <VisaQueuePage
       queue={queue}
-      show={parseQueueShow(show, desk)}
+      show={parseQueueShow(show, desk, holdsOpenWork)}
       only={parseVisaQueueOnly(only)}
       q={parseQueueSearch(q)}
       sort={parseQueueSort(sort)}

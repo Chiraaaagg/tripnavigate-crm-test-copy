@@ -300,9 +300,10 @@ export function acc3Helpers(getDb: () => TestDb) {
   const pending = () => owner<{ deal_id: string; reason_code: string }>('select deal_id, reason_code from public.cdoc_auto_pending order by created_at');
 
   /** Approved hotel booking (real Accounts approval: billing verified) on `deal`; ACC2 second Accounts person. */
-  async function approvedBooking(deal: string = DEAL, opts: { selling?: string; items?: Item[] } = {}) {
+  async function approvedBooking(deal: string = DEAL, opts: { selling?: string; items?: Item[]; trip?: Record<string, unknown> } = {}) {
     await h.people();
-    const b = await h.book(opts.items ?? [HOTEL_ITEM], { deal, ...(opts.selling ? { selling: opts.selling } : {}) });
+    const b = await h.book(opts.items ?? [HOTEL_ITEM], { deal, ...(opts.selling ? { selling: opts.selling } : {}),
+      ...(opts.trip ? { trip: opts.trip } : {}) });
     await h.approveReal(b.versionId, deal);
     return b;
   }

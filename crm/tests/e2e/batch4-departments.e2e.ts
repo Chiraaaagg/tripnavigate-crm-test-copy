@@ -194,7 +194,7 @@ test.describe('Batch 4 department lists: Not taken · Mine · All', () => {
     await open(page, 'b4-purchase-queue-empty');
     await expect(page.locator('main').getByRole('status')).toContainText('Tasks appear after Sales submits a booking with a hotel, transfer or activity.');
     await open(page, 'b4-purchase-queue-mine-empty');
-    await expect(page.locator('main').getByRole('status')).toContainText('No tasks taken by you');
+    await expect(page.locator('main').getByRole('status')).toContainText('No open tasks of yours');
   });
 
   test('Visa desk: Off says not started; Unknown says it could not be read and never "not started"', async ({ page }) => {

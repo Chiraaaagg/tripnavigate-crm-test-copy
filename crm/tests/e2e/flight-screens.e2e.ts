@@ -215,7 +215,7 @@ test.describe('Flight queue (R3 work-queue pattern)', () => {
   test('old addresses: the tabs and Home chips keep their exact links', async ({ page }) => {
     await open(page, 'flight-queue-mine');
     const tabs = page.getByRole('navigation', { name: 'Flight task filters' });
-    await expect(tabs.getByRole('link', { name: /^Not taken/ })).toHaveAttribute('href', '/app/flight');
+    await expect(tabs.getByRole('link', { name: /^Not taken/ })).toHaveAttribute('href', '/app/flight?show=not_taken');
     await expect(tabs.getByRole('link', { name: /^Mine/ })).toHaveAttribute('href', '/app/flight?show=mine');
     await expect(tabs.getByRole('link', { name: /^All/ })).toHaveAttribute('href', '/app/flight?show=all');
     const chips = page.getByRole('navigation', { name: 'Show only' });

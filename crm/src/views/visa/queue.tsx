@@ -54,7 +54,8 @@ export function isNotTakenTask(t: VisaQueueTask): boolean {
 }
 
 export function filterVisaTasks(tasks: VisaQueueTask[], show: QueueShow): VisaQueueTask[] {
-  if (show === 'mine') return tasks.filter((t) => t.assignedToYou);
+  // QF desk counts: Mine is open work only (a completed task is in All).
+  if (show === 'mine') return tasks.filter((t) => t.assignedToYou && t.status.code !== 'completed');
   if (show === 'not_taken') return tasks.filter(isNotTakenTask);
   return tasks;
 }
@@ -122,7 +123,7 @@ export function visaQueueModel(
   const chipCounts = Object.fromEntries(VISA_ONLY_KEYS.map((k) => [k, searched.filter((t) => onlyTest(k, t)).length])) as Record<VisaQueueOnly, number>;
   const chipped = only ? searched.filter((t) => onlyTest(only, t)) : searched;
   const rows = sortQueue(chipped, sort, (t) => t.travelDate, (t) => t.dealReference);
-  const counts = { not_taken: all.filter(isNotTakenTask).length, mine: all.filter((t) => t.assignedToYou).length, all: all.length };
+  const counts = { not_taken: all.filter(isNotTakenTask).length, mine: filterVisaTasks(all, 'mine').length, all: all.length };
   return { canTake, current, only, q, sort, tabRows, rows, counts, chipCounts };
 }
 

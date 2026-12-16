@@ -321,6 +321,7 @@ const RESOLVED_TEXT: Record<string, string> = {
   reassigned: 'Work moved to a colleague',
   revised: 'Booking sent again',
   superseded: 'Replaced by a newer request',
+  area_closed: 'Closed: this area is no longer used',
 };
 
 function HistoryView({ close }: { close: () => void }) {

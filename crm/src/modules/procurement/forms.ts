@@ -5,6 +5,7 @@ import {
   type CancellationDecision,
   type GoAheadDecision,
   type PurchaseEvidenceKind,
+  type RATE_REQUEST_FIELD_TEXT,
   SUPPLIER_EMAIL_BODY_MAX,
   SUPPLIER_EMAIL_MAX_CC,
   SUPPLIER_EMAIL_SUBJECT_MAX,
@@ -84,8 +85,36 @@ export const PFIELD = {
 export const PURCHASE_EVIDENCE_KINDS = ['quote', 'supplier_confirmation', 'other'] as const satisfies readonly PurchaseEvidenceKind[];
 const SERVICE_TYPES = ['hotel', 'transfer', 'activity'] as const satisfies readonly SupplierServiceType[];
 
-type Parsed<T> = { ok: true; value: T } | { ok: false };
+/** A failed parse may name the refused form field (F), so the action can say what to fix. */
+type Parsed<T, F extends string = never> = { ok: true; value: T } | { ok: false; field?: F };
 const bad = { ok: false } as const;
+
+/** Issues batch 1, item 13b: the "Ask for rates" fields a refusal can name. */
+export type RateRequestField = keyof typeof RATE_REQUEST_FIELD_TEXT;
+
+const RATE_REQUEST_HINTS: Record<string, RateRequestField> = {
+  supplier: 'supplierId',
+  supplierId: 'supplierId',
+  supplier_id: 'supplierId',
+  to: 'to',
+  cc: 'cc',
+  subject: 'subject',
+  body: 'body',
+};
+
+/**
+ * Item 13b: which field a database invalid_input on "Ask for rates" refers
+ * to. A hint the database names is used when it is a known field; another
+ * hint gives null (the general wording). No hint is the supplier: To, Cc,
+ * subject and message passed the same rules before the call
+ * (authz.supplier_email_normalize), so today the supplier check is the only
+ * bare invalid_input left in purchase_email_record.
+ */
+export function rateRequestRefusedField(hint: string | null | undefined): RateRequestField | null {
+  const h = (hint ?? '').trim();
+  if (h === '') return 'supplierId';
+  return Object.hasOwn(RATE_REQUEST_HINTS, h) ? RATE_REQUEST_HINTS[h]! : null;
+}
 
 function raw(formData: FormData, name: string): string {
   const value = formData.get(name);
@@ -268,9 +297,13 @@ function emailAddress(value: string): string | undefined {
   return v.length <= 254 && EMAIL_RE.test(v) ? v : undefined;
 }
 
-/** To, Cc (comma, semicolon or new line separated, at most 10), subject (one line) and message. */
-export function parseEmailFields(formData: FormData): Parsed<SupplierEmailInput> {
+/**
+ * To, Cc (comma, semicolon or new line separated, at most 10), subject (one line) and message.
+ * A refusal names the first refused field in form order (To, Cc, subject, message).
+ */
+export function parseEmailFields(formData: FormData): Parsed<SupplierEmailInput, Exclude<RateRequestField, 'supplierId'>> {
   const to = emailAddress(raw(formData, PFIELD.to));
+  if (!to) return { ok: false, field: 'to' };
   const ccRaw = raw(formData, PFIELD.cc)
     .split(/[,;\n]/)
     .map((v) => v.trim())
@@ -278,21 +311,33 @@ export function parseEmailFields(formData: FormData): Parsed<SupplierEmailInput>
   const cc: string[] = [];
   for (const c of ccRaw) {
     const ok = emailAddress(c);
-    if (!ok) return bad;
-    if (!cc.some((x) => x.toLowerCase() === ok.toLowerCase()) && ok.toLowerCase() !== to?.toLowerCase()) cc.push(ok);
+    if (!ok) return { ok: false, field: 'cc' };
+    if (!cc.some((x) => x.toLowerCase() === ok.toLowerCase()) && ok.toLowerCase() !== to.toLowerCase()) cc.push(ok);
   }
+  if (cc.length > SUPPLIER_EMAIL_MAX_CC) return { ok: false, field: 'cc' };
   const subject = line(formData, PFIELD.subject, SUPPLIER_EMAIL_SUBJECT_MAX);
+  if (!subject) return { ok: false, field: 'subject' };
   const body = block(formData, PFIELD.body, SUPPLIER_EMAIL_BODY_MAX);
-  if (!to || cc.length > SUPPLIER_EMAIL_MAX_CC || !subject || !body) return bad;
+  if (!body) return { ok: false, field: 'body' };
   return { ok: true, value: { to, cc, subject, body } };
 }
 
-export function parseRateRequestForm(formData: FormData): Parsed<SupplierEmailInput & { taskId: string; supplierId: string; requestId: string }> {
+/**
+ * "Ask for rates". A missing or malformed supplier is refused as field
+ * 'supplierId' (issues batch 1, item 13b: the drawer once opened with no
+ * supplier and the refusal named nothing). Task and request ids come from the
+ * page, not the person, so their refusal names no field.
+ */
+export function parseRateRequestForm(
+  formData: FormData,
+): Parsed<SupplierEmailInput & { taskId: string; supplierId: string; requestId: string }, RateRequestField> {
   const taskId = readUuid(formData, PFIELD.taskId);
-  const supplierId = readUuid(formData, PFIELD.supplierId);
   const requestId = readRequestId(formData);
+  if (!taskId || !requestId) return bad;
+  const supplierId = readUuid(formData, PFIELD.supplierId);
+  if (!supplierId) return { ok: false, field: 'supplierId' };
   const mail = parseEmailFields(formData);
-  if (!taskId || !supplierId || !requestId || !mail.ok) return bad;
+  if (!mail.ok) return mail.field ? { ok: false, field: mail.field } : bad;
   return { ok: true, value: { ...mail.value, taskId, supplierId, requestId } };
 }
 

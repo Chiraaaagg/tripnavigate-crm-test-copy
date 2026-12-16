@@ -516,7 +516,8 @@ export interface FlightFareRow {
 
 /**
  * Per traveller type: 'sum' = every flight carrying the type has a fare (added
- * up, read-only); 'typed' = no flight has one and staff typed the total;
+ * up, read-only: each flight's fare × the travellers of the type on that
+ * flight, CRM issues item 08); 'typed' = no flight has one and staff typed the total;
  * 'missing' = no flight has one and nothing is typed (staff type it);
  * 'partial' = only some flights have one (names the flights still missing a
  * fare); 'none' = nobody of that type flies (not shown).
@@ -527,9 +528,12 @@ export interface FlightFareTypeSummary {
   mode: FlightFareMode;
   /** Travellers of that type on at least one flight. */
   travellers: number;
-  /** Per person, all flights (null unless 'sum' or 'typed'). */
+  /**
+   * Per person, all flights (null unless 'sum' or 'typed'). 'sum': null when
+   * some travellers of the type skip a flight carrying it (no one figure fits).
+   */
   perPersonPaise: string | null;
-  /** perPersonPaise × travellers. */
+  /** 'sum': Σ each flight's fare × the travellers of the type on it; 'typed': perPersonPaise × travellers. */
   totalPaise: string | null;
   /** 'partial': labels of the flights carrying this type without a fare. */
   missingFlights: string[];
@@ -549,8 +553,18 @@ export function flightFareSummary(rows: readonly FlightFareRow[], typed: FlightF
     let mode: FlightFareMode;
     let per: bigint | null = null;
     if (priced.length === carrying.length) {
-      mode = 'sum';
-      per = priced.reduce((acc, r) => acc + (validFare(fareOf(r.fares, type)) ?? 0n), 0n);
+      // CRM issues item 08: each flight's own subtotal, never the per-person sum × everyone who flies.
+      const onFlight = (r: FlightFareRow) => new Set(r.travellers.filter((x) => x.type === type).map((x) => x.seq)).size;
+      const total = priced.reduce((acc, r) => acc + (validFare(fareOf(r.fares, type)) ?? 0n) * BigInt(onFlight(r)), 0n);
+      const same = carrying.every((r) => onFlight(r) === travellers);
+      return {
+        type,
+        mode: 'sum',
+        travellers,
+        perPersonPaise: same ? priced.reduce((acc, r) => acc + (validFare(fareOf(r.fares, type)) ?? 0n), 0n).toString() : null,
+        totalPaise: total.toString(),
+        missingFlights: [],
+      };
     } else if (priced.length === 0) {
       const t = validFare(type === 'adult' ? typed?.adultPaise : type === 'child' ? typed?.childPaise : typed?.infantPaise);
       mode = t === null ? 'missing' : 'typed';

@@ -3,6 +3,14 @@
  * tabs "Not taken · Mine · All" over the full list the database already
  * returned. Pure helpers: the route parses `?show=`, the view filters the
  * rows it was given. No extra read, nothing hidden is sent.
+ *
+ * Desk counts (issues batch 1, QF, 16 December 2026): one rule on Purchase,
+ * Flight and Visa. A desk person who holds open work lands on Mine, anyone
+ * else on Not taken (the branch Manager on All, as before); Mine means open
+ * work only; the menu badge and Home's desk row count not taken plus mine
+ * open. Because a taker's landing tab now depends on their rows, a bare
+ * address (`/app/flight`) means "the landing tab" and every taker link names
+ * its tab (`?show=not_taken`); old `?show=` addresses keep their meaning.
  */
 
 export type QueueShow = 'not_taken' | 'mine' | 'all';
@@ -14,21 +22,36 @@ export function queueShowsFor(canTakeTasks: boolean): QueueShow[] {
   return canTakeTasks ? ['not_taken', 'mine', 'all'] : ['not_taken', 'all'];
 }
 
-/** Screen plan: default Not taken for the department, All for the branch Manager. */
-export function defaultQueueShow(canTakeTasks: boolean): QueueShow {
-  return canTakeTasks ? 'not_taken' : 'all';
+/**
+ * The landing tab. QF: a taker who holds open work lands on Mine, else Not
+ * taken; the branch Manager lands on All (screen plan, unchanged).
+ */
+export function defaultQueueShow(canTakeTasks: boolean, holdsOpenWork = false): QueueShow {
+  if (!canTakeTasks) return 'all';
+  return holdsOpenWork ? 'mine' : 'not_taken';
 }
 
-/** Server allowlist: anything else is the default. */
-export function parseQueueShow(raw: string | string[] | undefined, canTakeTasks: boolean): QueueShow {
+/** Server allowlist: anything else is the landing tab. */
+export function parseQueueShow(raw: string | string[] | undefined, canTakeTasks: boolean, holdsOpenWork = false): QueueShow {
   const v = Array.isArray(raw) ? raw[0] : raw;
   const shows = queueShowsFor(canTakeTasks);
-  return shows.some((s) => s === v) ? (v as QueueShow) : defaultQueueShow(canTakeTasks);
+  return shows.some((s) => s === v) ? (v as QueueShow) : defaultQueueShow(canTakeTasks, holdsOpenWork);
 }
 
-/** The default tab keeps the bare address. */
+/**
+ * The `?show=` value a link carries, or null for the bare address. QF: only
+ * the branch Manager's All is left out (their landing tab never changes); a
+ * taker's landing tab depends on their open work, so a taker link always
+ * names its tab.
+ */
+export function queueShowParam(show: QueueShow, canTakeTasks: boolean): QueueShow | null {
+  return !canTakeTasks && show === 'all' ? null : show;
+}
+
+/** The address of a tab (queueShowParam decides whether `?show=` is written). */
 export function queueShowHref(basePath: string, show: QueueShow, canTakeTasks: boolean): string {
-  return show === defaultQueueShow(canTakeTasks) ? basePath : `${basePath}?show=${show}`;
+  const param = queueShowParam(show, canTakeTasks);
+  return param ? `${basePath}?show=${param}` : basePath;
 }
 
 interface Takeable {
@@ -42,8 +65,25 @@ export function isNotTaken(t: Takeable): boolean {
   return !t.assignedToYou && !t.assigneeName && t.status === 'not_started';
 }
 
-export function filterQueue<T extends Takeable>(tasks: T[], show: QueueShow): T[] {
-  if (show === 'mine') return tasks.filter((t) => t.assignedToYou);
+/** Finished task statuses: Purchase and Flight 'supplier_confirmed', Visa 'completed'. */
+const DONE_TASK_STATUSES: readonly string[] = ['supplier_confirmed', 'completed'];
+
+/** QF: the viewer's own work that is not finished yet (the same tasks the Home and menu counts call "mine"). */
+export function isMineOpen(t: Takeable): boolean {
+  return t.assignedToYou && !DONE_TASK_STATUSES.includes(t.status);
+}
+
+/**
+ * QF Mine: own open work, plus an own finished task that a queue flag still
+ * marks as needing the person (`stillNeedsYou`; Purchase: trip cancelled), so
+ * follow-up work never drops out of their tab.
+ */
+export function isMine<T extends Takeable>(t: T, stillNeedsYou?: (t: T) => boolean): boolean {
+  return isMineOpen(t) || (t.assignedToYou && !!stillNeedsYou?.(t));
+}
+
+export function filterQueue<T extends Takeable>(tasks: T[], show: QueueShow, stillNeedsYou?: (t: T) => boolean): T[] {
+  if (show === 'mine') return tasks.filter((t) => isMine(t, stillNeedsYou));
   if (show === 'not_taken') return tasks.filter(isNotTaken);
   return tasks;
 }
@@ -178,15 +218,17 @@ export interface DeskQueueQuery {
   sort?: QueueSort;
 }
 
-/** The desk queue address for a tab, chip, search and sort; the default tab and sort are left out. */
+/** The desk queue address for a tab, chip, search and sort; the default sort (and the Manager's All) are left out. */
 export function deskQueueHref(basePath: string, canTakeTasks: boolean, query: DeskQueueQuery): string {
-  return queueAddress(basePath, { show: query.show === defaultQueueShow(canTakeTasks) ? null : query.show, only: query.only, q: query.q, sort: query.sort });
+  return queueAddress(basePath, { show: queueShowParam(query.show, canTakeTasks), only: query.only, q: query.q, sort: query.sort });
 }
 
 /** Hidden fields the toolbar keeps on submit: the tab and the chip (never a page number). */
 export function deskToolbarKeep(canTakeTasks: boolean, query: DeskQueueQuery): Record<string, string> | undefined {
   const keep: Record<string, string> = {};
-  if (query.show !== defaultQueueShow(canTakeTasks)) keep.show = query.show;
+  const show = queueShowParam(query.show, canTakeTasks);
+  if (show) keep.show = show;
   if (query.only) keep.only = query.only;
   return Object.keys(keep).length ? keep : undefined;
 }
+

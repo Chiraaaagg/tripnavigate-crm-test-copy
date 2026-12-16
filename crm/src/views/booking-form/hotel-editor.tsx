@@ -1,6 +1,6 @@
 'use client';
 
-import { CalendarDays, Copy, TriangleAlert } from 'lucide-react';
+import { CalendarDays, Copy } from 'lucide-react';
 import { useState } from 'react';
 import { Field, fieldDescribedBy } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
@@ -205,17 +205,7 @@ export function HotelEditor({ env }: { env: EditorEnv }) {
           ))}
         </div>
         <p className="m-0 text-sm text-quiet" aria-live="polite">
-          {people > 0 ? (
-            <>
-              {plural(people, 'person', 'people')} · {plural(rooms, 'room')}
-              {rooms > 0 && people / rooms > 3 ? (
-                <span className="text-status-warning">
-                  {' · '}
-                  <TriangleAlert aria-hidden="true" className="inline size-3.5 align-[-2px]" /> more than 3 per room, check beds
-                </span>
-              ) : null}
-            </>
-          ) : null}
+          {people > 0 ? `${plural(people, 'person', 'people')} · ${plural(rooms, 'room')}` : null}
         </p>
         {env.estimatesVisible ? (
           <div className="rounded-control bg-wash px-3.5 py-3" aria-live="polite">

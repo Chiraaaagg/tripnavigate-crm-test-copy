@@ -562,7 +562,7 @@ test.describe('Purchase department: real end-to-end flow (Purchase build, declut
         contexts.push(P.context);
         recordResponses(P.page, purchaseResponses);
         const page = P.page;
-        await page.goto('/app/purchase');
+        await page.goto('/app/purchase?show=not_taken');
         await expect(page.getByRole('heading', { level: 1, name: 'Purchase tasks' })).toBeVisible();
         const notTaken = page.getByRole('link', { name: /Not taken/ }).first();
         await expect(notTaken).toHaveAttribute('aria-current', /page|true/);

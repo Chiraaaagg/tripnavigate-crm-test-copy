@@ -10,7 +10,8 @@ import type { Airport } from '@/lib/airports/search';
  * rules are unit-tested: row numbering per service type (change 11), the
  * traveller chips (change 6, lead ruling D4), requests "for whom"
  * (changes 16 and 17), the car fill rules (change 14) and the fare per person
- * with the all-flights total (change 18). No React, no server imports.
+ * with the all-flights total (change 18; summed per flight since CRM issues
+ * item 08). No React, no server imports.
  */
 
 export const str = (v: unknown) => (v === null || v === undefined ? '' : String(v));
@@ -204,6 +205,81 @@ export function fareTotal(flights: readonly FlightLike[], k: FareKey, travellers
 export function flyersOf(flights: readonly FlightLike[], k: FareKey, travellers: readonly Pick<BookTravellerView, 'seq' | 'type'>[]): number {
   const seqs = new Set(flights.flatMap((f) => f.participants ?? []));
   return travellers.filter((t) => t.type === TYPE_OF[k] && seqs.has(t.seq)).length;
+}
+
+/** Travellers of a type on one flight. */
+export function flyersOn(flight: FlightLike, k: FareKey, travellers: readonly Pick<BookTravellerView, 'seq' | 'type'>[]): number {
+  const seqs = new Set(flight.participants ?? []);
+  return travellers.filter((t) => t.type === TYPE_OF[k] && seqs.has(t.seq)).length;
+}
+
+/**
+ * Every traveller of the type who flies is on every flight carrying the type
+ * (CRM issues item 08). Only then does one "fare per person, all flights"
+ * figure mean something; otherwise the box shows per-flight subtotals.
+ */
+export function sameFlyersOnEachFlight(flights: readonly FlightLike[], k: FareKey, travellers: readonly Pick<BookTravellerView, 'seq' | 'type'>[]): boolean {
+  const n = flyersOf(flights, k, travellers);
+  return flights.every((f) => {
+    const on = flyersOn(f, k, travellers);
+    return on === 0 || on === n;
+  });
+}
+
+export interface FareTypeLine {
+  k: FareKey;
+  /** Travellers of the type on at least one flight. */
+  n: number;
+  /** Per person, all flights (paise). */
+  per: string;
+  /** per × n (paise). */
+  sum: string;
+}
+
+export interface FlightSubtotal {
+  /** 1-based among the flights ("Flight 2"). */
+  flightNo: number;
+  /** Fare × travellers of each type on this flight. */
+  parts: Array<{ k: FareKey; n: number; fare: string }>;
+  /** Σ fare × n (paise). */
+  paise: string;
+}
+
+export interface AllFlightsFare {
+  /** "Adult: ₹X × n = ₹Y": typed totals, and added-up types whose travellers fly every flight carrying them. */
+  perType: FareTypeLine[];
+  /** Per-flight subtotals of the added-up types whose travellers differ by flight. */
+  perFlight: FlightSubtotal[];
+  /** Types shown per flight (their per-person box is hidden). */
+  byFlight: FareKey[];
+  /** Σ of every line (paise); null when nothing is known yet. */
+  totalPaise: string | null;
+}
+
+/**
+ * "All flights" (CRM issues item 08): the sum of each flight's own subtotal,
+ * that is, per traveller type, the flight's fare × the travellers of that type
+ * on that flight. A typed total (one ticket for several flights, or flights
+ * still without a fare) counts per person × the travellers of the type who
+ * fly, as before. A type with neither is left out until it is known.
+ */
+export function allFlightsFare(flights: readonly FlightLike[], types: readonly FareKey[], travellers: readonly Pick<BookTravellerView, 'seq' | 'type'>[], typed: FlightFareTotals | null | undefined): AllFlightsFare {
+  const perType: FareTypeLine[] = [];
+  const byFlight: FareKey[] = [];
+  for (const k of types) {
+    const n = flyersOf(flights, k, travellers);
+    if (n === 0) continue;
+    const t = fareTotal(flights, k, travellers, typed);
+    if (t.auto && !sameFlyersOnEachFlight(flights, k, travellers)) byFlight.push(k);
+    else if (t.paise !== null) perType.push({ k, n, per: t.paise, sum: (BigInt(t.paise) * BigInt(n)).toString() });
+  }
+  const perFlight: FlightSubtotal[] = [];
+  flights.forEach((f, i) => {
+    const parts = byFlight.map((k) => ({ k, n: flyersOn(f, k, travellers), fare: flightFare(f, k) ?? '0' })).filter((x) => x.n > 0);
+    if (parts.length > 0) perFlight.push({ flightNo: i + 1, parts, paise: parts.reduce((a, x) => a + BigInt(x.fare) * BigInt(x.n), 0n).toString() });
+  });
+  const lines = [...perType.map((x) => x.sum), ...perFlight.map((x) => x.paise)];
+  return { perType, perFlight, byFlight, totalPaise: lines.length === 0 ? null : lines.reduce((a, x) => a + BigInt(x), 0n).toString() };
 }
 
 /** Next flight defaults (change 7): from = last To, date = last arrival (or departure) date. */

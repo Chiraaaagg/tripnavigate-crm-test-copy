@@ -4,7 +4,7 @@ import { loadFlightQueue } from '@/modules/flight/server/queries';
 import { requireStaff } from '@/modules/identity/server/session';
 import type { DecisionAction } from '@/views/accounts/supplier-forms';
 import { parseQueueSearch, parseQueueShow, parseQueueSort } from '@/views/department/queue-show';
-import { FlightQueuePage, parseQueueOnly } from '@/views/flight/queue';
+import { FlightQueuePage, filterGroups, parseQueueOnly } from '@/views/flight/queue';
 
 export const metadata: Metadata = { title: 'Flight tasks' };
 
@@ -15,6 +15,11 @@ export const metadata: Metadata = { title: 'Flight tasks' };
  * filter the rows already returned (`?show=`, server allowlist); the search
  * (`?q=`), filter chips (`?only=`) and sort (`?sort=`) only narrow and order
  * those rows (UX redesign R3).
+ *
+ * Desk counts (issues batch 1, QF): with no `?show=` a Flight person who holds
+ * flights still to finish lands on Mine (the flights Home and the menu badge
+ * counted as theirs), anyone else on Not taken; the branch Manager sees every
+ * row as before.
  */
 export default async function FlightQueueRoute({
   searchParams,
@@ -25,11 +30,13 @@ export default async function FlightQueueRoute({
   const { show, only, q, sort } = await searchParams;
   const canTakeTasks = staff.memberships.some((m) => m.roleCode === 'flight');
   const queue = await loadFlightQueue(staff);
+  // QF: "holds open work" from the rows already read (Mine = own flights not done yet).
+  const holdsOpenWork = canTakeTasks && filterGroups(queue.groups, 'mine').length > 0;
   return (
     <FlightQueuePage
       queue={queue}
       canTakeTasks={canTakeTasks}
-      show={parseQueueShow(show, canTakeTasks)}
+      show={parseQueueShow(show, canTakeTasks, holdsOpenWork)}
       only={parseQueueOnly(only)}
       q={parseQueueSearch(q)}
       sort={parseQueueSort(sort)}

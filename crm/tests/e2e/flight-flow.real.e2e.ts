@@ -491,7 +491,7 @@ test.describe('Flight department: real end-to-end flow (Flight build)', () => {
         F = await signIn(browser, 'flight', secrets.flight, { reducedMotion: true });
         contexts.push(F.context);
         const page = F.page;
-        await page.goto('/app/flight');
+        await page.goto('/app/flight?show=not_taken');
         await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
         const row = page.getByRole('row').filter({ hasText: pkg.dealRef });
         await expect(row).toHaveCount(1);

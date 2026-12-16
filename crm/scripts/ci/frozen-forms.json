@@ -6,7 +6,7 @@
     "'currentSlice' is the slice under way; the guard checks it when no --slice is given. Per slice, 'allow' lists frozen files the slice may add or edit, 'deletes' lists frozen files the slice may only delete (gone from the working tree; once the slice is on main the file is missing at the base too and the entry is history).",
     "Checked by scripts/ci/check-frozen-forms.mjs (CI, pull requests: base origin/main; the run prints the current slice's exceptions). The guard script and its unit test are frozen. Once this file exists at the base it may change in exactly two ways: 'currentSlice' may be set, and new slice entries may be added; every other key, and every slice entry that exists at the base, must stay as it is."
   ],
-  "currentSlice": "DC",
+  "currentSlice": "QF",
   "frozen": [
     "src/views/booking-form/**",
     "src/views/b11/**",
@@ -276,6 +276,18 @@
         "src/views/visa/work-model.ts",
         "src/views/visa/work-tab.tsx",
         "src/views/visa/workspace.tsx",
+        "tests/unit/check-frozen-forms.test.ts"
+      ],
+      "deletes": []
+    },
+    "QF": {
+      "note": "Issues batch 1, quick fixes (owner's issues doc v2 of 16 December 2026; plan docs implementation/crm-issues-2026-12-12/plan.md Batch 1 and Addendum, approved by the owner on 16 December 2026 with all recommended answers). Item 08: the Book now fare box adds each flight's own subtotal for 'All flights' (travellers selected on that flight only) and shows per-flight lines when travellers differ by flight. Item 02: the hotel form no longer shows 'more than 3 per room, check beds'. Item 06: an arrival time equal to departure on the same date is refused in the form and on save; an earlier arrival time with no arrival date sets the arrival date to the next day with a visible note (form and save); an earlier time on a typed same date stays allowed (westbound flights). Item 13b: the Ask for rates drawer with no supplier for the service says 'Add a supplier first' with the supplier-list link and keeps Mark as sent / Send unusable with the reason; a refusal that names a field marks it; unchanged markup with two or more suppliers. Every other field, step, validation, saved value and recovery behaviour stays.",
+      "allow": [
+        "src/views/booking-form/fare-box.tsx",
+        "src/views/booking-form/flight-editor.tsx",
+        "src/views/booking-form/hotel-editor.tsx",
+        "src/views/booking-form/service-model.ts",
+        "src/views/purchase/email-drawer.tsx",
         "tests/unit/check-frozen-forms.test.ts"
       ],
       "deletes": []

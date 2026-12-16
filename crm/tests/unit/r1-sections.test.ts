@@ -340,7 +340,9 @@ describe('menu counts from the existing reads', () => {
       flight: { flightDealsNotTaken: 2, flightDealsMine: 1 },
       approvals: { costs: 1, fares: 0, cancellations: 1, changes: 0, total: 2 },
     };
-    expect(menuCountsFrom(src, { ...NONE, purchase: true })).toEqual({ '/app/purchase': 3 });
+    // QF desk counts: Purchase is the only queue in waitingForMe here, so the badge is that count (not taken + mine open).
+    expect(menuCountsFrom(src, { ...NONE, purchase: true })).toEqual({ '/app/purchase': 9 });
+    expect(menuCountsFrom({ ...src, myWork: undefined }, { ...NONE, purchase: true })).toEqual({ '/app/purchase': 3 });
     expect(menuCountsFrom(src, { ...NONE, flight: true })).toEqual({ '/app/flight': 3 });
     expect(menuCountsFrom(src, { ...NONE, visa: true })).toEqual({ '/app/visa': 4 });
     // DC5: the Approvals count is the kept approvals total, never the old supplier-money count.
@@ -354,7 +356,7 @@ describe('menu counts from the existing reads', () => {
   it('only the reads a person needs are made (Super Admin and Sales: none)', () => {
     expect(menuCountReads(NONE)).toEqual({ myWork: false, supplierMoney: false, flight: false, approvals: false });
     expect(menuCountReads({ ...NONE, bookings: true })).toEqual({ myWork: false, supplierMoney: false, flight: false, approvals: false });
-    expect(menuCountReads({ ...NONE, purchase: true })).toEqual({ myWork: false, supplierMoney: true, flight: false, approvals: false });
+    expect(menuCountReads({ ...NONE, purchase: true })).toEqual({ myWork: true, supplierMoney: true, flight: false, approvals: false });
     expect(menuCountReads({ ...NONE, accounts: true })).toEqual({ myWork: true, supplierMoney: false, flight: false, approvals: false });
     expect(menuCountReads({ ...NONE, branchManager: true })).toEqual({ myWork: false, supplierMoney: false, flight: false, approvals: true });
     expect(menuCountReads({ ...NONE, flight: true })).toEqual({ myWork: false, supplierMoney: false, flight: true, approvals: false });

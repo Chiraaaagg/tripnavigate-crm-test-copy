@@ -5,7 +5,7 @@ import { requireStaff } from '@/modules/identity/server/session';
 import { loadPurchaseQueueFlags } from '@/modules/procurement/server/queries';
 import type { DecisionAction } from '@/views/accounts/supplier-forms';
 import { parseQueueQuery, parseQueueShow } from '@/views/department/queue-show';
-import { PURCHASE_QUEUE_CHIPS, PurchaseQueuePage } from '@/views/purchase-views';
+import { isPurchaseMine, PURCHASE_QUEUE_CHIPS, PurchaseQueuePage } from '@/views/purchase-views';
 
 export const metadata: Metadata = { title: 'Purchase tasks' };
 
@@ -20,11 +20,14 @@ export default async function PurchaseQueueRoute({ searchParams }: { searchParam
   // R3 (C1): search, status chip and sort also work only on those rows (`?q=&chip=&sort=`, server allowlist).
   // Purchase build: the go-ahead and trip-cancelled flags per task; a failed flag read only hides the badges.
   const [queue, flags] = await Promise.all([loadPurchaseQueue(staff), loadPurchaseQueueFlags(staff).catch(() => ({}))]);
+  // Desk counts (issues batch 1, QF): with no `?show=` a Purchase person with a row under Mine (an open task, or
+  // a confirmed one whose trip was cancelled) lands on Mine, anyone else on Not taken; Sales and the Manager on All.
+  const holdsOpenWork = canTakeTasks && queue.tasks.some((t) => isPurchaseMine(t, flags));
   return (
     <PurchaseQueuePage
       queue={queue}
       canTakeTasks={canTakeTasks}
-      show={parseQueueShow(show, canTakeTasks)}
+      show={parseQueueShow(show, canTakeTasks, holdsOpenWork)}
       flags={flags}
       query={parseQueueQuery({ q, chip, sort }, PURCHASE_QUEUE_CHIPS)}
       // DC3: "Take" in a row takes the task with the same action as the task header (the database decides).

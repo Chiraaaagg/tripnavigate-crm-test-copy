@@ -80,7 +80,8 @@ describe('department list tabs (Not taken · Mine · All)', () => {
     expect(parseQueueShow('mine', false)).toBe('all');
     expect(parseQueueShow(['mine'], true)).toBe('mine');
     expect(parseQueueShow('<script>', true)).toBe('not_taken');
-    expect(queueShowHref('/app/purchase', 'not_taken', true)).toBe('/app/purchase');
+    // QF desk counts: a taker's tab links name their tab (the bare address is the landing tab, which depends on their work).
+    expect(queueShowHref('/app/purchase', 'not_taken', true)).toBe('/app/purchase?show=not_taken');
     expect(queueShowHref('/app/purchase', 'all', true)).toBe('/app/purchase?show=all');
     expect(queueShowHref('/app/purchase', 'all', false)).toBe('/app/purchase');
   });
@@ -95,7 +96,7 @@ describe('department list tabs (Not taken · Mine · All)', () => {
   it('list page: tabs are links with aria-current and counts; no money words (T-B4-01)', () => {
     const html = render(PurchaseQueuePage, { queue: { tasks: [summary(), summary({ taskId: 'x', purchaseBudgetPaise: '0', status: 'in_progress', assigneeName: 'Synthetic Colleague' })] }, canTakeTasks: true });
     expect(html).toContain('aria-label="Purchase task filters"');
-    expect(currentIn(html, 'Purchase task filters')).toBe('/app/purchase');
+    expect(currentIn(html, 'Purchase task filters')).toBe('/app/purchase?show=not_taken');
     expect(html).toContain('href="/app/purchase?show=mine"');
     expect(html).toContain('1 hotel task');
     for (const word of NEVER) expect(html).not.toMatch(word);
@@ -106,7 +107,7 @@ describe('department list tabs (Not taken · Mine · All)', () => {
 
   it('empty list and empty tab say why, honestly', () => {
     expect(render(PurchaseQueuePage, { queue: { tasks: [] }, canTakeTasks: true })).toContain('Tasks appear after Sales submits a booking with a hotel, transfer or activity.');
-    expect(render(PurchaseQueuePage, { queue: { tasks: [summary()] }, canTakeTasks: true, show: 'mine' })).toContain('No tasks taken by you');
+    expect(render(PurchaseQueuePage, { queue: { tasks: [summary()] }, canTakeTasks: true, show: 'mine' })).toContain('No open tasks of yours');
   });
 });
 

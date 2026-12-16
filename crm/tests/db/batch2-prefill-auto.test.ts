@@ -263,7 +263,10 @@ describe('creation fill (C1, C2)', () => {
       const audits = await owner<{ details: Record<string, unknown> }>(`select details from public.audit_events where action = 'booking.prefill_auto_filled'`);
       expect(audits).toHaveLength(1);
       expect(audits[0]!.details).toMatchObject({ versionId: s.versionId, fields: BOOKING_ALL });
-      expect(JSON.stringify(audits)).not.toMatch(/Synthetic Bitrix|9876500033|bitrix\.contact|sea view|2026-12-1/);
+      // sourceModifiedAt is the snapshot's own timestamp (now() - 2 days), not a copied value: leave it out of the
+      // leak check, which looks for the copied trip dates exactly.
+      const leakCheck = audits.map((a) => ({ ...a.details, sourceModifiedAt: undefined }));
+      expect(JSON.stringify(leakCheck)).not.toMatch(/Synthetic Bitrix|9876500033|bitrix\.contact|sea view|2026-12-10|2026-12-14/);
       // No staff history: the fill is not a staff write.
       expect(await h.count('select 1 from public.prefill_field_history where target_id = $1', [s.versionId])).toBe(0);
       const list = await one<{ items: Array<{ code: string; blocking: boolean; fields?: string[] }> }>(OWNER, CHECKLIST_SQL, [deal]);

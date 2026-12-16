@@ -94,13 +94,14 @@ describe('search and sort helpers', () => {
   });
 
   it('hrefs leave defaults out and keep Home links exactly as before', () => {
-    expect(deskQueueHref('/app/flight', true, { show: 'not_taken' })).toBe('/app/flight');
+    // QF desk counts: a taker's Not taken is named (the bare address now lands on Mine for someone holding work).
+    expect(deskQueueHref('/app/flight', true, { show: 'not_taken' })).toBe('/app/flight?show=not_taken');
     expect(deskQueueHref('/app/flight', true, { show: 'mine', only: 'ready' })).toBe('/app/flight?show=mine&only=ready');
     expect(deskQueueHref('/app/flight', true, { show: 'mine', only: 'booking_changed' })).toBe('/app/flight?show=mine&only=booking_changed');
     expect(deskQueueHref('/app/flight', true, { show: 'all', q: 'goa trip', sort: 'latest' })).toBe('/app/flight?show=all&q=goa+trip&sort=latest');
     expect(deskQueueHref('/app/visa', false, { show: 'all', sort: 'soonest' })).toBe('/app/visa');
     expect(deskToolbarKeep(true, { show: 'mine', only: 'ready', q: 'x' })).toEqual({ show: 'mine', only: 'ready' });
-    expect(deskToolbarKeep(true, { show: 'not_taken' })).toBeUndefined();
+    expect(deskToolbarKeep(true, { show: 'not_taken' })).toEqual({ show: 'not_taken' });
   });
 });
 
@@ -196,7 +197,8 @@ const VQ: VisaQueueView = {
 describe('Visa queue model', () => {
   it('old ?show= addresses give the same rows; default sort is soonest travel', () => {
     expect(refs(visaQueueModel(VQ, { show: 'not_taken' }).rows)).toEqual(['V-2']);
-    expect(refs(visaQueueModel(VQ, { show: 'mine' }).rows)).toEqual(['V-4', 'V-1']);
+    // Issues batch 1: "Mine" lists open work only, so the completed V-4 moves to All.
+    expect(refs(visaQueueModel(VQ, { show: 'mine' }).rows)).toEqual(['V-1']);
     expect(refs(visaQueueModel(VQ, { show: 'all' }).rows)).toEqual(['V-4', 'V-2', 'V-1', 'V-3']);
   });
 

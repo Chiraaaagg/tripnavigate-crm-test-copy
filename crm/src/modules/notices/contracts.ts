@@ -76,7 +76,9 @@ export type NoticeKind = (typeof NOTICE_KINDS)[number];
 export const NOTICE_PRIORITIES = ['urgent', 'normal'] as const;
 export type NoticePriority = (typeof NOTICE_PRIORITIES)[number];
 
-export const NOTICE_RESOLVED_REASONS = ['acted', 'taken', 'handled_by_other', 'reassigned', 'revised', 'superseded'] as const;
+// QF (20261216000100): 'area_closed' = resolved because its page is a hidden area. The reads never return
+// such notices; the value is here so a row that carries it always parses.
+export const NOTICE_RESOLVED_REASONS = ['acted', 'taken', 'handled_by_other', 'reassigned', 'revised', 'superseded', 'area_closed'] as const;
 export type NoticeResolvedReason = (typeof NOTICE_RESOLVED_REASONS)[number];
 
 export const NOTICE_DEPARTMENTS = ['purchase', 'flight', 'visa'] as const;

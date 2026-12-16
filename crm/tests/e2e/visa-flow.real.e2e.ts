@@ -445,7 +445,7 @@ test.describe('Visa and Passport desk: real end-to-end flow (Visa build)', () =>
         contexts.push(V.context);
         recordResponses(V.page, visaResponses);
         const page = V.page;
-        await page.goto('/app/visa');
+        await page.goto('/app/visa?show=not_taken');
         await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
         await a11y(page, 'Visa queue', { shotName: 'visa-queue' });
         // DC3: the queue has no description; a task nobody holds has one "Take" button that takes it and opens Work.

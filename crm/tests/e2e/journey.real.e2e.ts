@@ -462,7 +462,7 @@ test.describe('real stack browser journey (T15)', () => {
     });
 
     await test.step('Purchase opens the task from the queue and takes it', async () => {
-      await purchase.goto('/app/purchase');
+      await purchase.goto('/app/purchase?show=not_taken');
       const row = purchase.getByRole('row').filter({ hasText: dealRef });
       // DA-271 status word.
       await expect(row).toContainText('Waiting to be taken');

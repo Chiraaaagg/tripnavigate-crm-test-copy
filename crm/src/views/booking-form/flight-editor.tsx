@@ -21,6 +21,7 @@ import {
   type FlightEstimate,
 } from '@/modules/fulfilment/booking-form-contract';
 import { isIsoDate, paiseToRupeesText, requestItemsFromStored, rupeesToPaise } from '@/modules/fulfilment/booking-form-model';
+import { ARRIVAL_DATE_CLEARED_NOTE, ARRIVAL_NEXT_DAY_NOTE, ARRIVAL_TIME_PROBLEM, arrivalTimeRefused, nextDayArrivalFill } from '@/modules/flight/arrival-rule';
 import { guard } from '../booking-forms';
 import { SelectField, TextField } from '../b11/controls';
 import { useSaveRules } from '../b11/draft-sync';
@@ -42,7 +43,34 @@ import { FARE_LABEL, fareTypes, legsOf, requestFormFields, str, toSuggestItems, 
  * the save, one request each; if one fails the drawer stays open on the
  * saved flight and names it. A flight saved before this release with more
  * than one leg keeps legs 2 and on as saved (lead ruling D7).
+ *
+ * Arrival time (CRM issues item 06, modules/flight/arrival-rule.ts): an
+ * earlier arrival time with no arrival date sets the arrival date to the next
+ * day and says so; it is removed again if the times change so it no longer
+ * applies. The fill runs when a date or time box is left (not on each
+ * keystroke, so a time being edited does not flicker), and the save always
+ * posts the filled value. A saved overnight leg with no date opens with the
+ * date shown and the note; saving stores it (the server fills it the same
+ * way). Equal times on the same date are refused at once under the arrival
+ * time; a same-date earlier time is allowed (westbound).
  */
+
+/** Item 06: the leg with the next-day fill applied or removed, and what to read out when it changes. */
+interface LegFill {
+  date: string;
+  adate: string;
+  dep: string;
+  arr: string;
+  /** The arrival date was set to the next day by the form, not typed. */
+  autoNext: boolean;
+  /** Read out once when the form sets or clears the date. */
+  said: string;
+}
+function withArrivalFill<S extends LegFill>(s: S): S {
+  const fill = nextDayArrivalFill({ departDate: s.date, arrivalDate: s.autoNext ? '' : s.adate, departTime: s.dep, arriveTime: s.arr });
+  if (fill) return s.autoNext && s.adate === fill ? s : { ...s, adate: fill, autoNext: true, said: ARRIVAL_NEXT_DAY_NOTE };
+  return s.autoNext ? { ...s, adate: '', autoNext: false, said: ARRIVAL_DATE_CLEARED_NOTE } : s;
+}
 
 const OPTIONS = FLIGHT_PREFERENCE_SUGGESTIONS.map((s) => ({ value: s, label: s }));
 const CABINS = [
@@ -85,7 +113,9 @@ export function FlightEditor({ env, start }: { env: EditorEnv; start: FlightEdit
   // Older free text that cannot become preferences stays as it is (read-only, not posted).
   const storedPrefs = requestItemsFromStored({ requestItems: f?.requestItems, text: f?.preferences });
   const est = src?.estimate?.estimate?.kind === 'flight' ? (src.estimate.estimate as FlightEstimate) : null;
-  const [v, setV] = useState(() => ({
+  // Item 06: a saved overnight leg with no arrival date opens with the next day shown and the
+  // note (nothing is read out on opening); the stored record changes only when it is saved.
+  const [v, setV] = useState(() => ({ ...withArrivalFill({
     mode: (str(f?.entryMode) === 'screenshot' ? 'screenshot' : (start?.mode ?? 'typed')) as FlightEntryMode,
     from: first?.from ?? start?.from ?? '',
     to: first?.to ?? '',
@@ -101,8 +131,16 @@ export function FlightEditor({ env, start }: { env: EditorEnv; start: FlightEdit
     who: start?.who ?? initialWho(env, 'flight'),
     note: str(f?.screenshotNote),
     isReturn: f ? f.isReturn === true : (start?.isReturn ?? false),
-  }));
+    autoNext: false,
+    said: '',
+  }), said: '' }));
   const set = <K extends keyof typeof v>(k: K, x: (typeof v)[K]) => setV((s) => ({ ...s, [k]: x }));
+  // Item 06: the fill is applied when a date or time box is left (commitLeg), and `c` is the
+  // state with it applied, used for the checks and for what is posted.
+  const setArrivalDate = (x: string) => setV((s) => ({ ...s, adate: x, autoNext: false, said: '' }));
+  const commitLeg = () => setV(withArrivalFill);
+  const c = withArrivalFill(v);
+  const leg = { departDate: c.date, arrivalDate: c.adate, departTime: c.dep, arriveTime: c.arr };
   const [busy, setBusy] = useState(false);
   const [savedItemId, setSavedItemId] = useState<string | null>(env.item?.itemId ?? null);
   const [newFiles, setNewFiles] = useState<File[]>([]);
@@ -119,7 +157,8 @@ export function FlightEditor({ env, start }: { env: EditorEnv; start: FlightEdit
     if (!v.to) return 'Pick the arrival airport from the list.';
     if (v.from === v.to) return 'Departure and arrival airports must differ.';
     if (!isIsoDate(v.date)) return 'Add the departure date.';
-    if (v.adate && v.adate < v.date) return 'Arrival date cannot be before departure.';
+    if (c.adate && c.adate < c.date) return 'Arrival date cannot be before departure.';
+    if (arrivalTimeRefused(leg)) return ARRIVAL_TIME_PROBLEM;
     if (v.who.length === 0) return 'Choose who flies.';
     if (types.some((k) => v.fare[k].trim() !== '' && rupeesToPaise(v.fare[k]) === undefined)) return 'Enter the fare in rupees, with at most two decimal places.';
     return '';
@@ -156,7 +195,7 @@ export function FlightEditor({ env, start }: { env: EditorEnv; start: FlightEdit
           fd.append('segmentTo', v.to);
           fd.append('segmentDate', v.date);
           fd.append('segmentFlex', str((f?.segments as Array<Record<string, unknown>> | undefined)?.[0]?.flex));
-          fd.append('segmentArrivalDate', v.adate);
+          fd.append('segmentArrivalDate', c.adate);
           fd.append('segmentAirline', v.airline.trim());
           fd.append('segmentFlightNo', v.no.trim());
           fd.append('segmentDepartTime', v.dep);
@@ -182,7 +221,13 @@ export function FlightEditor({ env, start }: { env: EditorEnv; start: FlightEdit
         }
       }, { ...v, files: newFiles.map((x) => x.name), removeIds });
       if (!r.ok) {
-        live.setServer(refusalReason(r));
+        live.setServer(
+          refusalReason(r, [
+            { field: 'segmentArriveTime[0]', id: 'svc-seg-1-arriveTime', label: ARRIVAL_TIME_PROBLEM },
+            // Later legs of an older flight are posted as saved and have no box here.
+            ...extraLegs.map((_, j) => ({ field: `segmentArriveTime[${j + 1}]`, id: 'svc-seg-1-arriveTime', label: `Leg ${j + 2} of this flight has the same departure and arrival time. Ask the Flight desk to correct it.` })),
+          ]),
+        );
         return;
       }
       const itemId = savedItemId ?? (r as { data?: { itemId?: unknown } }).data?.itemId;
@@ -335,13 +380,39 @@ export function FlightEditor({ env, start }: { env: EditorEnv; start: FlightEdit
             <AirportCombobox id="ap-from" label="From" value={v.from} onChange={(x) => set('from', x)} disabled={!env.editable} />
             <AirportCombobox id="ap-to" label="To" value={v.to} onChange={(x) => set('to', x)} disabled={!env.editable} />
           </div>
-          <div className="grid grid-cols-1 gap-4 min-[381px]:grid-cols-2">
+          {/* Item 06: leaving any box of this group (focus moving out of it bubbles here) applies the next-day fill. */}
+          <div className="grid grid-cols-1 gap-4 min-[381px]:grid-cols-2" onBlur={commitLeg}>
             <TextField id="svc-seg-1-date" name="segmentDate" label="Departure date" type="date" value={v.date} onChange={(x) => set('date', x)} disabled={!env.editable} />
-            <TextField id="svc-seg-1-arrivalDate" name="segmentArrivalDate" label={<>Arrival date <span className="font-normal text-quiet">(optional, if next day)</span></>} type="date" min={v.date || undefined} value={v.adate} onChange={(x) => set('adate', x)} disabled={!env.editable} />
+            <TextField
+              id="svc-seg-1-arrivalDate"
+              name="segmentArrivalDate"
+              label={<>Arrival date <span className="font-normal text-quiet">(optional, if next day)</span></>}
+              type="date"
+              min={v.date || undefined}
+              value={v.adate}
+              onChange={setArrivalDate}
+              hint={v.autoNext ? ARRIVAL_NEXT_DAY_NOTE : undefined}
+              extra={
+                <span role="status" className="sr-only">
+                  {v.said}
+                </span>
+              }
+              disabled={!env.editable}
+            />
             <TextField id="svc-seg-1-airline" name="segmentAirline" label="Airline" optional value={v.airline} onChange={(x) => set('airline', x)} maxLength={60} disabled={!env.editable} />
             <TextField id="svc-seg-1-flightNo" name="segmentFlightNo" label="Flight number" optional value={v.no} onChange={(x) => set('no', x)} maxLength={12} disabled={!env.editable} />
             <TextField id="svc-seg-1-departTime" name="segmentDepartTime" label="Departure time (local)" type="time" optional value={v.dep} onChange={(x) => set('dep', x)} disabled={!env.editable} />
-            <TextField id="svc-seg-1-arriveTime" name="segmentArriveTime" label="Arrival time (local)" type="time" optional value={v.arr} onChange={(x) => set('arr', x)} disabled={!env.editable} />
+            <TextField
+              id="svc-seg-1-arriveTime"
+              name="segmentArriveTime"
+              label="Arrival time (local)"
+              type="time"
+              optional
+              value={v.arr}
+              onChange={(x) => set('arr', x)}
+              error={arrivalTimeRefused(leg) ? ARRIVAL_TIME_PROBLEM : null}
+              disabled={!env.editable}
+            />
             <SelectField id="svc-cabin" name="cabin" label="Cabin" value={v.cabin} onChange={(x) => set('cabin', x)} options={[...CABINS, ...(v.cabin && !CABINS.some((c) => c.value === v.cabin) ? [{ value: v.cabin, label: v.cabin }] : [])]} disabled={!env.editable} />
           </div>
           {extraLegs.length > 0 ? <p className="m-0 text-sm text-quiet">This flight has {extraLegs.length + 1} legs; legs 2–{extraLegs.length + 1} stay as saved.</p> : null}

@@ -177,7 +177,8 @@ export function supplierMoneyRows(counts: SupplierMoneyHomeCounts, roles: HomeRo
     if (typeof count === 'number') rows.push({ key, label, count, href, action, icon });
   };
   if (roles.purchase) {
-    add('purchaseTasksNotTaken', HOME_ROW_LABEL.purchaseNotTaken, '/app/purchase', 'Open Purchase tasks', ClipboardList);
+    // QF: the bare queue address lands on Mine for someone holding open tasks, so the "not taken" row names its tab.
+    add('purchaseTasksNotTaken', HOME_ROW_LABEL.purchaseNotTaken, '/app/purchase?show=not_taken', 'Open Purchase tasks', ClipboardList);
     add('purchaseWaitingForGoAhead', HOME_ROW_LABEL.purchaseWaitingForGoAhead, '/app/purchase?show=mine', 'Open my Purchase tasks', Hourglass);
     add('purchaseCostsWaitingForManager', HOME_ROW_LABEL.purchaseCostsWaitingForManager, '/app/purchase?show=mine', 'Open my Purchase tasks', Hourglass);
   }
@@ -265,8 +266,9 @@ export function purchaseChangeRows(counts: PurchaseChangeHomeCounts | null | und
       key: 'purchaseBookingChanged',
       label: HOME_ROW_LABEL.purchaseBookingChanged,
       count: counts.purchaseBookingChanged,
-      href: id ? `/app/purchase/${id}` : '/app/purchase?show=mine',
-      action: id ? 'Open the oldest' : 'Open my Purchase tasks',
+      // QF: a changed booking can be on a confirmed task, which Mine leaves out; without a task id open All.
+      href: id ? `/app/purchase/${id}` : '/app/purchase?show=all',
+      action: id ? 'Open the oldest' : 'Open Purchase tasks',
       icon: RefreshCw,
     },
   ];

@@ -721,3 +721,31 @@ export const PURCHASE_BUILD_TEXT = {
 export const SUPPLIER_EMAIL_MAX_CC = 10;
 export const SUPPLIER_EMAIL_SUBJECT_MAX = 300;
 export const SUPPLIER_EMAIL_BODY_MAX = 8000;
+
+/**
+ * Issues batch 1, item 13b: "Ask for rates" when no active supplier serves
+ * this service. The drawer says so, links to the supplier list, and keeps
+ * "Mark as sent" / "Send" unusable with the reason (a rate request is
+ * recorded against a supplier).
+ */
+export const RATE_REQUEST_TEXT = {
+  noSupplier: 'No active supplier for this service yet.',
+  addSupplierLink: 'Add a supplier',
+  noSupplierAfterLink: 'first, then come back.',
+  recordBlocked: 'Add a supplier first. A rate request is recorded against a supplier.',
+  supplierRefused: 'This supplier can’t take rate requests for this service: it is archived or set up for another service.',
+  /** Added under the supplier list when there is another supplier to pick. */
+  chooseAnother: 'Choose another supplier.',
+  /** Shown when the refused supplier is the only one listed (there is nothing to choose). */
+  onlySupplierRefused: 'Reload the page, or',
+  onlySupplierAfterLink: 'that serves this service.',
+} as const;
+
+/** Issues batch 1, item 13b: the refused "Ask for rates" field, named (form field name → words). */
+export const RATE_REQUEST_FIELD_TEXT: Record<'supplierId' | 'to' | 'cc' | 'subject' | 'body', string> = {
+  supplierId: 'Choose the supplier to ask. If none is listed, add a supplier first.',
+  to: 'Enter the supplier’s e-mail address in To, like name@hotel.com.',
+  cc: `Cc takes at most ${SUPPLIER_EMAIL_MAX_CC} e-mail addresses, separated by commas. Check each one.`,
+  subject: `Write a subject of up to ${SUPPLIER_EMAIL_SUBJECT_MAX} characters, on one line.`,
+  body: `Write a message of up to ${SUPPLIER_EMAIL_BODY_MAX} characters.`,
+};
