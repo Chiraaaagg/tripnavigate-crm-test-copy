@@ -100,12 +100,13 @@ describe('asking', () => {
   it('over the agreed cost with mixed rows: a request, a payment the desk recorded itself, then a new request', async () => {
     await asOwner(db, async () => {
       const { task, supplierId } = await h.flowTask();
-      await h.ask(task, 4_000_000);
-      // The desk recorded a payment itself while approval was Off.
+      // The desk recorded a payment itself while approval was Off (before any request: while a request waits or is
+      // approved the desk may not record directly, payment_request_open, see pa-drain).
       await h.switches({ approval: false });
       await one(PURCHASE, PA.record, [task, JSON.stringify({ supplierId, amountPaise: '3000000', paidOn: today(), paymentMode: 'bank_transfer',
         reference: 'SYN-UTR-3000' }), rid()]);
       await h.switches({ approval: true });
+      await h.ask(task, 4_000_000);
       await refused(PURCHASE, PA.create, [task, askFields(3_000_001), rid()], 'over_agreed_cost', '55000');
       expect(await h.ask(task, 3_000_000)).toMatchObject({ status: 'pending' });
       const card = await one<TaskCard>(PURCHASE, PA.forTask, [task]);

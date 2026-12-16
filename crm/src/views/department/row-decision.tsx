@@ -69,11 +69,6 @@ export interface RowDecisionProps {
   approveConfirm?: { title: string; effect: ReactNode; confirmLabel: string };
   /** Preview gallery only: a reply already received for Approve. */
   initialApproveResult?: UiResult | null;
-  /**
-   * Called once with the done message when a decision succeeds. A page whose refresh removes the decided row
-   * (Manager · Approvals, Supplier payments) keeps the message in its own live region and moves focus there.
-   */
-  onDone?: (message: string) => void;
   /** Preview gallery only: the approve confirm dialog open on first load. */
   initialApproveOpen?: boolean;
   /** Preview gallery only: the return dialog open on first load. */
@@ -110,7 +105,6 @@ export function RowDecision({
   initialApproveResult = null,
   initialApproveOpen = false,
   initialReturnOpen = false,
-  onDone,
 }: RowDecisionProps) {
   const [approveResult, approve] = useActionState(keepFirstOk(guard(action)), approveConfirm ? null : initialApproveResult);
   // One request id per row: a double press or a retry after a lost reply is the same request.
@@ -120,14 +114,9 @@ export function RowDecision({
   const doneRef = useRef<HTMLDivElement>(null);
   const done = approveResult?.ok ? approveResult : confirmed?.ok ? confirmed : returned?.ok ? returned : null;
 
-  // Once per outcome: a new onDone identity on a parent render does not repeat the focus or the call.
-  const reported = useRef<UiResult | null>(null);
   useEffect(() => {
-    if (!done || reported.current === done) return;
-    reported.current = done;
-    doneRef.current?.focus();
-    onDone?.(done.message);
-  }, [done, onDone]);
+    if (done) doneRef.current?.focus();
+  }, [done]);
 
   if (done) {
     return (

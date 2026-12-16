@@ -590,7 +590,7 @@ export function accHelpers(getDb: () => TestDb) {
   const notices = (kind?: string, recipient?: string) => owner<NoticeRow>(
     `select id, seq::text, recipient_user_id, kind, priority, deal_id, task_id, subject_kind, subject_id, params, dedup_key, shared_key, actor_user_id,
             read_at, done_at, resolved_at, resolved_reason
-     from public.staff_notices where ($1::text is null or kind = $1) and ($2::uuid is null or recipient_user_id = $2) order by seq`,
+     from public.staff_notices where ($1::text is null or kind = $1) and ($2::uuid is null or recipient_user_id = $2) order by staff_notices.seq`,
     [kind ?? null, recipient ?? null]);
   const recipientsOf = async (kind: string, subjectId?: string) =>
     (await notices(kind)).filter((n) => !subjectId || n.subject_id === subjectId || n.task_id === subjectId || n.deal_id === subjectId)

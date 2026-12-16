@@ -107,7 +107,7 @@ test.describe('To pay', () => {
     await expect(tabs.getByRole('link', { name: 'Paid' })).toHaveAttribute('href', '/app/accounts/supplier-payments?tab=paid');
     const download = page.getByRole('link', { name: 'Download for Excel' });
     await expect(download).toHaveAttribute('href', '/app/accounts/supplier-payments/export');
-    await expect(download).toHaveAccessibleDescription('A CSV file that opens in Excel. Suppliers whose bank details are not checked are left out.');
+    await expect(download).toHaveAccessibleDescription('A CSV file that opens in Excel. Suppliers whose bank details are not checked, and requests that cannot be paid now, are left out.');
     await expect(page.locator('#bank-to-check')).toContainText('1 supplier has bank details to check.');
   });
 

@@ -411,15 +411,21 @@ test.describe('Supplier payment approval: real journey (issues batch 3)', () => 
         const group = page.locator('section[data-group="supplier_payments"]');
         await expect(group).toBeVisible();
         for (const id of [req.first!, req.second!]) {
+          const last = id === req.second;
           const ref = await refOf(id);
           await expect(group).toContainText(ref);
           await group.getByRole('button', { name: new RegExp(`^Approve\\W+${ref}$`) }).click();
-          // The group lists pending requests only: once approved, the row leaves the page on the refresh. The
-          // group keeps the done message in its own live region (review fix) and focus moves to its heading.
+          // The group lists pending requests only: once approved, the row leaves the page on the refresh. While
+          // the group still has work it keeps the done message in its own live region (review fix) and focus moves
+          // to its heading; after the last one the group leaves the page like the other Approvals groups.
           await expect.poll(() => statusOf(id), { timeout: 30_000 }).toBe('approved');
           await expect(group.getByRole('button', { name: new RegExp(`^Approve\\W+${ref}$`) })).toHaveCount(0, { timeout: 30_000 });
-          await expect(group.locator('[data-slot="supplier-payments-done"]')).toContainText('Payment approved. Accounts pays the supplier and records it.');
-          await expect(group.getByRole('heading', { name: /^Supplier payments/ })).toBeFocused();
+          if (last) {
+            await expect(group).toHaveCount(0, { timeout: 30_000 });
+          } else {
+            await expect(group.locator('[data-slot="supplier-payments-done"]')).toContainText('Payment approved. Accounts pays the supplier and records it.');
+            await expect(group.getByRole('heading', { name: /^Supplier payments/ })).toBeFocused();
+          }
         }
         await shot(page, 'manager-approved');
       });

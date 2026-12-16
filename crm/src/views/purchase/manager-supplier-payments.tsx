@@ -74,11 +74,19 @@ export function ManagerSupplierPaymentsGroup({
 }) {
   const text = APPROVAL_GROUP_TEXT.supplier_payments;
   const M = PA_MANAGER_TEXT;
-  // Review fix: the page refresh after a decision removes the decided row and its "Done" line, so the
-  // group keeps the last message in its own live region and moves focus to the group heading.
-  // A new object per decision, so a second identical message still moves focus.
+  // Review fix: the page refresh after a decision removes the decided row (and its own "Done" line) in the
+  // same commit as the result, so the group reads the result from the action itself, keeps the message in
+  // its own live region and moves focus to the group heading. A new object per decision, so a second
+  // identical message still moves focus.
   const [done, setDone] = useState<{ message: string } | null>(null);
-  const onDone = useCallback((message: string) => setDone({ message }), []);
+  const decide = useCallback<DecisionAction>(
+    async (prev, formData) => {
+      const result = await action(prev, formData);
+      if (result.ok) setDone({ message: result.message });
+      return result;
+    },
+    [action],
+  );
   useEffect(() => {
     if (done) document.getElementById(text.headingId)?.focus();
   }, [done, text.headingId]);
@@ -163,7 +171,7 @@ export function ManagerSupplierPaymentsGroup({
                   <TableCell label={cDecision}>
                     <RowDecision
                       recordName={r.refNo}
-                      action={action}
+                      action={decide}
                       fields={supplierPaymentDecisionFields(r)}
                       approveLabel={M.approve}
                       decisionField={PA_FIELD.decision}
@@ -177,7 +185,6 @@ export function ManagerSupplierPaymentsGroup({
                         effect: `${r.refNo} goes back to ${r.requestedByName ?? 'Purchase'} with your reason. Nothing is paid.`,
                         confirmLabel: M.returnConfirm,
                       }}
-                      onDone={onDone}
                       disabledReason={
                         r.canDecide ? undefined : r.cannotDecideReason ? M.cannotDecide[r.cannotDecideReason] : M.cannotDecideOther
                       }
