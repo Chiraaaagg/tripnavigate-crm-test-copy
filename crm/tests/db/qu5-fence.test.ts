@@ -1,7 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { type TestDb, asOwner, createTestDb } from '../helpers/db';
 import { DEAL, FLIGHT, HOTEL_ITEM, OWNER, PURCHASE, SALES_B, VISA, accHelpers, allKeys } from './acc-support';
-import { landed } from './acc2-support';
 
 /**
  * Issues batch 5 (QU5) fence (contract-batch5-queues.md 9, qu5-fence):
@@ -63,7 +62,7 @@ describe('QU5 fence: Manager and Accounts reads', () => {
 });
 
 describe('QU5 fence: Google review read', () => {
-  it.skipIf(!landed('deal_google_review_get'))('null for Purchase-only, Flight-only, Visa-only and a Sales person who does not own the Deal', async () => {
+  it('null for Purchase-only, Flight-only, Visa-only and a Sales person who does not own the Deal', async () => {
     await asOwner(db, async () => {
       await h.addFlightPeople();
       await h.book([HOTEL_ITEM]);

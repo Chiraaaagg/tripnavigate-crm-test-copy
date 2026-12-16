@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { FIXTURE_USERS as U, type TestDb, asOwner, createTestDb } from '../helpers/db';
-import { ACTIVITY_ITEM, DEAL, FLIGHT, FLIGHT_ITEM, HOTEL_ITEM, MANAGER, OWNER, PURCHASE, SQL, TRANSFER_ITEM, VISA_ITEM, accHelpers, rid } from './acc-support';
+import { ACTIVITY_ITEM, DEAL, FLIGHT, FLIGHT_ITEM, HOTEL_ITEM, MANAGER, OWNER, PASSPORT_ITEM, PURCHASE, SQL, TRANSFER_ITEM, VISA_ITEM, accHelpers, rid } from './acc-support';
 
 /**
  * Issues batch 5 (contract 3.4, migration 20261220000400): new task notices
@@ -100,6 +100,68 @@ describe('task_assigned, supplier_confirmed and task_completed name the service'
       expect(done?.params.serviceName).toBe('Synthetic Hotel (fixture) · Synthetic City');
       const [doneTransfer] = await forTask('task_completed', transfer);
       expect(doneTransfer?.params).not.toHaveProperty('serviceName');
+    });
+  });
+});
+
+describe('no name from personal or free-text facts', () => {
+  it('a hotel known only by its free-text preferences writes no name (the preferences never reach a notice)', async () => {
+    await asOwner(db, async () => {
+      await h.noticesOn();
+      const b = await h.book([HOTEL_ITEM]);
+      const hotel = h.taskOf(b, 'hotel');
+      // SYNTHETIC FIXTURE STEP: confirmed facts are guarded; the guard is set aside inside this rolled-back transaction.
+      await owner('set local session_replication_role = replica');
+      await owner(
+        `update public.service_item_facts f
+         set facts = (f.facts - 'hotelName' - 'city') || jsonb_build_object('preferences', 'Synthetic: sea view for Example Traveller, near the beach')
+         from public.fulfilment_tasks t where t.id = $1 and f.service_item_id = t.service_item_id`,
+        [hotel],
+      );
+      await owner('set local session_replication_role = origin');
+      expect(await nameOf(hotel)).toBeNull();
+      // A notice written now (supplier confirmed) keeps the old params, with no trace of the preferences.
+      await outbox(hotel, 'fulfilment.supplier_confirmed');
+      for (const n of await forTask('supplier_confirmed', hotel)) {
+        expect(n.params).not.toHaveProperty('serviceName');
+        expect(JSON.stringify(n.params)).not.toMatch(/sea view|Example Traveller|beach/);
+      }
+    });
+  });
+
+  it('a passport task writes no name', async () => {
+    await asOwner(db, async () => {
+      await h.noticesOn();
+      const b = await h.book([PASSPORT_ITEM]);
+      const passport = h.taskOf(b, 'passport');
+      expect(await nameOf(passport)).toBeNull();
+      const news = await forTask('task_new', passport);
+      expect(news.length).toBeGreaterThan(0);
+      for (const n of news) expect(n.params).not.toHaveProperty('serviceName');
+    });
+  });
+});
+
+describe('existing notices are unchanged', () => {
+  it('rows written before the name existed (old params) still pass the check and keep their params', async () => {
+    await asOwner(db, async () => {
+      await h.noticesOn();
+      const b = await h.book([HOTEL_ITEM, TRANSFER_ITEM]);
+      // SYNTHETIC FIXTURE STEP: a notice as the old writer left it (no serviceName), as rows already live are.
+      const hotel = h.taskOf(b, 'hotel');
+      await owner('set local session_replication_role = replica'); // the notices guard refuses a params change
+      const [old] = await owner<{ id: string; params: Record<string, unknown> }>(
+        `update public.staff_notices set params = params - 'serviceName' where task_id = $1 and kind = 'task_new'
+         returning id, params`, [hotel]);
+      await owner('set local session_replication_role = origin');
+      expect(old).toBeDefined();
+      expect(Object.keys(old!.params).sort()).toEqual(['dealReference', 'department', 'serviceType']);
+      expect(await paramsOk(old!.params)).toBe(true);
+      // Every notice row in the database passes the check, with or without the name.
+      expect(await owner<{ n: number }>('select count(*)::int as n from public.staff_notices where not authz.notice_params_ok(params)')).toEqual([{ n: 0 }]);
+      // The migration rewrote nothing: the old row reads back exactly as it was left.
+      const [again] = await owner<{ params: Record<string, unknown> }>('select params from public.staff_notices where id = $1', [old!.id]);
+      expect(again!.params).toEqual(old!.params);
     });
   });
 });

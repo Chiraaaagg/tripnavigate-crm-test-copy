@@ -14,6 +14,7 @@ import {
 import { toDecidedApprovalsView } from '@/modules/approvals/dto';
 import { loadDecidedApprovals } from '@/modules/approvals/server/queries';
 import type { StaffContext } from '@/modules/identity/server/session';
+import type { ManagerSupplierPaymentRow } from '@/modules/payment-approval/contracts';
 import type { DecisionAction } from '@/views/accounts/supplier-forms';
 import {
   APPROVALS_PAGE_DESCRIPTION,
@@ -130,6 +131,41 @@ describe('To approve tab', () => {
     const html = render({ costs: [cost(), cost({ taskId: uuid(2), dealReference: 'SYN-QU5-522', canApprove: false })] });
     expect(html).toContain('data-slot="waiting-on">Waiting on: you</span>');
     expect(html).toContain('data-slot="waiting-on">Waiting on: another Manager</span>');
+  });
+
+  it('"Waiting on" words on the supplier payments group too (contract 5.2: every To approve row)', () => {
+    const sp = (n: number, canDecide: boolean): ManagerSupplierPaymentRow => ({
+      id: uuid(100 + n),
+      refNo: `SP-2026-00090${n}`,
+      rowVersion: 1,
+      dealId: uuid(200 + n),
+      dealReference: `SYN-QU5-6${n}0`,
+      taskId: uuid(300 + n),
+      serviceTitle: 'Hotel · Example Stay',
+      serviceType: 'hotel',
+      supplierName: 'Example Supplier',
+      part: 'deposit',
+      amountPaise: '100000',
+      agreedCostPaise: '400000',
+      alreadyPaidPaise: '0',
+      dueDate: null,
+      note: null,
+      billEvidenceId: null,
+      customerMoneyCovers: true,
+      requestedByName: 'Synthetic Purchase',
+      requestedAt: '2026-12-14T06:30:00Z',
+      canDecide,
+      cannotDecideReason: null,
+    });
+    const html = render({
+      counts: { ...NONE, supplierPayments: 2, total: 2 },
+      supplierPayments: [sp(1, true), sp(2, false)],
+      supplierPaymentsOn: true,
+      actions: { ...actions, decideSupplierPayment: noop },
+    });
+    const section = html.slice(html.indexOf('SP-2026-000901'));
+    expect(section).toContain('data-slot="waiting-on">Waiting on: you</span>');
+    expect(html.slice(html.indexOf('SP-2026-000902'))).toContain('data-slot="waiting-on">Waiting on: another Manager</span>');
   });
 
   it('a search narrows the rows; the total stays; no closing "Nothing waiting" line', () => {

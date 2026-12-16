@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { type TestDb, asOwner, createTestDb, expectDbError } from '../helpers/db';
-import { ACC, DEAL, DEAL2, HOTEL_ITEM, MANAGER, OWNER, PURCHASE, SALES_B, VISA, accHelpers, rid } from './acc-support';
+import { ACC, DEAL, DEAL2, FLIGHT, HOTEL_ITEM, MANAGER, OWNER, PURCHASE, SALES_B, VISA, accHelpers, rid } from './acc-support';
 
 /**
  * Issues batch 5, item 22 (contract 3.5, migration 20261220000500): the
@@ -57,6 +57,21 @@ describe('who may mark and read', () => {
       const again = await one<Result>(MANAGER, MARK, [DEAL, 2, today, null, rid()]);
       expect(again).toMatchObject({ outcome: 'updated', status: 'received', rowVersion: 3 });
       for (const actor of [SALES_B, ACC, PURCHASE, VISA]) await refused(actor, UNDO, [DEAL, 3, rid()], 'not_authorized', '42501');
+    });
+  });
+
+  it('a Flight-only person is refused mark and undo not_authorized, before any other check, and reads null', async () => {
+    await asOwner(db, async () => {
+      await h.addFlightPeople();
+      await h.book([HOTEL_ITEM]);
+      const today = await istDay(0);
+      await refused(FLIGHT, MARK, [DEAL, 0, today, null, rid()], 'not_authorized', '42501');
+      await refused(FLIGHT, MARK, [DEAL, 0, '2019-01-01', 'http://x', null], 'not_authorized', '42501');
+      await one(OWNER, MARK, [DEAL, 0, today, LINK, rid()]);
+      await refused(FLIGHT, UNDO, [DEAL, 1, rid()], 'not_authorized', '42501');
+      expect(await one(FLIGHT, GET, [DEAL])).toBeNull();
+      // Nothing changed: still received, row version 1, one mark audit row.
+      expect(await one<Review>(OWNER, GET, [DEAL])).toMatchObject({ status: 'received', rowVersion: 1 });
     });
   });
 

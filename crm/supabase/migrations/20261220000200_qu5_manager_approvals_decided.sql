@@ -40,6 +40,10 @@
 --   No amounts, supplier names, bank details, reasons or customer details:
 --   the read stays safe for a Manager who also holds a desk role.
 --   Order decidedAt desc, id; at most 200 items; truncated = more exist.
+--   Changes: returned = returned; approved, submitted, applied and
+--   not_possible = approved (each follows an approval); a withdrawn request
+--   is left out, because the withdraw keeps decided_by of the earlier
+--   decision and the row cannot say whether that was an approval or a return.
 --   Known limit: a cancellation or a change keeps only its latest decision
 --   on the row, so an earlier "returned" followed by a new decision shows
 --   once, as the later decision (a resent cancellation that waits again
@@ -117,7 +121,10 @@ begin
            r.decided_at, r.decided_by, r.requested_by
     from public.booking_change_requests r
     join public.deals d on d.id = r.deal_id
+    -- Decided from the status, never from decided_by alone: a withdrawn request keeps the
+    -- decided_by of an earlier approval or return and cannot say which it was, so it is left out.
     where r.decided_by is not null and r.decided_at >= v_since and d.removed_at is null
+      and r.status in ('returned', 'approved', 'submitted', 'applied', 'not_possible')
       and r.branch_id = any (authz.manager_branch_ids())
     union all
     -- Supplier payments (batch 3): approval-flow requests on Purchase tasks only.

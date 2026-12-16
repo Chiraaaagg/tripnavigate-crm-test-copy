@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { AccountsDealLookupSchema } from '@/modules/finance/dto';
 import { type TestDb, asOwner, createTestDb } from '../helpers/db';
-import { ACC, DEAL, MANAGER, OWNER, PURCHASE, accHelpers } from './acc-support';
+import { ACC, DEAL, FLIGHT, MANAGER, OWNER, PURCHASE, accHelpers } from './acc-support';
 
 /**
  * Issues batch 5 (QU5), migration 20261220000300_qu5_accounts_search
@@ -158,6 +158,46 @@ describe('accounts_payment_claims_search', () => {
       await h.refused(ACC, CLAIMS_SEARCH, ['all', 'D'], 'invalid_input', '22023');
       await h.refused(ACC, CLAIMS_SEARCH, ['all', 'X'.repeat(61)], 'invalid_input', '22023');
       for (const actor of [PURCHASE, OWNER, MANAGER]) await h.refused(actor, CLAIMS_SEARCH, ['all', 'DEL-001'], 'not_authorized', '42501');
+    });
+  });
+});
+
+describe('the finance gate', () => {
+  async function setEnvironment(env: string): Promise<void> {
+    await owner('alter table public.deployment_settings disable trigger deployment_settings_refuse_operational_with_synthetic');
+    await owner('update public.deployment_settings set environment = $1 where id', [env]);
+    await owner('alter table public.deployment_settings enable trigger deployment_settings_refuse_operational_with_synthetic');
+  }
+
+  it('both searches refuse every caller without Accounts (Sales, Purchase, the Manager, Flight)', async () => {
+    await asOwner(db, async () => {
+      for (const actor of [OWNER, PURCHASE, MANAGER, FLIGHT]) {
+        await h.refused(actor, SEARCH, ['DEL-001'], 'not_authorized', '42501');
+        await h.refused(actor, CLAIMS_SEARCH, ['all', 'DEL-001'], 'not_authorized', '42501');
+      }
+    });
+  });
+
+  it('a closed gate refuses both searches with its token: unset environment_unset, staging not_configured', async () => {
+    await asOwner(db, async () => {
+      for (const [env, token] of [['unset', 'environment_unset'], ['staging', 'not_configured']] as const) {
+        await setEnvironment(env);
+        await h.refused(ACC, SEARCH, ['DEL-001'], token, '55000');
+        await h.refused(ACC, CLAIMS_SEARCH, ['all', 'DEL-001'], token, '55000');
+      }
+    });
+  });
+
+  it('a Deal behind the gate (a real Deal in the test environment) is never returned', async () => {
+    await asOwner(db, async () => {
+      await copies(['SYN-QU5-GATE-1', 'SYN-QU5-GATE-2']);
+      // Rolled back with the test: lets one synthetic copy carry the real flag without Bitrix provenance (as finance-race-caps).
+      await owner('alter table public.deals drop constraint deals_provenance');
+      await owner('alter table public.deals drop constraint if exists deals_source_assigned_by_provenance');
+      await owner('set local session_replication_role = replica');
+      await owner(`update public.deals set is_synthetic = false where reference = 'SYN-QU5-GATE-2'`);
+      await owner('set local session_replication_role = origin');
+      expect(refs(await search('QU5-GATE'))).toEqual(['SYN-QU5-GATE-1']);
     });
   });
 });

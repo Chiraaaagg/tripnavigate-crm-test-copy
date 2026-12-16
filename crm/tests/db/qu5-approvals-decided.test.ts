@@ -181,6 +181,25 @@ describe('manager_approvals_decided: each kind once decided', () => {
     });
   });
 
+  it('changes after confirmation: returned then withdrawn by Sales is left out, never shown as approved; approved then withdrawn too', async () => {
+    await asOwner(db, async () => {
+      const returnedThenWithdrawn = await change(DEAL, 'CR-2026-990003', 'returned', U.salesDelhiA, U.managerDelhi);
+      const approvedThenWithdrawn = await change(DEAL2, 'CR-2026-990004', 'approved', U.salesDelhiA, U.managerDelhi);
+      // The withdraw keeps decided_by and decided_at (returned -> withdrawn and approved -> withdrawn are allowed moves).
+      await replica(() => owner(
+        `update public.booking_change_requests set status = 'withdrawn', closed_by = $2::uuid, closed_at = now(),
+           close_reason = 'Synthetic: the customer kept the old dates' where id = any ($1::uuid[])`,
+        [[returnedThenWithdrawn, approvedThenWithdrawn], U.salesDelhiA]));
+      expect(await owner<{ n: number }>(`select count(*)::int as n from public.booking_change_requests
+        where id = any ($1::uuid[]) and decided_by is not null and status = 'withdrawn'`, [[returnedThenWithdrawn, approvedThenWithdrawn]]))
+        .toEqual([{ n: 2 }]);
+      const d = await decidedAs();
+      expect(find(d, returnedThenWithdrawn)).toBeUndefined();
+      expect(find(d, approvedThenWithdrawn)).toBeUndefined();
+      expectSafeKeys(d);
+    });
+  });
+
   it('supplier payments: approval-flow requests decided by the Manager; a legacy request and a request on a Flight task never appear', async () => {
     await asOwner(db, async () => {
       const legacy = await p.legacyRequest({ amount: 6_000_000 });

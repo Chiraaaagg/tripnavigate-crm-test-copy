@@ -21,6 +21,8 @@ import {
   type DecidedApprovalRow,
   type DecidedApprovalsView,
   type KeptApprovalsCounts,
+  WAITING_ON_TEXT,
+  waitingOnText,
 } from '@/modules/approvals/contracts';
 import { PURCHASE_BUILD_TEXT, A1_TEXT, type ManagerCancellationRow } from '@/modules/procurement/contracts';
 import { PA_UNKNOWN_OUTCOME_TEXT, type ManagerSupplierPaymentRow } from '@/modules/payment-approval/contracts';
@@ -92,8 +94,8 @@ export const QU5_APPROVALS_TEXT = {
   searchLabel: 'Search by Deal reference',
   searchPlaceholder: 'Deal reference',
   nothingTitle: 'Nothing to approve',
-  waitingYou: 'Waiting on: you',
-  waitingOther: 'Waiting on: another Manager',
+  waitingYou: WAITING_ON_TEXT.you,
+  waitingOther: WAITING_ON_TEXT.other,
   noMatch: (q: string) => `No request waiting for a Deal reference containing “${q}”.`,
   decidedCaption: 'Decided in the last 30 days, newest first',
   decidedTruncated: 'Showing the newest 200. Search by Deal reference to find an older one.',
@@ -105,10 +107,8 @@ export const QU5_APPROVALS_TEXT = {
   clearSearch: 'Clear search',
 } as const;
 
-/** QU5: the "Waiting on" words of a To approve row (the viewer may decide it, or another Manager does). */
-export function waitingOnText(decidable: boolean): string {
-  return decidable ? QU5_APPROVALS_TEXT.waitingYou : QU5_APPROVALS_TEXT.waitingOther;
-}
+/** QU5: the "Waiting on" words now live in modules/approvals/contracts.ts (the client supplier-payments group uses them too). */
+export { waitingOnText };
 
 /** QU5: rows whose Deal reference contains every search word (empty search keeps every row). */
 export function filterByDealReference<T extends { dealReference: string }>(rows: readonly T[], q: string): T[] {
