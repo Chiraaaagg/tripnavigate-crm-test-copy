@@ -55,6 +55,7 @@ import {
   parsePayForm,
   parseVoidForm,
 } from '../forms';
+import { supplierPaymentsOpenFor } from './gate';
 
 /**
  * Supplier payment approval actions (contract 7.1). Every action:
@@ -100,6 +101,17 @@ function failFrom(error: unknown, screen: PaErrorScreen, values?: Record<string,
 }
 
 /** The task page, the Accounts list, Approvals, Home and the supplier pages. */
+/**
+ * After a recorded payment: refresh the pages unless that payment was the last live one with approval Off. Then
+ * the Accounts page has closed, and refreshing it would answer "not found" in the middle of the action, taking
+ * the confirmation with it. Returns true when the page has closed (the pages refresh on the next visit).
+ */
+async function revalidateAfterPay(staff: Parameters<typeof supplierPaymentsOpenFor>[0]): Promise<boolean> {
+  const open = await supplierPaymentsOpenFor(staff).catch(() => true);
+  if (open) revalidateApproval();
+  return !open;
+}
+
 function revalidateApproval(taskId?: string | null): void {
   if (taskId) revalidatePath(`/app/purchase/${taskId}`);
   else revalidatePath('/app/purchase/[taskId]', 'page');
@@ -285,8 +297,8 @@ export async function recordSupplierPaymentAction(_prev: Prev<PaRequestPaid>, fo
   const { paymentId, rowVersion, requestId, fields } = parsed.value;
   try {
     const result = await requestPay(asRpcClient(staff.supabase), paymentId, rowVersion, fields, requestId);
-    revalidateApproval();
-    return { ok: true, data: result, message: result.outcome === 'existing' ? PA_RECORD_TEXT.replay : PA_RECORD_TEXT.doneOne };
+    const closed = await revalidateAfterPay(staff);
+    return { ok: true, data: result, message: result.outcome === 'existing' ? PA_RECORD_TEXT.replay : PA_RECORD_TEXT.doneOne, closed };
   } catch (error) {
     if (error instanceof PaymentApprovalCommandError && (error.code === 'version_changed' || error.code === 'already_decided')) {
       revalidateApproval();
@@ -319,8 +331,8 @@ export async function recordSupplierPaymentsBulkAction(_prev: Prev<PaBulkPaid>, 
   const { requestId, rows } = parsed.value;
   try {
     const result = await requestsPayBulk(asRpcClient(staff.supabase), rows, requestId);
-    revalidateApproval();
-    return { ok: true, data: result, message: result.outcome === 'existing' ? PA_RECORD_TEXT.replay : PA_RECORD_TEXT.doneN(result.count) };
+    const closed = await revalidateAfterPay(staff);
+    return { ok: true, data: result, message: result.outcome === 'existing' ? PA_RECORD_TEXT.replay : PA_RECORD_TEXT.doneN(result.count), closed };
   } catch (error) {
     if (error instanceof PaymentApprovalCommandError && (error.code === 'version_changed' || error.code === 'already_decided')) {
       revalidateApproval();

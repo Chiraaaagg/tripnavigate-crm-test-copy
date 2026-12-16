@@ -301,7 +301,17 @@ export const PA_SWITCH_DEPENDENCY_TEXT = {
 // ---------------------------------------------------------------------------
 
 export type PaActionResult<T> =
-  | { ok: true; data: T; message: string }
+  | {
+      ok: true;
+      data: T;
+      message: string;
+      /**
+       * Recording: this payment was the last live one and approval is Off, so the Accounts page has closed. The
+       * action does not refresh the open page (it would answer "not found" mid-action); the page shows the
+       * confirmation and says it has closed. A fresh visit answers "not found".
+       */
+      closed?: boolean;
+    }
   | {
       ok: false;
       code: PaFailureCode;
@@ -766,6 +776,8 @@ export const PA_ACCOUNTS_TEXT = {
   emptyTitle: 'Nothing to pay',
   emptyText: 'Payments approved by the branch Manager appear here.',
   noMatch: 'No payment matches your search.',
+  closedLine: 'Nothing is left to pay, so this page has closed.',
+  closedLink: 'Go to the CRM home page',
 } as const;
 
 /** 8.3 Record payments dialog (single and bulk). */

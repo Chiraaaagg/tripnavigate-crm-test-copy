@@ -155,6 +155,9 @@ function ToPaySection({
   const [selected, setSelected] = useState<ReadonlySet<string>>(() => new Set(preview?.selected ?? []));
   const [dialogIds, setDialogIds] = useState<string[] | null>(preview?.dialogIds ?? null);
   const [done, setDone] = useState<string | null>(preview?.done ?? null);
+  // Review fix: the last live payment recorded with approval Off closes the page. The action then does not
+  // refresh it (that would answer "not found" mid-action); the page keeps the confirmation and says it has closed.
+  const [closed, setClosed] = useState(false);
   const opener = useRef<HTMLElement | null>(null);
 
   const payable = new Set(data.rows.filter((r) => r.canPay).map((r) => r.id));
@@ -181,12 +184,12 @@ function ToPaySection({
 
   return (
     <section aria-label="To pay">
-      {data.counts.bankToCheck > 0 ? (
+      {!closed && data.counts.bankToCheck > 0 ? (
         <Notice tone="warning" id={PA_BANK_TO_CHECK_ID} className="mb-4">
           <p>{T.bankNotice(data.counts.bankToCheck)}</p>
         </Notice>
       ) : null}
-      <div className="mb-4 flex flex-wrap items-start justify-between gap-3" data-slot="pay-toolbar">
+      <div className={cn('mb-4 flex flex-wrap items-start justify-between gap-3', closed && 'hidden')} data-slot="pay-toolbar">
         <div className="flex max-w-xl flex-col items-start gap-1">
           <a href={PA_EXPORT_PATH} download className={buttonVariants({ variant: 'secondary' })} aria-describedby={downloadHintId}>
             <Download aria-hidden="true" />
@@ -217,10 +220,15 @@ function ToPaySection({
         {done ? (
           <Notice tone="success" role="none">
             <p>{done}</p>
+            {closed ? <p>{T.closedLine}</p> : null}
           </Notice>
         ) : null}
       </div>
-      {data.rows.length === 0 ? (
+      {closed ? (
+        <a href="/app" className={buttonVariants({ variant: 'secondary' })}>
+          {T.closedLink}
+        </a>
+      ) : data.rows.length === 0 ? (
         <Card role="status">
           <EmptyState icon={CircleCheck} headingLevel={2} title={T.emptyTitle} description={T.emptyText} />
         </Card>
@@ -273,8 +281,9 @@ function ToPaySection({
         rows={dialogRows}
         actions={actions}
         today={today}
-        onRecorded={(message) => {
+        onRecorded={(message, nowClosed) => {
           setDone(message);
+          if (nowClosed) setClosed(true);
           setSelected((s) => {
             const next = new Set(s);
             for (const id of dialogIds ?? []) next.delete(id);

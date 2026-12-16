@@ -110,8 +110,8 @@ export function RecordPaymentsDialog({
   actions: RecordPaymentsActions;
   /** YYYY-MM-DD (India): the latest "Paid on". */
   today: string;
-  /** After a confirmed save: the done message for the page. */
-  onRecorded: (message: string) => void;
+  /** After a confirmed save: the done message for the page; closed when the page has closed (nothing left). */
+  onRecorded: (message: string, closed: boolean) => void;
   /** Where focus goes when the dialog closes (the button that opened it). */
   onCloseFocus?: () => void;
   /** Preview gallery only: values already typed. */
@@ -163,7 +163,7 @@ function RecordPaymentsForm({
   rows: PaToPayRow[];
   actions: RecordPaymentsActions;
   today: string;
-  onRecorded: (message: string) => void;
+  onRecorded: (message: string, closed: boolean) => void;
   initialValues?: Array<Partial<RowValues>>;
   initialProblem: RecordProblem | null;
 }) {
@@ -277,7 +277,7 @@ function RecordPaymentsForm({
     setPending(false);
     if (result.ok) {
       setProblem(null);
-      onRecorded(result.message);
+      onRecorded(result.message, result.closed === true);
       return;
     }
     const rowIndex = bulk ? (result.row ? result.row - 1 : null) : 0;

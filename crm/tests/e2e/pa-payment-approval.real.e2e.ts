@@ -554,7 +554,10 @@ test.describe('Supplier payment approval: real journey (issues batch 3)', () => 
         await dialog.getByLabel('Paid by').selectOption('bank_transfer');
         await dialog.getByLabel(/^Bank reference/).fill(`SYNUTRPA${stamp}9`);
         await dialog.getByRole('button', { name: 'Record payment' }).click();
+        // The last live payment with approval Off closes the page: it keeps the confirmation (no refresh to
+        // "not found" mid-action) and says it has closed; a fresh visit answers "not found" (below).
         await expect(A.page.getByText('Payment recorded.', { exact: true })).toBeVisible({ timeout: 30_000 });
+        await expect(A.page.getByText('Nothing is left to pay, so this page has closed.')).toBeVisible();
         await expect.poll(() => statusOf(req.late!), { timeout: 30_000 }).toBe('paid');
 
         // Nothing is live any more: the page answers "not found" again.
