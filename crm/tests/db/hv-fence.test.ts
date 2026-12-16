@@ -40,11 +40,8 @@ const OUTSIDERS: Array<[string, Actor]> = [['Purchase', PURCHASE], ['Flight', FL
 
 async function readyVoucher(): Promise<string> {
   const b = await h.approvedBooking();
-  // A live (imported) Deal: messages to a synthetic Deal are skipped (test_deal), never queued. Its Purchase steps
-  // and the voucher upload then need live supplier confirmation On (authz.procurement_gate_issue: procurement_disabled).
-  await h.liveDeal();
-  await resetActor(db);
-  await owner('update public.procurement_settings set live_supplier_confirmation_enabled = true where id');
+  // The Deal stays synthetic: this file reads and refuses, it never needs a queued message (a live Deal's money steps
+  // are refused in the test environment: not_configured).
   await h.messagesOn();
   await resetActor(db);
   await owner('update public.workflow_settings set sales_sends_voucher = true where id');

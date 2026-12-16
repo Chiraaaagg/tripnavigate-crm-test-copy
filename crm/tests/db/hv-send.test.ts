@@ -30,8 +30,31 @@ afterAll(async () => {
   await db?.close();
 });
 
-const h = acc3Helpers(() => db);
+const base = acc3Helpers(() => db);
+/** The receipt is a money command: run it on the synthetic Deal (see onSyntheticDeal). */
+const h = { ...base, receipt: (...args: Parameters<typeof base.receipt>) => onSyntheticDeal(() => base.receipt(...args)) };
 const { one, owner, refused, refusedHint } = h;
+
+const LIVE_COLUMNS = ['source_system', 'source_portal', 'source_deal_id', 'source_stage_id', 'source_category_id', 'source_created_at',
+  'source_modified_at', 'last_synced_at', 'last_verified_at', 'intake_inbox_id'];
+/**
+ * SYNTHETIC FIXTURE STEP (rolled back with the test): in the test environment the finance gate refuses money commands on
+ * a live Deal (not_configured), so the Deal is relabelled synthetic for `fn` (a receipt) and live again afterwards,
+ * with the same provenance (deals_provenance needs all or none of the source columns).
+ */
+async function onSyntheticDeal<T>(fn: () => Promise<T>): Promise<T> {
+  await resetActor(db);
+  const [deal] = await owner<{ row: Record<string, unknown> & { is_synthetic: boolean } }>('select to_jsonb(d) as row from public.deals d where d.id = $1', [DEAL]);
+  if (!deal || deal.row.is_synthetic) return fn();
+  await owner(`update public.deals set is_synthetic = true, ${LIVE_COLUMNS.map((c) => `${c} = null`).join(', ')} where id = $1`, [DEAL]);
+  try {
+    return await fn();
+  } finally {
+    await resetActor(db);
+    await owner(`update public.deals d set is_synthetic = false, ${LIVE_COLUMNS.map((c) => `${c} = j.${c}`).join(', ')}
+                 from jsonb_populate_record(null::public.deals, $2::jsonb) j where d.id = $1`, [DEAL, JSON.stringify(deal.row)]);
+  }
+}
 
 const READ_SQL = 'select public.deal_hotel_vouchers($1) as r';
 const SEND_SQL = 'select public.deal_hotel_voucher_send($1, $2::uuid[], $3) as r';
@@ -59,15 +82,16 @@ async function voucherFile(taskId: string, finish = true, sha = 'c'): Promise<st
 /** Approved hotel booking on DEAL (live, messages On), supplier confirmed, one voucher marked ready with the switch On. */
 async function readyVoucher() {
   const b = await h.approvedBooking();
-  // A live (imported) Deal: messages to a synthetic Deal are skipped (test_deal), never queued. Its Purchase steps
-  // and the voucher upload then need live supplier confirmation On (authz.procurement_gate_issue: procurement_disabled).
-  await h.liveDeal();
-  await resetActor(db);
-  await owner('update public.procurement_settings set live_supplier_confirmation_enabled = true where id');
   await h.messagesOn();
   await salesSends(true);
   const task = h.taskOf(b, 'hotel');
   await h.supplierConfirmed(task);
+  // Then a live (imported) Deal: messages to a synthetic Deal are skipped (test_deal), never queued. Money and the
+  // go-ahead ran first, while the Deal was synthetic (the test environment's finance gate refuses a live Deal:
+  // not_configured). The voucher upload on a live Deal needs live supplier confirmation On (procurement_disabled).
+  await h.liveDeal();
+  await resetActor(db);
+  await owner('update public.procurement_settings set live_supplier_confirmation_enabled = true where id');
   const ev = await voucherFile(task);
   const marked = await one<{ outcome: string }>(PURCHASE, SQL3.voucherReady, [ev, rid()]);
   expect(marked.outcome).toBe('created');
