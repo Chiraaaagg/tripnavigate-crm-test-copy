@@ -168,7 +168,7 @@ test('QU5 Manager: search the Deal, approve the cost above budget, then Decided 
   await expect(page).toHaveURL(new RegExp(`q=${escapeRe(encodeURIComponent(reference))}`));
   const row = rowsWith(page, reference).first();
   await expect(row.locator('[data-slot="waiting-on"]')).toHaveText('Waiting on: you');
-  await c.click(row.getByRole('button', { name: /^Approve this cost above budget/ }), 'Approve this cost above budget');
+  await c.click(row.getByRole('button', { name: /^Approve / }), 'Approve the cost above budget');
   await expect(rowsWith(page, reference).getByRole('button', { name: /^Approve/ })).toHaveCount(0);
   await c.click(page.getByRole('navigation', { name: 'Approvals views' }).getByRole('link', { name: 'Decided' }), 'tab Decided');
   await expect(page).toHaveURL(/view=decided/);

@@ -69,7 +69,8 @@ describe('Hotel vouchers card: frozen words (contract 10.3)', () => {
 
   it('carries no amount or money word', () => {
     const words = [...Object.values(HV_CARD_TEXT), ...Object.values(HV_GATE_TEXT).filter((t) => !t.startsWith('Balance'))].join(' ');
-    expect(words).not.toMatch(/₹|Rs\.?\s|selling|margin|markup|cost/i);
+    // "Rs" as a word only: without the boundary the pattern matched the end of "vouchers " and "others ".
+    expect(words).not.toMatch(/₹|\bRs\.?\s|selling|margin|markup|cost/i);
   });
 });
 

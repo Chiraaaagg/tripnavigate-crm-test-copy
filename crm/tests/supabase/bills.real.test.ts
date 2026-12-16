@@ -115,7 +115,8 @@ beforeAll(async () => {
   const [w] = await ownerQuery<{ items: boolean; prices: boolean }>(
     'select service_items_enabled as items, service_prices as prices from public.workflow_settings where id');
   // The seed has no accounts_settings row for the company until a switch is first saved: make the default row
-  // (every switch Off, no pilot branch) so the saved values below can be read and restored.
+  // (every switch Off, no pilot branch) so the saved values below can be read and restored. Every update moves
+  // row_version on by one (authz.accounts_settings_guard: "accounts settings identity is immutable" otherwise).
   await ownerTransaction(async (c) => {
     await c.query(`select set_config('tripnavigate.change_reason', 'bills.real.test.ts: default settings row', true)`);
     await c.query(`insert into public.accounts_settings (legal_entity_id)
@@ -130,7 +131,7 @@ beforeAll(async () => {
     await c.query(`select set_config('tripnavigate.change_reason', 'bills.real.test.ts: switches on for the run', true)`);
     await c.query('update public.workflow_settings set service_items_enabled = true, service_prices = true where id');
     await c.query(
-      `update public.accounts_settings s set customer_documents_enabled = true,
+      `update public.accounts_settings s set customer_documents_enabled = true, row_version = s.row_version + 1,
          bill_pilot_branch_ids = (select array_agg(b.id) from public.branches b where b.legal_entity_id = s.legal_entity_id and b.code = 'DEL')
        from public.legal_entities e where e.id = s.legal_entity_id and e.code = 'HOLIDAY_CHACHA'`);
   });
@@ -203,7 +204,8 @@ afterAll(async () => {
         await c.query(`select set_config('tripnavigate.change_reason', 'bills.real.test.ts: restore the switches after the run', true)`);
         await c.query('update public.workflow_settings set service_items_enabled = $1, service_prices = $2 where id', [s.items, s.prices]);
         await c.query(
-          `update public.accounts_settings s set customer_documents_enabled = $1, bill_pilot_branch_ids = $2::uuid[]
+          `update public.accounts_settings s set customer_documents_enabled = $1, bill_pilot_branch_ids = $2::uuid[],
+             row_version = s.row_version + 1
            from public.legal_entities e where e.id = s.legal_entity_id and e.code = 'HOLIDAY_CHACHA'`, [s.docs, s.pilot]);
       }));
     }

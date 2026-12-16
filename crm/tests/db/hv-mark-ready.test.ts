@@ -55,11 +55,14 @@ async function voucherFile(taskId: string, finish = true): Promise<string> {
 
 async function confirmedHotel() {
   const b = await h.approvedBooking();
+  // A live (imported) Deal: messages to a synthetic Deal are skipped (test_deal), never queued. Its Purchase steps
+  // and the voucher upload then need live supplier confirmation On (authz.procurement_gate_issue: procurement_disabled).
+  await h.liveDeal();
+  await resetActor(db);
+  await owner('update public.procurement_settings set live_supplier_confirmation_enabled = true where id');
   await h.messagesOn();
   const task = h.taskOf(b, 'hotel');
   await h.supplierConfirmed(task);
-  // The Deal stays synthetic (as acc3-a-messages 5.6): on a live Deal the Purchase steps and the voucher upload
-  // need live supplier confirmation switched on (procurement_disabled).
   return task;
 }
 

@@ -73,12 +73,15 @@ test('1. bills by themselves: released without a click, held with the reason, re
 
   // Declutter (build contract section 2; DC4) closed customer documents in release 1; issues batch 6 (contract section 9)
   // reopens them as Bills: the Accounts deal page's Documents tab holds the receipt proof files, the ID proofs and the
-  // Deal's "Bills" card (never the old "Customer documents" card). The old "Issued … by the CRM" card words stay
+  // Deal's "Bills" card. Lead decision (17 December 2026): while Bills is open and customer documents is On (this run),
+  // the tab also holds the Customer documents card for manual release. The old "Issued … by the CRM" card words stay
   // covered by tests/db/acc3-b-auto-bills.test.ts and the customer-documents unit suites.
+  // D10 (contract 7.2) holds back only a group Invoice (bill_group_id set, billing pilot branches) until the Deal is
+  // completed; this Deal is not in the billing pilot, so its Deal-level Invoice is released on approval as before.
   const acc = await session(browser, 'accA', secrets);
   await acc.page.goto(ROUTES.accountsDeal(dealA));
   await expect(acc.page.getByRole('heading', { name: 'Receipt proof files' })).toBeVisible();
-  await expect(acc.page.getByRole('heading', { name: 'Customer documents' })).toHaveCount(0);
+  await expect(acc.page.getByRole('heading', { name: 'Customer documents' })).toBeVisible();
   await expect(acc.page.getByRole('heading', { name: 'Bills', exact: true })).toBeVisible();
 
   // B: billing never verified → the Advance Invoice is held with the reason and listed in Bills to check.

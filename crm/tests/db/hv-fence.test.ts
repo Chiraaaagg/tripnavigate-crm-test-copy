@@ -40,13 +40,16 @@ const OUTSIDERS: Array<[string, Actor]> = [['Purchase', PURCHASE], ['Flight', FL
 
 async function readyVoucher(): Promise<string> {
   const b = await h.approvedBooking();
+  // A live (imported) Deal: messages to a synthetic Deal are skipped (test_deal), never queued. Its Purchase steps
+  // and the voucher upload then need live supplier confirmation On (authz.procurement_gate_issue: procurement_disabled).
+  await h.liveDeal();
+  await resetActor(db);
+  await owner('update public.procurement_settings set live_supplier_confirmation_enabled = true where id');
   await h.messagesOn();
   await resetActor(db);
   await owner('update public.workflow_settings set sales_sends_voucher = true where id');
   const task = h.taskOf(b, 'hotel');
   await h.supplierConfirmed(task);
-  // The Deal stays synthetic (as acc3-a-messages 5.6): on a live Deal the Purchase steps and the voucher upload
-  // need live supplier confirmation switched on (procurement_disabled).
   const ev = await one<{ evidenceId: string; objectPath: string }>(PURCHASE, 'select public.purchase_evidence_begin($1, $2, $3, $4, $5, $6) as r',
     [task, 'customer_voucher', 'voucher.pdf', 'application/pdf', 2048, 'c'.repeat(64)]);
   await owner(`insert into storage.objects (bucket_id, name, metadata) values ('purchase-evidence', $1, jsonb_build_object('size', 2048::bigint))`,
