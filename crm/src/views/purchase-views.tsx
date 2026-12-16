@@ -24,7 +24,7 @@ import { tabHref, type DepartmentTaskTabsVM, type TaskHistoryVM, type TaskTab } 
 import { formatIst } from './deal-labels';
 import {
   filterQueue,
-  isMineOpen,
+  isMine,
   isNotTaken,
   matchesSearch,
   parseQueueShow,
@@ -162,8 +162,22 @@ export interface PurchaseQueueModel {
   chipCounts: Record<PurchaseQueueChip, number>;
 }
 
+/**
+ * QF (review M3): a task of yours that is confirmed but whose trip was then
+ * cancelled still needs you (what the supplier keeps and refunds), so it
+ * stays under Mine. Reuses the queue's trip-cancelled flag.
+ */
+export function purchaseStillNeedsYou(t: PurchaseTaskSummary, flags: Flags): boolean {
+  return !!flags[t.taskId]?.tripCancelled;
+}
+
+/** QF: the Purchase Mine tab (own open work plus own tasks a flag still marks). */
+export function isPurchaseMine(t: PurchaseTaskSummary, flags: Flags): boolean {
+  return isMine(t, (x) => purchaseStillNeedsYou(x, flags));
+}
+
 export function purchaseQueueModel(all: readonly PurchaseTaskSummary[], show: QueueShow, query: QueueQuery<PurchaseQueueChip>, flags: Flags = {}): PurchaseQueueModel {
-  const tabRows = filterQueue([...all], show);
+  const tabRows = filterQueue([...all], show, (t) => purchaseStillNeedsYou(t, flags));
   const searched = tabRows.filter((t) => matchesSearch(query.q, purchaseSearchFields(t)));
   const chipCounts = Object.fromEntries(PURCHASE_QUEUE_CHIPS.map((c) => [c, searched.filter((t) => purchaseChipMatches(c, t, flags)).length])) as Record<PurchaseQueueChip, number>;
   const chosen = query.chip ? searched.filter((t) => purchaseChipMatches(query.chip!, t, flags)) : searched;
@@ -240,8 +254,8 @@ export function PurchaseQueuePage({
   const current = show ?? parseQueueShow(undefined, canTakeTasks);
   const all = queue.tasks;
   const { tabRows, rows, chipCounts } = purchaseQueueModel(all, current, query, flags);
-  // QF desk counts: Mine counts open work only (the same tasks filterQueue shows under Mine).
-  const counts = { not_taken: all.filter(isNotTaken).length, mine: all.filter(isMineOpen).length, all: all.length };
+  // QF desk counts: Mine counts what Mine shows (open work, plus confirmed tasks whose trip was cancelled).
+  const counts = { not_taken: all.filter(isNotTaken).length, mine: all.filter((t) => isPurchaseMine(t, flags)).length, all: all.length };
   const allHotel = rows.every((t) => t.serviceType === 'hotel');
   const showParam = queueShowParam(current, canTakeTasks);
   const base = '/app/purchase';

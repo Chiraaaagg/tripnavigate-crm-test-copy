@@ -92,6 +92,30 @@ const bad = { ok: false } as const;
 /** Issues batch 1, item 13b: the "Ask for rates" fields a refusal can name. */
 export type RateRequestField = keyof typeof RATE_REQUEST_FIELD_TEXT;
 
+const RATE_REQUEST_HINTS: Record<string, RateRequestField> = {
+  supplier: 'supplierId',
+  supplierId: 'supplierId',
+  supplier_id: 'supplierId',
+  to: 'to',
+  cc: 'cc',
+  subject: 'subject',
+  body: 'body',
+};
+
+/**
+ * Item 13b: which field a database invalid_input on "Ask for rates" refers
+ * to. A hint the database names is used when it is a known field; another
+ * hint gives null (the general wording). No hint is the supplier: To, Cc,
+ * subject and message passed the same rules before the call
+ * (authz.supplier_email_normalize), so today the supplier check is the only
+ * bare invalid_input left in purchase_email_record.
+ */
+export function rateRequestRefusedField(hint: string | null | undefined): RateRequestField | null {
+  const h = (hint ?? '').trim();
+  if (h === '') return 'supplierId';
+  return Object.hasOwn(RATE_REQUEST_HINTS, h) ? RATE_REQUEST_HINTS[h]! : null;
+}
+
 function raw(formData: FormData, name: string): string {
   const value = formData.get(name);
   return typeof value === 'string' ? value : '';

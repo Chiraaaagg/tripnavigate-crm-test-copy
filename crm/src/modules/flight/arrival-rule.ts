@@ -1,28 +1,30 @@
 /*
  * The arrival time rule of a flight leg (CRM issues batch 1, item 06; owner
- * answer Q5, 16 December 2026). One pure module shared by the Book now flight
- * drawer and the server parser of the booking form, and ready for the Flight
- * desk. Times are local clock times "HH:MM"; dates are "YYYY-MM-DD".
+ * answer to question 8(e), 16 December 2026). One pure module shared by the
+ * Book now flight drawer and the server parser of the booking form; the same
+ * meaning as the Flight desk's autoArrivalDate (forms.ts). Times are local
+ * clock times "HH:MM"; dates are "YYYY-MM-DD".
  *
- * - A blank arrival date means the departure date.
- * - When the flight lands on its departure date, the arrival time must be
- *   after the departure time; an equal or earlier time is refused.
- * - An arrival date on a later day allows any clock time (overnight flights).
- * - On the form only: an arrival time earlier than departure with no arrival
- *   date sets the arrival date to the next day, with a visible note. Equal
- *   times are never moved; they are refused.
- *
- * The Flight desk's own autoArrivalDate (forms.ts) keeps equal times on the
- * same day; it is not changed here.
+ * - No arrival date and an arrival time earlier than departure: the flight
+ *   lands the next day. The form shows that date with a note; the server
+ *   stores it the same way (an older saved leg is filled when it is saved
+ *   again, never refused).
+ * - Equal departure and arrival times on the same date (arrival date blank
+ *   or the departure date) are refused.
+ * - An arrival date typed equal to the departure date with an earlier clock
+ *   time is allowed: a westbound flight can land at an earlier local time.
+ * - An arrival date on a later day allows any clock time.
  */
 
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 const DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
 
 /** Shown under the arrival time and returned for a refused save. */
-export const ARRIVAL_TIME_PROBLEM = 'Arrival time must be after the departure time on the same day. If the flight lands the next day, add the arrival date.';
+export const ARRIVAL_TIME_PROBLEM = 'Arrival time is the same as the departure time. Change the time, or add the arrival date if the flight lands on another day.';
 /** Shown when the form moved the arrival to the next day. */
 export const ARRIVAL_NEXT_DAY_NOTE = 'Arrival set to the next day.';
+/** Read out when the form removes a next-day date it had set. */
+export const ARRIVAL_DATE_CLEARED_NOTE = 'Arrival date cleared.';
 
 export interface FlightLegTimes {
   departDate: string;
@@ -52,27 +54,14 @@ export function landsSameDay(leg: Pick<FlightLegTimes, 'departDate' | 'arrivalDa
 
 /**
  * The rule itself: both times are valid, the leg lands on its departure date
- * and the arrival time is at or before the departure time. Missing or badly
+ * (arrival date blank or the same) and the times are equal. Missing or badly
  * formed values are left to the other checks (false here).
  */
 export function arrivalTimeRefused(leg: FlightLegTimes): boolean {
   const dep = clean(leg.departTime);
   const arr = clean(leg.arriveTime);
   if (!isTime(dep) || !isTime(arr)) return false;
-  return landsSameDay(leg) && arr <= dep;
-}
-
-/**
- * The earliest arrival time allowed on the departure date (one minute after
- * departure), for the time box's `min`; null when the departure time is not
- * known or is 23:59 (no later time that day).
- */
-export function earliestSameDayArrival(departTime: string | null | undefined): string | null {
-  const dep = clean(departTime);
-  if (!isTime(dep)) return null;
-  const total = Number(dep.slice(0, 2)) * 60 + Number(dep.slice(3)) + 1;
-  if (total >= 1440) return null;
-  return `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`;
+  return landsSameDay(leg) && arr === dep;
 }
 
 /**
@@ -85,4 +74,15 @@ export function nextDayArrivalFill(leg: FlightLegTimes): string | null {
   const arr = clean(leg.arriveTime);
   if (clean(leg.arrivalDate) !== '' || !isDate(clean(leg.departDate)) || !isTime(dep) || !isTime(arr) || arr >= dep) return null;
   return nextDay(clean(leg.departDate)) || null;
+}
+
+/**
+ * The arrival date to store: the typed date, else the next day when the fill
+ * applies, else '' (blank = the departure date). Used by the server so a leg
+ * saved without a date reads the same everywhere.
+ */
+export function arrivalDateToStore(leg: FlightLegTimes): string {
+  const typed = clean(leg.arrivalDate);
+  if (typed !== '') return typed;
+  return nextDayArrivalFill(leg) ?? '';
 }

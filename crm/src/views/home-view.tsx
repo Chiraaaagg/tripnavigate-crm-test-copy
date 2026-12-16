@@ -266,8 +266,9 @@ export function purchaseChangeRows(counts: PurchaseChangeHomeCounts | null | und
       key: 'purchaseBookingChanged',
       label: HOME_ROW_LABEL.purchaseBookingChanged,
       count: counts.purchaseBookingChanged,
-      href: id ? `/app/purchase/${id}` : '/app/purchase?show=mine',
-      action: id ? 'Open the oldest' : 'Open my Purchase tasks',
+      // QF: a changed booking can be on a confirmed task, which Mine leaves out; without a task id open All.
+      href: id ? `/app/purchase/${id}` : '/app/purchase?show=all',
+      action: id ? 'Open the oldest' : 'Open Purchase tasks',
       icon: RefreshCw,
     },
   ];

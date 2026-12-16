@@ -21,8 +21,12 @@
 -- Records: no write-off exists (verified 12 December 2026, verify-queues.md), so
 -- no request or balance is touched. write_off_limit_paise is kept.
 --
--- Rollback (forward-only): a Super Admin switches write-offs back On in
--- Settings (public.admin_set_write_off, with a reason). This migration is not
+-- Rollback (forward-only): while /app/admin/accounts is a hidden area its
+-- Settings actions refuse, so write-offs go back On only through a NEW
+-- migration written like this one (authz.settings_begin_change with the
+-- owner's reason, then the update), or by the owner running
+-- public.admin_set_write_off through SQL as a Super Admin. Once the area is
+-- reopened, a Super Admin can switch it in Settings. This migration is not
 -- undone.
 
 begin;

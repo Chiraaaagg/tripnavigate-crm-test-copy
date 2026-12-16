@@ -8,6 +8,7 @@ import {
   deskQueueHref,
   deskToolbarKeep,
   filterQueue,
+  isMine,
   isMineOpen,
   parseQueueShow,
   queueShowHref,
@@ -15,6 +16,7 @@ import {
 } from '@/views/department/queue-show';
 import { flightRows, HOME_ROW_LABEL, homeRows, NO_HOME_ROLES, supplierMoneyRows, type HomeRoles } from '@/views/home-view';
 import { withoutCoveredRows } from '@/views/home-rows';
+import type { FlightHomeCounts } from '@/views/flight/types';
 
 /*
  * Issues batch 1, QF "Desk counts" (plan.md Batch 1; verify-queues.md): on
@@ -70,6 +72,15 @@ describe('Mine is open work only', () => {
     expect(filterQueue(TASKS, 'mine').map((t) => t.id)).toEqual(['mine-open']);
   });
 
+  it('a finished task of yours that a queue flag still marks stays under Mine (review M3)', () => {
+    const flagged = (t: Task) => t.id === 'mine-done';
+    expect(TASKS.filter((t) => isMine(t, flagged)).map((t) => t.id)).toEqual(['mine-open', 'mine-done']);
+    expect(filterQueue(TASKS, 'mine', flagged).map((t) => t.id)).toEqual(['mine-open', 'mine-done']);
+    // A flag on a colleague's or a free task never puts it under Mine.
+    expect(filterQueue(TASKS, 'mine', () => true).map((t) => t.id)).toEqual(['mine-open', 'mine-done', 'mine-visa-done']);
+    expect(TASKS.filter((t) => isMine(t)).map((t) => t.id)).toEqual(['mine-open']);
+  });
+
   it('Not taken and All are unchanged', () => {
     expect(filterQueue(TASKS, 'not_taken').map((t) => t.id)).toEqual(['free']);
     expect(filterQueue(TASKS, 'all')).toHaveLength(TASKS.length);
@@ -120,7 +131,7 @@ describe('badge rule: the menu badge equals the Home desk row on all three desks
    * The Home row a desk badge must equal: the row that opens that desk's queue and counts only that desk (the
    * "across your roles" row also opens the first desk, but it sums several queues).
    */
-  function homeDeskCount(href: string, w: MyWorkCounts, m: SupplierMoneyHomeCounts, flight: { flightDealsNotTaken: number; flightDealsMine: number } | null, roles: MenuCountRoles) {
+  function homeDeskCount(href: string, w: MyWorkCounts, m: SupplierMoneyHomeCounts, flight: FlightHomeCounts | null, roles: MenuCountRoles) {
     const hr = homeRolesOf(roles);
     const rows = withoutCoveredRows([...homeRows(w, hr), ...supplierMoneyRows(m, hr), ...flightRows(flight, null, hr)]);
     const desk = (r: (typeof rows)[number]) =>
@@ -168,7 +179,15 @@ describe('badge rule: the menu badge equals the Home desk row on all three desks
 
   it('Flight: not taken plus mine open, the same as the Home Flight row', () => {
     const roles = { ...NONE, flight: true };
-    const flight = { flightDealsNotTaken: 0, flightDealsMine: 1 };
+    const flight: FlightHomeCounts = {
+      flightDealsNotTaken: 0,
+      flightDealsMine: 1,
+      flightBookingChanged: null,
+      flightChangesDecided: null,
+      flightReadyToFinish: null,
+      salesFlightChangesToDecide: null,
+      salesTravellersToName: null,
+    };
     const badge = menuCountsFrom({ flight }, roles)['/app/flight'];
     expect(badge).toBe(1);
     expect(badge).toBe(homeDeskCount('/app/flight', work({}), money({}), flight, roles));

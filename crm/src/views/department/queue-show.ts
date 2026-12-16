@@ -68,13 +68,22 @@ export function isNotTaken(t: Takeable): boolean {
 /** Finished task statuses: Purchase and Flight 'supplier_confirmed', Visa 'completed'. */
 const DONE_TASK_STATUSES: readonly string[] = ['supplier_confirmed', 'completed'];
 
-/** QF: Mine = the viewer's own work that is not finished yet (the same tasks the Home and menu counts call "mine"). */
+/** QF: the viewer's own work that is not finished yet (the same tasks the Home and menu counts call "mine"). */
 export function isMineOpen(t: Takeable): boolean {
   return t.assignedToYou && !DONE_TASK_STATUSES.includes(t.status);
 }
 
-export function filterQueue<T extends Takeable>(tasks: T[], show: QueueShow): T[] {
-  if (show === 'mine') return tasks.filter(isMineOpen);
+/**
+ * QF Mine: own open work, plus an own finished task that a queue flag still
+ * marks as needing the person (`stillNeedsYou`; Purchase: trip cancelled), so
+ * follow-up work never drops out of their tab.
+ */
+export function isMine<T extends Takeable>(t: T, stillNeedsYou?: (t: T) => boolean): boolean {
+  return isMineOpen(t) || (t.assignedToYou && !!stillNeedsYou?.(t));
+}
+
+export function filterQueue<T extends Takeable>(tasks: T[], show: QueueShow, stillNeedsYou?: (t: T) => boolean): T[] {
+  if (show === 'mine') return tasks.filter((t) => isMine(t, stillNeedsYou));
   if (show === 'not_taken') return tasks.filter(isNotTaken);
   return tasks;
 }

@@ -8,14 +8,15 @@ import { ACC, ACC2, DEAL, HOTEL_ITEM, type Inbox, MANAGER, PURCHASE, SQL, accHel
  * Issues batch 1, QF "Dead notices" (plan.md Batch 1; verify-queues.md),
  * migration 20261216000100_qf_resolve_closed_area_notices:
  *
- *   - The data step resolves only open notices whose link (authz.notice_link)
- *     is a hidden area's link kind: supplier_payment, funding, go_ahead. Reason
- *     'area_closed'; one notice.resolved audit row per group with the count;
- *     every other notice is untouched.
+ *   - The data step resolves only open notices of the five kinds whose page is
+ *     a hidden area (link kinds supplier_payment, funding, go_ahead; and the
+ *     payment and funding approvals routed to the Manager, whose Approvals
+ *     link no longer lists them since 20261214000500). Reason 'area_closed';
+ *     one notice.resolved audit row per group with the count; every other
+ *     notice is untouched.
  *   - The feed drops them from now on: the inbox items, the bell counts, the
  *     history and the own-row re-check (authz.staff_notice_visible) never
- *     return a notice of those link kinds, resolved or not. A payment approval
- *     routed to the Manager links to Approvals and stays.
+ *     return a notice of those kinds, resolved or not.
  *   - Static proof: authz.notice_row_visible is its newest source body
  *     (20261214000110_dc_notice_kinds.sql:192) with only the marked lines
  *     changed.
@@ -39,6 +40,7 @@ const { one, owner } = h;
 const MIGRATIONS = join(import.meta.dirname, '..', '..', 'supabase', 'migrations');
 const MIGRATION = '20261216000100_qf_resolve_closed_area_notices.sql';
 const CLOSED_LINKS = ['supplier_payment', 'funding', 'go_ahead'];
+const CLOSED_KINDS = ['payment_to_record', 'payment_to_verify', 'go_ahead_to_approve', 'payment_to_approve', 'funding_to_approve'];
 
 /** The data step of the migration (section 2), as written in the file. */
 function resolveStep(): string {
@@ -89,10 +91,10 @@ async function scenario() {
   return { task, goAheadOpen, accBoxWithGoAhead, big };
 }
 
-const closedItems = (box: Inbox) => box.items.filter((n) => n.link && CLOSED_LINKS.includes(n.link.kind));
+const closedItems = (box: Inbox) => box.items.filter((n) => CLOSED_KINDS.includes(n.kind) || (n.link && CLOSED_LINKS.includes(n.link.kind)));
 
 describe('the feed drops notices whose link is a closed area', () => {
-  it('inbox items, bell counts, history and the own-row re-check leave them out; a Manager-routed approval stays', async () => {
+  it('inbox items, bell counts, history and the own-row re-check leave them out, a Manager-routed approval included', async () => {
     await asOwner(db, async () => {
       const s = await scenario();
       // The go-ahead request was open for Accounts, yet the inbox never showed it or counted it.
@@ -101,9 +103,11 @@ describe('the feed drops notices whose link is a closed area', () => {
       expect(s.accBoxWithGoAhead.items.map((n) => n.kind)).not.toContain('go_ahead_to_approve');
 
       const all = await rows();
-      const openClosed = all.filter((n) => !n.resolved_at && n.link_kind !== null && CLOSED_LINKS.includes(n.link_kind));
+      const openClosed = all.filter((n) => !n.resolved_at && CLOSED_KINDS.includes(n.kind));
       expect(openClosed.map((n) => n.kind)).toContain('payment_to_record');
-      for (const actor of [ACC, ACC2]) {
+      // Every notice of a closed area's link kind is one of the five kinds (the hide rule and the links agree).
+      for (const n of all.filter((x) => x.link_kind !== null && CLOSED_LINKS.includes(x.link_kind))) expect(CLOSED_KINDS, n.kind).toContain(n.kind);
+      for (const actor of [ACC, ACC2, MANAGER]) {
         const box = await h.inbox(actor);
         expect(closedItems(box), `inbox of ${actor.userId}`).toEqual([]);
         // The counts are the visible open notices only (authz.notice_counts: not done, not resolved): nothing of a
@@ -117,28 +121,30 @@ describe('the feed drops notices whose link is a closed area', () => {
         `select n.kind, authz.notice_link(n.kind, n.deal_id, n.task_id, n.subject_kind, n.subject_id) ->> 'kind' as link_kind,
                 authz.staff_notice_visible(n.recipient_user_id, n.kind, n.legal_entity_id, n.deal_id, n.task_id, n.subject_kind, n.subject_id) as visible
          from public.staff_notices n`);
-      for (const v of vis.filter((x) => x.link_kind !== null && CLOSED_LINKS.includes(x.link_kind))) expect(v, v.kind).toMatchObject({ visible: false });
-      // The approval above the Accounts limit goes to the Manager and links to Approvals: still shown.
+      for (const v of vis.filter((x) => CLOSED_KINDS.includes(x.kind))) expect(v, v.kind).toMatchObject({ visible: false });
+      // The approval above the Accounts limit goes to the Manager (asserted first, so the check below always runs).
+      // Its link would open Approvals, which no longer lists supplier payments: it is left out too.
       const [route] = await owner<{ route: string }>('select route from public.supplier_payment_requests where id = $1', [s.big.id]);
-      if (route!.route === 'manager') {
-        const managerBox = await h.inbox(MANAGER);
-        expect(managerBox.items.filter((n) => n.kind === 'payment_to_approve').map((n) => n.link?.kind)).toEqual(['approvals']);
-      }
+      expect(route!.route).toBe('manager');
+      expect(all.some((n) => n.kind === 'payment_to_approve' && n.recipient_user_id === MANAGER.userId && !n.resolved_at)).toBe(true);
+      const managerBox = await h.inbox(MANAGER);
+      expect(managerBox.items.filter((n) => n.kind === 'payment_to_approve')).toEqual([]);
       // History never lists them either (read one so it qualifies for history).
       await resetActor(db);
       await owner(`update public.staff_notices set read_at = now() where recipient_user_id = $1 and read_at is null`, [ACC2.userId]);
       const hist = await one<{ items: Array<{ kind: string; link: { kind: string } | null }> }>(ACC2, SQL.history, [null, 50]);
-      expect(hist.items.filter((n) => n.link && CLOSED_LINKS.includes(n.link.kind))).toEqual([]);
+      expect(hist.items.filter((n) => CLOSED_KINDS.includes(n.kind) || (n.link && CLOSED_LINKS.includes(n.link.kind)))).toEqual([]);
     });
   });
 });
 
 describe('the migration data step', () => {
-  it('resolves only open notices of the closed link kinds, as area_closed, with one audit row per group', async () => {
+  it('resolves only open notices of the closed areas\' kinds, as area_closed, with one audit row per group', async () => {
     await asOwner(db, async () => {
       await scenario();
       const before = await rows();
-      const target = before.filter((n) => !n.resolved_at && n.link_kind !== null && CLOSED_LINKS.includes(n.link_kind));
+      const target = before.filter((n) => !n.resolved_at && CLOSED_KINDS.includes(n.kind));
+      expect(target.map((n) => n.kind)).toContain('payment_to_approve');
       const others = before.filter((n) => !target.some((t) => t.id === n.id));
       expect(target.length).toBeGreaterThan(0);
       expect(others.some((n) => !n.resolved_at), 'an open notice of another link kind stays open').toBe(true);

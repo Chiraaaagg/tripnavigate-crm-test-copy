@@ -164,7 +164,9 @@ export function sectionsFor(v: SectionsViewer): SectionLink[] {
   if (v.canSeeLeads) add({ key: 'leads', href: '/app/leads', label: 'Leads', group: 'sales', icon: 'inbox' });
   add({ key: 'deals', href: '/app/deals', label: 'Deals', group: 'sales', icon: 'briefcase' });
 
-  if (v.canSeePurchaseTasks) add({ key: 'purchase', href: '/app/purchase', label: 'Purchase tasks', group: 'desks', icon: 'clipboard-list', countWord: 'not taken yet' });
+  // QF desk counts: the badge is tasks not taken plus the person's own open tasks (or not taken only when
+  // several roles share the count), so it reads "to take or finish", as Home's Purchase row.
+  if (v.canSeePurchaseTasks) add({ key: 'purchase', href: '/app/purchase', label: 'Purchase tasks', group: 'desks', icon: 'clipboard-list', countWord: 'to take or finish' });
   if (v.canSeeFlightTasks) add({ key: 'flight', href: '/app/flight', label: 'Flight tasks', group: 'desks', icon: 'plane', countWord: 'waiting' });
   if (v.canSeeVisaDesk) add({ key: 'visa', href: '/app/visa', label: 'Visa and passport tasks', group: 'desks', icon: 'stamp', countWord: 'waiting' });
   if (v.canSeePurchaseTasks) add({ key: 'suppliers', href: '/app/purchase/suppliers', label: 'Suppliers', group: 'desks', icon: 'building-2' });

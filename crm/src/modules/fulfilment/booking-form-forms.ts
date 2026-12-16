@@ -13,7 +13,7 @@ import { parseBookCustomerForm, parseBookTripBlockForm, type BookCustomerForm, t
 import { derivedAdults } from './passenger-slots';
 import { PASSPORT_BATCH_MAX, type BillingProposalFields, type PassportServiceFacts, type ServiceFacts } from './contracts';
 import { FIELD, formReaders, type ParsedForm, parseServiceItemForm, readRowVersion, readUuid, requestItemsOk, type ServiceItemForm } from './forms';
-import { arrivalTimeRefused } from '@/modules/flight/arrival-rule';
+import { arrivalTimeRefused, nextDayArrivalFill } from '@/modules/flight/arrival-rule';
 
 const { text, strings } = formReaders;
 
@@ -517,13 +517,18 @@ function flightSegmentExtras(formData: FormData, fields: string[]): Array<Record
     if (d !== '' && !time.test(d)) fields.push(`${B.segmentDepartTime}[${i}]`);
     else if (d !== '') seg.departTime = d;
     const r = (arrive[i] ?? '').trim();
-    // CRM issues item 06 (shared rule, modules/flight/arrival-rule.ts): landing on the departure
-    // date (arrival date blank or the same), the arrival time must be after the departure time.
-    // A later arrival date allows any clock time. The form moves an earlier time to the next day
-    // itself; a typed value that still breaks the rule is refused here.
+    // CRM issues item 06 (shared rule, modules/flight/arrival-rule.ts), the same as the form:
+    // no arrival date and an earlier arrival time = the next day, stored here (an older saved
+    // leg, also a later leg re-posted as saved, is filled, never refused). Only equal times on
+    // the same date are refused. A typed same-date earlier time is allowed (westbound).
+    const leg = { departDate: (dates[i] ?? '').trim(), arrivalDate: a, departTime: d, arriveTime: r };
     if (r !== '' && !time.test(r)) fields.push(`${B.segmentArriveTime}[${i}]`);
-    else if (arrivalTimeRefused({ departDate: (dates[i] ?? '').trim(), arrivalDate: a, departTime: d, arriveTime: r })) fields.push(`${B.segmentArriveTime}[${i}]`);
-    else if (r !== '') seg.arriveTime = r;
+    else if (arrivalTimeRefused(leg)) fields.push(`${B.segmentArriveTime}[${i}]`);
+    else if (r !== '') {
+      seg.arriveTime = r;
+      const fill = nextDayArrivalFill(leg);
+      if (fill) seg.arrivalDate = fill;
+    }
     out.push(seg);
   }
   return out;

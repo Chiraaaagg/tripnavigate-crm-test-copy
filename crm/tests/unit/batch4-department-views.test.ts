@@ -107,7 +107,7 @@ describe('department list tabs (Not taken · Mine · All)', () => {
 
   it('empty list and empty tab say why, honestly', () => {
     expect(render(PurchaseQueuePage, { queue: { tasks: [] }, canTakeTasks: true })).toContain('Tasks appear after Sales submits a booking with a hotel, transfer or activity.');
-    expect(render(PurchaseQueuePage, { queue: { tasks: [summary()] }, canTakeTasks: true, show: 'mine' })).toContain('No tasks taken by you');
+    expect(render(PurchaseQueuePage, { queue: { tasks: [summary()] }, canTakeTasks: true, show: 'mine' })).toContain('No open tasks of yours');
   });
 });
 

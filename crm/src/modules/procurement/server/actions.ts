@@ -67,6 +67,7 @@ import {
   parseEmailSwitchForm,
   parseGoAheadDecisionForm,
   parseRateRequestForm,
+  rateRequestRefusedField,
   parseBeneficiaryForm,
   parseCostForm,
   parseQuoteForm,
@@ -498,12 +499,13 @@ export async function recordRateRequestAction(_prev: Prev<EmailRecordResult>, fo
   try {
     recorded = await emailRecord(rpc, { ...input, kind: 'rate_request' });
   } catch (error) {
-    // purchase_email_record refuses with a bare invalid_input (no hint). To, Cc, subject and message
-    // already passed the same rules above (authz.supplier_email_normalize), and kind and request id
-    // are set here, so the refused part is the supplier: archived, of another company, or not set up
-    // for this service.
+    // Item 13b: name the refused field (rateRequestRefusedField). A hint from the database wins; with
+    // no hint the refused part is the supplier (archived, of another company, or not set up for this
+    // service); an unknown hint keeps the general wording.
     if (error instanceof ProcurementCommandError && error.code === 'invalid_input') {
-      return { ok: false, code: 'invalid_input', message: RATE_REQUEST_TEXT.supplierRefused, field: 'supplierId', values };
+      const named = rateRequestRefusedField(error.hint);
+      if (named === 'supplierId') return { ok: false, code: 'invalid_input', message: RATE_REQUEST_TEXT.supplierRefused, field: 'supplierId', values };
+      if (named) return { ok: false, code: 'invalid_input', message: RATE_REQUEST_FIELD_TEXT[named], field: named, values };
     }
     return { ...failFrom(error), values };
   }

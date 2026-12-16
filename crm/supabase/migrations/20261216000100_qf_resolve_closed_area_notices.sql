@@ -12,10 +12,15 @@
 --      with the same six values plus 'area_closed'. The table guard
 --      (authz.staff_notices_guard) already allows resolved_at and
 --      resolved_reason to be set once.
---   2. One data change: every open notice (resolved_at is null) whose link,
---      as authz.notice_link gives it, is one of the link kinds of a hidden area
---      ('supplier_payment', 'funding', 'go_ahead') is resolved now with reason
---      'area_closed'. Nothing else of the row changes; no row is deleted. One
+--   2. One data change: every open notice (resolved_at is null) of a kind
+--      whose page is a hidden area is resolved now with reason 'area_closed':
+--      payment_to_record, payment_to_verify, go_ahead_to_approve (link kinds
+--      'supplier_payment', 'go_ahead'), and payment_to_approve and
+--      funding_to_approve on every route (link kinds 'supplier_payment',
+--      'funding'; routed to the Manager they link to Approvals, which no longer
+--      lists supplier payments or funding since
+--      20261214000500_dc_manager_approvals_narrow.sql, so that link is dead
+--      too). Nothing else of the row changes; no row is deleted. One
 --      notice.resolved audit row per resolved group (company, branch, subject,
 --      kind), with details {kind, reason, count}, the shape the resolvers write
 --      (authz.notice_resolve, 20261203000450_notices_review_fixes.sql:116), and
@@ -23,7 +28,7 @@
 --   3. From now on such notices are never shown, counted, pushed or marked:
 --      authz.notice_row_visible (replaces 20261214000110_dc_notice_kinds.sql:192;
 --      body copied, changed lines marked "QF (20261216000100)") refuses the
---      kinds whose link opens a hidden area. That one function is the access
+--      same five kinds. That one function is the access
 --      re-check of every read: public.notice_inbox, authz.notice_visible_unread
 --      (the bell counts), public.notice_history, authz.staff_notice_visible
 --      (own-row select policy, push dispatch, notice_mark). No other body changes.
@@ -44,7 +49,10 @@
 --
 -- Rollback (forward-only): a NEW migration restoring the notice_row_visible
 -- body of 20261214000110 brings unresolved notices of these kinds back; the
--- rows resolved here stay resolved (this migration is not undone).
+-- rows resolved here stay resolved (this migration is not undone). While the
+-- areas stay closed the old commands may still write these kinds; they stay
+-- unresolved and hidden, so a migration that reopens an area must first
+-- resolve or age out what piled up, or every one of them shows at once.
 
 begin;
 set local lock_timeout = '15s';
@@ -86,8 +94,8 @@ begin
   with target as (
     select n.id from public.staff_notices n
     where n.resolved_at is null
-      and authz.notice_link(n.kind, n.deal_id, n.task_id, n.subject_kind, n.subject_id) ->> 'kind'
-          in ('supplier_payment', 'funding', 'go_ahead')
+      -- The same five kinds as the access re-check in section 3 (every route).
+      and n.kind in ('payment_to_record', 'payment_to_verify', 'go_ahead_to_approve', 'payment_to_approve', 'funding_to_approve')
     order by n.id for update),
   done as (
     update public.staff_notices n set resolved_at = now(), resolved_reason = 'area_closed'
@@ -120,12 +128,11 @@ create or replace function authz.notice_row_visible(c authz.notice_context, p_us
 -- No SET clause on purpose (inlining); no table read, no function call.
 language sql immutable as $$
   select coalesce(c.active, false) and coalesce(p_deal_live, false)  -- QF (20261216000100): line split
-    -- QF (20261216000100): never a notice whose link opens a hidden area: supplier payments, funding and
-    -- go-ahead (src/app/app/hidden-areas.ts). The same rule as authz.notice_link: payment_to_approve and
-    -- funding_to_approve open those pages unless their route is 'manager' (then they open Approvals).
-    and not (p_kind in ('payment_to_record', 'payment_to_verify', 'go_ahead_to_approve')  -- QF (20261216000100)
-             or (p_kind in ('payment_to_approve', 'funding_to_approve')                    -- QF (20261216000100)
-                 and p_route is distinct from 'manager'))                                   -- QF (20261216000100)
+    -- QF (20261216000100): never a notice whose page is a hidden area: supplier payments, funding and
+    -- go-ahead (src/app/app/hidden-areas.ts). payment_to_approve and funding_to_approve routed to the Manager
+    -- open Approvals, which no longer lists them (20261214000500), so they are left out on every route.
+    and not (p_kind in ('payment_to_record', 'payment_to_verify', 'go_ahead_to_approve',  -- QF (20261216000100)
+                        'payment_to_approve', 'funding_to_approve'))                       -- QF (20261216000100)
     and coalesce(case  -- QF (20261216000100): was the end of the select line above
     when p_kind = 'task_new' then
       p_has_task and (p_entity::text || ':' || p_task_dept) = any (c.dept)

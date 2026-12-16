@@ -2,7 +2,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { PROCUREMENT_ERROR_TEXT, RATE_REQUEST_FIELD_TEXT, RATE_REQUEST_TEXT, type SupplierChoice } from '@/modules/procurement/contracts';
-import { parseRateRequestForm } from '@/modules/procurement/forms';
+import { parseRateRequestForm, rateRequestRefusedField } from '@/modules/procurement/forms';
 
 /**
  * Issues batch 1, item 13b (live bug, 16 December 2026): "Ask for rates" on a
@@ -22,7 +22,7 @@ vi.mock('@/lib/supabase/admin', () => ({ createSupabaseAdminClient: () => ({}) }
 vi.mock('next/cache', () => ({ revalidatePath: (p: string) => revalidatePath(p) }));
 
 const actions = await import('@/modules/procurement/server/actions');
-const { initialSupplierId, recordBlockedReason, RecordButton, NoSupplierNotice } = await import('@/views/purchase/email-drawer');
+const { initialSupplierId, recordBlockedReason, RecordButton, NoSupplierNotice, OnlySupplierRefusedNotice } = await import('@/views/purchase/email-drawer');
 
 const USER = 'a0000000-0000-4000-8000-000000000001';
 const TASK = '11111111-1111-4111-8111-111111111111';
@@ -121,6 +121,26 @@ describe('recordRateRequestAction refusals say what to fix', () => {
     expect(result).toMatchObject({ ok: false, code: 'invalid_input', field: 'supplierId', message: RATE_REQUEST_TEXT.supplierRefused });
   });
 
+  it('a database hint names its own field; an unknown hint keeps the general wording', async () => {
+    rpc.mockResolvedValue({ data: null, error: { code: '22023', message: 'invalid_input', hint: 'to' } });
+    expect(await actions.recordRateRequestAction(null, form(filled()))).toMatchObject({ ok: false, field: 'to', message: RATE_REQUEST_FIELD_TEXT.to });
+    rpc.mockResolvedValue({ data: null, error: { code: '22023', message: 'invalid_input', hint: 'supplier' } });
+    expect(await actions.recordRateRequestAction(null, form(filled()))).toMatchObject({ ok: false, field: 'supplierId', message: RATE_REQUEST_TEXT.supplierRefused });
+    rpc.mockResolvedValue({ data: null, error: { code: '22023', message: 'invalid_input', hint: 'kind' } });
+    const other = await actions.recordRateRequestAction(null, form(filled()));
+    expect(other).toMatchObject({ ok: false, code: 'invalid_input', message: PROCUREMENT_ERROR_TEXT.invalid_input });
+    expect(other.ok ? undefined : other.field).toBeUndefined();
+  });
+
+  it('rateRequestRefusedField: no hint is the supplier, known hints map, others give null', () => {
+    expect(rateRequestRefusedField(null)).toBe('supplierId');
+    expect(rateRequestRefusedField('')).toBe('supplierId');
+    expect(rateRequestRefusedField('supplier_id')).toBe('supplierId');
+    expect(rateRequestRefusedField('body')).toBe('body');
+    expect(rateRequestRefusedField('kind')).toBeNull();
+    expect(rateRequestRefusedField('toString')).toBeNull();
+  });
+
   it('other refusals keep their own wording', async () => {
     rpc.mockResolvedValue({ data: null, error: { code: '42501', message: 'not_authorized' } });
     const result = await actions.recordRateRequestAction(null, form(filled()));
@@ -170,6 +190,14 @@ describe('Ask for rates drawer: supplier choice and the unusable record button',
     expect(html).toContain('type="submit"');
     expect(html).not.toContain('aria-disabled');
     expect(html).toContain('Send');
+  });
+
+  it('the only supplier refused: no "choose another"; says reload or add a supplier, with the link', () => {
+    const html = renderToStaticMarkup(createElement(OnlySupplierRefusedNotice));
+    expect(html).toContain(RATE_REQUEST_TEXT.onlySupplierRefused);
+    expect(html).toContain('href="/app/purchase/suppliers"');
+    expect(html).not.toContain(RATE_REQUEST_TEXT.chooseAnother);
+    expect(RATE_REQUEST_TEXT.supplierRefused).not.toContain(RATE_REQUEST_TEXT.chooseAnother);
   });
 
   it('no supplier: says so and links to the supplier list', () => {

@@ -61,6 +61,21 @@ export function NoSupplierNotice() {
   );
 }
 
+/**
+ * The supplier refused by the database is the only one listed: there is no
+ * list to choose from, so say to reload or add a supplier (with the link).
+ * The refusal itself is in the result line above.
+ */
+export function OnlySupplierRefusedNotice() {
+  return (
+    <Notice tone="warning">
+      <p>
+        {RATE_REQUEST_TEXT.onlySupplierRefused} <Link href={SUPPLIERS_PATH}>{RATE_REQUEST_TEXT.addSupplierLink.toLowerCase()}</Link> {RATE_REQUEST_TEXT.onlySupplierAfterLink}
+      </p>
+    </Notice>
+  );
+}
+
 /** The record button, or the same button unusable with its reason (stays focusable; the reason is read with it). */
 export function RecordButton({ label, pendingLabel, blockedReason }: { label: string; pendingLabel: string; blockedReason: string | null }) {
   const reasonId = useId();
@@ -253,7 +268,7 @@ export function SupplierEmailDrawer(props: EmailDrawerProps) {
               {kind === 'rate_request' && suppliers.length === 0 ? (
                 <NoSupplierNotice />
               ) : kind === 'rate_request' && suppliers.length > 1 ? (
-                <Field htmlFor={`${base}-supplier`} label="Supplier" error={serverError('supplierId')}>
+                <Field htmlFor={`${base}-supplier`} label="Supplier" error={serverError('supplierId') ? `${serverError('supplierId')} ${RATE_REQUEST_TEXT.chooseAnother}` : undefined}>
                   <Select
                     id={`${base}-supplier`}
                     value={supplierId}
@@ -269,9 +284,12 @@ export function SupplierEmailDrawer(props: EmailDrawerProps) {
                   </Select>
                 </Field>
               ) : (
-                <p className="m-0 text-sm text-copy">
-                  <span className="font-semibold text-ink">Supplier:</span> {supplier?.name ?? 'Not chosen'}
-                </p>
+                <>
+                  <p className="m-0 text-sm text-copy">
+                    <span className="font-semibold text-ink">Supplier:</span> {supplier?.name ?? 'Not chosen'}
+                  </p>
+                  {serverError('supplierId') ? <OnlySupplierRefusedNotice /> : null}
+                </>
               )}
               <Field htmlFor={field('to')} label="To" hint={supplier && !supplier.email ? 'No e-mail is saved for this supplier. Type it here; add it to the supplier record later.' : undefined} error={problems.to ?? serverError('to')}>
                 <Input

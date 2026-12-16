@@ -356,8 +356,9 @@ export function QueueEmpty({ icon, anyTasks, show, serviceWords }: { icon: Lucid
     <EmptyState
       icon={icon}
       headingLevel={2}
-      title={show === 'mine' ? 'No tasks taken by you' : 'Nothing waiting to be taken'}
-      description={show === 'mine' ? 'Open the Not taken tab to pick one up.' : 'Open the All tab to see who has each task.'}
+      /* QF desk counts: Mine holds open work only (finished tasks are under All). */
+      title={show === 'mine' ? 'No open tasks of yours' : 'Nothing waiting to be taken'}
+      description={show === 'mine' ? 'Finished tasks are under All. Open the Not taken tab to pick one up.' : 'Open the All tab to see who has each task.'}
     />
   );
 }

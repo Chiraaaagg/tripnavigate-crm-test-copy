@@ -536,7 +536,7 @@ test.describe('R1 menu: folds, current page and counts', () => {
     await expect(mainNav(page).getByRole('group', { name: 'Accounts' })).toHaveCount(0);
     // Declutter DC0: Payment requests and Rate contracts are hidden areas.
     await expect(mainNav(page).getByRole('link')).toHaveText(['Home', 'Deals', /^Purchase tasks/, 'Suppliers']);
-    await expect(mainNav(page).getByRole('link', { name: /^Purchase tasks\W+3 not taken yet$/ })).toHaveAttribute('aria-current', 'page');
+    await expect(mainNav(page).getByRole('link', { name: /^Purchase tasks\W+3 to take or finish$/ })).toHaveAttribute('aria-current', 'page');
   });
 
   test('Accounts list page: exactly one section tab strip, which marks the page; record pages have none', async ({ page }) => {

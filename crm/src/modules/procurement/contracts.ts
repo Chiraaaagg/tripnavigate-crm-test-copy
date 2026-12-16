@@ -733,8 +733,12 @@ export const RATE_REQUEST_TEXT = {
   addSupplierLink: 'Add a supplier',
   noSupplierAfterLink: 'first, then come back.',
   recordBlocked: 'Add a supplier first. A rate request is recorded against a supplier.',
-  supplierRefused:
-    'This supplier can’t take rate requests for this service: it is archived or set up for another service. Choose another supplier.',
+  supplierRefused: 'This supplier can’t take rate requests for this service: it is archived or set up for another service.',
+  /** Added under the supplier list when there is another supplier to pick. */
+  chooseAnother: 'Choose another supplier.',
+  /** Shown when the refused supplier is the only one listed (there is nothing to choose). */
+  onlySupplierRefused: 'Reload the page, or',
+  onlySupplierAfterLink: 'that serves this service.',
 } as const;
 
 /** Issues batch 1, item 13b: the refused "Ask for rates" field, named (form field name → words). */

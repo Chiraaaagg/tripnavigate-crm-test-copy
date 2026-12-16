@@ -164,8 +164,9 @@ describe('Purchase chips and rows', () => {
     expect(m.rows.map((r) => r.taskId)).toEqual(['o']);
     expect(m.chipCounts.goahead).toBe(1);
     expect(m.chipCounts.budget).toBe(0);
-    // QF desk counts: Mine is open work only, so a confirmed task is under All, not Mine.
-    expect(purchaseQueueModel(all, 'mine', { q: '', chip: 'confirmed', sort: 'soonest' }, flags).rows.map((r) => r.taskId)).toEqual([]);
+    // QF desk counts: Mine is open work plus a confirmed task a flag still marks (here: trip cancelled); a plain confirmed task is under All only.
+    expect(purchaseQueueModel(all, 'mine', { q: '', chip: 'confirmed', sort: 'soonest' }, flags).rows.map((r) => r.taskId)).toEqual(['d']);
+    expect(purchaseQueueModel(all, 'mine', { q: '', chip: 'confirmed', sort: 'soonest' }, { ...flags, d: flag({ goAheadState: 'approved' }) }).rows.map((r) => r.taskId)).toEqual([]);
     expect(purchaseQueueModel(all, 'all', { q: '', chip: 'confirmed', sort: 'soonest' }, flags).rows.map((r) => r.taskId)).toEqual(['d']);
     expect(purchaseQueueModel(all, 'not_taken', { q: '', chip: null, sort: 'soonest' }, flags).tabRows.map((r) => r.taskId)).toEqual(['n']);
   });
