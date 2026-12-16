@@ -216,10 +216,12 @@ async function invoke(client: RpcClient, fn: string, args: Record<string, unknow
   let result: { data: unknown; error: RpcError | null };
   try {
     result = await client.rpc(fn, args);
-  } catch {
+  } catch (error) {
+    console.error(`[booking] ${fn} call threw:`, error instanceof Error ? error.name : typeof error);
     throw new BookingCommandError(fn, null, null);
   }
   if (result.error) {
+    if (!result.error.code) console.error(`[booking] ${fn} answered an error without a code`);
     const code = mapBookingError(result.error);
     throw new BookingCommandError(fn, code, result.error.code ?? null, code === 'invalid_input' ? safeHintKeys(result.error.hint) : []);
   }
@@ -228,7 +230,13 @@ async function invoke(client: RpcClient, fn: string, args: Record<string, unknow
 
 function parse<T>(fn: string, schema: z.ZodType<T>, data: unknown): T {
   const parsed = schema.safeParse(data);
-  if (!parsed.success) throw new BookingCommandError(fn, null, null);
+  if (!parsed.success) {
+    // Server log only: where the reply did not match (key path and check code, never a value), so a
+    // refused read can be traced. Paths are reply keys and list positions.
+    const where = parsed.error.issues.slice(0, 5).map((i) => `${i.path.map(String).join('.') || '(root)'}:${i.code}`);
+    console.error(`[booking] ${fn} reply did not match:`, where.join(', '));
+    throw new BookingCommandError(fn, null, null);
+  }
   return parsed.data;
 }
 
