@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { type TestDb, asOwner, createTestDb } from '../helpers/db';
-import { HOTEL_ITEM, PAST_HOTEL_ITEM, PAST_TRIP, SELLING, dayFrom } from './acc-support';
+import { FUTURE_HOTEL_ITEM, FUTURE_TRIP, PAST_HOTEL_ITEM, PAST_TRIP, SELLING, dayFrom } from './acc-support';
 import { ACC, ACC_J2, DEAL, MANAGER, MANAGER_J2, OWNER, PURCHASE, REASON, SQL3, SUPER, U, acc3Helpers, rid, text } from './acc3-support';
 import { CONFLICT_STATE } from '../helpers/sqlstates';
 
@@ -29,7 +29,9 @@ type Dues = Record<string, unknown> & { balancePaise: string; creditPaise: strin
 async function ended(gap: number, opts: { past?: boolean; enable?: boolean } = {}) {
   await h.people();
   const past = opts.past ?? true;
-  const b = await h.book([past ? PAST_HOTEL_ITEM : HOTEL_ITEM], past ? { trip: { start: PAST_TRIP.start, end: PAST_TRIP.end } } : {});
+  // Not past: a trip that has not ended (the fixed HOTEL_ITEM dates are now in the past).
+  const b = await h.book([past ? PAST_HOTEL_ITEM : FUTURE_HOTEL_ITEM],
+    { trip: past ? { start: PAST_TRIP.start, end: PAST_TRIP.end } : { start: FUTURE_TRIP.start, end: FUTURE_TRIP.end } });
   await h.approveReal(b.versionId);
   const receipt = await h.receipt(DEAL, String(Number(SELLING) - gap));
   if (opts.enable ?? true) await h.writeOffOn(true);

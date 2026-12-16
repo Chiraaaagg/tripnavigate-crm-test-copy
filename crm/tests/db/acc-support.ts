@@ -10,7 +10,7 @@ import {
   resetActor,
   setActor,
 } from '../helpers/db';
-import { ACTIVITY, CONTACT, HOTEL, TRANSFER, TRAVELLERS, TRIP } from './b1-support';
+import { ACTIVITY, CONTACT, FUTURE_HOTEL, FUTURE_TRIP, HOTEL, TRANSFER, TRAVELLERS, TRIP } from './b1-support';
 import { claimHelpers } from './b11-claims-support';
 import { financeHelpers, insertApprovedDestination } from './finance-support';
 import { LEG_JDH_DEL, flightHelpers, nextPnr, nextTicket, typedFlight } from './flight-support';
@@ -285,7 +285,9 @@ export const PASSPORT_ITEM: Item = { type: 'passport', facts: PASSPORT, budget: 
 /** A hotel whose stay ended five days ago and the matching past trip (originals turn missing, section 4.5). */
 export const PAST_HOTEL_ITEM: Item = { type: 'hotel', facts: { ...HOTEL, checkIn: dayFrom(-10), checkOut: dayFrom(-5) }, budget: '20000000' };
 export const PAST_TRIP = { start: dayFrom(-10), end: dayFrom(-5) };
-export { CONTACT, HOTEL, TRAVELLERS, TRIP, nextPnr, nextTicket };
+/** A hotel and trip that have not ended (dated relative to today; the fixed HOTEL_ITEM dates are now past). */
+export const FUTURE_HOTEL_ITEM: Item = { type: 'hotel', facts: FUTURE_HOTEL, budget: '20000000' };
+export { CONTACT, FUTURE_TRIP, HOTEL, TRAVELLERS, TRIP, nextPnr, nextTicket };
 
 export function accHelpers(getDb: () => TestDb) {
   const fh = flightHelpers(getDb);

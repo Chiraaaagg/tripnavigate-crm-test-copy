@@ -9,7 +9,7 @@ import {
   expectDbError,
   istBusinessDate,
 } from '../helpers/db';
-import { HOTEL, PURCHASE_CLAIM_SQL, TRANSFER, b1Helpers } from './b1-support';
+import { FUTURE_HOTEL, FUTURE_TRANSFER, FUTURE_TRIP, HOTEL, PURCHASE_CLAIM_SQL, TRANSFER, TRIP, b1Helpers } from './b1-support';
 import { CONFLICT_STATE } from '../helpers/sqlstates';
 
 /**
@@ -78,17 +78,20 @@ async function storeMoneyFile(actor: Actor, target: string, kind: string): Promi
 
 type Setup = { versionId: string; hotelTask: string; transferTask: string; supplierId: string; proformaId: string; receiptId: string };
 
-/** Package booking (hotel + transfer) on SYN-DEL-001, approved review, priced tasks, go-ahead, verified receipt. */
-async function setup(): Promise<Setup> {
+/**
+ * Package booking (hotel + transfer) on SYN-DEL-001, approved review, priced tasks, go-ahead, verified receipt.
+ * `future`: a trip that has not ended, dated relative to today (the fixed fixture dates are now in the past).
+ */
+async function setup(opts: { future?: boolean } = {}): Promise<Setup> {
   await addMembership(U.visaJodhpur, 'accounts');
   await h.setSwitch('service_items_enabled', true);
   const opened = await h.openDraft(OWNER, DEAL);
   let rv = opened.rowVersion;
-  rv = (await h.addItem(OWNER, opened.versionId, rv, 'hotel', HOTEL, '20000000')).rowVersion;
-  rv = (await h.addItem(OWNER, opened.versionId, rv, 'transfer', TRANSFER, '8000000')).rowVersion;
+  rv = (await h.addItem(OWNER, opened.versionId, rv, 'hotel', opts.future ? FUTURE_HOTEL : HOTEL, '20000000')).rowVersion;
+  rv = (await h.addItem(OWNER, opened.versionId, rv, 'transfer', opts.future ? FUTURE_TRANSFER : TRANSFER, '8000000')).rowVersion;
   rv = (await h.saveTravellers(OWNER, DEAL, rv)).rowVersion;
   rv = (await h.saveSelling(OWNER, opened.versionId, rv, SELLING)).rowVersion;
-  await h.completeB11(OWNER, DEAL, opened.versionId, rv, SELLING);
+  await h.completeB11(OWNER, DEAL, opened.versionId, rv, SELLING, opts.future ? FUTURE_TRIP : TRIP);
   await h.storeEvidence(OWNER, opened.versionId);
   const ready = await h.readiness(OWNER, opened.versionId);
   expect(ready.issues).toEqual([]);
@@ -483,7 +486,7 @@ describe('accounts phase track B smoke', () => {
 
   it('extra reads: exports list, admin settings, payables, originals, reversal rows', async () => {
     await asOwner(db, async () => {
-      const s = await setup();
+      const s = await setup({ future: true }); // the GST reference below is expected only while the trip has not ended
       const [entity] = await owner<{ id: string }>(`select id from public.legal_entities where code = 'HOLIDAY_CHACHA'`);
       const exportsView = await one<{ entities: Row[]; items: unknown[] }>(ACC, 'select public.accounts_tally_exports($1) as r', [50]);
       expect(exportsView.entities[0]).toMatchObject({ entityId: entity!.id, exportEnabled: false });

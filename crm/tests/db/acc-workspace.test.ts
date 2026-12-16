@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { FIXTURE_USERS as U, type TestDb, asOwner, createTestDb } from '../helpers/db';
 import { nextPnr } from './flight-support';
 import {
-  ACC, DEAL, DEAL2, FLIGHT_ITEM, HOTEL_ITEM, PAST_HOTEL_ITEM, PAST_TRIP, ROW_KEYS, SALES_B, SQL, TALLY_KEYS, WORKSPACE_KINDS, type WorkPage, type WorkRow,
+  ACC, DEAL, DEAL2, FLIGHT_ITEM, FUTURE_HOTEL_ITEM, FUTURE_TRIP, HOTEL_ITEM, PAST_HOTEL_ITEM, PAST_TRIP, ROW_KEYS, SALES_B, SQL, TALLY_KEYS, WORKSPACE_KINDS, type WorkPage, type WorkRow,
   accHelpers, dayFrom, rid, today,
 } from './acc-support';
 
@@ -326,7 +326,7 @@ describe('4.5 originals: expected vs missing', () => {
   it('future stay: expected, not missing; bank proof missing at once; GST reference expected then missing after the trip', async () => {
     await asOwner(db, async () => {
       await h.addAcc2();
-      const b = await h.book([HOTEL_ITEM]);
+      const b = await h.book([FUTURE_HOTEL_ITEM], { trip: FUTURE_TRIP });
       await h.approve(b.versionId);
       const rec = await h.fin.record(ACC, DEAL, await h.fin.bankFields({ amountPaise: '500000' }));
       const originals = h.rowsOf(await h.allRecords(ACC, { originals: 'any' }), 'original');

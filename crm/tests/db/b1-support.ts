@@ -6,6 +6,7 @@ import {
   FIXTURE_USERS as U,
   type TestDb,
   expectDbError,
+  istBusinessDate,
   resetActor,
   setActor,
 } from '../helpers/db';
@@ -97,6 +98,21 @@ export const rid = () => crypto.randomUUID();
 
 /** B1.1 (20261119000100): the rest of a submittable package draft. */
 export const TRIP = { destination: 'Synthetic City, Rajasthan', scope: 'domestic', start: '2026-12-10', end: '2026-12-13' };
+
+/** IST business date `days` from today (negative = past). */
+function businessDayFrom(days: number): string {
+  const d = new Date(`${istBusinessDate()}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
+}
+/**
+ * The fixed dates above (2026-12-10 to 2026-12-13) are now in the past. Tests
+ * that need a trip which has not ended yet use these copies, dated relative to
+ * today so they never age into the past.
+ */
+export const FUTURE_TRIP = { ...TRIP, start: businessDayFrom(60), end: businessDayFrom(63) };
+export const FUTURE_HOTEL = { ...HOTEL, checkIn: FUTURE_TRIP.start, checkOut: FUTURE_TRIP.end };
+export const FUTURE_TRANSFER = { ...TRANSFER, date: FUTURE_TRIP.start };
 export const CONTACT = {
   contactName: 'Synthetic Contact', mobile: '9876500011', email: 'contact@example.test', contactConfirmed: true,
   bookingFor: 'individual', payerDifferent: false, payerName: null,
@@ -246,9 +262,10 @@ export function b1Helpers(getDb: () => TestDb) {
    * item, and a one-instalment plan equal to the selling total. Returns the
    * new row version.
    */
-  async function completeB11(actor: Actor, deal: string, versionId: string, rowVersion: number, selling: string = SELLING): Promise<number> {
+  async function completeB11(actor: Actor, deal: string, versionId: string, rowVersion: number, selling: string = SELLING,
+    trip: Record<string, unknown> = TRIP): Promise<number> {
     let rv = (await one<{ rowVersion: number }>(actor, 'select public.booking_trip_save($1, $2, $3::jsonb) as r',
-      [versionId, rowVersion, JSON.stringify(TRIP)])).rowVersion;
+      [versionId, rowVersion, JSON.stringify(trip)])).rowVersion;
     const billingRow = await owner<{ row_version: number }>('select row_version from public.customer_billing_profiles where deal_id = $1', [deal]);
     rv = (await one<{ rowVersion: number }>(actor,
       'select public.booking_customer_save($1, $2, $3::jsonb, $4::jsonb, $5, $6) as r',
