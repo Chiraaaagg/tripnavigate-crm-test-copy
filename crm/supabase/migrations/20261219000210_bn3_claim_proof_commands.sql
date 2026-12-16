@@ -24,7 +24,13 @@
 --     the bucket finance-evidence: the uploader only; 'stored' only when
 --     storage.objects holds the object at object_path with the declared size,
 --     else 'failed'. Audit finance.claim_proof_stored or finance.claim_proof_failed.
---     Returns { proofId, status }.
+--     Returns { proofId, status }. Review: locks the Deal head then the row (the
+--     order of begin and remove); a row removed meanwhile answers status
+--     'removed' (the app deletes the object); a finish(true) on a claim that is
+--     no longer 'reported', or with 3 files already stored, ends the row as
+--     'failed' with reason 'wrong_state' or 'stored_limit' (the app deletes the
+--     object). Begin's evidence_rejected carries hint file, stored_limit or
+--     row_limit.
 --   public.payment_claim_proof_remove(p_proof_id uuid) returns jsonb
 --     Sales on the Deal or the branch Manager, while the claim is 'reported'.
 --     Safe to repeat. Returns { proofId, status: 'removed', objectPath } (objectPath
@@ -106,11 +112,14 @@ begin
      or p_size_bytes is null or p_size_bytes not between 1 and 4194304
      or v_sha !~ '^[0-9a-f]{64}$'
      or length(v_name) not between 1 and 120 or v_name !~ '^[A-Za-z0-9._ -]+$' then
-    raise exception 'evidence_rejected' using errcode = '22023';
+    raise exception 'evidence_rejected' using errcode = '22023', hint = 'file';
   end if;
-  if (select count(*) from public.customer_payment_claim_proofs p where p.claim_id = v_claim.id and p.status = 'stored') >= 3
-     or (select count(*) from public.customer_payment_claim_proofs p where p.claim_id = v_claim.id) >= 20 then
-    raise exception 'evidence_rejected' using errcode = '22023';
+  -- The hint (one plain word) says which limit refused, so the app can say so (review).
+  if (select count(*) from public.customer_payment_claim_proofs p where p.claim_id = v_claim.id and p.status = 'stored') >= 3 then
+    raise exception 'evidence_rejected' using errcode = '22023', hint = 'stored_limit';
+  end if;
+  if (select count(*) from public.customer_payment_claim_proofs p where p.claim_id = v_claim.id) >= 20 then
+    raise exception 'evidence_rejected' using errcode = '22023', hint = 'row_limit';
   end if;
 
   -- 9. Insert; the same request sent twice at once replays (as 20261214000310:364-378).
@@ -153,14 +162,24 @@ declare
   v_branch uuid;                                                                         -- BN3
   v_status text;
   v_missing boolean := false;
+  v_claim_status text;                                                                   -- BN3 review
+  v_reason text;                                                                         -- BN3 review
 begin
-  select * into v_ev from public.customer_payment_claim_proofs e where e.id = p_proof_id for update;  -- BN3
+  select * into v_ev from public.customer_payment_claim_proofs e where e.id = p_proof_id;  -- BN3 review
   if v_ev.id is null or not coalesce(authz.session_ok(), false) or v_ev.uploaded_by is distinct from (select auth.uid()) then
     raise exception 'not_authorized' using errcode = '42501';
   end if;
   if p_ok is null then
     raise exception 'invalid_input' using errcode = '22023';
   end if;
+  -- BN3 review: lock order of begin and remove (Deal head, then the proof row), so a finish runs
+  -- after any begin, remove or Accounts decision on the same Deal, never beside it.
+  perform authz.finance_lock_deal(v_ev.deal_id);                                         -- BN3 review
+  select * into v_ev from public.customer_payment_claim_proofs e where e.id = p_proof_id for update;  -- BN3 review
+  -- BN3 review: removed while the file was uploading. Nothing to finish; the app deletes the object.
+  if v_ev.status = 'removed' then                                                        -- BN3 review
+    return jsonb_build_object('proofId', v_ev.id, 'status', 'removed');                  -- BN3 review
+  end if;                                                                                -- BN3 review
   v_status := case when p_ok then 'stored' else 'failed' end;
   if v_ev.status <> 'pending_upload' then
     if v_ev.status = v_status or (p_ok and v_ev.status = 'failed') then
@@ -169,8 +188,25 @@ begin
     raise exception 'invalid_input' using errcode = '22023';
   end if;
 
+  -- BN3 review: begin checked the claim and the count of stored files when the upload started. Checked
+  -- again here, under the Deal lock: the claim must still be 'reported' (Accounts may have handled it
+  -- meanwhile) and fewer than 3 files stored (parallel uploads). Otherwise the row ends as 'failed'
+  -- with the reason, and the app deletes the object.
+  if p_ok then                                                                           -- BN3 review
+    select c.status into v_claim_status from public.customer_payment_claims c where c.id = v_ev.claim_id for share;  -- BN3 review
+    if v_claim_status is distinct from 'reported' then                                   -- BN3 review
+      v_reason := 'wrong_state';                                                         -- BN3 review
+    elsif (select count(*) from public.customer_payment_claim_proofs p                   -- BN3 review
+           where p.claim_id = v_ev.claim_id and p.status = 'stored') >= 3 then            -- BN3 review
+      v_reason := 'stored_limit';                                                        -- BN3 review
+    end if;                                                                              -- BN3 review
+    if v_reason is not null then                                                         -- BN3 review
+      v_status := 'failed';                                                              -- BN3 review
+    end if;                                                                              -- BN3 review
+  end if;                                                                                -- BN3 review
+
   -- 'stored' only when Storage holds the object at the generated path with the declared size.
-  if p_ok and (to_regclass('storage.objects') is null or not exists (
+  if v_status = 'stored' and (to_regclass('storage.objects') is null or not exists (     -- BN3 review
        select 1 from storage.objects o
        where o.bucket_id = 'finance-evidence' and o.name = v_ev.object_path              -- BN3
          and (o.metadata ->> 'size') ~ '^[0-9]{1,18}$'
@@ -186,8 +222,10 @@ begin
   perform authz.write_audit(case when v_status = 'stored' then 'finance.claim_proof_stored'  -- BN3
                                  else 'finance.claim_proof_failed' end,                -- BN3
     v_ev.legal_entity_id, v_branch, 'payment_claim', v_ev.claim_id, null,               -- BN3
-    jsonb_build_object('proofId', v_ev.id, 'dealId', v_ev.deal_id, 'objectMissing', v_missing));  -- BN3
-  return jsonb_build_object('proofId', v_ev.id, 'status', v_status);                    -- BN3
+    jsonb_build_object('proofId', v_ev.id, 'dealId', v_ev.deal_id, 'objectMissing', v_missing)
+      || case when v_reason is null then '{}'::jsonb else jsonb_build_object('refused', v_reason) end);  -- BN3 review
+  return jsonb_build_object('proofId', v_ev.id, 'status', v_status)                     -- BN3
+    || case when v_reason is null then '{}'::jsonb else jsonb_build_object('reason', v_reason) end;  -- BN3 review
 end;
 $$;
 comment on function public.payment_claim_proof_finish(uuid, boolean) is

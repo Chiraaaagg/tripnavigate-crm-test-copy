@@ -1035,6 +1035,10 @@ export const CLAIM_PROOF_TEXT = {
   attach: 'Attach proof',
   uploading: 'Uploading…',
   tooMany: 'This payment already has 3 proof files. Remove one first.',
+  /** Review: the 20-row cap (every upload attempt counts, removed and failed ones included). */
+  tooManyAttempts: 'This payment has had too many proof uploads. Ask Accounts to check the proofs it already has.',
+  /** Review: the proof was removed (another tab) while its file was uploading. */
+  removedWhileUploading: 'This proof was removed while it was uploading, so it was not kept.',
   handled: 'Accounts has already handled this payment, so its proof cannot change.',
   accountsLabel: 'Proof from Sales',
   accountsNone: 'None attached',

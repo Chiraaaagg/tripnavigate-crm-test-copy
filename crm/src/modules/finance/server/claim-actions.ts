@@ -109,9 +109,13 @@ function proofRefusal(stored: Exclude<StoreClaimProofResult, { ok: true }>): Fin
       return { status: 'error', code: 'invalid_input', message: CLAIM_PROOF_TEXT.fileRefused, fieldErrors: { [F.claimProofFile]: CLAIM_PROOF_TEXT.fileRefused } };
     case 'upload_failed':
       return { status: 'error', code: 'upload_failed', message: PROOF_UPLOAD_FAILED };
-    // The file facts were checked here first, so the database refuses only the fourth stored file.
+    // Review: each limit has its own words (the file facts, 3 stored files, 20 rows of any status).
     case 'evidence_rejected':
-      return { status: 'error', code: stored.code, message: CLAIM_PROOF_TEXT.tooMany };
+      return stored.limit === 'file'
+        ? { status: 'error', code: 'invalid_input', message: CLAIM_PROOF_TEXT.fileRefused, fieldErrors: { [F.claimProofFile]: CLAIM_PROOF_TEXT.fileRefused } }
+        : { status: 'error', code: stored.code, message: stored.limit === 'row_limit' ? CLAIM_PROOF_TEXT.tooManyAttempts : CLAIM_PROOF_TEXT.tooMany };
+    case 'proof_removed':
+      return { status: 'error', code: 'upload_failed', message: CLAIM_PROOF_TEXT.removedWhileUploading };
     case 'wrong_state':
       return { status: 'error', code: stored.code, message: CLAIM_PROOF_TEXT.handled };
     case 'unknown':

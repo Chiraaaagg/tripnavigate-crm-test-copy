@@ -67,7 +67,7 @@ function form(fields: Record<string, string>, file?: Blob, name = 'synthetic-pro
   return fd;
 }
 
-type Reply = { data?: unknown; error?: { code: string; message: string } };
+type Reply = { data?: unknown; error?: { code: string; message: string; hint?: string } };
 function rpcReplies(map: Record<string, Reply | Reply[]>) {
   const queues = new Map(Object.entries(map).map(([k, v]) => [k, Array.isArray(v) ? [...v] : [v]]));
   rpc.mockImplementation(async (fn: string, args: Record<string, unknown>) => {
@@ -205,6 +205,32 @@ describe('Attach proof', () => {
     rpcReplies({ payment_claim_proof_begin: { error: { code: '55000', message: 'wrong_state' } } });
     expect(await claimActions.attachClaimProofAction(null, form(ATTACH, pdf()))).toEqual({ status: 'error', code: 'wrong_state', message: CLAIM_PROOF_TEXT.handled });
     expect(createSupabaseAdminClient).not.toHaveBeenCalled();
+  });
+
+  it('each limit has its own words: 3 stored files, 20 rows of any status (review)', async () => {
+    rpcReplies({ payment_claim_proof_begin: { error: { code: '22023', message: 'evidence_rejected', hint: 'stored_limit' } } });
+    expect(await claimActions.attachClaimProofAction(null, form(ATTACH, pdf()))).toEqual({ status: 'error', code: 'evidence_rejected', message: CLAIM_PROOF_TEXT.tooMany });
+    rpcReplies({ payment_claim_proof_begin: { error: { code: '22023', message: 'evidence_rejected', hint: 'row_limit' } } });
+    expect(await claimActions.attachClaimProofAction(null, form(ATTACH, pdf()))).toEqual({ status: 'error', code: 'evidence_rejected', message: CLAIM_PROOF_TEXT.tooManyAttempts });
+    expect(createSupabaseAdminClient).not.toHaveBeenCalled();
+  });
+
+  it('removed while uploading: the finish says removed and the object is deleted (review)', async () => {
+    rpcReplies({ payment_claim_proof_begin: begun(), payment_claim_proof_finish: { data: { proofId: PROOF, status: 'removed' } } });
+    const state = await claimActions.attachClaimProofAction(null, form(ATTACH, pdf()));
+    expect(state).toEqual({ status: 'error', code: 'upload_failed', message: CLAIM_PROOF_TEXT.removedWhileUploading });
+    expect(log).toEqual(['payment_claim_proof_begin', 'admin', 'upload', 'payment_claim_proof_finish:true', 'admin', 'storage.remove']);
+    expect(remove).toHaveBeenCalledWith('finance-evidence', [PATH]);
+  });
+
+  it('refused at the finish (handled meanwhile, or 3 stored by parallel uploads): object deleted, the reason said (review)', async () => {
+    rpcReplies({ payment_claim_proof_begin: begun(), payment_claim_proof_finish: { data: { proofId: PROOF, status: 'failed', reason: 'wrong_state' } } });
+    expect(await claimActions.attachClaimProofAction(null, form(ATTACH, pdf()))).toEqual({ status: 'error', code: 'wrong_state', message: CLAIM_PROOF_TEXT.handled });
+    expect(log.at(-1)).toBe('storage.remove');
+    log.length = 0;
+    rpcReplies({ payment_claim_proof_begin: begun(), payment_claim_proof_finish: { data: { proofId: PROOF, status: 'failed', reason: 'stored_limit' } } });
+    expect(await claimActions.attachClaimProofAction(null, form(ATTACH, pdf()))).toEqual({ status: 'error', code: 'evidence_rejected', message: CLAIM_PROOF_TEXT.tooMany });
+    expect(log.at(-1)).toBe('storage.remove');
   });
 
   it('a failed upload marks the row failed and says so', async () => {

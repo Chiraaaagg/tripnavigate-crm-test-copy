@@ -63,6 +63,22 @@ test.describe('Hotel drawer: City search and Room category (items 01 and 03)', (
     await expect(d).toBeVisible();
   });
 
+  test('Tab out of City closes its list, so it never stays open over the next fields (review)', async ({ page }) => {
+    await open(page, 'bn3-places-stay');
+    await main(page).getByRole('button', { name: 'Add hotel' }).click();
+    const d = page.getByRole('dialog', { name: 'Add hotel stay' });
+    await settled(page);
+    const city = d.getByRole('combobox', { name: 'City' });
+    await city.fill('mount');
+    await expect(d.getByRole('listbox', { name: 'Matches' }).first().getByRole('option', { name: 'Mount Abu' })).toBeVisible();
+    await expect(city).toHaveAttribute('aria-expanded', 'true');
+    await city.press('Tab');
+    await expect(city).not.toBeFocused();
+    await expect(city).toHaveAttribute('aria-expanded', 'false');
+    await expect(d.getByRole('option', { name: 'Mount Abu' })).toBeHidden();
+    await expect(city).toHaveValue('mount');
+  });
+
   test('a city not in the list can be typed and is saved exactly as typed', async ({ page }) => {
     await open(page, 'bn3-places-stay');
     await main(page).getByRole('button', { name: 'Add hotel' }).click();

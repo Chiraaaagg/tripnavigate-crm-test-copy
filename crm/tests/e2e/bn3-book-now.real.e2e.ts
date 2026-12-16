@@ -316,6 +316,8 @@ test.describe('BN3 Book now journey (real local stack)', () => {
       await plan.locator('#payment-2-due').fill(istToday(20));
       await expect(plan).toContainText('matches the total');
       await expect(sales.locator('#pill-plan')).toHaveAttribute('data-state', 'saved', { timeout: 30_000 });
+      // The question waits while focus is in the instalment rows; it opens once focus leaves them.
+      await sales.locator('#plan-heading').focus();
       const ask = sales.getByRole('dialog', { name: 'Has this advance been received?' });
       await expect(ask).toBeVisible({ timeout: 30_000 });
       await expect(ask).toContainText('Advance: ₹10,000, due');

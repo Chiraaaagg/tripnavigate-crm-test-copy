@@ -371,7 +371,9 @@ test.describe('B1.2 Lead to booking journey, no quotation (real local stack)', (
         'select count(*)::text as n from public.booking_version_instalments where deal_id = $1', [dealId])).rows[0]!.n), { timeout: 30_000 }).toBe('2');
       await expect(sales.locator('#pill-plan')).toHaveAttribute('data-state', 'saved', { timeout: 30_000 });
       // Batch 4 (BN3, item 12): the first saved plan of a draft asks once whether the advance was received (only
-      // where payments can be reported). This journey answers "Not yet", which changes nothing.
+      // where payments can be reported), once focus has left the instalment rows. This journey answers
+      // "Not yet", which changes nothing.
+      await sales.locator('#plan-heading').focus();
       const advanceAsk = sales.getByRole('dialog', { name: /^Has this (advance|payment) been received\?$/ });
       if (await advanceAsk.waitFor({ state: 'visible', timeout: 5_000 }).then(() => true, () => false)) {
         await advanceAsk.getByRole('button', { name: 'Not yet' }).click();

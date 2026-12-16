@@ -275,7 +275,9 @@ test.describe('Booking reliability investigation: journey @investigation', () =>
       await plan.locator('#payment-1-amount').fill(String(totalRupees || 55000));
       await rec.timed('due date typed → plan saved', () => plan.locator('#payment-1-due').fill(istToday()), () => pillIs(page, 'pill-plan', /^saved$/, 30_000), () => pillIs(page, 'pill-plan', /saving|saved/, 10_000));
       // Batch 4 (BN3, item 12): the first saved plan of a draft asks once whether the advance was received (only
-      // where payments can be reported). This journey answers "Not yet", which changes nothing.
+      // where payments can be reported), once focus has left the instalment rows. This journey answers
+      // "Not yet", which changes nothing.
+      await page.locator('#plan-heading').focus();
       const advanceAsk = page.getByRole('dialog', { name: /^Has this (advance|payment) been received\?$/ });
       if (await advanceAsk.waitFor({ state: 'visible', timeout: 5_000 }).then(() => true, () => false)) {
         await advanceAsk.getByRole('button', { name: 'Not yet' }).click();

@@ -95,6 +95,19 @@ export function carKindOf(facts: Record<string, unknown> | null | undefined): Ca
   return str(facts.route) || str(facts.endDate) ? 'full_trip' : 'point_to_point';
 }
 
+/**
+ * The car rate basis the drawer posts (batch 4, item 05): 'day' for a per-day Full trip car with a
+ * tour end, '' otherwise (which clears a stored value). A person who cannot see estimates never
+ * changes the basis of a saved car: it cannot see the stored rate, so switching a saved airport or
+ * point car to Full trip must not turn that hidden rate into a per-day rate. It posts the stored
+ * basis while the car stays a Full trip car with a tour end, else ''.
+ */
+export function postedRateBasis(p: { estimatesVisible: boolean; saved: boolean; storedBasis: string; fullTrip: boolean; perDay: boolean; end: string }): 'day' | '' {
+  if (!p.fullTrip || !isIsoDate(p.end)) return '';
+  if (!p.estimatesVisible && p.saved) return p.storedBasis === 'day' ? 'day' : '';
+  return p.perDay ? 'day' : '';
+}
+
 /** "HH:MM" three hours earlier, wrapping past midnight. */
 export function threeHoursBefore(time: string): string {
   const m = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(time);

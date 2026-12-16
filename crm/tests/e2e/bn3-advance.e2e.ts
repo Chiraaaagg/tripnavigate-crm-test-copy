@@ -44,11 +44,20 @@ async function typeTwoInstalments(page: Page) {
   await p.locator('#payment-2-due').fill('2026-10-20');
 }
 
+/** The question waits while focus is in the instalment rows (review); moving focus to the plan heading lets it open. */
+async function leaveRows(page: Page) {
+  await page.locator('#plan-heading').focus();
+}
+
 test.describe('The advance question after the first plan save', () => {
   test('two instalments: "Has this advance been received?" with instalment 1, focus on "Not yet"', async ({ page }) => {
     await open(page, 'bn3-advance-plan');
     await typeTwoInstalments(page);
     await expect(page.locator('#pill-plan')).toHaveAttribute('data-state', 'saved', { timeout: 15_000 });
+    // Saved while focus is still in the rows: nothing opens yet.
+    await page.waitForTimeout(500);
+    await expect(dialog(page)).toHaveCount(0);
+    await leaveRows(page);
     const d = dialog(page);
     await expect(d.getByRole('heading', { name: ADVANCE })).toBeVisible();
     await expect(d).toContainText('Advance: ₹10,000, due');
@@ -63,12 +72,14 @@ test.describe('The advance question after the first plan save', () => {
     const p = plan(page);
     await p.getByRole('button', { name: 'Pay in full (one instalment)' }).click();
     await p.locator('#payment-1-due').fill('2026-10-12');
+    await leaveRows(page);
     await expect(dialog(page).getByRole('heading', { name: SINGLE })).toBeVisible({ timeout: 15_000 });
   });
 
   test('"Not yet" closes it, focus returns to the plan heading, nothing changes and it does not reappear', async ({ page }) => {
     await open(page, 'bn3-advance-plan');
     await typeTwoInstalments(page);
+    await leaveRows(page);
     await expect(dialog(page).getByRole('heading', { name: ADVANCE })).toBeVisible({ timeout: 15_000 });
     await settled(page);
     await dialog(page).getByRole('button', { name: 'Not yet' }).click();
@@ -87,6 +98,7 @@ test.describe('The advance question after the first plan save', () => {
   test('Escape counts as "Not yet"', async ({ page }) => {
     await open(page, 'bn3-advance-plan');
     await typeTwoInstalments(page);
+    await leaveRows(page);
     await expect(dialog(page)).toBeVisible({ timeout: 15_000 });
     await settled(page);
     await page.keyboard.press('Escape');
@@ -97,6 +109,7 @@ test.describe('The advance question after the first plan save', () => {
   test('"Yes, tell Accounts" opens the report form with the amount and focus on "How they paid" (keyboard only)', async ({ page }) => {
     await open(page, 'bn3-advance-plan');
     await typeTwoInstalments(page);
+    await leaveRows(page);
     await expect(dialog(page)).toBeVisible({ timeout: 15_000 });
     await settled(page);
     // Keyboard path: focus starts on "Not yet"; Tab reaches "Yes, tell Accounts".

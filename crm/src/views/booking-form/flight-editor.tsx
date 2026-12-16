@@ -163,8 +163,14 @@ export function FlightEditor({ env, start }: { env: EditorEnv; start: FlightEdit
   const shot = v.mode === 'screenshot';
   const types = fareTypes(env.party);
   // Item 07: what is posted, and whether a changed number under a listed airline has the wrong shape.
-  const airlineOut = findAirline(v.airline)?.name ?? v.airline.trim();
-  const noOut = flightNoToPost(v.airline, v.no);
+  // Review: a saved flight whose airline and number staff did not change posts them exactly as stored,
+  // so a save never rewrites an older "AI 470" or "indigo" (contract 4.3: an unchanged older number is
+  // never re-checked) and a revision does not count them as changed. Picking the same airline again,
+  // or leaving the box (which shows the list name), is not a change of airline.
+  const storedAirline = env.item ? str((f?.segments as Array<Record<string, unknown>> | undefined)?.[0]?.airline) : '';
+  const sameAirline = storedAirline !== '' && (v.airline === storedAirline || (findAirline(storedAirline) !== null && findAirline(storedAirline) === findAirline(v.airline)));
+  const airlineOut = sameAirline ? storedAirline : (findAirline(v.airline)?.name ?? v.airline.trim());
+  const noOut = env.item && storedNo !== '' && v.no === storedNo ? storedNo.trim() : flightNoToPost(v.airline, v.no);
   const sameNo = (a: string, b: string) => a.trim().toUpperCase().replace(/\s+/g, ' ') === b.trim().toUpperCase().replace(/\s+/g, ' ');
   const noProblem = !shot && noOut !== '' && !sameNo(noOut, storedNo) && !listedFlightNoOk(airlineOut, noOut);
   const live = useLiveProblem(() => {

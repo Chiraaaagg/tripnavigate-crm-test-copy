@@ -46,7 +46,7 @@ const pdf = (over: Partial<FileFacts> = {}): FileFacts => ({ name: 'synthetic-pr
 
 const begin = (actor: Actor, claimId: string, file: FileFacts = pdf(), requestId: string | null = rid()) =>
   h.one<Begun>(actor, BEGIN, [claimId, file.name, file.mime, file.size, file.sha, requestId]);
-const finish = (actor: Actor, proofId: string, ok = true) => h.one<{ proofId: string; status: string }>(actor, FINISH, [proofId, ok]);
+const finish = (actor: Actor, proofId: string, ok = true) => h.one<{ proofId: string; status: string; reason?: string }>(actor, FINISH, [proofId, ok]);
 
 /** The object the privileged client would upload (stub of storage.objects). */
 async function putObject(path: string, size = 2048): Promise<void> {
@@ -172,6 +172,42 @@ describe('payment_claim_proof_finish', () => {
       // Repeating the answer is safe: the row keeps its status.
       expect((await finish(SALES, good.proofId)).status).toBe('stored');
       expect((await finish(SALES, missing.proofId, false)).status).toBe('failed');
+    });
+  });
+
+  it('rechecks under the Deal lock: a fourth parallel upload and a payment handled meanwhile end failed with the reason (review)', async () => {
+    await asOwner(db, async () => {
+      await h.bookedDeal();
+      await h.addSecondAccounts();
+      const bank = await h.bankClaim();
+      const claim = await h.report(SALES, bank);
+      const late = await begin(SALES, claim.id);
+      await putObject(late.objectPath);
+      // Begin counts stored files only, so four uploads can start before any is stored.
+      const four: Begun[] = [];
+      for (let i = 0; i < 4; i += 1) four.push(await begin(SALES, claim.id, pdf({ name: `synthetic-proof-${i}.pdf` })));
+      for (const b of four) await putObject(b.objectPath);
+      const answers = [];
+      for (const b of four) answers.push(await finish(SALES, b.proofId));
+      expect(answers.map((a) => a.status)).toEqual(['stored', 'stored', 'stored', 'failed']);
+      expect(answers[3]).toEqual({ proofId: four[3]!.proofId, status: 'failed', reason: 'stored_limit' });
+      expect((await proofRow(four[3]!.proofId)).status).toBe('failed');
+      // Accounts handles the payment while the last upload is still running.
+      await h.fromClaim(ACC, claim.id, await h.receiptFieldsFor(bank));
+      expect(await finish(SALES, late.proofId)).toEqual({ proofId: late.proofId, status: 'failed', reason: 'wrong_state' });
+      expect((await proofRow(late.proofId)).status).toBe('failed');
+    });
+  });
+
+  it('a proof removed while it uploads answers removed, never an error (review)', async () => {
+    await asOwner(db, async () => {
+      const claimId = await reportedClaim();
+      const b = await begin(SALES, claimId);
+      expect(await h.one(SALES, REMOVE, [b.proofId])).toEqual({ proofId: b.proofId, status: 'removed', objectPath: b.objectPath });
+      await putObject(b.objectPath);
+      expect(await finish(SALES, b.proofId)).toEqual({ proofId: b.proofId, status: 'removed' });
+      expect(await finish(SALES, b.proofId, false)).toEqual({ proofId: b.proofId, status: 'removed' });
+      expect((await proofRow(b.proofId)).status).toBe('removed');
     });
   });
 

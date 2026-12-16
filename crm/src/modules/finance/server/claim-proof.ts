@@ -34,9 +34,17 @@ import {
 
 type Staff = Pick<StaffContext, 'supabase'>;
 
+/** Which limit refused a proof (review): the file facts, 3 stored files, or 20 rows of any status. */
+export type ClaimProofLimit = 'file' | 'stored_limit' | 'row_limit';
+
 export type StoreClaimProofResult =
   | { ok: true; proofId: string }
-  | { ok: false; code: FinanceErrorCode | 'file_rejected' | 'upload_failed' | 'unknown' };
+  | { ok: false; code: FinanceErrorCode | 'file_rejected' | 'upload_failed' | 'proof_removed' | 'unknown'; limit?: ClaimProofLimit };
+
+const LIMITS: readonly string[] = ['file', 'stored_limit', 'row_limit'];
+function limitOf(error: unknown): ClaimProofLimit | undefined {
+  return error instanceof FinanceCommandError && error.hint !== null && LIMITS.includes(error.hint) ? (error.hint as ClaimProofLimit) : undefined;
+}
 
 function codeOf(error: unknown): FinanceErrorCode | 'unknown' {
   return error instanceof FinanceCommandError && error.code && error.code !== 'session' ? error.code : 'unknown';
@@ -87,7 +95,9 @@ export async function storeClaimProof(
       requestId: input.requestId,
     });
   } catch (error) {
-    return { ok: false, code: codeOf(error) };
+    const code = codeOf(error);
+    const limit = code === 'evidence_rejected' ? limitOf(error) : undefined;
+    return limit ? { ok: false, code, limit } : { ok: false, code };
   }
 
   // The database authorized the actor and generated the path: only now the privileged client.
@@ -107,13 +117,24 @@ export async function storeClaimProof(
     return { ok: false, code: 'upload_failed' };
   }
 
-  let status: 'stored' | 'failed' | null;
+  let finished: Awaited<ReturnType<typeof paymentClaimProofFinish>> | null;
   try {
-    status = (await paymentClaimProofFinish(rpc, begun.proofId, true)).status;
+    finished = await paymentClaimProofFinish(rpc, begun.proofId, true);
   } catch {
-    status = null;
+    finished = null;
   }
+  const status = finished?.status ?? null;
   if (status === 'stored') return { ok: true, proofId: begun.proofId };
+  // Review: removed while uploading, or refused at the finish (the claim was handled meanwhile, or 3
+  // files were stored by parallel uploads): the row is not stored, so the object is deleted.
+  if (status === 'removed') {
+    await deleteClaimProofObject(begun.objectPath);
+    return { ok: false, code: 'proof_removed' };
+  }
+  if (status === 'failed' && finished?.reason) {
+    await deleteClaimProofObject(begun.objectPath);
+    return finished.reason === 'wrong_state' ? { ok: false, code: 'wrong_state' } : { ok: false, code: 'evidence_rejected', limit: 'stored_limit' };
+  }
   if (status === 'failed') return { ok: false, code: 'upload_failed' };
   // The finish may have committed; the outcome is unknown. Never delete the object.
   return { ok: false, code: 'unknown' };

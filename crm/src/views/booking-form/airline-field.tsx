@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback } from 'react';
+import { useCallback, useLayoutEffect, useRef } from 'react';
 import { cn } from '@/components/ui/cn';
 import { Field } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
@@ -99,6 +99,26 @@ export function FlightNumberField({
   disabled?: boolean;
 }) {
   const l = flightNoLayout(airline, value);
+  // Batch 4 review: typing that switches the layout (clearing a plain number shows the code prefix)
+  // mounts the other box; focus goes back to it, caret at the end, so typing carries on. A switch
+  // caused elsewhere (the airline box) never takes focus.
+  const typedSwitch = useRef(false);
+  const shown = useRef(l.kind);
+  useLayoutEffect(() => {
+    if (shown.current === l.kind) return;
+    shown.current = l.kind;
+    if (!typedSwitch.current) return;
+    typedSwitch.current = false;
+    const el = document.getElementById(id);
+    if (el instanceof HTMLInputElement && document.activeElement !== el) {
+      el.focus();
+      el.setSelectionRange(el.value.length, el.value.length);
+    }
+  }, [l.kind, id]);
+  const typed = (next: string) => {
+    typedSwitch.current = flightNoLayout(airline, next).kind !== l.kind;
+    onChange(next);
+  };
   if (l.kind === 'prefix') {
     const hintId = `${id}-hint`;
     return (
@@ -115,7 +135,7 @@ export function FlightNumberField({
             value={l.digits}
             onChange={(e) => {
               const digits = e.target.value.replace(/\D/g, '').slice(0, 4);
-              onChange(digits === '' ? '' : flightNoFor(l.code, digits));
+              typed(digits === '' ? '' : flightNoFor(l.code, digits));
             }}
             aria-label={`Flight number, digits after ${l.code}`}
             aria-describedby={[hintId, error ? `${id}-error` : null].filter(Boolean).join(' ')}
@@ -136,7 +156,7 @@ export function FlightNumberField({
         autoComplete="off"
         maxLength={12}
         value={value}
-        onChange={(e) => onChange(e.target.value)}
+        onChange={(e) => typed(e.target.value)}
         aria-describedby={[kept ? `${id}-hint` : null, error ? `${id}-error` : null].filter(Boolean).join(' ') || undefined}
         invalid={Boolean(error)}
         disabled={disabled}

@@ -120,7 +120,13 @@ export function PlanCard({ view, action, totalPaise }: { view: BookNowView; acti
   const versionId = view.version?.versionId ?? '';
   const [storedRowsAtOpen] = useState(loaded.length);
   const [prevSaveState, setPrevSaveState] = useState(save.state);
-  const [ask, setAsk] = useState<{ single: boolean; label: string; amountPaise: string; dueDate: string; amountRupees: string } | null>(null);
+  type AdvanceAsk = { single: boolean; label: string; amountPaise: string; dueDate: string; amountRupees: string };
+  const [ask, setAsk] = useState<AdvanceAsk | null>(null);
+  // Review: the question waits while focus is in the instalment rows (staff may still be typing; a
+  // dialog then would take focus and a stray Enter would spend the one-time question). It opens once
+  // focus leaves the rows.
+  const [pendingAsk, setPendingAsk] = useState<AdvanceAsk | null>(null);
+  const [inRows, setInRows] = useState(false);
   if (save.state !== prevSaveState) {
     // Adjusting state to the save transition during render (no effect); runs only on the client after a save.
     setPrevSaveState(save.state);
@@ -137,8 +143,12 @@ export function PlanCard({ view, action, totalPaise }: { view: BookNowView; acti
       askedBefore: versionId ? readAdvanceAsked(versionId) : true,
     });
     if (asking && first && typeof firstPaise === 'string') {
-      setAsk({ single: rows.length === 1, label: first.label.trim(), amountPaise: firstPaise, dueDate: first.due, amountRupees: first.amount.trim() });
+      setPendingAsk({ single: rows.length === 1, label: first.label.trim(), amountPaise: firstPaise, dueDate: first.due, amountRupees: first.amount.trim() });
     }
+  }
+  if (pendingAsk && !inRows) {
+    setPendingAsk(null);
+    setAsk(pendingAsk);
   }
   useEffect(() => {
     // The mark is set the moment the question opens, whatever the answer.
@@ -156,7 +166,14 @@ export function PlanCard({ view, action, totalPaise }: { view: BookNowView; acti
           <span id="bf-focus-payment-plan" data-focus-target={planFocusTarget} hidden />
           <p className="m-0 mb-3.5 text-sm text-quiet">When the customer will pay. Instalments must add up to the total.</p>
           {!view.commercials ? <p className="m-0 mb-3.5 text-quiet">The payment plan is filled by Sales on this deal.</p> : null}
-          <ol className="m-0 list-none p-0" aria-label="Instalments">
+          <ol
+            className="m-0 list-none p-0"
+            aria-label="Instalments"
+            onFocus={() => setInRows(true)}
+            onBlur={(e) => {
+              if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setInRows(false);
+            }}
+          >
             {rows.map((r, i) => (
               <li key={i} className="mb-2.5 grid grid-cols-[1.2fr_1fr_1fr_2.25rem] items-end gap-2.5 max-sm:grid-cols-2">
                 <Field htmlFor={`payment-${i + 1}-label`} label={`Instalment ${i + 1}`}>

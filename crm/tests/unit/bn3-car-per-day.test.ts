@@ -4,6 +4,7 @@ import { BOOKING_FORM_FIELD as B, parseBookingServiceForm, serviceHintField } fr
 import { carEstimatePaise, carRateDays } from '@/modules/fulfilment/booking-form-model';
 import { estimateView } from '@/modules/fulfilment/booking-form-vm';
 import { validateServiceFacts } from '@/modules/fulfilment/forms';
+import { postedRateBasis } from '@/views/booking-form/service-model';
 
 /*
  * Batch 4 (BN3, owner issue 05): a Full trip car priced per vehicle per day.
@@ -100,5 +101,25 @@ describe('the view-model total', () => {
     expect(estimateView('transfer', { ...facts, rateBasis: 'day' }, est).totalPaise).toBe('3500000');
     expect(estimateView('transfer', facts, est).totalPaise).toBe('700000');
     expect(estimateView('transfer', { ...facts, rateBasis: 'day', endDate: null }, est).totalPaise).toBeNull();
+  });
+});
+
+describe('postedRateBasis (review: hidden estimates never change a saved car’s basis)', () => {
+  const base = { estimatesVisible: true, saved: false, storedBasis: '', fullTrip: true, perDay: true, end: '2027-02-16' };
+  it('posts day for a per-day Full trip car with a tour end, else empty', () => {
+    expect(postedRateBasis(base)).toBe('day');
+    expect(postedRateBasis({ ...base, end: '' })).toBe('');
+    expect(postedRateBasis({ ...base, perDay: false })).toBe('');
+    expect(postedRateBasis({ ...base, fullTrip: false })).toBe('');
+  });
+  it('keeps the stored whole-trip basis when a saved airport car becomes Full trip and estimates are hidden', () => {
+    expect(postedRateBasis({ ...base, estimatesVisible: false, saved: true, storedBasis: '' })).toBe('');
+  });
+  it('keeps a stored per-day basis while the car stays Full trip, and clears it on another kind', () => {
+    expect(postedRateBasis({ ...base, estimatesVisible: false, saved: true, storedBasis: 'day', perDay: false })).toBe('day');
+    expect(postedRateBasis({ ...base, estimatesVisible: false, saved: true, storedBasis: 'day', fullTrip: false })).toBe('');
+  });
+  it('a new car with hidden estimates follows the drawer (no stored rate to multiply)', () => {
+    expect(postedRateBasis({ ...base, estimatesVisible: false, saved: false })).toBe('day');
   });
 });

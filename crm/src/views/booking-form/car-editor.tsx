@@ -16,7 +16,7 @@ import { dateText } from '../b11/book-fields';
 import { refusalReason } from './autosave-queue';
 import { useFormToast } from './form-toast';
 import { appendParticipants, EditorShell, initialWho, useLiveProblem, WhoChips, type EditorEnv } from './service-editor';
-import { carDriftText, carFillFromFlight, carFlightDrift, carKindOf, flightChoices, flightToMeet, isScreenshotFlight, itemLabels, legsOf, plural, str, type HotelStay } from './service-model';
+import { carDriftText, carFillFromFlight, carFlightDrift, carKindOf, flightChoices, flightToMeet, isScreenshotFlight, itemLabels, legsOf, plural, postedRateBasis, str, type HotelStay } from './service-model';
 
 /*
  * Car drawer (Book now v2, change 14). Car type is a switch: Airport pickup ·
@@ -60,6 +60,7 @@ export function CarEditor({ env }: { env: EditorEnv }) {
   // Item 05: a Full trip car saved before with no per-day basis stays whole-trip. When estimates are
   // hidden the stored rate cannot be seen, so any saved Full trip car keeps its stored basis.
   const legacy = carKindOf(f) === 'full_trip' && str(f?.rateBasis) !== 'day' && (est?.vehicleRatePaise != null || (!env.estimatesVisible && src !== null));
+  const openingDate = str(f?.date) || env.trip.start;
   const [v, setV] = useState(() => ({
     kind: carKindOf(f),
     flight: str(f?.flightItemId),
@@ -133,7 +134,10 @@ export function CarEditor({ env }: { env: EditorEnv }) {
     // Item 04: with no landing time the time box is left as it was.
     const noLanding = kind === 'airport_pickup' && !leg.arriveTime;
     setV((s) => {
-      const next = { ...s, flight: id, ...(fill.pickup !== undefined ? { pickup: fill.pickup } : {}), ...(fill.drop !== undefined ? { drop: fill.drop } : {}), ...(fill.date ? { date: fill.date } : {}), ...(fill.time !== undefined && !noLanding ? { time: fill.time } : {}) };
+      // The automatic fill keeps a date staff typed before the airport list loaded (one that differs
+      // from the date the drawer opened with); a pick or "Update from flight" sets it as asked.
+      const keepDate = how === 'auto' && s.date !== openingDate;
+      const next = { ...s, flight: id, ...(fill.pickup !== undefined ? { pickup: fill.pickup } : {}), ...(fill.drop !== undefined ? { drop: fill.drop } : {}), ...(fill.date && !keepDate ? { date: fill.date } : {}), ...(fill.time !== undefined && !noLanding ? { time: fill.time } : {}) };
       autoFilled.current = how === 'auto' ? { flight: next.flight, pickup: next.pickup, drop: next.drop, time: next.time } : null;
       return next;
     });
@@ -212,8 +216,9 @@ export function CarEditor({ env }: { env: EditorEnv }) {
       }
       if (env.estimatesVisible) fd.set('vehicleRateRupees', v.rate.trim());
       // Item 05: always posted. 'day' only for a per-day Full trip car with a tour end; empty for a
-      // legacy whole-trip car and the three other kinds (which clears a stored value).
-      fd.set('rateBasis', perDay && isIsoDate(v.end) ? 'day' : '');
+      // legacy whole-trip car and the three other kinds (which clears a stored value). A person who
+      // cannot see estimates keeps a saved car's stored basis (postedRateBasis).
+      fd.set('rateBasis', postedRateBasis({ estimatesVisible: env.estimatesVisible, saved: src !== null, storedBasis: str(f?.rateBasis), fullTrip: full, perDay, end: v.end }));
       fd.set('notes', v.notes);
       appendParticipants(fd, v.who);
     }, v);

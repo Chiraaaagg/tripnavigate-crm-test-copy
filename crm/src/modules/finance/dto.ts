@@ -339,7 +339,10 @@ export const ClaimProofBeginResultSchema = z.object({
 /** payment_claim_proof_finish. */
 export const ClaimProofFinishResultSchema = z.object({
   proofId: uuid,
-  status: z.enum(['stored', 'failed']),
+  // Review: 'removed' when the row was removed while the file uploaded; reason when a finish(true) was
+  // refused (the claim was handled meanwhile, or 3 files were already stored).
+  status: z.enum(['stored', 'failed', 'removed']),
+  reason: z.enum(['wrong_state', 'stored_limit']).optional(),
 });
 
 /** payment_claim_proof_remove: objectPath null when the proof was already removed. */
