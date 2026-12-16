@@ -43,8 +43,9 @@ const CLAIM_READERS = new Set([
   // and the small-balances list check for reported claims; Accounts / Manager readers only, no amount from a claim.
   'authz.wo_blockers', 'public.small_balances_list',
   // Batch 4 (BN3, 20261219000210): the proof commands read the claim's state and Deal (never write the claim row,
-  // never an amount into money); see tests/db/bn3-claim-proof.test.ts.
-  'public.payment_claim_proof_begin', 'public.payment_claim_proof_remove',
+  // never an amount into money); see tests/db/bn3-claim-proof.test.ts. Finish (review fix) rechecks under lock
+  // that the claim is still 'reported' before it stores a file; it reads the status only.
+  'public.payment_claim_proof_begin', 'public.payment_claim_proof_finish', 'public.payment_claim_proof_remove',
 ]);
 
 /** Money, queue, count and department reads that must never read claims. */

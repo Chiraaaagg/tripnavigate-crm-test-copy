@@ -37,6 +37,10 @@ export function failFrom(error: unknown, hintMap?: Readonly<Record<string, strin
     const fields = error.code === 'invalid_input' ? fieldsFromHint(error.hintKeys, hintMap) : undefined;
     return fail(error.code, fields);
   }
+  // Server log only, so an unexplained failure can be traced: the command name, SQL state and mapped code
+  // (BookingCommandError's message is built from those alone, never from database text or arguments),
+  // or just the error class for anything else.
+  console.error('[booking] unexplained failure:', error instanceof BookingCommandError ? error.message : error instanceof Error ? error.name : typeof error);
   throw new Error(UNKNOWN_OUTCOME_TEXT);
 }
 

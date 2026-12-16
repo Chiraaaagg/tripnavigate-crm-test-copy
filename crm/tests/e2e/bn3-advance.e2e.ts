@@ -176,6 +176,9 @@ test.describe('Proofs on a reported payment', () => {
     await expect(main(page).getByRole('alert')).toHaveCount(0);
     const attach = main(page).getByLabel('Attach proof');
     await expect(attach).toHaveAttribute('type', 'file');
+    // While Remove is on its way the file box is disabled and a chosen file is ignored (one action at a time);
+    // the next choice is made once the remove has answered, as a person would.
+    await expect(attach).toBeEnabled({ timeout: 15_000 });
     await attach.setInputFiles({ name: 'synthetic-big.pdf', mimeType: 'application/pdf', buffer: Buffer.alloc(4 * 1024 * 1024 + 1, 37) });
     await expect(main(page).getByRole('alert')).toContainText('Use a PDF, JPG, PNG or WebP file up to 4 MB. Nothing was uploaded.');
     await attach.setInputFiles(pdf('synthetic-second.pdf'));
