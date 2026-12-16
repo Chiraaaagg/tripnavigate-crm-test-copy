@@ -123,7 +123,8 @@ describe('To pay', () => {
     expect(html).toContain('IFSC SYNB0001234');
     const tick = html.match(/<input[^>]*aria-label="Select SP-2026-900011"[^>]*>/)?.[0] ?? '';
     expect(tick).toContain('type="checkbox"');
-    expect(tick).not.toContain('aria-disabled');
+    // The class list carries Tailwind aria-disabled: variants; the attribute itself must be absent.
+    expect(tick).not.toMatch(/\saria-disabled=/);
     expect(html).toContain('₹45,000');
   });
 

@@ -308,7 +308,8 @@ describe('notices (contract: notice kinds)', () => {
     expect(href('refund_payout_due', 'refund')).toBeNull();
     expect(href('supplier_refund_due', 'supplier_refund')).toBeNull();
     expect(href('document_to_release', 'customer_document')).toBeNull();
-    expect(href('payment_to_approve', 'supplier_payment')).toBeNull();
+    // Issues batch 3: Accounts > Supplier payments is a live page again (its page 404s while closed).
+    expect(href('payment_to_approve', 'supplier_payment')).toBe('/app/accounts/supplier-payments');
     expect(href('funding_to_approve', 'funding')).toBeNull();
     expect(href('go_ahead_to_approve', 'go_ahead')).toBeNull();
     expect(href('tally_exception', 'workspace_row')).toBeNull();

@@ -414,8 +414,10 @@ test.describe('Supplier payment approval: real journey (issues batch 3)', () => 
           const ref = await refOf(id);
           await expect(group).toContainText(ref);
           await group.getByRole('button', { name: new RegExp(`^Approve\\W+${ref}$`) }).click();
-          await expect(group.getByText('Payment approved. Accounts pays the supplier and records it.').first()).toBeVisible({ timeout: 30_000 });
+          // The group lists pending requests only: once approved, the row (and its done message) leaves the
+          // page on the refresh, as in the other Approvals groups. Check the database, then the row is gone.
           await expect.poll(() => statusOf(id), { timeout: 30_000 }).toBe('approved');
+          await expect(group.getByRole('button', { name: new RegExp(`^Approve\\W+${ref}$`) })).toHaveCount(0, { timeout: 30_000 });
         }
         await shot(page, 'manager-approved');
       });
@@ -537,14 +539,20 @@ test.describe('Supplier payment approval: real journey (issues batch 3)', () => 
     } finally {
       writeFileSync(join(shotDir, 'pa-payment-approval-results.json'), JSON.stringify({ stamp, deal: seeded?.dealRef ?? null, results }, null, 2));
       await Promise.all(contexts.map((c) => c.close().catch(() => undefined)));
-      // A journey that stopped half-way leaves its requests waiting, and a waiting request keeps the Accounts page
-      // and its menu link open for the journeys that run after this one: cancel what still waits (best effort).
+      // A journey that stopped half-way leaves its requests live (pending or approved), and a live request keeps the
+      // Accounts page and its menu link open for the journeys that run after this one (purchase-flow.real checks the
+      // link is absent). Close what is still live (best effort): Purchase cancels a pending one, the Manager returns
+      // an approved one.
       for (const id of [req.first, req.second, req.late]) {
         if (!id) continue;
-        const row = await db(async (c) => (await c.query<{ v: number }>(
-          "select row_version as v from public.supplier_payment_requests where id = $1 and status = 'pending'", [id])).rows[0]).catch(() => undefined);
-        if (row) {
+        const row = await db(async (c) => (await c.query<{ v: number; status: string }>(
+          "select row_version as v, status from public.supplier_payment_requests where id = $1 and status in ('pending', 'approved')",
+          [id])).rows[0]).catch(() => undefined);
+        if (row?.status === 'pending') {
           await asUser(USERS.purchase.id, 'select public.supplier_payment_request_cancel($1, $2, $3) as r', [id, row.v, randomUUID()]).catch(() => undefined);
+        } else if (row?.status === 'approved') {
+          await asUser(USERS.manager.id, 'select public.supplier_payment_decide($1, $2, $3, $4, $5) as r',
+            [id, 'return', 'Synthetic: journey stopped before payment (cleanup).', row.v, randomUUID()]).catch(() => undefined);
         }
       }
       // Leave the stack as found: approval Off first (the setter refuses the other two Off while it is On).

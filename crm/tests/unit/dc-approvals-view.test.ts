@@ -26,7 +26,7 @@ import { cancellationApprovalRow, costApprovalRow, ManagerApprovalsPage, type Ma
 const uuid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const noop = (async () => ({ ok: true, message: 'ok' })) as unknown as DecisionAction;
 const actions = { approveCost: noop, decideFares: noop, decideCancellation: noop, decideChange: noop };
-const NONE: KeptApprovalsCounts = { costs: 0, fares: 0, cancellations: 0, changes: 0, total: 0 };
+const NONE: KeptApprovalsCounts = { costs: 0, fares: 0, cancellations: 0, changes: 0, supplierPayments: 0, total: 0 };
 
 const costItem = (over: Record<string, unknown> = {}) => ({
   taskId: uuid(1),
@@ -151,13 +151,13 @@ describe('manager_approvals_kept: schema, errors and DTO', () => {
 describe('server reads: one count for the menu badge, the Home row and the page', () => {
   it('a Manager gets the four counts and their total', async () => {
     const counts = await loadManagerApprovalCounts(staffWith(async () => ({ data: record(), error: null })));
-    expect(counts).toEqual({ costs: 1, fares: 1, cancellations: 2, changes: 3, total: 7 });
+    expect(counts).toEqual({ costs: 1, fares: 1, cancellations: 2, changes: 3, supplierPayments: 0, total: 7 });
   });
 
   it('someone the database refuses gets null for the count and nothing waiting on the page', async () => {
     const refused = staffWith(async () => ({ data: null, error: { code: '42501', message: 'not_authorized' } }));
     expect(await loadManagerApprovalCounts(refused)).toBeNull();
-    expect(await loadKeptApprovals(refused)).toEqual({ costsAboveBudget: [], flightFares: [], counts: NONE });
+    expect(await loadKeptApprovals(refused)).toEqual({ costsAboveBudget: [], flightFares: [], supplierPayments: [], counts: NONE });
   });
 
   it('a failed read throws a plain message (never a wrong zero, never the database text)', async () => {
@@ -240,7 +240,7 @@ describe('Manager · Approvals page (DC5)', () => {
   const full = () =>
     renderToStaticMarkup(
       createElement(ManagerApprovalsPage, {
-        counts: { costs: 1, fares: 1, cancellations: 1, changes: 1, total: 4 },
+        counts: { costs: 1, fares: 1, cancellations: 1, changes: 1, supplierPayments: 0, total: 4 },
         costs: toKeptApprovalsView(KeptApprovalsSchema.parse(record())).costsAboveBudget,
         fares: [fareItem()],
         cancellations: [cancellation()],
@@ -252,7 +252,10 @@ describe('Manager · Approvals page (DC5)', () => {
 
   it('shows the three groups in order, one table each with Request · Deal · Amount · Decision', () => {
     const html = full();
-    const at = APPROVAL_GROUP_ORDER.map((k) => html.indexOf(`id="${APPROVAL_GROUP_TEXT[k].headingId}"`));
+    // Issues batch 3: the Supplier payments group shows only while approval is On or a request waits.
+    expect(html).not.toContain(`id="${APPROVAL_GROUP_TEXT.supplier_payments.headingId}"`);
+    const at = APPROVAL_GROUP_ORDER.filter((k) => k !== 'supplier_payments')
+      .map((k) => html.indexOf(`id="${APPROVAL_GROUP_TEXT[k].headingId}"`));
     expect(at.every((i) => i > -1)).toBe(true);
     expect([...at].sort((a, b) => a - b)).toEqual(at);
     expect(html.match(/<table/g)).toHaveLength(3);

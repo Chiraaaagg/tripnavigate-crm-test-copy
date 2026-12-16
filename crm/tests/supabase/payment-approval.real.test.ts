@@ -397,9 +397,9 @@ describe.skipIf(!enabled)('Payment approval against the real stack', () => {
     const row = (r: { id: string; rowVersion: number }, tag: string) => ({ paymentId: r.id, expectedRowVersion: r.rowVersion,
       ...payFields(`SYN-PA-${runTag}-${tag}`) });
     const [a, b] = await Promise.all([
-      settle<{ count: number }>(accounts.client, 'supplier_payments_requests_pay_bulk', {
+      settle<{ count: number }>(accounts.client, 'supplier_payment_requests_pay_bulk', {
         p_rows: [row(r1, 'A1'), row(r2, 'A2')], p_request_id: crypto.randomUUID() }),
-      settle<{ count: number }>(accounts.client, 'supplier_payments_requests_pay_bulk', {
+      settle<{ count: number }>(accounts.client, 'supplier_payment_requests_pay_bulk', {
         p_rows: [row(r2, 'B2'), row(r1, 'B1')], p_request_id: crypto.randomUUID() }),
     ]);
     const results = [a!, b!];

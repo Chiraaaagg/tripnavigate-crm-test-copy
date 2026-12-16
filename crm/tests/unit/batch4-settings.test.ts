@@ -296,14 +296,15 @@ describe('Batch 4 fix round', () => {
           { key: 'package_single_approval', state: 'off', lastChange: null },
           { key: 'payments_tracking', state: 'off', lastChange: null },
           { key: 'receipt_one_person', state: 'off', lastChange: null },
+          { key: 'supplier_payment_approval', state: 'off', lastChange: null },
         ],
         { canSwitch: false },
       ),
     );
     expect(model.canSwitch).toBe(false);
     expect(model.sectionText).toBeNull();
-    // DC6: eleven switches read, ten rows (Referral drafts is not shown).
-    expect(model.rows).toHaveLength(10);
+    // DC6: eleven switches read, ten rows (Referral drafts is not shown); issues batch 3 adds supplier payment approval.
+    expect(model.rows).toHaveLength(11);
     for (const row of model.rows) {
       expect(row.state).not.toBe('unknown');
       expect(row.control).toEqual({ kind: 'switch', canChange: false, blockedText: 'Only a Super Admin can change this.' });

@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { type TestDb, asOwner, createTestDb } from '../helpers/db';
-import { ACC, MANAGER, MANAGER_AMD, PURCHASE, containsToken, rid } from './acc-support';
+import { ACC, ACC2, MANAGER, MANAGER_AMD, PURCHASE, containsToken, rid } from './acc-support';
 import { PA, VOID_REASON, paHelpers } from './pa-support';
 
 /**
@@ -65,7 +65,9 @@ describe('the request notices', () => {
       const afterPay = (await h.notices('payment_decided')).filter((n) => n.subject_id === a.id).map((n) => n.params.status);
       expect(afterPay).toEqual(['approved', 'paid']);
 
-      await one(ACC, PA.void, [paid.paymentMadeId, 1, VOID_REASON, rid()]);
+      // A second Accounts person cancels the payment: notice_write never tells the actor about their own action.
+      await h.addAcc2();
+      await one(ACC2, PA.void, [paid.paymentMadeId, 1, VOID_REASON, rid()]);
       expect(await recipients('payment_to_record', a.id)).toContain(ACC.userId);
       expect(await inboxHas(ACC, 'payment_to_record', a.refNo)).toBe(true);
 
