@@ -2,7 +2,7 @@
 
 import { Plus } from 'lucide-react';
 import Link from 'next/link';
-import { useActionState, useId, useMemo, useRef, useState } from 'react';
+import { useActionState, useId, useMemo, useState } from 'react';
 import { HandForm, useSavedKey } from '@/components/hand-form';
 import { Button } from '@/components/ui/button';
 import { Drawer, DrawerBody, DrawerContent, DrawerDescription, DrawerHeader, DrawerTitle, DrawerTrigger } from '@/components/ui/drawer';
@@ -146,7 +146,7 @@ export function AddRateForm({
   const [note, setNote] = useState('');
   const [problems, setProblems] = useState<Partial<Record<RateProblem, string>>>({});
   // What was submitted, to tell a supplier record made from a hotel now (PU2 5.1 success line).
-  const submitted = useRef<{ hotelName: string; knownIds: Set<string> } | null>(null);
+  const [submitted, setSubmitted] = useState<{ hotelName: string; knownIds: Set<string> } | null>(null);
   const [seen, setSeen] = useState(state);
   if (state !== seen) {
     setSeen(state);
@@ -207,10 +207,10 @@ export function AddRateForm({
     ? { [PFIELD.taskId]: taskId, [PFIELD.requestId]: requestId, [PFIELD.catalogueHotelId]: hotelId }
     : { [PFIELD.taskId]: taskId, [PFIELD.requestId]: requestId, [PFIELD.hotelName]: serviceName };
   const created =
-    state?.ok && submitted.current && (state.data as { fromHotel?: boolean; supplierId?: string | null } | undefined)?.fromHotel
+    state?.ok && submitted && (state.data as { fromHotel?: boolean; supplierId?: string | null } | undefined)?.fromHotel
       ? (() => {
           const id = (state.data as { supplierId?: string | null }).supplierId;
-          return id && !submitted.current.knownIds.has(id) ? submitted.current.hotelName : null;
+          return id && !submitted.knownIds.has(id) ? submitted.hotelName : null;
         })()
       : null;
   const shownState: UiResult | null = created && state?.ok ? { ...state, message: T.supplierCreated(created) } : state;
@@ -236,10 +236,10 @@ export function AddRateForm({
           document.getElementById(fid(first))?.focus();
           return;
         }
-        submitted.current = {
+        setSubmitted({
           hotelName: pickedHotel?.name ?? '',
           knownIds: new Set(suppliers.map((s) => s.supplierId)),
-        };
+        });
       }}
       onKeyDown={(e) => {
         // Enter in the type-ahead picks an option; it never submits the form.

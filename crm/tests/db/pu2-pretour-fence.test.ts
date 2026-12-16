@@ -182,11 +182,12 @@ describe('lists, Home and history', () => {
         expect(Object.keys(row.pretour!).sort()).toEqual(SUMMARY_KEYS);
       }
       expect(JSON.stringify(list)).not.toMatch(DRIVER_VALUES);
-      for (const actor of [OWNER, SALES_B, FLIGHT, VISA, MANAGER_AMD, OTHER_ENTITY]) {
+      // The Deal's Sales person reads the Deal's Purchase tasks (authz.can_read_purchase_task, B1.1), so they get the rows, never the driver.
+      for (const actor of [SALES_B, FLIGHT, VISA, MANAGER_AMD, OTHER_ENTITY]) {
         const other = await one<Array<{ taskId: string }>>(actor, LIST);
         expect(other.map((r) => r.taskId).filter((id) => id === s.hotel || id === s.transfer), label(actor)).toEqual([]);
       }
-      for (const actor of [MANAGER, ACC]) expect(JSON.stringify(await one(actor, LIST)), label(actor)).not.toMatch(DRIVER_VALUES);
+      for (const actor of [OWNER, MANAGER, ACC]) expect(JSON.stringify(await one(actor, LIST)), label(actor)).not.toMatch(DRIVER_VALUES);
     });
   });
 
