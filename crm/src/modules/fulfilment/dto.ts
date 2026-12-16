@@ -200,7 +200,8 @@ export function itemTitle(facts: ServiceFacts): string {
       return `${name}, ${facts.facts.city}`;
     }
     case 'transfer':
-      return facts.facts.route;
+      // Same as authz.service_item_title: the route, else "<pickup> to <drop>".
+      return facts.facts.route || [facts.facts.pickup, facts.facts.drop].filter(Boolean).join(' to ') || 'Car';
     case 'visa':
       return `${facts.facts.country} · ${facts.facts.purpose}`;
     case 'passport':
@@ -334,7 +335,7 @@ export function copyFacts(facts: ServiceFacts): ServiceFacts {
       return {
         type: 'transfer',
         facts: {
-          route: f.route,
+          ...opt('route', f.route),
           date: f.date,
           vehicleType: f.vehicleType ?? null,
           passengers: f.passengers ?? null,

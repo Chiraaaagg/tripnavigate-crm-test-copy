@@ -286,7 +286,7 @@ export function factsLines(facts: ServiceFacts): Array<[string, string]> {
     case 'transfer': {
       const f = facts.facts;
       return [
-        ['Route', or(f.route, 'Not set')],
+        ['Route', or(f.route || (f.pickup && f.drop ? `${f.pickup} to ${f.drop}` : null), 'Not set')],
         ['Date', formatIsoDate(f.date)],
         ['Vehicle', or(f.vehicleType, 'Not set')],
         ['Passengers', or(f.passengers, 'Not set')],

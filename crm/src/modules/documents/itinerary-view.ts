@@ -247,7 +247,7 @@ export function basisFactsFromBooking(view: Pick<BookNowView, 'trip' | 'travelle
       });
     } else if (sf.type === 'transfer') {
       const f = sf.facts;
-      const [routeFrom, routeTo] = f.route.split(/\s+to\s+/i);
+      const [routeFrom, routeTo] = (f.route ?? '').split(/\s+to\s+/i);
       transfers.push({ date: f.date, from: f.pickup ?? routeFrom ?? '', to: f.drop ?? routeTo ?? '', mode: f.vehicleType });
     } else if (sf.type === 'activity') {
       const f = sf.facts;

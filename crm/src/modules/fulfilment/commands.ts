@@ -770,7 +770,9 @@ export const HotelFactsSchema = z.strictObject({
   .refine((f) => (f.mode === 'preferences' ? !!f.preferences : !!f.hotelName)) satisfies z.ZodType<HotelServiceFacts, unknown>;
 
 export const TransferFactsSchema = z.strictObject({
-  route: text(L.route).min(1),
+  // B1.1: the database stores no route when pickup and drop are given (it checks that both are; only the
+  // item title is derived). A car saved that way (airport pickup or drop, point to point) has none.
+  route: text(L.route).min(1).nullable().optional(),
   date: isoDate,
   /** B1.1: optional (plan §3f). */
   vehicleType: optionalNull(text(L.vehicleType).min(1)),

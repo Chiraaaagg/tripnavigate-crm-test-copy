@@ -704,8 +704,12 @@ export const HOTEL_EXTRA_LABEL = {
 } as const;
 
 export interface TransferServiceFacts {
-  /** Always stored: derived as "<pickup> to <drop>" by the database when only pickup and drop were given. */
-  route: string;
+  /**
+   * Absent (or null) when pickup and drop were given instead (B1.1: the database requires one or the other and
+   * derives only the item title, "<pickup> to <drop>"). Airport and point-to-point cars from the Book now car
+   * drawer are stored this way; a Full trip car always has one.
+   */
+  route?: string | null;
   date: string;
   /** B1 required; B1.1 optional (plan §3f, freeze note §3.1). */
   vehicleType: string | null;
