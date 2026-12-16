@@ -92,6 +92,8 @@ interface OpenedDialog {
   name: string;
   state: string;
   open: (page: Page) => Promise<Locator>;
+  /** Boxes changed on purpose by a named slice, masked on both sides (see the slice note). */
+  mask?: (page: Page) => Locator[];
 }
 
 const main = (page: Page) => page.locator('main');
@@ -110,16 +112,16 @@ const DIALOGS: OpenedDialog[] = [
   // Declutter (entry DC): 'booknow-correct-trip-details' removed (trip facts are changed on the Deal).
   { name: 'booknow-id-proof', state: 'bookform-vn-deal--travellers',
     open: (p) => openFrom(p, main(p).getByRole('button', { name: 'Attach ID proof for Sample Traveller A' }), /ID proof · Sample Traveller A/) },
-  { name: 'booknow-add-hotel', state: 'bookform-vn-deal--stay',
-    open: (p) => openFrom(p, main(p).getByRole('button', { name: 'Add hotel' }), 'Add hotel stay') },
-  { name: 'booknow-add-flight', state: 'bookform-vn-deal--stay',
-    open: (p) => openFrom(p, main(p).getByRole('button', { name: 'Add flight' }), 'Add flight') },
+  // Issues batch 4 (entry BN3): 'booknow-add-hotel', 'booknow-add-flight' and 'booknow-add-car' removed (City
+  // search and Room category list, Airline search with the locked code, the per-day car and the pickup filled
+  // from the flight change these drawers on purpose; covered by bn3-places.e2e.ts and bn3-flight-car.e2e.ts).
+  // They rejoin this list in the first change after BN3 is on main.
   { name: 'booknow-edit-flight', state: 'bookform-vn-deal--stay',
     open: (p) => openFrom(p, main(p).getByRole('button', { name: 'Edit flight 1' }), 'Edit flight') },
-  { name: 'booknow-add-car', state: 'bookform-vn-deal--stay',
-    open: (p) => openFrom(p, main(p).getByRole('button', { name: 'Add car' }), 'Add car') },
+  // BN3 (items 01 and 11): the City box is a search box now; masked on both sides, the rest still compared.
   { name: 'booknow-add-customer', state: 'bookform-vn-billto--finish',
-    open: (p) => openFrom(p, main(p).locator('section#billTo').getByRole('button', { name: 'Add customer' }), 'Add customer') },
+    open: (p) => openFrom(p, main(p).locator('section#billTo').getByRole('button', { name: 'Add customer' }), 'Add customer'),
+    mask: (p) => [p.getByRole('dialog', { name: 'Add customer' }).locator('input[name="city"]')] },
   // Purchase
   { name: 'purchase-ask-for-rates', state: 'pb-task-work-no-rates',
     open: (p) => openFrom(p, p.getByRole('button', { name: 'Ask for rates' }), 'Ask the supplier for rates') },
@@ -169,6 +171,12 @@ async function open(page: Page, state: string) {
 const todayIst = () =>
   new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
 const clocks = (page: Page) => [page.locator(`input[type="date"][value="${todayIst()}"]`)];
+/**
+ * Issues batch 4 (entry BN3, items 01 and 11): the Bill To City box of step 3 is a search box now (its
+ * placeholder and text position differ on purpose). Masked on both sides; the rest of every step 3
+ * picture is still compared. Removed in the first change after BN3 is on main.
+ */
+const bn3CityBox = (page: Page) => [page.locator('section#billTo input[name="billingCity"]')];
 
 const SHOT = { animations: 'disabled', caret: 'hide', scale: 'css', maxDiffPixels: 0 } as const;
 
@@ -186,7 +194,8 @@ for (const vp of VIEWPORTS) {
       for (const state of states) {
         test(`${group} ${state} ${vp.tag}`, async ({ page }) => {
           await open(page, state);
-          await expect(page).toHaveScreenshot(`${state}-${vp.tag}.png`, { ...SHOT, fullPage: true, mask: clocks(page) });
+          const mask = group === 'booknow' ? [...clocks(page), ...bn3CityBox(page)] : clocks(page);
+          await expect(page).toHaveScreenshot(`${state}-${vp.tag}.png`, { ...SHOT, fullPage: true, mask });
         });
       }
     }
@@ -196,7 +205,7 @@ for (const vp of VIEWPORTS) {
         await open(page, d.state);
         await d.open(page);
         await settle(page);
-        await expect(page).toHaveScreenshot(`dialog-${d.name}-${vp.tag}.png`, { ...SHOT, mask: clocks(page) });
+        await expect(page).toHaveScreenshot(`dialog-${d.name}-${vp.tag}.png`, { ...SHOT, mask: [...clocks(page), ...(d.mask?.(page) ?? [])] });
       });
     }
   });

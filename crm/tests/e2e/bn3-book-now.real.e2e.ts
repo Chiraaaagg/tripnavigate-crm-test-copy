@@ -262,10 +262,12 @@ test.describe('BN3 Book now journey (real local stack)', () => {
       await main.getByRole('button', { name: 'Add car', exact: true }).click();
       const car = sales.getByRole('dialog', { name: 'Add car' });
       await car.getByRole('radio', { name: 'Airport pickup' }).click();
+      // The short confirmation is the form's toast, outside the drawer, shown for about 3 seconds. The flight
+      // above was typed without times, so the toast asks for the pickup time instead (contract 3.4).
+      await expect(sales.getByText(/^(Filled from flight .+ and the hotel\. Check and change if needed\.|The flight has no landing time yet\. Add the pickup time\.)$/)).toBeVisible();
       await expect(sales.locator('#svc-flightItemId')).not.toHaveValue('');
       await expect(sales.locator('#svc-pickup')).toHaveValue(/UDR.*AI - 470/);
       await expect(sales.locator('#svc-date')).toHaveValue(start);
-      await expect(car).toContainText('Check and change if needed.');
       if ((await sales.locator('#svc-pickupTime').inputValue()) === '') await sales.locator('#svc-pickupTime').fill('11:30');
       await sales.locator('#svc-vehicleType').selectOption('Sedan');
       await car.getByLabel(/^Our cost per vehicle/).fill('1500');

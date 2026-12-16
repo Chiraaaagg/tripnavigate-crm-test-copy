@@ -89,21 +89,9 @@ export function CarEditor({ env }: { env: EditorEnv }) {
   });
   const autoTried = useRef(new Set<CarKind>());
   const kindSwitched = useRef(false);
-  // What the automatic fill wrote, so a later pick of a screenshot flight can take it back out.
-  const autoFilled = useRef<{ pickup: string; drop: string; time: string } | null>(null);
-  useEffect(() => {
-    let live = true;
-    void loadAirports().then((a) => {
-      if (!live) return;
-      setAirports(a);
-      tryAutoFill(latest.current, a);
-    });
-    return () => {
-      live = false;
-    };
-    // Runs once per opening; tryAutoFill reads the latest values through `latest`.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  // What the automatic fill wrote, so a later pick of a screenshot flight, or a switch to the other
+  // airport kind, can take it back out while staff have not changed it.
+  const autoFilled = useRef<{ flight: string; pickup: string; drop: string; time: string } | null>(null);
   const full = v.kind === 'full_trip';
   const perDay = full && v.basis === 'day';
   const live = useLiveProblem(() =>
@@ -146,7 +134,7 @@ export function CarEditor({ env }: { env: EditorEnv }) {
     const noLanding = kind === 'airport_pickup' && !leg.arriveTime;
     setV((s) => {
       const next = { ...s, flight: id, ...(fill.pickup !== undefined ? { pickup: fill.pickup } : {}), ...(fill.drop !== undefined ? { drop: fill.drop } : {}), ...(fill.date ? { date: fill.date } : {}), ...(fill.time !== undefined && !noLanding ? { time: fill.time } : {}) };
-      autoFilled.current = how === 'auto' ? { pickup: next.pickup, drop: next.drop, time: next.time } : null;
+      autoFilled.current = how === 'auto' ? { flight: next.flight, pickup: next.pickup, drop: next.drop, time: next.time } : null;
       return next;
     });
     toast(noLanding ? NO_LANDING_TIME : how === 'auto' ? FILLED_AUTO(flightNoOf(id)) : how === 'update' ? FILLED_UPDATE : FILLED_PICK);
@@ -170,10 +158,31 @@ export function CarEditor({ env }: { env: EditorEnv }) {
     const id = flightToMeet(s.kind, flightChoices(flights));
     if (id) fillFrom(id, s.kind, 'auto', list);
   }
+  useEffect(() => {
+    let live = true;
+    void loadAirports().then((a) => {
+      if (!live) return;
+      setAirports(a);
+      tryAutoFill(latest.current, a);
+    });
+    return () => {
+      live = false;
+    };
+    // Runs once per opening; tryAutoFill reads the latest values through `latest`.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const changeKind = (k: CarKind) => {
+    if (k === v.kind) return;
     kindSwitched.current = true;
-    set('kind', k);
-    tryAutoFill({ ...v, kind: k }, airports);
+    // Item 04: an automatic fill nobody changed belongs to the kind it was made for. Switching to
+    // the other airport kind takes it back out, so that kind fills from its own flight (a new car
+    // opens as Airport pickup and fills at once, so Airport drop could otherwise never fill).
+    const a = autoFilled.current;
+    const untouched = a !== null && isMeetKind(k) && v.flight === a.flight && v.pickup === a.pickup && v.drop === a.drop && v.time === a.time;
+    const cleared = untouched ? { flight: '', pickup: '', drop: '', time: '' } : {};
+    if (untouched) autoFilled.current = null;
+    setV((s) => ({ ...s, kind: k, ...cleared }));
+    tryAutoFill({ ...v, kind: k, ...cleared }, airports);
   };
   const flightOption = (fl: (typeof flights)[number]) => {
     const leg = legsOf(fl.facts)[0];

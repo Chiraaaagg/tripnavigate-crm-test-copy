@@ -4,6 +4,7 @@ import type { FinanceActionState } from '@/modules/finance/forms';
 import type { BillToView, BookingFormServiceItemView, PackagePriceView, PriceLine } from '@/modules/fulfilment/booking-form-contract';
 import { bookingFormChecklist, formSectionStatus, type BookingFormVM } from '@/modules/fulfilment/booking-form-vm';
 import type { BookNowView } from '@/modules/fulfilment/contracts';
+import { PageHeader } from '@/components/ui/page-header';
 import { StaffShell } from '@/views/StaffShell';
 import { AccountsClaimsSection, type ClaimActions } from '@/views/b11/accounts-claims';
 import type { B11Action } from '@/views/b11/shapes';
@@ -285,7 +286,11 @@ export function renderBn3AdvanceState(state: string): ReactNode | null {
   if (proofs) {
     return (
       <StaffShell viewer={accounts} currentPath="/app/accounts">
-        <AccountsClaimsSection detail={accountsDetail(accountsClaim(proofs))} actions={CLAIM_ACTIONS} />
+        {/* The page's one h1, as on the Accounts Deal page around this section (finance-views.tsx). */}
+        <div className="flex flex-col gap-5">
+          <PageHeader eyebrow="Deal · SYN-JOD-101" title="Synthetic Jodhpur couple trip" />
+          <AccountsClaimsSection detail={accountsDetail(accountsClaim(proofs))} actions={CLAIM_ACTIONS} />
+        </div>
       </StaffShell>
     );
   }

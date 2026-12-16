@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { type Actor, FIXTURE_USERS as U, type TestDb, asOwner, createTestDb, resetActor } from '../helpers/db';
+import { type Actor, FIXTURE_USERS as U, type TestDb, asOwner, createTestDb, expectDbError, resetActor } from '../helpers/db';
 import { CONFLICT_STATE } from '../helpers/sqlstates';
 import { ACCOUNTS_DETAIL, CLAIMS_SUITE_LOCK, claimHelpers } from './b11-claims-support';
 import { ACC, DEAL, MANAGER, SALES, SUPER, rid, sha } from './finance-support';
@@ -253,10 +253,11 @@ describe('audit, row guards and the claim row', () => {
       const claimId = await reportedClaim();
       const s = await stored(SALES, claimId);
       await resetActor(db);
-      await expect(h.owner('delete from public.customer_payment_claim_proofs where id = $1', [s.proofId])).rejects.toThrow(/cannot be deleted/);
-      await expect(h.owner('update public.customer_payment_claim_proofs set file_name = $2 where id = $1', [s.proofId, 'renamed.pdf'])).rejects.toThrow(/immutable/);
-      await expect(h.owner('update public.customer_payment_claim_proofs set object_path = $2 where id = $1', [s.proofId, 'elsewhere'])).rejects.toThrow();
-      await expect(h.owner(`update public.customer_payment_claim_proofs set status = 'failed' where id = $1`, [s.proofId])).rejects.toThrow(/immutable/);
+      // Each refusal inside a savepoint, so the owner transaction stays usable for the next statement.
+      await expectDbError(db, () => h.owner('delete from public.customer_payment_claim_proofs where id = $1', [s.proofId]), { message: /cannot be deleted/ });
+      await expectDbError(db, () => h.owner('update public.customer_payment_claim_proofs set file_name = $2 where id = $1', [s.proofId, 'renamed.pdf']), { message: /immutable/ });
+      await expectDbError(db, () => h.owner('update public.customer_payment_claim_proofs set object_path = $2 where id = $1', [s.proofId, 'elsewhere']), { message: /immutable/ });
+      await expectDbError(db, () => h.owner(`update public.customer_payment_claim_proofs set status = 'failed' where id = $1`, [s.proofId]), { message: /immutable/ });
     });
   });
 });

@@ -23,11 +23,16 @@ cspSuite('BN3 flights and cars: production style policy', STATES);
 const main = (page: Page) => page.locator('main');
 const drawer = (page: Page) => page.getByRole('dialog');
 
+/** A state with no car yet shows the Cars card only after its chip is chosen. */
+async function chooseCars(page: Page) {
+  await main(page).getByRole('group', { name: 'Choose services' }).getByRole('button', { name: /Cars/ }).click();
+}
+
 async function settled(page: Page) {
   await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running' || a.effect?.getTiming().iterations === Infinity));
 }
 
-/** Bodies of the server-action posts the page sends (stand-in actions answer each with a fixed result). */
+/** Bodies of the server-action posts the page sends. Only the stand-in service save reads its form, so only its post carries the fields (Next leaves out arguments an action does not use). */
 function actionBodies(page: Page): string[] {
   const seen: string[] = [];
   page.on('request', (r: Request) => {
@@ -58,7 +63,8 @@ test.describe('Flight drawer: airline and flight number (item 07)', () => {
     const digits = d.getByRole('textbox', { name: 'Flight number, digits after AI' });
     await expect(digits).toBeVisible();
     await expect(d.getByText('Code AI comes from the airline. Type 1 to 4 digits.')).toBeVisible();
-    await digits.fill('ab4705');
+    // Typed key by key: letters are dropped as typed (the box holds at most 4 digits).
+    await digits.pressSequentially('ab4705');
     await expect(digits).toHaveValue('4705');
     await digits.fill('470');
     await expect(digits).toHaveValue('470');
@@ -76,7 +82,8 @@ test.describe('Flight drawer: airline and flight number (item 07)', () => {
     await airline.fill('6E');
     await expect(d.getByRole('listbox').first().getByRole('option').first()).toContainText('IndiGo');
     await airline.fill('Synthetic Charter Air');
-    await expect(d.getByText('Not in the list. Keep typing the airline name.')).toBeVisible();
+    // The visible line under the list (the same words are also in the hidden status line).
+    await expect(d.getByRole('paragraph').filter({ hasText: 'Not in the list. Keep typing the airline name.' })).toBeVisible();
     await airline.press('Escape');
     await expect(d).toBeVisible();
     const plain = page.locator('#svc-seg-1-flightNo');
@@ -139,6 +146,7 @@ test.describe('Full trip car priced per day (item 05)', () => {
 
   test('a new Full trip car without a tour end asks for it once a rate is typed', async ({ page }) => {
     await open(page, 'bn3-flight-car-none');
+    await chooseCars(page);
     await main(page).getByRole('button', { name: 'Add car' }).click();
     const d = drawer(page);
     await settled(page);
@@ -182,6 +190,7 @@ test.describe('Airport pickup and drop from the flight (item 04)', () => {
 
   test('two outbound flights: nothing is filled and staff choose', async ({ page }) => {
     await open(page, 'bn3-flight-car-two');
+    await chooseCars(page);
     await main(page).getByRole('button', { name: 'Add car' }).click();
     const d = drawer(page);
     await settled(page);
@@ -210,6 +219,7 @@ test.describe('Airport pickup and drop from the flight (item 04)', () => {
 
   test('no flights: the drawer says to add them, or to use Point to point for a train', async ({ page }) => {
     await open(page, 'bn3-flight-car-none');
+    await chooseCars(page);
     await main(page).getByRole('button', { name: 'Add car' }).click();
     const d = drawer(page);
     await settled(page);

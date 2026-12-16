@@ -52,8 +52,9 @@ describe('rateBasis in the transfer facts', () => {
       await refusedWithHint(OWNER, SERVICE_SQL, params({ ...FULL_TRIP, rateBasis: 'day' }), /^endDate$/);
       await refusedWithHint(OWNER, SERVICE_SQL, params({ ...FULL_TRIP, endDate: '2027-12-11', rateBasis: 'day' }), /^endDate$/);
       await refusedWithHint(OWNER, SERVICE_SQL, params({ ...FULL_TRIP, endDate: '2026-12-09', rateBasis: 'day' }), /^endDate$/);
-      // Any other value or JSON type.
-      for (const bad of ['week', 'DAY', '', 1, true, ['day']]) {
+      // Any other value or JSON type. (A blank string is not here: every save stores blank text as
+      // absent (authz.normalize_service_facts), so it clears the basis like null; checked below.)
+      for (const bad of ['week', 'DAY', 1, true, ['day']]) {
         await refusedWithHint(OWNER, SERVICE_SQL, params({ ...FULL_TRIP, endDate: '2026-12-12', rateBasis: bad }), /^rateBasis$/);
       }
       // 365 days after the start is the longest per-day span.
@@ -65,6 +66,11 @@ describe('rateBasis in the transfer facts', () => {
       const cleared = await h.saveService(OWNER, r.versionId, trip.rowVersion, { itemId: trip.itemId, facts: { ...TRANSFER, carKind: 'airport_pickup', rateBasis: null } });
       expect(cleared.rowVersion).toBeGreaterThan(trip.rowVersion);
       expect((await factsOf(trip.itemId, r.versionId)).rateBasis ?? null).toBeNull();
+      // A blank basis on the per-day car is stored as absent: the car is whole-trip again.
+      await h.saveService(OWNER, r.versionId, cleared.rowVersion, { itemId: longest.itemId, facts: { ...FULL_TRIP, endDate: '2027-12-10', rateBasis: '' },
+        estimate: { vehicleRatePaise: '100' } });
+      expect(await factsOf(longest.itemId, r.versionId)).not.toHaveProperty('rateBasis');
+      expect(await budgetOf(longest.itemId, r.versionId)).toBe('100');
     });
   });
 });
@@ -126,8 +132,9 @@ describe('revisions', () => {
       expect(fields).toContain(`items.${car.itemNo}.rateBasis`);
       expect(fields).not.toContain(`items.${car.itemNo}.purchaseBudgetPaise`);
       expect(fields).not.toContain(`items.${car.itemNo}.estimate`);
+      // Only internal fields changed: 'internal_only' is offered (staff may still choose a fresh acceptance).
       expect(await owner<{ c: string[] }>('select authz.revision_allowed_classes(authz.revision_changed_fields($1)) as c', [opened.versionId]))
-        .toEqual([{ c: expect.not.arrayContaining(['customer_material']) }]);
+        .toEqual([{ c: ['internal_only', 'customer_material'] }]);
       expect(await owner('select authz.revision_field_class($1) as c', [`items.${car.itemNo}.rateBasis`])).toEqual([{ c: 'internal' }]);
       expect(await owner(`select authz.revision_field_class('items.1.isReturn') as a, authz.revision_field_class('items.1.carKind') as b,
         authz.revision_field_class('items.1.endDate') as c`)).toEqual([{ a: 'internal', b: 'choice', c: 'material' }]);

@@ -1458,6 +1458,43 @@ isOneToOne: false
       referencedColumns: ["user_id"]
     }
                   ]
+                },"customer_payment_claim_proofs": {
+                  Row: {
+                    "claim_id": string,"created_at": string,"deal_id": string,"file_name": string,"id": string,"legal_entity_id": string,"mime": string,"object_path": string,"request_id": string,"sha256": string,"size_bytes": number,"status": string,"stored_at": string | null,"updated_at": string,"uploaded_by": string
+                  }
+                  Insert: {
+                    "claim_id": string,"created_at"?: string,"deal_id": string,"file_name": string,"id"?: string,"legal_entity_id": string,"mime": string,"object_path": string,"request_id": string,"sha256": string,"size_bytes": number,"status"?: string,"stored_at"?: string | null,"updated_at"?: string,"uploaded_by": string
+                  }
+                  Update: {
+                    "claim_id"?: string,"created_at"?: string,"deal_id"?: string,"file_name"?: string,"id"?: string,"legal_entity_id"?: string,"mime"?: string,"object_path"?: string,"request_id"?: string,"sha256"?: string,"size_bytes"?: number,"status"?: string,"stored_at"?: string | null,"updated_at"?: string,"uploaded_by"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "customer_payment_claim_proofs_claim_id_fkey"
+      columns: ["claim_id"]
+isOneToOne: false
+      referencedRelation: "customer_payment_claims"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "customer_payment_claim_proofs_legal_entity_id_deal_id_fkey"
+      columns: ["legal_entity_id","deal_id"]
+isOneToOne: false
+      referencedRelation: "deals"
+      referencedColumns: ["legal_entity_id","id"]
+    },{
+      foreignKeyName: "customer_payment_claim_proofs_legal_entity_id_fkey"
+      columns: ["legal_entity_id"]
+isOneToOne: false
+      referencedRelation: "legal_entities"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "customer_payment_claim_proofs_uploaded_by_fkey"
+      columns: ["uploaded_by"]
+isOneToOne: false
+      referencedRelation: "staff_profiles"
+      referencedColumns: ["user_id"]
+    }
+                  ]
                 },"customer_payment_claims": {
                   Row: {
                     "amount_paise": number,"booking_version_id": string,"cheque_date": string | null,"cheque_number": string | null,"closed_at": string | null,"closed_by": string | null,"closed_reason": string | null,"currency": string,"deal_id": string,"destination_version_id": string | null,"id": string,"legal_entity_id": string,"link_kind": string | null,"link_reason": string | null,"linked_at": string | null,"linked_by": string | null,"linked_receipt_id": string | null,"mode": string,"note": string | null,"paid_on": string,"payer_name": string,"reference": string | null,"reference_norm": string | null,"reported_at": string,"reported_by": string,"request_id": string,"row_version": number,"status": string,"updated_at": string
@@ -8118,6 +8155,18 @@ isOneToOne: false
                            },
 "payment_claim_mark_not_received":
 { Args: { "p_claim_id": string,"p_reason": string,"p_request_id": string }; Returns: Json
+                           },
+"payment_claim_proof_authorize_download":
+{ Args: { "p_proof_id": string }; Returns: Json
+                           },
+"payment_claim_proof_begin":
+{ Args: { "p_claim_id": string,"p_file_name": string,"p_mime": string,"p_request_id": string,"p_sha256": string,"p_size_bytes": number }; Returns: Json
+                           },
+"payment_claim_proof_finish":
+{ Args: { "p_ok": boolean,"p_proof_id": string }; Returns: Json
+                           },
+"payment_claim_proof_remove":
+{ Args: { "p_proof_id": string }; Returns: Json
                            },
 "payment_claim_report":
 { Args: { "p_deal_id": string,"p_fields": Json,"p_request_id": string }; Returns: Json

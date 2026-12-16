@@ -27,7 +27,7 @@ async function settled(page: Page) {
   await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running' || a.effect?.getTiming().iterations === Infinity));
 }
 
-/** Bodies of the server-action posts the page sends (stand-in actions answer each with a fixed result). */
+/** Bodies of the server-action posts the page sends. Only the stand-in service save reads its form, so only its post carries the fields (Next leaves out arguments an action does not use). */
 function actionBodies(page: Page): string[] {
   const seen: string[] = [];
   page.on('request', (r: Request) => {
@@ -70,7 +70,8 @@ test.describe('Hotel drawer: City search and Room category (items 01 and 03)', (
     await settled(page);
     const city = d.getByRole('combobox', { name: 'City' });
     await city.fill('Zzsample Village');
-    await expect(d.getByText('Not in the list. Keep typing the city name.')).toBeVisible();
+    // The visible line under the list (the same words are also in the hidden status line).
+    await expect(d.getByRole('paragraph').filter({ hasText: 'Not in the list. Keep typing the city name.' })).toBeVisible();
     await city.press('Escape');
     await d.getByRole('combobox', { name: 'Hotel' }).fill('Sample New Haveli');
     await d.getByRole('combobox', { name: 'Hotel' }).press('Escape');
@@ -144,7 +145,7 @@ test.describe('Bill To and Add customer: City search (items 01 and 11)', () => {
     await dialog.getByRole('option', { name: 'Gurugram' }).click();
     await expect(city).toHaveValue('Gurugram');
     await city.fill('Sample Hamlet');
-    await expect(dialog.getByText('Not in the list. Keep typing the city name.')).toBeVisible();
+    await expect(dialog.getByRole('paragraph').filter({ hasText: 'Not in the list. Keep typing the city name.' })).toBeVisible();
     await city.press('Escape');
     await expect(dialog).toBeVisible();
     await expect(city).toHaveValue('Sample Hamlet');

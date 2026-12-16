@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import type { BillToView, BookingFormServiceItemView, PackagePriceView, PriceLine } from '@/modules/fulfilment/booking-form-contract';
 import { bookingFormChecklist, formSectionStatus, type BookingFormVM } from '@/modules/fulfilment/booking-form-vm';
-import type { BookNowView, ServiceType } from '@/modules/fulfilment/contracts';
+import type { BookingActionResult, BookNowView, ServiceType } from '@/modules/fulfilment/contracts';
 import { StaffShell } from '@/views/StaffShell';
 import { BookingFormScreen } from '@/views/booking-form/booking-form-screen';
 import type { BookingFormActions, FormStep } from '@/views/booking-form/types';
@@ -27,9 +27,20 @@ import { previewCreatePartyAction, previewPickPartyAction, previewSearchHotelsAc
 
 const saved = previewBookformSavedAction;
 
+/**
+ * Stand-in service save that reads its form. Next sends a server action's arguments only when the
+ * action uses them, so the e2e tests can see what a drawer posts (a city typed or kept as stored)
+ * only through an action that reads the form. It stores nothing and always answers "saved".
+ */
+async function previewServiceSaveReadsFormAction(_prev: unknown, formData: FormData): Promise<BookingActionResult<unknown>> {
+  'use server';
+  void formData.get('serviceType');
+  return { ok: true, data: { rowVersion: 8 }, message: 'Saved.' };
+}
+
 const ACTIONS: BookingFormActions = {
   ...SAVING_ACTIONS,
-  saveService: saved,
+  saveService: previewServiceSaveReadsFormAction,
   uploadServiceFile: saved,
   removeServiceFile: saved,
   savePrices: saved,
