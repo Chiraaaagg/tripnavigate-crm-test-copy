@@ -320,8 +320,11 @@ test.describe('redesign parts gallery', () => {
     await expect(queueTabs.getByRole('link', { name: /^Mine\s*,\s*3$/ })).toHaveAttribute('aria-current', 'page');
     await expect(queueTabs.getByRole('link', { name: /^All\s*,\s*count not known$/ })).toBeVisible();
     const moneyOut = page.getByRole('navigation', { name: 'Money out sections' });
-    await expect(moneyOut.getByRole('link')).toHaveCount(5);
-    await expect(moneyOut.getByRole('link', { name: /^Supplier payments/ })).toHaveAttribute('aria-current', 'page');
+    // Issues batch 3: Supplier payments left the retired Money out strip (its own Accounts section now), so the
+    // gallery's strip has four tabs and its current address (/app/accounts/supplier-payments) marks none of them.
+    await expect(moneyOut.getByRole('link')).toHaveCount(4);
+    await expect(moneyOut.getByRole('link', { name: /^Supplier payments/ })).toHaveCount(0);
+    await expect(moneyOut.locator('[aria-current="page"]')).toHaveCount(0);
     const moneyIn = page.getByRole('navigation', { name: 'Money in sections' });
     await expect(moneyIn.getByRole('link')).toHaveCount(3);
     await expect(moneyIn.getByRole('link', { name: /^Small balances/ })).toHaveAttribute('aria-current', 'page');

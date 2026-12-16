@@ -548,9 +548,10 @@ test.describe('R1 menu: folds, current page and counts', () => {
     await expect(strip.getByRole('link', { name: /^Supplier invoices/ })).toHaveAttribute('aria-current', 'page');
     await expect(strip.getByRole('link')).toHaveCount(4);
     await expect(page.getByRole('navigation', { name: /sections$/ })).toHaveCount(1);
-    // The frame alone, on the same Accounts list address: Declutter DC0 closed it, so the menu marks no link (and
-    // has no Money out link), and no strip is added.
-    await openMenu(page, 'person=accounts&counts=known');
+    // The frame alone, on the same Accounts list address (/app/accounts/supplier-invoices): Declutter DC0 closed it,
+    // so the menu marks no link (and has no Money out link), and no strip is added. (Issues batch 3 reopened only
+    // /app/accounts/supplier-payments, the menu gallery's default Accounts address, so this names the address.)
+    await openMenu(page, 'person=accounts&counts=known&path=/app/accounts/supplier-invoices');
     await expect(mainNav(page).locator('[aria-current="page"]')).toHaveCount(0);
     await expect(mainNav(page).getByRole('link', { name: /^Money out/ })).toHaveCount(0);
     await expect(page.getByRole('navigation', { name: /sections$/ })).toHaveCount(0);

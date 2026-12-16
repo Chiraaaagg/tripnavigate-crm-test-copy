@@ -2,11 +2,12 @@ import { ChevronRight } from 'lucide-react';
 import type React from 'react';
 import { cn, focusRing } from '@/components/ui/cn';
 import { JumpLinks } from '@/components/ui/jump-links';
+import { PA_FLIGHT_TEXT } from '@/modules/payment-approval/contracts';
 import type { PaymentsMadeForTask } from '@/modules/payments-made/contracts';
 import { PaymentsMadeCard, type PaymentMadePayeeOption, type PaymentsMadeActions } from '../department/payments-made';
 import type { FlightWorkActions } from './actions';
 import { ConfirmTicketsBar } from './confirm-tickets';
-import { FINISH_TEXT, FinishCard } from './finish';
+import { FinishCard } from './finish';
 import { ItineraryCard } from './itinerary';
 import { FLIGHT_TEXT, PROGRESS_LABEL } from './labels';
 import { CostAndPaymentCard, FARE_BREAKUP_TITLE, MARGINS_BLOCKED_TEXT, marginsBlocked } from './money';
@@ -261,12 +262,14 @@ export function FlightWorkTab({
   });
   const costCard = <CostAndPaymentCard money={money} canUploadInvoice={ws.assignee.isYou} dealId={ws.dealId} actions={actions} />;
   const firstTaskId = ws.flights[0]?.taskId;
+  // The "Fare payment" title comes from the contracts module, not finish.tsx: this is a server module and
+  // finish.tsx is a client module, whose non-component exports reach the server only as client references.
   const paymentsCard =
     paymentsMade && firstTaskId ? (
       <PaymentsMadeCard
         id={PAYMENTS_MADE_ID}
         embedded
-        title={FINISH_TEXT.farePayment}
+        title={PA_FLIGHT_TEXT.farePayment}
         taskId={firstTaskId}
         data={paymentsMade.data}
         agreedLabel="Approved budget"

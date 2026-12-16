@@ -116,7 +116,8 @@ test.describe('To pay', () => {
     const toCheck = tick(page, 'SP-2026-900013');
     await expect(toCheck).toHaveAttribute('aria-disabled', 'true');
     await expect(toCheck).toHaveAccessibleDescription(/Check bank details/);
-    await toCheck.click();
+    // force: Playwright will not click an aria-disabled control; a pointer or keyboard user still can, and nothing ticks.
+    await toCheck.click({ force: true });
     await expect(toCheck).not.toBeChecked();
     const none = tick(page, 'SP-2026-900014');
     await expect(none).toHaveAccessibleDescription('Purchase adds them on the supplier page.');
@@ -127,7 +128,8 @@ test.describe('To pay', () => {
     await open(page, 'pa-accounts-to-pay');
     const record = page.getByRole('button', { name: 'Record payments' });
     await expect(record).toHaveAttribute('aria-disabled', 'true');
-    await record.click();
+    // force: Playwright will not click an aria-disabled button; a press opens nothing.
+    await record.click({ force: true });
     await expect(page.getByRole('dialog')).toHaveCount(0);
     await tick(page, 'SP-2026-900011').check();
     await tick(page, 'SP-2026-900012').check();
@@ -223,7 +225,8 @@ test.describe('Paid', () => {
     await expect(main.getByRole('link', { name: /^Proof file/ }).first()).toHaveAttribute('href', /^\/app\/purchase\/files\/payment-made\/[0-9a-f-]{36}$/);
     await expect(main).toContainText('None');
     await main.getByRole('button', { name: /^Cancel this entry/ }).first().click();
-    const dialog = page.getByRole('dialog', { name: 'Cancel this recorded payment?' });
+    // The shared confirm dialog (ConfirmChange) is an alert dialog.
+    const dialog = page.getByRole('alertdialog', { name: 'Cancel this recorded payment?' });
     await expect(dialog).toContainText('Use this only when the payment was recorded by mistake. The request goes back to To pay.');
     await expect(dialog.getByLabel('Reason')).toBeVisible();
   });

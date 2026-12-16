@@ -65,13 +65,15 @@ const PURCHASE_STATES = [
 
 // Declutter (frozen-forms.json entry DC): the supplier payment request, cancel-request, invoice-missing and
 // bank-refused states are removed; they cannot open on both the old and the new code.
-const FLIGHT_STATES = [
-  'flight-ws-not-taken', 'flight-ws-claim-conflict', 'flight-ws-work', 'flight-ws-screenshot', 'flight-ws-pending-package',
-  'flight-ws-change-refused', 'flight-ws-flight-only', 'flight-ws-booking-changed', 'flight-ws-popup-within',
-  'flight-ws-popup-over', 'flight-ws-popup-approved', 'flight-ws-popup-refused', 'flight-ws-tickets', 'flight-ws-legacy-paid',
-  'flight-ws-flight-only-margins', 'flight-ws-flight-only-purchase-holder', 'flight-ws-flight-only-no-margins',
-  'flight-ws-ready', 'flight-ws-done', 'flight-ws-invoices', 'flight-ws-suppliers', 'flight-ws-manager',
-];
+// Issues batch 3 (frozen-forms.json entry PA, item 24): the owner-approved Flight task layout (Ticket details and
+// Fare payment side by side in Finish, one 'Fare breakup and supplier invoices' fold) changes every Work tab
+// picture, so these states are left out for this release and re-added from main after it merges:
+// flight-ws-work, flight-ws-screenshot, flight-ws-pending-package, flight-ws-change-refused, flight-ws-flight-only,
+// flight-ws-booking-changed, flight-ws-popup-within, flight-ws-popup-over, flight-ws-popup-approved,
+// flight-ws-popup-refused, flight-ws-tickets, flight-ws-legacy-paid, flight-ws-flight-only-margins,
+// flight-ws-flight-only-purchase-holder, flight-ws-flight-only-no-margins, flight-ws-ready, flight-ws-done,
+// flight-ws-invoices, flight-ws-suppliers, flight-ws-manager.
+const FLIGHT_STATES = ['flight-ws-not-taken', 'flight-ws-claim-conflict'];
 
 // Declutter (frozen-forms.json entry DC): the fee-back (returned fee, fix fee, send fee) states are removed;
 // they cannot open on both the old and the new code.
@@ -127,14 +129,8 @@ const DIALOGS: OpenedDialog[] = [
     open: (p) => openFrom(p, p.getByRole('button', { name: 'Send booking request' }), 'Send the booking request') },
   // Declutter (entry DC): 'purchase-advance-payment' and 'purchase-balance-payment' removed (payment requests are
   // replaced by a record of payments made).
-  // Flight
-  { name: 'flight-mark-done', state: 'flight-ws-ready',
-    open: async (p) => {
-      await main(p).getByRole('button', { name: 'Mark flight done' }).click();
-      const dialog = p.getByRole('dialog');
-      await expect(dialog).toBeVisible();
-      return dialog;
-    } },
+  // Issues batch 3 (entry PA, item 24): 'flight-mark-done' left out for this release (its state, flight-ws-ready,
+  // shows the new Finish layout behind the dialog); re-added from main after the release.
 ];
 
 async function settle(page: Page) {

@@ -43,9 +43,10 @@ describe('Batch 4 wrappers', () => {
       expect(s.bitrix).not.toBe('unreadable');
       expect(s.live).not.toBe('unreadable');
       // Five Batch 4 switches, then Deals work filters (20261211000100), phone search (20261211000200) and staff walkthrough (20261211000300),
-      // then the three declutter change-over switches from public.dc_switch_states() (20261214000100), merged by settingsSwitchStates.
-      expect(typeof s.workflow === 'object' && s.workflow!.switches).toHaveLength(11);
-      expect(typeof s.workflow === 'object' && s.workflow!.switches.slice(8).map((x) => x.key)).toEqual(['package_single_approval', 'payments_tracking', 'receipt_one_person']);
+      // then the three declutter change-over switches from public.dc_switch_states() (20261214000100) and supplier payment approval
+      // (issues batch 3, 20261218000100), merged by settingsSwitchStates.
+      expect(typeof s.workflow === 'object' && s.workflow!.switches).toHaveLength(12);
+      expect(typeof s.workflow === 'object' && s.workflow!.switches.slice(8).map((x) => x.key)).toEqual(['package_single_approval', 'payments_tracking', 'receipt_one_person', 'supplier_payment_approval']);
       expect(await workflowVisaTaskPreview(rpcAs(() => db, SUPER))).toEqual({ switchState: 'off', wouldCreate: 0, skipped: 0, deals: 0 });
       const e = await caught(settingsSwitchStates(rpcAs(() => db, OWNER)));
       expect(e).toBeInstanceOf(SettingsReadError);

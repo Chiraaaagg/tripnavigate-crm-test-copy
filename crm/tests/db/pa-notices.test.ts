@@ -47,7 +47,7 @@ describe('the request notices', () => {
 
       expect(await recipients('payment_to_approve', a.id)).toEqual([MANAGER.userId]);
       const [toApprove] = await live('payment_to_approve', a.id);
-      expect(toApprove!.params).toMatchObject({ refNo: a.refNo, department: 'purchase', flow: 'approval' });
+      expect(toApprove!.params).toMatchObject({ refNo: a.refNo, department: 'purchase', status: 'approval' });
       expect(await inboxHas(MANAGER, 'payment_to_approve', a.refNo)).toBe(true);
       expect(await inboxHas(MANAGER_AMD, 'payment_to_approve', a.refNo)).toBe(false);
 

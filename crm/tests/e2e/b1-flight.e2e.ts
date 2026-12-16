@@ -222,8 +222,8 @@ test.describe('B1 admin workflow switches (Batch 4: Settings · Features)', () =
     const rows = page.locator('#feature-switches [data-slot="setting-row"]');
     // Deals work filters (20261211000100), phone search (20261211000200) and staff walkthrough (20261211000300) follow the earlier
     // switches, then the three declutter change-over switches (20261214000100). Declutter (DC6): Referral drafts has no row and
-    // the prefill switch is "Fill new bookings from Bitrix".
-    await expect(rows).toHaveText([/Book now \(service list\)/, /Count of won deals with no booking \(on Home\)/, /Visa and passport tasks/, /Fill new bookings from Bitrix/, /Work filters on the Deals list/, /Search by mobile number/, /Staff walkthrough/, /One approval per package/, /Payments made tracking/, /One-person payment check/]);
+    // the prefill switch is "Fill new bookings from Bitrix". Issues batch 3 (20261218000100): Supplier payment approval is last.
+    await expect(rows).toHaveText([/Book now \(service list\)/, /Count of won deals with no booking \(on Home\)/, /Visa and passport tasks/, /Fill new bookings from Bitrix/, /Work filters on the Deals list/, /Search by mobile number/, /Staff walkthrough/, /One approval per package/, /Payments made tracking/, /One-person payment check/, /Supplier payment approval/]);
     for (const key of ['service_items_enabled', 'intake_prompt_enabled']) {
       const row = page.locator(`[data-slot="setting-row"][data-key="${key}"]`);
       await expect(row).toContainText('State: Off');

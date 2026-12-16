@@ -380,6 +380,9 @@ const R12_ALLOW: Record<string, (typeof R12_REASONS)[number]> = {
   'public.supplier_money_evidence_authorize_download': 'money', 'public.supplier_money_evidence_begin': 'money',
   'public.supplier_money_evidence_finish': 'money', 'public.supplier_refund_record': 'money', 'public.supplier_refunds_due': 'money',
   'public.visa_cancellation_fee_set': 'money', 'public.visa_fee_send': 'money',
+  // Issues batch 3 (20261218000300, 20261218000400): one payment request's facts (a live request on a closed task
+  // still finishes: the drain rule), and the create gate's department check (sm_payment_create then hides closed tasks).
+  'authz.pa_create_gate': 'money', 'authz.pa_manager_row': 'money', 'authz.pa_pay_row': 'money',
   // history
   'authz.deal_commitment_lock': 'history', 'authz.deal_crm_work': 'history', 'authz.deal_progress_json': 'history',
   'authz.flight_booking_diff': 'history', 'authz.flight_change_json': 'history', 'authz.flight_deal_kind': 'history',

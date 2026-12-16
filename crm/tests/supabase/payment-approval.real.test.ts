@@ -404,9 +404,11 @@ describe.skipIf(!enabled)('Payment approval against the real stack', () => {
     ]);
     const results = [a!, b!];
     for (const r of results) expect(r.error?.code, 'no deadlock').not.toBe('40P01');
-    expect(results.filter((r) => r.data?.count === 2)).toHaveLength(1);
+    // Both outcomes in the failure message: the first CI run (16 Dec) failed here with no detail.
+    const seen = JSON.stringify(results.map((r) => r.error ? { code: r.error.code, message: r.error.message, hint: r.error.hint } : r.data));
+    expect(results.filter((r) => r.data?.count === 2), seen).toHaveLength(1);
     const lost = results.find((r) => r.error);
-    expect(lost?.error).toMatchObject({ code: '55000', message: 'already_decided' });
+    expect(lost?.error, seen).toMatchObject({ code: '55000', message: 'already_decided' });
     expect(lost?.error?.hint).toMatch(/^row:[12]$/);
     const made = await ownerQuery<{ reference: string }>(
       'select reference from public.supplier_payments_made where payment_request_id = any($1::uuid[]) and voided_at is null order by reference',

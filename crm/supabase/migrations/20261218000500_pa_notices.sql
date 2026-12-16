@@ -10,8 +10,10 @@
 --     approval_flow rows only: approved -> paid writes payment_decided (status
 --     paid) to the requester and no payment_to_verify; paid -> approved (a
 --     cancelled payment) writes payment_to_record to Accounts again; approved
---     -> returned tells the requester (payment_decided, returned). Their params
---     carry flow 'approval'. Legacy rows unchanged.
+--     -> returned tells the requester (payment_decided, returned). Their
+--     payment_to_approve and payment_to_record params carry status 'approval'
+--     (status is an allowed key of authz.notice_params_ok; payment_decided
+--     overwrites it with the decision). Legacy rows unchanged.
 --   authz.notices_on_bank_revision     from 20261203000450_notices_review_fixes.sql:548-574
 --     while approval is effective the recipients are Accounts (not the person
 --     who typed the details); otherwise the Managers, as before.
@@ -49,8 +51,9 @@ begin
   select d.branch_id into v_branch from public.deals d where d.id = new.deal_id;
   select t.department into v_department from public.fulfilment_tasks t where t.id = new.task_id;
   v_params := jsonb_build_object('refNo', new.ref_no, 'department', v_department)
-    -- PA (20261218000500): the marker that keeps approval-flow notices visible (authz.notice_route).
-    || case when new.approval_flow then jsonb_build_object('flow', 'approval') else '{}'::jsonb end;  -- PA (20261218000500)
+    -- PA (20261218000500): the marker that keeps approval-flow notices visible (authz.notice_route). It is a
+    -- status, because authz.notice_params_ok allows only the template keys; payment_decided overwrites it below.
+    || case when new.approval_flow then jsonb_build_object('status', 'approval') else '{}'::jsonb end;  -- PA (20261218000500)
 
   if tg_op = 'UPDATE' then
     if old.status = 'pending' then
@@ -241,11 +244,11 @@ $$;
 -- ===========================================================================
 
 -- Replaces 20261204000430_notices_phase2.sql:295-299. An approval-flow payment
--- notice (params flow 'approval') has the route 'approval'.
+-- notice (params status 'approval') has the route 'approval'.
 create or replace function authz.notice_route(p_kind text, p_params jsonb, p_sp_route text, p_cf_route text) returns text
 language sql immutable as $$
-  select case when p_params ->> 'flow' = 'approval'  -- PA (20261218000500)
-              and p_kind in ('payment_to_approve', 'payment_to_record', 'payment_decided') then 'approval'  -- PA (20261218000500)
+  select case when p_params ->> 'status' = 'approval'  -- PA (20261218000500)
+              and p_kind in ('payment_to_approve', 'payment_to_record') then 'approval'  -- PA (20261218000500)
               else coalesce(p_sp_route, p_cf_route,
                             case when p_kind in ('refund_to_approve', 'refund_paid') then p_params ->> 'status' end) end  -- PA (20261218000500)
 $$;

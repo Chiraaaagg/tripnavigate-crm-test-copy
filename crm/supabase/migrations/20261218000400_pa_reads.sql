@@ -191,7 +191,9 @@ begin
            'canCancel', p.status = 'pending' and p.requested_by = v_uid
                         and authz.holds_active_role('purchase', p.legal_entity_id),
            'canResubmit', p.status = 'returned' and nx.id is null and v_on and v_work)
-           order by p.requested_at desc, p.id desc), '[]'::jsonb)
+           -- Newest first. Requests sent in one transaction share requested_at (now()), so the
+           -- reference number (SP-YYYY-NNNNNN, issued in order) breaks the tie before the id.
+           order by p.requested_at desc, p.ref_no desc, p.id desc), '[]'::jsonb)
   into v_rows
   from public.supplier_payment_requests p
   left join public.supplier_payment_requests nx on nx.resubmits_id = p.id

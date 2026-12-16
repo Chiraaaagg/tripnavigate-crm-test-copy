@@ -33,7 +33,8 @@ test.describe('PA Manager approvals: Supplier payments', () => {
     await openReady(page, 'pa-manager');
     const group = page.locator('section[data-group="supplier_payments"]');
     await expect(group.getByRole('heading', { level: 3, name: /^Supplier payments/ })).toBeVisible();
-    const table = group.getByRole('table', { name: 'Supplier payments' });
+    // The group's one table (its scroll region is labelled "Supplier payments"; the table itself has no name).
+    const table = group.getByRole('table');
     for (const name of ['Request', 'Deal', 'Supplier and service', 'Part', 'Amount', 'Agreed cost', 'Already paid', 'Customer money', 'Asked by', 'Decision']) {
       await expect(table.getByRole('columnheader', { name, exact: true })).toBeVisible();
     }

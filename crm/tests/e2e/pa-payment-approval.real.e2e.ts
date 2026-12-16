@@ -407,7 +407,8 @@ test.describe('Supplier payment approval: real journey (issues batch 3)', () => 
         contexts.push(M.context);
         const page = M.page;
         await page.goto('/app/approvals');
-        const group = page.getByRole('region', { name: 'Supplier payments' });
+        // The group section (its name adds the count, and its table's scroll region is also "Supplier payments").
+        const group = page.locator('section[data-group="supplier_payments"]');
         await expect(group).toBeVisible();
         for (const id of [req.first!, req.second!]) {
           const ref = await refOf(id);
@@ -514,7 +515,7 @@ test.describe('Supplier payment approval: real journey (issues batch 3)', () => 
 
         // The Manager still approves it.
         await M.page.goto('/app/approvals');
-        const group = M.page.getByRole('region', { name: 'Supplier payments' });
+        const group = M.page.locator('section[data-group="supplier_payments"]');
         await group.getByRole('button', { name: new RegExp(`^Approve\\W+${ref}$`) }).click();
         await expect.poll(() => statusOf(req.late!), { timeout: 30_000 }).toBe('approved');
 
@@ -536,6 +537,16 @@ test.describe('Supplier payment approval: real journey (issues batch 3)', () => 
     } finally {
       writeFileSync(join(shotDir, 'pa-payment-approval-results.json'), JSON.stringify({ stamp, deal: seeded?.dealRef ?? null, results }, null, 2));
       await Promise.all(contexts.map((c) => c.close().catch(() => undefined)));
+      // A journey that stopped half-way leaves its requests waiting, and a waiting request keeps the Accounts page
+      // and its menu link open for the journeys that run after this one: cancel what still waits (best effort).
+      for (const id of [req.first, req.second, req.late]) {
+        if (!id) continue;
+        const row = await db(async (c) => (await c.query<{ v: number }>(
+          "select row_version as v from public.supplier_payment_requests where id = $1 and status = 'pending'", [id])).rows[0]).catch(() => undefined);
+        if (row) {
+          await asUser(USERS.purchase.id, 'select public.supplier_payment_request_cancel($1, $2, $3) as r', [id, row.v, randomUUID()]).catch(() => undefined);
+        }
+      }
       // Leave the stack as found: approval Off first (the setter refuses the other two Off while it is On).
       if (switchesBefore) {
         await asUser(SUPER_ID, 'select public.admin_set_workflow_setting($1, $2, $3) as r', ['supplier_payment_approval', switchesBefore.approval, SWITCH_REASON]).catch(() => undefined);

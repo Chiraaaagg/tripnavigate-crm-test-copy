@@ -113,7 +113,9 @@ describe('supplier_bank_card', () => {
       }
       expect((await one<BankCard>(PURCHASE, PA.bankCard, [supplierId]))!.waitingPayments).toBeNull();
       expect((await one<BankCard>(MANAGER, PA.bankCard, [supplierId]))!.waitingPayments).toBe(1);
-      for (const actor of [FLIGHT, VISA, OWNER, ANON]) expect(await one(actor, PA.bankCard, [supplierId]), actor.userId ?? 'anon').toBeNull();
+      for (const actor of [FLIGHT, VISA, OWNER]) expect(await one(actor, PA.bankCard, [supplierId]), actor.userId ?? 'anon').toBeNull();
+      // Contract section 5: every new public read is granted to authenticated only, so a call with no session is refused.
+      expect(await h.attempt(ANON, PA.bankCard, [supplierId])).toMatchObject({ ok: false, code: '42501' });
       // A newer revision: to check; the typist may not check it.
       await h.typeBank(supplierId);
       expect(await one<BankCard>(PURCHASE, PA.bankCard, [supplierId])).toMatchObject({ state: 'to_check', revisionNo: 2, accountLast4: '8888',

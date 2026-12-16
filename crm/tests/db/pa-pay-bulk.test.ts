@@ -100,7 +100,9 @@ describe('bulk pay', () => {
       await refused(ACC, PA.payBulk, ['{}', rid()], 'invalid_input', '22023');
       await refusedHint(ACC, PA.payBulk, [JSON.stringify([await row(rows[0]!.id), { paymentId: 'x' }]), rid()], 'invalid_input', /^row:2$/, '22023');
       await refusedHint(ACC, PA.payBulk, [JSON.stringify([await row(rows[0]!.id), await row(rows[0]!.id)]), rid()], 'invalid_input', /^rows$/, '22023');
-      await refusedHint(ACC, PA.payBulk, [JSON.stringify([await row(rows[0]!.id), await row(crypto.randomUUID())]), rid()], 'not_found', /^row:2$/, 'P0002');
+      // An unknown id has no row version to read, so its row is written out.
+      const unknown = { paymentId: crypto.randomUUID(), expectedRowVersion: 1, paidOn: today(), paymentMode: 'bank_transfer', reference: 'SYN-BULK-UNKNOWN' };
+      await refusedHint(ACC, PA.payBulk, [JSON.stringify([await row(rows[0]!.id), unknown]), rid()], 'not_found', /^row:2$/, 'P0002');
       expect(await madeCount()).toBe(0);
     });
   });
