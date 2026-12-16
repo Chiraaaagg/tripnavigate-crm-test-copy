@@ -87,7 +87,8 @@ describe('Imports index', () => {
     expect(parseImportKind('hotel')).toBe('hotel');
     expect(parseImportKind('customer')).toBe('customer');
     expect(parseImportKind('supplier')).toBe('supplier');
-    expect(parseImportKind('rate_sheet')).toBe('rate_sheet');
+    // Declutter (DC6): rate contracts are hidden, so the rate sheet address opens the index.
+    expect(parseImportKind('rate_sheet')).toBe('index');
     expect(parseImportKind(['customer', 'hotel'])).toBe('customer');
   });
 
@@ -102,15 +103,21 @@ describe('Imports index', () => {
     expect(rows.map((r) => r.href)).toEqual([importKindHref('customer'), importKindHref('supplier'), importKindHref('hotel')]);
   });
 
-  it('Super Admin: hotels, suppliers and rate sheets; customers read only', () => {
+  it('Super Admin: hotels and suppliers; customers read only; no rate sheets while rate contracts are hidden (DC6)', () => {
     const rows = importIndexRows(viewer('super_admin'));
-    expect(rows.map((r) => r.kind)).toEqual(['hotel', 'supplier', 'rate_sheet', 'customer']);
+    expect(rows.map((r) => r.kind)).toEqual(['hotel', 'supplier', 'customer']);
     expect(rows.at(-1)!.blockedText).toBe('Only Accounts can import the customer list.');
   });
 
-  it('Accounts who also hold Purchase: no list may be imported (the Purchase fence), rate sheets allowed', () => {
+  it('Accounts who also hold Purchase: no list may be imported (the Purchase fence); no rate sheets row (DC6)', () => {
     const rows = importIndexRows(viewer('accounts', 'purchase'));
     expect(rows.find((r) => r.kind === 'customer')!.blockedText).not.toBeNull();
-    expect(rows.find((r) => r.kind === 'rate_sheet')!.blockedText).toBeNull();
+    expect(rows.find((r) => r.kind === 'rate_sheet')).toBeUndefined();
+  });
+
+  it('DC6: no viewer gets a Rate sheets row while rate contracts are hidden', () => {
+    for (const roles of [['super_admin'], ['purchase'], ['accounts', 'purchase'], ['super_admin', 'purchase']]) {
+      expect(importIndexRows(viewer(...roles)).map((r) => r.label)).not.toContain('Rate sheets');
+    }
   });
 });

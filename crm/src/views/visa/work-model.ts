@@ -89,12 +89,17 @@ export function selectable(ws: VisaWorkspace): VisaApplicant[] {
   return appointmentRows(ws).filter((a) => a.can.select && !isApplied(a));
 }
 
-/** Passport custody words (contract 8 visa line): with us / not with us / returned. */
+/**
+ * Passport custody words (contract 8 visa line): with us / returned.
+ * Declutter (owner, 24 November 2026): the "Passports taken from the
+ * customers" tick is gone, so a missing tick no longer means the passport is
+ * not with us; nothing is said then.
+ */
 function custody(a: VisaApplicant): string | null {
   if (!a.applied) return null;
   const returned = a.handover?.kind === 'legacy_returned' || (a.handover?.method === 'courier' && !!a.closed) || !!a.handover?.deliveredOn;
   if (returned) return 'Passport returned';
-  return a.applied.passportTaken ? 'Passport with us' : 'Passport not with us';
+  return a.applied.passportTaken ? 'Passport with us' : null;
 }
 
 /** "E-visa · Passport photo only" / "Sticker visa · Passport with us · Jurisdiction Mumbai". */

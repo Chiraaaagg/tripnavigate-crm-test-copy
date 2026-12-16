@@ -31,6 +31,20 @@ const revalidatePath = vi.fn();
 vi.mock('@/modules/identity/server/session', () => ({ requireStaff: () => requireStaff() }));
 vi.mock('next/cache', () => ({ revalidatePath: (p: string) => revalidatePath(p) }));
 
+// Declutter (build contract section 2, "Hidden areas"): Quotations with their referral drafts (`quotations`) and branded itineraries (`itineraries`) are closed in release 1. Pages answer not found and
+// server actions refuse ("This part of the CRM is not available.") before any read; the code stays for later (hide, not
+// delete). The tests below keep that kept code covered with the area reopened for this file only (as a rollback would);
+// the "closed area" test checks the release 1 behaviour.
+const gate = vi.hoisted(() => ({ reopen: true }));
+vi.mock('@/app/app/hidden-areas', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/app/app/hidden-areas')>();
+  const keys: readonly string[] = ['quotations', 'itineraries'];
+  return {
+    ...actual,
+    isHiddenArea: (key: Parameters<typeof actual.isHiddenArea>[0]) => (gate.reopen && keys.includes(key) ? false : actual.isHiddenArea(key)),
+  };
+});
+
 const referralActions = await import('@/modules/quotations/server/referral-actions');
 const quoteActions = await import('@/modules/quotations/server/actions');
 
@@ -64,6 +78,7 @@ function form(fields: Record<string, string>): FormData {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  gate.reopen = true;
   requireStaff.mockResolvedValue({ userId: USER, supabase: { rpc } });
 });
 
@@ -318,6 +333,18 @@ describe('referral form parsers keep typed values safe', () => {
     expect(parseReferralUnlinkForm(form({ linkId: LINK, rowVersion: '3', reason: 'wrong_link', note: 'too short' }))).toEqual({ ok: false, fields: ['note'] });
     expect(parseReferralUnlinkForm(form({ linkId: LINK, rowVersion: '3', reason: 'wrong_link', note: 'Picked the wrong Patel family.' })).ok).toBe(true);
     expect(parseReferralReassignForm(form({ draftId: DRAFT, rowVersion: '0', newOwner: USER, reason: 'x' }))).toEqual({ ok: false, fields: ['rowVersion', 'reason'] });
+  });
+});
+
+describe('declutter: referral drafts sit in the closed quotations area', () => {
+  it('create, link and reopen refuse in plain words and send nothing', async () => {
+    gate.reopen = false;
+    const closed = { ok: false, code: 'not_authorized', message: 'This part of the CRM is not available.' };
+    const createForm = { requestId: REQ, branchId: BRANCH, customerName: 'Ishaan Mehra', mobile: '', email: '', companyName: '', sourceKind: '', sourceNote: '', title: 'Kerala' };
+    await expect(referralActions.createReferralQuotationAction(null, form(createForm))).resolves.toMatchObject(closed);
+    await expect(referralActions.linkReferralDraftAction(null, form({ draftId: DRAFT, rowVersion: '3', targetKind: 'deal', targetId: DEAL, note: '' }))).resolves.toMatchObject(closed);
+    await expect(referralActions.reopenReferralDraftAction(null, form({ draftId: DRAFT, rowVersion: '4', note: '' }))).resolves.toMatchObject(closed);
+    expect(rpc).not.toHaveBeenCalled();
   });
 });
 

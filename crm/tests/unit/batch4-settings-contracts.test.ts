@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { isHiddenAddress } from '@/app/app/hidden-areas';
 import { currentHref, currentNavHref } from '@/components/NavLinks';
 import {
   accountsDealDefaultTab,
@@ -80,6 +81,16 @@ describe('settingsTabsFor: the Settings areas a person may open (R1 area list)',
     expect(currentSettingsTab(tabs, '/app/admin/staffing')).toBeUndefined();
     expect(currentSettingsTab(tabs, '/app/deals')).toBeUndefined();
     expect(currentSettingsTab(tabs, null)).toBeUndefined();
+  });
+});
+
+describe('Declutter (DC6): the Settings areas shown in release 1', () => {
+  it('the frame leaves out hidden areas: Accounts is not shown; every other area keeps its address', () => {
+    const shown = settingsTabsFor({ ...ALL, canImport: true }).filter((t) => !isHiddenAddress(t.href));
+    expect(shown.map((t) => t.label)).toEqual(['Overview', 'People and access', 'Company and branches', 'Money rules', 'Bitrix connection', 'Features', 'Customer messages', 'Imports', 'System health']);
+    expect(shown.map((t) => t.href)).toEqual(['/app/admin', '/app/admin/staff', '/app/admin/company', '/app/admin/finance-policy', '/app/admin/integration', '/app/admin/workflow', '/app/admin/customer-messages', '/app/admin/imports', '/app/admin/bookings']);
+    expect(isHiddenAddress(SETTINGS_PATH.accounts)).toBe(true);
+    for (const [key, href] of Object.entries(SETTINGS_PATH)) if (key !== 'accounts') expect(isHiddenAddress(href), href).toBe(false);
   });
 });
 

@@ -1,3 +1,4 @@
+import { assertAreaOpen } from '@/lib/hidden-gate';
 import type { Metadata } from 'next';
 import { istToday } from '@/modules/finance/forms';
 import { toPrefillUi } from '@/modules/fulfilment/prefill-ui';
@@ -14,6 +15,7 @@ import { QUOTE_ACTIONS } from '../quote-actions';
 export const metadata: Metadata = { title: 'Quotation' };
 
 export default async function QuotationVersionPage({ params }: { params: Promise<{ versionId: string }> }) {
+  assertAreaOpen('quotations');
   const { versionId } = await params;
   const staff = await requireStaff();
   const data = await loadQuoteScreen(staff, versionId).catch(() => 'failed' as const);

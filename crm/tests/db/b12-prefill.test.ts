@@ -96,7 +96,9 @@ describe('booking prefill', () => {
         .toEqual([{ contact_name: 'Synthetic Bitrix Contact', mobile: '9876500033', email: 'bitrix.contact@example.test', contact_confirmed: false, booking_for: 'individual' }]);
       let list = await one<{ items: Array<{ code: string; blocking: boolean; fields?: string[] }> }>(OWNER, CHECKLIST_SQL, [d.deal]);
       expect(list.items.find((i) => i.code === 'prefill_unchecked')).toMatchObject({ blocking: false, fields: expect.arrayContaining(['trip.start', 'contacts.mobile']) });
-      expect(list.items.find((i) => i.code === 'contact_not_confirmed')).toMatchObject({ blocking: true });
+      // Declutter (20261214000200): an unticked contact no longer blocks; the contact row above stays unconfirmed.
+      expect(list.items.map((i) => i.code)).not.toContain('contact_not_confirmed');
+      expect(list.items.map((i) => i.code)).not.toContain('contact_missing');
       const checked = await one<{ checked: string[] }>(OWNER, CHECK, ['booking_version', d.versionId, r.rowVersion,
         ['trip.start', 'trip.end', 'contacts.contactName', 'contacts.mobile', 'contacts.email']]);
       expect(checked.checked).toHaveLength(5);

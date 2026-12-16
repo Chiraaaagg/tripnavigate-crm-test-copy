@@ -1,3 +1,4 @@
+import { assertAreaOpen } from '@/lib/hidden-gate';
 import type { Metadata } from 'next';
 import { requireStaff } from '@/modules/identity/server/session';
 import {
@@ -28,6 +29,7 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
  * command.
  */
 export default async function RateContractRoute({ params }: { params: Promise<{ contractId: string }> }) {
+  assertAreaOpen('rate_contracts');
   const { contractId } = await params;
   if (!UUID_RE.test(contractId)) return <RateContractNotFound />;
   const staff = await requireStaff();

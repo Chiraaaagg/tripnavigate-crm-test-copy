@@ -1,3 +1,4 @@
+import { assertAreaOpen } from '@/lib/hidden-gate';
 import type { Metadata } from 'next';
 import { SectionTabs } from '@/components/ui/section-tabs';
 import { releaseDocumentAction } from '@/modules/customer-documents/server/actions';
@@ -20,6 +21,7 @@ export const metadata: Metadata = { title: 'Customer documents' };
  * command (customer_document_release re-checks every rule).
  */
 export default async function CustomerDocumentsRoute({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  assertAreaOpen('customer_documents');
   const staff = await requireStaff();
   const { filter, after } = parseDocFilter(await searchParams);
   const [page, sectionViewer] = await Promise.all([loadDocumentList(staff, filter, after).catch(() => 'error' as const), accountsSectionViewer(staff)]);

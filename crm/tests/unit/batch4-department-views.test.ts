@@ -130,7 +130,8 @@ describe('department task tabs (Details · Work · Files · History)', () => {
     expect(files).not.toMatch(/>Money</);
     expect(files).not.toContain('What Sales booked');
     expect(files).toContain('/app/purchase/files/p1');
-    expect(files).toContain('Customer payment proofs and acceptance messages are never listed here.');
+    // DC3: the Files card has no description any more (prototype filesTab).
+    expect(files).not.toContain('Customer payment proofs and acceptance messages are never listed here.');
     // Header primary (R3, O6): the assignee off the Work tab gets a link that opens Work at the control of the next step.
     expect(files).toContain('?tab=work#purchase-next-confirmation');
     const work = render(PurchaseTaskPage, { task: view({ assigneeName: 'Synthetic Purchase Jodhpur', assignedToYou: true, status: 'in_progress' }), tabs: tabsOf('work'), work: 'WORK-SLOT' });

@@ -1,11 +1,11 @@
 import { FileCheck } from 'lucide-react';
-import { Card, CardBody, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardBody, CardHeader, CardTitle } from '@/components/ui/card';
 import { cn, focusRing } from '@/components/ui/cn';
 import { formatIst } from '../deal-labels';
 import { sizeText } from './format';
 import type { ETicketFile } from './types';
 
-/** Files tab: the e-tickets of the Deal's flights (private files; every open is recorded). */
+/** Files tab: the e-tickets of the Deal's flights (private files; every open is recorded). DC3: no card description. */
 export function FlightETicketsCard({ files, base }: { files: ETicketFile[]; base: string }) {
   return (
     <Card>
@@ -13,7 +13,6 @@ export function FlightETicketsCard({ files, base }: { files: ETicketFile[]; base
         <CardHeader>
           <div className="min-w-0">
             <CardTitle id="flight-etickets-heading">E-tickets</CardTitle>
-            <CardDescription>Private files. Every open is recorded.</CardDescription>
           </div>
         </CardHeader>
         <CardBody>

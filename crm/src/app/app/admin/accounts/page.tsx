@@ -1,3 +1,4 @@
+import { assertAreaOpen } from '@/lib/hidden-gate';
 import type { Metadata } from 'next';
 import { accountsEntityIds, financePolicyEntityIds } from '@/modules/access/policy';
 import { loadAdminAccountsSettings } from '@/modules/accounts-desk/server/queries';
@@ -34,6 +35,7 @@ const act = (a: unknown) => a as ExistingSettingsAction;
  * Tally mapping is a sub-tab (its own address, for Accounts of the company).
  */
 export default async function AccountsSettingsRoute() {
+  assertAreaOpen('accounts_settings');
   const staff = await requireStaff();
   const financeEntities = await financeEnabledEntityIds(staff);
   const entityIds = financePolicyEntityIds(staff.access, financeEntities);

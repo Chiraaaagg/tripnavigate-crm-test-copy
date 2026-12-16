@@ -10,7 +10,7 @@ import { isLoopbackDatabaseUrl } from '../helpers/test-env.mjs';
  * never against a hosted database.
  *
  * Steps: sign in, enrol an authenticator, open Settings · Features, press
- * "Change" on Referral drafts, check the confirm dialog (Cancel focused
+ * "Change" on Work filters on the Deals list, check the confirm dialog (Cancel focused
  * first, the reason marked optional), confirm with the box empty, see the
  * result line and the row in its new state, and read the audit row: person,
  * change, time and the reason "No reason given". Restores the switch.
@@ -32,7 +32,8 @@ if (configured && !isLoopbackDatabaseUrl(databaseUrl)) {
 
 const ADMIN_EMAIL = 'admin.jodhpur@example.test';
 const ADMIN_ID = 'a0000000-0000-4000-8000-000000000007';
-const TITLE = 'Referral drafts';
+// Declutter (DC6): Referral drafts has no Features row any more; this journey uses another switch with an optional reason.
+const TITLE = 'Work filters on the Deals list';
 const db = <T>(fn: Parameters<typeof withDb<T>>[1]) => withDb(databaseUrl!, fn);
 
 test.describe('R1: a Super Admin changes a Features switch with no reason', () => {
@@ -45,8 +46,8 @@ test.describe('R1: a Super Admin changes a Features switch with no reason', () =
     await db(async (client) => {
       // SYNTHETIC FIXTURE STEP: the fixture admin's TOTP secret is unknown, so remove any factor and enrol a fresh one.
       await client.query('delete from auth.mfa_factors where user_id = $1', [ADMIN_ID]);
-      const { rows } = await client.query<{ referral_drafts: boolean }>('select referral_drafts from public.workflow_settings where id');
-      before = rows[0]?.referral_drafts ?? null;
+      const { rows } = await client.query<{ deals_work_filters: boolean }>('select deals_work_filters from public.workflow_settings where id');
+      before = rows[0]?.deals_work_filters ?? null;
     });
     expect(before, 'the workflow settings row exists').not.toBeNull();
     const target = before ? 'off' : 'on';
@@ -61,7 +62,7 @@ test.describe('R1: a Super Admin changes a Features switch with no reason', () =
         await expect(page).toHaveURL(/\/app$/);
       });
 
-      const row = page.locator('[data-slot="setting-row"][data-key="referral_drafts"]');
+      const row = page.locator('[data-slot="setting-row"][data-key="deals_work_filters"]');
       await test.step('Settings · Features shows the switch as a row with its state in words', async () => {
         await page.goto('/app/admin/workflow');
         // The Settings frame's area heading (h1); the page repeats the name as its own section heading (h2).
@@ -97,7 +98,7 @@ test.describe('R1: a Super Admin changes a Features switch with no reason', () =
           );
           expect(rows).toHaveLength(1);
           expect(rows[0]).toMatchObject({ actor_user_id: ADMIN_ID, reason: 'No reason given' });
-          expect(rows[0]!.details.changes?.referral_drafts).toEqual({ from: before, to: target === 'on' });
+          expect(rows[0]!.details.changes?.deals_work_filters).toEqual({ from: before, to: target === 'on' });
           expect(rows[0]!.occurred_at.getTime()).toBeGreaterThanOrEqual(started.getTime() - 5_000);
         });
       });
@@ -108,7 +109,7 @@ test.describe('R1: a Super Admin changes a Features switch with no reason', () =
       // Restore the switch for later journeys (audited reason, owner SQL in the local stack only).
       await db(async (client) => {
         await client.query(`select set_config('tripnavigate.change_reason', $1, false)`, ['r1-features-switch.real.e2e.ts: restore the synthetic switch after the run']);
-        await client.query('update public.workflow_settings set referral_drafts = $1 where id', [before]);
+        await client.query('update public.workflow_settings set deals_work_filters = $1 where id', [before]);
       });
     }
   });

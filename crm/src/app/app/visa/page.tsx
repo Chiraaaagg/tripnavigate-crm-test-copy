@@ -1,6 +1,8 @@
 import type { Metadata } from 'next';
 import { requireStaff } from '@/modules/identity/server/session';
+import { claimVisaTaskAction } from '@/modules/visa/server/actions';
 import { loadVisaQueue } from '@/modules/visa/server/queries';
+import type { DecisionAction } from '@/views/accounts/supplier-forms';
 import { parseQueueSearch, parseQueueShow, parseQueueSort } from '@/views/department/queue-show';
 import { isDeskViewer, parseVisaQueueOnly, VisaQueuePage } from '@/views/visa/queue';
 import { VisaTaskNotAvailable } from '@/views/visa/workspace';
@@ -13,7 +15,8 @@ export const metadata: Metadata = { title: 'Visa and passport tasks' };
  * branch Manager (read-only: Not taken · All, no Take); anyone else gets
  * null and the not-available answer. The search (`?q=`), filter chips
  * (`?only=`) and sort (`?sort=`) only narrow and order those rows (UX
- * redesign R3).
+ * redesign R3). DC3: a desk row's "Take" takes the task with the same
+ * action as the task header (the database decides).
  */
 export default async function VisaQueueRoute({
   searchParams,
@@ -24,5 +27,15 @@ export default async function VisaQueueRoute({
   const { show, only, q, sort } = await searchParams;
   const queue = await loadVisaQueue(staff);
   if (!queue) return <VisaTaskNotAvailable />;
-  return <VisaQueuePage queue={queue} show={parseQueueShow(show, isDeskViewer(queue))} only={parseVisaQueueOnly(only)} q={parseQueueSearch(q)} sort={parseQueueSort(sort)} />;
+  const desk = isDeskViewer(queue);
+  return (
+    <VisaQueuePage
+      queue={queue}
+      show={parseQueueShow(show, desk)}
+      only={parseVisaQueueOnly(only)}
+      q={parseQueueSearch(q)}
+      sort={parseQueueSort(sort)}
+      takeAction={desk ? (claimVisaTaskAction as unknown as DecisionAction) : undefined}
+    />
+  );
 }

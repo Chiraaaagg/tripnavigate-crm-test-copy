@@ -30,6 +30,11 @@ export const WORKFLOW_SWITCH_KEYS = [
   'deals_work_filters',
   'phone_search',
   'staff_walkthrough',
+  // Declutter change-over switches (build contract section 1; migration 20261214000100). Their rows come from
+  // public.dc_switch_states(), merged into the workflow section below (settings_switch_states() is not re-created).
+  'package_single_approval',
+  'payments_tracking',
+  'receipt_one_person',
 ] as const;
 export type WorkflowSwitchKey = (typeof WORKFLOW_SWITCH_KEYS)[number];
 
@@ -220,9 +225,48 @@ async function invoke(client: RpcClient, fn: string): Promise<unknown> {
   return result.data;
 }
 
-/** settings_switch_states(); throws SettingsReadError on a refusal or failure. */
+/** The three declutter change-over switches (build contract section 1). */
+export const DC_SWITCH_KEYS = ['package_single_approval', 'payments_tracking', 'receipt_one_person'] as const;
+export type DcSwitchKey = (typeof DC_SWITCH_KEYS)[number];
+
+const DcSectionSchema = z.object({
+  readable: z.boolean(),
+  canSwitch: z.boolean(),
+  switches: SwitchListSchema(DC_SWITCH_KEYS),
+});
+
+/**
+ * Adds the rows of public.dc_switch_states() (migration 20261214000100) to a
+ * readable workflow section. Keys the main read already answers are kept as
+ * they are. A refused, missing or unparsable reply (data null) adds nothing,
+ * so those three rows show Unknown, never Off. Pure.
+ */
+export function withDcSwitches(states: SettingsSwitchStates, data: unknown): SettingsSwitchStates {
+  const workflow = states.workflow;
+  if (workflow === null || workflow === 'unreadable' || !workflow.readable) return states;
+  const parsed = DcSectionSchema.safeParse(data);
+  if (!parsed.success || !parsed.data.readable) return states;
+  const known = new Set<string>(workflow.switches.map((s) => s.key));
+  const added = parsed.data.switches.filter((s) => !known.has(s.key));
+  return { ...states, workflow: { ...workflow, switches: [...workflow.switches, ...added] } };
+}
+
+/**
+ * settings_switch_states(), plus the three declutter switches from
+ * dc_switch_states() when the workflow section is readable; throws
+ * SettingsReadError only when the main read is refused or fails.
+ */
 export async function settingsSwitchStates(client: RpcClient): Promise<SettingsSwitchStates> {
-  return toSettingsSwitchStates(await invoke(client, 'settings_switch_states'));
+  const states = toSettingsSwitchStates(await invoke(client, 'settings_switch_states'));
+  const workflow = states.workflow;
+  if (workflow === null || workflow === 'unreadable' || !workflow.readable) return states;
+  let dc: unknown = null;
+  try {
+    dc = await invoke(client, 'dc_switch_states');
+  } catch {
+    dc = null;
+  }
+  return withDcSwitches(states, dc);
 }
 
 /** workflow_visa_task_preview(); throws SettingsReadError (code null for a reply that does not parse). */

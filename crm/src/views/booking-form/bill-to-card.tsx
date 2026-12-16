@@ -177,6 +177,23 @@ export function BillToCard({
   const business = b.type === 'business';
   const showFields = !parties || editing || Boolean(refusal.fields?.length) || save.state === 'fix';
   const stateName = (code: string) => GST_STATES.find((s) => s.code === code)?.name ?? code;
+  const billToFocusTarget = (() => {
+    if (!b.name.trim()) return parties ? 'bf-party-search' : F.billingName;
+    if (!showFields) return 'billTo-heading';
+    const order: Array<[string, string]> = [
+      [F.billingName, b.name],
+      ...(business ? ([[F.contactPerson, b.contactPerson]] as Array<[string, string]>) : []),
+      [F.billingPhone, b.phone],
+      [F.addressLine1, b.addressLine1],
+      [F.billingCity, b.city],
+      [F.stateCode, b.stateCode],
+      [F.postalCode, b.postalCode],
+      ...(business ? ([[F.gstStatus, b.gstStatus]] as Array<[string, string]>) : []),
+      ...(business && b.gstStatus === 'registered' ? ([[F.gstin, b.gstin]] as Array<[string, string]>) : []),
+      ...(business && b.gstStatus === 'unregistered' ? ([[F.gstReason, b.gstReason]] as Array<[string, string]>) : []),
+    ];
+    return order.find(([, value]) => !String(value ?? '').trim())?.[0] ?? F.postalCode;
+  })();
 
   if (verified && billTo) {
     return (
@@ -209,10 +226,11 @@ export function BillToCard({
       id="billTo"
       title="Bill To"
       icon={UserRound}
-      status={<span className="text-sm font-normal text-quiet">· Waits for Accounts check</span>}
       action={editable ? <SaveStatus id="pill-billTo" state={save.state} reason={save.reason} label="Bill To" /> : null}
     >
       <SectionBody className="flex flex-col gap-5">
+        {/* "Before you submit" focus id (contract section 7): the customer search, or the first empty Bill To field. */}
+        <span id="bf-focus-bill-to" data-focus-target={billToFocusTarget} hidden />
         {editable && parties ? (
           <>
             <PartyPicker
@@ -224,7 +242,7 @@ export function BillToCard({
                   setParty({ id: p.partyId, status: p.checkStatus, name: p.name });
                   setEditing(false);
                   setPickError(null);
-                  setPicked(p.checkStatus === 'returned' ? `${p.name} filled in. Accounts returned this customer: check the details with Edit details.` : `${p.name} filled in.`);
+                  setPicked(p.checkStatus === 'returned' ? `${p.name} filled in. Accounts returned this customer: check the details with Edit details.` : 'Bill To filled in from the customer list.');
                 };
                 if (!parties.pick) {
                   fill(hit);
@@ -273,7 +291,7 @@ export function BillToCard({
                 setParty({ id: p.partyId, status: p.checkStatus, name: p.name });
                 setAdding(null);
                 setEditing(false);
-                setPicked(`${p.name} added to the customer list (Not checked) and filled in.`);
+                setPicked('Customer added. Bill To filled in from the customer list.');
               }}
             />
           </>
@@ -376,7 +394,7 @@ export function BillToCard({
                 disabled={!editable}
               />
               {b.gstStatus === 'registered' ? (
-                <TextField id={F.gstin} name="gstin" label="GSTIN" hint="Accounts checks it. The CRM checks the format only." value={b.gstin} onChange={(x) => set('gstin', x.toUpperCase())} error={err('gstin')} maxLength={15} disabled={!editable} />
+                <TextField id={F.gstin} name="gstin" label="GSTIN" value={b.gstin} onChange={(x) => set('gstin', x.toUpperCase())} error={err('gstin')} maxLength={15} disabled={!editable} />
               ) : null}
               {b.gstStatus === 'unregistered' ? (
                 <TextField id={F.gstReason} name="gstReason" label="Reason for no GSTIN" value={b.gstReason} onChange={(x) => set('gstReason', x)} error={err('gstReason')} maxLength={500} disabled={!editable} />
@@ -384,7 +402,7 @@ export function BillToCard({
             </div>
           ) : null}
           </div>
-          <InlineNote>Accounts checks billing details before use.</InlineNote>
+          <InlineNote>Accounts checks these details before the bill is made.</InlineNote>
           {save.state === 'fix' && save.reason ? (
             <p id="why-billTo" role={reasonRole(save)} className="m-0 flex items-start gap-1.5 text-sm font-medium text-status-danger">
               <span>{save.reason}</span>

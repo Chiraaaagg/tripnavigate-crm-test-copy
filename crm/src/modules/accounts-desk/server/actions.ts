@@ -1,5 +1,6 @@
 'use server';
 
+import { refuseIfHidden } from '@/lib/hidden-gate';
 import { revalidatePath } from 'next/cache';
 import { asRpcClient } from '@/modules/fulfilment/commands';
 import { readUuid, rupeesToPaise } from '@/modules/fulfilment/forms';
@@ -141,6 +142,8 @@ const DATE = /^\d{4}-\d{2}-\d{2}$/;
 /** Fields: kind, recordId, expectedRowVersion, voucherRef, voucherDate, requestId. */
 export async function matchTallyRecordAction(_prev: Prev<TallyCommandResult>, formData: FormData): Promise<AccountsDeskActionResult<TallyCommandResult>> {
   const staff = await requireStaff();
+  const hidden = refuseIfHidden('tally');
+  if (hidden) return hidden;
   const values = typed(formData, [F.voucherRef, F.voucherDate]);
   const target = readTarget(formData);
   const requestId = readUuid(formData, F.requestId);
@@ -161,6 +164,8 @@ export async function matchTallyRecordAction(_prev: Prev<TallyCommandResult>, fo
 /** Fields: kind, recordId, expectedRowVersion, reason, tallyAmountRupees (optional), requestId. */
 export async function raiseTallyExceptionAction(_prev: Prev<TallyCommandResult>, formData: FormData): Promise<AccountsDeskActionResult<TallyCommandResult>> {
   const staff = await requireStaff();
+  const hidden = refuseIfHidden('tally');
+  if (hidden) return hidden;
   const values = typed(formData, [F.reason, F.tallyAmountRupees]);
   const target = readTarget(formData);
   const requestId = readUuid(formData, F.requestId);
@@ -184,6 +189,8 @@ export async function raiseTallyExceptionAction(_prev: Prev<TallyCommandResult>,
 /** Fields: kind, recordId, expectedRowVersion, reason, requestId. */
 export async function reopenTallyRecordAction(_prev: Prev<TallyCommandResult>, formData: FormData): Promise<AccountsDeskActionResult<TallyCommandResult>> {
   const staff = await requireStaff();
+  const hidden = refuseIfHidden('tally');
+  if (hidden) return hidden;
   const values = typed(formData, [F.reason]);
   const target = readTarget(formData);
   const requestId = readUuid(formData, F.requestId);
@@ -206,6 +213,8 @@ export async function reopenTallyRecordAction(_prev: Prev<TallyCommandResult>, f
 /** Fields: dealId, invoiceRef, invoiceDate, note (optional), requestId. */
 export async function addTallyInvoiceAction(_prev: Prev<TallyInvoiceResult>, formData: FormData): Promise<AccountsDeskActionResult<TallyInvoiceResult>> {
   const staff = await requireStaff();
+  const hidden = refuseIfHidden('tally');
+  if (hidden) return hidden;
   const values = typed(formData, [F.invoiceRef, F.invoiceDate, F.note]);
   const dealId = readUuid(formData, F.dealId);
   const requestId = readUuid(formData, F.requestId);
@@ -227,6 +236,8 @@ export async function addTallyInvoiceAction(_prev: Prev<TallyInvoiceResult>, for
 /** Fields: recordId (the GST reference id), expectedRowVersion, reason, dealId (for revalidation), requestId. */
 export async function withdrawTallyInvoiceAction(_prev: Prev<TallyInvoiceResult>, formData: FormData): Promise<AccountsDeskActionResult<TallyInvoiceResult>> {
   const staff = await requireStaff();
+  const hidden = refuseIfHidden('tally');
+  if (hidden) return hidden;
   const values = typed(formData, [F.reason]);
   const id = readUuid(formData, F.recordId);
   const dealId = readUuid(formData, F.dealId);
@@ -251,6 +262,8 @@ export async function withdrawTallyInvoiceAction(_prev: Prev<TallyInvoiceResult>
 /** Fields: entityId, from, to, kinds (repeated or comma list), includeExported ('on'|'true'), branchIds (repeated, optional), requestId. */
 export async function createTallyExportAction(_prev: Prev<TallyExportCreated>, formData: FormData): Promise<AccountsDeskActionResult<TallyExportCreated>> {
   const staff = await requireStaff();
+  const hidden = refuseIfHidden('tally');
+  if (hidden) return hidden;
   const values = typed(formData, [F.from, F.to]);
   const entityId = readUuid(formData, F.entityId);
   const requestId = readUuid(formData, F.requestId);
@@ -286,6 +299,8 @@ type LinkData = { linkId: string };
 /** Fields: documentId, taskId, requestId. */
 export async function linkSupplierDocumentAction(_prev: Prev<LinkData>, formData: FormData): Promise<AccountsDeskActionResult<LinkData>> {
   const staff = await requireStaff();
+  const hidden = refuseIfHidden('records');
+  if (hidden) return hidden;
   const documentId = readUuid(formData, F.documentId);
   const taskId = readUuid(formData, F.taskId);
   const requestId = readUuid(formData, F.requestId);
@@ -303,6 +318,8 @@ export async function linkSupplierDocumentAction(_prev: Prev<LinkData>, formData
 /** Fields: linkId, reason, requestId. */
 export async function unlinkSupplierDocumentAction(_prev: Prev<LinkData>, formData: FormData): Promise<AccountsDeskActionResult<LinkData>> {
   const staff = await requireStaff();
+  const hidden = refuseIfHidden('records');
+  if (hidden) return hidden;
   const values = typed(formData, [F.reason]);
   const linkId = readUuid(formData, F.linkId);
   const requestId = readUuid(formData, F.requestId);
@@ -322,6 +339,8 @@ export async function unlinkSupplierDocumentAction(_prev: Prev<LinkData>, formDa
 /** Fields: documentId (the credit note), invoiceId, requestId. */
 export async function setCreditNoteLinkAction(_prev: Prev<{ documentId: string }>, formData: FormData): Promise<AccountsDeskActionResult<{ documentId: string }>> {
   const staff = await requireStaff();
+  const hidden = refuseIfHidden('records');
+  if (hidden) return hidden;
   const documentId = readUuid(formData, F.documentId);
   const invoiceId = readUuid(formData, F.invoiceId);
   const requestId = readUuid(formData, F.requestId);
@@ -347,6 +366,8 @@ export async function setCreditNoteLinkAction(_prev: Prev<{ documentId: string }
  */
 export async function setExceptionOwnerAction(_prev: Prev<{ changed: boolean }>, input: FormData): Promise<AccountsDeskActionResult<{ changed: boolean }>> {
   const staff = await requireStaff();
+  const hidden = refuseIfHidden('records');
+  if (hidden) return hidden;
   const formData = withOptionalReason(input);
   const values = typed(formData, [F.userId, F.reason]);
   const entityId = readUuid(formData, F.entityId);
@@ -398,6 +419,8 @@ export async function setTallyExportEnabledAction(_prev: Prev<{ changed: boolean
 /** Fields: filter (the page's address query string, e.g. "kinds=receipt&from=2026-11-01"). */
 export async function showRecordsTotalsAction(_prev: Prev<RecordsTotals>, formData: FormData): Promise<AccountsDeskActionResult<RecordsTotals>> {
   const staff = await requireStaff();
+  const hidden = refuseIfHidden('records');
+  if (hidden) return hidden;
   const raw = formData.get('filter');
   const filter: RecordsFilter = recordsFilterFromParams(new URLSearchParams(typeof raw === 'string' ? raw.slice(0, 2000) : ''));
   const result = await loadRecordsTotals(staff, filter);
@@ -419,6 +442,8 @@ export async function setTallyMappingAction(
   formData: FormData,
 ): Promise<AccountsDeskActionResult<TallyMappingSetResult>> {
   const staff = await requireStaff();
+  const hidden = refuseIfHidden('tally');
+  if (hidden) return hidden;
   const values = typed(formData, [F.debitLedger, F.creditLedger, F.voucherType, F.reason]);
   const mappingId = readUuid(formData, F.mappingId);
   const requestId = readUuid(formData, F.requestId);

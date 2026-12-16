@@ -240,6 +240,15 @@ export function ServicesStep({
   const ctx = { travellers: view.travellers, estimatesVisible, airports, fareKeys };
   const cov = vm.coverage;
   const canChange = editable && !revision;
+  // "Before you submit" focus ids (contract section 7). The services row puts the cursor on the "Add …" button of the
+  // first chosen service with no rows, or on the first chip when nothing is chosen. The flight-times mark opens the
+  // first typed flight without a flight number or time (its drawer then takes the focus).
+  const emptyChosen = shown.find((c) => countFor(c.type) === 0);
+  const addServiceTarget = shown.length === 0 ? `bf-chip-${SERVICE_CHIPS[0]!.type}` : emptyChosen && canChange ? `services-${emptyChosen.type}-add` : emptyChosen ? `services-${emptyChosen.type}-heading` : BOOKING_FORM_FIELD_ID.services;
+  const flightWithoutTimes = items.find((i) => i.serviceType === 'flight' && !isScreenshotFlight(i.facts) && (() => {
+    const g = legsOf(i.facts)[0];
+    return !g?.flightNo || !g?.departTime;
+  })());
 
   const remover = useSectionForm({
     id: 'services-remove',
@@ -342,6 +351,8 @@ export function ServicesStep({
   return (
     <div className="flex flex-col gap-4.5 outline-none" id={BOOKING_FORM_FIELD_ID.services} tabIndex={-1}>
       <span id="hotels" data-focus-target="bf-services-label" />
+      <span id="bf-focus-add-service" data-focus-target={addServiceTarget} hidden />
+      {flightWithoutTimes ? <span id="bf-focus-flight-times" data-focus-target={`svc-row-${flightWithoutTimes.itemId}-edit`} data-focus-opens="true" hidden /> : null}
       <Card className="p-5 max-sm:p-4">
         <div id="bf-services-label" className="mb-2.5 font-semibold text-ink">
           Choose services
@@ -353,6 +364,7 @@ export function ServicesStep({
             return (
               <button
                 key={type}
+                id={`bf-chip-${type}`}
                 type="button"
                 aria-pressed={on}
                 onClick={() => toggle(type)}
@@ -414,7 +426,7 @@ export function ServicesStep({
             icon={Icon}
             action={
               canChange ? (
-                <Button size="sm" onClick={() => setEditor({ type, item: null })}>
+                <Button id={`services-${type}-add`} size="sm" onClick={() => setEditor({ type, item: null })}>
                   <Plus aria-hidden="true" />
                   {add}
                 </Button>
@@ -468,7 +480,6 @@ export function ServicesStep({
                         Add return flights
                       </Button>
                     )}
-                    <span className="self-center text-sm text-quiet">Next flight starts where the last one lands. Return flights reverse the outward ones.</span>
                   </div>
                 ) : null}
                 {estimatesVisible ? (

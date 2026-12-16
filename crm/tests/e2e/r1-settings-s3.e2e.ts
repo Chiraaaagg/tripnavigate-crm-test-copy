@@ -170,10 +170,11 @@ test.describe('Customer messages: its own area, nine-by-two grid, English only (
     await expect(page.locator('main')).toContainText('Every message is in English.');
   });
 
-  test('the grid: nine messages × e-mail and WhatsApp, state in words; a blocked WhatsApp cell says why', async ({ page }) => {
+  test('the grid: eight messages × e-mail and WhatsApp (Refund paid hidden, declutter), state in words; a blocked WhatsApp cell says why', async ({ page }) => {
     await open(page, 'acc3-messages-settings-whatsapp-blocked');
     const grid = page.getByRole('region', { name: 'Customer message switches' });
-    await expect(grid.locator('tbody tr')).toHaveCount(9);
+    await expect(grid.locator('tbody tr')).toHaveCount(8);
+    await expect(grid.locator('[data-type="refund_paid"]')).toHaveCount(0);
     await expect(grid.getByRole('columnheader')).toHaveText(['Message', 'E-mail', 'WhatsApp']);
     const cell = grid.locator('[data-cell="e_ticket-whatsapp"]');
     await expect(cell.locator('[data-slot="status-badge"]')).toContainText('Off');
@@ -202,7 +203,7 @@ test.describe('Customer messages: its own area, nine-by-two grid, English only (
       await expect(page.locator('main'), state).not.toContainText(/Hindi|हिन्दी/);
     }
     await open(page, 'acc3-messages-settings-texts');
-    await expect(page.locator('main details')).toHaveCount(9);
+    await expect(page.locator('main details')).toHaveCount(8);
     await expect(page.locator('[lang="hi"]')).toHaveCount(0);
     await open(page, 'acc3-messages-settings-template-open');
     await waitForHydration(page);
@@ -243,7 +244,11 @@ test.describe('Imports index and System health in the Settings frame', () => {
     await expect(rows.nth(2)).toContainText('Only a Super Admin can import the hotel list.');
     await expect(rows.nth(0)).toContainText('You can import this list.');
     await open(page, 'r1-imports-index');
-    await expect(page.getByRole('list', { name: 'What you can import' }).getByRole('link')).toHaveCount(4);
+    // Declutter (DC6): no "Rate sheets" row while rate contracts are hidden (hotels, suppliers, customers).
+    const ownerRows = page.getByRole('list', { name: 'What you can import' }).getByRole('link');
+    await expect(ownerRows).toHaveCount(3);
+    await expect(page.locator('main')).not.toContainText('Rate sheets');
+    expect(await ownerRows.evaluateAll((all) => all.map((a) => a.getAttribute('href')))).not.toContain('/app/admin/imports?kind=rate_sheet');
   });
 
   test('System health: the area name is the heading; facts are rows in one card', async ({ page }) => {

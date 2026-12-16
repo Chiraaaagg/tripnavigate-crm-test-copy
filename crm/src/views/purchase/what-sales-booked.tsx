@@ -182,7 +182,7 @@ export function WhatSalesBookedCard({ task, id = 'task-booked', actions }: { tas
           <div className="min-w-0">
             <CardTitle id={id}>What Sales booked for {what}</CardTitle>
             <CardDescription>
-              Entered by {task.confirmedByName} in Book now. {task.serviceType === 'hotel' ? 'The rates are Sales’ cost estimate, which is your budget.' : 'The budget is Sales’ cost estimate.'}
+              Entered by {task.confirmedByName} in Book now.
             </CardDescription>
           </div>
           {actions}

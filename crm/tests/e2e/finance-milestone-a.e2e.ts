@@ -91,9 +91,10 @@ test.describe('Milestone A §3: Accounts queue pages', () => {
 
   test('a later page offers the first page, keeps the filter and still shows the total', async ({ page }) => {
     await open(page, 'finance-queue-later-page');
-    await expect(page.getByRole('table')).toContainText('Showing 2 of 52 deals · Booking reviews');
+    // Declutter DC4: the default filter of Packages to approve is "Waiting for approval" (was "Booking reviews").
+    await expect(page.getByRole('table')).toContainText('Showing 2 of 52 deals · Waiting for approval');
     const pager = page.getByRole('navigation', { name: 'Accounts queue pages' });
-    // Booking reviews is the default tab (Batch 4, AC-01), so its first page is the bare address.
+    // Waiting for approval is the default filter, so its first page is the bare address.
     await expect(pager.getByRole('link', { name: 'First page' })).toHaveAttribute('href', '/app/accounts');
     await expect(pager.getByRole('link', { name: 'Next page' })).toHaveCount(0);
   });

@@ -15,6 +15,11 @@ import { currentMenuKey, menuFor, sectionsFor } from '@/app/app/sections';
  * D5, src/app/app/sections.ts), and the Home "What needs you" rows each
  * role gets from the existing my_work_counts read. Navigation convenience
  * only: every page, command and database policy still decides access.
+ *
+ * Declutter (build contract section 3, owner 3 December 2026): the menu per
+ * role is Sales: Leads, Deals; Desks: Purchase tasks, Flight tasks, Visa and
+ * passport tasks, Suppliers; Accounts: Packages to approve, Customer
+ * payments; Manager: Approvals. Hidden areas have no link.
  */
 
 const HC = 'entity-holiday-chacha';
@@ -66,14 +71,14 @@ const menuOf = (s: StaffContext, financeEntities = FINANCE_ON) => {
   return [...menu.groups.flatMap((g) => g.links), ...(menu.settings ? [menu.settings] : [])].map((l) => `${l.group}: ${l.label}`);
 };
 
-// UX redesign R1 (C1, D5): Accounts is six sections; a person sees only the sections that hold a tab they may open.
-const ACCOUNTS_GROUP = ['accounts: To check', 'accounts: Money out', 'accounts: Cash and bank'];
+// Declutter: Accounts keeps two links (the other sections are hidden areas).
+const ACCOUNTS_GROUP = ['accounts: Packages to approve', 'accounts: Customer payments'];
 // Batch 4 (DA-250): one "Settings" item, pinned under the menu (R1); its areas (settingsTabsFor, settingsAreasFor) are tested below.
 const SETTINGS_GROUP = ['settings: Settings'];
 
-describe('menuFor: grouped menu per role (UX redesign R1)', () => {
-  it('Sales: Home, then the Sales group: Leads, Deals, Quotations (R2: Itineraries is a tab of the Quotations page)', () => {
-    expect(menuOf(staff('sales', [{ roleCode: 'sales' }]))).toEqual(['top: Home', 'sales: Leads', 'sales: Deals', 'sales: Quotations']);
+describe('menuFor: grouped menu per role (UX redesign R1, declutter)', () => {
+  it('Sales: Home, then the Sales group: Leads, Deals (Quotations and Itineraries are hidden)', () => {
+    expect(menuOf(staff('sales', [{ roleCode: 'sales' }]))).toEqual(['top: Home', 'sales: Leads', 'sales: Deals']);
   });
 
   it('Manager: Home and Approvals, Sales, and the Desks group with the read-only Flight and Visa queues', () => {
@@ -82,18 +87,16 @@ describe('menuFor: grouped menu per role (UX redesign R1)', () => {
       'top: Approvals',
       'sales: Leads',
       'sales: Deals',
-      'sales: Quotations',
       'desks: Purchase tasks',
       'desks: Flight tasks',
       'desks: Visa and passport tasks',
       'desks: Suppliers',
-      'desks: Rate contracts',
     ]);
   });
 
-  it('Purchase: Home, Deals, Purchase tasks, Payment requests, Suppliers, Rate contracts (never Leads)', () => {
+  it('Purchase: Home, Deals, Purchase tasks, Suppliers (never Leads; Payment requests and Rate contracts are hidden)', () => {
     const menu = menuOf(staff('purchase', [{ roleCode: 'purchase' }]));
-    expect(menu).toEqual(['top: Home', 'sales: Deals', 'desks: Purchase tasks', 'desks: Payment requests', 'desks: Suppliers', 'desks: Rate contracts']);
+    expect(menu).toEqual(['top: Home', 'sales: Deals', 'desks: Purchase tasks', 'desks: Suppliers']);
     expect(menu.some((m) => m.includes('Leads'))).toBe(false);
   });
 
@@ -105,20 +108,17 @@ describe('menuFor: grouped menu per role (UX redesign R1)', () => {
     expect(menuOf(staff('visa', [{ roleCode: 'visa' }]))).toEqual(['top: Home', 'sales: Deals', 'desks: Visa and passport tasks']);
   });
 
-  it('Accounts: Home, Deals, the Accounts sections, and Settings with only the Imports tab (customer list)', () => {
+  it('Accounts: Home, Deals, Packages to approve, Customer payments, and Settings with only the Imports tab (customer list)', () => {
     const s = staff('accounts', [{ roleCode: 'accounts' }]);
     expect(menuOf(s)).toEqual(['top: Home', 'sales: Deals', ...ACCOUNTS_GROUP, ...SETTINGS_GROUP]);
     expect(settingsTabsFor(viewerOf(s)).map((t) => t.category)).toEqual(['imports']);
     expect(menuFor(viewerOf(s)).settings?.href).toBe('/app/admin/imports');
   });
 
-  it('Accounts with finance switched off: no money sections, but To check › Customers and Imports stay (Echo-B N2: same rule as those pages)', () => {
+  it('Accounts with finance switched off: no Accounts links (Customers is hidden), Imports stays (Echo-B N2: same rule as that page)', () => {
     const menu = menuFor(viewerOf(staff('accounts', [{ roleCode: 'accounts' }]), []));
-    expect(menuOf(staff('accounts', [{ roleCode: 'accounts' }]), [])).toEqual(['top: Home', 'sales: Deals', 'accounts: To check', 'settings: Settings']);
-    // One link: no group heading; the section opens its only tab.
-    const accounts = menu.groups.find((g) => g.key === 'accounts')!;
-    expect(accounts.label).toBe('');
-    expect(accounts.links[0]!.href).toBe('/app/accounts/customers');
+    expect(menuOf(staff('accounts', [{ roleCode: 'accounts' }]), [])).toEqual(['top: Home', 'sales: Deals', 'settings: Settings']);
+    expect(menu.groups.find((g) => g.key === 'accounts')).toBeUndefined();
   });
 
   it('Super Admin: Home, Leads (Bitrix connection permission), Deals, then the pinned Settings item that opens Overview, with all ten areas', () => {
@@ -140,8 +140,9 @@ describe('menuFor: grouped menu per role (UX redesign R1)', () => {
       'System health',
     ];
     expect(settingsTabsFor(viewerOf(s)).map((t) => t.label)).toEqual(areas);
-    // The frame's own rule (admin layout and Overview page) gives the same list to a Super Admin.
-    expect(settingsAreasFor(s, FINANCE_ON).map((t) => t.label)).toEqual(areas);
+    // The frame's own rule (admin layout and Overview page) gives the same list less the hidden
+    // Accounts settings area (declutter, release 1).
+    expect(settingsAreasFor(s, FINANCE_ON).map((t) => t.label)).toEqual(areas.filter((a) => a !== 'Accounts'));
     expect(settingsAreasFor(s, FINANCE_ON)[0]!.href).toBe(item.href);
   });
 
@@ -188,6 +189,9 @@ describe('menuFor: grouped menu per role (UX redesign R1)', () => {
     }
     expect(currentMenuKey(links, '/app/deals')).toBe('deals');
     expect(currentMenuKey(links, '/app/access')).toBeUndefined();
+    // Declutter: the hidden Accounts settings and Tally mapping pages mark nothing.
+    expect(currentMenuKey(links, '/app/admin/accounts')).toBeUndefined();
+    expect(currentMenuKey(links, '/app/admin/accounts/tally-mapping')).toBeUndefined();
   });
 
   it('several roles get the union in group order, never a duplicate', () => {
@@ -205,12 +209,10 @@ describe('menuFor: grouped menu per role (UX redesign R1)', () => {
       'top: Approvals',
       'sales: Leads',
       'sales: Deals',
-      'sales: Quotations',
       'desks: Purchase tasks',
       'desks: Flight tasks',
       'desks: Visa and passport tasks',
       'desks: Suppliers',
-      'desks: Rate contracts',
       ...ACCOUNTS_GROUP,
       ...SETTINGS_GROUP,
     ]);
@@ -225,7 +227,7 @@ describe('menuFor: grouped menu per role (UX redesign R1)', () => {
       ]),
     );
     expect(menu).not.toContain('sales: Leads');
-    expect(menu).toEqual(['top: Home', 'sales: Deals', 'desks: Purchase tasks', 'desks: Payment requests', 'desks: Suppliers', 'desks: Rate contracts']);
+    expect(menu).toEqual(['top: Home', 'sales: Deals', 'desks: Purchase tasks', 'desks: Suppliers']);
   });
 
   it('"My access" is never a menu item for any role (it is in the account panel; /app/access still opens)', () => {
@@ -236,20 +238,17 @@ describe('menuFor: grouped menu per role (UX redesign R1)', () => {
     }
   });
 
-  it('Quotations (with its Itineraries tab) only for quotation editors: never Purchase (anywhere), Flight, Visa, Accounts or Super Admin by role (DA-03..DA-07)', () => {
-    const quoteItems = (s: StaffContext) => sectionsFor(viewerOf(s)).filter((i) => i.href === '/app/quotations' || i.href === '/app/itineraries' || i.pageTabs?.includes('/app/itineraries'));
-    for (const roleCode of ['purchase', 'flight', 'visa', 'accounts', 'super_admin']) expect(quoteItems(staff(roleCode, [{ roleCode }])), roleCode).toEqual([]);
-    // Purchase in one entity hides them even with Sales elsewhere (same rule as Leads).
-    expect(quoteItems(staff('ps', [{ roleCode: 'purchase', legalEntityId: HC }, { roleCode: 'sales', legalEntityId: B }]))).toEqual([]);
-    // Accounts who also sells gets it once, right after Deals; Itineraries is its page tab (R2), not a link of its own.
+  it('Quotations and Itineraries are hidden for everyone, quotation editors included (declutter)', () => {
+    const quoteItems = (s: StaffContext) =>
+      sectionsFor(viewerOf(s)).filter((i) => [i.href, ...(i.pageTabs ?? []), ...(i.prefixes ?? [])].some((h) => h.startsWith('/app/quotations') || h.startsWith('/app/itineraries')));
+    for (const roleCode of ['sales', 'manager', 'purchase', 'flight', 'visa', 'accounts', 'super_admin']) expect(quoteItems(staff(roleCode, [{ roleCode }])), roleCode).toEqual([]);
+    expect(quoteItems(staff('sm', [{ roleCode: 'sales' }, { roleCode: 'manager' }]))).toEqual([]);
+    // Accounts who also sells: Home, Leads, Deals, then the Accounts links.
     const accLinks = sectionsFor(viewerOf(staff('as', [{ roleCode: 'accounts' }, { roleCode: 'sales' }])));
-    expect(accLinks.map((i) => i.href).slice(0, 4)).toEqual(['/app', '/app/leads', '/app/deals', '/app/quotations']);
-    expect(accLinks.find((i) => i.href === '/app/quotations')?.pageTabs).toEqual(['/app/itineraries']);
-    expect(accLinks.map((i) => i.href)).not.toContain('/app/itineraries');
-    expect(quoteItems(staff('sm', [{ roleCode: 'sales' }, { roleCode: 'manager' }])).map((i) => `${i.group}: ${i.label}`)).toEqual(['sales: Quotations']);
+    expect(accLinks.map((i) => i.href).slice(0, 5)).toEqual(['/app', '/app/leads', '/app/deals', '/app/accounts', '/app/accounts/claims']);
   });
 
-  it('every link opens an existing address (same addresses as before R1, except Itineraries, now a tab of the Quotations page in R2)', () => {
+  it('every link opens an existing address (same addresses as before R1, less the hidden areas)', () => {
     const all = sectionsFor({
       canAdministerStaff: true,
       canManageGrants: true,
@@ -270,17 +269,13 @@ describe('menuFor: grouped menu per role (UX redesign R1)', () => {
       '/app/approvals',
       '/app/leads',
       '/app/deals',
-      '/app/quotations',
       '/app/purchase',
-      '/app/purchase/payments',
       '/app/flight',
       '/app/visa',
       '/app/purchase/suppliers',
-      '/app/purchase/rate-contracts',
-      // The Accounts sections open their first tab (an existing address).
+      // The two Accounts links (an existing address each).
       '/app/accounts',
-      '/app/accounts/go-ahead',
-      '/app/accounts/cash',
+      '/app/accounts/claims',
       // Batch 4: one Settings item (first area: the R1 Overview at /app/admin); the other Settings addresses are its areas, unchanged (L1).
       '/app/admin',
     ]);
@@ -321,41 +316,33 @@ const ZERO: MyWorkCounts = {
 };
 const keys = (counts: MyWorkCounts, roles: typeof NO_HOME_ROLES) => homeRows(counts, roles).map((r) => r.key);
 
-describe('homeRows: "What needs you" shows only counts that apply (plan T4)', () => {
-  it('Sales and Manager: drafts, returned, missing details, confirmed deals needing a booking; never "Requests to approve"', () => {
+describe('homeRows: "What needs you" shows only counts that apply (plan T4; declutter, build contract section 4)', () => {
+  it('Sales and Manager: one drafts row, returned, confirmed deals needing a booking; no missing details row; never "Requests to approve"', () => {
     const roles = { ...NO_HOME_ROLES, bookings: true };
-    expect(keys({ ...ZERO, requestsToApprove: 0 }, roles)).toEqual(['waitingForMe', 'returnedToMe', 'missingDetails', 'intakeNeeded']);
-    expect(homeRows({ ...ZERO, waitingForMe: 3 }, roles)[0]).toMatchObject({ label: 'Booking drafts you can continue', count: 3, href: '/app/deals' });
+    expect(keys({ ...ZERO, requestsToApprove: 0 }, roles)).toEqual(['waitingForMe', 'returnedToMe', 'intakeNeeded']);
+    expect(keys({ ...ZERO, missingDetails: 4 }, roles)).not.toContain('missingDetails');
+    expect(homeRows({ ...ZERO, waitingForMe: 3 }, roles)[0]).toMatchObject({ label: 'Booking drafts to finish', count: 3, href: '/app/deals' });
   });
 
-  it('every count names its scope (Sales: your deals; Manager: your deals and branches)', () => {
-    expect(homeRows(ZERO, { ...NO_HOME_ROLES, bookings: true }).map((r) => r.label)).toEqual([
-      'Booking drafts you can continue',
-      'Returned by Accounts (your deals)',
-      'Booking drafts missing details (your deals)',
-      'Confirmed deals needing a booking (your deals)',
-    ]);
-    expect(homeRows(ZERO, { ...NO_HOME_ROLES, bookings: true, branchManager: true }).map((r) => r.label)).toEqual([
-      'Booking drafts you can continue',
-      'Returned by Accounts (your deals and branches)',
-      'Booking drafts missing details (your deals and branches)',
-      'Confirmed deals needing a booking (your deals and branches)',
-    ]);
+  it('row names carry no scope suffix: Sales and Manager read the same words', () => {
+    const words = ['Booking drafts to finish', 'Returned by Accounts', 'Confirmed deals needing a booking'];
+    expect(homeRows(ZERO, { ...NO_HOME_ROLES, bookings: true }).map((r) => r.label)).toEqual(words);
+    expect(homeRows(ZERO, { ...NO_HOME_ROLES, bookings: true, branchManager: true }).map((r) => r.label)).toEqual(words);
   });
 
   it('Purchase, Flight: one row for their own queue, no Sales-only zeros', () => {
     expect(homeRows({ ...ZERO, waitingForMe: 5 }, { ...NO_HOME_ROLES, purchase: true })).toEqual([
-      expect.objectContaining({ key: 'waitingForMe', count: 5, href: '/app/purchase', action: 'Open Purchase tasks' }),
+      expect.objectContaining({ key: 'waitingForMe', label: 'Purchase tasks to take or finish', count: 5, href: '/app/purchase', action: 'Open Purchase tasks' }),
     ]);
     // Flight build (migration 20261201000150, contract D12): waitingForMe no longer counts flight tasks, so a Flight-only
-    // person gets no combined row; Flight's own rows come from flight_home_counts (flightRows), one row per key.
+    // person gets no combined row; Flight's own rows come from flight_home_counts (flightRows).
     expect(homeRows(ZERO, { ...NO_HOME_ROLES, flight: true })).toEqual([]);
-    expect(flightRows({ flightDealsNotTaken: 2, flightDealsMine: 1, flightBookingChanged: 0, flightChangesDecided: 0, flightReadyToFinish: 0,
+    // Declutter: "not taken" and "yours in progress" are one row (the two counts never overlap, so they are added).
+    const queue = flightRows({ flightDealsNotTaken: 2, flightDealsMine: 1, flightBookingChanged: 0, flightChangesDecided: 0, flightReadyToFinish: 0,
       salesFlightChangesToDecide: null, salesTravellersToName: null } as unknown as Parameters<typeof flightRows>[0], null,
-    { ...NO_HOME_ROLES, flight: true })).toEqual(expect.arrayContaining([
-      expect.objectContaining({ key: 'flightDealsNotTaken', count: 2, href: '/app/flight' }),
-      expect.objectContaining({ key: 'flightDealsMine', count: 1 }),
-    ]));
+    { ...NO_HOME_ROLES, flight: true });
+    expect(queue[0]).toEqual(expect.objectContaining({ key: 'flightDealsNotTaken', label: 'Flight tasks to take or finish', count: 3, href: '/app/flight' }));
+    expect(queue.map((r) => r.key)).not.toContain('flightDealsMine');
     // Flight build (lead UI review, 5 Nov 2026; migration 0180): precise links per row; Sales rows open the one Deal.
     const precise = flightRows({ flightDealsNotTaken: 0, flightDealsMine: 0, flightBookingChanged: 1, flightChangesDecided: 1, flightReadyToFinish: 1,
       salesFlightChangesToDecide: 1, salesFlightChangesToDecideDealId: 'd-one', salesTravellersToName: 2, salesTravellersToNameDealId: null,
@@ -364,6 +351,7 @@ describe('homeRows: "What needs you" shows only counts that apply (plan T4)', ()
     expect(href('flightBookingChanged')).toBe('/app/flight?show=mine&only=booking_changed');
     expect(href('flightChangesDecided')).toBe('/app/flight?show=mine&only=change_decision');
     expect(href('flightReadyToFinish')).toBe('/app/flight?show=mine&only=ready');
+    expect(precise.find((r) => r.key === 'flightReadyToFinish')?.label).toBe('Tickets to mark done');
     expect(precise.find((r) => r.key === 'salesFlightChangesToDecide')).toMatchObject({ href: '/app/deals/d-one?tab=services', action: 'Open the deal' });
     expect(precise.find((r) => r.key === 'salesTravellersToName')).toMatchObject({ href: '/app/deals', action: 'Open deals' });
     // Contract Addendum 2 (R3): Flight sees the travellers Sales has named; the row shows only when there is one.
@@ -375,17 +363,18 @@ describe('homeRows: "What needs you" shows only counts that apply (plan T4)', ()
 
   it('Visa desk: one row that opens the desk in one click (no duplicate of the same number)', () => {
     const rows = homeRows({ ...ZERO, waitingForMe: 2, visaTasksWaiting: 2 }, { ...NO_HOME_ROLES, visa: true });
-    expect(rows).toEqual([expect.objectContaining({ key: 'visaTasksWaiting', count: 2, href: '/app/visa' })]);
+    expect(rows).toEqual([expect.objectContaining({ key: 'visaTasksWaiting', label: 'Visa and passport tasks to take or finish', count: 2, href: '/app/visa' })]);
   });
 
-  it('Accounts: reviews, receipts, reported payments and department costs; no Sales-only zeros', () => {
-    const rows = homeRows({ ...ZERO, waitingForMe: 4, receiptsToVerify: 2, claimsToProcess: 1, expensesToReview: 0 }, { ...NO_HOME_ROLES, accounts: true });
-    expect(rows.map((r) => [r.key, r.href])).toEqual([
-      ['waitingForMe', '/app/accounts?filter=needs_review'],
-      ['receiptsToVerify', '/app/accounts?filter=awaiting_verification'],
-      ['claimsToProcess', '/app/accounts/claims'],
-      ['expensesToReview', '/app/accounts/expenses'],
+  it('Accounts: Packages to approve, Customer payments to check, Receipts left unchecked only when above zero; no Department costs', () => {
+    const accounts = { ...NO_HOME_ROLES, accounts: true };
+    const counts: MyWorkCounts = { ...ZERO, waitingForMe: 4, receiptsToVerify: 2, claimsToProcess: 1, expensesToReview: 3 };
+    expect(homeRows(counts, accounts).map((r) => [r.key, r.label, r.href])).toEqual([
+      ['waitingForMe', 'Packages to approve', '/app/accounts'],
+      ['claimsToProcess', 'Customer payments to check', '/app/accounts/claims'],
+      ['receiptsToVerify', 'Receipts left unchecked', '/app/accounts/claims'],
     ]);
+    expect(keys({ ...counts, receiptsToVerify: 0 }, accounts)).toEqual(['waitingForMe', 'claimsToProcess']);
   });
 
   it('a count the database returned as null (not applicable) is hidden', () => {
@@ -399,7 +388,7 @@ describe('homeRows: "What needs you" shows only counts that apply (plan T4)', ()
   it('several roles: one combined "waiting" row plus each role\'s own rows', () => {
     const rows = homeRows({ ...ZERO, waitingForMe: 7 }, { ...NO_HOME_ROLES, bookings: true, purchase: true });
     expect(rows[0]).toMatchObject({ key: 'waitingForMe', label: 'Waiting for you across your roles', count: 7 });
-    expect(rows.map((r) => r.key)).toEqual(['waitingForMe', 'returnedToMe', 'missingDetails', 'intakeNeeded']);
+    expect(rows.map((r) => r.key)).toEqual(['waitingForMe', 'returnedToMe', 'intakeNeeded']);
   });
 
   it('homeWorkRoles follows the memberships and the Accounts menu rule', () => {
@@ -416,7 +405,7 @@ describe('homeRows: drafts read draftsToContinue (Batch 1), never waitingForMe',
   const bookings = { ...NO_HOME_ROLES, bookings: true };
   it('Sales: the drafts row shows draftsToContinue; no combined row', () => {
     const rows = homeRows({ ...ZERO, waitingForMe: 9, draftsToContinue: 2 }, bookings);
-    expect(rows[0]).toMatchObject({ key: 'draftsToContinue', label: 'Booking drafts you can continue', count: 2, href: '/app/deals' });
+    expect(rows[0]).toMatchObject({ key: 'draftsToContinue', label: 'Booking drafts to finish', count: 2, href: '/app/deals' });
     expect(rows.map((r) => r.key)).not.toContain('waitingForMe');
   });
 
@@ -424,7 +413,7 @@ describe('homeRows: drafts read draftsToContinue (Batch 1), never waitingForMe',
     const rows = homeRows({ ...ZERO, waitingForMe: 7, draftsToContinue: 2 }, { ...bookings, purchase: true });
     expect(rows.slice(0, 2)).toEqual([
       expect.objectContaining({ key: 'draftsToContinue', count: 2 }),
-      expect.objectContaining({ key: 'waitingForMe', count: 5, label: 'Purchase tasks not taken yet, or yours in progress', href: '/app/purchase' }),
+      expect.objectContaining({ key: 'waitingForMe', count: 5, label: 'Purchase tasks to take or finish', href: '/app/purchase' }),
     ]);
   });
 
@@ -434,44 +423,32 @@ describe('homeRows: drafts read draftsToContinue (Batch 1), never waitingForMe',
   });
 });
 
-describe('Home summary: never a total of overlapping rows (Echo M3, DA-134)', () => {
-  it('drafts and drafts missing details overlap, so the summary names no number', async () => {
+describe('Home summary: counts lists, never a total of overlapping rows (Echo M3, DA-134; declutter)', () => {
+  it('drafts missing details are part of the drafts, so there is one drafts row and the summary names the number of lists', async () => {
     const { homeSummary } = await import('@/views/home-view');
     const rows = homeRows({ ...ZERO, waitingForMe: 5, draftsToContinue: 5, missingDetails: 1, intakeNeeded: 2 }, { ...NO_HOME_ROLES, bookings: true, branchManager: true });
-    // 5 drafts (1 of them missing details) + 2 deals needing a booking = 7 pieces of work, not 8.
+    // 5 drafts (1 of them missing details) + 2 deals needing a booking: two lists with work, not 7 or 8 pieces of work.
     expect(rows.map((r) => [r.key, r.count])).toEqual([
       ['draftsToContinue', 5],
       ['returnedToMe', 0],
-      ['missingDetails', 1],
       ['intakeNeeded', 2],
     ]);
-    expect(homeSummary(rows)).toBe('Work is waiting for you below.');
-    expect(homeSummary(rows)).not.toMatch(/\d/);
+    expect(homeSummary(rows, true)).toBe('2 lists have work waiting for you in your branch.');
+    expect(homeSummary(rows)).toBe('2 lists have work waiting for you.');
     expect(homeSummary(homeRows(ZERO, { ...NO_HOME_ROLES, bookings: true }))).toBe('Nothing needs you right now.');
   });
 });
 
-describe('homeRows: quotation rows (Batch 3, FP-081)', () => {
+describe('homeRows: no quotation rows (declutter: Quotations are a hidden area)', () => {
   const sales = { ...NO_HOME_ROLES, bookings: true, quotations: true };
-  it('Sales who may see Quotations: "Quotation drafts to finish" and "Accepted quotations to link", each opening the list with the same filter in scope all', () => {
-    const rows = homeRows({ ...ZERO, quotationDraftsToFinish: 2, acceptedQuotesToLink: 0 }, sales);
-    expect(rows.slice(-2)).toEqual([
-      expect.objectContaining({ key: 'quotationDraftsToFinish', label: 'Quotation drafts to finish (yours)', count: 2, href: '/app/quotations?filter=to_finish&scope=all' }),
-      expect.objectContaining({ key: 'acceptedQuotesToLink', label: 'Accepted quotations to link to a deal (yours)', count: 0, href: '/app/quotations?filter=accepted_not_linked&scope=all' }),
-    ]);
+  it('Sales with the old Quotations flag and quotation counts in the read: no quotation row and no row to /app/quotations', () => {
+    const rows = homeRows({ ...ZERO, quotationDraftsToFinish: 2, acceptedQuotesToLink: 1 }, sales);
+    expect(rows.map((r) => r.key)).toEqual(['waitingForMe', 'returnedToMe', 'intakeNeeded']);
+    expect(rows.some((r) => r.href.startsWith('/app/quotations'))).toBe(false);
   });
-  it('Manager words name the branches', () => {
+  it('the same for a Manager', () => {
     const rows = homeRows({ ...ZERO, quotationDraftsToFinish: 1, acceptedQuotesToLink: 1 }, { ...sales, branchManager: true });
-    expect(rows.filter((r) => r.key === 'quotationDraftsToFinish')[0]?.label).toBe('Quotation drafts to finish (yours and your branches’)');
-  });
-  it('hidden without the Quotations menu rule, and when the count is null or missing (older database): never shown as 0', () => {
-    expect(keys({ ...ZERO, quotationDraftsToFinish: 3, acceptedQuotesToLink: 1 }, { ...NO_HOME_ROLES, bookings: true })).not.toContain('quotationDraftsToFinish');
-    expect(keys({ ...ZERO, quotationDraftsToFinish: null }, sales)).not.toContain('quotationDraftsToFinish');
-    expect(keys(ZERO, sales)).not.toContain('acceptedQuotesToLink');
-  });
-  it('every quotation row opens an address the menu offers, with a query', () => {
-    for (const row of homeRows({ ...ZERO, quotationDraftsToFinish: 1, acceptedQuotesToLink: 1 }, sales).filter((r) => r.key.startsWith('quotation') || r.key === 'acceptedQuotesToLink')) {
-      expect(row.href.split('?')[0]).toBe('/app/quotations');
-    }
+    expect(rows.map((r) => r.key)).toEqual(['waitingForMe', 'returnedToMe', 'intakeNeeded']);
+    expect(rows.some((r) => r.href.startsWith('/app/quotations'))).toBe(false);
   });
 });

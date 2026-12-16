@@ -53,48 +53,56 @@ export function dealsWorkHref(filter: HomeDealsWorkFilter, work: HomeDealsWork |
 export type FlightMoneyHomeKey = 'flightPaymentsReturned' | 'flightPaymentsMissing' | 'flightFaresToApprove';
 
 /**
+ * Declutter (build contract section 4): the words of every kept Home row,
+ * one place for the view and the tests. Rows not listed here keep the words
+ * their own module gives them (Flight changes, Visa handovers and similar).
+ */
+export const HOME_ROW_LABEL = {
+  returnedToMe: 'Returned by Accounts',
+  /** missingDetails and draftsToContinue are one row; its count is the drafts, never the two added up. */
+  drafts: 'Booking drafts to finish',
+  intakeNeeded: 'Confirmed deals needing a booking',
+  acrossRoles: 'Waiting for you across your roles',
+  purchaseQueue: 'Purchase tasks to take or finish',
+  purchaseNotTaken: 'Purchase tasks not taken yet',
+  purchaseWaitingForGoAhead: 'Hotel tasks waiting for package approval',
+  purchaseCostsWaitingForManager: 'Costs above budget waiting for the Manager',
+  purchaseBookingChanged: 'Bookings changed on your tasks',
+  flightQueue: 'Flight tasks to take or finish',
+  flightReadyToFinish: 'Tickets to mark done',
+  visaQueue: 'Visa and passport tasks to take or finish',
+  packagesToApprove: 'Packages to approve',
+  claimsToProcess: 'Customer payments to check',
+  receiptsToVerify: 'Receipts left unchecked',
+  managerApprovals: 'Approvals waiting for you',
+} as const;
+
+/**
  * UX redesign R2 (SL-1, design plan 2.2): what a row's button does and to how
- * many, so the button is named for the count ("Open 3 drafts", "Verify 2
- * receipts"). [verb, one, many]; many defaults to one + "s".
+ * many, so the button is named for the count ("Open 3 drafts", "Check 2
+ * payments"). [verb, one, many]; many defaults to one + "s". Declutter: rows
+ * that are never shown any more (hidden areas) have no entry.
  */
 const ROW_BUTTON: Partial<Record<HomeRow['key'], readonly [string, string, string?]>> = {
   draftsToContinue: ['Open', 'draft'],
   returnedToMe: ['Fix', 'booking'],
-  missingDetails: ['Complete', 'draft'],
   intakeNeeded: ['Start', 'booking'],
-  quotationDraftsToFinish: ['Finish', 'draft'],
-  acceptedQuotesToLink: ['Link', 'quotation'],
-  receiptsToVerify: ['Verify', 'receipt'],
+  receiptsToVerify: ['Check', 'receipt'],
   claimsToProcess: ['Check', 'payment'],
-  expensesToReview: ['Review', 'cost'],
   visaTasksWaiting: ['Open', 'task'],
   purchaseTasksNotTaken: ['Open', 'task'],
   purchaseWaitingForGoAhead: ['Open', 'task'],
   purchaseCostsWaitingForManager: ['Open', 'task'],
-  paymentRequestsReturned: ['Fix', 'request'],
-  supplierInvoicesMissing: ['Open', 'task'],
-  goAheadToApprove: ['Review', 'request'],
-  supplierPaymentsToApprove: ['Approve', 'payment'],
-  supplierPaymentsToRecord: ['Record', 'payment'],
-  supplierPaymentsToVerify: ['Verify', 'payment'],
-  supplierDocumentsToReview: ['Check', 'document'],
-  fundingToApprove: ['Approve', 'request'],
-  fundingToRecover: ['Open', 'request'],
   managerApprovals: ['Open', 'approval'],
-  flightDealsNotTaken: ['Open', 'flight'],
-  flightDealsMine: ['Open', 'flight'],
+  flightDealsNotTaken: ['Open', 'task'],
   flightBookingChanged: ['Review', 'change'],
   flightChangesDecided: ['See', 'decision'],
   flightTravellersNamed: ['See', 'traveller'],
-  flightReadyToFinish: ['Finish', 'flight'],
-  flightPaymentsReturned: ['Fix', 'payment'],
-  flightPaymentsMissing: ['Pay', 'batch', 'batches'],
+  flightReadyToFinish: ['Finish', 'ticket'],
   salesFlightChangesToDecide: ['Decide', 'change'],
   salesTravellersToName: ['Name', 'traveller'],
   visaApplicantsWaitingResult: ['Open', 'traveller'],
   visaHandoverPending: ['Finish', 'handover'],
-  visaFeesReturned: ['Fix', 'fee'],
-  visaFeesWithoutReceipt: ['Open', 'fee'],
   visaTravellerChanged: ['Review', 'change'],
   salesVisaResultsToSee: ['See', 'result'],
   purchaseBookingChanged: ['Review', 'change'],
@@ -104,9 +112,8 @@ const ROW_BUTTON: Partial<Record<HomeRow['key'], readonly [string, string, strin
 const WAITING_BUTTON: Record<string, readonly [string, string, string?]> = {
   '/app/deals': ['Open', 'draft'],
   '/app/purchase': ['Open', 'task'],
-  '/app/flight': ['Open', 'task'],
   '/app/visa': ['Open', 'task'],
-  '/app/accounts': ['Review', 'booking'],
+  '/app/accounts': ['Review', 'package'],
 };
 
 /**
@@ -118,7 +125,7 @@ const WAITING_BUTTON: Record<string, readonly [string, string, string?]> = {
 export function homeRowButtonText(row: Pick<HomeRow, 'key' | 'count' | 'href' | 'action' | 'label'>): string {
   if (row.action.startsWith('Open the ')) return row.action;
   const path = row.href.split(/[?#]/)[0]!;
-  const words = row.key === 'waitingForMe' && row.label !== 'Waiting for you across your roles' ? WAITING_BUTTON[path] : ROW_BUTTON[row.key];
+  const words = row.key === 'waitingForMe' && row.label !== HOME_ROW_LABEL.acrossRoles ? WAITING_BUTTON[path] : ROW_BUTTON[row.key];
   if (!words) return `Open ${plural(row.count, 'waiting', 'waiting')}`;
   const [verb, one, many] = words;
   return `${verb} ${plural(row.count, one, many)}`;
@@ -131,5 +138,28 @@ export function homeRowButtonText(row: Pick<HomeRow, 'key' | 'count' | 'href' | 
  * gallery) every row shows, as before. Every page still decides access itself.
  */
 export function homeRowsFor(rows: HomeRow[], sections?: SectionsViewer): HomeRow[] {
-  return sections ? rows.filter((r) => mayOpenAddress(sections, r.href)) : rows;
+  const kept = withoutCoveredRows(rows);
+  return sections ? kept.filter((r) => mayOpenAddress(sections, r.href)) : kept;
+}
+
+/**
+ * Declutter: one row per list. When the person's own waiting row already is
+ * the Purchase queue ("Purchase tasks to take or finish", tasks not taken plus
+ * their own in progress), the separate "not taken yet" row would repeat part
+ * of the same number, so it is left out.
+ */
+export function withoutCoveredRows(rows: HomeRow[]): HomeRow[] {
+  const purchaseQueue = rows.some((r) => r.key === 'waitingForMe' && r.label === HOME_ROW_LABEL.purchaseQueue);
+  return purchaseQueue ? rows.filter((r) => r.key !== 'purchaseTasksNotTaken') : rows;
+}
+
+/**
+ * The header line (build contract section 4): how many lists have work
+ * waiting, never a total of their overlapping counts. A Manager's lists cover
+ * the branch.
+ */
+export function homeSummaryText(rows: Pick<HomeRow, 'count'>[], branchManager = false): string {
+  const waiting = rows.filter((r) => r.count > 0).length;
+  if (waiting === 0) return 'Nothing needs you right now.';
+  return `${plural(waiting, 'list has', 'lists have')} work waiting for you${branchManager ? ' in your branch' : ''}.`;
 }

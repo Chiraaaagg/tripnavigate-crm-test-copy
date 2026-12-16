@@ -22,3 +22,30 @@ export function depositSlipRequestId(depositRequestId: string): string {
   const h = b.toString('hex');
   return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
 }
+
+/**
+ * Declutter DC4: request id of the staged receipt proof of one "Record
+ * receipt" submission (same derivation as the deposit slip, another prefix).
+ * A retry of the same form replays the same staged proof.
+ */
+export function receiptProofRequestId(receiptRequestId: string): string {
+  const hash = createHash('sha1')
+    .update(Buffer.concat([bytes(NAMESPACE), Buffer.from(`receipt-proof:${receiptRequestId.toLowerCase()}`, 'utf8')]))
+    .digest();
+  const b = Buffer.from(hash.subarray(0, 16));
+  b[6] = (b[6]! & 0x0f) | 0x50;
+  b[8] = (b[8]! & 0x3f) | 0x80;
+  const h = b.toString('hex');
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
+}
+
+/**
+ * Declutter DC4: the request id the database gives an inner step of a DC
+ * command, authz.dc_request(tag, request) = md5('dc-' || tag || ':' || request)::uuid
+ * (20261214000410). The "Record receipt" fallback records with the id of the
+ * inner record step, so a retry of the same form never makes a second receipt.
+ */
+export function dcInnerRequestId(tag: 'record' | 'claim', requestId: string): string {
+  const h = createHash('md5').update(`dc-${tag}:${requestId.toLowerCase()}`, 'utf8').digest('hex');
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
+}

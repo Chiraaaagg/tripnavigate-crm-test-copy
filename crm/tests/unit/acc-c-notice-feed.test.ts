@@ -88,6 +88,19 @@ describe('GET /api/notices (noticeFeedResponse)', () => {
     expect(await (await noticeFeedResponse(url('view=count'), { sessionState: 'ok', client: f.client })).json()).toEqual({ unreadCount: 3, urgentCount: 1 });
     expect(f.calls.map((c) => c.args)).toEqual([{ p_before_seq: 9, p_limit: 50 }, {}]);
   });
+
+  it('Declutter (DC6): serves package_approved and older closed-area notices unchanged; nothing is dropped by kind or link', async () => {
+    const pkg = { ...NOTICE, noticeId: '44444444-4444-4444-8444-444444444444', seq: 8, kind: 'package_approved', params: { dealReference: 'SYN-DEL-001', department: 'purchase', status: '3' } };
+    const old = {
+      ...NOTICE, noticeId: '55555555-5555-4555-8555-555555555555', seq: 6, kind: 'payment_to_record', department: null, taskId: null,
+      params: { refNo: 'SP-2026-000043' }, link: { kind: 'supplier_payment', id: '66666666-6666-4666-8666-666666666666' },
+    };
+    const inbox = { ...INBOX, latestSeq: 8, unreadCount: 3, items: [pkg, NOTICE, old] };
+    const f = fakeClient(() => ({ data: inbox, error: null }));
+    const res = await noticeFeedResponse(url('view=inbox'), { sessionState: 'ok', client: f.client });
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual(inbox);
+  });
 });
 
 describe('browser fetch client', () => {

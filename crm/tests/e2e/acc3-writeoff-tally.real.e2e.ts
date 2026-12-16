@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { expect, test } from '@playwright/test';
+import { expect, type Page, test } from '@playwright/test';
 import {
   ROUTES, USERS, type UserKey, allowedOutbound, approveBooking, asUser, bookingWithTrip, configured, dayFromToday, entityId, freshDeal, noServiceWorker,
   prepareUsers, q, restoreSwitches3, saveSwitches3, session, stamp, switchesOn3, verifiedCash,
@@ -7,9 +7,33 @@ import {
 
 /**
  * Accounts Phase 3 test plan 16.4, journeys 3 (write-off, 6.6) and 4 (Tally
- * import file and matching upload, 7.1-7.4), Track T, written from the
- * contract. Production build on the disposable stack. The CRM never contacts
- * Tally: the Day Book file is built here from the frozen lines (synthetic).
+ * import file and matching upload, 7.1-7.4), in the declutter form (build
+ * contract sections 2 and 8, owner 3 December 2026). Production build on the
+ * disposable stack, synthetic data only.
+ *
+ * Small balances (write-offs) and Tally are hidden areas
+ * (src/app/app/hidden-areas.ts: `small_balances`, `tally`, and
+ * `accounts_settings` for the Settings Accounts area that held the mapping).
+ * Before the change these journeys proposed, approved and undid a write-off
+ * through Accounts › Small balances and Approvals, and made, downloaded and
+ * matched a Tally file through Accounts › Tally. None of those screens can be
+ * opened now, so the journeys prove the closure, with the per-entity
+ * write-off and Tally switches On for the run (the hidden area wins over the
+ * switch):
+ *
+ *   3. for Accounts and the branch Manager: no menu link, and Accounts ›
+ *      Small balances and its monthly list show "Page not found" (a kept
+ *      page opens first, so the session is good);
+ *   4. for Accounts, with a real Tally file made through the database
+ *      command: no menu link; Accounts › Tally, the file's left-out list, a
+ *      match page, Settings › Accounts and its Tally mapping show "Page not
+ *      found"; the file's XML and CSV downloads answer 404 and no download is
+ *      audited.
+ *
+ * The old rules stay covered by the database suites:
+ * tests/db/acc3-b-write-off.test.ts, tests/db/acc2d-tally-notices.test.ts
+ * and the Tally suites. Item 9: the CRM never contacts Tally (no outbound
+ * request).
  */
 
 test.describe.configure({ mode: 'serial' });
@@ -27,9 +51,22 @@ test.afterAll(async () => {
   await restoreSwitches3();
 });
 
-const SELLING_WO = '4567800';
-type Dues = { balancePaise: string; creditPaise: string; writeOff: null | { refNo: string; status: string; amountPaise: string; direction: string } };
-const dues = (dealId: string) => asUser<Dues>(USERS.accA.id, 'select public.deal_dues($1) as r', [dealId]);
+/** The closed Small balances pages (contract 2.1). */
+const SMALL_BALANCES_PAGES = [ROUTES.smallBalances, `${ROUTES.smallBalances}/monthly`] as const;
+
+/** Declutter (contract section 2): a hidden address shows the "Page not found" screen and never sends to sign-in. */
+async function expectNotFound(page: Page, path: string) {
+  await page.goto(path);
+  await expect(page.getByText('Page not found', { exact: true }), path).toBeVisible();
+  await expect(page, path).not.toHaveURL(/\/sign-in/);
+}
+
+/** A kept address opens inside the staff frame (positive control for expectNotFound). */
+async function expectOpen(page: Page, path: string) {
+  await page.goto(path);
+  await expect(page.getByRole('navigation', { name: 'Main' }), path).toBeVisible();
+  await expect(page.getByText('Page not found', { exact: true }), path).toHaveCount(0);
+}
 
 /**
  * SYNTHETIC FIXTURE STEP: the Deal's billing profile gets a customer party (owner SQL), then Accounts names its Tally
@@ -57,184 +94,53 @@ async function fillMapping(): Promise<void> {
   }
 }
 
-let writeOffDeal = '';
-let writeOffRef = '';
-
-test('3. write-off: small balance after the trip → proposed → approved by the Manager → dues zero → Journal in the Tally file → undone', async ({ browser }) => {
-  writeOffRef = `ACC3WO-${stamp}`;
-  writeOffDeal = await freshDeal(writeOffRef);
-  const v = await bookingWithTrip(writeOffDeal, -10, -5, 31, { selling: SELLING_WO });
-  await approveBooking(writeOffDeal, v.versionId);
-  // Customer paid all but ₹300 (30000 paise ≤ the ₹5,000 limit).
-  await verifiedCash(writeOffDeal, String(BigInt(SELLING_WO) - 30000n), 31);
-  expect((await dues(writeOffDeal)).balancePaise).toBe('30000');
-
-  // Accounts › Small balances lists the Deal; Accounts proposes (whole balance, B3).
+test('3. write-offs: Accounts › Small balances cannot be opened by Accounts or the Manager, with the write-off switch On', async ({ browser }) => {
   const acc = await session(browser, 'accA', secrets);
-  await acc.page.goto(ROUTES.smallBalances);
-  await expect(acc.page.getByText(writeOffRef).first()).toBeVisible();
-  const proposed = await asUser<{ writeOffId?: string; id?: string }>(USERS.accA.id, 'select public.write_off_propose($1, $2::jsonb, $3) as r', [writeOffDeal,
-    JSON.stringify({ direction: 'due', amountPaise: '30000', reason: 'Synthetic: ₹300 left after the trip, not worth chasing' }), randomUUID()]);
-  const woId = proposed.writeOffId ?? proposed.id!;
-  // Notice 41 to the approvers (branch Manager, not the proposer).
-  await expect.poll(async () => (await q<{ r: string }>(`select recipient_user_id as r from public.staff_notices where kind = 'write_off_to_approve'
-    and subject_id = $1`, [woId])).map((x) => x.r)).toContain(USERS.manager.id);
-
-  // Manager approves in Approvals › Write-offs (binding the amount the screen showed).
   const mgr = await session(browser, 'manager', secrets);
-  await mgr.page.goto(ROUTES.approvals);
-  await expect(mgr.page.getByText(/Write-offs/).first()).toBeVisible();
-  const row = (await q<{ row_version: number; ref_no: string }>('select row_version, ref_no from public.deal_write_offs where id = $1', [woId]))[0]!;
-  expect(row.ref_no).toMatch(/^WO-[0-9]{4}-[0-9]{6}$/);
-  await expect(mgr.page.getByText(row.ref_no).first()).toBeVisible();
-  await asUser(USERS.manager.id, 'select public.write_off_decide($1, $2, $3::bigint, $4, $5, $6) as r', [woId, 'approve', '30000', null, row.row_version, randomUUID()]);
-
-  // Dues zero; the dues line says who wrote it off; no journal entry, money held unchanged.
-  const after = await dues(writeOffDeal);
-  expect(after.balancePaise).toBe('0');
-  expect(after.writeOff).toMatchObject({ refNo: row.ref_no, status: 'approved', amountPaise: '30000', direction: 'due' });
-  expect((await q<{ n: number }>(`select count(*)::int as n from public.finance_journal_entries where deal_id = $1 and kind not like 'receipt_%'`,
-    [writeOffDeal]))[0]!.n).toBe(0);
-  const so = await session(browser, 'sales', secrets);
-  // UX redesign R2: the dues card (with the write-off line) is on the Deal's Money tab.
-  await so.page.goto(ROUTES.deal(writeOffDeal, 'money'));
-  await expect(so.page.getByText(/Written off ₹300(\.00)? by /).first()).toBeVisible();
-
-  // Tally file carries the Journal (write_off_due mapping row; customer ledger from the party).
-  await fillMapping();
-  await partyWithTallyName(writeOffDeal, `Synthetic WO Customer ${stamp}`);
-  const file = await asUser<{ exportId: string; exportNo?: string; lines: number }>(USERS.accA.id,
-    'select public.accounts_tally_file_create($1, $2::date, $3::date, $4::text[], $5::uuid[], $6, $7, $8) as r',
-    [await entityId(), dayFromToday(-1), dayFromToday(0), ['write_off'], null, false, null, randomUUID()]);
-  const lines = await q<{ values: Record<string, unknown> }>('select "values" from public.tally_export_lines where export_id = $1', [file.exportId]);
-  const journal = lines.find((l) => String(l.values.reference ?? '').startsWith('WO-'));
-  expect(journal, 'the write-off Journal line').toBeDefined();
-  expect(journal!.values).toMatchObject({ voucherType: 'Journal', reference: row.ref_no });
-  expect(String(journal!.values.narration)).toMatch(/\| TN:TE-[0-9]{4}-[0-9]{6}\/[0-9]+$/);
-
-  // Undone by the branch Manager with a reason: the balance is back; the exported Journal stays exported (changed since file).
-  const rv = (await q<{ v: number }>('select row_version as v from public.deal_write_offs where id = $1', [woId]))[0]!.v;
-  await asUser(USERS.manager.id, 'select public.write_off_undo($1, $2, $3, $4) as r', [woId, rv, 'Synthetic: customer offered to pay the ₹300 after all',
-    randomUUID()]);
-  expect((await dues(writeOffDeal)).balancePaise).toBe('30000');
-  expect((await q<{ s: string }>(`select status as s from public.tally_records where record_kind = 'write_off' and record_id = $1`, [woId]))[0]!.s).toBe('exported');
-  // Notice 42 (undone) to the proposer; no amount in any notice.
-  const n42 = await q<{ params: Record<string, unknown> }>(`select params from public.staff_notices where kind = 'write_off_decided' and subject_id = $1`, [woId]);
-  expect(n42.length).toBeGreaterThan(0);
-  expect(JSON.stringify(n42)).not.toMatch(/30000|300\.00/);
+  for (const [who, page] of [['Accounts', acc.page], ['Manager', mgr.page]] as const) {
+    // Positive control: the person is signed in and a kept page opens, so "Page not found" below is the gate, not a broken session.
+    await expectOpen(page, who === 'Accounts' ? '/app/accounts' : ROUTES.approvals);
+    await expect(page.locator('nav[aria-label="Main"] a[href^="/app/accounts/small-balances"]'), `${who}: no Small balances menu link`).toHaveCount(0);
+    for (const path of SMALL_BALANCES_PAGES) await expectNotFound(page, path);
+  }
   await noServiceWorker(acc.page);
-  await Promise.all([acc.ctx.close(), mgr.ctx.close(), so.ctx.close()]);
+  await Promise.all([acc.ctx.close(), mgr.ctx.close()]);
 });
 
-test('4. Tally: mapping → preview → file → left-out list → second file leaves entries out → Day Book uploaded → matched and one amount exception', async ({ browser }) => {
+test('4. Tally: Accounts › Tally, its mapping, file, left-out and match pages and the file downloads cannot be opened, with the Tally switches On', async ({ browser }) => {
+  // A real Tally import file in the database (fixture through the database command the hidden screen used to call), so the
+  // closed download below refuses an existing file, not only an unknown id.
   await fillMapping();
-  // Two Deals with verified bank receipts today: one with a Tally party name, one without (left out: party_not_mapped).
   const mapped = await freshDeal(`ACC3TL-${stamp}-1`);
   const v1 = await bookingWithTrip(mapped, 15, 18, 41);
   await approveBooking(mapped, v1.versionId);
   await partyWithTallyName(mapped, `Synthetic Tally Customer ${stamp}`);
   await verifiedCash(mapped, '250000', 41);
-  await verifiedCash(mapped, '150000', 42);
-  const unmapped = await freshDeal(`ACC3TL-${stamp}-2`);
-  const v2 = await bookingWithTrip(unmapped, 15, 18, 43);
-  await approveBooking(unmapped, v2.versionId);
-  await verifiedCash(unmapped, '120000', 43);
-
-  // Accounts › Tally: "Make Tally file" with the preview of what goes in and what is left out and why.
-  const acc = await session(browser, 'accA', secrets);
-  const downloads: string[] = [];
-  acc.page.on('download', (d) => downloads.push(d.suggestedFilename()));
-  const t0 = (await q<{ t: string }>('select now()::text as t'))[0]!.t;
-  const today = dayFromToday(0);
-  await acc.page.goto(ROUTES.tally);
-  const make = acc.page.getByRole('form', { name: 'Make Tally file' });
-  await make.getByLabel('From (accounting date)').fill(today);
-  await make.getByLabel('To', { exact: true }).fill(today);
-  for (const kind of ['Supplier payments', 'Supplier refunds', 'Write-offs']) await make.getByLabel(kind, { exact: true }).uncheck();
-  await make.getByRole('button', { name: 'Show what goes in' }).click();
-  const look = make.getByRole('region', { name: 'What the file would hold' });
-  await expect(look.getByText(/ left out$/).first()).toBeVisible();
-  await expect(look.getByText('The customer has no Tally party name').first()).toBeVisible();
-  const preview = await asUser<{ lines?: unknown[]; included?: unknown[]; leftOut: Array<{ reason: string }> }>(USERS.accA.id,
-    'select public.accounts_tally_file_preview($1, $2::date, $3::date, $4::text[], $5::uuid[]) as r',
-    [await entityId(), today, today, ['journal_entry'], null]);
-  expect(preview.leftOut.map((l) => l.reason)).toContain('party_not_mapped');
-  await make.getByRole('button', { name: 'Make Tally file' }).click();
-  await expect(make.getByText(/^Tally file TE-[0-9]{4}-[0-9]{6}: /)).toBeVisible();
-  await expect.poll(async () => (await q<{ n: number }>(`select count(*)::int as n from public.tally_exports where format = 'xml' and created_at > $1::timestamptz`, [t0]))[0]!.n)
-    .toBe(1);
-  const [first] = await q<{ id: string; export_no: string }>(`select id, export_no from public.tally_exports where format = 'xml' and created_at > $1::timestamptz
-    order by created_at desc limit 1`, [t0]);
-  // Left-out list on the file; XML download (attachment <file number>.xml, audited).
-  const left = await asUser<{ items: Array<{ reason: string }> }>(USERS.accA.id, 'select public.accounts_tally_export_left_out($1, $2, $3) as r', [first!.id, null, 100]);
-  expect(left.items.map((i) => i.reason)).toContain('party_not_mapped');
-  const xml = await acc.page.request.get(`/app/accounts/tally/exports/${first!.id}/xml`);
-  expect(xml.status()).toBe(200);
-  expect(xml.headers()['content-disposition']).toContain(`${first!.export_no}.xml`);
-  expect(xml.headers()['cache-control']).toContain('no-store');
-  const text = await xml.text();
-  expect(text.startsWith('<?xml')).toBe(true);
-  expect(text).toContain('<TALLYREQUEST>Import Data</TALLYREQUEST>');
-  expect(text).toContain('<SVCURRENTCOMPANY>Synthetic Copy Company</SVCURRENTCOMPANY>');
-  expect(text).not.toMatch(/<VOUCHERNUMBER>|GSTIN|Synthetic Payer/);
-  expect((await q<{ n: number }>(`select count(*)::int as n from public.audit_events where action = 'accounts.tally_file.downloaded' and target_id = $1`,
-    [first!.id]))[0]!.n).toBe(1);
-  void downloads;
-
-  // A second file leaves the exported entries out (already_in_file) unless included again with a reason.
-  const second = await asUser<{ exportId: string } | null>(USERS.accA.id,
+  const file = await asUser<{ exportId: string }>(USERS.accA.id,
     'select public.accounts_tally_file_create($1, $2::date, $3::date, $4::text[], $5::uuid[], $6, $7, $8) as r',
-    [await entityId(), dayFromToday(0), dayFromToday(0), ['journal_entry'], null, false, null, randomUUID()]).catch((e: { message: string }) => {
-    expect(e.message).toBe('nothing_to_export');
-    return null;
-  });
-  if (second) {
-    const left2 = await asUser<{ items: Array<{ reason: string }> }>(USERS.accA.id, 'select public.accounts_tally_export_left_out($1, $2, $3) as r', [second.exportId, null, 100]);
-    expect(left2.items.map((i) => i.reason)).toContain('already_in_file');
+    [await entityId(), dayFromToday(0), dayFromToday(0), ['journal_entry'], null, false, null, randomUUID()]);
+  const [made] = await q<{ format: string }>('select format from public.tally_exports where id = $1', [file.exportId]);
+  expect(made?.format, 'the fixture file exists').toBe('xml');
+
+  const acc = await session(browser, 'accA', secrets);
+  await expectOpen(acc.page, '/app/accounts');
+  const menu = acc.page.locator('nav[aria-label="Main"]');
+  await expect(menu.locator('a[href^="/app/accounts/tally"]'), 'no Tally menu link').toHaveCount(0);
+  await expect(menu.getByRole('link', { name: 'Tally', exact: true })).toHaveCount(0);
+  for (const path of [ROUTES.tally, `/app/accounts/tally/exports/${file.exportId}/left-out`, `/app/accounts/tally/matches/${randomUUID()}`,
+    '/app/admin/accounts/tally-mapping', '/app/admin/accounts']) {
+    await expectNotFound(acc.page, path);
   }
-
-  // Day Book exported from the copy company (synthetic): one voucher per line, one with a different amount, one unknown tag.
-  const frozen = await q<{ line_no: number; values: { narration: string; date: string; voucherType: string; entries: Array<{ debitPaise?: string; creditPaise?: string }> } }>(
-    'select line_no, "values" from public.tally_export_lines where export_id = $1 order by line_no', [first!.id]);
-  expect(frozen.length).toBeGreaterThanOrEqual(2);
-  const rupees = (p: bigint) => `${p / 100n}.${String(p % 100n).padStart(2, '0')}`;
-  const vouchers = frozen.map((l, i) => {
-    const amount = BigInt(l.values.entries.find((e) => e.debitPaise)?.debitPaise ?? '0');
-    const shown = i === 1 ? amount + 100n : amount;
-    return `<VOUCHER VCHTYPE="${l.values.voucherType}" ACTION="Create"><DATE>${l.values.date}</DATE><VOUCHERTYPENAME>${l.values.voucherType}</VOUCHERTYPENAME>`
-      + `<VOUCHERNUMBER>${100 + i}</VOUCHERNUMBER><NARRATION>${l.values.narration.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</NARRATION>`
-      + `<ALLLEDGERENTRIES.LIST><LEDGERNAME>Synthetic Bank A/c</LEDGERNAME><ISDEEMEDPOSITIVE>Yes</ISDEEMEDPOSITIVE><AMOUNT>-${rupees(shown)}</AMOUNT></ALLLEDGERENTRIES.LIST>`
-      + `</VOUCHER>`;
-  });
-  vouchers.push(`<VOUCHER VCHTYPE="Receipt" ACTION="Create"><DATE>${frozen[0]!.values.date}</DATE><VOUCHERTYPENAME>Receipt</VOUCHERTYPENAME><VOUCHERNUMBER>999</VOUCHERNUMBER>`
-    + `<NARRATION>Entered by hand, no tag</NARRATION><ALLLEDGERENTRIES.LIST><LEDGERNAME>Synthetic Bank A/c</LEDGERNAME><AMOUNT>-10.00</AMOUNT></ALLLEDGERENTRIES.LIST></VOUCHER>`);
-  // ASSUMPTION: the parser (tally-daybook.ts) reads TallyPrime's Day Book XML export: ENVELOPE > BODY > DATA > TALLYMESSAGE > VOUCHER.
-  const dayBook = `<?xml version="1.0" encoding="UTF-8"?>\n<ENVELOPE><HEADER><TALLYREQUEST>Export Data</TALLYREQUEST></HEADER><BODY><DATA>`
-    + vouchers.map((v) => `<TALLYMESSAGE xmlns:UDF="TallyUDF">${v}</TALLYMESSAGE>`).join('') + `</DATA></BODY></ENVELOPE>`;
-
-  // "Upload Tally vouchers": check the file (nothing changes), review, Apply (bound to the proposal hash).
-  await acc.page.goto(ROUTES.tally);
-  const up = acc.page.getByRole('form', { name: 'Upload Tally vouchers' });
-  await up.locator('input[type=file]').setInputFiles({ name: `daybook-${stamp}.xml`, mimeType: 'application/xml', buffer: Buffer.from(dayBook) });
-  await up.getByRole('button', { name: 'Check the file' }).click();
-  await expect(up.getByText(/amount differs —/i).first()).toBeVisible({ timeout: 30_000 });
-  await expect(up.getByText(/no tn: tag —/i).first()).toBeVisible();
-  await up.getByRole('link', { name: /Review and apply/ }).click();
-  await acc.page.getByRole('button', { name: 'Apply', exact: true }).first().click();
-  await acc.page.getByRole('dialog').getByRole('button', { name: 'Apply', exact: true }).click();
-  await expect.poll(async () => (await q<{ s: string }>(`select status as s from public.tally_match_batches order by staged_at desc limit 1`))[0]?.s, { timeout: 30_000 })
-    .toBe('applied');
-  const recs = await q<{ status: string; voucher_ref: string | null; exception_tally_amount_paise: string | null }>(
-    `select t.status, t.voucher_ref, t.exception_tally_amount_paise::text from public.tally_export_lines l join public.tally_records t on t.id = l.tally_record_id
-     where l.export_id = $1 order by l.line_no`, [first!.id]);
-  expect(recs.filter((r) => r.status === 'matched').length).toBe(recs.length - 1);
-  expect(recs[1]).toMatchObject({ status: 'exception' });
-  expect(recs[1]!.exception_tally_amount_paise).not.toBeNull();
-  // The existing tally_exception notice fires for the exception owner.
-  expect((await q<{ n: number }>(`select count(*)::int as n from public.staff_notices where kind = 'tally_exception' and created_at > now() - interval '10 minutes'`))[0]!.n)
-    .toBeGreaterThan(0);
+  // The downloads answer 404 and nothing is downloaded or audited as downloaded.
+  const xml = await acc.page.request.get(`/app/accounts/tally/exports/${file.exportId}/xml`, { maxRedirects: 0 });
+  expect(xml.status(), 'the XML download of an existing file answers not found').toBe(404);
+  expect(await xml.text()).not.toContain('<TALLYREQUEST>');
+  const csv = await acc.page.request.get(`/app/accounts/tally/exports/${file.exportId}/csv`, { maxRedirects: 0 });
+  expect(csv.status(), 'the CSV download answers not found').toBe(404);
+  expect((await q<{ n: number }>(`select count(*)::int as n from public.audit_events where action = 'accounts.tally_file.downloaded' and target_id = $1`,
+    [file.exportId]))[0]!.n).toBe(0);
+  await noServiceWorker(acc.page);
   await acc.ctx.close();
-  void unmapped;
 });
 
 test('9. no outbound request except the app and the local Supabase (the CRM never contacts Tally)', () => {

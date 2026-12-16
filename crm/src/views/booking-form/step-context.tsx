@@ -120,7 +120,10 @@ export function FormStepProvider({ initialStep, hrefs, children }: { initialStep
       }
       if (focus === false) return;
       afterPaint(() => {
-        const el = (focus?.fieldId ? document.getElementById(focus.fieldId) : null) ?? document.getElementById(HEADING_ID[next]);
+        const raw = focus?.fieldId ? document.getElementById(focus.fieldId) : null;
+        // A focus alias (data-focus-target, e.g. the "Before you submit" ids) names the element to focus.
+        const alias = raw?.dataset.focusTarget ? document.getElementById(raw.dataset.focusTarget) : null;
+        const el = alias ?? raw ?? document.getElementById(HEADING_ID[next]);
         if (!el) return;
         if (focus?.fieldId) {
           focusEl(el);
@@ -140,7 +143,21 @@ export function FormStepProvider({ initialStep, hrefs, children }: { initialStep
       const raw = document.getElementById(`${id}-heading`) ?? document.getElementById(id);
       if (!raw) return false;
       const alias = raw.dataset.focusTarget ? document.getElementById(raw.dataset.focusTarget) : null;
+      // An anchor whose target is not on the page is not found (the caller then tries its fallback heading);
+      // focusing the hidden anchor itself would silently do nothing.
+      if (raw.dataset.focusTarget && !alias) return false;
       const el = alias ?? raw;
+      // A target that opens a drawer first (data-focus-opens, e.g. a flight's "Edit" button for missing
+      // flight times): show its step, then activate it; the drawer moves focus to its own first field.
+      if (alias && raw.dataset.focusOpens === 'true') {
+        const s0 = stepOf(el);
+        if (s0 && s0 !== stepRef.current) go(s0, false);
+        afterPaint(() => {
+          el.focus({ preventScroll: true });
+          el.click();
+        });
+        return true;
+      }
       const s = stepOf(el);
       if (s && s !== stepRef.current) {
         go(s, { fieldId: id });

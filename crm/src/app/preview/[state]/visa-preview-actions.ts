@@ -7,6 +7,8 @@
  * synthetic answers; the gallery is a 404 outside the local preview mode.
  */
 
+import { PAYMENTS_MADE_DONE_TEXT } from '@/modules/payments-made/contracts';
+
 type Result = { ok: true; data?: unknown; message: string } | { ok: false; code: string; message: string; fields?: string[] };
 
 async function settle<T>(value: T): Promise<T> {
@@ -71,11 +73,8 @@ export async function vsReapplied(): Promise<Result> {
 export async function vsFeeSent(): Promise<Result> {
   return ok('Synthetic preview: fee sent to Accounts.');
 }
-export async function vsFeeLocked(): Promise<Result> {
-  return no('cost_locked', 'This fee is with Accounts and cannot be changed now.');
-}
 export async function vsOtherCost(): Promise<Result> {
-  return ok('Synthetic preview: cost saved. Attach the receipt and send it to Accounts.');
+  return ok('Synthetic preview: cost saved.');
 }
 export async function vsConfirmed(): Promise<Result> {
   return ok('Synthetic preview: traveller change checked.');
@@ -85,6 +84,16 @@ export async function vsUploaded(): Promise<Result> {
 }
 export async function vsEvidence(): Promise<Result> {
   return ok('Synthetic preview: file uploaded.', { evidenceId: 'e1000000-0000-4000-8000-000000009998' });
+}
+/* Declutter DC3: the shared "Payments made" card on the Work tab ("Fees for all travellers"). */
+export async function vsPaymentMadeUpload(): Promise<Result> {
+  return ok(PAYMENTS_MADE_DONE_TEXT.fileUploaded, { evidenceId: 'e1000000-0000-4000-8000-0000000009dd' });
+}
+export async function vsPaymentMadeRecord(): Promise<Result> {
+  return ok(PAYMENTS_MADE_DONE_TEXT.recorded, { outcome: 'created', id: 'e1000000-0000-4000-8000-0000000009ee', rowVersion: 1 });
+}
+export async function vsPaymentMadeVoid(): Promise<Result> {
+  return ok(PAYMENTS_MADE_DONE_TEXT.voided, { outcome: 'created', id: 'e1000000-0000-4000-8000-0000000009ee', rowVersion: 2 });
 }
 export async function vsAck(): Promise<Result> {
   return ok('Synthetic preview: noted.');

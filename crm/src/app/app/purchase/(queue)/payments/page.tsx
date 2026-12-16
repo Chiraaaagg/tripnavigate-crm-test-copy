@@ -1,3 +1,4 @@
+import { assertAreaOpen } from '@/lib/hidden-gate';
 import type { Metadata } from 'next';
 import { requireStaff } from '@/modules/identity/server/session';
 import type { PurchasePaymentRequestView } from '@/modules/supplier-money/contracts';
@@ -10,6 +11,7 @@ type Param = string | string[] | undefined;
 
 /** Purchase: the viewer's own supplier payment requests (the database scopes every row). */
 export default async function PurchasePaymentsRoute({ searchParams }: { searchParams: Promise<{ show?: Param; q?: Param; sort?: Param }> }) {
+  assertAreaOpen('supplier_payments');
   const staff = await requireStaff();
   const { show, q, sort } = await searchParams;
   let rows: PurchasePaymentRequestView[] = [];

@@ -1,3 +1,4 @@
+import { assertAreaOpen } from '@/lib/hidden-gate';
 import type { Metadata } from 'next';
 import { loadCompanyDestinations } from '@/modules/finance/server/queries';
 import { requireStaff } from '@/modules/identity/server/session';
@@ -9,6 +10,7 @@ import { accountsSectionViewer } from '../section-viewer';
 export const metadata: Metadata = { title: 'Company accounts' };
 
 export default async function AccountsDestinationsPage({ searchParams }: { searchParams: Promise<{ entity?: string | string[] }> }) {
+  assertAreaOpen('company_accounts');
   const staff = await requireStaff();
   const { entity } = await searchParams;
   const entityId = pickEntity(staff, 'accounts', entity);

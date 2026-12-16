@@ -105,12 +105,13 @@ test.describe('staff app frame: layout and behaviour', () => {
     const nav = page.getByRole('navigation', { name: 'Main' });
     await expect(nav).toBeVisible();
     // UX redesign R1 (C1, D5): Home and Deals without a heading (one link per group), then the Accounts sections.
-    await expect(nav.getByRole('link')).toHaveText(['Home', 'Deals', 'To check', 'Money out', 'Cash and bank']);
-    await expect(nav.getByRole('group', { name: 'Accounts' }).getByRole('link')).toHaveText(['To check', 'Money out', 'Cash and bank']);
+    // Declutter DC0: the Accounts group is Packages to approve and Customer payments.
+    await expect(nav.getByRole('link')).toHaveText(['Home', 'Deals', 'Packages to approve', 'Customer payments']);
+    await expect(nav.getByRole('group', { name: 'Accounts' }).getByRole('link')).toHaveText(['Packages to approve', 'Customer payments']);
     await expect(nav.getByRole('button', { name: 'Accounts' })).toHaveAttribute('aria-expanded', 'true');
-    // The section's other pages are one click away: the page's own tab strip under its header (R4).
-    await expect(page.getByRole('navigation', { name: 'To check sections' }).getByRole('link')).toHaveText(['To check', 'Reported payments', 'Customers']);
-    await expect(nav.getByRole('link', { name: 'To check', exact: true })).toHaveAttribute('aria-current', 'page');
+    // Declutter DC0: each Accounts section is one page, so the page draws no tab strip (R4 draws one only for two or more).
+    await expect(page.getByRole('navigation', { name: /sections$/ })).toHaveCount(0);
+    await expect(nav.getByRole('link', { name: 'Packages to approve', exact: true })).toHaveAttribute('aria-current', 'page');
     await expect(nav.locator('[aria-current="page"]')).toHaveCount(1);
     // My access left the menu (plan T5); it is in the account panel.
     await expect(nav.getByRole('link', { name: 'My access' })).toHaveCount(0);
@@ -140,8 +141,7 @@ test.describe('staff app frame: layout and behaviour', () => {
       '/app/admin/staff',
       '/app/admin/company',
       '/app/admin/finance-policy',
-      // Accounts phase (contract 11.8): Tally export switch and exception owner.
-      '/app/admin/accounts',
+      // Declutter (owner, 3 December 2026): the Accounts settings area (Tally export switch) is hidden.
       '/app/admin/integration',
       '/app/admin/workflow',
       '/app/admin/customer-messages',
@@ -350,20 +350,15 @@ test.describe('staff app frame: old addresses keep working', () => {
     '/app/access',
     '/app/leads',
     '/app/deals',
-    // Batch 3 (FP-040, FP-051): new menu addresses and their New pages.
-    '/app/quotations',
-    '/app/quotations/new',
-    '/app/itineraries',
-    '/app/itineraries/new',
+    // Batch 3 (FP-040, FP-051): new menu addresses and their New pages. Declutter DC0: Quotations and Itineraries are
+    // hidden areas (signed in they answer "not found"; tests/e2e/dc-hidden-routes.e2e.ts checks the signed-out redirect).
     '/app/purchase',
     '/app/purchase/suppliers',
     '/app/flight',
     '/app/visa',
     '/app/accounts',
     '/app/accounts/claims',
-    '/app/accounts/expenses',
-    '/app/accounts/cash',
-    '/app/accounts/destinations',
+    // Declutter DC0: /app/accounts/expenses, /cash and /destinations are hidden areas (dc-hidden-routes.e2e.ts).
     // R1: the Settings item now opens the Overview at /app/admin; the former first tab stays below.
     '/app/admin',
     '/app/admin/staff',
@@ -453,19 +448,14 @@ test.describe('R1 menu: preview states at 768 and 900 px height', () => {
     await openMenu(page, 'person=accounts&counts=known');
     const sizes = await navScroll(page).evaluate((el) => ({ scroll: el.scrollHeight, client: el.clientHeight }));
     expect(sizes.scroll).toBeLessThanOrEqual(sizes.client);
-    await expect(mainNav(page).getByRole('group', { name: 'Accounts' }).getByRole('link')).toHaveText([
-      /^To check/,
-      /^Money in/,
-      /^Money out/,
-      /^Cash and bank/,
-      /^Records/,
-      /^Tally/,
-    ]);
-    for (const name of ['Home', 'Deals', 'Rate contracts', 'Tally']) await expect(mainNav(page).getByRole('link', { name: new RegExp(`^${name}`) })).toBeInViewport({ ratio: 1 });
+    // Declutter DC0: the Accounts group is Packages to approve and Customer payments.
+    await expect(mainNav(page).getByRole('group', { name: 'Accounts' }).getByRole('link')).toHaveText([/^Packages to approve/, /^Customer payments/]);
+    for (const name of ['Home', 'Deals', 'Packages to approve', 'Customer payments']) await expect(mainNav(page).getByRole('link', { name: new RegExp(`^${name}`) })).toBeInViewport({ ratio: 1 });
   });
 
   test('Settings stays pinned while the list scrolls', async ({ page }) => {
-    await page.setViewportSize({ width: 1280, height: 560 });
+    // Declutter DC0: the menu is shorter, so the window is lower (560 px before) to keep the list taller than its column.
+    await page.setViewportSize({ width: 1280, height: 480 });
     await openMenu(page, 'person=four-roles&counts=known');
     const sizes = await navScroll(page).evaluate((el) => ({ scroll: el.scrollHeight, client: el.clientHeight }));
     expect(sizes.scroll, 'the list is taller than the column here').toBeGreaterThan(sizes.client);
@@ -473,7 +463,7 @@ test.describe('R1 menu: preview states at 768 and 900 px height', () => {
     await navScroll(page).evaluate((el) => el.scrollTo(0, el.scrollHeight));
     await expect(settingsLink(page)).toBeInViewport({ ratio: 1 });
     expect((await settingsLink(page).boundingBox())?.y).toBe(before?.y);
-    await expect(mainNav(page).getByRole('link', { name: /^Tally/ })).toBeInViewport();
+    await expect(mainNav(page).getByRole('link', { name: /^Customer payments/ })).toBeInViewport();
     await navScroll(page).evaluate((el) => el.scrollTo(0, 0));
     await expect(settingsLink(page)).toBeInViewport({ ratio: 1 });
     // The page itself scrolling does not move the sidebar either.
@@ -520,22 +510,21 @@ test.describe('R1 menu: folds, current page and counts', () => {
     await page.setViewportSize({ width: 1280, height: 900 });
     await openMenu(page, 'person=accounts&counts=known&path=/app');
     const accounts = mainNav(page).getByRole('button', { name: /^Accounts/ });
-    // To check = 3 + 1, Money out = 4 + 2 (zeros show nothing). The ", 4 waiting" is screen-reader-only text;
-    // Chromium puts a space before it in the name, so names are matched with \W+.
-    await expect(mainNav(page).getByRole('link', { name: /^To check\W+4 waiting$/ })).toBeVisible();
-    await expect(mainNav(page).getByRole('link', { name: /^Money out\W+6 waiting$/ })).toBeVisible();
-    await expect(mainNav(page).getByRole('link', { name: 'Cash and bank', exact: true })).toBeVisible();
-    // Money out opens its first tab with something waiting.
-    await expect(mainNav(page).getByRole('link', { name: /^Money out/ })).toHaveAttribute('href', '/app/accounts/supplier-payments');
+    // Declutter DC0: Packages to approve = 3, Customer payments = 1; counts of closed addresses are not shown.
+    // The ", 3 waiting" is screen-reader-only text; Chromium puts a space before it in the name, so names are
+    // matched with \W+.
+    await expect(mainNav(page).getByRole('link', { name: /^Packages to approve\W+3 waiting$/ })).toBeVisible();
+    await expect(mainNav(page).getByRole('link', { name: /^Customer payments\W+1 waiting$/ })).toHaveAttribute('href', '/app/accounts/claims');
+    await expect(mainNav(page).getByRole('link', { name: /^Money out|^Cash and bank/ })).toHaveCount(0);
     await accounts.click();
-    await expect(accounts).toHaveAccessibleName(/^Accounts\W+10 waiting$/);
+    await expect(accounts).toHaveAccessibleName(/^Accounts\W+4 waiting$/);
   });
 
   test('a count that is not known shows a dash read out as "count not known", never 0', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 900 });
     await openMenu(page, 'person=accounts&counts=unknown');
-    await expect(mainNav(page).getByRole('link', { name: /^To check\W+count not known$/ })).toBeVisible();
-    await expect(mainNav(page).getByRole('link', { name: /^Money out\W+count not known$/ })).toBeVisible();
+    await expect(mainNav(page).getByRole('link', { name: /^Packages to approve\W+count not known$/ })).toBeVisible();
+    await expect(mainNav(page).getByRole('link', { name: /^Customer payments\W+count not known$/ })).toBeVisible();
     await expect(mainNav(page).locator('[data-count="unknown"]').first()).toHaveText('–, count not known');
     await expect(mainNav(page)).not.toContainText(/\b0\b/);
     expect(await axe(page)).toEqual([]);
@@ -545,7 +534,8 @@ test.describe('R1 menu: folds, current page and counts', () => {
     await page.setViewportSize({ width: 1280, height: 900 });
     await openMenu(page, 'person=purchase&counts=known');
     await expect(mainNav(page).getByRole('group', { name: 'Accounts' })).toHaveCount(0);
-    await expect(mainNav(page).getByRole('link')).toHaveText(['Home', 'Deals', /^Purchase tasks/, 'Payment requests', 'Suppliers', 'Rate contracts']);
+    // Declutter DC0: Payment requests and Rate contracts are hidden areas.
+    await expect(mainNav(page).getByRole('link')).toHaveText(['Home', 'Deals', /^Purchase tasks/, 'Suppliers']);
     await expect(mainNav(page).getByRole('link', { name: /^Purchase tasks\W+3 not taken yet$/ })).toHaveAttribute('aria-current', 'page');
   });
 
@@ -557,9 +547,11 @@ test.describe('R1 menu: folds, current page and counts', () => {
     await expect(strip.getByRole('link', { name: /^Supplier payments/ })).toHaveAttribute('aria-current', 'page');
     await expect(strip.getByRole('link')).toHaveCount(5);
     await expect(page.getByRole('navigation', { name: /sections$/ })).toHaveCount(1);
-    // The frame alone, on the same Accounts list address: the menu marks the section, and no strip is added.
+    // The frame alone, on the same Accounts list address: Declutter DC0 closed it, so the menu marks no link (and
+    // has no Money out link), and no strip is added.
     await openMenu(page, 'person=accounts&counts=known');
-    await expect(mainNav(page).getByRole('link', { name: /^Money out/ })).toHaveAttribute('aria-current', 'page');
+    await expect(mainNav(page).locator('[aria-current="page"]')).toHaveCount(0);
+    await expect(mainNav(page).getByRole('link', { name: /^Money out/ })).toHaveCount(0);
     await expect(page.getByRole('navigation', { name: /sections$/ })).toHaveCount(0);
     await openMenu(page, 'person=accounts&path=/app/accounts/deals/BX-1');
     await expect(page.getByRole('navigation', { name: /sections$/ })).toHaveCount(0);

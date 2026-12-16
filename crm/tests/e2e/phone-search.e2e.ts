@@ -40,7 +40,7 @@ const TEXT = {
   mi2: 'This is not a 10-digit Indian mobile number. Check the digits.',
   ph1: 'Matched by mobile number',
   ph4Find: 'Nothing you can see has this mobile number.',
-  ph5: 'Search checks the full number against booking, quotation and WhatsApp contacts, and Leads in Bitrix. Check the number, or find it in Bitrix.',
+  ph5: 'Search checks the full number against booking and WhatsApp contacts, and Leads in Bitrix. Check the number, or find it in Bitrix.',
   ph6: 'Leads could not be checked in Bitrix just now. Try again in a minute.',
   ph7: 'Too many searches by mobile number. Try again in about 21 minutes.',
   ls1: (noun: string) => `Searches all ${noun} you can see, not just this page, by reference, Bitrix number, Customer and trip, or a full mobile number. Not by e-mail.`,

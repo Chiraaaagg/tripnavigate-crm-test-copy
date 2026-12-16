@@ -2,6 +2,7 @@ import { FileCheck2, TriangleAlert } from 'lucide-react';
 import { cn, focusRing } from '@/components/ui/cn';
 import { BOOK_NOW_TEXT, type BookingQuotationSource } from '@/modules/fulfilment/contracts';
 import { dateText } from './book-fields';
+import { isHiddenArea } from '@/app/app/hidden-areas';
 
 /*
  * B1.2: a booking version started from an accepted quotation carries that
@@ -19,7 +20,8 @@ export function QuotationSourceNote({ source, stale = false }: { source: Booking
       <p className="m-0">
         <FileCheck2 aria-hidden="true" className="mr-1 inline size-4 align-[-3px] text-status-success" />
         {text}
-        {source.acceptanceHref ? (
+        {/* Declutter (plan 1.3): Quotations is hidden, so its evidence address answers "not found"; no link while it is. */}
+        {source.acceptanceHref && !isHiddenArea('quotations') ? (
           <>
             {' '}
             <a href={source.acceptanceHref} className={cn('rounded-chip font-medium text-brand-strong underline underline-offset-4 hover:text-brand-deep', focusRing)}>

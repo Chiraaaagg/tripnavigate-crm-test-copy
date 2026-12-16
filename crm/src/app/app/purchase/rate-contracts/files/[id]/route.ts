@@ -1,3 +1,4 @@
+import { assertAreaOpen } from '@/lib/hidden-gate';
 import { rateContractFileDownloadResponse } from '@/modules/rate-contracts/server/file-download';
 
 /**
@@ -7,6 +8,7 @@ import { rateContractFileDownloadResponse } from '@/modules/rate-contracts/serve
  */
 
 export async function GET(_request: Request, ctx: { params: Promise<{ id: string }> }): Promise<Response> {
+  assertAreaOpen('rate_contracts');
   const { id } = await ctx.params;
   return rateContractFileDownloadResponse(id);
 }

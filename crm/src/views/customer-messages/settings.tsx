@@ -27,17 +27,20 @@ import {
   MESSAGE_SETTINGS_TAB_LABEL,
   MESSAGE_SETTINGS_TABS,
   messageSettingsTabHref,
+  SHOWN_MESSAGE_TYPES,
   switchesSummary,
+  withoutHiddenMessages,
   whatsappBlockText,
   type MessageSettingsTab,
 } from './settings-tabs';
-import { CHANNELS, MESSAGE_TYPES, type AdminCustomerMessages, type Channel, type MessageType, type TemplateStatus } from './types';
+import { CHANNELS, type AdminCustomerMessages, type Channel, type MessageType, type TemplateStatus } from './types';
 
 /*
  * Settings › Customer messages, its own Settings area (contract §5.9 A7–A11,
  * §5.10 R-A2, §15 screen 4; UX redesign R1, prototype S7). Super Admin only.
- * Sub-tabs on the same address (?tab=): Switches (the nine approved messages
- * × e-mail and WhatsApp, 18 switches, each changed with a reason), Texts (the
+ * Sub-tabs on the same address (?tab=): Switches (the approved messages
+ * × e-mail and WhatsApp, each switch changed with a reason; declutter: Refund
+ * paid is hidden, so 8 messages and 16 switches), Texts (the
  * English texts and their WhatsApp approval), Pilot list (pilot mode and its
  * Deals) and Set-up (the timer and whether each sending key is saved — names
  * only, values never reach a screen). Owner decision D12: every customer
@@ -73,7 +76,7 @@ type OpenDialog = NonNullable<MessageSettingsPreview['open']>;
 const TEMPLATE_STATUSES: TemplateStatus[] = ['not_submitted', 'submitted', 'approved', 'rejected'];
 
 const AREA_LINE =
-  'The nine booking messages the owner approved, by e-mail and WhatsApp. Every message is in English. Each message and channel has its own switch, Off until the owner approves it. Bills, payment-due reminders and marketing never go to customers.';
+  'The booking messages the owner approved, by e-mail and WhatsApp. Every message is in English. Each message and channel has its own switch, Off until the owner approves it. Bills, payment-due reminders and marketing never go to customers.';
 
 const linkClass = cn('rounded-chip font-semibold text-brand-strong underline decoration-1 underline-offset-4 hover:text-brand-deep hover:decoration-2', focusRing);
 
@@ -99,7 +102,7 @@ function AreaHead({ tab, pilotCount }: { tab: MessageSettingsTab; pilotCount?: n
 }
 
 export function CustomerMessageSettingsView({
-  data,
+  data: rawData,
   actions,
   preview,
   tab = 'switches',
@@ -113,6 +116,7 @@ export function CustomerMessageSettingsView({
   /** false: the page already shows the heading and sub-tabs (several companies). */
   head?: boolean;
 }) {
+  const data = rawData === 'error' ? rawData : withoutHiddenMessages(rawData);
   const pilotCount = data !== 'error' && data.pilotOnly ? data.pilot.length : undefined;
   return (
     <section aria-labelledby={head ? 'cmsg-settings-heading' : undefined} className="flex flex-col gap-5" data-slot="cmsg-settings" data-tab={tab}>
@@ -149,7 +153,7 @@ function previewHelpers(preview: MessageSettingsPreview | undefined) {
   };
 }
 
-/** Switches: the nine-by-two grid. Each cell is the state in words with its own change dialog. */
+/** Switches: the messages-by-two-channels grid. Each cell is the state in words with its own change dialog. */
 function SwitchesTab({ d, actions, preview }: TabProps) {
   const { isOpen, stateFor } = previewHelpers(preview);
   const missingKeys = d.providers.filter((p) => !p.configured);
@@ -170,7 +174,7 @@ function SwitchesTab({ d, actions, preview }: TabProps) {
       ) : null}
       <SettingsCard id="cmsg-switches" title="Messages and channels" description="Turning a switch on or off needs a reason. Switch Off: nothing is recorded for that message and channel." icon={<MessageSquareText aria-hidden="true" className="size-4 text-faint" />} flush>
         <Table label="Customer message switches" stackOnMobile>
-          <TableCaption>Nine messages by e-mail and WhatsApp: {d.switches.filter((s) => s.enabled).length} of {d.switches.length} on.</TableCaption>
+          <TableCaption>Messages by e-mail and WhatsApp: {d.switches.filter((s) => s.enabled).length} of {d.switches.length} on.</TableCaption>
           <TableHeader>
             <TableRow>
               <TableHead>Message</TableHead>
@@ -180,7 +184,7 @@ function SwitchesTab({ d, actions, preview }: TabProps) {
             </TableRow>
           </TableHeader>
           <TableBody>
-            {MESSAGE_TYPES.map((type) => (
+            {SHOWN_MESSAGE_TYPES.map((type) => (
               <TableRow key={type} data-type={type}>
                 <TableCell label="Message" className="min-w-48">
                   <span className="block font-semibold text-ink">{TYPE_LABEL[type]}</span>
@@ -245,7 +249,7 @@ function TextsTab({ d, actions, preview }: TabProps) {
   return (
     <SettingsCard id="cmsg-texts" title="Message texts" description="The only texts that can be sent, all in English. WhatsApp sends a text only after WhatsApp has approved it; set the status here to match the Interakt dashboard. Values below are made up." icon={<FileText aria-hidden="true" className="size-4 text-faint" />}>
       <ul className="m-0 flex list-none flex-col gap-2 p-0">
-        {MESSAGE_TYPES.map((type) => {
+        {SHOWN_MESSAGE_TYPES.map((type) => {
           const tpl = englishTemplate(type, d.templates);
           const pv = d.previews.find((x) => x.type === type && x.language === 'en');
           const word = TEMPLATE_STATUS_WORD[tpl?.status ?? 'not_submitted'];

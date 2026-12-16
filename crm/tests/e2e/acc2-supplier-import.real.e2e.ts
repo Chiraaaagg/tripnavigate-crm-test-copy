@@ -61,13 +61,28 @@ test('3. supplier import: preview, dry run, apply, bank held until the Manager a
     where b.kind = 'supplier' and r.data::text like '%TST-S-003%'`))).not.toContain('100000000003');
   const mgr = await session(browser, 'manager', secrets);
   await mgr.page.goto(`/app/purchase/suppliers`);
-  await asUser(USERS.manager.id, 'select public.supplier_approve_beneficiary($1, $2) as r', [s1!.id, rev!.revision_no]);
-  expect((await q<{ ok: boolean }>('select authz.sm_bank_approved($1) as ok', [s1!.id]))[0]!.ok).toBe(true);
+  // Declutter DC3 (migration 20261214000330): while payments are tracked only (payments_tracking On, as seeded), the bank
+  // approval and the supplier check refuse feature_off and the bank details stay held.
+  const [tracking] = await q<{ on: boolean }>('select payments_tracking as "on" from public.workflow_settings where id');
+  expect(tracking?.on, 'the journey seed has payments_tracking On').toBe(true);
+  await expect(asUser(USERS.manager.id, 'select public.supplier_approve_beneficiary($1, $2) as r', [s1!.id, rev!.revision_no]))
+    .rejects.toThrow(/^feature_off$/);
+  const [s2] = await q<{ id: string; row_version: number }>(`select id, row_version from public.suppliers where source_ref = 'TST-S-002'`);
+  await expect(asUser(USERS.manager.id, 'select public.supplier_verify($1, $2) as r', [s2!.id, s2!.row_version])).rejects.toThrow(/^feature_off$/);
+  expect((await q<{ ok: boolean }>('select authz.sm_bank_approved($1) as ok', [s1!.id]))[0]!.ok).toBe(false);
+  // The old rules (bank released by a Manager who did not apply; a checked supplier is skipped on re-import) still hold
+  // with the switch Off, as after a rollback: switch it Off for this part only (as visa-flow.real does) and put it back.
+  await q('update public.workflow_settings set payments_tracking = false where id');
+  try {
+    await asUser(USERS.manager.id, 'select public.supplier_approve_beneficiary($1, $2) as r', [s1!.id, rev!.revision_no]);
+    expect((await q<{ ok: boolean }>('select authz.sm_bank_approved($1) as ok', [s1!.id]))[0]!.ok).toBe(true);
+    // Re-import (database command the screen calls): TST-S-003 changed → update; a verified supplier → skipped.
+    await asUser(USERS.manager.id, 'select public.supplier_verify($1, $2) as r', [s2!.id, s2!.row_version]);
+  } finally {
+    await q('update public.workflow_settings set payments_tracking = $1 where id', [tracking!.on]);
+  }
   await mgr.ctx.close();
 
-  // Re-import (database command the screen calls): TST-S-003 changed → update; a verified supplier → skipped.
-  const [s2] = await q<{ id: string; row_version: number }>(`select id, row_version from public.suppliers where source_ref = 'TST-S-002'`);
-  await asUser(USERS.manager.id, 'select public.supplier_verify($1, $2) as r', [s2!.id, s2!.row_version]);
   const rows = [
     { sourceRef: 'TST-S-003', name: 'Test Cab Services', supplierKind: 'direct', serviceTypes: 'transfer', city: 'Jodhpur', pan: 'AAAAA0003A',
       address: '3 Test Cab Lane (new)' },

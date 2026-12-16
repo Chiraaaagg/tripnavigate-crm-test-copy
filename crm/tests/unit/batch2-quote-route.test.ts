@@ -18,6 +18,20 @@ vi.mock('@/modules/quotations/server/queries', () => ({ QUOTATIONS_NOT_INSTALLED
 vi.mock('@/app/app/quotations/quote-actions', () => ({ QUOTE_ACTIONS: {} }));
 vi.mock('@/app/app/itineraries/itinerary-actions', () => ({ ITINERARY_ACTIONS: { create: async () => null } }));
 
+// Declutter (build contract section 2, "Hidden areas"): Quotations (`quotations`, /app/quotations) are closed in release 1. Pages answer not found and
+// server actions refuse ("This part of the CRM is not available.") before any read; the code stays for later (hide, not
+// delete). The tests below keep that kept code covered with the area reopened for this file only (as a rollback would);
+// the "closed area" test checks the release 1 behaviour.
+const gate = vi.hoisted(() => ({ reopen: true }));
+vi.mock('@/app/app/hidden-areas', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/app/app/hidden-areas')>();
+  const keys: readonly string[] = ['quotations'];
+  return {
+    ...actual,
+    isHiddenArea: (key: Parameters<typeof actual.isHiddenArea>[0]) => (gate.reopen && keys.includes(key) ? false : actual.isHiddenArea(key)),
+  };
+});
+
 const { default: QuotationVersionPage } = await import('@/app/app/quotations/[versionId]/page');
 
 const prefill = (enabled: boolean | null): PrefillView => ({
@@ -43,7 +57,18 @@ async function pageProps(version: ReturnType<typeof quoteVersion>) {
 
 const draft = (p: PrefillView | undefined) => quoteVersion({ status: 'draft', canEdit: true, canMarkReady: true, ...(p ? { prefill: p } : {}) });
 
-beforeEach(() => loadQuoteScreen.mockReset());
+beforeEach(() => {
+  loadQuoteScreen.mockReset();
+  gate.reopen = true;
+});
+
+describe('declutter: the quotations area is closed', () => {
+  it('the quotation page answers not found before any read', async () => {
+    gate.reopen = false;
+    await expect(QuotationVersionPage({ params: Promise.resolve({ versionId: draft(prefill(true)).versionId }) })).rejects.toThrow(/NEXT_HTTP_ERROR_FALLBACK;404|NEXT_NOT_FOUND/);
+    expect(loadQuoteScreen).not.toHaveBeenCalled();
+  });
+});
 
 describe('quotation page: prefill screen follows the switch as read', () => {
   it('switch on → inline view model (markers, section check, fill empty offered for a draft without a creation fill)', async () => {

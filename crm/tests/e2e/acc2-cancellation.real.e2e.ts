@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { expect, test } from '@playwright/test';
+import { expect, type Page, test } from '@playwright/test';
 import {
   FLIGHT, USERS, type UserKey, VISA, approveBooking, asUser, configured, confirmedBooking, freshDeal, istToday, noServiceWorker, outbound, prepareUsers,
   putObject, q, restoreSwitches, saveSwitches, session, sha, stamp, switchesOn, ticketBatch, verifiedCash,
@@ -7,12 +7,26 @@ import {
 
 /**
  * Accounts Phase 2 test plan 12.4 journey 4 "Flight/Visa cancellation",
- * Track F: flight + visa Deal; cancellation opened → Flight urgent notice →
- * airline charges entered on the Flight task's Trip cancelled panel →
- * Manager approval → tickets shown cancelled → Visa blocked (fee save
- * refused, trip_cancelled) → withdraw one application, let the other finish →
- * supplier (airline) refund recorded and verified in one step by one Accounts
- * person (Addendum L1). Item 5: no outbound request, no service worker.
+ * Track F, in the declutter form (build contract sections 2 and 8, owner
+ * 3 December 2026): flight + visa Deal; cancellation opened → Flight urgent
+ * notice → airline charges entered on the Flight task's Trip cancelled panel
+ * → sent → approved by the branch Manager → tickets shown cancelled → Visa
+ * blocked (fee save refused, trip_cancelled) → withdraw one application, let
+ * the other finish → the Sales owner's Deal page shows "Charges approved by
+ * the Manager".
+ *
+ * Refunds are a hidden area since the declutter (`refunds` in
+ * src/app/app/hidden-areas.ts). Before the change the journey ended with an
+ * Accounts person recording the airline refund on Accounts › Refunds and the
+ * Accounts deal page's refund card; those screens cannot be opened now, so the
+ * journey proves, with the per-entity refunds switch On for the run (the
+ * hidden area wins over the switch): no Refunds menu link for Sales or
+ * Accounts, Accounts › Refunds shows "Page not found" for both, and the
+ * download of a real stored refund proof answers 404.
+ *
+ * The old refund rules stay covered by tests/db/acc2-cancellation.test.ts,
+ * tests/db/acc2c-cancellations.test.ts and tests/db/acc2c-refunds.test.ts.
+ * Item 5: no outbound request, no service worker.
  */
 
 test.describe.configure({ mode: 'serial' });
@@ -30,7 +44,21 @@ test.afterAll(async () => {
 
 type Applicant = { applicationId: string; rowVersion: number; seq: number; removed?: boolean; documents: Array<{ documentId: string }> };
 
-test('4. Flight and Visa cancellation', async ({ browser }) => {
+/** Declutter (contract section 2): a hidden address shows the "Page not found" screen and never sends to sign-in. */
+async function expectNotFound(page: Page, path: string) {
+  await page.goto(path);
+  await expect(page.getByText('Page not found', { exact: true }), path).toBeVisible();
+  await expect(page, path).not.toHaveURL(/\/sign-in/);
+}
+
+/** No link of the main menu leads to Accounts › Refunds (checked on a kept page, inside the staff frame). */
+async function noRefundsMenuLink(page: Page, who: string) {
+  const menu = page.getByRole('navigation', { name: 'Main' });
+  await expect(menu, `${who}: the staff frame is shown`).toBeVisible();
+  await expect(menu.locator('a[href^="/app/accounts/refunds"]'), `${who}: no Refunds menu link`).toHaveCount(0);
+}
+
+test('4. Flight and Visa cancellation: charges approved by the Manager; refund screens cannot be opened', async ({ browser }) => {
   const ref = `ACC2CX-${stamp}`;
   const dealId = await freshDeal(ref);
   const v = await confirmedBooking(dealId, [['flight', FLIGHT], ['visa', VISA]], 4);
@@ -117,31 +145,30 @@ test('4. Flight and Visa cancellation', async ({ browser }) => {
   expect(visaText, 'Visa never sees customer money').not.toMatch(/Money held|customer charge/i);
   await vs.ctx.close();
 
-  // Airline refund received: one Accounts person records it; verified at once (L1).
-  const [charge] = await q<{ id: string }>('select id from public.flight_cancellation_charges where batch_id = $1 order by revision_no desc limit 1', [batchId]);
+  // The branch Manager approved the charges (database row), and the Sales owner's Deal page says so on the Trip cancellation card.
+  const [decided] = await q<{ status: string; decided_by: string }>('select status, decided_by from public.deal_cancellations where id = $1', [opened.cancellationId]);
+  expect(decided).toEqual({ status: 'approved', decided_by: USERS.manager.id });
+  const so = await session(browser, 'sales', secrets);
+  await so.page.goto(`/app/deals/${dealId}?tab=services`);
+  await expect(so.page.getByRole('region', { name: 'Trip cancellation' })).toContainText('Charges approved by the Manager', { timeout: 30_000 });
+  await noRefundsMenuLink(so.page, 'Sales');
+  await expectNotFound(so.page, '/app/accounts/refunds');
+  await noServiceWorker(so.page);
+  await so.ctx.close();
+
+  // Accounts: no Refunds menu link; Accounts › Refunds cannot be opened, and a real stored airline refund proof cannot be
+  // downloaded (fixture through the database commands the hidden screen used to call).
   const ev = await asUser<{ evidenceId: string; objectPath: string }>(USERS.accA.id, 'select public.refund_evidence_begin($1, $2, $3, $4, $5, $6, $7) as r',
     ['supplier_refund', opened.cancellationId, 'airline-refund.pdf', 'application/pdf', 2048, sha(), randomUUID()]);
   await putObject('finance-evidence', ev.objectPath);
   await asUser(USERS.accA.id, 'select public.refund_evidence_finish($1, $2) as r', [ev.evidenceId, true]);
   const acc = await session(browser, 'accA', secrets);
-  await acc.page.goto('/app/accounts/refunds');
-  await expect(acc.page.getByText(ref).first()).toBeVisible();
-  await asUser(USERS.accA.id, 'select public.supplier_refund_record($1::jsonb, $2) as r', [JSON.stringify({ sourceKind: 'flight_charge', sourceId: charge!.id,
-    amountPaise: '400000', receivedOn: istToday(), mode: 'bank_transfer', reference: `SYNAIR${String(stamp).slice(-6)}`, evidenceId: ev.evidenceId,
-    overExpectedReason: null }), randomUUID()]);
-  const [sr] = await q<{ status: string; recorded_by: string; verified_by: string }>(
-    'select status, recorded_by, verified_by from public.supplier_refund_receipts where source_id = $1', [charge!.id]);
-  expect(sr).toEqual({ status: 'verified', recorded_by: USERS.accA.id, verified_by: USERS.accA.id });
-  // The whole expected refund (₹4,000) is now received, so it is no longer due: it leaves Accounts › Refunds
-  // (open list only). Waiting there for "verified" passed only when some OTHER open refund on the stack showed
-  // "Received (verified)" (round-3 flake). The Deal's refund card shows the verified receipt.
-  await acc.page.reload();
-  await expect(acc.page.getByText(ref)).toHaveCount(0);
-  // R4: the refund cards sit on the Accounts deal page's Refunds tab.
-  await acc.page.goto(`/app/accounts/deals/${dealId}?tab=refunds`);
-  const supplierRefunds = acc.page.getByRole('region', { name: 'Refunds expected from suppliers' });
-  await expect(supplierRefunds.getByText('All received', { exact: true })).toBeVisible();
-  await expect(supplierRefunds.getByRole('list', { name: /^Refunds received for / }).getByText('Verified', { exact: true })).toBeVisible();
+  await acc.page.goto('/app/accounts');
+  await noRefundsMenuLink(acc.page, 'Accounts');
+  await expectNotFound(acc.page, '/app/accounts/refunds');
+  const evidence = await acc.page.request.get(`/app/accounts/refunds/evidence/${ev.evidenceId}`, { maxRedirects: 0 });
+  expect(evidence.status(), 'the stored refund proof answers not found').toBe(404);
+  expect(evidence.headers().location, 'no redirect to a signed file address').toBeUndefined();
   await acc.ctx.close();
 });
 

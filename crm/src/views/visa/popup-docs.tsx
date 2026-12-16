@@ -271,6 +271,8 @@ export function FeePopup({ ctx, entryId, open, onOpenChange, returnFocusId }: { 
  * example a courier: kind "other", linked to the passenger, same paid-by,
  * receipt and Accounts rules as fees. A company-paid one without a receipt
  * stays a draft until "Send fee to Accounts".
+ * Declutter (integration): no Accounts review of desk costs, so the popup no
+ * longer says company-paid costs go to Accounts for review.
  */
 export function OtherCostPopup({ ctx, a, open, onOpenChange, returnFocusId }: DocProps) {
   const ids = useIds('other');
@@ -363,7 +365,6 @@ export function OtherCostPopup({ ctx, a, open, onOpenChange, returnFocusId }: Do
         </Field>
       </div>
       <FileField id={ids('file')} label="Receipt" optional file={file} keptName={stored?.fileName} onFile={(f) => { setFile(f); setStored(null); }} error={has(ids('file'))} />
-      <p className="m-0 text-sm text-quiet">Company-paid costs go to Accounts for review once the receipt is attached.</p>
     </VisaPopup>
   );
 }

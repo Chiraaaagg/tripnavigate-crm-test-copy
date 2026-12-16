@@ -10,20 +10,25 @@ import { PaymentBadge } from './bits';
 import { inr } from './format';
 import { PAX_LABEL } from './labels';
 import { FlightInvoicesSection } from './invoices';
-import { DirectPaymentDrawer, PaymentRequestDrawer } from './payment-forms';
-import { UnavailableAction, type DecisionAction } from '@/views/accounts/supplier-forms';
-import { cancelFlightPaymentRequestAction } from '@/modules/flight/server/money-actions';
-import { CancelPaymentRequest } from './cancel-request';
 import { TicketsCancelledBadge } from './trip-cancelled';
-import type { FlightMoney, FlightPaymentContext, MoneyBatch } from './types';
+import type { FlightMoney, MoneyBatch, PaymentState } from './types';
 
 /*
  * Cost and payment (contract 11.1, replaces the dead prototype costCard
  * FV:954): budget against supplier cost, then per ticket batch its fare
  * breakup (only the keys the server sent this viewer: the money fence is
- * built by the database per role) and its payment state. The Flight assignee
- * gets the two payment drawers; everyone else reads.
+ * built by the database per role).
+ *
+ * Declutter DC3 (owner, 3 December 2026): the CRM no longer pays suppliers
+ * or sends payment requests. The direct payment and payment request drawers,
+ * "Cancel request", the "Returned" and "On hold" notices and the ₹50,000
+ * reason are gone; the fare paid outside the CRM is recorded under the shared
+ * "Payments made" card below this one. A batch paid under the old records
+ * keeps its badge and "Paid earlier" figures. The supplier invoices stay.
  */
+
+/** Old payment records that mean the fare was paid (shown as a record; no action follows). */
+const PAID_EARLIER: ReadonlySet<PaymentState> = new Set<PaymentState>(['direct_submitted', 'direct_accepted', 'request_paid', 'request_verified']);
 
 /**
  * Lead decision (5 Nov 2026): on a flight-only Deal a Flight person who also
@@ -93,35 +98,16 @@ function FareTable({ batch, flightOnly: flightOnlyDeal }: { batch: MoneyBatch; f
   );
 }
 
-/**
- * Accounts phase 0 (contract 5.3): the cancel action. The routes may pass it as
- * `cancelPaymentRequest` (the preview gallery passes a stub); otherwise the real
- * server action is used, which runs the database command under the caller's session.
- */
-function cancelActionOf(actions: FlightWorkActions): DecisionAction {
-  return (actions as FlightWorkActions & { cancelPaymentRequest?: DecisionAction }).cancelPaymentRequest ?? (cancelFlightPaymentRequestAction as unknown as DecisionAction);
-}
-
-/** Why "Record direct payment" cannot be used for this batch now. */
-function directBlockedReason(b: MoneyBatch, ctx: FlightPaymentContext | null): string {
-  if (ctx?.directAllowed === false || b.routePreview === 'manager' || ctx?.routePreview === 'manager') return 'Above ₹50,000 for this supplier on this Deal: raise a payment request.';
-  return 'A direct payment is not possible for these tickets now. Raise a payment request instead.';
-}
-
 export function CostAndPaymentCard({
   money,
-  canWork,
   canUploadInvoice,
   dealId,
-  paymentContexts,
   actions,
 }: {
   money: FlightMoney | null | 'error';
-  canWork: boolean;
   /** The Deal's Flight colleague, also after "done" (decision 10). */
   canUploadInvoice: boolean;
   dealId: string;
-  paymentContexts: Record<string, FlightPaymentContext>;
   actions: FlightWorkActions;
 }) {
   return (
@@ -130,7 +116,7 @@ export function CostAndPaymentCard({
         <CardHeader>
           <div className="min-w-0">
             <CardTitle id="cost-heading">Cost and payment</CardTitle>
-            <CardDescription>The fares confirmed with the tickets are the flight cost. Pay the supplier directly (within ₹50,000 for this supplier on this Deal) or raise a payment request.</CardDescription>
+            <CardDescription>The fares confirmed with the tickets are the flight cost.</CardDescription>
           </div>
           <HandCoins aria-hidden="true" className="size-4 text-faint" />
         </CardHeader>
@@ -168,8 +154,7 @@ export function CostAndPaymentCard({
               </dl>
               {money.batches.length === 0 ? <p className="m-0 text-copy">No ticket batch yet. The cost appears here after Confirm tickets.</p> : null}
               {money.batches.map((b) => {
-                const ctx = paymentContexts[b.batchId] ?? null;
-                const actionable = canWork && (b.canPayDirect || b.canRequest);
+                const paidEarlier = PAID_EARLIER.has(b.payment.state);
                 return (
                   <section key={b.batchId} aria-labelledby={`batch-${b.batchId}`} className="flex flex-col gap-2 rounded-control border border-line p-3">
                     <div className="flex flex-wrap items-center justify-between gap-2">
@@ -178,7 +163,7 @@ export function CostAndPaymentCard({
                       </h3>
                       <div className="flex flex-wrap gap-2">
                         <TicketsCancelledBadge batch={b} />
-                        <PaymentBadge state={b.payment.state} />
+                        {paidEarlier ? <PaymentBadge state={b.payment.state} /> : null}
                       </div>
                     </div>
                     <p className="m-0 text-sm text-quiet">
@@ -186,7 +171,7 @@ export function CostAndPaymentCard({
                       {b.confirmedByName ? ` by ${b.confirmedByName}` : ''}
                       {b.supplierCostPaise ? ` · supplier cost ${inr(b.supplierCostPaise)}` : ''}
                       {typeof b.customerTotalPaise === 'string' ? ` · customer total ${inr(b.customerTotalPaise)}` : ''}
-                      {b.payment.refNo ? ` · ${b.payment.refNo}` : ''}
+                      {paidEarlier && b.payment.refNo ? ` · ${b.payment.refNo}` : ''}
                     </p>
                     {b.legacyPaidPaise && BigInt(b.legacyPaidPaise) > 0n ? (
                       <dl className="m-0 grid grid-cols-1 gap-x-4 gap-y-0.5 text-sm sm:grid-cols-[minmax(10rem,14rem)_1fr]">
@@ -197,30 +182,6 @@ export function CostAndPaymentCard({
                       </dl>
                     ) : null}
                     <FareTable batch={b} flightOnly={money.dealKind === 'flight_only'} />
-                    {b.payment.returnReason && (b.payment.state === 'direct_returned' || b.payment.state === 'request_returned') ? (
-                      <Notice tone="danger" title="Returned">
-                        <p>{b.payment.returnReason}</p>
-                      </Notice>
-                    ) : null}
-                    {b.payment.onHold ? (
-                      <Notice tone="warning" title="On hold">
-                        <p>{b.payment.holdReason ?? 'Accounts put this payment on hold.'}</p>
-                      </Notice>
-                    ) : null}
-                    {b.payment.canCancel && b.payment.paymentId && typeof b.payment.paymentRowVersion === 'number' ? (
-                      <CancelPaymentRequest refNo={b.payment.refNo ?? null} paymentId={b.payment.paymentId} rowVersion={b.payment.paymentRowVersion} dealId={dealId} action={cancelActionOf(actions)} />
-                    ) : null}
-                    {actionable ? (
-                      <div className="flex flex-wrap items-start gap-2">
-                        {b.canPayDirect ? (
-                          <DirectPaymentDrawer batch={b} ctx={ctx} actions={actions} />
-                        ) : (
-                          // Contract 11.1: stays visible, unavailable, with the reason (never silently missing).
-                          <UnavailableAction label="Record direct payment" reason={directBlockedReason(b, ctx)} />
-                        )}
-                        {b.canRequest ? <PaymentRequestDrawer batch={b} ctx={ctx} actions={actions} /> : null}
-                      </div>
-                    ) : null}
                   </section>
                 );
               })}

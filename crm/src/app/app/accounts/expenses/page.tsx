@@ -1,3 +1,4 @@
+import { assertAreaOpen } from '@/lib/hidden-gate';
 import type { Metadata } from 'next';
 import { ACCOUNTS_EXPENSE_FILTERS, type AccountsExpenseFilter } from '@/modules/finance/contracts';
 import { acceptExpenseRecordAction, returnExpenseRecordAction } from '@/modules/finance/server/expense-actions';
@@ -17,6 +18,7 @@ const first = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v
 
 /** B1.1c: department expense records for Accounts review (accounts_expense_records). */
 export default async function AccountsExpensesPage({ searchParams }: { searchParams: Promise<{ filter?: string | string[]; after?: string | string[] }> }) {
+  assertAreaOpen('department_costs');
   const staff = await requireStaff();
   const sp = await searchParams;
   const raw = first(sp.filter);

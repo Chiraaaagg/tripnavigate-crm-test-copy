@@ -72,6 +72,11 @@ export class FinanceCommandError extends Error {
     readonly sqlState: string | null,
     /** For cash_cap_exceeded: which cap refused. */
     readonly capKind: CashCapKind | null = null,
+    /**
+     * The database's hint when it is one plain word (for example 'proof' or 'reference' from
+     * dc_receipt_record_checked, 20261214000410); never free text. Null otherwise.
+     */
+    readonly hint: string | null = null,
   ) {
     super(`${command} failed${sqlState ? ` (${sqlState})` : ''}${code ? `: ${code}` : ''}`);
   }
@@ -101,7 +106,8 @@ async function invoke(client: RpcClient, fn: string, args: Record<string, unknow
   }
   if (result.error) {
     const code = mapFinanceError(result.error);
-    throw new FinanceCommandError(fn, code, result.error.code ?? null, code === 'cash_cap_exceeded' ? capKindOf(result.error) : null);
+    const hint = typeof result.error.hint === 'string' && /^[a-z_]{1,40}$/.test(result.error.hint) ? result.error.hint : null;
+    throw new FinanceCommandError(fn, code, result.error.code ?? null, code === 'cash_cap_exceeded' ? capKindOf(result.error) : null, hint);
   }
   return result.data;
 }
@@ -232,6 +238,23 @@ export interface ReceiptFields {
 export const receiptRecord = (client: RpcClient, i: { dealId: string; fields: ReceiptFields; requestId: string }) =>
   command(client, 'receipt_record', { p_deal_id: i.dealId, p_fields: i.fields, p_request_id: i.requestId });
 
+/**
+ * Declutter DC4 (20261214000410): record and check a receipt in one command,
+ * while the receipt_one_person switch is On (feature_off otherwise).
+ * proofEvidenceId is the stored staged proof (dcReceiptProofBegin): required
+ * for bank_transfer, upi and cheque, null for cash. Returns receiptId,
+ * receiptNo and status 'verified' or 'pending_clearance'.
+ */
+export const dcReceiptRecordChecked = (
+  client: RpcClient,
+  i: { dealId: string; fields: ReceiptFields; proofEvidenceId: string | null; requestId: string },
+) =>
+  command(client, 'dc_receipt_record_checked', {
+    p_deal_id: i.dealId,
+    p_fields: { ...i.fields, proofEvidenceId: i.proofEvidenceId },
+    p_request_id: i.requestId,
+  });
+
 export const receiptVerify = (client: RpcClient, i: { receiptId: string; requestId: string }) =>
   command(client, 'receipt_verify', { p_receipt_id: i.receiptId, p_request_id: i.requestId });
 
@@ -356,6 +379,31 @@ export async function evidenceBegin(
   );
 }
 
+/**
+ * Declutter DC4 (20261214000410): a receipt proof uploaded for a Deal before its
+ * receipt exists (linked by dcReceiptRecordChecked). Same result shape as
+ * evidenceBegin; finish, remove and download work on it unchanged.
+ */
+export async function dcReceiptProofBegin(
+  client: RpcClient,
+  i: { dealId: string; kind: FinanceEvidenceKind; fileName: string; mime: string; sizeBytes: number; sha256: string; requestId: string },
+) {
+  const fn = 'dc_receipt_proof_begin';
+  return parse(
+    fn,
+    EvidenceBeginResultSchema,
+    await invoke(client, fn, {
+      p_deal_id: i.dealId,
+      p_kind: i.kind,
+      p_file_name: i.fileName,
+      p_mime: i.mime,
+      p_size_bytes: i.sizeBytes,
+      p_sha256: i.sha256,
+      p_request_id: i.requestId,
+    }),
+  );
+}
+
 export async function evidenceFinish(client: RpcClient, evidenceId: string, ok: boolean) {
   const fn = 'finance_evidence_finish';
   return parse(fn, EvidenceFinishResultSchema, await invoke(client, fn, { p_evidence_id: evidenceId, p_ok: ok }));
@@ -469,6 +517,17 @@ export const paymentClaimWithdraw = (client: RpcClient, i: { claimId: string; ex
 /** Accounts: record the real receipt from a claim (receipt_record runs inside, every receipt rule applies). */
 export const receiptRecordFromClaim = (client: RpcClient, i: { claimId: string; fields: ReceiptFromClaimFields; requestId: string }) =>
   command(client, 'receipt_record_from_claim', { p_claim_id: i.claimId, p_fields: i.fields, p_request_id: i.requestId });
+
+/** Declutter DC4 (20261214000410): the claim step and the check in one command (as dcReceiptRecordChecked). */
+export const dcReceiptRecordCheckedFromClaim = (
+  client: RpcClient,
+  i: { claimId: string; fields: ReceiptFromClaimFields; proofEvidenceId: string | null; requestId: string },
+) =>
+  command(client, 'dc_receipt_record_checked_from_claim', {
+    p_claim_id: i.claimId,
+    p_fields: { ...i.fields, proofEvidenceId: i.proofEvidenceId },
+    p_request_id: i.requestId,
+  });
 
 export const paymentClaimLinkReceipt = (client: RpcClient, i: { claimId: string; receiptId: string; reason: string | null; requestId: string }) =>
   command(client, 'payment_claim_link_receipt', { p_claim_id: i.claimId, p_receipt_id: i.receiptId, p_reason: i.reason, p_request_id: i.requestId });

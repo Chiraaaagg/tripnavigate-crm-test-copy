@@ -1,3 +1,4 @@
+import { assertAreaOpen } from '@/lib/hidden-gate';
 import type { Metadata } from 'next';
 import { loadTallyExports, loadTallyMapping, loadTallyMappingHistory } from '@/modules/accounts-desk/server/queries';
 import { setTallyMappingAction } from '@/modules/accounts-desk/server/actions';
@@ -22,6 +23,7 @@ const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
  * UX redesign R1: shown as the Tally mapping sub-tab of Settings › Accounts.
  */
 export default async function TallyMappingRoute({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  assertAreaOpen('tally');
   const staff = await requireStaff();
   const q = await searchParams;
   const exportsView = await loadTallyExports(staff, 1).catch(() => null);

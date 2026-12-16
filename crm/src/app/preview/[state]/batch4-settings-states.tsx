@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import type { IntegrationStatusView } from '@/modules/integration/contracts';
 import { featureRows, liveRows } from '@/modules/settings/rows';
-import { bitrixPageModel, featuresPageModel, type SyncStateModel } from '@/modules/settings/server/queries';
+import { bitrixPageModel, featuresPageModel, moneyRulesModel, type SyncStateModel } from '@/modules/settings/server/queries';
 import { syncReview } from '@/modules/settings/sync-scope';
 import { settingsOverviewRows, type OverviewFacts } from '@/modules/settings/contracts';
 import { SETTINGS_TEXT } from '@/modules/settings/text';
@@ -16,9 +16,11 @@ import { IntegrationAdminView } from '@/views/integration-views';
 import { CompanyBranchesErrorView, CompanyBranchesNoPermissionView, CompanyBranchesView } from '@/views/settings/company-view';
 import { SyncScopeSection } from '@/views/settings/sync-scope-form';
 import { type ShellViewer } from '@/views/StaffShell';
+import { MoneyRulesView } from '@/views/settings/money-rules-view';
 import { FeaturesSettingsView, IdProofCopyAlertsCard } from '@/views/workflow-views';
+import { actions as financeActions } from './finance-states';
 import { previewB11PruneDryRunAction, previewB11WonOnlySavedAction } from './b11-preview-actions';
-import { bitrixSection, companyModel, FEATURES_ALL_KNOWN, liveSection, switchStates, SYNTHETIC_PIPELINES, workflowSection } from './batch4-settings-fixtures';
+import { bitrixSection, companyModel, DC_POLICY_PAGE, FEATURES_ALL_KNOWN, liveSection, switchStates, SYNTHETIC_PIPELINES, workflowSection } from './batch4-settings-fixtures';
 import {
   previewSwitchNotAuthorizedAction,
   previewSwitchSavedAction,
@@ -139,7 +141,8 @@ const OVERVIEW_FACTS: OverviewFacts = {
   money: { on: 3, total: 4 },
   bitrix: { autoSync: 'on' },
   features: { on: 4, total: 5, unknown: 0 },
-  messages: { on: 4, total: 18, pilotOnly: true, pilotDeals: 2, keysMissing: 1 },
+  // Declutter (DC6): eight messages by two channels (Refund paid is hidden and not counted).
+  messages: { on: 4, total: 16, pilotOnly: true, pilotDeals: 2, keysMissing: 1 },
   health: { realBooking: 'off' },
 };
 const OVERVIEW_UNKNOWN: OverviewFacts = { people: 'unknown', company: 'unknown', money: 'unknown', bitrix: 'unknown', features: 'unknown', messages: 'unknown', health: 'unknown' };
@@ -226,6 +229,45 @@ function accessPage(over: Partial<Parameters<typeof AccessGrantsView>[0]> = {}):
   );
 }
 
+// ---------------------------------------------------------------------------
+// Declutter (DC6): Money rules after the declutter, the three change-over switches on Features. Synthetic.
+// ---------------------------------------------------------------------------
+
+const MONEY = '/app/admin/finance-policy';
+
+function dcFeatures(states = switchStates(), preview?: Parameters<typeof FeaturesSettingsView>[0]['preview']): ReactNode {
+  return inSettings(settingsOwner, FEATURES, <FeaturesSettingsView model={featuresPageModel(states)} actions={switchActions} bitrixHref={BITRIX} moneyRulesHref={MONEY} customerMessagesHref="/app/admin/customer-messages" preview={preview} />);
+}
+
+const DC_STATES: Record<string, () => ReactNode> = {
+  'dc-settings-money-rules': () => inSettings(settingsOwner, MONEY, <MoneyRulesView page={DC_POLICY_PAGE} actions={financeActions} paymentModes={moneyRulesModel(switchStates())} />),
+  // The change dialog open after a refusal: the form shows three limits, the date and the reason; deposit days and the daily count go as hidden fields.
+  'dc-settings-money-rules-edit': () =>
+    inSettings(
+      settingsOwner,
+      MONEY,
+      <MoneyRulesView
+        page={DC_POLICY_PAGE}
+        actions={financeActions}
+        paymentModes={moneyRulesModel(switchStates())}
+        editInitialState={{ status: 'error', message: 'Some details are missing or not in the expected format. Check the highlighted fields.', fieldErrors: { reason: 'Write 10 to 500 characters.' } }}
+      />,
+    ),
+  'dc-settings-money-rules-read-only': () => inSettings(settingsOwner, MONEY, <MoneyRulesView page={{ ...DC_POLICY_PAGE, canEdit: false }} actions={financeActions} />),
+  // The three change-over switches: on, off and Not known (their rows come from dc_switch_states(); a missing row is Not known).
+  'dc-settings-features': () => dcFeatures(switchStates({ workflow: workflowSection({ ...FEATURES_ALL_KNOWN, package_single_approval: 'on', payments_tracking: 'off' }) })),
+  'dc-settings-features-dc-unknown': () => {
+    const { package_single_approval: _a, payments_tracking: _b, receipt_one_person: _c, ...rest } = FEATURES_ALL_KNOWN;
+    void _a;
+    void _b;
+    void _c;
+    return dcFeatures(switchStates({ workflow: workflowSection(rest) }));
+  },
+  'dc-settings-features-dc-dialog': () => dcFeatures(switchStates(), { key: 'receipt_one_person', open: true }),
+};
+
+export const DC_SETTINGS_STATES = Object.keys(DC_STATES);
+
 const R1_STATES: Record<string, () => ReactNode> = {
   // Overview landing (N7)
   'settings-overview': () => overview(settingsOwner, OVERVIEW_FACTS),
@@ -261,6 +303,7 @@ export const R1_SETTINGS_STATES = Object.keys(R1_STATES);
 
 const STATES: Record<string, () => ReactNode> = {
   ...R1_STATES,
+  ...DC_STATES,
   // Features (DA-256 to DA-258)
   'settings-features': () => inSettings(settingsOwner, FEATURES, <FeaturesSettingsView model={featuresPageModel(switchStates())} actions={switchActions} bitrixHref={BITRIX} />),
   'settings-features-visa-uncounted': () =>

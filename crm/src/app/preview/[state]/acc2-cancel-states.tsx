@@ -11,7 +11,7 @@ import type { VisaWorkActions } from '@/views/visa/actions';
 import { VisaTripCancelledPanel } from '@/views/visa/trip-cancelled';
 import type { VisaWorkspace } from '@/views/visa/types';
 import { VisaTaskPage } from '@/views/visa/workspace';
-import { APPROVED, BATCH, BATCH2, cancelMoney, EMPTY_APPROVALS, ENTERED, flightWs, MANAGER_CANCELLATIONS, MANAGER_DETAILS, VISA_APPROVED, VISA_OPEN, visaApplicantsDecided, visaApplicantsToDecide, visaCancelWs } from './acc2-cancel-fixtures';
+import { APPROVED, BATCH, BATCH2, cancelMoney, ENTERED, flightWs, MANAGER_DETAILS, VISA_APPROVED, VISA_OPEN, visaApplicantsDecided, visaApplicantsToDecide, visaCancelWs } from './acc2-cancel-fixtures';
 import * as X from './acc2-cancel-preview-actions';
 import { SUPPLIERS } from './flight-fixtures';
 import * as F from './flight-preview-actions';
@@ -125,11 +125,20 @@ function visaPanel(ws: VisaWorkspace, preview: Parameters<typeof VisaTripCancell
 const visaApprovedWs = visaCancelWs(VISA_APPROVED, visaApplicantsToDecide);
 const firstApp = visaApplicantsToDecide[0]!;
 
-function manager(view = { ...EMPTY_APPROVALS, cancellations: MANAGER_CANCELLATIONS }, details = MANAGER_DETAILS) {
+/* Declutter DC5: only cancellations sent to the Manager reach Approvals (manager_cancellations_to_decide). */
+function manager(rows = MANAGER_DETAILS.filter((d) => d.status === 'sent_to_manager')) {
+  const waiting = rows.filter((d) => d.canDecide).length;
   return shell(
     managerViewer,
     '/app/approvals',
-    <ManagerApprovalsPage view={view} cancellationDetails={details} today="2026-11-11" actions={{ decidePayment: act(X.cxDecideOk), decideFunding: act(X.cxDecideOk), decideCancellation: act(X.cxDecideOk) }} />,
+    <ManagerApprovalsPage
+      counts={{ costs: 0, fares: 0, cancellations: waiting, changes: 0, total: waiting }}
+      costs={[]}
+      fares={[]}
+      cancellations={rows}
+      changes={[]}
+      actions={{ approveCost: act(X.cxDecideOk), decideFares: act(X.cxDecideOk), decideCancellation: act(X.cxDecideOk), decideChange: act(X.cxDecideOk) }}
+    />,
   );
 }
 
@@ -175,8 +184,8 @@ const states: Record<string, () => ReactNode> = {
   /* Manager cancellation review (contract 11 item 8) */
   'acc2-cancel-manager-review': () => manager(),
   'acc2-cancel-manager-not-decider': () =>
-    manager({ ...EMPTY_APPROVALS, cancellations: [{ ...MANAGER_CANCELLATIONS[0]!, canDecide: false }] }, [{ ...MANAGER_DETAILS[0]!, canDecide: false }]),
-  'acc2-cancel-manager-empty': () => manager(EMPTY_APPROVALS, []),
+    manager([{ ...MANAGER_DETAILS[0]!, canDecide: false }]),
+  'acc2-cancel-manager-empty': () => manager([]),
 };
 
 export const ACC2_CANCEL_STATES = Object.keys(states);

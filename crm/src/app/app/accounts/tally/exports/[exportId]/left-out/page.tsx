@@ -1,3 +1,4 @@
+import { assertAreaOpen } from '@/lib/hidden-gate';
 import type { Metadata } from 'next';
 import { loadTallyLeftOut } from '@/modules/accounts-desk/server/tally-file-queries';
 import { requireStaff } from '@/modules/identity/server/session';
@@ -14,6 +15,7 @@ const UUID = /^[0-9a-f-]{36}$/i;
  * pages. Accounts only; the read returns null for anyone else.
  */
 export default async function TallyLeftOutRoute({ params, searchParams }: { params: Promise<{ exportId: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  assertAreaOpen('tally');
   const staff = await requireStaff();
   const { exportId } = await params;
   const raw = (await searchParams).after;

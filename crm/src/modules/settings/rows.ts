@@ -109,13 +109,19 @@ function row(input: {
   };
 }
 
-/** Features tab: the eight workflow switches, always all eight, in WORKFLOW_SWITCH_KEYS order (exhaustive; a missing key is Unknown). */
+/**
+ * Declutter (DC6, 3 Dec 2026): workflow switches with no Features row. Referral drafts is off with Quotations; its
+ * stored value and its change action are kept (an old audit row still names it), only the row is not shown.
+ */
+export const FEATURES_HIDDEN_SWITCHES: readonly WorkflowSettingKey[] = ['referral_drafts'];
+
+/** Features tab: the workflow switches in WORKFLOW_SWITCH_KEYS order, except FEATURES_HIDDEN_SWITCHES (exhaustive; a missing key is Unknown). */
 export function featureRows(load: SectionLoad<SettingsSwitchStates['workflow']>, ctx: { tripFactsRead: SwitchState } = { tripFactsRead: 'unknown' }): SettingsSectionModel {
   if (load === null) return { rows: [], sectionText: null, canSwitch: false };
   const section = typeof load === 'object' ? load : null;
   const readable = !!section && section.readable;
   const canSwitch = !!section && section.canSwitch;
-  const rows = WORKFLOW_SWITCH_KEYS.map((key) => {
+  const rows = WORKFLOW_SWITCH_KEYS.filter((key) => !FEATURES_HIDDEN_SWITCHES.includes(key)).map((key) => {
     const found = readable ? section!.switches.find((s) => s.key === key) : undefined;
     const fillExtra = key === 'prefill_auto_fill' && ctx.tripFactsRead !== 'on' ? [fill(SETTINGS_TEXT.fillNeedsRead, { state: ctx.tripFactsRead === 'off' ? 'off' : 'Unknown' })] : [];
     const r = review(key, { on: fillExtra });

@@ -185,11 +185,6 @@ export function SupplierEmailDrawer(props: EmailDrawerProps) {
                   <p>The CRM sends this e-mail. Replies come to your own e-mail address.</p>
                 </Notice>
               )}
-              {kind === 'booking_request' && task.serviceType === 'hotel' ? (
-                <Notice tone="info" title="Accounts is asked too">
-                  <p>{T.bookingRequestHelp}</p>
-                </Notice>
-              ) : null}
               <Hidden
                 fields={{
                   taskId,

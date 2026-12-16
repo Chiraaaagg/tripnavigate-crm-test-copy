@@ -1,3 +1,4 @@
+import { assertAreaOpen } from '@/lib/hidden-gate';
 import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 import { requireStaff } from '@/modules/identity/server/session';
@@ -15,6 +16,7 @@ type Params = { filter?: string | string[]; scope?: string | string[]; after?: s
  * database (work_drafts_list). A TD-n reference opens the referral draft.
  */
 export default async function ItinerariesPage({ searchParams }: { searchParams: Promise<Params> }) {
+  assertAreaOpen('itineraries');
   const staff = await requireStaff();
   const query = parseWorkListQuery('itineraries', await searchParams);
   if (query.reference?.startsWith('TD-')) {

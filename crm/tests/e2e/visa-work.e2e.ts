@@ -38,8 +38,9 @@ test.describe('R3 Visa Work tab (O14)', () => {
       expect(await new AxeBuilder({ page }).include('[role="menu"]').analyze().then((r) => r.violations.map((v) => v.id))).toEqual([]);
       await page.keyboard.press('Enter');
     }
-    const focused = await page.evaluate(() => document.activeElement?.tagName.toLowerCase());
-    expect(['input', 'select', 'textarea']).toContain(focused);
+    // Focus moves in an effect after the row turns into fields and the menu closes; wait for it (it was read at once and,
+    // on a slow runner, caught the closing menu's div).
+    await expect.poll(() => page.evaluate(() => document.activeElement?.tagName.toLowerCase())).toMatch(/^(input|select|textarea)$/);
     await main.getByRole('button', { name: /^Cancel/ }).first().click();
     await expect(main.getByRole('button', { name: /^Edit / }).first()).toBeFocused();
   });

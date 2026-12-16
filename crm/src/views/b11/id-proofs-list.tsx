@@ -19,7 +19,16 @@ import { dateText } from './book-fields';
 
 export type IdProofsState = TaskIdProofsView | DealIdProofsView | null | 'refused' | 'error';
 
-export function TravellerIdProofsCard({ state, headingLevel = 2 }: { state: IdProofsState; headingLevel?: 2 | 3 }) {
+export function TravellerIdProofsCard({
+  state,
+  headingLevel = 2,
+  privacyNote = 'Private identity documents for this work. Every view is recorded. Do not copy or forward them.',
+}: {
+  state: IdProofsState;
+  headingLevel?: 2 | 3;
+  /** The line under the title. Declutter DC4: the Accounts deal page passes its shorter line. */
+  privacyNote?: string;
+}) {
   if (state === null) return null;
   const title = (
     <CardTitle level={headingLevel} id="id-proofs-heading">
@@ -48,7 +57,7 @@ export function TravellerIdProofsCard({ state, headingLevel = 2 }: { state: IdPr
           <CardDescription>
             <span className="inline-flex gap-1.5">
               <Lock aria-hidden="true" className="mt-0.5 size-3.5 shrink-0 text-faint" />
-              Private identity documents for this work. Every view is recorded. Do not copy or forward them.
+              {privacyNote}
             </span>
           </CardDescription>
         </CardHeader>
@@ -106,12 +115,12 @@ export function WithTravellerIdProofs({ state, children }: { state: IdProofsStat
   );
 }
 
-/** The Accounts deal screen's ID proofs card, spaced below the deal view. */
+/** The Accounts deal screen's ID proofs card (Documents tab), with the short Accounts note (declutter DC4). */
 export function AccountsDealIdProofs({ state }: { state: IdProofsState }) {
   if (state === null) return null;
   return (
-    <div className="mt-5">
-      <TravellerIdProofsCard state={state} />
+    <div className="mb-5">
+      <TravellerIdProofsCard state={state} privacyNote="Private. Every view is recorded. Do not copy or forward." />
     </div>
   );
 }

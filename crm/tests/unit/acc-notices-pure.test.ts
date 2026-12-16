@@ -23,7 +23,7 @@ const at = (minutes: number) => new Date(Date.UTC(2026, 10, 10, 6, 0, 0) + minut
 
 describe('9.1 frozen kinds and templates', () => {
   it('25 Phase 1 kinds + 12 Phase 2 kinds (26-38 without 34, Addendum L1) + refund_shortfall (Addendum L6); params allowlist; references only', () => {
-    expect(NOTICE_KINDS).toHaveLength(54); // + Accounts phase 3: 40-46 (track D), 50-60 without 53 and 55 (track N)
+    expect(NOTICE_KINDS).toHaveLength(55); // + Accounts phase 3: 40-46 (track D), 50-60 without 53 and 55 (track N); + declutter package_approved
     expect(NOTICE_KINDS).toContain('refund_shortfall');
     expect(NOTICE_KINDS).not.toContain('supplier_refund_to_verify');
     expect([...NOTICE_PARAM_KEYS].sort()).toEqual(['dealReference', 'department', 'refNo', 'serviceType', 'status', 'versionNo']);

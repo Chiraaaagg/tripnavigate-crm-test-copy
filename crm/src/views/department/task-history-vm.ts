@@ -1,5 +1,5 @@
 import { VISA_APPLICATION_STATE_LABEL, type VisaApplicationState } from '@/modules/fulfilment/contracts';
-import { PURCHASE_BUILD_HISTORY_TITLE, VISA_APPLIED_TOGETHER_TITLE, VISA_TASK_HISTORY_TITLE } from '@/modules/fulfilment/task-history';
+import { PAYMENTS_MADE_HISTORY_TITLE, PURCHASE_BUILD_HISTORY_TITLE, VISA_APPLIED_TOGETHER_TITLE, VISA_TASK_HISTORY_TITLE } from '@/modules/fulfilment/task-history';
 import { VISA_HANDOVER_LABEL } from '@/modules/visa/contracts';
 import type { DepartmentTaskHistoryRecord, TaskHistoryEventVM, TaskHistoryVM } from '@/modules/settings/contracts';
 import { FLIGHT_HISTORY_TITLE } from '../flight/labels';
@@ -89,6 +89,10 @@ function title(e: Event, department: TaskHistoryDepartment): string {
     case 'go_ahead_returned':
     case 'cancellation_charge_saved':
       return PURCHASE_BUILD_HISTORY_TITLE[e.kind];
+    // Declutter (20261214000320): payments made, on every department; no amount, no payee.
+    case 'payment_made_recorded':
+    case 'payment_made_cancelled':
+      return PAYMENTS_MADE_HISTORY_TITLE[e.kind];
     default: {
       const kind = (e as { kind: string }).kind;
       // Visa build (contract 9.4 / 11.1): the visa kinds, with the traveller number (never a name,
@@ -113,7 +117,7 @@ function visaTitle(e: Event): string {
 const VISA_NOTE_KINDS = new Set<string>(['rejected', 'withdrawn', 'fee_sent']);
 
 /** Flight kinds whose note is a reason the reader may see (contract 9.5). */
-const NOTE_KINDS = new Set<string>(['accounts_returned', 'go_ahead_returned', 'applicant_withdrawn']);
+const NOTE_KINDS = new Set<string>(['accounts_returned', 'go_ahead_returned', 'applicant_withdrawn', 'payment_made_cancelled']);
 const FLIGHT_NOTE_KINDS = new Set<string>(['change_rejected', 'ticket_corrected', 'fare_approval_returned', 'reassigned', 'payment_returned']);
 
 function byText(e: Event): string | null {

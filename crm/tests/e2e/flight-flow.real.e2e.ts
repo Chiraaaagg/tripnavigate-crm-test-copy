@@ -15,7 +15,8 @@ import { isLoopbackDatabaseUrl, isLoopbackUrl } from '../helpers/test-env.mjs';
  *
  *   Package Deal with two flight items (onward typed with a blank flight
  *   number on leg 2, return from a screenshot) + a flight-only Deal:
- *    1. Flight: queue shows ONE row with "Show 2 flights"; Take these flights.
+ *    1. Flight: queue shows ONE row with "Show 2 flights"; its Take button
+ *       takes both flights and opens the Work tab.
  *    2. Return: type the sectors from the screenshot; onward: fill the
  *       missing flight number.
  *    3. Alternate the onward leg 1 for traveller 2 -> the Sales owner
@@ -25,19 +26,22 @@ import { isLoopbackDatabaseUrl, isLoopbackUrl } from '../helpers/test-env.mjs';
  *    5. Confirm tickets for the group (one PNR, two travellers, "+" for the
  *       next ticket number); over budget -> the Manager approves the fares
  *       on Approvals -> confirm.
- *    6. Record a direct payment <= INR 50,000 with proof; Accounts A accepts.
+ *    6. Payments made (declutter DC3, payments_tracking On): record a payment
+ *       made with a proof file, cancel it with a reason, record it again with
+ *       a bank reference; "Approved budget" label; Accounts A gets "Page not
+ *       found" on the hidden expenses, funding and supplier-payments pages.
  *    7. Sales revises the booking (Accounts returns first): "Booking
  *       changed"; Flight applies; the unchanged sector keeps its tickets.
  *    8. Correct ticket (reason); attach e-tickets; mark done; the Deal page
  *       shows Done and the e-ticket opens for the Sales owner; Deal History
  *       shows flight events.
- *    9. Flight-only Deal: markup/discount, "Save and apply" change, payment
- *       request above INR 50,000 -> Manager approves -> Accounts A records ->
- *       Accounts B verifies.
+ *    9. Flight-only Deal: markup/discount, "Save and apply" change, a payment
+ *       made recorded under "Payments made"; the done rule
+ *       (authz.flight_money_issues) no longer lists the payment item.
  *   10. Money fence: Purchase and Visa sessions get no flight money in HTML
  *       or in any network response of the run.
  *   11. axe at 1280 and 375 px on the queue, every workspace tab, the
- *       popup, the payment drawer, the Deal approval card and Approvals; no
+ *       popup, the Payments made drawer, the Deal approval card and Approvals; no
  *       sideways scroll; keyboard path through the popup and dialogs with
  *       visible focus and focus return; 200% zoom; reduced motion.
  *
@@ -83,7 +87,7 @@ const BUDGET_PAISE = '500000'; // ₹5,000 per flight item (₹10,000 for the De
 const BASIC = '612300'; // ₹6,123.00 basic per adult
 const MARKUP = '43200';
 const DISCOUNT = '12300';
-const FO_BASIC = '5512300'; // flight-only fare: above ₹50,000 for one traveller -> payment request to the Manager
+const FO_BASIC = '5512300'; // flight-only fare for one traveller (distinctive value for the money fence)
 const PNR = 'FLW123';
 // Ticket numbers are unique per entity across Deals (D8): every run uses its own range (10-digit base from the clock).
 const TICKET_BASE = 2_000_000_000 + (Date.now() % 1_000_000_000) * 2;
@@ -293,7 +297,11 @@ async function seedBooking(stamp: number, opts: { tag: string; owner: string; it
   }
 }
 
-/** Confirms every still-pending (sector, traveller) pair as the Flight user, asking for and approving fares when over budget; pays every unpaid batch by request. */
+/**
+ * Confirms every still-pending (sector, traveller) pair as the Flight user, asking for and approving fares when over budget.
+ * Declutter DC3: with payments_tracking On one payment made for the Deal's flights (not cancelled) clears the payment item of
+ * "Mark flight done" (authz.flight_money_issues); step 6 records it on screen, this only makes sure one exists.
+ */
 async function completeRemaining(b: Booked): Promise<void> {
   const F = USERS.flight.id;
   const { supplier_id: supplierId } = (await db(async (c) => (await c.query<{ supplier_id: string }>(
@@ -322,16 +330,15 @@ async function completeRemaining(b: Booked): Promise<void> {
     await asUser(F, 'select public.flight_tickets_confirm($1, $2::jsonb, $3) as r', [b.dealId, JSON.stringify({ ...base, fareApprovalId,
       travellers: row.seqs.map((seq) => ({ seq, crsType: 'amadeus', crsPnr: 'CRS456', airlinePnr: 'FLW456', ticketNumber: ticketNo(100 + (n++) * 10 + seq) })) }), randomUUID()]);
   }
-  const unpaid = await db(async (c) => (await c.query<{ id: string }>(
-    `select b.id from public.flight_ticket_batches b where b.deal_id = $1
-       and not exists (select 1 from public.department_cost_entries e where e.flight_batch_id = b.id and e.expense_status in ('submitted', 'accepted'))
-       and not exists (select 1 from public.supplier_payment_requests p where p.flight_batch_id = b.id and p.status in ('approved', 'paid', 'verified'))`, [b.dealId])).rows);
-  for (const batch of unpaid) {
-    await asUser(F, 'select public.flight_payment_request_create($1, $2::jsonb, $3) as r', [batch.id, JSON.stringify({ dueDate: istToday(), note: null, proformaEvidenceId: null }), randomUUID()]);
-    const p = await db(async (c) => (await c.query<{ id: string; route: string; row_version: number }>(
-      `select id, route, row_version from public.supplier_payment_requests where flight_batch_id = $1 and status = 'pending'`, [batch.id])).rows[0]!);
-    await asUser(p.route === 'manager' ? USERS.manager.id : USERS.accA.id, 'select public.supplier_payment_decide($1, $2, $3, $4, $5) as r',
-      [p.id, 'approve', null, p.row_version, randomUUID()]);
+  const live = await db(async (c) => (await c.query<{ n: number }>(
+    `select count(*)::int as n from public.supplier_payments_made where deal_id = $1 and department = 'flight' and voided_at is null`, [b.dealId])).rows[0]!.n);
+  if (live === 0) {
+    const batch = await db(async (c) => (await c.query<{ id: string; supplier_id: string; task_id: string }>(
+      `select bt.id, bt.supplier_id, t.id as task_id from public.flight_ticket_batches bt
+       join public.fulfilment_tasks t on t.deal_id = bt.deal_id and t.department = 'flight' and t.assignee_user_id = $2
+       where bt.deal_id = $1 order by bt.batch_no limit 1`, [b.dealId, F])).rows[0]!);
+    await asUser(F, 'select public.supplier_payment_made_record($1, $2::jsonb, $3) as r', [batch.task_id, JSON.stringify({ supplierId: batch.supplier_id,
+      amountPaise: '100000', paidOn: istToday(), paymentMode: 'bank_transfer', reference: 'SYN-FF-FIXTURE', flightBatchId: batch.id }), randomUUID()]);
   }
 }
 
@@ -423,11 +430,6 @@ async function optionIndex(select: Locator, text: string): Promise<number> {
   if (i < 0) throw new Error(`no option containing "${text}" (have: ${texts.join(' | ')})`);
   return i;
 }
-/** "2026-11-05" -> "5 Nov 2026" (text date boxes). */
-function finDate(iso: string): string {
-  const [y, m, d] = iso.split('-').map(Number) as [number, number, number];
-  return `${d} ${['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][m - 1]} ${y}`;
-}
 async function stepRun(name: string, fn: () => Promise<void>) {
   await test.step(name, async () => {
     try {
@@ -485,7 +487,7 @@ test.describe('Flight department: real end-to-end flow (Flight build)', () => {
         expect(fo.flightTasks).toHaveLength(1);
       });
 
-      await stepRun('1 · Flight: one queue row with "Show 2 flights"; Take these flights takes both', async () => {
+      await stepRun('1 · Flight: one queue row with "Show 2 flights"; the row\'s Take button takes both', async () => {
         F = await signIn(browser, 'flight', secrets.flight, { reducedMotion: true });
         contexts.push(F.context);
         const page = F.page;
@@ -497,12 +499,16 @@ test.describe('Flight department: real end-to-end flow (Flight build)', () => {
         await row.getByText('Show 2 flights').click();
         await expect(page.getByText(/JDH → DEL → GOI/).first()).toBeVisible();
         await a11yBothWidths(page, 'Flight queue', { shotName: 'flight-queue' });
-        await page.goto(workspace(pkg.dealId, 'details'));
-        await page.getByRole('button', { name: 'Take these flights' }).click();
+        // Declutter DC3: the queue row takes the Deal's flights in one press and opens the Work tab
+        // (the flight-only Deal in step 9 is taken from the workspace header instead).
+        await expect(row).not.toContainText('Payment needed');
+        await row.getByRole('button', { name: `Take flights of ${pkg.dealRef}` }).click();
+        await expect(page).toHaveURL(new RegExp(`/app/flight/deals/${pkg.dealId}\\?tab=work`), { timeout: 30_000 });
         await expect.poll(async () => db(async (c) => (await c.query<{ n: number }>(
           `select count(*)::int as n from public.fulfilment_tasks where deal_id = $1 and department = 'flight' and status = 'in_progress' and assignee_user_id = $2`,
           [pkg.dealId, USERS.flight.id])).rows[0]!.n), { timeout: 30_000 }).toBe(2);
         // D7: names shown to Flight.
+        await page.goto(workspace(pkg.dealId, 'details'));
         await expect(page.locator('main')).toContainText('Synthetic Traveller One');
         for (const tab of ['details', 'work', 'files', 'history']) {
           await page.goto(workspace(pkg.dealId, tab));
@@ -671,10 +677,14 @@ test.describe('Flight department: real end-to-end flow (Flight build)', () => {
         M = await signIn(browser, 'manager', secrets.manager);
         contexts.push(M.context);
         await M.page.goto('/app/approvals');
-        const fares = M.page.getByRole('list', { name: 'Flight fares waiting for approval' }).getByRole('listitem').filter({ hasText: pkg.dealRef }).first();
+        // Declutter DC5: fares are rows of the "Costs above budget" table (Request · Deal · Amount · Decision); the row's
+        // Approve button carries the record name for screen readers ("Approve flight fares for <ref>").
+        const costs = M.page.locator('main section[data-group="costs"]');
+        const fares = costs.getByRole('row').filter({ hasText: pkg.dealRef }).filter({ hasText: 'Flight fares' }).first();
         await expect(fares).toBeVisible();
+        await expect(fares).toContainText(/above budget/);
         await a11yBothWidths(M.page, 'Manager Approvals', { shotName: 'manager-approvals' });
-        await fares.getByRole('button', { name: 'Approve these fares' }).click();
+        await fares.getByRole('button', { name: `Approve flight fares for ${pkg.dealRef}` }).click();
         await expect.poll(async () => db(async (c) => (await c.query<{ s: string }>(
           `select status as s from public.flight_fare_approvals where deal_id = $1 order by approval_no desc limit 1`, [pkg.dealId])).rows[0]?.s), { timeout: 30_000 }).toBe('approved');
         // The popup reopens with the approved fares; the ticket identifiers are typed again (not part of the approval).
@@ -697,37 +707,75 @@ test.describe('Flight department: real end-to-end flow (Flight build)', () => {
         await expect(page.locator('main')).not.toContainText(/AI AI 470/);
       });
 
-      await stepRun('6 · record a direct payment with proof; Accounts A accepts', async () => {
+      await stepRun('6 · Payments made: record a payment with proof, cancel it with a reason, record it again; hidden Accounts pages', async () => {
         const page = F.page;
         await page.goto(workspace(pkg.dealId));
-        const cost = page.getByRole('region', { name: 'Cost and payment' });
-        const open = cost.getByRole('button', { name: 'Record direct payment' }).first();
-        await dialogKeyboard(page, open, 'Direct payment drawer');
-        await open.click();
-        const drawer = page.getByRole('dialog');
-        const mode = drawer.getByLabel('Paid by', { exact: true });
-        await mode.selectOption({ index: await optionIndex(mode, 'Card') });
-        const paidOn = drawer.getByLabel('Paid on', { exact: true });
-        await paidOn.fill((await paidOn.getAttribute('type')) === 'date' ? istToday() : finDate(istToday()));
-        await drawer.locator('input[type="file"]').setInputFiles(pdf('direct-payment-proof'));
-        await drawer.getByRole('button', { name: 'Attach proof' }).click();
-        const proof = drawer.getByLabel('Payment proof on file');
-        await expect(proof).toBeVisible({ timeout: 30_000 });
-        await proof.selectOption({ index: 1 });
-        await a11yBothWidths(page, 'Direct payment drawer', { include: '[role="dialog"]', shotName: 'direct-payment' });
-        await drawer.getByRole('button', { name: 'Record direct payment' }).click();
-        await expect.poll(async () => db(async (c) => (await c.query<{ s: string }>(
-          `select expense_status as s from public.department_cost_entries where deal_id = $1 and department = 'flight' and flight_batch_id is not null`, [pkg.dealId])).rows[0]?.s),
-        { timeout: 30_000 }).toBe('submitted');
+        // Declutter DC3: the Flight holder records payments already made (no direct payment, no payment request).
+        const card = page.getByRole('region', { name: 'Payments made' });
+        await expect(card).toBeVisible();
+        await expect(card).toContainText('Approved budget');
+        await expect(page.locator('main').getByRole('button', { name: /^(Record direct payment|Raise payment request)/ })).toHaveCount(0);
+        const flightPaid = async () => db(async (c) => (await c.query<{ live: number; voided: number }>(
+          `select count(*) filter (where voided_at is null)::int as live, count(*) filter (where voided_at is not null)::int as voided
+           from public.supplier_payments_made where deal_id = $1 and department = 'flight'`, [pkg.dealId])).rows[0]!);
+        const record = async (opts: { proofFile?: string; reference?: string; how: string; shotName?: string }) => {
+          const open = card.getByRole('button', { name: 'Record a payment made' });
+          if (opts.shotName) await dialogKeyboard(page, open, 'Payments made drawer');
+          await open.click();
+          const drawer = page.getByRole('dialog', { name: 'Record a payment made' });
+          await expect(drawer).toBeVisible();
+          // "Paid to" starts on the supplier of the ticket batch.
+          await expect(drawer.getByLabel('Paid to')).toHaveValue(/[0-9a-f-]{36}/);
+          await drawer.getByLabel('Amount (₹)').fill('1000');
+          await drawer.getByLabel('Paid on').fill(istToday());
+          await drawer.getByLabel('How it was paid').selectOption({ label: opts.how });
+          if (opts.reference) await drawer.getByLabel('Reference').fill(opts.reference);
+          if (opts.proofFile) await drawer.locator('input[type="file"]').setInputFiles(opts.proofFile);
+          const batch = drawer.getByLabel(/^For tickets/);
+          if ((await batch.count()) > 0) await batch.selectOption({ index: 1 });
+          if (opts.shotName) await a11yBothWidths(page, 'Payments made drawer', { include: '[role="dialog"]', shotName: opts.shotName });
+          await drawer.getByRole('button', { name: 'Save payment' }).click();
+          await expect(drawer.getByRole('status')).toContainText('Payment recorded.', { timeout: 30_000 });
+          await drawer.getByRole('button', { name: 'Close', exact: true }).click();
+        };
+        await record({ proofFile: pdf('payment-made-proof'), how: 'Card', shotName: 'payment-made' });
+        await expect.poll(flightPaid, { timeout: 30_000 }).toEqual({ live: 1, voided: 0 });
+        await page.reload();
+        await expect(card).toContainText('Part paid');
+        await expect(card.getByRole('link', { name: /^Proof: file/ })).toHaveAttribute('href', /^\/app\/purchase\/files\/payment-made\/[0-9a-f-]{36}$/);
+        // The Flight-only holder opens the proof through the shared Purchase route (DC3 FL: the database authorizes by the
+        // task's department, no address gate): a 302 to a short-lived signed Storage URL, private and never cached.
+        const proofHref = (await card.getByRole('link', { name: /^Proof: file/ }).getAttribute('href')) ?? '';
+        const proofOpen = await page.request.get(proofHref, { maxRedirects: 0 });
+        expect(proofOpen.status(), 'Flight-only user opens the payment proof').toBe(302);
+        expect(new URL(proofOpen.headers()['location'] ?? '', 'http://invalid.test').origin).toBe(new URL(supabaseUrl!).origin);
+        expect(proofOpen.headers()['cache-control'] ?? '').toMatch(/private/);
+        // The Deal's Sales owner is not a reader of supplier payment proofs: 404, no signed address.
+        const salesOpen = await SO.page.request.get(proofHref, { maxRedirects: 0 });
+        expect(salesOpen.status(), 'Sales owner cannot open the payment proof').toBe(404);
+        expect(salesOpen.headers()['location']).toBeUndefined();
+        // Cancel the entry with a reason (10 to 300 characters): it stays in the list, marked cancelled.
+        await card.locator('summary', { hasText: 'Cancel this entry' }).first().click();
+        const voidForm = card.getByRole('form', { name: /^Cancel this entry:/ }).first();
+        await voidForm.getByLabel('Why is this entry cancelled?').fill('Synthetic: recorded against the wrong card');
+        await voidForm.getByRole('button', { name: 'Cancel this entry' }).click();
+        await expect.poll(flightPaid, { timeout: 30_000 }).toEqual({ live: 0, voided: 1 });
+        await page.reload();
+        await expect(card).toContainText('Cancelled');
+        await expect(card).toContainText('Nothing paid yet');
+        // Record it again with a bank reference only.
+        await record({ reference: `SYNFF${String(stamp).slice(-6)}`, how: 'Bank transfer' });
+        await expect.poll(flightPaid, { timeout: 30_000 }).toEqual({ live: 1, voided: 1 });
+        await page.reload();
+        await expect(card).toContainText(/Part paid|Paid in full/);
+        await a11yBothWidths(page, 'Flight workspace with Payments made', { shotName: 'payments-made-card' });
+        // The old Accounts money pages are hidden: "Page not found".
         A = await signIn(browser, 'accA', secrets.accA);
         contexts.push(A.context);
-        await A.page.goto('/app/accounts/expenses');
-        const row = A.page.locator('article, tr, li').filter({ hasText: pkg.dealRef }).first();
-        await expect(row).toContainText(/Flight/);
-        await row.getByRole('button', { name: /^Accept/ }).click();
-        await expect.poll(async () => db(async (c) => (await c.query<{ s: string }>(
-          `select expense_status as s from public.department_cost_entries where deal_id = $1 and department = 'flight' and flight_batch_id is not null`, [pkg.dealId])).rows[0]?.s),
-        { timeout: 30_000 }).toBe('accepted');
+        for (const path of ['/app/accounts/expenses', '/app/accounts/funding', '/app/accounts/supplier-payments']) {
+          await A.page.goto(path);
+          await expect(A.page.getByText('Page not found', { exact: true }), path).toBeVisible();
+        }
       });
 
       await stepRun('7 · Sales revises the booking: "Booking changed"; Flight applies; unchanged sector keeps its tickets', async () => {
@@ -785,8 +833,8 @@ test.describe('Flight department: real end-to-end flow (Flight build)', () => {
         await dlg.getByRole('button', { name: 'Save correction' }).click();
         await expect.poll(async () => db(async (c) => (await c.query<{ n: number }>(
           'select max(revision_no)::int as n from public.flight_ticket_revisions where deal_id = $1', [pkg.dealId])).rows[0]!.n), { timeout: 30_000 }).toBe(2);
-        // SYNTHETIC FIXTURE STEP: the remaining pairs are confirmed and paid through the same database commands the popup
-        // and drawers call (their screens were exercised in steps 5 and 6), so that "Mark flight done" can be pressed.
+        // SYNTHETIC FIXTURE STEP: the remaining pairs are confirmed through the same database commands the popup and the
+        // Payments made drawer call (their screens were exercised in steps 5 and 6), so that "Mark flight done" can be pressed.
         await completeRemaining(pkg);
         // E-tickets.
         await page.goto(workspace(pkg.dealId));
@@ -825,7 +873,7 @@ test.describe('Flight department: real end-to-end flow (Flight build)', () => {
         await expect(SO.page.locator('main')).not.toContainText(PNR);
       });
 
-      await stepRun('9 · flight-only Deal: markup/discount, Save and apply, payment request above ₹50,000 -> Manager -> Accounts A records -> Accounts B verifies', async () => {
+      await stepRun('9 · flight-only Deal: markup/discount, Save and apply, payment made recorded under "Payments made"', async () => {
         const page = F.page;
         await page.goto(workspace(fo.dealId, 'details'));
         await page.getByRole('button', { name: 'Take these flights' }).click();
@@ -854,53 +902,29 @@ test.describe('Flight department: real end-to-end flow (Flight build)', () => {
         await expect.poll(async () => db(async (c) => (await c.query<{ n: number }>('select count(*)::int as n from public.flight_ticket_batches where deal_id = $1', [fo.dealId])).rows[0]!.n),
         { timeout: 30_000 }).toBe(1);
         await page.reload();
-        // Contract 11.1: above ₹50,000 the direct payment is shown unavailable with the reason in words (soft: reported, the flow goes on).
-        const direct = page.getByRole('region', { name: 'Cost and payment' }).getByRole('button', { name: 'Record direct payment' });
-        await direct.first().waitFor({ state: 'visible', timeout: 15_000 }).catch(() => undefined);
-        check('9 · direct payment shown unavailable above ₹50,000', (await direct.count()) > 0 && (await direct.first().getAttribute('aria-disabled')) === 'true',
-          (await direct.count()) === 0 ? 'no "Record direct payment" control at all (only "Raise payment request")' : `aria-disabled=${await direct.first().getAttribute('aria-disabled')}`);
-        await page.getByRole('region', { name: 'Cost and payment' }).getByRole('button', { name: 'Raise payment request' }).first().click();
-        await expect(page.getByRole('dialog')).toContainText('Goes to the branch Manager (above ₹50,000 for this supplier on this Deal)');
-        await page.getByRole('dialog').getByLabel('Pay by', { exact: true }).fill(istToday(7));
-        await page.getByRole('dialog').getByRole('button', { name: 'Send payment request' }).click();
-        const pay = async () => db(async (c) => (await c.query<{ id: string; status: string; route: string; ref_no: string }>(
-          `select id, status, route, ref_no from public.supplier_payment_requests where deal_id = $1`, [fo.dealId])).rows[0]);
-        await expect.poll(async () => (await pay())?.route, { timeout: 30_000 }).toBe('manager');
-        await M.page.goto('/app/approvals');
-        const ref = (await pay())!.ref_no;
-        await M.page.locator('article').filter({ hasText: ref }).first().getByRole('button', { name: 'Approve payment' }).click();
-        await expect.poll(async () => (await pay())?.status, { timeout: 30_000 }).toBe('approved');
-        const fund = M.page.locator('article').filter({ hasText: ref }).filter({ has: M.page.getByRole('button', { name: 'Approve company funding' }) });
-        await M.page.reload();
-        // No customer money on this Deal: company funding above ₹50,000 goes to the branch Manager too.
-        if (await fund.first().waitFor({ state: 'visible', timeout: 15_000 }).then(() => true).catch(() => false)) {
-          await fund.first().getByRole('button', { name: 'Approve company funding' }).click();
-          await expect.poll(async () => db(async (c) => (await c.query<{ s: string }>(
-            `select f.status as s from public.company_funding_requests f join public.supplier_payment_requests p on p.id = f.payment_request_id where p.ref_no = $1`, [ref])).rows[0]?.s),
-          { timeout: 30_000 }).toBe('approved');
-        }
-        // The supplier's bank details must be approved before Accounts can record (SYNTHETIC FIXTURE STEP: Flight adds them, the Manager approves).
-        const supplierRow = await db(async (c) => (await c.query<{ id: string }>('select supplier_id as id from public.flight_ticket_batches where deal_id = $1', [fo.dealId])).rows[0]!);
-        const rev = await asUser<{ revisionNo: number }>(USERS.flight.id, 'select public.flight_supplier_add_beneficiary($1, $2, $3::jsonb) as r', [supplierRow.id, randomUUID(),
-          JSON.stringify({ accountHolder: 'E2E Air Consolidator', bankName: 'Synthetic Bank', ifsc: 'SYNB0000001', accountNumber: '000044445555' })]);
-        await asUser(USERS.manager.id, 'select public.supplier_approve_beneficiary($1, $2) as r', [supplierRow.id, rev.revisionNo]);
-        await A.page.goto('/app/accounts/funding');
-        const fundA = A.page.locator('article').filter({ hasText: ref }).filter({ has: A.page.getByRole('button', { name: 'Approve company funding' }) });
-        if (await fundA.first().isVisible().catch(() => false)) await fundA.first().getByRole('button', { name: 'Approve company funding' }).click();
-        await A.page.goto('/app/accounts/supplier-payments?tab=to_record');
-        const recRow = A.page.locator('article').filter({ hasText: ref }).first();
-        await expect(recRow).toContainText(/Flight/);
-        await recRow.getByText('Record the payment', { exact: true }).click();
-        await recRow.getByLabel('Paid on', { exact: true }).fill(istToday());
-        await recRow.getByLabel('Bank reference (UTR)', { exact: true }).fill(`UTRFF${stamp}`);
-        await recRow.getByLabel('Payment proof', { exact: true }).setInputFiles(pdf('payment-proof'));
-        await recRow.getByRole('button', { name: 'Record payment' }).click();
-        await expect.poll(async () => (await pay())?.status, { timeout: 30_000 }).toBe('paid');
-        const B = await signIn(browser, 'accB', secrets.accB);
-        contexts.push(B.context);
-        await B.page.goto('/app/accounts/supplier-payments?tab=to_verify');
-        await B.page.locator('article').filter({ hasText: ref }).first().getByRole('button', { name: 'Mark payment verified' }).click();
-        await expect.poll(async () => (await pay())?.status, { timeout: 30_000 }).toBe('verified');
+        // Declutter DC3: no direct payment or payment request any more; the fare paid is recorded under "Payments made".
+        await expect(page.locator('main').getByRole('button', { name: /^(Record direct payment|Raise payment request)/ })).toHaveCount(0);
+        const card = page.getByRole('region', { name: 'Payments made' });
+        await expect(card).toContainText('Approved budget');
+        await expect(card).toContainText('Nothing paid yet');
+        await card.getByRole('button', { name: 'Record a payment made' }).click();
+        const drawer = page.getByRole('dialog', { name: 'Record a payment made' });
+        await expect(drawer.getByLabel('Paid to')).toHaveValue(/[0-9a-f-]{36}/);
+        await drawer.getByLabel('Amount (₹)').fill('2500');
+        await drawer.getByLabel('Paid on').fill(istToday());
+        await drawer.getByLabel('How it was paid').selectOption({ label: 'UPI' });
+        await drawer.getByLabel('Reference').fill(`SYNFO${String(stamp).slice(-6)}`);
+        await drawer.getByRole('button', { name: 'Save payment' }).click();
+        await expect(drawer.getByRole('status')).toContainText('Payment recorded.', { timeout: 30_000 });
+        await expect.poll(async () => db(async (c) => (await c.query<{ n: number }>(
+          `select count(*)::int as n from public.supplier_payments_made where deal_id = $1 and department = 'flight' and voided_at is null and amount_paise = 250000`,
+          [fo.dealId])).rows[0]!.n), { timeout: 30_000 }).toBe(1);
+        await drawer.getByRole('button', { name: 'Close', exact: true }).click();
+        await page.reload();
+        await expect(card).toContainText(/Part paid|Paid in full/);
+        // The done rule follows authz.flight_money_issues: with payments_tracking On the payment item is cleared.
+        const issues = await db(async (c) => (await c.query<{ i: string[] }>('select authz.flight_money_issues($1) as i', [fo.dealId])).rows[0]!.i);
+        check('9 · payment made clears the payment item', !issues.includes('payment_missing') && !issues.includes('payment_returned'), JSON.stringify(issues));
       });
 
       await stepRun('10 · Purchase and Visa: no flight money in any HTML or network response', async () => {

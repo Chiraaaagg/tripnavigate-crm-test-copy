@@ -10,8 +10,8 @@ import { COMPANY_TEXT } from '@/modules/settings/text';
 
 /*
  * Settings · Company and branches (DEC-50, DA-261). Read only: the company
- * details printed on quotations and itineraries (the reviewed code record)
- * and the branches with their GSTIN and the Bitrix pilot branch. No form, no
+ * details printed on bills (the reviewed code record), how bills are numbered
+ * and titled (declutter DC6, owner answer 20), and the branches with their GSTIN and the Bitrix pilot branch. No form, no
  * switch; company data only (no customer, deal or price data). A missing
  * GSTIN says what it blocks; a pilot that could not be read says so, never
  * "No". Look: corr Key Value List 25162 (SummaryList) and the originui dense

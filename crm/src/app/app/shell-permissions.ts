@@ -5,9 +5,12 @@ import type { ViewerAccess } from '@/modules/access/policy';
 import type { StaffContext } from '@/modules/identity/server/session';
 import type { ShellViewer } from '@/views/StaffShell';
 import { settingsTabsFor, type SettingsTabVM } from '@/modules/settings/contracts';
+import type { KeptApprovalsCounts } from '@/modules/approvals/contracts';
+import { loadManagerApprovalCounts } from '@/modules/approvals/server/queries';
 import { loadFlightHomeCounts } from '@/modules/flight/server/queries';
 import { loadMyWorkCounts } from '@/modules/fulfilment/server/counts';
 import { loadSupplierMoneyHomeCounts } from '@/modules/supplier-money/server/queries';
+import { isHiddenAddress } from './hidden-areas';
 import { menuCountReads, menuCountsFrom, type MenuCountRoles, type MenuCounts } from './sections';
 
 /**
@@ -30,13 +33,17 @@ export function canOpenFeaturesSettings(access: ViewerAccess): boolean {
  * two never disagree. The shell flags decide the areas (settingsTabsFor), N1
  * hides Features from someone that page would refuse, and R1 (D12) shows
  * Customer messages only to a Super Admin, the only person its page answers
- * (admin_customer_messages returns null for everyone else). Navigation
- * convenience only: every page and database command still decides access.
+ * (admin_customer_messages returns null for everyone else). A Settings area
+ * whose address is a hidden area (declutter: Accounts settings) is left out.
+ * Navigation convenience only: every page and database command still decides
+ * access.
  */
 export function settingsAreasFor(staff: StaffContext, financeEntities: string[]): SettingsTabVM[] {
   const features = canOpenFeaturesSettings(staff.access);
   const canOpenCustomerMessages = staff.memberships.some((m) => m.roleCode === 'super_admin');
-  return settingsTabsFor({ ...shellPermissions(staff, financeEntities), canOpenCustomerMessages }).filter((t) => t.category !== 'features' || features);
+  return settingsTabsFor({ ...shellPermissions(staff, financeEntities), canOpenCustomerMessages })
+    .filter((t) => t.category !== 'features' || features)
+    .filter((t) => !isHiddenAddress(t.href));
 }
 
 /**
@@ -151,7 +158,6 @@ export async function loadMenuCounts(staff: StaffContext, financeEntities: strin
     visa: work.visa,
     accounts: work.accounts,
     branchManager: work.branchManager,
-    quotations: canSeeQuotations(staff.access),
   };
   const reads = menuCountReads(roles);
   const settle = async <T>(wanted: boolean, read: () => Promise<T | null>): Promise<T | 'failed' | undefined> => {
@@ -162,10 +168,21 @@ export async function loadMenuCounts(staff: StaffContext, financeEntities: strin
       return 'failed';
     }
   };
-  const [myWork, supplierMoney, flight] = await Promise.all([
+  // The approvals read returns null when the database refuses this person
+  // (not a Manager there): that is "no badge", not "count not known".
+  const settleApprovals = async (): Promise<KeptApprovalsCounts | 'failed' | undefined> => {
+    if (!reads.approvals) return undefined;
+    try {
+      return (await loadManagerApprovalCounts(staff)) ?? undefined;
+    } catch {
+      return 'failed';
+    }
+  };
+  const [myWork, supplierMoney, flight, approvals] = await Promise.all([
     settle(reads.myWork, () => loadMyWorkCounts(staff)),
     settle(reads.supplierMoney, () => loadSupplierMoneyHomeCounts(staff)),
     settle(reads.flight, () => loadFlightHomeCounts(staff)),
+    settleApprovals(),
   ]);
-  return menuCountsFrom({ myWork, supplierMoney, flight }, roles);
+  return menuCountsFrom({ myWork, supplierMoney, flight, approvals }, roles);
 }

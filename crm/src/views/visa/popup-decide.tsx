@@ -1,7 +1,6 @@
 'use client';
 
 import { useState } from 'react';
-import { Checkbox } from '@/components/ui/choice';
 import type { ErrorSummaryItem } from '@/components/ui/error-summary';
 import { Field, fieldDescribedBy } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
@@ -24,7 +23,10 @@ import { appTarget, filesOf, isPassportTask, kindOf, methodText, type PopupSeed 
  * for Approved and Rejected (V5); the e-visa e-mail is typed by the desk and
  * starts empty (QB2) and the CRM sends nothing; "How the passport goes back"
  * has no default (V7). A proof file chosen here is uploaded once and kept
- * for a retry. Every typed value stays after a refusal.
+ * for a retry. Every typed value stays after a refusal. Declutter DC3
+ * (owner, 24 November 2026): no "customer has been told" ticks; saving the
+ * withdrawal or the e-visa refusal records that the customer was told (the
+ * database still asks for it). One hint says a fee receipt does not prove issue.
  */
 
 interface PopupProps {
@@ -182,7 +184,7 @@ export function ApprovePopup({ ctx, a, open, onOpenChange, returnFocusId, seed }
       {proof.onFile ? (
         <p className="m-0 text-sm text-quiet">Visa document on file: {proof.onFile.fileName}</p>
       ) : (
-        <FileField id={ids('file')} label={passport ? 'Proof of the passport' : 'Proof of visa'} hint="Required." file={proof.file} keptName={proof.stored?.fileName} onFile={proof.setFile} error={has(ids('file')) ?? (server.has(VF.outcomeEvidenceId) || cmd.state?.ok === false && cmd.state.code === 'outcome_document_required' ? 'Upload the visa document.' : null)} />
+        <FileField id={ids('file')} label={passport ? 'Proof of the passport' : 'Proof of visa'} hint="Required. A fee receipt does not prove issue." file={proof.file} keptName={proof.stored?.fileName} onFile={proof.setFile} error={has(ids('file')) ?? (server.has(VF.outcomeEvidenceId) || cmd.state?.ok === false && cmd.state.code === 'outcome_document_required' ? 'Upload the visa document.' : null)} />
       )}
       {effective === 'e_visa' ? (
         <Field htmlFor={ids('email')} label="Customer e-mail" hint="Record where you sent the e-visa. The CRM does not send it." error={has(ids('email')) ?? (server.has(VF.recipientEmail) ? 'Check the e-mail address.' : null)}>
@@ -252,7 +254,6 @@ export function WithdrawPopup({ ctx, a, open, onOpenChange, returnFocusId }: Pop
   const ids = useIds('withdraw');
   const cmd = useCommand(ctx.actions.withdraw);
   const [reason, setReason] = useState('');
-  const [told, setTold] = useState(false);
   const [method, setMethod] = useState('');
   const [courier, setCourier] = useState('');
   const [problems, setProblems] = useState<ErrorSummaryItem[]>([]);
@@ -263,7 +264,6 @@ export function WithdrawPopup({ ctx, a, open, onOpenChange, returnFocusId }: Pop
     const p: ErrorSummaryItem[] = [];
     const r = reason.trim();
     if (r.length < 3 || r.length > 300) p.push({ fieldId: ids('reason'), text: 'Write the reason: 3 to 300 characters.' });
-    if (!told) p.push({ fieldId: ids('told'), text: 'Tick that the customer has been told.' });
     if (method === 'courier' && !courier.trim()) p.push({ fieldId: ids('courier'), text: 'Type the courier number.' });
     setProblems(p);
     if (p.length) return;
@@ -277,11 +277,10 @@ export function WithdrawPopup({ ctx, a, open, onOpenChange, returnFocusId }: Pop
       <Field htmlFor={ids('reason')} label="Reason" error={has(ids('reason')) ?? (server.has(VF.reason) ? 'Write the reason: 3 to 300 characters.' : null)}>
         <Textarea id={ids('reason')} rows={3} value={reason} maxLength={300} invalid={!!has(ids('reason')) || server.has(VF.reason)} onChange={(e) => setReason(e.currentTarget.value)} />
       </Field>
-      <Checkbox id={ids('told')} label="The customer has been told" checked={told} invalid={!!has(ids('told')) || server.has(VF.customerInformed)} description={has(ids('told'))} onChange={(e) => setTold(e.currentTarget.checked)} />
       {withUs ? (
         <HandoverFields ids={ids} method={method} setMethod={setMethod} courier={courier} setCourier={setCourier} required={false} errors={{ courier: has(ids('courier')) }} />
       ) : null}
-      <p className="m-0 text-sm text-quiet">Saving closes this passenger. Fees stay as recorded; Accounts decides on any not yet accepted.</p>
+      <p className="m-0 text-sm text-quiet">Saving closes this passenger and records that the customer was told. Fees stay as recorded.</p>
     </VisaPopup>
   );
 }
@@ -296,7 +295,6 @@ export function HandoverPopup({ ctx, a, open, onOpenChange, returnFocusId }: Pop
   const [method, setMethod] = useState('');
   const [courier, setCourier] = useState('');
   const [email, setEmail] = useState('');
-  const [told, setTold] = useState(false);
   const [remark, setRemark] = useState('');
   const [problems, setProblems] = useState<ErrorSummaryItem[]>([]);
   const server = refusedFields(cmd.state);
@@ -304,7 +302,6 @@ export function HandoverPopup({ ctx, a, open, onOpenChange, returnFocusId }: Pop
   const submit = () => {
     const p: ErrorSummaryItem[] = [];
     if (legacyEmail && !EMAIL_PATTERN.test(email.trim())) p.push({ fieldId: ids('email'), text: 'Type the e-mail address you sent the e-visa to.' });
-    if (legacyTold && !told) p.push({ fieldId: ids('told'), text: 'Tick that the customer was told.' });
     if (!legacyEmail && !legacyTold) {
       if (!method) p.push({ fieldId: ids('method'), text: 'Choose how the passport goes back.' });
       if (method === 'courier' && !courier.trim()) p.push({ fieldId: ids('courier'), text: 'Type the courier number.' });
@@ -341,7 +338,7 @@ export function HandoverPopup({ ctx, a, open, onOpenChange, returnFocusId }: Pop
           <Input id={ids('email')} type="email" value={email} maxLength={200} autoComplete="off" invalid={!!has(ids('email'))} aria-describedby={fieldDescribedBy(ids('email'), { hint: true, error: has(ids('email')) })} onChange={(e) => setEmail(e.currentTarget.value)} />
         </Field>
       ) : legacyTold ? (
-        <Checkbox id={ids('told')} label="Customer told about the refusal" checked={told} invalid={!!has(ids('told'))} description={has(ids('told'))} onChange={(e) => setTold(e.currentTarget.checked)} />
+        <p className="m-0 text-copy">Saving records that the customer was told about the refusal.</p>
       ) : (
         <>
           <HandoverFields ids={ids} method={method} setMethod={setMethod} courier={courier} setCourier={setCourier} required errors={{ method: has(ids('method')) ?? (server.has(VF.handoverMethod) ? 'Choose how the passport goes back.' : null), courier: has(ids('courier')) ?? (server.has(VF.courierNumber) ? 'Type the courier number.' : null) }} />

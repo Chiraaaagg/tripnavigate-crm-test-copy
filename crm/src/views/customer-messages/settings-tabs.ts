@@ -1,6 +1,6 @@
 import { parseTab } from '@/lib/parse-tab';
-import { SETTINGS_CUSTOMER_MESSAGES_PATH } from '@/modules/settings/contracts';
-import type { AdminCustomerMessages, MessageType } from './types';
+import { SETTINGS_CUSTOMER_MESSAGES_PATH, SETTINGS_HIDDEN_MESSAGE_TYPES } from '@/modules/settings/contracts';
+import { MESSAGE_TYPES, type AdminCustomerMessages, type MessageType } from './types';
 
 /*
  * Settings › Customer messages sub-tabs (UX redesign R1, prototype S7) and
@@ -51,6 +51,18 @@ export function whatsappBlockText(type: MessageType, templates: AdminCustomerMes
 }
 
 /** "4 of 18 on" etc. for the summary line of the Switches tab. */
+/**
+ * Declutter (DC6, 3 Dec 2026): the messages Settings shows. Hidden ones ("Refund paid", off with Refunds) are left
+ * out of the grid, the texts and every count; their stored switches and texts are kept.
+ */
+export const SHOWN_MESSAGE_TYPES: readonly MessageType[] = MESSAGE_TYPES.filter((t) => !SETTINGS_HIDDEN_MESSAGE_TYPES.includes(t));
+
+/** The admin data without the hidden messages' switches, texts and previews (so counts match the rows shown). */
+export function withoutHiddenMessages<T extends Pick<AdminCustomerMessages, 'switches' | 'templates' | 'previews'>>(d: T): T {
+  const shown = (type: string) => !SETTINGS_HIDDEN_MESSAGE_TYPES.includes(type);
+  return { ...d, switches: d.switches.filter((s) => shown(s.type)), templates: d.templates.filter((t) => shown(t.type)), previews: d.previews.filter((p) => shown(p.type)) };
+}
+
 export function switchesSummary(d: Pick<AdminCustomerMessages, 'switches' | 'pilotOnly' | 'pilot' | 'timer'>): string {
   const on = d.switches.filter((s) => s.enabled).length;
   const pilot = d.pilotOnly ? `pilot list on (${d.pilot.length} ${d.pilot.length === 1 ? 'Deal' : 'Deals'})` : 'pilot list off: every Deal';

@@ -4,6 +4,8 @@ import { loadTaskIdProofs } from '@/modules/fulfilment/server/id-proofs';
 import { loadTaskHistory } from '@/modules/fulfilment/server/task-history';
 import { chooseVisaCancellationAction, setVisaCancellationFeeAction } from '@/modules/cancellations/server/actions';
 import { requireStaff } from '@/modules/identity/server/session';
+import { recordPaymentMadeAction, uploadPaymentMadeProofAction, voidPaymentMadeAction } from '@/modules/payments-made/server/actions';
+import { loadPaymentsMadeForTask } from '@/modules/payments-made/server/queries';
 import type { TaskTab } from '@/modules/settings/contracts';
 import {
   addVisaDocumentAction,
@@ -24,6 +26,7 @@ import { uploadVisaDocumentFileAction, uploadVisaEvidenceAction } from '@/module
 import { loadVisaWorkspace } from '@/modules/visa/server/queries';
 import type { DecisionAction } from '@/views/accounts/supplier-forms';
 import { TravellerIdProofsCard } from '@/views/b11/id-proofs-list';
+import { PaymentsMadeCard, type PaymentsMadeActions } from '@/views/department/payments-made';
 import { taskTabFor } from '@/views/department/task-default-tab';
 import { toTaskHistoryVM } from '@/views/department/task-history-vm';
 import type { VisaWorkActions } from '@/views/visa/actions';
@@ -55,6 +58,13 @@ const ACTIONS: VisaWorkActions = {
   setCancellationFee: setVisaCancellationFeeAction as unknown as DecisionAction,
 };
 
+/** Declutter DC3: the shared "Payments made" card (the database decides every rule, switch payments_tracking). */
+const PAYMENTS_MADE_ACTIONS: PaymentsMadeActions = {
+  upload: act(uploadPaymentMadeProofAction),
+  record: act(recordPaymentMadeAction),
+  void: act(voidPaymentMadeAction),
+};
+
 const TABS: TaskTab[] = ['details', 'work', 'files', 'history'];
 
 /**
@@ -63,7 +73,7 @@ const TABS: TaskTab[] = ['details', 'work', 'files', 'history'];
  * Visa desk and, read-only, to the branch Manager; the same answer for "does
  * not exist" and "not allowed". The page is a client view from the Work tab
  * down, so only the open tab's extra data is read (ID proofs on Details for
- * the assignee, History on History).
+ * the assignee, Payments made on Work, History on History).
  */
 export default async function VisaTaskRoute({ params, searchParams }: { params: Promise<{ taskId: string }>; searchParams: Promise<{ tab?: string | string[] }> }) {
   const [{ taskId }, { tab }] = await Promise.all([params, searchParams]);
@@ -72,13 +82,36 @@ export default async function VisaTaskRoute({ params, searchParams }: { params: 
   if (!ws) return <VisaTaskNotAvailable />;
   // D6: without ?tab=, the person who holds the task opens on Work; everyone else on Details. Every ?tab= keeps working.
   const current = taskTabFor(tab, TABS, ws.assignee.isYou);
-  const [idProofs, history] = await Promise.all([
+  const [idProofs, history, paymentsMade] = await Promise.all([
     current === 'details' && ws.assignee.isYou ? loadTaskIdProofs(staff, ws.taskId).catch(() => 'error' as const) : Promise.resolve(null),
     current === 'history' ? loadTaskHistory(staff, ws.taskId).then((h) => toTaskHistoryVM(h, 'visa')) : Promise.resolve(undefined),
+    // DC3: Payments made only on Work, and only once the task is taken (the applicants and fees appear then).
+    current === 'work' && ws.status.code !== 'not_taken' ? loadPaymentsMadeForTask(staff, ws.taskId).catch(() => null) : Promise.resolve(undefined),
   ]);
+  const kind = ws.serviceType === 'passport' ? 'Passport' : 'Visa';
   return (
     <WorkErrorBoundary title="Visa and passport task">
-      <VisaTaskPage ws={ws} tabs={{ tabs: TABS, current }} actions={ACTIONS} history={history} idProofs={idProofs !== null ? <TravellerIdProofsCard state={idProofs} /> : undefined} />
+      <VisaTaskPage
+        ws={ws}
+        tabs={{ tabs: TABS, current }}
+        actions={ACTIONS}
+        history={history}
+        idProofs={idProofs !== null ? <TravellerIdProofsCard state={idProofs} /> : undefined}
+        paymentsMade={
+          paymentsMade !== undefined ? (
+            <PaymentsMadeCard
+              id="work-payments"
+              taskId={ws.taskId}
+              data={paymentsMade}
+              agreedLabel="Fees for all travellers"
+              context={`${kind} · ${ws.dealReference}`}
+              payees={[]}
+              actions={PAYMENTS_MADE_ACTIONS}
+              viewerHolds={ws.assignee.isYou}
+            />
+          ) : undefined
+        }
+      />
     </WorkErrorBoundary>
   );
 }

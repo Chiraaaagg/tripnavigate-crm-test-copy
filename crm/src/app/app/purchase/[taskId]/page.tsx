@@ -17,23 +17,21 @@ import {
 import { loadPurchaseWorkspace } from '@/modules/procurement/server/queries';
 import { acknowledgeBookingChangeAction, loadPurchaseBookingChange } from '@/modules/procurement/server/booking-change-actions';
 import { BookingChangeBanner } from '@/views/purchase/booking-change-banner';
-import { linkSupplierDocumentAction } from '@/modules/accounts-desk/server/actions';
+import { SERVICE_TYPE_LABEL, type PurchaseWorkspaceView } from '@/modules/procurement/contracts';
+import { latestCostVersionNo } from '@/modules/procurement/dto';
+import { paymentsMadeBadge } from '@/modules/payments-made/forms';
+import { recordPaymentMadeAction, uploadPaymentMadeProofAction, voidPaymentMadeAction } from '@/modules/payments-made/server/actions';
+import { loadPaymentsMadeForTask } from '@/modules/payments-made/server/queries';
 import { historyTabFor, taskTabsFor } from '@/modules/settings/contracts';
-import {
-  cancelPaymentRequestAction,
-  createPaymentRequestAction,
-  resubmitPaymentRequestAction,
-  uploadSupplierDocumentAction,
-  uploadSupplierMoneyFileAction,
-} from '@/modules/supplier-money/server/actions';
+import { uploadSupplierDocumentAction, uploadSupplierMoneyFileAction } from '@/modules/supplier-money/server/actions';
 import { loadPaymentContext } from '@/modules/supplier-money/server/queries';
 import type { DecisionAction } from '@/views/accounts/supplier-forms';
-import { DepartmentCostCard } from '@/views/b11/department-cost';
 import { TravellerIdProofsCard } from '@/views/b11/id-proofs-list';
+import { PaymentsMadeCard, type PaymentMadePayeeOption, type PaymentsMadeActions } from '@/views/department/payments-made';
 import { defaultTaskTab, taskTabFor } from '@/views/department/task-default-tab';
 import { toTaskHistoryVM } from '@/views/department/task-history-vm';
 import { SupplierDocumentsSection } from '@/views/purchase/supplier-documents';
-import { purchaseNextText, PurchaseWorkTab, WorkStack, type PurchaseWorkActions } from '@/views/purchase/work-tab';
+import { purchaseNextText, PurchaseWorkTab, WorkStack, type PurchaseServiceTab, type PurchaseWorkActions } from '@/views/purchase/work-tab';
 import { PurchaseTaskNotFoundView, PurchaseTaskPage } from '@/views/purchase-views';
 import { UploadPurchaseFileForm } from '@/views/procurement-forms';
 
@@ -49,6 +47,7 @@ import type { ProofOption } from '@/views/booking-changes/types';
 import { CustomerVoucherPanel } from '@/views/customer-messages/task-panels';
 import type { TaskCustomerMessageStatus as VoucherStatusView, VoucherFile } from '@/views/customer-messages/types';
 import type { RawRateLookupAction } from '@/views/rate-contracts/offer-block';
+import { isHiddenArea } from '@/app/app/hidden-areas';
 
 export const metadata: Metadata = { title: 'Purchase task' };
 
@@ -62,22 +61,27 @@ const WORK_ACTIONS: PurchaseWorkActions = {
   bookingRequest: act(sendBookingRequestAction),
   cancellationCharge: act(setCancellationChargeAction),
   sendCharges: act(sendCancellationChargesAction),
-  createPayment: act(createPaymentRequestAction),
-  resubmitPayment: act(resubmitPaymentRequestAction),
-  cancelPayment: act(cancelPaymentRequestAction),
+  // Credit notes on the cancellation charge form (supplier-money uploads stay open in DC3).
   uploadSupplierFile: act(uploadSupplierMoneyFileAction),
   // Accounts phase 2 (contract 13.4): the rate form's hotel picker searches the hotel list.
   searchHotels: searchHotelsAction,
 };
 
+/** Payments made (declutter DC3): record, cancel an entry, upload a proof file. The database decides every rule. */
+const PAYMENTS_MADE_ACTIONS: PaymentsMadeActions = {
+  upload: act(uploadPaymentMadeProofAction),
+  record: act(recordPaymentMadeAction),
+  void: act(voidPaymentMadeAction),
+};
+
 /**
- * Purchase task (PU-02, DA-16; Purchase build 2 Nov 2026): Details · Work ·
- * Files · History, as links (`?tab=`, server allowlist). Tabs come only from
- * what the database returned for this viewer: Sales or Accounts (status only)
- * get no tab bar and no Work, Files or History data. Only the open tab's
- * extra data is read. Supplier payments, invoices and credit notes come from
- * the supplier-money read (purchase_payment_context), which never carries
- * customer money amounts or funding reasons.
+ * Purchase task (PU-02, DA-16; Purchase build 2 Nov 2026; declutter DC3):
+ * Details · Work · Files · History, as links (`?tab=`, server allowlist).
+ * Tabs come only from what the database returned for this viewer: Sales or
+ * Accounts (status only) get no tab bar and no Work, Files or History data.
+ * Only the open tab's extra data is read. Payments made come from the
+ * payments-made read (no selling price, margin or customer payment); invoices
+ * and credit notes from the supplier-money read (purchase_payment_context).
  */
 export default async function PurchaseTaskRoute({ params, searchParams }: { params: Promise<{ taskId: string }>; searchParams: Promise<{ tab?: string | string[] }> }) {
   const [{ taskId }, { tab }] = await Promise.all([params, searchParams]);
@@ -90,7 +94,7 @@ export default async function PurchaseTaskRoute({ params, searchParams }: { para
   const mayReadWork = staff.memberships.some((m) => m.roleCode === 'purchase' || m.roleCode === 'manager');
   const [workspace, workForm, idProofs, historyLoad, bookingChange, reconfirmation, customerFiles, rateState] = await Promise.all([
     mayReadWork ? loadPurchaseWorkspace(staff, taskId) : Promise.resolve(null),
-    // The shared cost block is read-only for Purchase (costs live in the supplier work).
+    // Department documents for the Files tab (DC3: the read-only cost block is no longer shown on Work).
     loadDepartmentWorkForm(staff, taskId).catch(() => null),
     // B1.2 (DEC-41): the travellers' ID proofs for the task's assignee; null = not for this viewer.
     loadTaskIdProofs(staff, taskId).catch(() => 'error' as const),
@@ -102,8 +106,9 @@ export default async function PurchaseTaskRoute({ params, searchParams }: { para
     mayReadWork ? loadTaskReconfirmation(staff, taskId).catch(() => 'error' as const) : Promise.resolve(null),
     // Accounts phase 3 (contract 5.6 A5, screen 15.3): the customer voucher slot; null = not this viewer's or not a hotel task.
     mayReadWork ? loadTaskCustomerFiles(staff, taskId).catch(() => 'error' as const) : Promise.resolve(null),
-    // Accounts phase 3 (contract 9.1): the rate-contract switch for the offer form's contract block.
-    mayReadWork ? loadRateContractsState(staff).catch(() => null) : Promise.resolve(null),
+    // Accounts phase 3 (contract 9.1): the rate-contract switch for the offer form's contract block. Declutter:
+    // Rate contracts are a hidden area, so the block is not offered (its lookup would refuse) and the state is not read.
+    mayReadWork && !isHiddenArea('rate_contracts') ? loadRateContractsState(staff).catch(() => null) : Promise.resolve(null),
   ]);
   const workActions: PurchaseWorkActions = rateState?.enabled
     ? { ...WORK_ACTIONS, rateContract: { enabled: true, rawLookup: lookupRateContractAction as unknown as RawRateLookupAction } }
@@ -157,15 +162,21 @@ export default async function PurchaseTaskRoute({ params, searchParams }: { para
       />
     );
   // Echo-B L11 / Echo-A L5: a failed or not-installed read never gives a status-only viewer (Sales, Accounts) a tab bar.
-  const work = !!workspace || !!workForm;
+  // DC3: the read-only cost block is gone from Work, so Work needs the Purchase workspace.
+  const work = !!workspace;
   const files = !!workspace || (idProofs !== null && idProofs !== 'error');
   const tabs = taskTabsFor({ work, files, history: historyTabFor(historyLoad, work || files) });
   // D6: without ?tab=, the person who holds the task opens on Work; everyone else on Details. Every ?tab= keeps working.
   const holdsTask = !!workspace?.task.assignedToYou;
   const current = taskTabFor(tab, tabs, holdsTask);
   const managerReadOnly = !!workspace && !workspace.canWork && !task.canClaim && staff.memberships.some((m) => m.roleCode === 'manager');
-  // Supplier payments, invoices and credit notes: only on the Work and Files tabs, only with the workspace.
-  const payments = workspace && (current === 'work' || current === 'files') ? await loadPaymentContext(staff, taskId).catch(() => 'error' as const) : null;
+  // Supplier invoices and credit notes: only on the Files tab, only with the workspace.
+  const payments = workspace && current === 'files' ? await loadPaymentContext(staff, taskId).catch(() => 'error' as const) : null;
+  // DC3: Payments made and the Deal's other Purchase services, only on the Work tab.
+  const onWork = !!workspace && current === 'work';
+  const [paymentsMade, dealServices] = onWork
+    ? await Promise.all([loadPaymentsMadeForTask(staff, taskId).catch(() => null), purchaseServicesOfDeal(staff, task.dealReference).catch(() => [])])
+    : [null, [] as PurchaseServiceTab[]];
   // E-mail drafts are signed by the person who works the task (the assignee).
   const senderName = workspace?.task.assignedToYou && workspace.task.assigneeName ? workspace.task.assigneeName : 'Purchase team';
   return (
@@ -182,19 +193,39 @@ export default async function PurchaseTaskRoute({ params, searchParams }: { para
         chargesEntryShown={workspace?.cancellation ? workspace.cancellation.canEnter : undefined}
         idProofs={idProofs !== null ? <TravellerIdProofsCard state={idProofs} /> : undefined}
         work={
-          current === 'work' && (workspace || workForm) ? (
+          current === 'work' && workspace ? (
             <WorkStack>
               {reconfirmPanel}
-              {workspace ? <PurchaseWorkTab ws={workspace} payments={payments} actions={workActions} senderName={senderName} /> : null}
+              {workspace ? (
+                <PurchaseWorkTab
+                  ws={workspace}
+                  actions={workActions}
+                  senderName={senderName}
+                  otherServices={dealServices}
+                  paidInFull={!!paymentsMade && paymentsMadeBadge(paymentsMade.agreedPaise, paymentsMade.paidPaise) === 'paid_in_full'}
+                  paymentsMade={
+                    <PaymentsMadeCard
+                      id="work-payments"
+                      taskId={task.taskId}
+                      data={paymentsMade}
+                      context={`${SERVICE_TYPE_LABEL[workspace.task.serviceType as keyof typeof SERVICE_TYPE_LABEL] ?? 'Service'} · ${workspace.task.dealReference}`}
+                      payees={payeesOf(workspace)}
+                      defaultSupplierId={finalSupplierId(workspace)}
+                      actions={PAYMENTS_MADE_ACTIONS}
+                      viewerHolds={workspace.task.assignedToYou}
+                    />
+                  }
+                />
+              ) : null}
               {voucherPanel}
-              {workForm ? <DepartmentCostCard taskId={task.taskId} department="purchase" costs={workForm.costs} canRecord={false} readOnlyReason={workForm.readOnlyReason} /> : null}
             </WorkStack>
           ) : undefined
         }
         files={current === 'files' ? { purchase: workspace?.evidence, department: workForm?.documents, idProofs } : undefined}
         filesExtra={
           current === 'files' && workspace ? (
-            <SupplierDocumentsSection ctx={payments} documentAction={act(uploadSupplierDocumentAction)} uploadAction={act(uploadSupplierMoneyFileAction)} linkAction={act(linkSupplierDocumentAction)} />
+            // DC3: no "link the existing bill" (the Accounts desk action is closed).
+            <SupplierDocumentsSection ctx={payments} documentAction={act(uploadSupplierDocumentAction)} uploadAction={act(uploadSupplierMoneyFileAction)} />
           ) : undefined
         }
         history={current === 'history' ? toTaskHistoryVM(historyLoad, 'purchase') : undefined}
@@ -211,4 +242,34 @@ async function voidedSiblings(staff: Awaited<ReturnType<typeof requireStaff>>, t
   return reads
     .filter(({ r }) => r && r.changeRequest.refNo === refNo && r.reconfirmation.status === 'void')
     .map(({ t }) => ({ taskId: t.taskId, serviceTitle: t.itemTitle, href: `/app/purchase/${t.taskId}?tab=work#reconfirm` }));
+}
+
+/** The final rate's supplier, offered first under "Paid to". */
+function finalSupplierId(ws: PurchaseWorkspaceView): string | null {
+  const latestNo = latestCostVersionNo(ws);
+  const latest = ws.costVersions.find((c) => c.versionNo === latestNo);
+  return latest ? (ws.quotes.find((q) => q.quoteId === latest.quoteId)?.supplierId ?? null) : null;
+}
+
+/** "Paid to" choices: the final rate's supplier first, then the other active suppliers of this service. */
+function payeesOf(ws: PurchaseWorkspaceView): PaymentMadePayeeOption[] {
+  const first = finalSupplierId(ws);
+  const list = ws.supplierChoices.map((s) => ({ id: s.supplierId, name: s.name }));
+  if (first && !list.some((s) => s.id === first)) {
+    const quote = ws.quotes.find((q) => q.supplierId === first);
+    if (quote) list.unshift({ id: first, name: quote.supplierName });
+  }
+  return first ? [...list.filter((s) => s.id === first), ...list.filter((s) => s.id !== first)] : list;
+}
+
+/** DC3: the Deal's Purchase services this viewer can see, for the tabs above the progress steps. */
+async function purchaseServicesOfDeal(staff: Awaited<ReturnType<typeof requireStaff>>, dealReference: string): Promise<PurchaseServiceTab[]> {
+  const queue = await loadPurchaseQueue(staff);
+  return queue.tasks
+    .filter((t) => t.dealReference === dealReference)
+    .map((t) => ({
+      taskId: t.taskId,
+      label: `${SERVICE_TYPE_LABEL[t.serviceType as keyof typeof SERVICE_TYPE_LABEL] ?? 'Service'} · ${(t.hotelName ?? t.itemTitle).split(',')[0]}`,
+      confirmed: t.status === 'supplier_confirmed',
+    }));
 }

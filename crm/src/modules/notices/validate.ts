@@ -46,7 +46,8 @@ function params(v: unknown): NoticeParams {
   if (o.refNo !== undefined) out.refNo = ref(o.refNo);
   if (o.serviceType !== undefined) out.serviceType = ref(o.serviceType);
   if (o.versionNo !== undefined) out.versionNo = int(o.versionNo, 1);
-  if (o.status !== undefined) out.status = ref(o.status);
+  // Declutter DC0 (20261214000110): package_approved stores the hotel count as a JSON number; read it as text.
+  if (o.status !== undefined) out.status = typeof o.status === 'number' && o.status <= 999 ? String(int(o.status, 0)) : ref(o.status);
   return out;
 }
 

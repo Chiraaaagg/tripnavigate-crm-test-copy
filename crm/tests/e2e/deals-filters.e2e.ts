@@ -99,7 +99,7 @@ test.describe('Deals work filters: chips', () => {
     await links.first().focus();
     await page.keyboard.press('Shift+Tab');
     await page.keyboard.press('Tab');
-    const names = ['All deals you can see', 'Owned by you', 'Assigned to you', ...WORK_CHIPS];
+    const names = ['All', 'Mine', 'Assigned to you', ...WORK_CHIPS];
     for (let i = 0; i < names.length; i += 1) {
       const link = links.nth(i);
       await expect(link).toBeFocused();
@@ -137,7 +137,7 @@ test.describe('Deals work filters: chips', () => {
     const nav = chipNav(page);
     await expect(nav.getByRole('link')).toHaveCount(3);
     for (const chip of WORK_CHIPS) await expect(nav).not.toContainText(chip);
-    await expect(nav.getByRole('link', { name: /All deals you can see \(107\)/ })).toHaveAttribute('aria-current', 'page');
+    await expect(nav.getByRole('link', { name: /^All \(107\)/ })).toHaveAttribute('aria-current', 'page');
     await expect(page.getByRole('main')).toContainText('Counts include all pages.');
   });
 });
@@ -173,7 +173,7 @@ test.describe('Deals work filters: lists', () => {
     await open(page, 'deals-work-failed');
     const main = page.getByRole('main');
     await expect(main.locator('[data-slot="work-filter-notice"]')).toContainText('Drafts did not load. Showing all deals you can see instead.');
-    await expect(chipNav(page).locator('[aria-current="page"]')).toContainText('All deals you can see');
+    await expect(chipNav(page).locator('[aria-current="page"]')).toContainText('All');
     await expect(main.locator('[data-slot="list-pager"]')).toHaveCount(1);
   });
 });

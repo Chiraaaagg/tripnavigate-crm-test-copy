@@ -12,30 +12,21 @@ import { Notice } from '@/components/ui/notice';
 import { Input } from '@/components/ui/input';
 import { SearchCombobox } from '@/components/ui/search-combobox';
 import { Select } from '@/components/ui/select';
-import { SummaryList, SummaryRow } from '@/components/ui/summary-list';
 import { Textarea } from '@/components/ui/textarea';
 import { formatPaise } from '@/modules/deals/dto';
 import { paiseToRupeesInput } from '@/modules/fulfilment/forms';
 import { PFIELD } from '@/modules/procurement/forms';
 import {
   DOCUMENT_KIND_LABEL,
-  NOTE_FOR_ACCOUNTS,
-  PAYMENT_PART_LABEL,
-  previewRoute,
-  ROUTE_LABEL,
-  ROUTE_NOTICE,
   SM_FIELD,
   SUPPLIER_MONEY_FILE_HINT,
   SUPPLIER_MONEY_MIME,
   SUPPLIER_MONEY_UNKNOWN_OUTCOME_TEXT,
-  type PaymentContextView,
   type SupplierDocumentKind,
-  type SupplierPaymentPart,
 } from '@/modules/supplier-money/contracts';
 import { guard, Hidden, ResultLine, Submit, useRequestId, type DecisionAction, type UiResult } from '../accounts/supplier-forms';
 import type { CatalogueHotelOption, CatalogueHotelSearch, QuoteCatalogueHotel } from '../suppliers/types';
 import { rupeesToPaise, wholeStayFromPerNight } from './purchase-vm';
-import { useWorkFlash } from './work-flash';
 import { OfferContractBlock, type RawRateLookupAction } from '@/views/rate-contracts/offer-block';
 
 /*
@@ -293,235 +284,6 @@ export function UseFinalRateForm({
 }
 
 // ---------------------------------------------------------------------------
-// Supplier payment request drawer
-// ---------------------------------------------------------------------------
-
-export interface ResubmitFrom {
-  paymentId: string;
-  refNo: string;
-  part: SupplierPaymentPart;
-  amountPaise: string;
-  dueDate: string | null;
-  note: string | null;
-}
-
-/**
- * Amount, part, due date, the supplier's proforma (required) and a note.
- * The route notice updates as the amount is typed (B's previewRoute; the
- * database decides). An optional "Note for Accounts" says why the supplier
- * must be paid by the date; Purchase never sees any customer-money or
- * company-funding signal (review F1: the server decides funding itself).
- * The proforma is uploaded first; a refused request keeps it.
- */
-export function PaymentRequestDrawer({
-  ctx,
-  triggerLabel,
-  triggerVariant = 'primary',
-  createAction,
-  resubmitAction,
-  uploadAction,
-  resubmit,
-}: {
-  ctx: PaymentContextView;
-  triggerLabel: string;
-  triggerVariant?: 'primary' | 'secondary';
-  createAction: DecisionAction;
-  resubmitAction: DecisionAction;
-  uploadAction: DecisionAction;
-  /** "Change and send again" for a returned request: prefilled. */
-  resubmit?: ResubmitFrom;
-}) {
-  const base = useId();
-  const [open, setOpen] = useState(false);
-  const parts = ctx.allowedParts.length > 0 ? ctx.allowedParts : (['deposit'] as SupplierPaymentPart[]);
-  const [part, setPart] = useState<SupplierPaymentPart>(resubmit && parts.includes(resubmit.part) ? resubmit.part : parts[0]!);
-  const [amount, setAmount] = useState(resubmit ? paiseToRupeesInput(resubmit.amountPaise) : '');
-  const [due, setDue] = useState(resubmit?.dueDate ?? '');
-  const [note, setNote] = useState(resubmit?.note ?? '');
-  const [reason, setReason] = useState('');
-  const [proformaId, setProformaId] = useState<string | null>(null);
-  const [problems, setProblems] = useState<{ amount?: string; file?: string; reason?: string }>({});
-  const [uploadRequestId] = useState(() => crypto.randomUUID());
-  const flash = useWorkFlash();
-  const [state, run] = useActionState(async (prev: UiResult | null, fd: FormData): Promise<UiResult> => {
-    let evidenceId = proformaId;
-    if (!evidenceId) {
-      const file = fd.get(SM_FIELD.file);
-      if (!(file instanceof File) || file.size === 0) return { ok: false, code: 'invalid_input', message: 'Attach the supplier’s proforma or hold document.' };
-      const up = new FormData();
-      up.set(SM_FIELD.taskId, ctx.taskId);
-      up.set(SM_FIELD.kind, 'proforma');
-      up.set(SM_FIELD.file, file);
-      up.set(SM_FIELD.requestId, uploadRequestId);
-      const uploaded = await guard(uploadAction)(prev as never, up);
-      if (!uploaded.ok) return uploaded;
-      const data = (uploaded as { data?: { evidenceId?: string } }).data;
-      if (!data?.evidenceId) return { ok: false, code: 'unexpected', message: SUPPLIER_MONEY_UNKNOWN_OUTCOME_TEXT };
-      evidenceId = data.evidenceId;
-      setProformaId(evidenceId);
-    }
-    fd.set(SM_FIELD.proformaEvidenceId, evidenceId);
-    fd.delete(SM_FIELD.file);
-    const result = await guard(resubmit ? resubmitAction : createAction)(prev as never, fd);
-    // A re-sent request replaces its row (and this drawer): keep the result on the page.
-    if (result.ok) flash(result.message);
-    return result;
-  }, null);
-  const requestId = useRequestId(state);
-  const savedKey = useSavedKey(state && state.ok ? state : null);
-
-  const amountPaise = rupeesToPaise(amount);
-  const route = previewRoute(ctx.routeRunningTotalPaise, amountPaise ? amountPaise.toString() : '0');
-  const field = (n: string) => `${base}-${n}`;
-  const title = resubmit ? `Change and send again (${resubmit.refNo})` : 'Request a supplier payment';
-
-  return (
-    <Drawer open={open} onOpenChange={setOpen}>
-      <DrawerTrigger asChild>
-        <Button variant={triggerVariant}>
-          {resubmit ? null : <Plus aria-hidden="true" />}
-          {triggerLabel}
-        </Button>
-      </DrawerTrigger>
-      <DrawerContent className="w-[min(36rem,100vw)] max-sm:rounded-none" closeLabel="Close without sending">
-        <DrawerHeader>
-          <DrawerTitle className="m-0 text-lg font-semibold text-ink">{title}</DrawerTitle>
-          <DrawerDescription className="m-0 text-sm text-quiet">
-            {ctx.dealReference} · {ctx.serviceTitle}
-            {ctx.supplierName ? ` · ${ctx.supplierName}` : ''}
-          </DrawerDescription>
-        </DrawerHeader>
-        <DrawerBody className="flex flex-col gap-4">
-          {state?.ok ? (
-            <>
-              <ResultLine state={state} />
-              <div>
-                <Button variant="secondary" onClick={() => setOpen(false)}>
-                  Close
-                </Button>
-              </div>
-            </>
-          ) : (
-            <HandForm
-              action={run}
-              noValidate
-              aria-label={title}
-              className="flex flex-col gap-4"
-              encType="multipart/form-data"
-              onSubmit={(e) => {
-                const p: typeof problems = {};
-                if (!amountPaise) p.amount = 'Enter the amount in rupees, for example 25000.';
-                const fileInput = document.getElementById(field('file')) as HTMLInputElement | null;
-                if (!proformaId && !(fileInput?.files && fileInput.files.length > 0)) p.file = 'Attach the supplier’s proforma or hold document.';
-                // The note for Accounts is optional; when written it must be 10 to 500 characters.
-                const len = reason.trim().length;
-                if (len > 0 && (len < 10 || len > 500)) p.reason = 'Write 10 to 500 characters, or leave the note empty.';
-                setProblems(p);
-                const first = (['amount', 'file', 'reason'] as const).find((k) => p[k]);
-                if (first) {
-                  e.preventDefault();
-                  document.getElementById(field(first))?.focus();
-                }
-              }}
-            >
-              <ResultLine state={state} />
-              <Hidden
-                fields={{
-                  [SM_FIELD.taskId]: ctx.taskId,
-                  [SM_FIELD.requestId]: requestId,
-                  [SM_FIELD.expectedCostVersionNo]: ctx.costVersionNo ?? 0,
-                  ...(resubmit ? { [SM_FIELD.paymentId]: resubmit.paymentId } : {}),
-                  // Review F1: the database decides company funding itself; Purchase never asks for it.
-                  [SM_FIELD.askFunding]: 'false',
-                }}
-              />
-              <SummaryList aria-label="Agreed cost and requests so far">
-                <SummaryRow label="Agreed supplier cost" numeric>
-                  {ctx.agreedCostPaise ? formatPaise(ctx.agreedCostPaise) : 'No agreed cost yet'}
-                </SummaryRow>
-                <SummaryRow label="Already requested" numeric>
-                  {formatPaise(ctx.requestedPaise)}
-                </SummaryRow>
-                <SummaryRow label="Left to request" numeric total>
-                  {formatPaise(ctx.remainingPaise)}
-                </SummaryRow>
-              </SummaryList>
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <Field htmlFor={field('part')} label="Part" hint={parts.length === 1 && parts[0] === 'deposit' ? 'Only a deposit can be asked before the supplier confirms.' : undefined}>
-                  <Select id={field('part')} name={SM_FIELD.part} value={part} onChange={(e) => setPart(e.target.value as SupplierPaymentPart)} aria-describedby={parts.length === 1 ? `${field('part')}-hint` : undefined}>
-                    {parts.map((p) => (
-                      <option key={p} value={p}>
-                        {PAYMENT_PART_LABEL[p]}
-                      </option>
-                    ))}
-                  </Select>
-                </Field>
-                <Field htmlFor={field('amount')} label="Amount (₹)" error={problems.amount}>
-                  <MoneyInput
-                    id={field('amount')}
-                    name={SM_FIELD.amountRupees}
-                    value={amount}
-                    onChange={(e) => setAmount(e.target.value)}
-                    invalid={!!problems.amount}
-                    aria-describedby={fieldDescribedBy(field('amount'), { error: problems.amount })}
-                  />
-                </Field>
-                <Field htmlFor={field('due')} label="Due by" optional>
-                  <Input id={field('due')} name={SM_FIELD.dueDate} type="date" value={due} onChange={(e) => setDue(e.target.value)} />
-                </Field>
-              </div>
-              <Notice tone="info" role="status" title={ROUTE_LABEL[route]}>
-                <p>{ROUTE_NOTICE[route]}</p>
-                <p>
-                  Already asked for this supplier on this Deal: <span className="tabular-nums">{formatPaise(ctx.routeRunningTotalPaise)}</span>.
-                </p>
-              </Notice>
-              {proformaId ? (
-                <Notice tone="success" role="status">
-                  <p>Proforma uploaded. Press “Send payment request” again to finish.</p>
-                </Notice>
-              ) : (
-                <Field htmlFor={field('file')} label="Supplier proforma or hold document" hint={SUPPLIER_MONEY_FILE_HINT} error={problems.file}>
-                  <input
-                    key={savedKey}
-                    id={field('file')}
-                    name={SM_FIELD.file}
-                    type="file"
-                    accept={ACCEPT}
-                    aria-invalid={problems.file ? true : undefined}
-                    aria-describedby={fieldDescribedBy(field('file'), { hint: true, error: problems.file })}
-                    className="block w-full max-w-full text-base"
-                  />
-                </Field>
-              )}
-              <Field htmlFor={field('note')} label="Short description" optional hint="Shown with the request, for example “50% advance”.">
-                <Textarea id={field('note')} name={SM_FIELD.note} rows={2} maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} aria-describedby={`${field('note')}-hint`} />
-              </Field>
-              <Field htmlFor={field('reason')} label={NOTE_FOR_ACCOUNTS.label} hint={NOTE_FOR_ACCOUNTS.hint} error={problems.reason}>
-                <Textarea
-                  id={field('reason')}
-                  name={SM_FIELD.fundingReason}
-                  rows={2}
-                  maxLength={500}
-                  value={reason}
-                  onChange={(e) => setReason(e.target.value)}
-                  invalid={!!problems.reason}
-                  aria-describedby={fieldDescribedBy(field('reason'), { hint: true, error: problems.reason })}
-                />
-              </Field>
-              <p className="m-0 text-sm text-quiet">Nothing is paid by sending this. Approval is not payment; Accounts pays and records it.</p>
-              <div>
-                <Submit label="Send payment request" pendingLabel="Sending…" />
-              </div>
-            </HandForm>
-          )}
-        </DrawerBody>
-      </DrawerContent>
-    </Drawer>
-  );
-}
-
-// ---------------------------------------------------------------------------
 // Supplier invoice or credit note (Files tab)
 // ---------------------------------------------------------------------------
 
@@ -596,7 +358,7 @@ export function SupplierDocumentDrawer({
       <DrawerContent className="w-[min(32rem,100vw)] max-sm:rounded-none" closeLabel="Close without uploading">
         <DrawerHeader>
           <DrawerTitle className="m-0 text-lg font-semibold text-ink">Upload a supplier invoice or credit note</DrawerTitle>
-          <DrawerDescription className="m-0 text-sm text-quiet">Accounts checks it. Payments are not made from this upload.</DrawerDescription>
+          <DrawerDescription className="m-0 text-sm text-quiet">Kept with this task’s files.</DrawerDescription>
         </DrawerHeader>
         <DrawerBody>
           {linked?.ok ? (

@@ -11,6 +11,11 @@ import { REVIEW_STATUS_LABEL, dateText, inr } from './book-fields';
  * the booking, the booking contact, and for a fixed (revised) booking what
  * changed and by how much the price moved. Read only; Accounts never changes
  * the booking.
+ *
+ * Declutter DC4 (fixes-accounts.md, Package tab): the services sold are
+ * listed one per line. The Accounts read (accounts_deal_detail) gives each
+ * item's number and type only, so the line names the type; the plan note is
+ * one sentence.
  */
 
 function changedGroups(fields: string[]): string {
@@ -41,7 +46,13 @@ export function AccountsPackageReview({ booking }: { booking: BookingReviewView 
       <SummaryList>
         {booking.services && booking.services.length > 0 ? (
           <SummaryRow label="Services sold">
-            {booking.services.map((s) => `${s.itemNo}. ${SERVICE_TYPE_LABEL[s.serviceType as ServiceType] ?? s.serviceType}`).join(' · ')}
+            <ul className="m-0 flex list-none flex-col gap-0.5 p-0">
+              {booking.services.map((s) => (
+                <li key={s.itemNo} className="m-0">
+                  {s.itemNo}. {SERVICE_TYPE_LABEL[s.serviceType as ServiceType] ?? s.serviceType}
+                </li>
+              ))}
+            </ul>
           </SummaryRow>
         ) : null}
         <SummaryRow label="List price" numeric>
@@ -89,7 +100,7 @@ export function AccountsPackageReview({ booking }: { booking: BookingReviewView 
         ) : (
           <p className="m-0 text-quiet">No payment plan on this version.</p>
         )}
-        <p className="m-0 text-sm text-quiet">Instalments are a plan, not money received. Approving the booking approves the plan as part of it.</p>
+        <p className="m-0 text-sm text-quiet">Instalments are a plan, not money received.</p>
       </section>
       {booking.earlierVersions && booking.earlierVersions.length > 0 ? (
         <section aria-labelledby="fin-earlier-heading" className="flex flex-col gap-1.5">

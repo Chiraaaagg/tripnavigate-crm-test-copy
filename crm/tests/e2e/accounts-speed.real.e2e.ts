@@ -1,5 +1,4 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
-import { randomUUID } from 'node:crypto';
 import { type Page, expect, test } from '@playwright/test';
 import { USERS, asUser, configured, percentile, prepareUsers, q, signIn, since, type UserKey } from './acc-real-support';
 
@@ -9,20 +8,29 @@ import { USERS, asUser, configured, percentile, prepareUsers, q, signIn, since, 
  * It is a local measurement on the volume seeds, not a CI check; without the
  * opt-in every test here is skipped.
  *
- * Accounts phase speed tests, page part (contract 12.7 = plan 17.3), Track E.
- * Production build on the disposable local stack seeded with
+ * Accounts phase speed tests, page part (contract 12.7 = plan 17.3), Track E,
+ * in the declutter form (build contract sections 2 and 8, owner 3 December
+ * 2026). Production build on the disposable local stack seeded with
  * scripts/perf/accounts-volume.sql, while scripts/perf/accounts-load.mjs runs
  * the 9 background users (ACCOUNTS_LOAD=1 records that it was running).
  * Each measure: one warm-up, then SPEED_RUNS (30) runs; median and p95.
- *   - page ready = the first table row and the filter bar are visible and no
- *     RPC is pending; desktop 1280 px, and phone 375 px throttled by CDP to
- *     150 ms RTT, 4 Mbit/s down, 1.5 Mbit/s up (AL19);
- *   - exact search, next page (keyset), branch dues list, CSV download (click
- *     to file end);
+ *   - page ready = the page heading (and, for a list, its first Deal link) is
+ *     visible and no request is pending; desktop 1280 px, and phone 375 px
+ *     throttled by CDP to 150 ms RTT, 4 Mbit/s down, 1.5 Mbit/s up (AL19);
+ *   - the Accounts pages kept by the declutter: Packages to approve (first
+ *     page, exact reference search) and Customer payments (first page, next
+ *     page by its keyset link);
  *   - notice delay: server response of the causing command -> bell item
  *     visible, with Realtime up and with the WebSocket closed
  *     (page.routeWebSocket, the 30 s fallback path).
  * Results: test-results/accounts-speed.json and a printed table. A miss fails.
+ *
+ * Declutter: the measured "workspace" was Accounts › Records
+ * (`/app/accounts/records`) and the branch dues list was Accounts › Dues; both
+ * are hidden areas now (`records`, `dues` in src/app/app/hidden-areas.ts), as
+ * is the Tally CSV download (`tally`). They leave the walk; the test checks
+ * once, untimed, that the two pages show "Page not found". Their database
+ * reads keep their own budgets in tests/supabase/speed-accounts-phase1.real.test.ts.
  */
 
 // Default mode: one measure's miss or error never stops the others (each test asserts its own targets at the end).
@@ -37,11 +45,6 @@ type Row = { measure: string; device: string; medianMs: number; p95Ms: number; t
 const rows: Row[] = [];
 let secrets: Record<UserKey, string>;
 
-async function ready(page: Page) {
-  await expect(page.getByRole('row').nth(1)).toBeVisible({ timeout: 60_000 });
-  await expect(page.getByRole('searchbox').or(page.getByRole('textbox', { name: /find by reference/i })).first()).toBeVisible();
-  await page.waitForLoadState('networkidle');
-}
 async function timed(name: string, device: string, targetMs: number, run: () => Promise<number>, targetOn: 'p95' | 'median' = 'p95') {
   await run();
   const xs: number[] = [];
@@ -74,68 +77,71 @@ test.afterAll(() => {
     `${r.measure} | ${r.device} | ${r.medianMs} | ${r.p95Ms} | ${r.targetOn} ≤ ${r.targetMs} | ${r.pass ? 'pass' : 'MISS'}`)].join('\n'));
 });
 
+/** A kept page is ready: its page heading is visible and no request is pending (each page is first checked not to be "Page not found"). */
+async function pageReady(page: Page) {
+  await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible({ timeout: 60_000 });
+  await page.waitForLoadState('networkidle');
+}
+/** A kept list is ready: its first Deal link (to the Accounts deal page) is visible and no request is pending. */
+async function listReady(page: Page) {
+  await expect(page.locator('main a[href^="/app/accounts/deals/"]').first()).toBeVisible({ timeout: 60_000 });
+  await page.waitForLoadState('networkidle');
+}
+
 for (const device of ['desktop', 'phone'] as const) {
-  test(`workspace and dues pages (${device})`, async ({ page }) => {
+  test(`Accounts pages kept by the declutter (${device})`, async ({ page }) => {
     if (device === 'phone') await phone(page); else await page.setViewportSize({ width: 1280, height: 860 });
     await signIn(page, 'accA', secrets);
-    const limit = device === 'phone' ? 3_000 : 1_500;
-    for (const [name, query] of [['first page', ''], ['kinds receipt', '?kinds=receipt'], ['tally ready', '?tallyStatus=ready']] as const) {
-      await timed(`workspace ${name}`, device, limit, async () => {
-        const t0 = performance.now();
-        await page.goto(`/app/accounts/records${query}`);
-        await ready(page);
-        return since(t0);
-      });
+    // Untimed: the pages measured before the declutter are closed.
+    for (const path of ['/app/accounts/records', '/app/accounts/dues']) {
+      await page.goto(path);
+      await expect(page.getByText('Page not found', { exact: true }), path).toBeVisible();
     }
-    // A seeded receipt (journeys on the same stack may add receipts the measured person cannot read).
-    const ref = (await q<{ r: string }>(`select r.receipt_no as r from public.customer_receipts r join public.deals d on d.id = r.deal_id
-      where d.reference like 'SYN-PERF-%' order by r.recorded_at desc limit 1`))[0]!.r;
-    await timed('exact search (receipt)', device, 1_000, async () => {
+    // Untimed positive control: the kept pages open (signed in, not the "Page not found" screen).
+    for (const path of ['/app/accounts', '/app/accounts/claims']) {
+      await page.goto(path);
+      await pageReady(page);
+      await expect(page, path).not.toHaveURL(/\/sign-in/);
+      await expect(page.getByText('Page not found', { exact: true }), path).toHaveCount(0);
+    }
+    const limit = device === 'phone' ? 3_000 : 1_500;
+    await timed('Packages to approve (first page)', device, limit, async () => {
       const t0 = performance.now();
-      await page.goto(`/app/accounts/records?q=${encodeURIComponent(ref)}`);
-      await ready(page);
+      await page.goto('/app/accounts');
+      await pageReady(page);
       return since(t0);
     });
-    // Each run starts from a fresh first page so "Show more" always loads page 2.
-    await timed('next page (keyset)', device, 800, async () => {
-      // Records table keyset control (Track D label "Show more").
-      const more = page.getByRole('button', { name: /^show more/i }).first();
-      await page.goto('/app/accounts/records');
-      await ready(page);
-      const before = await page.getByRole('row').count();
+    // A seeded Deal (journeys on the same stack may add Deals the measured person cannot read).
+    const seeded = (await q<{ id: string; reference: string }>(`select id, reference from public.deals where reference like 'SYN-PERF-%'
+      order by reference limit 1`))[0]!;
+    await timed('exact reference search (Packages to approve)', device, 1_000, async () => {
+      const t0 = performance.now();
+      await page.goto(`/app/accounts?ref=${encodeURIComponent(seeded.reference)}`);
+      await expect(page.locator(`main a[href="/app/accounts/deals/${seeded.id}"]`).first()).toBeVisible({ timeout: 60_000 });
+      await page.waitForLoadState('networkidle');
+      return since(t0);
+    });
+    await timed('Customer payments (first page)', device, limit, async () => {
+      const t0 = performance.now();
+      await page.goto('/app/accounts/claims');
+      await listReady(page);
+      return since(t0);
+    });
+    // Each run starts from a fresh first page, so the keyset link always opens page 2 (the seed holds 5,000 reported claims).
+    await timed('Customer payments (next page, keyset)', device, limit, async () => {
+      await page.goto('/app/accounts/claims');
+      await listReady(page);
+      const more = page.locator('main a[href*="after="]').first();
+      await expect(more).toBeVisible();
       const t0 = performance.now();
       await more.click();
-      await expect.poll(async () => page.getByRole('row').count(), { timeout: 30_000 }).toBeGreaterThan(before);
-      return since(t0);
-    });
-    await timed('dues list (branch, first 50)', device, 1_500, async () => {
-      const t0 = performance.now();
-      // R4 (A9): the bare address opens on Overdue and Due today; the timed list is every status, as before.
-      await page.goto('/app/accounts/dues?status=all');
-      await expect(page.getByRole('row').nth(1)).toBeVisible();
+      await expect(page).toHaveURL(/[?&]after=/, { timeout: 30_000 });
+      await listReady(page);
       return since(t0);
     });
     expect(rows.filter((r) => r.device === device && !r.pass).map((r) => `${r.measure}: ${r.p95Ms} ms`)).toEqual([]);
   });
 }
-
-test('CSV export of about 1,000 rows: click to file end ≤ 10 s', async ({ page }) => {
-  await signIn(page, 'accA', secrets);
-  // A committed export of every ready journal entry of the last 366 days (the seed gives about 700-1,000 rows).
-  const entity = (await q<{ id: string }>(`select id from public.legal_entities where code = 'HOLIDAY_CHACHA'`))[0]!.id;
-  const today = (await q<{ d: string }>(`select (now() at time zone 'Asia/Kolkata')::date::text as d`))[0]!.d;
-  const from = (await q<{ d: string }>(`select ((now() at time zone 'Asia/Kolkata')::date - 365)::text as d`))[0]!.d;
-  const made = await asUser<{ exportId: string; rowCount: number }>(USERS.accA.id, 'select public.accounts_tally_export_create($1::jsonb, $2) as r',
-    [JSON.stringify({ entityId: entity, from, to: today, kinds: ['journal_entry'], includeExported: false }), randomUUID()]);
-  await timed(`CSV download (${made.rowCount} rows)`, 'desktop', 10_000, async () => {
-    const t0 = performance.now();
-    const [download] = await Promise.all([page.waitForEvent('download'),
-      page.goto(`/app/accounts/tally/exports/${made.exportId}/csv`).catch(() => undefined)]);
-    await download.path();
-    return since(t0);
-  });
-  expect(rows.filter((r) => r.measure.startsWith('CSV download') && !r.pass)).toEqual([]);
-});
 
 test('notice visible after the causing action: Realtime up (median ≤ 2 s, p95 ≤ 5 s) and after a drop (≤ 35 s)', async ({ page }) => {
   // The measured person must not be flooded by the background load (Accounts get every claim notice): the E2E Purchase
@@ -161,7 +167,7 @@ test('notice visible after the causing action: Realtime up (median ≤ 2 s, p95 
   await asUser(SUPER, 'select public.admin_set_notices_enabled($1, $2) as r', [true, 'Synthetic: notice delay measure (local stack)']);
   try {
   await page.goto('/app');
-  const countBadge = () => page.getByRole('button', { name: /notices|notifications|bell/i }).first().innerText();
+  const countBadge = () => page.getByRole('button', { name: /^Notices:/ }).innerText();
   const live = await timed('notice delay (Realtime up)', 'desktop', 5_000, async () => {
     const before = await countBadge();
     const t0 = await cause();

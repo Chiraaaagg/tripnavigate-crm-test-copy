@@ -67,6 +67,9 @@ export const NOTICE_KINDS = [
   'contract_to_approve',
   'contract_decided',
   'contract_ending',
+  // Declutter DC0 (build contract, notice kinds; migration 20261214000110): one notice per hotel task of the
+  // approved version, to its Purchase holder. params.status carries the number of hotels (N).
+  'package_approved',
 ] as const;
 export type NoticeKind = (typeof NOTICE_KINDS)[number];
 
@@ -121,6 +124,7 @@ export interface NoticeParams {
    * approved / returned (decisions), on_hold (bank details), the outcome (visa), the record kind (Tally);
    * phase 2 routing markers 'entity' (refund_to_approve under LD32) and 'requester' (refund_paid);
    * phase 3: 'entity' also on write_off_to_approve and change_to_approve (LD37); the days left (30 | 7) of contract_ending.
+   * declutter: the number of hotels of the approved version on package_approved.
    */
   status?: string;
 }
@@ -301,10 +305,17 @@ export function noticeText(item: Pick<NoticeItemDTO, 'kind' | 'params' | 'dealRe
       return dep ? `${bx} ${DEPARTMENT_WORK[dep]} work is now yours` : `${bx} work is now yours`;
     case 'booking_changed':
       return `${bx} booking changed — check the details`;
+    // Declutter DC0: Accounts approves or returns the package once (build contract, notice kinds).
     case 'review_returned':
-      return `${bx} booking returned by Accounts`;
+      return `Accounts returned package ${bx}`;
     case 'review_approved':
-      return `${bx} booking approved by Accounts`;
+      return `Accounts approved package ${bx}`;
+    case 'package_approved': {
+      // params.status carries the number of hotels of the approved version; no amount.
+      const hotels = status && /^[1-9][0-9]{0,2}$/.test(status) ? Number(status) : null;
+      if (hotels === 1) return 'Package approved. You may book the hotel.';
+      return hotels ? `Package approved. You may book all ${hotels} hotels.` : 'Package approved. You may book its hotels.';
+    }
     case 'supplier_confirmed':
       return `${bx} hotel confirmed by the supplier`;
     case 'task_completed':
@@ -484,6 +495,8 @@ export const NOTICE_TONE: Record<NoticeKind, NoticeTone> = {
   contract_to_approve: 'none',
   contract_decided: 'urgent',
   contract_ending: 'none',
+  // Declutter DC0: normal priority, no tone (like review_approved).
+  package_approved: 'none',
 };
 
 /** The tone a new notice plays (escalation never plays; bank details only when stored urgent). */

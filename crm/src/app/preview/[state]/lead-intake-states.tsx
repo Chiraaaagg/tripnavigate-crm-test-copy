@@ -11,9 +11,6 @@ import type { LeadTab, LeadWorkspaceVM, RecordOwnerVM } from '@/modules/deals/wo
 import { type LeadListItem, type LeadListRowVM, type LeadSourceView, LeadNotFoundView, LeadsListScreen, LeadsNoPermissionView, LeadWorkspaceView } from '@/views/lead-views';
 import { previewBuiltLead, previewLeadsProps, previewName } from './batch1-fixtures';
 import type { LeadWorkspaceInput } from '@/modules/leads/record';
-import { SubjectQuotationsCard } from '@/views/b12/quote-page';
-import { previewQuoteSavedAction } from './b12-preview-actions';
-import { quoteList } from './b12-quote-fixtures';
 import type { NameReadStateView } from '@/modules/integration/name-map';
 import { BitrixNamesCard } from '@/views/bitrix-names-card';
 import { previewNamesRefuseAction, previewNamesSavedAction } from './names-preview-actions';
@@ -210,15 +207,11 @@ const leadRecord = (lead: LeadListItem, ownerName: string | null = null): LeadWo
     stale: lead.source.stale,
   },
 });
-/** Lead record exactly as the route builds it (buildLeadWorkspace); tab links point at the preview states. */
-function leadWorkspace(lead: LeadListItem, current: LeadTab, opts: { quotations?: boolean; ownerName?: string | null } = {}): LeadWorkspaceVM {
+/** Lead record exactly as the route builds it (buildLeadWorkspace). Declutter: Overview only, no quotation read. */
+function leadWorkspace(lead: LeadListItem, current: LeadTab, opts: { ownerName?: string | null } = {}): LeadWorkspaceVM {
   const stem = lead.source.stale ? 'p6-lead-raw-status-stale' : 'p6-lead-sales';
-  return previewBuiltLead({ lead: leadRecord(lead, opts.ownerName ?? null), stem, tab: current, quotations: opts.quotations === false ? null : quoteList({ subjectId: lead.id }) });
+  return previewBuiltLead({ lead: leadRecord(lead, opts.ownerName ?? null), stem, tab: current });
 }
-/** The real Quotations card (SubjectQuotationsCard) with a stand-in create action. */
-const quotationsCard = (lead: LeadListItem) => (
-  <SubjectQuotationsCard list={quoteList({ subjectId: lead.id })} subjectId={lead.id} defaultTitle={lead.title} createAction={previewQuoteSavedAction} />
-);
 const leadsScreen = (rows: LeadListRowVM[], extra: Omit<Parameters<typeof previewLeadsProps>[0], 'rows'> = {}) => (
   <LeadsListScreen {...previewLeadsProps({ rows, ...extra })} now={NOW_ISO} />
 );
@@ -346,30 +339,10 @@ const states: Record<string, () => ReactNode> = {
       <LeadWorkspaceView workspace={leadWorkspace({ ...salesLeads[1]!, relation: 'branch_manager' }, 'overview')} />
     </StaffShell>
   ),
-  'p6-lead-sales-quotations': () => (
-    <StaffShell viewer={sales} currentPath="/app/leads">
-      <LeadWorkspaceView workspace={leadWorkspace(baseLead, 'quotations')} quotationsTab={quotationsCard(baseLead)} />
-    </StaffShell>
-  ),
-  'p6-lead-sales-bitrix': () => (
-    <StaffShell viewer={sales} currentPath="/app/leads">
-      <LeadWorkspaceView workspace={leadWorkspace(baseLead, 'bitrix')} />
-    </StaffShell>
-  ),
-  'p6-lead-raw-status-stale-bitrix': () => (
-    <StaffShell viewer={sales} currentPath="/app/leads">
-      <LeadWorkspaceView workspace={leadWorkspace({ ...salesLeads[1]!, relation: 'branch_manager' }, 'bitrix')} />
-    </StaffShell>
-  ),
-  'p6-lead-raw-status-stale-quotations': () => (
-    <StaffShell viewer={sales} currentPath="/app/leads">
-      <LeadWorkspaceView workspace={leadWorkspace({ ...salesLeads[1]!, relation: 'branch_manager' }, 'quotations')} quotationsTab={quotationsCard(salesLeads[1]!)} />
-    </StaffShell>
-  ),
   'p6-lead-admin-no-quotations': () => (
-    // Integration admin (Super Admin): no Quotations tab, no "New quotation".
+    // Integration admin (Super Admin) reading a Sales lead: the same one view as Sales (declutter: no lead page has quotations).
     <StaffShell viewer={admin} currentPath="/app/leads">
-      <LeadWorkspaceView workspace={leadWorkspace({ ...baseLead, relation: 'integration_admin' }, 'overview', { quotations: false, ownerName: 'Synthetic Sales Delhi A' })} />
+      <LeadWorkspaceView workspace={leadWorkspace({ ...baseLead, relation: 'integration_admin' }, 'overview', { ownerName: 'Synthetic Sales Delhi A' })} />
     </StaffShell>
   ),
   'p6-leads-mine-empty': () => (

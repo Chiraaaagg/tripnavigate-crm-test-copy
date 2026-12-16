@@ -98,8 +98,8 @@ describe('chip visibility per role and switch', () => {
   it('switch off: exactly the Batch 1 chips (labels, counts, addresses)', () => {
     expect(dealFilters(ALL_COUNTS, 'owned', 'id_asc')).toEqual(dealFilters(ALL_COUNTS, 'owned', 'id_asc', []));
     expect(dealFilters(ALL_COUNTS, 'owned', 'id_asc').chips).toEqual([
-      { filter: 'all', label: 'All deals you can see', count: 9, href: '/app/deals?sort=id_asc', current: false },
-      { filter: 'owned', label: 'Owned by you', count: 3, href: '/app/deals?sort=id_asc&filter=owned', current: true },
+      { filter: 'all', label: 'All', count: 9, href: '/app/deals?sort=id_asc', current: false },
+      { filter: 'owned', label: 'Mine', count: 3, href: '/app/deals?sort=id_asc&filter=owned', current: true },
       { filter: 'assigned', label: 'Assigned to you', count: 1, href: '/app/deals?sort=id_asc&filter=assigned', current: false },
     ]);
   });
@@ -108,8 +108,8 @@ describe('chip visibility per role and switch', () => {
     const work = dealWorkFiltersFor({ switchOn: true, intakePromptOn: true, viewer: MANAGER });
     const chips = dealFilters(ALL_COUNTS, 'missing_details', 'id_desc', work).chips;
     expect(chips.map((c) => [c.filter, c.label, c.count, c.href])).toEqual([
-      ['all', 'All deals you can see', 9, '/app/deals'],
-      ['owned', 'Owned by you', 3, '/app/deals?filter=owned'],
+      ['all', 'All', 9, '/app/deals'],
+      ['owned', 'Mine', 3, '/app/deals?filter=owned'],
       ['assigned', 'Assigned to you', 1, '/app/deals?filter=assigned'],
       ['needs_booking', 'Needs booking', null, '/app/deals?filter=needs_booking'],
       ['drafts', 'Drafts', null, '/app/deals?filter=drafts'],
@@ -172,18 +172,18 @@ describe('Home rows open the filtered Deals list only while the switch is on', (
   const roles = { ...NO_HOME_ROLES, bookings: true };
   const hrefs = (work?: Parameters<typeof homeRows>[2]) => Object.fromEntries(homeRows(counts, roles, work).map((r) => [r.key, r.href]));
 
+  // Declutter: "Missing details" is part of the one drafts row ("Booking drafts to finish"), so it has no row of its own.
   it('off, absent or unread: every row opens /app/deals as before', () => {
-    const today = { draftsToContinue: '/app/deals', returnedToMe: '/app/deals', missingDetails: '/app/deals', intakeNeeded: '/app/deals' };
+    const today = { draftsToContinue: '/app/deals', returnedToMe: '/app/deals', intakeNeeded: '/app/deals' };
     expect(hrefs()).toEqual(today);
     expect(hrefs(null)).toEqual(today);
     expect(hrefs({ on: false, intakePrompt: true })).toEqual(today);
   });
 
-  it('on: Open drafts, Fix bookings, Complete drafts and Start bookings open their filters', () => {
+  it('on: Open drafts, Fix bookings and Start bookings open their filters', () => {
     expect(hrefs({ on: true, intakePrompt: true })).toEqual({
       draftsToContinue: '/app/deals?filter=drafts',
       returnedToMe: '/app/deals?filter=returned',
-      missingDetails: '/app/deals?filter=missing_details',
       intakeNeeded: '/app/deals?filter=needs_booking',
     });
     // The links are the Deals list's own addresses for those chips.

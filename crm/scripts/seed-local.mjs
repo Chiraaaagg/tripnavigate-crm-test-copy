@@ -118,6 +118,53 @@ try {
   await client.end();
 }
 
+// Declutter change-over (build contract section 9): the CI seed turns the three
+// switches On through the audited setter, as the synthetic Super Admin
+// (signed-in claims with two-step sign-in, as asUser in
+// tests/e2e/acc-real-support.ts). Each change leaves one
+// settings.workflow_changed audit row. Switches already On are left alone, so a
+// second run changes nothing. Database tests start from a reset database
+// (switches Off) and turn them on with tests/db/dc-switches-on.ts.
+const DC_SWITCHES = ['package_single_approval', 'payments_tracking', 'receipt_one_person'];
+const SEED_SUPER_ADMIN = 'a0000000-0000-4000-8000-000000000007';
+// SEED_DC_SWITCHES=off leaves the switches as the migrations made them (Off): the database and real-stack
+// suites that run right after this seed expect that, and turn them on themselves where they test the On path.
+if (process.env.SEED_DC_SWITCHES === 'off') {
+  console.log('seed-local: declutter switches left as they are (SEED_DC_SWITCHES=off).');
+} else {
+  const switches = new pg.Client({ connectionString: databaseUrl });
+  await switches.connect();
+  try {
+    const { rows } = await switches.query(
+      'select s.package_single_approval, s.payments_tracking, s.receipt_one_person from public.workflow_settings s where s.id',
+    );
+    if (rows.length !== 1) throw new Error('the workflow settings row is missing; run the migrations first');
+    const off = DC_SWITCHES.filter((key) => rows[0][key] !== true);
+    for (const key of off) {
+      await switches.query('begin');
+      try {
+        const now = Math.floor(Date.now() / 1000);
+        const claims = {
+          sub: SEED_SUPER_ADMIN, role: 'authenticated', aal: 'aal2', aud: 'authenticated', iat: now, exp: now + 900,
+          amr: [{ method: 'password', timestamp: now - 30 }, { method: 'totp', timestamp: now - 30 }],
+        };
+        await switches.query(`select set_config('request.jwt.claims', $1, true)`, [JSON.stringify(claims)]);
+        await switches.query('set local role authenticated');
+        await switches.query('select public.admin_set_workflow_setting($1, true, $2)', [key, 'CI seed: declutter change-over']);
+        await switches.query('commit');
+      } catch (error) {
+        await switches.query('rollback').catch(() => {});
+        throw error;
+      }
+    }
+    console.log(off.length ? `seed-local: declutter switches turned On (${off.join(', ')}).` : 'seed-local: declutter switches already On.');
+  } catch (error) {
+    await switches.end().catch(() => {});
+    fail(`could not turn the declutter switches On: ${error.message}`);
+  }
+  await switches.end();
+}
+
 // Deactivated fixture staff are also blocked at the Auth layer, as in production.
 const ban = await admin.auth.admin.updateUserById('a0000000-0000-4000-8000-000000000008', { ban_duration: '876000h' });
 if (ban.error) fail(`could not ban former staff fixture: ${ban.error.message}`);

@@ -21,8 +21,10 @@ import { isLoopbackDatabaseUrl, isLoopbackUrl } from '../helpers/test-env.mjs';
  * proof button is visible per row; a hotel saves without an adults box; the
  * flight passengers follow the selection and survive a reload; Bill To picks
  * a stored customer (snapshot with the reference kept); Add customer creates
- * a Not checked customer; Accounts checks one and returns one with a reason;
- * a customer CSV check shows the summary and changes nothing.
+ * a Not checked customer; the Accounts customer check cannot be opened by
+ * Sales or Accounts (declutter: the Accounts check is the package approval,
+ * proven in dc-package-approval.real); a customer CSV check shows the summary
+ * and changes nothing.
  *
  * Not covered here: Deal facts from Bitrix (the read switch starts off; its
  * database rules are in tests/db/vn-*.test.ts).
@@ -174,7 +176,8 @@ test.describe('Voice-note booking form changes on a real local stack', () => {
       await field('tripScope').selectOption('domestic');
       await main.getByRole('spinbutton', { name: 'Adults' }).fill('0');
       await main.getByRole('spinbutton', { name: 'Children' }).fill('2');
-      await main.getByLabel('I confirmed the contact details with the customer').check();
+      // Declutter (owner, 24 November): no contact tick; the adult count alone keeps the card unsaved.
+      await expect(main.getByLabel('I confirmed the contact details with the customer')).toHaveCount(0);
       await expect(sales.locator('#pill-customer')).toHaveAttribute('data-state', 'fix', { timeout: 30_000 });
       await expect(main.getByText('At least one adult travels.').first()).toBeVisible();
       await expect(main.getByRole('spinbutton', { name: 'Children' })).toHaveValue('2');
@@ -355,23 +358,30 @@ test.describe('Voice-note booking form changes on a real local stack', () => {
 
     const accountsContext = await csp.track(browser, 'accounts');
     const accounts = await signInAndEnrol(accountsContext, USERS.a.email);
-    await test.step('Accounts checks the stored customer and returns the added one with a reason', async () => {
-      await accounts.goto('/app/accounts/customers');
-      await expect(accounts.getByText(`Synthetic Stored Traders ${tag}`)).toBeVisible({ timeout: 30_000 });
-      await accounts.goto(`/app/accounts/customers/${partyId}`);
-      await accounts.getByRole('button', { name: 'Mark as checked' }).click();
-      await expect(accounts.getByRole('status').filter({ hasText: 'Customer checked.' })).toBeVisible({ timeout: 30_000 });
+    await test.step('Accounts: the customer check is closed (declutter); Packages to approve opens; no customer changes state', async () => {
+      // Declutter (build contract sections 2 and 8): Accounts › Customers (area accounts_customers) cannot be opened, also
+      // by Accounts. The Accounts check of a booking is the package approval (one Accounts person, billing checked by it),
+      // proven on a submitted package by dc-package-approval.real, accounts.real and tests/db/dc-package-approval.test.ts;
+      // this journey stops at a draft. The old customer check rules stay in the tests/db/vn-* suites.
+      await accounts.goto('/app/accounts');
+      // Positive control: a kept Accounts page opens for this person.
+      await expect(accounts.getByRole('heading', { level: 1, name: 'Packages to approve' })).toBeVisible({ timeout: 30_000 });
+      await expect(accounts.getByText('Page not found', { exact: true })).toHaveCount(0);
+      await expect(accounts.getByRole('navigation', { name: 'Main' }).locator('a[href^="/app/accounts/customers"]')).toHaveCount(0);
       const added = await db((c) => c.query<{ id: string }>('select id from public.customer_parties where name = $1', [`Synthetic Added Person ${tag}`]));
-      await accounts.goto(`/app/accounts/customers/${added.rows[0]!.id}`);
-      await accounts.getByRole('button', { name: 'Return with reason' }).click();
-      const back = accounts.getByRole('dialog');
-      await back.locator('[name="reason"]').fill('Address PIN does not match the city');
-      await back.getByRole('button', { name: 'Return to Sales' }).click();
-      // The screen then shows the "Returned to Sales" note with the reason.
-      await expect(accounts.locator('main')).toContainText('Returned to Sales', { timeout: 30_000 });
-      await expect(accounts.locator('main')).toContainText('Address PIN does not match the city');
-      const states = await db((c) => c.query<{ check_status: string }>('select check_status from public.customer_parties where id = any($1::uuid[]) order by check_status', [[partyId, added.rows[0]!.id]]));
-      expect(states.rows.map((r) => r.check_status)).toEqual(['checked', 'returned']);
+      for (const path of ['/app/accounts/customers', `/app/accounts/customers/${partyId}`, `/app/accounts/customers/${added.rows[0]!.id}`]) {
+        await accounts.goto(path);
+        await expect(accounts.getByText('Page not found', { exact: true }), path).toBeVisible({ timeout: 30_000 });
+        await expect(accounts, path).not.toHaveURL(/\/sign-in/);
+        await expect(accounts.getByText(`Synthetic Stored Traders ${tag}`), path).toHaveCount(0);
+        await expect(accounts.getByRole('button', { name: 'Mark as checked' }), path).toHaveCount(0);
+        await expect(accounts.getByRole('button', { name: 'Return with reason' }), path).toHaveCount(0);
+      }
+      const file = await accounts.request.get(`/app/accounts/customers/${partyId}/files/00000000-0000-4000-8000-000000000000`, { maxRedirects: 0 });
+      expect(file.status()).toBe(404);
+      // Nothing was checked or returned: both customers keep the state Book now gave them.
+      const states = await db((c) => c.query<{ check_status: string }>('select check_status from public.customer_parties where id = any($1::uuid[])', [[partyId, added.rows[0]!.id]]));
+      expect(states.rows.map((r) => r.check_status)).toEqual(['not_checked', 'not_checked']);
     });
 
     await test.step('customer CSV: the check shows a summary and changes nothing', async () => {

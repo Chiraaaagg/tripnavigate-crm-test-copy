@@ -1,3 +1,4 @@
+import { assertAreaOpen } from '@/lib/hidden-gate';
 import type { Metadata } from 'next';
 import { loadQuotationDocumentView } from '@/modules/documents/server/load-quotation-view';
 import { requireStaff } from '@/modules/identity/server/session';
@@ -20,6 +21,7 @@ export const metadata: Metadata = { title: 'Quotation preview' };
  * someone the customer view refused.
  */
 export default async function QuotationPreviewRoute({ params }: { params: Promise<{ versionId: string }> }) {
+  assertAreaOpen('quotations');
   const { versionId } = await params;
   const staff = await requireStaff();
   const load = await loadQuotationDocumentView(staff, versionId).catch(() => ({ status: 'error' as const }));

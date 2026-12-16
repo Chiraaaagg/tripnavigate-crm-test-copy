@@ -163,7 +163,7 @@ function SupplierFieldset({ supplier, idPrefix }: { supplier?: SupplierDetailVie
       <div className="field">
         <label htmlFor={id('terms')}>Payment terms</label>
         <span id={id('terms-hint')} className="hint">
-          What the supplier told you, in your words. Recording terms does not schedule any payment.
+          What the supplier told you, in your words.
         </span>
         <textarea id={id('terms')} name={PFIELD.paymentTerms} defaultValue={supplier?.paymentTerms ?? ''} maxLength={1000} rows={3} aria-describedby={id('terms-hint')} />
       </div>

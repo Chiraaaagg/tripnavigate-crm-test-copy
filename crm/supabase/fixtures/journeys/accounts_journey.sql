@@ -74,6 +74,9 @@ insert into public.deals (id, legal_entity_id, branch_id, reference, title, owne
 -- Cash received 75 IST days ago at the branch, recorded by Accounts A and never
 -- verified, with no daily cash count: its business date stays an outstanding
 -- reconciliation obligation (Milestone A section 2), however old it is.
+-- It stands for a cash receipt recorded before receipt_one_person went On, so
+-- the fixture opens the cash-proof gate (20261214000410) for this one insert only.
+select set_config('authz.dc_receipt_checked', 'on', true);
 insert into public.customer_receipts
   (id, legal_entity_id, deal_id, branch_id, receipt_no, fiscal_year, mode, status, amount_paise, received_on,
    collector_user_id, payer_name, payer_pan, policy_version_id, request_id, recorded_by, recorded_at, note)
@@ -85,3 +88,4 @@ select
   'c0000000-0000-4000-8000-0000000000fa', 'a0000000-0000-4000-8000-000000000101', now() - interval '75 days',
   'SYNTHETIC FIXTURE: dated cash activity for the reconciliation journey.'
 from (select authz.finance_today() - 75 as d) d;
+select set_config('authz.dc_receipt_checked', 'off', true);

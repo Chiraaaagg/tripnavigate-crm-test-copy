@@ -22,11 +22,12 @@ export function filterHref(base: string, filter: SupplierRegisterFilter, drop?: 
 
 type StateKey = 'verification' | 'bankState' | 'status';
 const STATE_KEYS: readonly StateKey[] = ['verification', 'bankState', 'status'];
+// Declutter DC3 (3 Dec 2026): the verification and bank chips are gone (no
+// second-person verify, no bank approvals on screen). Both chips still clear
+// the old verification and bankState keys, so an old address opens the
+// list and "All suppliers" returns to the plain list.
 const STATE_CHIPS: ReadonlyArray<{ label: string; set: Partial<Pick<SupplierRegisterFilter, StateKey>> }> = [
   { label: 'All suppliers', set: {} },
-  { label: 'Not verified', set: { verification: 'unverified' } },
-  { label: 'Payments on hold', set: { bankState: 'on_hold' } },
-  { label: 'No bank details', set: { bankState: 'none' } },
   { label: 'Archived', set: { status: 'archived' } },
 ];
 

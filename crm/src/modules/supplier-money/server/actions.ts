@@ -1,6 +1,7 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
+import { refuseIfHidden } from '@/lib/hidden-gate';
 import { createSupabaseAdminClient } from '@/lib/supabase/admin';
 import { asRpcClient } from '@/modules/fulfilment/commands';
 import { checkEvidenceFile } from '@/modules/fulfilment/evidence';
@@ -53,6 +54,12 @@ import {
  * authorized the actor and generated the path. Messages are frozen wording;
  * database messages never reach the browser and nothing here logs amounts,
  * bank details, reasons or file contents.
+ *
+ * Declutter (DC3): the payment request, decision, recording, verification,
+ * funding and document review actions are closed areas: their first call is
+ * refuseIfHidden (build contract section 2). File and supplier document
+ * uploads stay open. The database also refuses those commands while the
+ * payments_tracking switch is On (20261214000330).
  */
 
 type Code = SupplierMoneyErrorCode | 'upload_failed' | 'session';
@@ -177,6 +184,8 @@ export async function createPaymentRequestAction(
   formData: FormData,
 ): Promise<SupplierMoneyActionResult<PaymentRequestCreated>> {
   const staff = await requireStaff();
+  const hidden = refuseIfHidden('supplier_payments');
+  if (hidden) return hidden;
   const values = paymentFormValues(formData);
   const parsed = parsePaymentRequestForm(formData);
   if (!parsed.ok || !parsed.value.taskId) return fail('invalid_input', values);
@@ -197,6 +206,8 @@ export async function resubmitPaymentRequestAction(
   formData: FormData,
 ): Promise<SupplierMoneyActionResult<PaymentRequestCreated>> {
   const staff = await requireStaff();
+  const hidden = refuseIfHidden('supplier_payments');
+  if (hidden) return hidden;
   const values = paymentFormValues(formData);
   const parsed = parsePaymentRequestForm(formData);
   if (!parsed.ok || !parsed.value.paymentId) return fail('invalid_input', values);
@@ -214,6 +225,8 @@ export async function resubmitPaymentRequestAction(
 /** Fields: paymentId, expectedRowVersion, requestId, taskId (optional, for the page). */
 export async function cancelPaymentRequestAction(_prev: Prev<DecisionResult>, formData: FormData): Promise<SupplierMoneyActionResult<DecisionResult>> {
   const staff = await requireStaff();
+  const hidden = refuseIfHidden('supplier_payments');
+  if (hidden) return hidden;
   const paymentId = readUuid(formData, SM_FIELD.paymentId);
   const rowVersion = readRowVersion(formData);
   const requestId = readRequestId(formData);
@@ -235,6 +248,8 @@ export async function cancelPaymentRequestAction(_prev: Prev<DecisionResult>, fo
 /** Fields: paymentId, decision (approve | return), reason (return: 10–500), expectedRowVersion, requestId. */
 export async function decidePaymentRequestAction(_prev: Prev<DecisionResult>, formData: FormData): Promise<SupplierMoneyActionResult<DecisionResult>> {
   const staff = await requireStaff();
+  const hidden = refuseIfHidden('supplier_payments');
+  if (hidden) return hidden;
   const paymentId = readUuid(formData, SM_FIELD.paymentId);
   const decision = readDecision(formData, ['approve', 'return'] as const);
   const reason = decision === 'return' ? readReason(formData) : null;
@@ -259,6 +274,8 @@ export async function decidePaymentRequestAction(_prev: Prev<DecisionResult>, fo
 /** Fields: paymentId, paidOn, paymentMode, bankReference, proofEvidenceId, expectedRowVersion, requestId. */
 export async function recordSupplierPaymentAction(_prev: Prev<DecisionResult>, formData: FormData): Promise<SupplierMoneyActionResult<DecisionResult>> {
   const staff = await requireStaff();
+  const hidden = refuseIfHidden('supplier_payments');
+  if (hidden) return hidden;
   const values = {
     [SM_FIELD.paidOn]: (formData.get(SM_FIELD.paidOn)?.toString() ?? '').slice(0, 10),
     [SM_FIELD.paymentMode]: (formData.get(SM_FIELD.paymentMode)?.toString() ?? '').slice(0, 20),
@@ -279,6 +296,8 @@ export async function recordSupplierPaymentAction(_prev: Prev<DecisionResult>, f
 /** Fields: paymentId, expectedRowVersion, requestId. */
 export async function verifySupplierPaymentAction(_prev: Prev<DecisionResult>, formData: FormData): Promise<SupplierMoneyActionResult<DecisionResult>> {
   const staff = await requireStaff();
+  const hidden = refuseIfHidden('supplier_payments');
+  if (hidden) return hidden;
   const paymentId = readUuid(formData, SM_FIELD.paymentId);
   const rowVersion = readRowVersion(formData);
   const requestId = readRequestId(formData);
@@ -300,6 +319,8 @@ export async function verifySupplierPaymentAction(_prev: Prev<DecisionResult>, f
 /** Fields: fundingId, decision (approve | return), reason (return: 10–500), expectedRowVersion, requestId. */
 export async function decideCompanyFundingAction(_prev: Prev<DecisionResult>, formData: FormData): Promise<SupplierMoneyActionResult<DecisionResult>> {
   const staff = await requireStaff();
+  const hidden = refuseIfHidden('funding');
+  if (hidden) return hidden;
   const fundingId = readUuid(formData, SM_FIELD.fundingId);
   const decision = readDecision(formData, ['approve', 'return'] as const);
   const reason = decision === 'return' ? readReason(formData) : null;
@@ -324,6 +345,8 @@ export async function decideCompanyFundingAction(_prev: Prev<DecisionResult>, fo
 /** Fields: fundingId, reason (the recovery note, 10–500), expectedRowVersion, requestId. */
 export async function markFundingRecoveredAction(_prev: Prev<DecisionResult>, formData: FormData): Promise<SupplierMoneyActionResult<DecisionResult>> {
   const staff = await requireStaff();
+  const hidden = refuseIfHidden('funding');
+  if (hidden) return hidden;
   const fundingId = readUuid(formData, SM_FIELD.fundingId);
   const note = readReason(formData);
   const rowVersion = readRowVersion(formData);
@@ -373,6 +396,8 @@ export async function uploadSupplierDocumentAction(_prev: Prev<DecisionResult>, 
 /** Fields: documentId, decision (accept | return), reason (return: 10–500), expectedRowVersion, requestId. */
 export async function reviewSupplierDocumentAction(_prev: Prev<DecisionResult>, formData: FormData): Promise<SupplierMoneyActionResult<DecisionResult>> {
   const staff = await requireStaff();
+  const hidden = refuseIfHidden('supplier_invoices');
+  if (hidden) return hidden;
   const documentId = readUuid(formData, SM_FIELD.documentId);
   const decision = readDecision(formData, ['accept', 'return'] as const);
   const reason = decision === 'return' ? readReason(formData) : null;

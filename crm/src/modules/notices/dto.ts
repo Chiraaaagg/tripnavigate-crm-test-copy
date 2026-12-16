@@ -32,7 +32,9 @@ export const NoticeParamsSchema = z.object({
   refNo: paramText.optional(),
   serviceType: paramText.optional(),
   versionNo: z.number().int().positive().optional(),
-  status: paramText.optional(),
+  // Declutter DC0 (20261214000110): package_approved stores the hotel count as a JSON number;
+  // it is read as text like every other status.
+  status: z.union([paramText, z.number().int().nonnegative().max(999).transform(String)]).optional(),
 });
 
 export const NoticeLinkSchema = z.object({

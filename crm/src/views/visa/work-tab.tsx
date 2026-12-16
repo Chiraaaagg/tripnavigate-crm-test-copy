@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useState } from 'react';
+import { useCallback, useState, type ReactNode } from 'react';
 import { Card, CardBody, CardHeader, CardTitle } from '@/components/ui/card';
 import { Notice } from '@/components/ui/notice';
 import type { VisaWorkActions } from './actions';
@@ -12,7 +12,7 @@ import { nameOf } from './labels';
 import { PassengersCard, type WorkCtx } from './passengers';
 import { ApplyPopup } from './popup-apply';
 import { ApprovePopup, DeliveredPopup, HandoverPopup, RejectPopup, ReapplyPopup, WithdrawPopup } from './popup-decide';
-import { AddDocumentPopup, FeePopup, OtherCostPopup, RemoveDocumentPopup, UploadDocumentPopup } from './popup-docs';
+import { AddDocumentPopup, OtherCostPopup, RemoveDocumentPopup, UploadDocumentPopup } from './popup-docs';
 import { VisaTripCancelledPanel } from './trip-cancelled';
 import type { VisaWorkspace } from './types';
 import { appointmentRows, canManageFees, passengerRows, type Popup, type PopupSeed } from './work-model';
@@ -21,10 +21,28 @@ import { appointmentRows, canManageFees, passengerRows, type Popup, type PopupSe
  * Work tab of a visa or passport task (contract 11.1): the five-step bar,
  * Passengers and documents, Appointment, and Visa costs per traveller, with
  * the popups they open. Passport tasks use the same flow without kind,
- * jurisdiction, custody tick or e-visa (V12). Not taken: the step bar and
+ * jurisdiction or e-visa (V12). Not taken: the step bar and
  * "Applicants appear when the task is taken." Read-only for anyone but the
  * assignee (the database's can.* flags decide every control).
+ *
+ * Declutter DC3 (owner, 3 December 2026): the shared "Payments made" card
+ * ("Fees for all travellers") sits after the passenger tables, and the fee
+ * review with Accounts is gone from this tab: no "Fix fee" / "Send fee to
+ * Accounts" notices and no fee popup. The Appointment card (frozen) still
+ * renders its notices from the workspace, so it gets a copy without them.
  */
+
+/** The workspace without the Accounts fee review (returned fees, drafts waiting for a receipt). */
+export function withoutFeeReview(ws: VisaWorkspace): VisaWorkspace {
+  return {
+    ...ws,
+    returnedFees: [],
+    applicants: ws.applicants.map((a) => ({
+      ...a,
+      fees: a.fees.map((f) => (f.expenseStatus === 'draft' ? { ...f, expenseStatus: null } : f)),
+    })),
+  };
+}
 
 export function VisaWorkTab({
   ws,
@@ -33,7 +51,10 @@ export function VisaWorkTab({
   initialEditId = null,
   initialSelected = [],
   initialSeed,
+  paymentsMade,
 }: {
+  /** The shared "Payments made" card for this task (server-rendered), shown after the passenger tables. */
+  paymentsMade?: ReactNode;
   /** Preview gallery only: the first popup's typed values and answer. */
   initialSeed?: PopupSeed;
   ws: VisaWorkspace;
@@ -89,7 +110,7 @@ export function VisaWorkTab({
             <PassengersCard ctx={ctx} rows={passengerRows(ws)} initialEditId={initialEditId} />
           </div>
           <div id={`sec-${ws.taskId}-appt`} tabIndex={-1} className="scroll-mt-4 outline-none">
-            <AppointmentCard ctx={ctx} rows={appointmentRows(ws)} selected={selected} setSelected={setSelected} />
+            <AppointmentCard ctx={{ ...ctx, ws: withoutFeeReview(ws) }} rows={appointmentRows(ws)} selected={selected} setSelected={setSelected} />
           </div>
           {ws.previousApplications.length > 0 ? (
             <Card>
@@ -112,6 +133,7 @@ export function VisaWorkTab({
               </section>
             </Card>
           ) : null}
+          {paymentsMade}
           {ws.applicants.length > 0 ? <VisaCostsCard ws={ws} /> : null}
         </>
       )}
@@ -136,7 +158,6 @@ export function VisaWorkTab({
       {one && popup?.kind === 'uploadDoc' ? <UploadDocumentPopup ctx={ctx} a={one} documentId={popup.documentId} open onOpenChange={close} returnFocusId={returnTo} /> : null}
       {one && popup?.kind === 'removeDoc' ? <RemoveDocumentPopup ctx={ctx} a={one} documentId={popup.documentId} open onOpenChange={close} returnFocusId={returnTo} /> : null}
       {one && popup?.kind === 'otherCost' ? <OtherCostPopup ctx={ctx} a={one} open onOpenChange={close} returnFocusId={returnTo} /> : null}
-      {popup?.kind === 'fee' ? <FeePopup ctx={ctx} entryId={popup.entryId} open onOpenChange={close} returnFocusId={returnTo} /> : null}
     </div>
   );
 }

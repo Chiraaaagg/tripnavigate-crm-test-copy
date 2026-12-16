@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
   accountsQueue,
+  dcReceiptProofBegin,
+  dcReceiptRecordChecked,
+  dcReceiptRecordCheckedFromClaim,
   FinanceCommandError,
   mapFinanceError,
   receiptRecord,
@@ -181,5 +184,59 @@ describe('cash overview unresolved totals (milestone A section 2)', () => {
     expect(parseOrNull(CashOverviewSchema, overview({ unresolvedTotals: missingKind }))).toBeNull();
     expect(parseOrNull(CashOverviewSchema, overview({ oldestUnresolvedDate: { someday: '2026-10-05' } }))).toBeNull();
     expect(parseOrNull(CashOverviewSchema, overview({ unresolved: [{ ...missing('2026-10-05'), kind: 'reconciliation_unknown' }] }))).toBeNull();
+  });
+});
+
+describe('declutter DC4 wrappers (20261214000410)', () => {
+  const RECEIPT = '66666666-7777-4888-9999-aaaaaaaaaaaa';
+  const PROOF = '77777777-7777-4888-9999-aaaaaaaaaaaa';
+
+  it('record and check: the proof id travels inside p_fields; the result is validated', async () => {
+    const calls: unknown[] = [];
+    const result = await dcReceiptRecordChecked(
+      client({ data: { outcome: 'created', id: RECEIPT, receiptId: RECEIPT, receiptNo: 'R-2026-27-000002', status: 'verified' } }, calls),
+      { dealId: 'd', fields: FIELDS, proofEvidenceId: PROOF, requestId: 'r' },
+    );
+    expect(result.status).toBe('verified');
+    expect(calls).toEqual([{ fn: 'dc_receipt_record_checked', args: { p_deal_id: 'd', p_fields: { ...FIELDS, proofEvidenceId: PROOF }, p_request_id: 'r' } }]);
+  });
+
+  it('from a reported payment: claim id and a null proof for cash; extra keys are ignored', async () => {
+    const calls: unknown[] = [];
+    const cash = { ...FIELDS, mode: 'cash' as const, reference: null, destinationVersionId: null, mismatchReason: null };
+    const result = await dcReceiptRecordCheckedFromClaim(
+      client({ data: { outcome: 'created', id: RECEIPT, receiptId: RECEIPT, receiptNo: 'R-2026-27-000003', status: 'verified', claimId: 'c' } }, calls),
+      { claimId: 'c', fields: cash, proofEvidenceId: null, requestId: 'r' },
+    );
+    expect(result.receiptId).toBe(RECEIPT);
+    expect(calls).toEqual([
+      { fn: 'dc_receipt_record_checked_from_claim', args: { p_claim_id: 'c', p_fields: { ...cash, proofEvidenceId: null }, p_request_id: 'r' } },
+    ]);
+  });
+
+  it('staged proof begin names the Deal; switch Off maps to feature_off', async () => {
+    const calls: unknown[] = [];
+    const begun = await dcReceiptProofBegin(
+      client({ data: { outcome: 'created', id: PROOF, objectPath: `${RECEIPT}/${RECEIPT}/${PROOF}` } }, calls),
+      { dealId: 'd', kind: 'bank_proof', fileName: 'proof.pdf', mime: 'application/pdf', sizeBytes: 10, sha256: 'a'.repeat(64), requestId: 'r' },
+    );
+    expect(begun.id).toBe(PROOF);
+    expect(calls).toEqual([
+      {
+        fn: 'dc_receipt_proof_begin',
+        args: { p_deal_id: 'd', p_kind: 'bank_proof', p_file_name: 'proof.pdf', p_mime: 'application/pdf', p_size_bytes: 10, p_sha256: 'a'.repeat(64), p_request_id: 'r' },
+      },
+    ]);
+    const off = dcReceiptRecordChecked(client({ error: { code: '55000', message: 'feature_off' } }), {
+      dealId: 'd', fields: FIELDS, proofEvidenceId: PROOF, requestId: 'r',
+    });
+    await expect(off).rejects.toMatchObject({ code: 'feature_off' });
+    expect(mapFinanceError({ code: '55000', message: 'billing_missing' })).toBe('billing_missing');
+  });
+
+  it('queue items accept an optional hotel count and the billing_missing approve block', () => {
+    expect(AccountsQueueItemSchema.shape.hotelCount.safeParse(2).success).toBe(true);
+    expect(AccountsQueueItemSchema.shape.hotelCount.safeParse(undefined).success).toBe(true);
+    expect(AccountsQueueItemSchema.shape.hotelCount.safeParse(-1).success).toBe(false);
   });
 });

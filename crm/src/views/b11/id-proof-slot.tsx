@@ -162,14 +162,15 @@ function UploadForm({ dealId, seq, rowNo, who, hint, maxBytes, action }: { dealI
   const [requestId, setRequestId] = useState(() => newRequestId());
   const [inputKey, setInputKey] = useState(0);
   const [chosen, setChosen] = useState(false);
-  const [consent, setConsent] = useState(false);
+  // Owner, 24 November 2026: the ID consent box comes pre-ticked; the server still records consent, who and when.
+  const [consent, setConsent] = useState(true);
   const [localRefusal, setLocalRefusal] = useState<string | null>(null);
   const [state, formAction] = useB11Action(action, {
     onSuccess: () => {
       setRequestId(newRequestId());
       setInputKey((k) => k + 1);
       setChosen(false);
-      setConsent(false);
+      setConsent(true);
     },
   });
   useTrackedDirty(`passengers-idproof-${seq}`, 'passengers', `ID proof of ${who} (chosen, not attached)`, 25 + rowNo / 100, chosen, `passengers-${rowNo}-idproof-file`);

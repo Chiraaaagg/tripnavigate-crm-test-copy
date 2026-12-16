@@ -1,5 +1,6 @@
 'use server';
 
+import { refuseIfHidden } from '@/lib/hidden-gate';
 import { revalidatePath } from 'next/cache';
 import { createSupabaseAdminClient } from '@/lib/supabase/admin';
 import { asRpcClient, type RpcClient } from '@/modules/fulfilment/commands';
@@ -113,6 +114,8 @@ export async function setRateContractsEnabledAction(_prev: Prev<{ enabled: boole
 
 export async function saveRateContractAction(_prev: Prev<ContractWrite>, formData: FormData): Promise<RateActionResult<ContractWrite>> {
   const staff = await requireStaff();
+  const hidden = refuseIfHidden('rate_contracts');
+  if (hidden) return hidden;
   const contractId = str(formData, F.contractId) === null ? null : readUuid(formData, F.contractId);
   const requestId = readRequestId(formData);
   const rowVersion = readRowVersion(formData, contractId === null);
@@ -135,6 +138,8 @@ export async function saveRateContractAction(_prev: Prev<ContractWrite>, formDat
 
 export async function setRateLinesAction(_prev: Prev<ContractWrite>, formData: FormData): Promise<RateActionResult<ContractWrite>> {
   const staff = await requireStaff();
+  const hidden = refuseIfHidden('rate_contracts');
+  if (hidden) return hidden;
   const contractId = readUuid(formData, F.contractId);
   const requestId = readRequestId(formData);
   const rowVersion = readRowVersion(formData);
@@ -153,6 +158,8 @@ export async function setRateLinesAction(_prev: Prev<ContractWrite>, formData: F
 
 export async function submitRateContractAction(_prev: Prev<ContractWrite>, formData: FormData): Promise<RateActionResult<ContractWrite>> {
   const staff = await requireStaff();
+  const hidden = refuseIfHidden('rate_contracts');
+  if (hidden) return hidden;
   const contractId = readUuid(formData, F.contractId);
   const requestId = readRequestId(formData);
   const rowVersion = readRowVersion(formData);
@@ -172,6 +179,8 @@ export async function submitRateContractAction(_prev: Prev<ContractWrite>, formD
 
 export async function decideRateContractAction(_prev: Prev<ContractWrite>, formData: FormData): Promise<RateActionResult<ContractWrite>> {
   const staff = await requireStaff();
+  const hidden = refuseIfHidden('rate_contracts');
+  if (hidden) return hidden;
   const contractId = readUuid(formData, F.contractId);
   const requestId = readRequestId(formData);
   const rowVersion = readRowVersion(formData);
@@ -192,6 +201,8 @@ export async function decideRateContractAction(_prev: Prev<ContractWrite>, formD
 
 export async function endRateContractAction(_prev: Prev<ContractWrite>, formData: FormData): Promise<RateActionResult<ContractWrite>> {
   const staff = await requireStaff();
+  const hidden = refuseIfHidden('rate_contracts');
+  if (hidden) return hidden;
   const contractId = readUuid(formData, F.contractId);
   const requestId = readRequestId(formData);
   const rowVersion = readRowVersion(formData);
@@ -213,6 +224,8 @@ export async function endRateContractAction(_prev: Prev<ContractWrite>, formData
 
 export async function saveRoomTypeAction(_prev: Prev<RoomTypeWrite>, formData: FormData): Promise<RateActionResult<RoomTypeWrite>> {
   const staff = await requireStaff();
+  const hidden = refuseIfHidden('rate_contracts');
+  if (hidden) return hidden;
   const hotelId = str(formData, F.hotelId) === null ? null : readUuid(formData, F.hotelId);
   const roomTypeId = str(formData, F.roomTypeId) === null ? null : readUuid(formData, F.roomTypeId);
   const requestId = readRequestId(formData);
@@ -231,6 +244,8 @@ export async function saveRoomTypeAction(_prev: Prev<RoomTypeWrite>, formData: F
 
 export async function removeRoomTypeAction(_prev: Prev<RoomTypeWrite>, formData: FormData): Promise<RateActionResult<RoomTypeWrite>> {
   const staff = await requireStaff();
+  const hidden = refuseIfHidden('rate_contracts');
+  if (hidden) return hidden;
   const roomTypeId = readUuid(formData, F.roomTypeId);
   const requestId = readRequestId(formData);
   const reason = str(formData, F.reason);
@@ -251,6 +266,8 @@ export async function removeRoomTypeAction(_prev: Prev<RoomTypeWrite>, formData:
 
 export async function uploadRateContractFileAction(_prev: Prev<{ fileId: string }>, formData: FormData): Promise<RateActionResult<{ fileId: string }>> {
   const staff = await requireStaff();
+  const hidden = refuseIfHidden('rate_contracts');
+  if (hidden) return hidden;
   const contractId = readUuid(formData, F.contractId);
   const file = formData.get(F.file);
   if (!contractId) return fail('invalid_input');
@@ -316,6 +333,8 @@ export async function lookupRateContractAction(
   input: { roomTypeId: string; mealPlanCode: string },
 ): Promise<{ ok: true; data: RateContractLookup | null } | { ok: false; message: string }> {
   const staff = await requireStaff();
+  const hidden = refuseIfHidden('rate_contracts');
+  if (hidden) return hidden;
   const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
   const roomTypeId = input.roomTypeId === '' ? null : input.roomTypeId;
   const mealPlanCode = input.mealPlanCode === '' ? null : input.mealPlanCode;

@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { type BrowserContext, expect, type Page, test } from '@playwright/test';
@@ -95,6 +96,26 @@ async function newDeal(reference: string, title: string): Promise<string> {
   });
 }
 
+/** One committed statement as `userId` (PostgREST claims, aal2): a synthetic fixture step for a command with no screen. */
+async function asUser<T = unknown>(userId: string, sql: string, params: unknown[] = []): Promise<T> {
+  return db(async (client) => {
+    await client.query('begin');
+    try {
+      const now = Math.floor(Date.now() / 1000);
+      const claims = { sub: userId, role: 'authenticated', aal: 'aal2', aud: 'authenticated', iat: now, exp: now + 900,
+        amr: [{ method: 'password', timestamp: now - 30 }, { method: 'totp', timestamp: now - 30 }] };
+      await client.query(`select set_config('request.jwt.claims', $1, true)`, [JSON.stringify(claims)]);
+      await client.query('set local role authenticated');
+      const { rows } = await client.query<{ r: T }>(sql, params);
+      await client.query('commit');
+      return rows[0]?.r as T;
+    } catch (error) {
+      await client.query('rollback');
+      throw error;
+    }
+  });
+}
+
 async function signInAndEnrol(context: BrowserContext, email: string): Promise<Page> {
   const page = await context.newPage();
   await signInViaUi(page, email, fixturePassword!);
@@ -166,11 +187,11 @@ test.describe('Booking form on a real local stack', () => {
       await main.getByRole('spinbutton', { name: 'Adults' }).fill('2');
       await main.getByRole('spinbutton', { name: 'Children' }).fill('1');
       await main.getByRole('spinbutton', { name: 'Infants' }).fill('1');
-      await main.getByLabel('Trip', { exact: true }).selectOption('domestic');
       await expect(main.locator('#bf-pax-total')).toContainText('Total: 4.');
-      // The contact tick is still missing: nothing is saved yet.
+      // The trip type is still missing: nothing is saved yet (declutter: there is no contact tick any more).
       await expect(customerPill).toHaveAttribute('data-state', 'fix', { timeout: 30_000 });
-      await expect(main).toContainText('Check the mobile or email with the customer, then tick the box.');
+      await expect(main).toContainText('Choose domestic or international.');
+      await expect(main.getByLabel('I confirmed the contact details with the customer')).toHaveCount(0);
       await steps.getByRole('button', { name: /Price & Bill To/ }).click();
       await expect(sales).toHaveURL(/\/book\/finish$/);
       await steps.getByRole('button', { name: /Customer & passengers/ }).click();
@@ -179,8 +200,8 @@ test.describe('Booking form on a real local stack', () => {
       expect((await draftRow())?.destination ?? null).toBeNull();
     });
 
-    await test.step('the tick saves the card; reload brings it back; a deliberately cleared email stays empty', async () => {
-      await main.getByLabel('I confirmed the contact details with the customer').check();
+    await test.step('the last missing value saves the card; reload brings it back; a deliberately cleared email stays empty', async () => {
+      await main.getByLabel('Trip type', { exact: true }).selectOption('domestic');
       await expect(customerPill).toHaveAttribute('data-state', 'saved', { timeout: 30_000 });
       await expect.poll(async () => JSON.stringify(await draftRow()), { timeout: 30_000 }).toContain('"destination":"Udaipur","pax":4,"adults":2,"children":1,"infants":1');
       await sales.reload();
@@ -188,9 +209,7 @@ test.describe('Booking form on a real local stack', () => {
       await expect(main.getByRole('spinbutton', { name: 'Children' })).toHaveValue('1');
       await expect(main.getByLabel('Return date')).toHaveValue('2026-12-07');
       await main.getByLabel('Email', { exact: true }).first().fill('');
-      // Changing the phone or email asks for the tick again.
-      await expect(main.getByLabel('I confirmed the contact details with the customer')).not.toBeChecked();
-      await main.getByLabel('I confirmed the contact details with the customer').check();
+      // Declutter (owner, 24 November): no tick to ask again; the cleared email saves by itself.
       await expect.poll(async () => (await draftRow())?.email ?? 'cleared', { timeout: 30_000 }).toBe('cleared');
       await sales.reload();
       await expect(main.getByLabel('Email', { exact: true }).first()).toHaveValue('');
@@ -203,7 +222,6 @@ test.describe('Booking form on a real local stack', () => {
       await expect(main.getByLabel('Phone', { exact: true }).first()).toHaveValue('12345');
       expect((await draftRow())?.phone).toBe('9876500077');
       await main.getByLabel('Phone', { exact: true }).first().fill('9876500078');
-      await main.getByLabel('I confirmed the contact details with the customer').check();
       await expect.poll(async () => (await draftRow())?.phone, { timeout: 30_000 }).toBe('9876500078');
       await expect(customerPill).toHaveAttribute('data-state', 'saved', { timeout: 30_000 });
     });
@@ -262,7 +280,7 @@ test.describe('Booking form on a real local stack', () => {
       await car.getByRole('radio', { name: 'Full trip' }).click();
       await car.getByLabel('Vehicle', { exact: true }).selectOption('Innova');
       await car.getByLabel('Number of vehicles').fill('2');
-      await car.getByLabel(/Rate per vehicle/).fill('25000');
+      await car.getByLabel(/Our cost per vehicle/).fill('25000');
       await car.getByLabel('Route', { exact: true }).fill('Udaipur sightseeing');
       await car.getByLabel('Tour start').fill('2026-12-01');
       await car.getByLabel('Tour end').fill('2026-12-07');
@@ -357,7 +375,8 @@ test.describe('Booking form on a real local stack', () => {
       const after = main.locator('section#billTo');
       await expect(after).toContainText('Synthetic Contact Two');
       await expect(after).toContainText('Turnover below the registration threshold');
-      await expect(after).toContainText('Waits for Accounts check');
+      // Declutter (fixes-booknow.md "Bill To"): one line instead of the header tag.
+      await expect(after).toContainText('Accounts checks these details before the bill is made.');
       await sales.screenshot({ path: `${shotDir}/03-finish.png`, fullPage: true });
     });
     await test.step('the database holds exactly what was typed (paise, estimates, party, Bill To)', async () => {
@@ -389,7 +408,7 @@ test.describe('Booking form on a real local stack', () => {
     await salesContext.close();
   });
 
-  test('Bill To: Sales proposes a business without GST; Accounts switches it to registered with a GSTIN and verifies; Sales can no longer change it', async ({ browser }, testInfo) => {
+  test('Bill To: Sales proposes a business without GST; Accounts switches it to registered with a GSTIN; once checked, Sales can no longer change it', async ({ browser }, testInfo) => {
     test.setTimeout(600_000);
     const tag = String(Date.now()).slice(-8);
     const csp = cspRecorder();
@@ -431,9 +450,10 @@ test.describe('Booking form on a real local stack', () => {
     const aContext = await csp.track(browser, 'accounts-a');
     const a = await signInAndEnrol(aContext, USERS.a.email);
     await test.step('Accounts A sees the Bill To fields and switches the business to GST registered with a GSTIN', async () => {
-      // Batch 4 (DA-15, lead ruling D6): billing sits on the Review tab.
+      // Declutter DC4: billing sits on the Package tab (the old `?tab=review` address opens it), region "Billing details".
       await a.goto(`/app/accounts/deals/${dealId}?tab=review`);
-      const section = a.getByRole('region', { name: 'Customer billing details' });
+      await expect(a.locator('[data-slot="accounts-deal-tab"]')).toHaveAttribute('data-tab', 'package');
+      const section = a.getByRole('region', { name: 'Billing details' });
       await expect(section).toContainText('Business');
       await expect(section).toContainText('Synthetic Contact');
       await expect(section).toContainText('Not GST registered. Reason: Registration applied for, not issued yet');
@@ -448,12 +468,24 @@ test.describe('Booking form on a real local stack', () => {
       await expect(section).toContainText(GSTIN);
     });
 
-    const bContext = await csp.track(browser, 'accounts-b');
-    const b = await signInAndEnrol(bContext, USERS.b.email);
-    await test.step('Accounts B verifies the edited details', async () => {
-      await b.goto(`/app/accounts/deals/${dealId}?tab=review`);
-      await b.getByRole('form', { name: 'Check billing details' }).getByRole('button', { name: 'Check billing details' }).click();
-      await expect(b.locator('main')).toContainText('Billing details checked', { timeout: 30_000 });
+    await test.step('no separate billing check on screen; the billing details are checked (package approval does it)', async () => {
+      // Declutter DC4 (package_single_approval On): "Approve package" marks the billing details as checked, so the
+      // Accounts deal page has no "Check billing details" form any more. This Deal has no submitted package to
+      // approve, so the check is made through the database command the approval step uses for billing
+      // (accounts_billing_verify, still open; the editor may verify). The browser approval that checks billing is
+      // covered by accounts.real.e2e.ts and dc-package-approval.real.e2e.ts, and in tests/db/dc-package-approval.test.ts.
+      const on = await db(async (client) => (await client.query<{ on: boolean }>(
+        'select package_single_approval as "on" from public.workflow_settings where id')).rows[0]!.on);
+      expect(on, 'package_single_approval must be On for this journey (CI seed)').toBe(true);
+      const section = a.getByRole('region', { name: 'Billing details' });
+      await expect(section).toContainText('Billing not checked yet');
+      await expect(a.getByRole('form', { name: 'Check billing details' })).toHaveCount(0);
+      await expect(a.getByRole('button', { name: 'Check billing details' })).toHaveCount(0);
+      const rv = await db(async (client) => (await client.query<{ rv: number }>(
+        'select row_version as rv from public.customer_billing_profiles where deal_id = $1', [dealId])).rows[0]!.rv);
+      await asUser(USERS.a.id, 'select public.accounts_billing_verify($1, $2, $3) as r', [dealId, rv, randomUUID()]);
+      await a.reload();
+      await expect(a.getByRole('region', { name: 'Billing details' })).toContainText('Billing checked', { timeout: 30_000 });
     });
 
     await test.step('Sales: the checked Bill To is locked with words and shows what Accounts saved', async () => {
@@ -476,6 +508,6 @@ test.describe('Booking form on a real local stack', () => {
     });
 
     expect(csp.violations).toEqual([]);
-    await Promise.all([salesContext.close(), aContext.close(), bContext.close()]);
+    await Promise.all([salesContext.close(), aContext.close()]);
   });
 });

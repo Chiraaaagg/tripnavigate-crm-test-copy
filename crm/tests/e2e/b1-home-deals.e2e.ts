@@ -64,21 +64,16 @@ const rowLabels = (page: Page) => needs(page).locator('tbody tr td:first-child')
 const rowCounts = (page: Page) => needs(page).locator('tbody tr td:nth-child(2)');
 
 test.describe('B1 Home: What needs you (the My work counts)', () => {
-  test('Sales sees four rows first, each with one button named for the count to an existing address', async ({ page }) => {
+  test('Sales sees three rows first, each with one button named for the count to an existing address', async ({ page }) => {
     await open(page, 'home-my-work-sales');
-    await expect(rowLabels(page)).toHaveText([
-      'Booking drafts you can continue',
-      'Returned by Accounts (your deals)',
-      'Booking drafts missing details (your deals)',
-      'Confirmed deals needing a booking (your deals)',
-    ]);
-    await expect(rowCounts(page)).toHaveText(['3', '1', '2', '4']);
+    // Declutter: short row names; "missing details" is part of the one drafts row.
+    await expect(rowLabels(page)).toHaveText(['Booking drafts to finish', 'Returned by Accounts', 'Confirmed deals needing a booking']);
+    await expect(rowCounts(page)).toHaveText(['3', '1', '4']);
     // Visible words named for the count, then the screen-reader-only row label (text content reads both).
     await expect(needs(page).getByRole('link')).toHaveText([
-      'Open 3 drafts: Booking drafts you can continue',
-      'Fix 1 booking: Returned by Accounts (your deals)',
-      'Complete 2 drafts: Booking drafts missing details (your deals)',
-      'Start 4 bookings: Confirmed deals needing a booking (your deals)',
+      'Open 3 drafts: Booking drafts to finish',
+      'Fix 1 booking: Returned by Accounts',
+      'Start 4 bookings: Confirmed deals needing a booking',
     ]);
     for (const href of await needs(page).getByRole('link').evaluateAll((links) => links.map((a) => a.getAttribute('href')))) {
       expect(href).toBe('/app/deals');
@@ -88,14 +83,14 @@ test.describe('B1 Home: What needs you (the My work counts)', () => {
     expect(await page.locator('main section').first().getAttribute('aria-labelledby')).toBe('needs-heading');
   });
 
-  test('Accounts gets "Receipts to verify" and no Sales-only rows; Purchase gets only its own queue', async ({ page }) => {
+  test('Accounts gets "Receipts left unchecked" and no Sales-only rows; Purchase gets only its own queue', async ({ page }) => {
     await open(page, 'home-my-work-accounts');
-    await expect(rowLabels(page)).toContainText(['Receipts to verify (recorded by someone else)']);
+    await expect(rowLabels(page)).toHaveText(['Packages to approve', 'Receipts left unchecked']);
     await expect(rowLabels(page)).not.toContainText(['Requests to approve']);
     await expect(needs(page)).not.toContainText('Returned by Accounts');
     await expect(needs(page)).not.toContainText('missing details');
     await open(page, 'home-my-work-purchase');
-    await expect(rowLabels(page)).toHaveText(['Purchase tasks not taken yet, or yours in progress']);
+    await expect(rowLabels(page)).toHaveText(['Purchase tasks to take or finish']);
     await expect(needs(page).getByRole('link', { name: /^Open 5 tasks\W+Purchase tasks/ })).toHaveAttribute('href', '/app/purchase');
   });
 
@@ -110,15 +105,16 @@ test.describe('B1 Home: What needs you (the My work counts)', () => {
 });
 
 test.describe('B1 Deals list: services and progress', () => {
-  test('two extra columns with chips and short progress words (Batch 1 DL-09); the full breakdown stays in Details', async ({ page }) => {
+  test('two extra columns with chips and short progress words (Batch 1 DL-09); declutter: no row Details', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await open(page, 'deals-list-progress');
     const table = page.getByRole('table', { name: '1–4 of 4 deals' });
-    await expect(table.getByRole('columnheader')).toHaveText(['Reference', 'Customer and trip', 'Stage', 'Owner', 'Services', 'Progress', 'Details']);
+    await expect(table.getByRole('columnheader')).toHaveText(['Reference', 'Customer and trip', 'Stage', 'Owner', 'Services', 'Progress']);
     const rows = table.getByRole('row');
     await expect(rows.nth(1).getByRole('cell').filter({ hasText: /^1 of 4 confirmed$/ })).toHaveAttribute('data-label', 'Progress');
-    // The frozen breakdown words are kept, on demand in the row's Details.
-    await expect(rows.nth(1)).toContainText('1 of 4 confirmed · 1 in progress · 2 not started');
+    // The row "Details" fold (with the full breakdown) is gone; the Deal page has the detail.
+    await expect(table.locator('summary')).toHaveCount(0);
+    await expect(rows.nth(1)).not.toContainText('1 in progress');
     await expect(rows.nth(2)).toContainText('4 planned');
     await expect(rows.nth(3)).toContainText('2 of 2 confirmed');
     await expect(rows.nth(3).getByRole('list', { name: 'Services sold' })).toContainText('×2');
@@ -139,7 +135,7 @@ test.describe('B1 Deals list: services and progress', () => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await open(page, 'deals-list-progress-unavailable');
     const table = page.getByRole('table', { name: '1–4 of 4 deals' });
-    await expect(table.getByRole('columnheader')).toHaveText(['Reference', 'Customer and trip', 'Stage', 'Owner', 'Details']);
+    await expect(table.getByRole('columnheader')).toHaveText(['Reference', 'Customer and trip', 'Stage', 'Owner']);
     await expect(page.locator('main').getByRole('status').filter({ hasText: 'Services did not load. The deal list itself is fine.' })).toHaveCount(1);
     await expect(page.locator('main')).not.toContainText('No services yet');
   });

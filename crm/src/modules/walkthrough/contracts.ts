@@ -87,9 +87,9 @@ export const TOUR_TARGETS = [
   /** The list of sections at the top (absent when nothing waits). */
   'approvals-sections',
   // To check (/app/accounts).
-  /** The chips Booking reviews, Receipts to verify, All. */
+  /** The chips of Packages to approve (declutter: Waiting for approval, Returned to Sales, All). */
   'to-check-chips',
-  /** The chip "Receipts to verify". */
+  /** The chip "Receipts to verify" (declutter: no longer on the page and no step points at it; kept so stored names stay valid). */
   'to-check-receipts-chip',
   // Purchase tasks (/app/purchase): tab "Payment requests" on that page.
   'purchase-payment-requests-tab',

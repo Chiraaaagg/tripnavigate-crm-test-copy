@@ -1,3 +1,4 @@
+import { assertAreaOpen } from '@/lib/hidden-gate';
 import type { Metadata } from 'next';
 import { loadDues, loadFilterOptions } from '@/modules/accounts-desk/server/queries';
 import { requireStaff } from '@/modules/identity/server/session';
@@ -18,6 +19,7 @@ export const metadata: Metadata = { title: 'Dues' };
  * address that names a filter keeps its meaning (r4-address.ts).
  */
 export default async function DuesRoute({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  assertAreaOpen('dues');
   const staff = await requireStaff();
   const sp = await searchParams;
   const { filter, defaulted } = duesFilterWithDefault(sp, parseDuesFilter(sp));

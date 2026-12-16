@@ -3,10 +3,8 @@ import type { PurchaseWorkActions } from '@/views/purchase/work-tab';
 import {
   pbAddRateAction,
   pbBookingRequestAction,
-  pbCancelPaymentAction,
   pbChargeAction,
   pbConfirmAction,
-  pbCreatePaymentAction,
   pbDocumentAction,
   pbEmailAction,
   pbSendChargesAction,
@@ -24,9 +22,6 @@ export const PB_ACTIONS: PurchaseWorkActions = {
   bookingRequest: act(pbBookingRequestAction),
   cancellationCharge: act(pbChargeAction),
   sendCharges: act(pbSendChargesAction),
-  createPayment: act(pbCreatePaymentAction),
-  resubmitPayment: act(pbCreatePaymentAction),
-  cancelPayment: act(pbCancelPaymentAction),
   uploadSupplierFile: act(pbUploadAction),
   confirmSupplier: pbConfirmAction,
 };

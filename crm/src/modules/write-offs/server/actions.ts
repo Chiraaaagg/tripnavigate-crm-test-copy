@@ -1,5 +1,6 @@
 'use server';
 
+import { refuseIfHidden } from '@/lib/hidden-gate';
 import { revalidatePath } from 'next/cache';
 import { asRpcClient } from '@/modules/fulfilment/commands';
 import { readUuid, rupeesToPaise } from '@/modules/fulfilment/forms';
@@ -101,6 +102,8 @@ const done = <T extends { outcome: string }>(data: T, message: string): WriteOff
 /** B3. Fields: dealId, direction, amountPaise (hidden: the whole balance shown), reason, requestId. */
 export async function proposeWriteOffAction(_prev: Prev<WriteOffCommandResult>, formData: FormData): Promise<WriteOffActionResult<WriteOffCommandResult>> {
   const staff = await requireStaff();
+  const hidden = refuseIfHidden('small_balances');
+  if (hidden) return hidden;
   const values = typed(formData, [F.reason]);
   const dealId = readUuid(formData, F.dealId);
   const requestId = readUuid(formData, F.requestId);
@@ -123,6 +126,8 @@ export async function proposeWriteOffAction(_prev: Prev<WriteOffCommandResult>, 
 /** B4. Fields: writeOffId, decision ('approve' | 'return'), expectedAmountPaise (hidden), reason (required to return), expectedRowVersion, requestId. */
 export async function decideWriteOffAction(_prev: Prev<WriteOffCommandResult>, formData: FormData): Promise<WriteOffActionResult<WriteOffCommandResult>> {
   const staff = await requireStaff();
+  const hidden = refuseIfHidden('small_balances');
+  if (hidden) return hidden;
   const values = typed(formData, [F.reason]);
   const writeOffId = readUuid(formData, F.writeOffId);
   const requestId = readUuid(formData, F.requestId);
@@ -147,6 +152,8 @@ export async function decideWriteOffAction(_prev: Prev<WriteOffCommandResult>, f
 /** B5. Fields: writeOffId, reason, expectedRowVersion, requestId. */
 export async function withdrawWriteOffAction(_prev: Prev<WriteOffCommandResult>, formData: FormData): Promise<WriteOffActionResult<WriteOffCommandResult>> {
   const staff = await requireStaff();
+  const hidden = refuseIfHidden('small_balances');
+  if (hidden) return hidden;
   const values = typed(formData, [F.reason]);
   const writeOffId = readUuid(formData, F.writeOffId);
   const requestId = readUuid(formData, F.requestId);
@@ -166,6 +173,8 @@ export async function withdrawWriteOffAction(_prev: Prev<WriteOffCommandResult>,
 /** B6. Fields: writeOffId, reason, expectedRowVersion, requestId. */
 export async function undoWriteOffAction(_prev: Prev<WriteOffCommandResult>, formData: FormData): Promise<WriteOffActionResult<WriteOffCommandResult>> {
   const staff = await requireStaff();
+  const hidden = refuseIfHidden('small_balances');
+  if (hidden) return hidden;
   const values = typed(formData, [F.reason]);
   const writeOffId = readUuid(formData, F.writeOffId);
   const requestId = readUuid(formData, F.requestId);

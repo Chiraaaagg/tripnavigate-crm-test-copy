@@ -89,7 +89,8 @@ test.describe('B1.1 submitted booking', () => {
 
   test('returned: the reason Accounts shared and one "Fix and send again" action', async ({ page }) => {
     await open(page, 'b11-submitted-returned');
-    const card = page.getByRole('region', { name: 'Accounts returned this booking' });
+    // Declutter (fixes-booknow.md "Returned"): plain title.
+    const card = page.getByRole('region', { name: 'Accounts sent this back' });
     await expect(card).toContainText('The check-out date in the acceptance is 24 November');
     await expect(card.getByRole('button', { name: 'Fix and send again' })).toHaveCount(1);
     await expect(page.locator('main')).toContainText('Accounts review: Returned by Accounts');

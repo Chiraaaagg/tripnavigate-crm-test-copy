@@ -1,3 +1,4 @@
+import { assertAreaOpen } from '@/lib/hidden-gate';
 import type { Metadata } from 'next';
 import { SectionTabs } from '@/components/ui/section-tabs';
 import { requireStaff } from '@/modules/identity/server/session';
@@ -22,6 +23,7 @@ function monthOf(value: string | string[] | undefined): string {
  * null from the database.
  */
 export default async function WriteOffMonthlyRoute({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  assertAreaOpen('small_balances');
   const staff = await requireStaff();
   const month = monthOf((await searchParams).month);
   const [data, sectionViewer] = await Promise.all([loadWriteOffMonthly(staff, month).catch(() => 'error' as const), accountsSectionViewer(staff)]);

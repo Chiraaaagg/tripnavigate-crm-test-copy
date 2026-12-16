@@ -1,16 +1,15 @@
-import { ChevronLeft, CircleHelp, Clock, Hourglass, RefreshCw, Tag, UserRound } from 'lucide-react';
+import { ChevronLeft, CircleHelp, Clock, Hourglass, Tag, UserRound } from 'lucide-react';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { StatusBadge } from '@/components/ui/badge';
 import { cn, focusRing } from '@/components/ui/cn';
 import { Notice } from '@/components/ui/notice';
 import { Skeleton } from '@/components/ui/skeleton';
-import type { BitrixNameVM, ListFiltersVM, ListFreshnessVM, ListPagerVM, RecordOwnerVM } from '@/modules/deals/workspace-contract';
+import type { BitrixNameVM, ListFiltersVM, ListPagerVM, RecordOwnerVM } from '@/modules/deals/workspace-contract';
 import {
   type BitrixCodeKind,
   bitrixNameText,
   bitrixNameUnrecognised,
-  freshnessText,
   LATE_TEXT,
   recordOwnerText,
   WAITING_FOR_OWNER_TEXT,
@@ -24,32 +23,35 @@ import {
  */
 
 /**
- * DA-45a list line, kept apart from the live-update indicator (DA-46), which
- * never claims freshness. `namesOff` (DA-94a): only for people who may change
- * the Bitrix names switch, appended to the same line.
+ * A Bitrix stage, status or source in a cell or header: the Bitrix name, or the
+ * DA-91..93 fallback with a help icon. `plain` (declutter, Leads list) leaves
+ * out the Bitrix tag icon in front of a recognised name: plain words.
+ * `codeInline` (declutter): for places with no Details fold any more (the
+ * Leads and Deals lists, the Lead page), the fallback names the code itself,
+ * "Status not recognised (Bitrix code NEW)", instead of pointing at Details.
  */
-export function FreshnessLine({ freshness, now, namesOff }: { freshness: ListFreshnessVM; now?: string; namesOff?: 'stages' | 'statuses' }) {
-  const parsed = now ? Date.parse(now) : Number.NaN;
-  const at = Number.isNaN(parsed) ? undefined : parsed;
-  return (
-    <p className="m-0 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-sm text-quiet" data-slot="freshness">
-      <RefreshCw aria-hidden="true" className="size-3.5 shrink-0 text-faint" />
-      <span>
-        {freshnessText(freshness, at)}.{freshness.state === 'known' && freshness.anyLate ? ' Rows over a day old are marked.' : ''}
-        {namesOff ? ` Bitrix names are off, so ${namesOff} show as not recognised.` : ''}
-      </span>
-    </p>
-  );
-}
-
-/** DA-94: one line on the list while Bitrix names are switched off. */
-export function namesSwitchedOff(names: Array<BitrixNameVM | undefined>): boolean {
-  return names.some((n) => n?.labelState === 'switched_off');
-}
-
-/** A Bitrix stage, status or source in a cell or header: the Bitrix name, or the DA-91..93 fallback with a help icon. */
-export function BitrixName({ name, kind, className, capitalDetails = false }: { name: BitrixNameVM; kind: BitrixCodeKind; className?: string; /** Record headers say "(code in Details)" (DA-115): the Details disclosure is named on the page. */ capitalDetails?: boolean }) {
-  const text = capitalDetails ? bitrixNameText(name, kind).replace('(code in details)', '(code in Details)') : bitrixNameText(name, kind);
+export function BitrixName({
+  name,
+  kind,
+  className,
+  capitalDetails = false,
+  plain = false,
+  codeInline = false,
+}: {
+  name: BitrixNameVM;
+  kind: BitrixCodeKind;
+  className?: string;
+  /** Record headers say "(code in Details)" (DA-115): the Details disclosure is named on the page. */
+  capitalDetails?: boolean;
+  plain?: boolean;
+  codeInline?: boolean;
+}) {
+  const raw = bitrixNameText(name, kind);
+  const text = codeInline
+    ? raw.replace(' (code in details)', name.code.trim() ? ` (Bitrix code ${name.code.trim()})` : '')
+    : capitalDetails
+      ? raw.replace('(code in details)', '(code in Details)')
+      : raw;
   if (bitrixNameUnrecognised(name)) {
     return (
       <span className={cn('inline-flex max-w-full items-start gap-1.5 text-sm text-quiet', className)}>
@@ -60,7 +62,7 @@ export function BitrixName({ name, kind, className, capitalDetails = false }: { 
   }
   return (
     <span className={cn('inline-flex max-w-full items-start gap-1.5 text-ink', className)}>
-      <Tag aria-hidden="true" className="mt-1.5 size-3.5 shrink-0 text-faint" />
+      {plain ? null : <Tag aria-hidden="true" className="mt-1.5 size-3.5 shrink-0 text-faint" />}
       <span className="min-w-0 wrap-break-word">
         {text}
         {name.noLongerInList ? <span className="block text-sm text-quiet">No longer in the Bitrix list</span> : null}
@@ -96,40 +98,6 @@ export function LateBadge() {
     <StatusBadge tone="warning" icon={Clock} wrap>
       {LATE_TEXT}
     </StatusBadge>
-  );
-}
-
-/**
- * Row details on demand (P-LIST): a native disclosure, so it works without
- * script and by keyboard. The summary names the record for screen readers.
- */
-export function RowDetails({ reference, children }: { reference: string; children: ReactNode }) {
-  return (
-    <details className="group/details max-w-80 text-sm" data-slot="row-details">
-      <summary
-        className={cn(
-          'inline-flex min-h-8 cursor-pointer list-none items-center rounded-chip px-1 font-medium text-brand-strong underline decoration-1 underline-offset-4 hover:text-brand-deep [&::-webkit-details-marker]:hidden',
-          focusRing,
-        )}
-      >
-        Details<span className="sr-only"> for {reference}</span>
-      </summary>
-      <div className="mt-2.5 rounded-control border border-line bg-canvas px-3 py-2.5 text-left text-copy">{children}</div>
-    </details>
-  );
-}
-
-/** Label/value lines inside row details or a details tab. */
-export function DetailFacts({ items }: { items: Array<{ label: string; value: ReactNode }> }) {
-  return (
-    <dl className="m-0 flex flex-col gap-1.5">
-      {items.map((item) => (
-        <div key={item.label} className="flex flex-col">
-          <dt className="text-xs font-semibold text-quiet">{item.label}</dt>
-          <dd className="m-0 wrap-anywhere text-copy">{item.value}</dd>
-        </div>
-      ))}
-    </dl>
   );
 }
 

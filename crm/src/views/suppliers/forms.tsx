@@ -107,8 +107,9 @@ export function DuplicateWarnings({ items, tail, title }: { items: SupplierDupli
 
 /**
  * Add or edit a supplier's details: kind, services, city, state, GSTIN, PAN,
- * address, payment terms (create also takes the first contact). A change of
- * name, kind, GSTIN, PAN or state makes the supplier "Not verified" again.
+ * address, payment terms (create also takes the first contact). The database
+ * still resets its verification on a change of name, kind, GSTIN, PAN or
+ * state; since declutter DC3 no supplier screen shows that state.
  */
 export function SupplierDetailsForm({
   mode,
@@ -311,7 +312,6 @@ export function SupplierDetailsForm({
           <Checkbox id={`${base}-archived`} label="Archived" description="An archived supplier cannot be chosen for new rates." checked={v.archived} onChange={(e) => set('archived')(e.target.checked)} />
         </>
       )}
-      {mode === 'edit' ? <p className="m-0 text-sm text-quiet">Changing the name, kind, GSTIN, PAN or state makes the supplier “Not verified” until a Manager checks it again.</p> : null}
       <div>
         <Button
           type="submit"

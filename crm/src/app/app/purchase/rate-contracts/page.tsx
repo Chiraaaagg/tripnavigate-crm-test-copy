@@ -1,3 +1,4 @@
+import { assertAreaOpen } from '@/lib/hidden-gate';
 import type { Metadata } from 'next';
 import { requireStaff } from '@/modules/identity/server/session';
 import { saveRateContractAction, setRateContractsEnabledAction } from '@/modules/rate-contracts/server/actions';
@@ -17,6 +18,7 @@ export const metadata: Metadata = { title: 'Rate contracts' };
  * (suppliers that sell hotels and their linked hotels).
  */
 export default async function RateContractsRoute({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  assertAreaOpen('rate_contracts');
   const staff = await requireStaff();
   const { filter, after } = parseRateContractQuery(await searchParams);
   const viewer = rateContractViewerOf(staff);

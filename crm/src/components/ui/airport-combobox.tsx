@@ -151,7 +151,7 @@ export function AirportCombobox({
                   e.preventDefault();
                   pick(a);
                 }}
-                onMouseEnter={() => setActive(i)}
+                onMouseMove={() => setActive(i)}
                 className={cn('flex cursor-pointer items-baseline gap-2.5 rounded-chip px-2.5 py-2', i === active && 'bg-brand-tint')}
               >
                 <span className="w-9.5 shrink-0 font-bold text-brand-deep">{a.c}</span>

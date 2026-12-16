@@ -16,17 +16,23 @@ import { isLoopbackDatabaseUrl, isLoopbackUrl } from '../helpers/test-env.mjs';
  *   One booking (accepted) with a sticker visa (4 travellers, documents
  *   needed, jurisdiction Yes · New Delhi), an e-visa (3 travellers, kind
  *   blank) and a passport (1 applicant) -> three tasks at acceptance (V1).
- *    1. Visa A takes all three; the Manager opens them read-only.
+ *    1. Visa A takes the sticker task with the queue row's "Take" (declutter
+ *       DC3) and the other two from the task header; the Manager opens them
+ *       read-only.
  *    2. Sticker: row edit (passport number, date, documents, one "Other"
  *       document, an upload marks a document received); clubbed Confirm
  *       applied for 3 with one company receipt (Accounts B accepts, Visa A
- *       cannot); 1 alone without receipt -> draft -> Send fee to Accounts;
- *       approve two (courier with number; not with us), reject one (reason +
- *       letter, office -> Mark delivered), Apply again -> approve -> handover;
- *       withdraw the not-applied one.
+ *       cannot); 1 alone without receipt -> draft, and the desk has no
+ *       "Send fee to Accounts" (DC3); approve two (courier with number; not
+ *       with us), reject one (reason + letter, office -> Mark delivered),
+ *       Apply again -> approve -> handover; withdraw the not-applied one.
  *    3. E-visa: the desk picks E-visa in the row; Applied without an
- *       appointment; approve with a typed e-mail -> closed; Accounts returns
- *       a fee -> Fix fee -> accepted.
+ *       appointment; approve with a typed e-mail -> closed; withdraw one with
+ *       no "customer has been told" tick (DC3); Accounts returns a fee and
+ *       the desk shows no "Fix fee" (DC3).
+ *   3b. Payments made (DC3, switch payments_tracking On): the desk records a
+ *       fee payment on the card after the passenger tables ("Fees for all
+ *       travellers"), with a typed payee and a reference.
  *    4. Passport: document added by the desk, appointment, applied,
  *       approved, delivered -> task completed.
  *    5. The Sales owner sees each result once on Home and the Deal page
@@ -35,11 +41,13 @@ import { isLoopbackDatabaseUrl, isLoopbackUrl } from '../helpers/test-env.mjs';
  *    6. Revision (Accounts returns first): remove a traveller and add them
  *       back (new number: a NEW application, lead decision 16), rename
  *       another -> "Booking version 2 changed this task", traveller changed
- *       -> OK, checked; the completed passport task does not block (QB3).
+ *       -> "OK, checked" on the renamed traveller only (DC3 lead round 2);
+ *       the completed passport task does not block (QB3).
  *    7. Money fence: Purchase and Flight sessions get no visa data; no
  *       commercial or contact marker in any network response of the run.
  *    8. axe at 1280 and 375 px on the queue, each task tab, each popup, the
- *       Deal visa card, the Book now visa drawer and Accounts expenses; no
+ *       Deal visa card and the Book now visa drawer (Accounts expenses is a
+ *       closed area since the declutter: it answers "not found"); no
  *       sideways scroll; keyboard path through row edit and Confirm applied;
  *       200% zoom; reduced motion.
  *
@@ -393,15 +401,19 @@ test.describe('Visa and Passport desk: real end-to-end flow (Visa build)', () =>
 
   // Leave the stack as found (Accounts phase test hygiene): the booking seed switches Book now and visa/passport task
   // creation on; later journeys (accounts.real) use the legacy hotel flow, which needs Book now off.
-  let switchesBefore: { service_items_enabled: boolean; visa_passport_tasks_enabled: boolean } | undefined;
+  // DC3: step 3b switches payments_tracking On; it is put back as found too.
+  let switchesBefore: { service_items_enabled: boolean; visa_passport_tasks_enabled: boolean; payments_tracking: boolean } | undefined;
   test.beforeAll(async () => {
-    switchesBefore = (await q<{ service_items_enabled: boolean; visa_passport_tasks_enabled: boolean }>(
-      'select service_items_enabled, visa_passport_tasks_enabled from public.workflow_settings where id'))[0];
+    switchesBefore = (await q<{ service_items_enabled: boolean; visa_passport_tasks_enabled: boolean; payments_tracking: boolean }>(
+      'select service_items_enabled, visa_passport_tasks_enabled, payments_tracking from public.workflow_settings where id'))[0];
+    // SYNTHETIC FIXTURE STEP: scripts/seed-local.mjs switches every DC switch On. This journey starts from the state before
+    // the owner's release step (payments_tracking Off), so the old Accounts fee commands in 2b and 3 still run; 3b turns it On.
+    await q('update public.workflow_settings set payments_tracking = false where id');
   });
   test.afterAll(async () => {
     if (!switchesBefore) return;
-    await q('update public.workflow_settings set service_items_enabled = $1, visa_passport_tasks_enabled = $2 where id',
-      [switchesBefore.service_items_enabled, switchesBefore.visa_passport_tasks_enabled]);
+    await q('update public.workflow_settings set service_items_enabled = $1, visa_passport_tasks_enabled = $2, payments_tracking = $3 where id',
+      [switchesBefore.service_items_enabled, switchesBefore.visa_passport_tasks_enabled, switchesBefore.payments_tracking]);
   });
 
   test('sticker, clubbed e-visas and a passport from acceptance to completion, with notices, revision, money fence and accessibility', async ({ browser }) => {
@@ -428,7 +440,7 @@ test.describe('Visa and Passport desk: real end-to-end flow (Visa build)', () =>
         b = await seedBooking(stamp);
       });
 
-      await stepRun('1 · Visa A takes all three tasks; the Manager opens them read-only', async () => {
+      await stepRun('1 · Visa A takes all three tasks (the sticker from the queue row\'s Take); the Manager opens them read-only', async () => {
         V = await signIn(browser, 'visaA', secrets.visaA, { reducedMotion: true });
         contexts.push(V.context);
         recordResponses(V.page, visaResponses);
@@ -436,7 +448,14 @@ test.describe('Visa and Passport desk: real end-to-end flow (Visa build)', () =>
         await page.goto('/app/visa');
         await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
         await a11y(page, 'Visa queue', { shotName: 'visa-queue' });
-        for (const taskId of [b.sticker, b.evisa, b.passport]) {
+        // DC3: the queue has no description; a task nobody holds has one "Take" button that takes it and opens Work.
+        await expect(page.locator('main')).not.toContainText('Visa and passport tasks from accepted bookings.');
+        const stickerRow = page.getByRole('region', { name: 'Visa and passport tasks' }).getByRole('row').filter({ hasText: b.dealRef }).filter({ hasText: 'France' });
+        await expect(stickerRow).not.toContainText('Take this task');
+        await stickerRow.getByRole('button', { name: /^Take\b/ }).click();
+        await expect.poll(() => taskStatus(b.sticker), { timeout: 30_000 }).toBe('in_progress');
+        await expect(page).toHaveURL(new RegExp(`/app/visa/${b.sticker}\\?tab=work$`), { timeout: 30_000 });
+        for (const taskId of [b.evisa, b.passport]) {
           await page.goto(taskUrl(taskId, 'details'));
           await page.getByRole('button', { name: 'Take this task' }).click();
           await expect.poll(() => taskStatus(taskId), { timeout: 30_000 }).toBe('in_progress');
@@ -444,6 +463,13 @@ test.describe('Visa and Passport desk: real end-to-end flow (Visa build)', () =>
         for (const tab of ['details', 'work', 'files', 'history']) {
           await page.goto(taskUrl(b.sticker, tab));
           await a11y(page, `Visa task ${tab}`, { shotName: `task-${tab}` });
+          // DC3 text cuts: no "Internal task" line; Details without the private documents box and with "Company pays".
+          await expect(page.locator('main')).not.toContainText('Internal task');
+          if (tab === 'details') {
+            await expect(page.locator('main')).not.toContainText('Private applicant documents');
+            await expect(page.locator('main')).toContainText('Company pays');
+          }
+          if (tab === 'history') await expect(page.locator('main')).toContainText('Newest first.');
         }
         const M = await signIn(browser, 'manager', secrets.manager);
         contexts.push(M.context);
@@ -513,7 +539,7 @@ test.describe('Visa and Passport desk: real end-to-end flow (Visa build)', () =>
            where a.task_id = $1 and a.traveller_seq = 2 and d.label = 'Synthetic sponsor letter'`, [b.sticker]))[0]?.s, { timeout: 30_000 }).toBe('received');
       });
 
-      await stepRun('2b · sticker: clubbed Confirm applied for 3 with one receipt; 1 alone without receipt -> draft -> Send fee to Accounts', async () => {
+      await stepRun('2b · sticker: clubbed Confirm applied for 3 with one receipt; 1 alone without receipt -> draft, no "Send fee to Accounts"', async () => {
         const page = V.page;
         await page.goto(taskUrl(b.sticker));
         const appt = page.getByRole('region', { name: /^Appointment/ }).first();
@@ -530,6 +556,9 @@ test.describe('Visa and Passport desk: real end-to-end flow (Visa build)', () =>
         await selectByText(d.getByLabel('Paid by'), /Company/);
         await selectByText(d.getByLabel('How it was paid'), /UPI/i);
         await d.getByLabel(/receipt/i).first().setInputFiles(pdf('club-receipt'));
+        // DC3: no "Passport taken from the customer" tick and no Accounts review note.
+        await expect(d).not.toContainText(/Passports? taken from the customers?/);
+        await expect(d).not.toContainText('Accounts');
         await a11y(page, 'Confirm applied popup', { include: '[role="dialog"]' });
         await d.getByRole('button', { name: 'Confirm applied' }).click();
         await expect.poll(async () => (await apps(b.sticker)).filter((a) => a.state === 'decision_pending').length, { timeout: 30_000 }).toBe(3);
@@ -538,12 +567,14 @@ test.describe('Visa and Passport desk: real end-to-end flow (Visa build)', () =>
         const entries = await q<{ id: string; expense_status: string; row_version: number }>(
           `select id, expense_status, row_version from public.department_cost_entries where task_id = $1`, [b.sticker]);
         check('2b · three submitted fee entries', entries.length === 3 && entries.every((e) => e.expense_status === 'submitted'), JSON.stringify(entries.map((e) => e.expense_status)));
-        // Accounts B accepts (Visa A cannot: no Accounts role); Accounts expenses show the applicant name.
+        // Declutter (build contract section 2): the Accounts expenses list is a closed area and answers "not found".
         const A = await signIn(browser, 'accB', secrets.accB);
         contexts.push(A.context);
         await A.page.goto('/app/accounts/expenses');
-        await expect(A.page.locator('main')).toContainText(/Applicant:?\s*Synthetic Visa One/);
-        await a11y(A.page, 'Accounts expenses');
+        await expect(A.page.locator('main')).toContainText('Page not found');
+        await expect(A.page.locator('main')).not.toContainText('Synthetic Visa One');
+        // SYNTHETIC FIXTURE STEP (switch payments_tracking still Off): Accounts B accepts through the old command
+        // (Visa A cannot: no Accounts role).
         for (const e of entries) await asUser(USERS.accB.id, 'select public.expense_record_accept($1, $2, $3) as r', [e.id, e.row_version, randomUUID()]);
         // Traveller 4 alone (Mark as applied), company-paid without receipt -> draft (VL2).
         await page.reload();
@@ -558,11 +589,14 @@ test.describe('Visa and Passport desk: real end-to-end flow (Visa build)', () =>
         const four = async () => (await q<{ expense_status: string }>(`select e.expense_status from public.department_cost_entries e join public.visa_applications a on a.id = e.application_id
           where a.task_id = $1 and a.traveller_seq = 4`, [b.sticker]))[0]?.expense_status;
         await expect.poll(four, { timeout: 30_000 }).toBe('draft');
+        // DC3: the desk no longer sends fees to Accounts; the draft stays as recorded and no fee notice shows.
         await page.reload();
-        await page.getByRole('button', { name: 'Send fee to Accounts' }).first().click();
-        await dialog(page).getByLabel(/receipt/i).first().setInputFiles(pdf('receipt-4'));
-        await dialog(page).getByRole('button', { name: 'Send to Accounts' }).click();
-        await expect.poll(four, { timeout: 30_000 }).toBe('submitted');
+        const main = page.locator('main');
+        await expect(main.getByRole('region', { name: /^Appointment/ }).first()).toBeVisible();
+        await expect(main.getByRole('button', { name: /^(Send fee to Accounts|Fix fee)/ })).toHaveCount(0);
+        await expect(main).not.toContainText('waiting for a receipt');
+        await expect(main.getByRole('columnheader', { name: 'Accounts status' })).toHaveCount(0);
+        check('2b · the draft fee stays as recorded', (await four()) === 'draft', String(await four()));
       });
 
       await stepRun('2c · sticker: approve two (courier, not with us), reject one (office -> Mark delivered), Apply again -> applied', async () => {
@@ -616,7 +650,7 @@ test.describe('Visa and Passport desk: real end-to-end flow (Visa build)', () =>
         await expect.poll(async () => (await current(b.sticker, 3)).state, { timeout: 30_000 }).toBe('decision_pending');
       });
 
-      await stepRun('3 · e-visa: kind chosen in the row; applied without appointment; approve with a typed e-mail; withdraw one; Fix fee after a return', async () => {
+      await stepRun('3 · e-visa: kind chosen in the row; applied without appointment; approve with a typed e-mail; withdraw one; no Fix fee after a return', async () => {
         const page = V.page;
         await page.goto(taskUrl(b.evisa));
         for (const name of ['Synthetic Visa One', 'Synthetic Visa Two']) {
@@ -657,27 +691,22 @@ test.describe('Visa and Passport desk: real end-to-end flow (Visa build)', () =>
         await page.getByRole('menuitem', { name: 'Withdrawn by customer' }).click();
         const w = dialog(page);
         await w.getByLabel('Reason').fill('Synthetic: the customer is not travelling');
-        await w.getByLabel('The customer has been told').check();
+        // DC3 (owner, 24 November 2026): no "customer has been told" tick; saving records it.
+        await expect(w.getByRole('checkbox')).toHaveCount(0);
+        await expect(w).toContainText('Saving closes this passenger and records that the customer was told.');
         await a11y(page, 'Withdraw popup', { include: '[role="dialog"]' });
         await w.getByRole('button', { name: 'Save withdrawal' }).click();
         await expect.poll(async () => (await current(b.evisa, 3)).closed_reason, { timeout: 30_000 }).toBe('customer_informed');
-        // Accounts A returns traveller 2's fee; Fix fee resubmits; Accounts B accepts.
+        // SYNTHETIC FIXTURE STEP (switch payments_tracking still Off): Accounts A returns traveller 2's fee through the old
+        // command. DC3: the desk shows no "Accounts returned" notice and no "Fix fee"; the fee stays as returned.
         const fee = (await q<{ id: string; row_version: number }>(`select e.id, e.row_version from public.department_cost_entries e
           join public.visa_applications a on a.id = e.application_id where a.task_id = $1 and a.traveller_seq = 2`, [b.evisa]))[0]!;
         await asUser(USERS.accA.id, 'select public.expense_record_return($1, $2, $3, $4) as r', [fee.id, fee.row_version, 'Synthetic: receipt shows another amount', randomUUID()]);
         await page.reload();
-        await page.getByRole('button', { name: 'Fix fee' }).first().click();
-        const fx = dialog(page);
-        await expect(fx).toContainText('Synthetic: receipt shows another amount');
-        await fx.getByLabel('Amount').fill('3,900');
-        await fx.getByLabel(/receipt/i).first().setInputFiles(pdf('evisa-receipt-2'));
-        await a11y(page, 'Fix fee popup', { include: '[role="dialog"]' });
-        await fx.getByRole('button', { name: 'Send to Accounts' }).click();
-        const status = async () => (await q<{ expense_status: string; row_version: number; amount_paise: string }>(
-          'select expense_status, row_version, amount_paise::text from public.department_cost_entries where id = $1', [fee.id]))[0]!;
-        await expect.poll(async () => (await status()).expense_status, { timeout: 30_000 }).toBe('submitted');
-        check('3 · fixed amount', (await status()).amount_paise === '390000', (await status()).amount_paise);
-        await asUser(USERS.accB.id, 'select public.expense_record_accept($1, $2, $3) as r', [fee.id, (await status()).row_version, randomUUID()]);
+        await expect(page.locator('main').getByRole('region', { name: /^Appointment/ }).first()).toBeVisible();
+        await expect(page.locator('main').getByRole('button', { name: /^(Fix fee|Send fee to Accounts)/ })).toHaveCount(0);
+        await expect(page.locator('main')).not.toContainText('Synthetic: receipt shows another amount');
+        await expect(page.locator('main')).not.toContainText(/Accounts returned/);
         // Traveller 2: approve too (keeps the task moving; e-visa closes at once).
         await page.reload();
         await decisionChoice(page, 'Synthetic Visa Two', /Approved/);
@@ -685,6 +714,48 @@ test.describe('Visa and Passport desk: real end-to-end flow (Visa build)', () =>
         await dialog(page).getByLabel('Customer e-mail').fill(EVISA_EMAIL);
         await dialog(page).getByRole('button', { name: 'Save approval' }).click();
         await expect.poll(() => taskStatus(b.evisa), { timeout: 30_000 }).toBe('completed');
+      });
+
+      await stepRun('3b · payments made: the desk records a fee payment on the card after the passenger tables (switch On)', async () => {
+        // SYNTHETIC FIXTURE STEP: the owner's release step switches payments_tracking On. The Accounts fee commands above ran
+        // while it was Off (with it On they refuse, checked below); afterAll puts the switch back as found.
+        await q('update public.workflow_settings set payments_tracking = true where id');
+        // With the switch On the old Accounts fee commands are closed (build contract 6.2, 20261214000330).
+        const closed = (await q<{ id: string; row_version: number }>(
+          'select id, row_version from public.department_cost_entries where task_id = $1 order by created_at limit 1', [b.sticker]))[0]!;
+        await expect(asUser(USERS.accB.id, 'select public.expense_record_accept($1, $2, $3) as r', [closed.id, closed.row_version, randomUUID()]))
+          .rejects.toThrow(/feature_off/);
+        const page = V.page;
+        await page.goto(taskUrl(b.sticker));
+        const card = page.getByRole('region', { name: 'Payments made' });
+        await expect(card).toContainText('Fees for all travellers');
+        // The card comes after the passenger tables and before the costs card.
+        const order = await page.locator('main').evaluate((main) => {
+          const headings = [...main.querySelectorAll('h2, h3')].map((h) => h.textContent?.trim() ?? '');
+          const at = (t: string) => headings.findIndex((h) => h.startsWith(t));
+          return [at('Passengers and documents'), at('Appointment'), at('Payments made'), at('Visa costs per traveller')];
+        });
+        check('3b · Payments made after the passenger tables, before the costs', order.every((i) => i >= 0) && [...order].sort((x, y) => x - y).join() === order.join(), order.join(','));
+        await card.getByRole('button', { name: 'Record a payment made' }).click();
+        const drawer = page.getByRole('dialog', { name: 'Record a payment made' });
+        await expect(drawer).toContainText(`Visa · ${b.dealRef}`);
+        // Visa has no supplier list: "Paid to" asks for a typed name.
+        await expect(drawer.getByLabel('Paid to').locator('option')).toHaveCount(1);
+        await drawer.getByLabel('Name, if not in the list').fill('E2E Synthetic Visa Centre');
+        await drawer.getByLabel('Amount (₹)').fill('5000');
+        await drawer.getByLabel('Paid on').fill(istToday(-1));
+        await drawer.getByLabel('How it was paid').selectOption({ label: 'UPI' });
+        await drawer.getByLabel('Reference').fill('E2EUPI0001');
+        await a11y(page, 'Record a payment made drawer', { include: '[role="dialog"]' });
+        await drawer.getByRole('button', { name: 'Save payment' }).click();
+        const made = async () => (await q<{ n: number }>(
+          `select count(*)::int as n from public.supplier_payments_made where task_id = $1 and department = 'visa' and amount_paise = 500000
+             and payee_name = 'E2E Synthetic Visa Centre' and reference = 'E2EUPI0001' and voided_at is null`, [b.sticker]))[0]!.n;
+        await expect.poll(made, { timeout: 30_000 }).toBe(1);
+        await page.goto(taskUrl(b.sticker));
+        await expect(page.getByRole('region', { name: 'Payments made' })).toContainText('E2E Synthetic Visa Centre');
+        await expect(page.getByRole('region', { name: 'Payments made' })).toContainText('₹5,000');
+        await a11y(page, 'Payments made card', { include: '#work-payments' });
       });
 
       await stepRun('4 · passport: document added by the desk, appointment, applied, approved, delivered -> completed', async () => {
@@ -766,7 +837,7 @@ test.describe('Visa and Passport desk: real end-to-end flow (Visa build)', () =>
         check('5 · other Sales gets no notices for the Deal', (s2Deal?.notices ?? []).length === 0, JSON.stringify(s2Deal?.notices ?? null).slice(0, 200));
       });
 
-      await stepRun('6 · revision: remove + re-add a traveller (new application), rename another -> OK, checked; completed passport task does not block', async () => {
+      await stepRun('6 · revision: remove + re-add a traveller (new application), rename another -> OK, checked (only on the renamed traveller); completed passport task does not block', async () => {
         // SYNTHETIC FIXTURE STEP: Accounts returns, the Sales owner revises through the booking commands.
         const S = USERS.sales.id;
         await asUser(USERS.accA.id, 'select public.accounts_review_return($1, $2, $3) as r', [b.versionId, 'Synthetic return: travellers change', randomUUID()]);
@@ -799,12 +870,19 @@ test.describe('Visa and Passport desk: real end-to-end flow (Visa build)', () =>
         await expect(page.locator('main')).toContainText(/Booking version 2 changed this task/);
         await expect(page.locator('main')).toContainText('Traveller changed');
         await a11y(page, 'Booking changes banner');
-        await page.getByRole('button', { name: 'OK, checked' }).first().click();
+        // DC3 lead round 2 (owner, 3 December 2026): "OK, checked" shows only on the renamed traveller (traveller_changed
+        // hold). The desk presses it on screen; this clears the hold through the real server action.
+        await expect(page.locator('main')).toContainText('Check the documents before applying.');
+        const okChecked = page.locator('main').getByRole('button', { name: /^OK, checked/ });
+        await expect(okChecked).toHaveCount(1);
+        await okChecked.click();
         await expect.poll(async () => (await q<{ s: string }>('select traveller_name_snapshot as s from public.visa_applications where task_id = $1 and traveller_seq = 3 and superseded_at is null', [b.sticker]))[0]?.s,
           { timeout: 30_000 }).toBe('Synthetic Visa Third');
         // Finish the sticker task: approve the second application (handover not with us); the removed traveller 4 (applied)
         // and the new application of seq 5 are withdrawn with the customer told (VL1: removed applied blocks until closed).
         await page.reload();
+        // The hold is cleared, so the button is gone again.
+        await expect(page.locator('main').getByRole('button', { name: /OK, checked/ })).toHaveCount(0);
         await decisionChoice(page, 'Synthetic Visa Third', /Approved/);
         await dialog(page).getByLabel(/Proof|visa document/i).first().setInputFiles(pdf('visa-3b'));
         await selectByText(dialog(page).getByLabel('How the passport goes back'), /not with us/i);

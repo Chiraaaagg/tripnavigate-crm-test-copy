@@ -6,36 +6,26 @@ import { Notice } from '@/components/ui/notice';
 import {
   type CashBranchView,
   type CashOverview,
-  type FinancePolicyPage,
-  type FinancePolicyView,
   UNRESOLVED_CASH_KINDS,
   type UnresolvedCashItem,
   type UnresolvedCashKind,
 } from '@/modules/finance/contracts';
-import { EvidenceList, FinanceDisclaimer, FinanceHeader, finDate, finDateTime, formatInr, isZero } from './finance-common';
-import Link from 'next/link';
-import type { MoneyRulesModel } from '@/modules/settings/server/queries';
-import { READ_ONLY_WORDS } from '@/modules/settings/text';
-import { SettingsSectionHeading } from './settings/settings-frame';
-import { SettingsSectionView } from './settings/setting-rows';
-import { FormChangeDialog } from './settings/setting-switch-form';
-import { Fold } from '@/components/ui/fold';
-import { StateBlock } from '@/components/ui/state-block';
-import { Status } from '@/components/ui/status';
+import { EvidenceList, FinanceHeader, finDate, formatInr, isZero } from './finance-common';
 import { SectionTabs } from '@/components/ui/section-tabs';
 import { Tabs } from '@/components/ui/tabs';
 import type { AccountsSectionViewer } from './accounts-desk/sections';
 import { DepositDecisionForms, RecordDepositForm, RecordReconciliationForm, VerifyReconciliationForm } from './finance-cash-forms';
-import { type FinanceActions, type FinanceActionState, PolicyEditForm } from './finance-forms';
+import type { FinanceActions, FinanceActionState } from './finance-forms';
 
 /*
  * Phase 5A cash custody and finance policy screens (contract §6, §12).
  * Cash per branch: verified cash not yet deposited, unresolved work,
  * deposits and daily counts. Phase 5B Milestone A §2: unresolved work is
  * grouped by kind with complete totals and the oldest date; a daily count is
- * missing, awaiting verification, out of date or verified, never ambiguous. Policy: current, scheduled and past versions as
- * a timeline (adapted from 21st.dev "Changelog Timeline" 28356, reusing the
- * Phase 4 cost-timeline styles), legal ceilings read-only.
+ * missing, awaiting verification, out of date or verified, never ambiguous. The finance policy page
+ * that lived here is gone with the declutter: Settings · Money rules is
+ * MoneyRulesView (src/views/settings/money-rules-view.tsx), which keeps its
+ * timeline (adapted from 21st.dev "Changelog Timeline" 28356).
  */
 
 const UNRESOLVED_TEXT: Record<UnresolvedCashKind, { title: string; next: string; unit: [string, string]; tone: 'warn' | 'danger'; glyph: string }> = {
@@ -421,174 +411,6 @@ export function CashOverviewView({
           <BranchCash key={branch.branchId} entityId={overview.legalEntityId} b={branch} actions={actions} />
         </>
       )}
-    </>
-  );
-}
-
-// ---------------------------------------------------------------------------
-// Finance policy
-// ---------------------------------------------------------------------------
-
-function PolicyFacts({ v }: { v: FinancePolicyView }) {
-  return (
-    <dl className="facts">
-      <dt>Largest single receipt</dt>
-      <dd>{formatInr(v.receiptMaxPaise)}</dd>
-      <dt>Cash per payer per day</dt>
-      <dd>{isZero(v.cashPayerDayCapPaise) ? 'Cash off (₹0.00)' : formatInr(v.cashPayerDayCapPaise)}</dd>
-      <dt>Cash per trip</dt>
-      <dd>{isZero(v.cashTripCapPaise) ? 'Cash off (₹0.00)' : formatInr(v.cashTripCapPaise)}</dd>
-      <dt>Days to deposit cash</dt>
-      <dd>
-        {v.cashDepositDays} working {v.cashDepositDays === 1 ? 'day' : 'days'}
-      </dd>
-      <dt>Daily cash count</dt>
-      <dd>{v.reconciliationRequired ? 'Required' : 'Not required'}</dd>
-    </dl>
-  );
-}
-
-function VersionStep({ v, tag }: { v: FinancePolicyView; tag: 'current' | 'scheduled' | 'past' }) {
-  return (
-    <li className={`cost-step${tag === 'current' ? ' is-committed' : tag === 'scheduled' ? ' is-latest' : ''}`}>
-      <span className="cost-dot" aria-hidden="true">
-        {v.versionNo}
-      </span>
-      <div>
-        <p className="m-0">
-          <strong>
-            Version {v.versionNo} · {tag === 'current' ? 'in force' : tag === 'scheduled' ? 'scheduled' : 'replaced'}
-          </strong>
-        </p>
-        <p className="offer-meta">
-          {tag === 'scheduled' ? 'Takes effect' : 'Effective'} {finDateTime(v.effectiveAt)} · saved {finDateTime(v.createdAt)}
-          {v.createdByName ? ` by ${v.createdByName}` : ''}
-        </p>
-        <p className="offer-meta">
-          Receipt max {formatInr(v.receiptMaxPaise)} · cash per payer per day {formatInr(v.cashPayerDayCapPaise)} · cash per trip {formatInr(v.cashTripCapPaise)} · deposit within {v.cashDepositDays}{' '}
-          {v.cashDepositDays === 1 ? 'day' : 'days'} · daily count {v.reconciliationRequired ? 'required' : 'not required'}
-        </p>
-        <p className="offer-meta prewrap">Reason: {v.reason}</p>
-      </div>
-    </li>
-  );
-}
-
-/**
- * Settings · Money rules (DA-264), UX redesign R1 (audit S13): a summary on
- * top (the version in force, its values and the legal ceilings) with one
- * "Change the policy" that opens the existing policy form in a dialog (same
- * fields, rules, action and messages; the reason stays required: money rules
- * are a live finance rule), then scheduled changes, the payment modes as
- * read-only switch rows (changed by the CRM team with the owner's approval,
- * DA-253), and the history folded. Inside the Settings frame, so the page
- * heading is a section heading.
- */
-export function FinancePolicyPageView({
-  page,
-  actions,
-  editInitialState = null,
-  paymentModes,
-  companyAccountsHref = null,
-}: {
-  page: FinancePolicyPage;
-  actions: Pick<FinanceActions, 'updatePolicyAction'>;
-  editInitialState?: FinanceActionState | null;
-  /** Read-only payment modes per company (Terra moneyRulesModel). Absent: no section. */
-  paymentModes?: MoneyRulesModel;
-  /** Accounts → Company accounts, for a Super Admin who can open it. */
-  companyAccountsHref?: string | null;
-}) {
-  const history = page.history.filter((h) => h.versionNo !== page.current.versionNo);
-  const versions = history.length + 1;
-  return (
-    <>
-      <SettingsSectionHeading description={`Limits for receipts and cash at ${page.legalEntityName}. Each change is a new version with a reason.`}>Money rules</SettingsSectionHeading>
-      <FinanceDisclaimer />
-
-      <section className="flex flex-col gap-4 rounded-card border border-line bg-card px-4.5 py-4 shadow-card" aria-labelledby="pol-current">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <h3 id="pol-current" className="m-0 text-lg font-semibold text-ink">
-            Current policy
-          </h3>
-          <Status kind="on" label={`Version ${page.current.versionNo} in force`} srPrefix="Policy: " />
-        </div>
-        <p className="m-0 text-sm text-quiet">Since {finDateTime(page.current.effectiveAt)}.</p>
-        <div className="grid gap-4 md:grid-cols-2">
-          <PolicyFacts v={page.current} />
-          <section aria-labelledby="pol-ceilings" className="flex flex-col gap-1.5">
-            <h4 id="pol-ceilings" className="m-0 text-base font-semibold text-ink">
-              Legal ceilings
-            </h4>
-            <p className="m-0 text-sm text-quiet">Set by the owner after the CA confirms the law. Read only here; policy values must stay within them.</p>
-            <dl className="facts">
-              <dt>Cash limit ceiling</dt>
-              <dd>{formatInr(page.ceilings.cashCapCeilingPaise)}</dd>
-              <dt>Receipt maximum ceiling</dt>
-              <dd>{formatInr(page.ceilings.receiptMaxCeilingPaise)}</dd>
-            </dl>
-          </section>
-        </div>
-        <div className="flex flex-wrap items-center gap-3 border-t border-line pt-3">
-          {page.canEdit ? (
-            <FormChangeDialog
-              label="Change the policy"
-              title="Change the policy"
-              description="Creates a new version; earlier versions and every recorded receipt stay unchanged."
-              initialOpen={editInitialState !== null}
-            >
-              <PolicyEditForm page={page} action={actions.updatePolicyAction} initialState={editInitialState} />
-            </FormChangeDialog>
-          ) : (
-            <StateBlock kind="readOnly" text="You can read this policy but not change it." who="Only a Super Admin who does not also hold the Accounts role can change it." />
-          )}
-        </div>
-      </section>
-
-      {page.scheduled.length > 0 ? (
-        <section className="fin-card" aria-labelledby="pol-scheduled">
-          <h3 id="pol-scheduled">Scheduled changes</h3>
-          <ol className="cost-timeline" aria-label="Scheduled policy versions">
-            {page.scheduled.map((v) => (
-              <VersionStep key={v.versionNo} v={v} tag="scheduled" />
-            ))}
-          </ol>
-        </section>
-      ) : null}
-
-      {paymentModes ? (
-        <section className="flex flex-col gap-3" aria-labelledby="pay-modes-heading">
-          <h3 id="pay-modes-heading" className="m-0 text-lg font-semibold text-ink">
-            Payment modes
-          </h3>
-          {paymentModes.sectionText ? (
-            <Notice tone="warning" role="status">
-              <p>{paymentModes.sectionText}</p>
-            </Notice>
-          ) : null}
-          {paymentModes.companies.map((c) => (
-            <SettingsSectionView key={c.legalEntityId} id={`pay-modes-${c.legalEntityId}`} title={c.legalName} section={{ rows: c.rows, sectionText: null, canSwitch: false }} />
-          ))}
-          {companyAccountsHref ? (
-            <p className="m-0 text-sm text-copy">
-              {READ_ONLY_WORDS.finance_mode.companyAccounts.replace(' Accounts → Company accounts.', ' ')}
-              <Link href={companyAccountsHref} className="font-semibold text-brand-strong underline underline-offset-4">
-                Accounts → Company accounts
-              </Link>
-              .
-            </p>
-          ) : null}
-        </section>
-      ) : null}
-
-      <Fold summary="History" meta={versions === 1 ? '1 version' : `${versions} versions`} id="pol-history">
-        <ol className="cost-timeline" aria-label="Policy versions, newest first">
-          <VersionStep v={page.current} tag="current" />
-          {history.map((v) => (
-            <VersionStep key={v.versionNo} v={v} tag="past" />
-          ))}
-        </ol>
-      </Fold>
     </>
   );
 }

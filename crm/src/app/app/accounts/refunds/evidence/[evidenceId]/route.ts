@@ -1,3 +1,4 @@
+import { assertAreaOpen } from '@/lib/hidden-gate';
 import { refundEvidenceDownloadResponse } from '@/modules/refunds/server/evidence';
 
 /**
@@ -7,6 +8,7 @@ import { refundEvidenceDownloadResponse } from '@/modules/refunds/server/evidenc
  */
 
 export async function GET(_request: Request, ctx: { params: Promise<{ evidenceId: string }> }): Promise<Response> {
+  assertAreaOpen('refunds');
   const { evidenceId } = await ctx.params;
   return refundEvidenceDownloadResponse(evidenceId);
 }

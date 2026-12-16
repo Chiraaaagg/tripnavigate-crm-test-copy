@@ -1,3 +1,4 @@
+import { assertAreaOpen } from '@/lib/hidden-gate';
 import type { Metadata } from 'next';
 import { SectionTabs } from '@/components/ui/section-tabs';
 import { accountsRoleEntityIds } from '@/modules/parties/import-access';
@@ -17,6 +18,7 @@ export const metadata: Metadata = { title: 'Customers to check' };
  * filter is ?status= (allowlisted). No search words in the address.
  */
 export default async function CustomersToCheckPage({ searchParams }: { searchParams: Promise<{ status?: string | string[]; offset?: string | string[] }> }) {
+  assertAreaOpen('accounts_customers');
   const staff = await requireStaff();
   if (accountsRoleEntityIds(staff.access).length === 0) return <FinanceNoAccessView area="accounts" />;
   const { status: rawStatus, offset: rawOffset } = await searchParams;

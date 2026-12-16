@@ -20,7 +20,24 @@ refunds, supplier payments and bank feeds are not part of this module yet.
 | `server/queries.ts` | Reads under the staff session client: `loadAccountsQueue` (one page of 50 by deal reference; optional `after` cursor from the previous page's `nextAfter`, a malformed cursor loads the first page; returns `{ items, hasMore, nextAfter, totalCount }`), `lookupAccountsDeal`, `loadAccountsDealDetail`, `loadCashOverview`, `loadFinancePolicy`, `financeEnabledEntityIds`. Refusals throw `FinanceReadError` whose `.code` is the token; lookup/detail return `null` for not found or not visible. |
 | `server/actions.ts` | `'use server'` actions `(prevState, FormData) -> { status, message?, fieldErrors?, code? }`. Each reads the hidden `requestId`. |
 | `server/evidence.ts` | Server-side upload (`storeFinanceEvidence`: the server checks the file and computes its sha256) and the download route helper (`financeEvidenceDownloadResponse`, used by `/app/accounts/files/[id]`). |
-| `server/slip-id.ts` | `depositSlipRequestId`: the deposit slip's request id, derived (UUID v5) from the deposit form's request id so a retry replays both. |
+| `server/slip-id.ts` | `depositSlipRequestId`: the deposit slip's request id, derived (UUID v5) from the deposit form's request id so a retry replays both. Declutter DC4: `receiptProofRequestId` (the staged receipt proof, same derivation) and `dcInnerRequestId` (the request id `authz.dc_request` gives the inner record step of `dc_receipt_record_checked`). |
+
+## Declutter DC4 (switches `receipt_one_person`, `package_single_approval`)
+
+- `recordCheckedReceiptAction` (and `recordCheckedReceiptFromClaimAction` in
+  `server/claim-actions.ts`): one Accounts person records and checks a payment.
+  The bank, UPI or cheque proof is staged on the Deal first
+  (`dc_receipt_proof_begin`, evidence target `'deal'`), then
+  `dc_receipt_record_checked` records, links the proof and verifies in one
+  transaction. If the upload fails, the receipt is recorded alone (inner
+  request id, so a retry never makes a second receipt) and keeps "Verify".
+  The cheque "Account payee" tick is optional (`ReceiptFormOptions`).
+- Hidden areas (`src/app/app/hidden-areas.ts`): deposits and cash counts
+  (`branch_cash`), company accounts (`company_accounts`) and expense records
+  (`department_costs`) refuse first with the standard refusal.
+- `approveBlock` may be `billing_missing`; queue items carry `hotelCount` while
+  `package_single_approval` is On; `feature_off` is the refusal of a DC
+  command while its switch is Off.
 
 ## Rules
 

@@ -204,12 +204,31 @@ export async function approveBooking(dealId: string, versionId: string): Promise
   await asUser(USERS.accB.id, 'select public.accounts_review_approve($1, $2, $3) as r', [versionId, review?.row_version ?? 0, randomUUID()]);
 }
 
-/** Cash receipt recorded by Accounts A (collected in Delhi), verified by Accounts B. Unique payer PAN per slot (cash cap). */
+/**
+ * A verified cash receipt (collected in Delhi) for the journeys that only need customer money. Unique payer PAN
+ * per slot (cash cap).
+ *
+ * Declutter R1-02 (owner decision 4 Dec 2026): while receipt_one_person is On (the seed sets it On) a cash
+ * receipt is checked only with proof, so Accounts A records and checks it in one step through
+ * dc_receipt_record_checked with a synthetic payment reference. With the switch Off (SEED_DC_SWITCHES=off) the
+ * old path stays: recorded by Accounts A, verified by Accounts B.
+ */
 export async function verifiedCash(dealId: string, amountPaise: string, slot: number, payerName = 'Synthetic Acc2 Payer'): Promise<{ id: string; receiptNo: string }> {
   const del = (await q<{ id: string }>(`select id from public.branches where code = 'DEL' limit 1`))[0]!.id;
-  const rec = await asUser<{ id: string; receiptNo: string }>(USERS.accA.id, 'select public.receipt_record($1, $2::jsonb, $3) as r', [dealId, JSON.stringify({
+  const fields = {
     mode: 'cash', amountPaise, receivedOn: istToday(), branchId: del, collectorUserId: USERS.accA.id, payerName,
-    payerPan: `ACCQZ${String((stamp + slot) % 10000).padStart(4, '0')}Q` }), randomUUID()]);
+    payerPan: `ACCQZ${String((stamp + slot) % 10000).padStart(4, '0')}Q`,
+  };
+  const onePerson = (await q<{ one: boolean }>('select receipt_one_person as one from public.workflow_settings where id'))[0]?.one === true;
+  if (onePerson) {
+    const rec = await asUser<{ id: string; receiptNo: string; status: string }>(USERS.accA.id,
+      'select public.dc_receipt_record_checked($1, $2::jsonb, $3) as r',
+      [dealId, JSON.stringify({ ...fields, reference: `SYN-CASH-${stamp}-${slot}` }), randomUUID()]);
+    expect(rec.status, 'the cash receipt is recorded and checked in one step').toBe('verified');
+    return rec;
+  }
+  const rec = await asUser<{ id: string; receiptNo: string }>(USERS.accA.id, 'select public.receipt_record($1, $2::jsonb, $3) as r',
+    [dealId, JSON.stringify(fields), randomUUID()]);
   await asUser(USERS.accB.id, 'select public.receipt_verify($1, $2) as r', [rec.id, randomUUID()]);
   return rec;
 }
@@ -245,8 +264,8 @@ export async function releaseDoc(documentId: string, actor: string = USERS.accA.
 }
 
 /**
- * SYNTHETIC FIXTURE STEP: the E2E Flight user takes the Deal's flight group, adds a Flight supplier with
- * Manager-approved bank details and confirms tickets for travellers 1 and 2 on the first active sector.
+ * SYNTHETIC FIXTURE STEP: the E2E Flight user takes the Deal's flight group, adds a Flight supplier (no bank
+ * details: declutter DC3) and confirms tickets for travellers 1 and 2 on the first active sector.
  * Returns the ticket batch id. PNR and ticket numbers are unique per run.
  */
 export async function ticketBatch(dealId: string, slot: number): Promise<string> {
@@ -257,11 +276,8 @@ export async function ticketBatch(dealId: string, slot: number): Promise<string>
   await asUser(USERS.flight.id, 'select public.flight_supplier_create($1::jsonb, $2) as r', [JSON.stringify({ name, city: 'Synthetic City',
     contactName: 'Synthetic Air Desk', contactPhone: '+91 00000 00000', contactEmail: 'air.desk@example.test' }), randomUUID()]);
   const supplierId = (await q<{ id: string }>('select id from public.suppliers where name = $1', [name]))[0]!.id;
-  const rev = await asUser<{ revisionNo: number }>(USERS.flight.id, 'select public.flight_supplier_add_beneficiary($1, $2, $3::jsonb) as r', [supplierId,
-    randomUUID(), JSON.stringify({ accountHolder: 'Synthetic Air Ltd', bankName: 'Synthetic Bank', ifsc: 'SYNB0000001', accountNumber: '000033334444' })])
-    .catch(async () => asUser<{ revisionNo: number }>(USERS.flight.id, 'select public.supplier_add_beneficiary($1, $2, $3::jsonb) as r', [supplierId, randomUUID(),
-      JSON.stringify({ accountHolder: 'Synthetic Air Ltd', bankName: 'Synthetic Bank', ifsc: 'SYNB0000001', accountNumber: '000033334444' })]));
-  await asUser(USERS.manager.id, 'select public.supplier_approve_beneficiary($1, $2) as r', [supplierId, rev.revisionNo]);
+  // Declutter DC3 (migration 20261214000330): with payments_tracking On the bank-details commands refuse feature_off and
+  // payments are tracked only, so the Flight supplier carries no bank details; confirming tickets does not need them.
   const tail = String((stamp + slot) % 1_000_000).padStart(6, '0');
   const kind = (await q<{ k: string }>('select authz.flight_deal_kind($1) as k', [dealId]))[0]!.k;
   const fare = { paxType: 'adult', basicPaise: '500000', kPaise: '50000', yqPaise: '30000', yrPaise: '10000', otherPaise: '10000',

@@ -5,7 +5,7 @@ import { createSupabaseAdminClient } from '@/lib/supabase/admin';
 import { asRpcClient, type RpcClient } from '@/modules/fulfilment/commands';
 import { checkEvidenceFile } from '@/modules/fulfilment/evidence';
 import { requireStaff, type StaffContext } from '@/modules/identity/server/session';
-import { evidenceAuthorizeDownload, evidenceBegin, evidenceFinish, evidenceRemove, FinanceCommandError } from '../commands';
+import { dcReceiptProofBegin, evidenceAuthorizeDownload, evidenceBegin, evidenceFinish, evidenceRemove, FinanceCommandError } from '../commands';
 import {
   FINANCE_EVIDENCE_BUCKET,
   FINANCE_EVIDENCE_MAX_BYTES,
@@ -26,7 +26,11 @@ import {
 
 type Staff = Pick<StaffContext, 'supabase'>;
 
-export type EvidenceTarget = { targetType: 'receipt' | 'branch'; targetId: string };
+/**
+ * 'deal' (Declutter DC4, 20261214000410): a receipt proof staged on the Deal
+ * before its receipt exists; dcReceiptRecordChecked links it.
+ */
+export type EvidenceTarget = { targetType: 'receipt' | 'branch' | 'deal'; targetId: string };
 
 export type StoreEvidenceResult =
   | { ok: true; evidenceId: string }
@@ -54,16 +58,11 @@ export async function storeFinanceEvidence(
   const rpc = asRpcClient(staff.supabase);
   let begun;
   try {
-    begun = await evidenceBegin(rpc, {
-      targetType: input.targetType,
-      targetId: input.targetId,
-      kind: input.kind,
-      fileName: check.fileName,
-      mime: check.mime,
-      sizeBytes: check.sizeBytes,
-      sha256: check.sha256,
-      requestId: input.requestId,
-    });
+    const meta = { kind: input.kind, fileName: check.fileName, mime: check.mime, sizeBytes: check.sizeBytes, sha256: check.sha256,
+      requestId: input.requestId };
+    begun = input.targetType === 'deal'
+      ? await dcReceiptProofBegin(rpc, { dealId: input.targetId, ...meta })
+      : await evidenceBegin(rpc, { targetType: input.targetType, targetId: input.targetId, ...meta });
   } catch (error) {
     return { ok: false, code: codeOf(error) };
   }

@@ -81,9 +81,9 @@ export const EXPENSE_STATUS_LABEL: Record<VisaExpenseStatus, string> = {
 
 export const PASSPORT_APPLICATION_LABEL: Record<string, string> = { fresh: 'Fresh passport', renewal: 'Renewal', tatkaal: 'Tatkaal', minor: 'Minor' };
 
-/** Government fee paid by (Sales' booking value) in desk words (HTML H:15293). */
+/** Government fee paid by (Sales' booking value) in desk words (HTML H:15293; declutter DC3: "Company pays"). */
 export function feePaidByText(v: string | null | undefined): string {
-  if (v === 'company') return 'Company pays (recorded for Accounts review)';
+  if (v === 'company') return 'Company pays';
   if (v === 'customer') return 'Customer pays the government fee directly';
   return 'Not decided yet';
 }

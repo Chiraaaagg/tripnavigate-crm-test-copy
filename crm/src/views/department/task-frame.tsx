@@ -188,7 +188,11 @@ export interface TaskFilesVM {
   idProofs?: IdProofsState;
 }
 
+/** History tab subtitle (declutter DC3, prototype: "Newest first."). The list never shows an amount. */
+export const TASK_HISTORY_SUBTITLE = 'Newest first.';
+
 export const TASK_FILES_TEXT = {
+  /** DC3: no longer shown under the Files heading (the prototype drops card descriptions); kept for the privacy scans. */
   note: 'Only files for this task. Customer payment proofs and acceptance messages are never listed here.',
   empty: 'No files on this task yet.',
   idProofsError: 'The ID proofs could not be loaded just now. Reload the page to try again.',
@@ -250,7 +254,6 @@ export function TaskFilesPanel({ files }: { files: TaskFilesVM }) {
         <CardHeader>
           <div className="min-w-0">
             <CardTitle id="task-files-heading">Files</CardTitle>
-            <CardDescription>{TASK_FILES_TEXT.note}</CardDescription>
           </div>
           <FolderOpen aria-hidden="true" className="size-4 text-faint" />
         </CardHeader>
@@ -293,7 +296,7 @@ export function TaskHistoryPanel({ history }: { history: TaskHistoryVM }) {
         <CardHeader>
           <div className="min-w-0">
             <CardTitle id="task-history-heading">History</CardTitle>
-            <CardDescription>What happened on this task. No amounts are shown here.</CardDescription>
+            <CardDescription>{TASK_HISTORY_SUBTITLE}</CardDescription>
           </div>
         </CardHeader>
         <CardBody>{body}</CardBody>

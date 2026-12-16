@@ -1,3 +1,4 @@
+import { assertAreaOpen } from '@/lib/hidden-gate';
 import type { Metadata } from 'next';
 import { requireStaff } from '@/modules/identity/server/session';
 import {
@@ -19,6 +20,7 @@ export const metadata: Metadata = { title: 'Supplier payments' };
  * viewer's Accounts entities; every decision is re-checked by its command.
  */
 export default async function AccountsSupplierPaymentsRoute({ searchParams }: { searchParams: Promise<{ tab?: string | string[] }> }) {
+  assertAreaOpen('supplier_payments');
   const staff = await requireStaff();
   // Redesign R4 (D5): the Money out tab strip uses the menu's own flags (the frame's cached read, so no new
   // database read); navigation only.

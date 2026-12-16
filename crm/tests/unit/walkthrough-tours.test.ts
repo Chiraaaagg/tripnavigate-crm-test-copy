@@ -24,6 +24,19 @@ import { TOURS } from '@/modules/walkthrough/tours';
  *     (bold names as plain text). APPROVED below is a frozen copy of the
  *     wording file's tables; a change needs the owner's approval, a version
  *     bump of that tour and an update here.
+ *   - Declutter (DC0, 3 December 2026): the steps naming a hidden area are
+ *     removed (sales.5, sales.6, manager.5, accounts.4 to 6, purchase.4) and
+ *     the words naming one are cut (accounts.1, accounts.2, purchase.5,
+ *     super_admin.1); those tours are at version 2. No step targets a hidden
+ *     menu link. DC1 (same release, still version 2): sales.1 and
+ *     manager.3 name the Deals list chips "All" and "Mine". The new words go to the owner with the release.
+ *   - Declutter integration (3 December 2026): manager.2 names the kept
+ *     Approvals sections; accounts.2 names the Packages to approve chips and
+ *     accounts.3 is removed (its chip is gone; one Accounts person may record
+ *     and check a payment); purchase.2, flight.2 and visa.2 name the row's
+ *     Take button; flight.3 drops "Payment needed"; visa.4 drops the Accounts
+ *     fee review. Manager, Accounts and Purchase are at version 3, Flight and
+ *     Visa at version 2.
  *   - The notes' variants: "Find a Deal", "Needs booking" off, work filters
  *     off, Manager step 4 left out for a person who also holds Sales.
  *   - Tours per role and role combination (roles from the session).
@@ -42,39 +55,31 @@ const APPROVED: ReadonlyArray<readonly [string, string, string]> = [
   ['everyone.4', 'What needs you', 'This is your waiting work, counted. The button on each row says what to do and opens exactly those items.'],
   ['everyone.5', 'Notices', 'The bell tells you when something new needs you. Urgent notices stay until you open them or mark them Done.'],
   ['everyone.6', 'Your account', 'Your roles, My access and Sign out are here. Choose Show me around to see this tour again.'],
-  ['sales.1', 'Pick what to work on', 'Tap Needs booking, Drafts, Missing details or Returned to see only those Deals, one at a time. All deals you can see brings everything back.'],
+  ['sales.1', 'Pick what to work on', 'Tap Needs booking, Drafts, Missing details or Returned to see only those Deals, one at a time. All brings everything back.'],
   ['sales.2', 'Search the list', 'Search by reference, Bitrix number, customer and trip, or a customer\'s full mobile number.'],
   ['sales.3', 'Open a Deal', 'Click the customer name to open the Deal. At the top, the Next: line tells you what to do, with one button such as Start booking.'],
   ['sales.4', 'Inside a Deal', 'Each Deal has tabs: Overview, Services and tasks, Money, Documents, Messages and History. Team tasks, payments and customer messages are there.'],
-  ['sales.5', 'Quotations', 'Make and finish quotations here. On a quotation, use Print or save as PDF, then Mark as shared once the customer has it.'],
-  ['sales.6', 'Dues', 'See what the customers on your own Deals still have to pay, and what is overdue.'],
   ['manager.1', 'Approvals', 'Everything that waits for your yes or no is on this page. The number in the menu shows how many.'],
-  ['manager.2', 'What you approve', 'The page is in sections, such as Costs above budget, Supplier payments, Refunds and Changes after confirmation. Open one to decide.'],
-  ['manager.3', 'Deals for your branch', 'The Deals list shows every Deal of your branch. Use Owned by you or Assigned to you to narrow it.'],
+  ['manager.2', 'What you approve', 'The page is in sections: Costs above budget, Trip cancellation charges and Changes after confirmation. Open one to decide.'],
+  ['manager.3', 'Deals for your branch', 'The Deals list shows every Deal of your branch. Use Mine or Assigned to you to narrow it.'],
   ['manager.4', 'Bookings that are stuck', 'On the Deals list, Needs booking, Drafts, Missing details and Returned show bookings that need a push. One filter at a time.'],
-  ['manager.5', 'Money, view only', 'Under Money in and Records you can see Dues and Documents and money for your branch. You can look, not change.'],
-  ['accounts.1', 'Your Accounts menu', 'Six places: To check, Money in, Money out, Cash and bank, Records and Tally. Numbers show what is waiting.'],
-  ['accounts.2', 'Start with To check', 'Booking reviews and Receipts to verify are your daily list. Reported payments and Customers are tabs on this page.'],
-  ['accounts.3', 'Two people for every receipt', 'One person records a receipt and a different person verifies it. You cannot verify a receipt you recorded yourself.'],
-  ['accounts.4', 'Money in', 'Dues opens on overdue and due today. Customer documents, Refunds and Small balances are here too.'],
-  ['accounts.5', 'Money out', 'Hotel go-ahead, Supplier payments, Supplier invoices, Company funding and Department costs. Each tab shows what waits for Accounts.'],
-  ['accounts.6', 'Records and Tally', 'Records lists every document and payment. Open Daily check there each day; each count opens the matching records. Tally holds your exports.'],
+  ['accounts.1', 'Your Accounts menu', 'Two places: Packages to approve and Customer payments. Numbers show what is waiting.'],
+  ['accounts.2', 'Start with Packages to approve', 'Waiting for approval is your daily list. Returned to Sales and All show the rest.'],
   ['purchase.1', 'Your task list', 'Not taken shows tasks nobody has picked up yet. Mine shows yours. All shows who has each task.'],
-  ['purchase.2', 'Take a task', 'The Next step column says what to do. Open to take opens a task so you can take it; Continue goes straight to your work.'],
+  ['purchase.2', 'Take a task', 'The Next step column says what to do. Take picks a task up; Continue goes straight to your work.'],
   ['purchase.3', 'The task page', 'A task you hold opens on the Work tab, where you do the booking. Details, Files and History are beside it.'],
-  ['purchase.4', 'Payment requests', 'Your requests to pay suppliers, and where each one stands. A returned request can be changed and sent again.'],
-  ['purchase.5', 'Suppliers and Rate contracts', 'Add a supplier and keep its details up to date under Suppliers. Agreed hotel rates are under Rate contracts.'],
+  ['purchase.5', 'Suppliers', 'Add a supplier and keep its details up to date under Suppliers.'],
   ['flight.1', 'Your flight list', 'Not taken shows flights nobody has picked up yet. Mine shows yours. All shows who has each one.'],
-  ['flight.2', 'Take the flights', 'The Next step column says what to do. Review and take picks up the flights; Continue goes straight to your work.'],
-  ['flight.3', 'What needs you first', 'Labels such as Booking changed, Payment needed and Ready to mark done show which flights need you first.'],
+  ['flight.2', 'Take the flights', 'The Next step column says what to do. Take picks up the flights; Continue goes straight to your work.'],
+  ['flight.3', 'What needs you first', 'Labels such as Booking changed and Ready to mark done show which flights need you first.'],
   ['flight.4', 'The task page', 'A task you hold opens on Work. It has two steps: Itinerary and flight changes, then Cost and payment.'],
   ['flight.5', 'Find a flight task', 'Search by Deal, route, branch or colleague. To find a Deal by the customer\'s mobile number, use the find box in the menu.'],
   ['visa.1', 'Your task list', 'Not taken shows tasks nobody has picked up yet. Mine shows yours. All shows who has each task.'],
-  ['visa.2', 'Take a task', 'The Next step column says what to do. Review and take picks a task up; Continue goes straight to your work.'],
+  ['visa.2', 'Take a task', 'The Next step column says what to do. Take picks a task up; Continue goes straight to your work.'],
   ['visa.3', 'The task page', 'A task you hold opens on Work, where you handle each traveller\'s application. Details, Files and History are beside it.'],
-  ['visa.4', 'Fees and results', 'On Work, record the government fee and service fee for each traveller, then the result. You also see if Accounts sent a fee back.'],
+  ['visa.4', 'Fees and results', 'On Work, record the government fee and service fee for each traveller, then the result.'],
   ['visa.5', 'Find a task', 'Search by Deal, country, branch or colleague. To find a Deal by the customer\'s mobile number, use the find box in the menu.'],
-  ['super_admin.1', 'Settings areas', 'Settings is in areas: People and access, Company and branches, Money rules, Accounts, Bitrix connection, Features, Customer messages, Imports and System health.'],
+  ['super_admin.1', 'Settings areas', 'Settings is in areas: People and access, Company and branches, Money rules, Bitrix connection, Features, Customer messages, Imports and System health.'],
   ['super_admin.2', 'Overview at a glance', 'Each row shows one area and whether it is All set or Needs attention. Open a row to go to that area.'],
   ['super_admin.3', 'People and access', 'Staff, Extra access and Roles and branches are here. Use Invite staff to add a new person.'],
   ['super_admin.4', 'Features', 'Switches turn CRM features on or off for every branch. Change opens one box to confirm; you can add a reason.'],
@@ -111,8 +116,45 @@ describe('wording: every card equals the approved text', () => {
     expect(all).toEqual(APPROVED);
   });
 
-  it('step counts: 6, 6, 5, 6, 5, 5, 5, 6', () => {
-    expect(TOUR_KEYS.map((k) => resolved(k).steps.length)).toEqual([6, 6, 5, 6, 5, 5, 5, 6]);
+  it('step counts: 6, 4, 4, 2, 4, 5, 5, 6 (declutter: steps naming hidden areas or removed controls removed)', () => {
+    expect(TOUR_KEYS.map((k) => resolved(k).steps.length)).toEqual([6, 4, 4, 2, 4, 5, 5, 6]);
+  });
+
+  it('declutter: every changed tour has a new version (DC0 and DC1: 2; integration rewording: Manager, Accounts, Purchase 3, Flight and Visa 2)', () => {
+    expect(TOUR_KEYS.map((k) => [k, TOURS[k].version])).toEqual([
+      ['everyone', 1],
+      ['sales', 2],
+      ['manager', 3],
+      ['accounts', 3],
+      ['purchase', 3],
+      ['flight', 2],
+      ['visa', 2],
+      ['super_admin', 2],
+    ]);
+  });
+
+  it('declutter: no step points at, falls back to or names a hidden area', () => {
+    const hiddenTargets = ['nav:quotations', 'nav:own-dues', 'nav:payment-requests', 'nav:rate-contracts', 'purchase-payment-requests-tab'];
+    for (const key of TOUR_KEYS) {
+      for (const s of TOURS[key].steps) {
+        const id = `${key}.${s.n}`;
+        for (const t of [s.target, ...(s.fallbackTargets ?? [])]) {
+          expect(hiddenTargets, id).not.toContain(t);
+          if (t?.startsWith('nav:accounts:')) expect(['nav:accounts:to-check', 'nav:accounts:customer-payments'], id).toContain(t);
+        }
+        expect(`${s.title} ${s.text}`, id).not.toMatch(/Quotations|Dues|Money in|Money out|Records and Tally|Payment requests|Rate contracts|Cash and bank|Tally/);
+      }
+    }
+  });
+
+  it('declutter integration: no step points at a removed control or names a removed action or rule', () => {
+    for (const key of TOUR_KEYS) {
+      for (const s of TOURS[key].steps) {
+        const id = `${key}.${s.n}`;
+        for (const t of [s.target, ...(s.fallbackTargets ?? [])]) expect(t, id).not.toBe('to-check-receipts-chip');
+        expect(`${s.title} ${s.text}`, id).not.toMatch(/Review and take|Open to take|Payment needed|verif|Supplier payments|Refunds|sent a fee back|Booking reviews/i);
+      }
+    }
   });
 
   it('titles have at most six words; no markup, no bold, no digits, no customer data', () => {
@@ -146,20 +188,20 @@ describe('wording variants from the notes', () => {
     expect(step).toMatchObject({
       id: 'sales.1',
       title: 'Pick what to work on',
-      text: 'Tap Drafts, Missing details or Returned to see only those Deals, one at a time. All deals you can see brings everything back.',
+      text: 'Tap Drafts, Missing details or Returned to see only those Deals, one at a time. All brings everything back.',
     });
   });
 
   it('work filters off: Sales 1 and Manager 4 are left out (their chips are not on the list)', () => {
     const off = ctx(['sales', 'manager'], { workFilters: [] });
-    expect(resolved('sales', off).steps.map((s) => s.id)).toEqual(['sales.2', 'sales.3', 'sales.4', 'sales.5', 'sales.6']);
-    expect(resolved('manager', ctx(['manager'], { workFilters: [] })).steps.map((s) => s.id)).toEqual(['manager.1', 'manager.2', 'manager.3', 'manager.5']);
+    expect(resolved('sales', off).steps.map((s) => s.id)).toEqual(['sales.2', 'sales.3', 'sales.4']);
+    expect(resolved('manager', ctx(['manager'], { workFilters: [] })).steps.map((s) => s.id)).toEqual(['manager.1', 'manager.2', 'manager.3']);
   });
 
   it('Manager 4 is left out for a person who also holds Sales (shown once, in the Sales tour)', () => {
     const both = ctx(['sales', 'manager']);
-    expect(resolved('manager', both).steps.map((s) => s.id)).toEqual(['manager.1', 'manager.2', 'manager.3', 'manager.5']);
-    expect(resolved('sales', both).steps.map((s) => s.id)).toEqual(['sales.1', 'sales.2', 'sales.3', 'sales.4', 'sales.5', 'sales.6']);
+    expect(resolved('manager', both).steps.map((s) => s.id)).toEqual(['manager.1', 'manager.2', 'manager.3']);
+    expect(resolved('sales', both).steps.map((s) => s.id)).toEqual(['sales.1', 'sales.2', 'sales.3', 'sales.4']);
   });
 
   it('phone search Off (owner decision 29 Nov): only the mobile-number words go; every other card stays word for word', () => {
@@ -197,8 +239,8 @@ describe('wording variants from the notes', () => {
 
   it('work filters Off with phone search Off: Sales 1 and Manager 4 not shown, the rest as above', () => {
     const c = ctx(['manager'], { workFilters: [], phoneSearch: false });
-    expect(resolved('sales', { ...c, roleCodes: new Set(['sales']) }).steps.map((s) => s.id)).toEqual(['sales.2', 'sales.3', 'sales.4', 'sales.5', 'sales.6']);
-    expect(resolved('manager', c).steps.map((s) => s.id)).toEqual(['manager.1', 'manager.2', 'manager.3', 'manager.5']);
+    expect(resolved('sales', { ...c, roleCodes: new Set(['sales']) }).steps.map((s) => s.id)).toEqual(['sales.2', 'sales.3', 'sales.4']);
+    expect(resolved('manager', c).steps.map((s) => s.id)).toEqual(['manager.1', 'manager.2', 'manager.3']);
   });
 
   it('Manager 4 stays word for word while Needs booking is off (only the work filters switch removes it)', () => {
@@ -295,9 +337,10 @@ describe('data shape for the screens', () => {
     expect(resolved('everyone').steps.find((s) => s.id === 'everyone.3')!.phoneTarget).toBe('find-button');
   });
 
-  it('fallbacks: Home empty message for What needs you; the menu link for the Payment requests tab', () => {
+  it('fallbacks: Home empty message for What needs you; no other step has one (declutter: Payment requests is hidden)', () => {
     expect(resolved('everyone').steps.find((s) => s.id === 'everyone.4')!.fallbackTargets).toEqual(['home-needs-you-empty']);
-    expect(resolved('purchase').steps.find((s) => s.id === 'purchase.4')!.fallbackTargets).toEqual(['nav:payment-requests']);
+    const withFallback = TOUR_KEYS.flatMap((k) => resolved(k).steps.filter((s) => s.fallbackTargets?.length).map((s) => s.id));
+    expect(withFallback).toEqual(['everyone.4']);
   });
 
   it('menu link names follow nav:<SectionKey>', () => {
@@ -388,7 +431,12 @@ describe('which tour on which page', () => {
   });
 
   it('"Show me around": the role tour of this page, else the shared tour; nothing when Off', () => {
-    const w: WalkthroughForViewer = build(['sales', 'manager'], [stored({ tourKey: 'everyone' }), stored({ tourKey: 'sales' }), stored({ tourKey: 'manager' })]);
+    // Finished at the current version of each tour (declutter: sales and manager are at version 2), so none is due.
+    const w: WalkthroughForViewer = build(['sales', 'manager'], [
+      stored({ tourKey: 'everyone', tourVersion: TOURS.everyone.version }),
+      stored({ tourKey: 'sales', tourVersion: TOURS.sales.version }),
+      stored({ tourKey: 'manager', tourVersion: TOURS.manager.version }),
+    ]);
     expect(w.due).toEqual([]);
     expect(replayTourForPage(w, '/app/deals')!.key).toBe('sales');
     expect(replayTourForPage(w, '/app/approvals')!.key).toBe('manager');

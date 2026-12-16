@@ -1,3 +1,4 @@
+import { assertAreaOpen } from '@/lib/hidden-gate';
 import type { Metadata } from 'next';
 import { applyTallyMatchAction, cancelTallyMatchAction } from '@/modules/accounts-desk/server/tally-file-actions';
 import { loadTallyMatch } from '@/modules/accounts-desk/server/tally-file-queries';
@@ -18,6 +19,7 @@ const act = (a: unknown) => a as DecisionAction;
  * (bound to the proposal hash shown) and "Cancel upload". Accounts only.
  */
 export default async function TallyMatchRoute({ params, searchParams }: { params: Promise<{ batchId: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  assertAreaOpen('tally');
   const staff = await requireStaff();
   const { batchId } = await params;
   const sp = await searchParams;

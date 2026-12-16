@@ -14,15 +14,19 @@ import { ActionForm } from './kit';
 /** "Take these flights": takes every open flight task of the Deal at once (A1). */
 export function ClaimGroupForm({ dealId, flightCount, action }: { dealId: string; flightCount: number; action: DecisionAction }) {
   const helpId = useId();
+  // Declutter (fixes-desks 107): the take help sentence is gone; only the flight count stays when it matters.
+  const many = flightCount > 1;
   return (
     <ActionForm action={action} fields={{ [FF.dealId]: dealId }} label="Take these flights" className="flex flex-col items-start gap-2 sm:items-end">
       {(state) =>
         state?.ok ? null : (
           <>
-            <p id={helpId} className="m-0 text-sm text-quiet">
-              {flightCount > 1 ? `Takes all ${flightCount} flights of this Deal. ` : ''}It does not issue a ticket.
-            </p>
-            <TakeButton describedBy={helpId} />
+            {many ? (
+              <p id={helpId} className="m-0 text-sm text-quiet">
+                {`Takes all ${flightCount} flights of this Deal.`}
+              </p>
+            ) : null}
+            <TakeButton describedBy={many ? helpId : undefined} />
           </>
         )
       }
@@ -31,7 +35,7 @@ export function ClaimGroupForm({ dealId, flightCount, action }: { dealId: string
 }
 
 /** The page's one primary action: large (44 px target), pending state in words. */
-function TakeButton({ describedBy }: { describedBy: string }) {
+function TakeButton({ describedBy }: { describedBy: string | undefined }) {
   const { pending } = useHandFormStatus();
   return (
     <Button

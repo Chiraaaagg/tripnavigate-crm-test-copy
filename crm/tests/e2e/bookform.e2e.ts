@@ -53,7 +53,9 @@ test.describe('Booking form steps', () => {
     await expect(main(page).locator('#bf-pax-total')).toContainText('Total: 3.');
     const pax = main(page).locator('section#passengers');
     await expect(pax.getByRole('textbox', { name: /^Passenger \d full name$/ })).toHaveCount(3);
-    await expect(pax.getByLabel('Passenger 3 full name')).toHaveAttribute('placeholder', 'Child · full name');
+    // Declutter (fixes-booknow.md "Passengers"): one placeholder; the type is named under the box.
+    await expect(pax.getByLabel('Passenger 3 full name')).toHaveAttribute('placeholder', 'Full name as on the ID');
+    await expect(pax.getByRole('list', { name: 'Passengers' }).getByRole('listitem').nth(2)).toContainText('Child');
   });
 
   test('automatic filling off: no Bitrix markers and no Bitrix buttons', async ({ page }) => {
@@ -62,10 +64,11 @@ test.describe('Booking form steps', () => {
     await expect(main(page).getByRole('button', { name: /Use it|Use Bitrix|Keep mine/ })).toHaveCount(0);
   });
 
-  test('automatic filling on: passive markers only, never "Use it" or "Keep mine"', async ({ page }) => {
+  test('automatic filling on: no "From Bitrix" tags and never "Use it" or "Keep mine" (declutter)', async ({ page }) => {
     await open(page, 'bookform-auto--travellers');
     await expect(main(page).getByRole('button', { name: /Use it|Keep mine/ })).toHaveCount(0);
-    await expect(main(page)).toContainText('From Bitrix');
+    // Declutter (fixes-booknow.md row 1): every "From Bitrix" tag is gone; Deal values are grey read-only fields.
+    await expect(main(page)).not.toContainText('From Bitrix');
     await expect(main(page)).not.toContainText('Details are entered by hand.');
   });
 
@@ -82,11 +85,11 @@ test.describe('Booking form steps', () => {
 test.describe('Booking form errors and links (Echo review B)', () => {
   test('the trip type is never silently Domestic: empty until chosen; the footer moves on without blocking (Book now v2)', async ({ page }) => {
     await open(page, 'bookform-empty--travellers');
-    await expect(page.getByLabel('Trip', { exact: true })).toHaveValue('');
+    await expect(page.getByLabel('Trip type', { exact: true })).toHaveValue('');
     await page.getByRole('button', { name: 'Go to step 2' }).click();
     await expect(page).toHaveURL(/bookform-empty--stay$/);
-    // The step tab still says step 1 needs details.
-    await expect(main(page).getByRole('navigation', { name: 'Booking steps' }).getByRole('button', { name: /Customer & passengers \(needs details\)/ })).toBeVisible();
+    // The step tab still says step 1 is not finished (declutter: no red mark, the words stay for screen readers).
+    await expect(main(page).getByRole('navigation', { name: 'Booking steps' }).getByRole('button', { name: /Customer & passengers \(not finished\)/ })).toBeVisible();
   });
 
   test('a refused save keeps what was typed and names the field under the card (change 2)', async ({ page }) => {
@@ -100,16 +103,22 @@ test.describe('Booking form errors and links (Echo review B)', () => {
     await expect(main(page)).toContainText(/Not saved: Customer & trip/);
   });
 
-  test('every item of "Before you submit" goes to a step of the form', async ({ page }) => {
+  test('every item of "Before you submit" goes to its own step of the form', async ({ page }) => {
     test.setTimeout(240_000);
+    // Declutter (contract section 7): seven rows (eight with separately billed prices); done rows are not buttons.
+    const STEP_OF: Record<string, string> = { passengers: 'travellers', 'id-proofs': 'travellers', services: 'stay', 'package-price': 'finish', 'separate-prices': 'finish', 'bill-to': 'finish', 'payment-plan': 'finish', 'customer-ok': 'finish' };
     for (const scenario of ['gaps', 'empty', 'owner', 'no-price']) {
       await open(page, `bookform-${scenario}--finish`);
-      const items = page.locator('#bf-ready').getByRole('button');
-      await expect(items).toHaveCount(7);
-      for (let i = 0; i < 7; i += 1) {
+      const rows = page.locator('#bf-ready [data-ready-key]');
+      const total = await rows.count();
+      expect(total, scenario).toBeGreaterThanOrEqual(7);
+      expect(total, scenario).toBeLessThanOrEqual(8);
+      const todo = page.locator('#bf-ready button[data-ready-key]');
+      const keys = await todo.evaluateAll((els) => els.map((e) => e.getAttribute('data-ready-key') ?? ''));
+      for (const [i, key] of keys.entries()) {
         await open(page, `bookform-${scenario}--finish`);
-        await page.locator('#bf-ready').getByRole('button').nth(i).click();
-        await expect(page, `${scenario}: item ${i + 1}`).toHaveURL(new RegExp(`bookform-${scenario}--(travellers|stay|finish)$`));
+        await page.locator('#bf-ready button[data-ready-key]').nth(i).click();
+        await expect(page, `${scenario}: ${key}`).toHaveURL(new RegExp(`bookform-${scenario}--${STEP_OF[key]}$`));
       }
     }
   });
@@ -144,7 +153,8 @@ test.describe('Booking form passengers and services', () => {
     await drawer.getByLabel('No bed: quantity').fill('1');
     await drawer.getByLabel('No bed: our cost per night').fill('1000');
     await expect(drawer).toContainText('₹50,000');
-    await expect(drawer).toContainText('An estimate only. It is not a price, a budget or a booking.');
+    // Declutter (fixes-booknow.md "Hotel drawer"): the extra estimate line is gone; the box already says it is an estimate.
+    await expect(drawer).not.toContainText('An estimate only.');
     await expect(drawer.getByText(/Selling|Final sale/)).toHaveCount(0);
   });
 

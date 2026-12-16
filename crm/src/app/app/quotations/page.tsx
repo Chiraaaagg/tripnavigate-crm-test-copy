@@ -1,3 +1,4 @@
+import { assertAreaOpen } from '@/lib/hidden-gate';
 import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 import { requireStaff } from '@/modules/identity/server/session';
@@ -18,6 +19,7 @@ type Params = { filter?: string | string[]; scope?: string | string[]; after?: s
  * owner or branch Manager only; the same "nothing found" otherwise).
  */
 export default async function QuotationsPage({ searchParams }: { searchParams: Promise<Params> }) {
+  assertAreaOpen('quotations');
   const staff = await requireStaff();
   const query = parseWorkListQuery('quotations', await searchParams);
   if (query.reference?.startsWith('TD-')) {

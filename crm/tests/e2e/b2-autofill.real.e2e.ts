@@ -142,6 +142,7 @@ const contactName = (p: Page) => p.locator('#bf-contact-name');
 const mobile = (p: Page) => p.locator('#bf-contact-mobile');
 const email = (p: Page) => p.locator('#bf-contact-email');
 const tripStart = (p: Page) => p.locator('#bf-trip-start');
+// Declutter (owner, 24 November): the contact tick is gone; this finds it so the test can prove it stays gone.
 const contactTick = (p: Page) => p.getByLabel('I confirmed the contact details with the customer');
 // Owner ruling (22 Oct 2026): passive markers only; never a per-value ask.
 const perValueAsk = (p: Page) => p.getByRole('button', { name: /^(Use Bitrix value|Use it|Keep mine)/ });
@@ -183,7 +184,7 @@ test.describe('Batch 2 automatic fill from Bitrix (real local stack)', () => {
       await expect(perValueAsk(sales)).toHaveCount(0);
       // Book now v2 (change 15): the marker is a small "From Bitrix" tag inside the label; none when the switch is off.
       await expect(sales.locator('section#customer')).not.toContainText('From Bitrix');
-      await expect(contactTick(sales)).not.toBeChecked();
+      await expect(contactTick(sales)).toHaveCount(0);
     });
 
     await test.step('switch on (audited, with a reason): Start booking shows the Bitrix values in the fields, marked', async () => {
@@ -192,23 +193,23 @@ test.describe('Batch 2 automatic fill from Bitrix (real local stack)', () => {
       await expect(contactName(sales)).toHaveValue(BITRIX.contactName);
       await expect(mobile(sales)).toHaveValue(BITRIX.mobile);
       await expect(email(sales)).toHaveValue(BITRIX.email);
-      for (const id of ['bf-contact-name', 'bf-contact-mobile', 'bf-contact-email']) await expect(sales.locator(`label[for="${id}"]`)).toContainText('From Bitrix');
+      // Declutter (fixes-booknow.md row 1): the values are filled, but no "From Bitrix" tag is shown any more.
+      for (const id of ['bf-contact-name', 'bf-contact-mobile', 'bf-contact-email']) await expect(sales.locator(`label[for="${id}"]`)).not.toContainText('From Bitrix');
       await expect(perValueAsk(sales)).toHaveCount(0);
       await expect(sales.getByRole('button', { name: 'Fill empty fields from Bitrix' })).toHaveCount(0);
       await expect(sales.locator('main')).not.toContainText('Details are entered by hand.');
-      // Never filled: the contact check, Bill To (Accounts checks it).
-      await expect(contactTick(sales)).not.toBeChecked();
+      // Never filled: Bill To (Accounts checks it). There is no contact check to fill.
+      await expect(contactTick(sales)).toHaveCount(0);
       await expect(sales.locator('section#billTo')).not.toContainText(BITRIX.contactName);
     });
 
     await test.step('staff clear the e-mail and save; reloads never refill it', async () => {
       await email(sales).fill('');
       // Book now v2 (change 2, ruling D1): the card saves itself once every check passes, so the trip
-      // values the Deal does not give and the contact tick are filled first (changing the e-mail asks again).
+      // values the Deal does not give are filled first (declutter: no contact tick).
       await sales.getByLabel('Destination', { exact: true }).fill('Synthetic Kerala');
-      await sales.getByLabel('Trip', { exact: true }).selectOption('domestic');
+      await sales.getByLabel('Trip type', { exact: true }).selectOption('domestic');
       await sales.getByRole('spinbutton', { name: 'Adults' }).fill('2');
-      await contactTick(sales).check();
       await expect(sales.locator('#pill-customer')).toHaveAttribute('data-state', 'saved', { timeout: 30_000 });
       await expect.poll(() => db(async (client) => (await client.query<{ email: string | null }>(
         `select c.email from public.booking_version_contacts c join public.booking_versions v on v.id = c.booking_version_id where v.deal_id = $1`, [onDeal])).rows.map((r) => r.email ?? 'cleared').join(',')), { timeout: 30_000 }).toBe('cleared');
@@ -246,8 +247,8 @@ test.describe('Batch 2 automatic fill from Bitrix (real local stack)', () => {
         );
         return { runs: runs[0]!.n, email: c[0]?.email ?? null, confirmed: c[0]?.contact_confirmed, offRuns: offRuns[0]!.n };
       });
-      // Book now v2 (D1): the card is saved only with the contact tick, so the stored contact is confirmed.
-      expect(facts).toEqual({ runs: '1', email: null, confirmed: true, offRuns: '0' });
+      // Declutter (owner, 24 November; migration 20261214000200): no tick, so a save stores the contact as not confirmed.
+      expect(facts).toEqual({ runs: '1', email: null, confirmed: false, offRuns: '0' });
     });
 
     expect(csp.violations).toEqual([]);

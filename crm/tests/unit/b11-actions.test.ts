@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { BOOKING_ERROR_STATES, mapBookingError } from '@/modules/fulfilment/commands';
 import { ERROR_TEXT, INTAKE_CONFIRM_NO_TASK_TEXT, UNKNOWN_OUTCOME_TEXT } from '@/modules/fulfilment/contracts';
 import { FINANCE_ERROR_STATES, FINANCE_ERROR_TEXT } from '@/modules/finance/contracts';
-import { mapFinanceError } from '@/modules/finance/commands';
+import { FinanceCommandError, mapFinanceError } from '@/modules/finance/commands';
 
 /**
  * B1.1 server actions and loaders with a fake RPC client: session gate first,
@@ -34,6 +34,7 @@ const deptLoader = await import('@/modules/fulfilment/server/department');
 const claimActions = await import('@/modules/finance/server/claim-actions');
 const expenseActions = await import('@/modules/finance/server/expense-actions');
 const financeQueries = await import('@/modules/finance/server/queries');
+const b11Results = await import('@/modules/finance/server/b11-results');
 
 const USER = 'a0000000-0000-4000-8000-000000000001';
 const DEAL = 'd0000000-0000-4000-8000-000000000001';
@@ -139,7 +140,6 @@ describe('session gate', () => {
     ['visa claim', () => visaActions.claimVisaTaskAction(null, form({ taskId: TASK }))],
     ['cost', () => dept.saveDepartmentCostAction(null, form({ taskId: TASK }))],
     ['claim report', () => claimActions.reportPaymentClaimAction(null, form({ dealId: DEAL }))],
-    ['expense accept', () => expenseActions.acceptExpenseRecordAction(null, form({ entryId: ENTRY }))],
   ])('%s stops before any database call', async (_n, run) => {
     requireStaff.mockRejectedValue(new Error('NEXT_REDIRECT /mfa/challenge'));
     await expect(run()).rejects.toThrow('NEXT_REDIRECT');
@@ -437,15 +437,26 @@ describe('finance claims and expense records', () => {
     });
   });
 
-  it('expense review: self review refused in words; unexplained failure rethrown', async () => {
-    rpcReplies({ expense_record_accept: { error: { code: '42501', message: 'not_self_approval' } } });
-    await expect(expenseActions.acceptExpenseRecordAction(null, form({ entryId: ENTRY, rowVersion: '2', requestId: REQUEST }))).resolves.toMatchObject({
-      code: 'not_self_approval',
-    });
-    rpcReplies({ expense_record_return: { error: { code: 'XX000', message: 'boom' } } });
+  // Declutter DC4: department costs is a closed area (hidden-areas.ts), so both
+  // expense actions refuse right after the session gate, before any database call.
+  it('expense review: closed area refuses after the session gate and before any database call', async () => {
+    const hidden = { status: 'error', code: 'not_authorized', message: 'This part of the CRM is not available.' };
+    await expect(expenseActions.acceptExpenseRecordAction(null, form({ entryId: ENTRY, rowVersion: '2', requestId: REQUEST }))).resolves.toEqual(hidden);
     await expect(
       expenseActions.returnExpenseRecordAction(null, form({ entryId: ENTRY, rowVersion: '2', requestId: REQUEST, reason: 'Receipt is for another trip' })),
-    ).rejects.toThrow(/could not confirm/);
+    ).resolves.toEqual(hidden);
+    expect(requireStaff).toHaveBeenCalledTimes(2);
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it('expense wording: self review refused in words; unexplained failure rethrown', () => {
+    const self = new FinanceCommandError('expense_record_accept', mapFinanceError({ code: '42501', message: 'not_self_approval' }), '42501');
+    expect(b11Results.refused(self, 'expense')).toMatchObject({
+      code: 'not_self_approval',
+      message: 'You recorded or sent this cost, or you sell this deal, so another Accounts person must review it.',
+    });
+    const boom = new FinanceCommandError('expense_record_return', mapFinanceError({ code: 'XX000', message: 'boom' }), 'XX000');
+    expect(() => b11Results.refused(boom, 'expense')).toThrow(/could not confirm/);
   });
 
   it('version_superseded (0300) maps in both token maps with plain wording', async () => {

@@ -34,10 +34,7 @@ const states = [
   'p6-lead-not-found',
   'p6-lead-purchase-denied',
   'p6-leads-purchase-denied',
-  // Direction A Batch 1 (19 October 2026)
-  'p6-lead-sales-quotations',
-  'p6-lead-sales-bitrix',
-  'p6-lead-raw-status-stale-bitrix',
+  // Direction A Batch 1 (19 October 2026). Declutter: the Quotations and Bitrix details tab states are gone.
   'p6-lead-admin-no-quotations',
   'p6-leads-mine-empty',
   'p6-leads-counts-unavailable',
@@ -204,7 +201,10 @@ test.describe('Lead provenance and role visibility', () => {
     await expect(pager).toContainText('1–50 of 160 leads');
     await expect(pager.getByRole('link', { name: 'Next page' })).toHaveAttribute('href', '/app/leads?page=2');
     await expect(pager.getByRole('link', { name: 'Previous page' })).toHaveCount(0);
-    await expect(page.getByRole('main')).toContainText('Sorted by Bitrix lead number, newest first.');
+    // Declutter: no line under the title, no sort or freshness line.
+    await expect(page.getByRole('main')).not.toContainText('Sorted by Bitrix lead number');
+    await expect(page.getByRole('main')).not.toContainText('Leads from Bitrix');
+    await expect(page.getByRole('main').locator('[data-slot="freshness"]')).toHaveCount(0);
   });
 
   test('middle page: Previous and Next; last page: Previous only', async ({ page }) => {
@@ -245,8 +245,8 @@ test.describe('Lead provenance and role visibility', () => {
     await open(page, 'p6-leads-page-middle');
     const next = page.getByRole('link', { name: 'Next page' });
     const previous = page.getByRole('link', { name: 'Previous page' });
-    // From the last row's Details control, Tab forward to the pager.
-    await page.locator('summary', { hasText: 'Details for BXL-800099' }).focus();
+    // From the last row's link (the rows have no Details control any more), Tab forward to the pager.
+    await page.getByRole('table', { name: '51–100 of 160 leads' }).getByRole('link').last().focus();
     for (let i = 0; i < 5; i++) {
       await page.keyboard.press('Tab');
       if (await next.evaluate((el) => el === document.activeElement)) break;
@@ -269,52 +269,51 @@ test.describe('Lead provenance and role visibility', () => {
     }
   });
 
-  test('Sales lead list: owner column, unknown status fallback, provenance in Details, late badge; no contact or amount', async ({ page }) => {
+  test('Sales lead list: owner column, unknown status names its code, late badge; no Details; no contact or amount', async ({ page }) => {
     await open(page, 'p6-leads-sales');
     const table = page.getByRole('table', { name: '1–2 of 2 leads' });
-    await expect(table.getByRole('columnheader')).toHaveText(['Customer and trip', 'Status', 'Source', 'Owner', 'Branch', 'Created', 'Details']);
+    await expect(table.getByRole('columnheader')).toHaveText(['Customer and trip', 'Status', 'Source', 'Owner', 'Branch', 'Created']);
     await expect(table).toContainText('BXL-700601');
-    await expect(table).toContainText('Status not recognised (code in details)');
-    await expect(table).toContainText('Source not recognised (code in details)');
+    // Declutter: no row Details fold, so the fallback names the Bitrix code in the cell.
+    await expect(table).toContainText('Status not recognised (Bitrix code NEW)');
+    await expect(table).toContainText('Source not recognised (Bitrix code WEBFORM)');
+    await expect(table).not.toContainText('(code in details)');
     await expect(table.locator('[data-slot="status-badge"]', { hasText: 'Not updated from Bitrix for over a day' })).toBeVisible();
     await expect(table).not.toContainText('Why you can see it');
-    await table.locator('summary', { hasText: 'Details for BXL-700601' }).click();
-    await expect(table.getByText('Bitrix code: NEW. Reading Bitrix names is switched off.')).toBeVisible();
-    await expect(table).toContainText('#700601');
-    await expect(table).toContainText('You see this lead because you own it.');
+    await expect(table.locator('summary')).toHaveCount(0);
+    await expect(table).not.toContainText('You see this lead because');
     const main = page.getByRole('main');
+    await expect(main.getByRole('heading', { level: 1 })).toHaveText('Leads');
+    await expect(main.getByRole('navigation', { name: 'Filter leads' }).getByRole('link').first()).toContainText('All');
     // DA-101a: the scope hint stays for screen readers (the box's description).
     await expect(main.getByRole('searchbox', { name: 'Search this page' })).toHaveAccessibleDescription(/Searches this page only\./);
-    // DA-94a: Sales cannot change the names switch, so no names-off line (cells and Details explain).
+    // DA-94a: Sales cannot change the names switch, so no names-off line (the cells name the code).
     await expect(main).not.toContainText('Bitrix names are');
     await expect(main.getByRole('navigation', { name: 'Filter leads' })).toContainText('Mine');
     await expect(main).toContainText('Counts include all pages.');
     await expect(main).not.toContainText('₹');
     await expect(main).not.toContainText(/phone|e-?mail|@/i);
-    // Read-only list: no button and no text box (Echo M7); row Details are <summary> disclosures,
-    // and the only input is "Search this page".
+    // Read-only list: no button and no text box (Echo M7); the only input is "Search this page".
     await expect(main.getByRole('button')).toHaveCount(0);
     await expect(main.getByRole('textbox')).toHaveCount(0);
     await expect(main.getByRole('searchbox')).toHaveCount(1);
   });
 
-  test('lead record: header with Next line and one primary, link tabs, Bitrix details tab keeps the facts', async ({ page }) => {
+  test('lead record (declutter): header with a Next line naming nobody, no tab strip, no "New quotation", no Details fold; Overview rows', async ({ page }) => {
     await open(page, 'p6-lead-sales');
     const main = page.getByRole('main');
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Synthetic enquiry form: Udaipur weekend');
-    await expect(main).toContainText('Next: follow up in Bitrix · You');
-    await expect(main.getByRole('link', { name: 'New quotation' })).toHaveAttribute('href', '/preview/p6-lead-sales-quotations');
-    const tabs = main.getByRole('navigation', { name: 'Lead sections' });
-    await expect(tabs.getByRole('link')).toHaveText(['Overview', 'Quotations', 'Bitrix details']);
-    await expect(tabs.getByRole('link', { name: 'Overview' })).toHaveAttribute('aria-current', 'page');
-    await expect(main).toContainText('Created in Bitrix');
-    await open(page, 'p6-lead-sales-bitrix');
-    const details = page.getByRole('region', { name: 'Bitrix details' });
-    await expect(details).toContainText('#700601');
-    await expect(details).toContainText('Bitrix code: NEW. Reading Bitrix names is switched off.');
-    await expect(details).toContainText('Title, status, source and owner come from Bitrix. Change them in Bitrix.');
-    await expect(details).toContainText('It does not prove which form the customer used.');
-    await expect(details.getByRole('button')).toHaveCount(0);
+    await expect(main.locator('[data-slot="next-step"]')).toHaveText('Next: follow up in Bitrix');
+    await expect(main).not.toContainText('· You');
+    await expect(main.getByRole('link', { name: 'New quotation' })).toHaveCount(0);
+    await expect(main.getByRole('navigation', { name: 'Lead sections' })).toHaveCount(0);
+    await expect(main.locator('details')).toHaveCount(0);
+    await expect(main).not.toContainText(/quotation/i);
+    await expect(main.locator('[data-slot="summary-list"] dt')).toHaveText(['Source', 'Created', 'Branch', 'Bitrix lead']);
+    await expect(main.locator('[data-slot="summary-list"]')).toContainText('#700601');
+    await expect(main).toContainText('Status not recognised (Bitrix code NEW)');
+    // No primary action on a read-only Lead page, and nothing in main carries the brand emphasis.
+    expect(await primaryActions(main)).toHaveLength(0);
   });
 
   test('stale lead with an unknown status and another owner says so in words', async ({ page }) => {
@@ -324,23 +323,16 @@ test.describe('Lead provenance and role visibility', () => {
     await expect(note).toContainText('Not updated from Bitrix for over a day. Check the lead in Bitrix before you rely on it.');
     // Echo M6 / copy L-14: the repair step, as one Next line.
     await expect(note).toContainText('Next: an admin checks the Bitrix connection.');
-    await expect(main).toContainText('Status not recognised (code in Details)');
+    await expect(main).toContainText('Status not recognised (Bitrix code UC_SYN7)');
     await expect(main).toContainText('Another staff member');
   });
 
-  test('Quotations tab: exactly one primary action, the real card\'s "Create quotation" (copy §16.3, Echo M1)', async ({ page }) => {
-    await open(page, 'p6-lead-sales-quotations');
-    const main = page.getByRole('main');
-    await expect(main.getByRole('link', { name: 'New quotation' })).toHaveCount(0);
-    await expect(main.getByRole('button', { name: 'Create quotation' })).toBeVisible();
-    expect(await primaryActions(main)).toHaveLength(1);
-  });
-
-  test('integration admin without quotation access: no Quotations tab and no New quotation', async ({ page }) => {
+  test('integration admin: the same one view as Sales, no tab strip and no New quotation', async ({ page }) => {
     await open(page, 'p6-lead-admin-no-quotations');
     const main = page.getByRole('main');
-    await expect(main.getByRole('navigation', { name: 'Lead sections' }).getByRole('link')).toHaveText(['Overview', 'Bitrix details']);
+    await expect(main.getByRole('navigation', { name: 'Lead sections' })).toHaveCount(0);
     await expect(main.getByRole('link', { name: 'New quotation' })).toHaveCount(0);
+    await expect(main.locator('[data-slot="summary-list"] dt')).toHaveText(['Source', 'Created', 'Branch', 'Bitrix lead']);
   });
 
   test('manager sees branch leads, the owner by name, and Mine (0) as an exact count', async ({ page }) => {

@@ -8,6 +8,7 @@ import { asRpcClient, type RpcClient } from '@/modules/fulfilment/commands';
 import { checkEvidenceFile } from '@/modules/fulfilment/evidence';
 import { readUuid } from '@/modules/fulfilment/forms';
 import { requireStaff } from '@/modules/identity/server/session';
+import { refuseIfHidden } from '@/lib/hidden-gate';
 import {
   bookingRequestSend,
   cancellationChargeSet,
@@ -539,6 +540,10 @@ export async function sendBookingRequestAction(_prev: Prev<BookingRequestResult>
 /** Accounts: give or return the hotel go-ahead. */
 export async function decideGoAheadAction(_prev: Prev<GoAheadDecisionResult>, formData: FormData): Promise<ProcurementActionResult<GoAheadDecisionResult>> {
   const staff = await requireStaff();
+  // Declutter (plan 1.3): the hotel go-ahead area is hidden (one "Approve package" replaces it), so its
+  // decide action refuses like every other hidden area's action (session gate first).
+  const hidden = refuseIfHidden('go_ahead');
+  if (hidden) return hidden;
   const typed = formData.get(PFIELD.reason);
   const values = { reason: typeof typed === 'string' ? typed.slice(0, 500) : '' };
   const parsed = parseGoAheadDecisionForm(formData);

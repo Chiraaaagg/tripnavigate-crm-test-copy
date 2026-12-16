@@ -1,3 +1,4 @@
+import { assertAreaOpen } from '@/lib/hidden-gate';
 import type { Metadata } from 'next';
 import { SectionTabs } from '@/components/ui/section-tabs';
 import { loadDailyCheck, loadTallyExports } from '@/modules/accounts-desk/server/queries';
@@ -27,6 +28,7 @@ const act = (a: unknown) => a as DecisionAction;
  * check's count and links there.
  */
 export default async function TallyRoute({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  assertAreaOpen('tally');
   const staff = await requireStaff();
   const [exportsView, daily, sectionViewer, sp] = await Promise.all([loadTallyExports(staff), loadDailyCheck(staff).catch(() => null), accountsSectionViewer(staff), searchParams]);
   if (!exportsView) return <TallyNoAccess />;

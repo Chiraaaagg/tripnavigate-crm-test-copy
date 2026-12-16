@@ -46,9 +46,8 @@ export const TRIP = { start: '2026-12-10', end: '2026-12-13', nights: '3' } as c
 const outDir = 'test-results/real-journey/booking-reliability';
 const noPersist = { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } as const;
 export const db = <T>(fn: Parameters<typeof withDb<T>>[1]) => withDb(databaseUrl!, fn);
-export const CONTACT_TICK = 'I confirmed the contact details with the customer';
 export const SUBMIT_BUTTON = 'Submit booking and create tasks';
-export const SUBMIT_DIALOG = 'Submit this booking and create tasks?';
+export const SUBMIT_DIALOG = 'Submit this booking?';
 export const syntheticPdf = (label: string) => Buffer.from(`%PDF-1.4\n% ${label}\n%%EOF\n`);
 export const IDLE_MS = Number(process.env.BOOKING_INVESTIGATION_IDLE_MS ?? 360_000);
 
@@ -548,10 +547,10 @@ export async function fillCustomer(rec: Recorder, page: Page, counts: { adults: 
   await main.getByRole('spinbutton', { name: 'Adults' }).fill(counts.adults);
   await main.getByRole('spinbutton', { name: 'Children' }).fill(counts.children);
   await main.getByRole('spinbutton', { name: 'Infants' }).fill(counts.infants);
-  await main.getByLabel('Trip', { exact: true }).selectOption('domestic');
+  // Declutter (owner, 24 November): no contact tick; the card saves once the last field (trip type) is chosen.
   await rec.timed(
-    'tick contact confirmed → customer card saved',
-    () => main.getByLabel(CONTACT_TICK).check(),
+    'choose trip type → customer card saved',
+    () => main.getByLabel('Trip type', { exact: true }).selectOption('domestic'),
     () => pillIs(page, 'pill-customer', /^saved$/, 30_000),
     () => pillIs(page, 'pill-customer', /saving|saved/, 10_000),
   );

@@ -13,9 +13,11 @@ import { TabUnavailable } from './tab-error';
  * with "Next:" and one primary action, server-rendered link tabs (`?tab=`;
  * Overview · Services and tasks · Money · Documents · Messages · History),
  * then ONLY the open tab's body. Other tabs' data is never rendered or sent
- * (money-privacy P6). The bodies other than the view models are today's
- * server cards, placed by the route. A tab whose model or slot is missing
- * shows the per-tab error card (SH-06); the rest of the record stays.
+ * (money-privacy P6). Services and tasks and Messages are today's server
+ * cards, placed by the route; Overview, Money, Documents and History come
+ * from the view models only (declutter DC1: no route cards on Money or
+ * Documents). A tab whose model or slot is missing shows the per-tab error
+ * card (SH-06); the rest of the record stays.
  */
 
 export interface DealWorkspaceViewProps {
@@ -26,42 +28,22 @@ export interface DealWorkspaceViewProps {
   servicesTab?: ReactNode;
   /** ?tab=money: the "Tell Accounts about a payment" control for the Money card header (price readers who may report). */
   reportPayment?: ReactNode;
-  /** ?tab=money cards after the booking money (customer dues, refunds). Price readers and money readers (the route decides). */
-  moneyTab?: ReactNode;
-  /** ?tab=documents cards after the files (customer documents, quotations, itineraries). */
-  documentsTab?: ReactNode;
   /** ?tab=messages body (the customer messages card). */
   messagesTab?: ReactNode;
   /** Live-update indicator (DA-46). */
   live?: ReactNode;
 }
 
-type BodyProps = Pick<DealWorkspaceViewProps, 'workspace' | 'servicesTab' | 'reportPayment' | 'moneyTab' | 'documentsTab' | 'messagesTab'>;
+type BodyProps = Pick<DealWorkspaceViewProps, 'workspace' | 'servicesTab' | 'reportPayment' | 'messagesTab'>;
 
-function TabBody({ workspace, servicesTab, reportPayment, moneyTab, documentsTab, messagesTab }: BodyProps) {
+function TabBody({ workspace, servicesTab, reportPayment, messagesTab }: BodyProps) {
   switch (workspace.current) {
     case 'services':
       return servicesTab ? <div className="flex min-w-0 flex-col gap-5 [&>.work-panel]:m-0">{servicesTab}</div> : <TabUnavailable thing="Services and tasks" />;
     case 'money':
-      // A money reader without the price summary (a branch Manager through a deal.read grant) has no
-      // booking-money card, only the dues and refunds cards the route rendered.
-      return workspace.money || moneyTab ? (
-        <div className="flex min-w-0 flex-col gap-5">
-          {workspace.money ? <DealMoneyTab money={workspace.money} reportPayment={reportPayment} /> : null}
-          {moneyTab}
-        </div>
-      ) : (
-        <TabUnavailable thing="Money" />
-      );
+      return workspace.money ? <DealMoneyTab money={workspace.money} reportPayment={reportPayment} /> : <TabUnavailable thing="Money" />;
     case 'documents':
-      return workspace.documents || documentsTab ? (
-        <div className="flex min-w-0 flex-col gap-5">
-          {workspace.documents ? <DealDocumentsTab documents={workspace.documents} /> : null}
-          {documentsTab}
-        </div>
-      ) : (
-        <TabUnavailable thing="Documents" />
-      );
+      return workspace.documents ? <DealDocumentsTab documents={workspace.documents} /> : <TabUnavailable thing="Documents" />;
     case 'messages':
       return messagesTab ? <div className="flex min-w-0 flex-col gap-5">{messagesTab}</div> : <TabUnavailable thing="Messages" />;
     case 'history':
@@ -71,13 +53,13 @@ function TabBody({ workspace, servicesTab, reportPayment, moneyTab, documentsTab
   }
 }
 
-export function DealWorkspaceView({ workspace, startBookingForm, servicesTab, reportPayment, moneyTab, documentsTab, messagesTab, live }: DealWorkspaceViewProps) {
+export function DealWorkspaceView({ workspace, startBookingForm, servicesTab, reportPayment, messagesTab, live }: DealWorkspaceViewProps) {
   return (
     <div className="font-sans text-base text-copy">
       <DealWorkspaceHeader header={workspace.header} startBookingForm={startBookingForm} live={live} currentTab={workspace.current} />
       {/* C5 pill look; record tabs never carry a count (money-privacy P6), so none is passed. */}
       <RecordTabs tabs={workspace.tabs} label="Deal sections" variant="pill" className="mb-4" />
-      <TabBody workspace={workspace} servicesTab={servicesTab} reportPayment={reportPayment} moneyTab={moneyTab} documentsTab={documentsTab} messagesTab={messagesTab} />
+      <TabBody workspace={workspace} servicesTab={servicesTab} reportPayment={reportPayment} messagesTab={messagesTab} />
     </div>
   );
 }

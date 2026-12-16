@@ -63,17 +63,18 @@ const PURCHASE_STATES = [
   'pb-task-work-cancelled', 'pb-task-work-confirmed', 'pb-task-work-confirmed-pay',
 ];
 
+// Declutter (frozen-forms.json entry DC): the supplier payment request, cancel-request, invoice-missing and
+// bank-refused states are removed; they cannot open on both the old and the new code.
 const FLIGHT_STATES = [
   'flight-ws-not-taken', 'flight-ws-claim-conflict', 'flight-ws-work', 'flight-ws-screenshot', 'flight-ws-pending-package',
   'flight-ws-change-refused', 'flight-ws-flight-only', 'flight-ws-booking-changed', 'flight-ws-popup-within',
   'flight-ws-popup-over', 'flight-ws-popup-approved', 'flight-ws-popup-refused', 'flight-ws-tickets', 'flight-ws-legacy-paid',
   'flight-ws-flight-only-margins', 'flight-ws-flight-only-purchase-holder', 'flight-ws-flight-only-no-margins',
-  'flight-ws-payment-over', 'flight-ws-payment-over-flight-only', 'flight-ws-payment-returned', 'flight-ws-cancel-request',
-  'flight-ws-cancel-refused', 'flight-ws-cancel-former-requester', 'flight-ws-cancel-not-yours', 'flight-ws-ready',
-  'flight-ws-done', 'flight-ws-invoice-missing', 'flight-ws-invoices', 'flight-ws-suppliers', 'flight-ws-bank-refused',
-  'flight-ws-manager',
+  'flight-ws-ready', 'flight-ws-done', 'flight-ws-invoices', 'flight-ws-suppliers', 'flight-ws-manager',
 ];
 
+// Declutter (frozen-forms.json entry DC): the fee-back (returned fee, fix fee, send fee) states are removed;
+// they cannot open on both the old and the new code.
 const VISA_STATES = [
   'visa-task-not-taken-work', 'visa-work', 'visa-work-edit-row', 'visa-work-edit-row-refused', 'visa-work-edit-row-echo',
   'visa-work-edit-row-kind', 'visa-work-booking-changed', 'visa-popup-add-doc', 'visa-popup-add-doc-refused',
@@ -82,10 +83,8 @@ const VISA_STATES = [
   'visa-popup-approve-refused', 'visa-popup-approve-evisa', 'visa-popup-reject', 'visa-popup-reject-evisa',
   'visa-popup-withdraw', 'visa-work-approved-evisa', 'visa-work-handover-pending', 'visa-popup-handover',
   'visa-popup-delivered', 'visa-popup-delivered-refused', 'visa-work-rejected', 'visa-popup-reapply',
-  'visa-work-second-application', 'visa-work-withdrawn', 'visa-work-fee-returned', 'visa-popup-fix-fee',
-  'visa-popup-fix-fee-refused', 'visa-popup-send-fee', 'visa-work-completed', 'visa-work-completed-draft-fee',
-  'visa-work-completed-returned-fee', 'visa-popup-completed-send-fee', 'visa-passport-work', 'visa-popup-passport-handover',
-  'visa-manager-work', 'visa-book-now-drawer',
+  'visa-work-second-application', 'visa-work-withdrawn', 'visa-work-completed', 'visa-passport-work',
+  'visa-popup-passport-handover', 'visa-manager-work', 'visa-book-now-drawer',
 ];
 
 /** Dialogs and drawers that open from a button in a gallery state. */
@@ -108,8 +107,7 @@ const DIALOGS: OpenedDialog[] = [
   // Book now
   { name: 'booknow-passenger-details', state: 'bookform-vn-deal--travellers',
     open: (p) => openFrom(p, main(p).getByRole('button', { name: 'Details for passenger 1' }), 'Passenger details') },
-  { name: 'booknow-correct-trip-details', state: 'bookform-vn-deal--travellers',
-    open: (p) => openFrom(p, main(p).locator('section#customer').getByRole('button', { name: 'Correct' }), 'Correct trip details in Bitrix') },
+  // Declutter (entry DC): 'booknow-correct-trip-details' removed (trip facts are changed on the Deal).
   { name: 'booknow-id-proof', state: 'bookform-vn-deal--travellers',
     open: (p) => openFrom(p, main(p).getByRole('button', { name: 'Attach ID proof for Sample Traveller A' }), /ID proof · Sample Traveller A/) },
   { name: 'booknow-add-hotel', state: 'bookform-vn-deal--stay',
@@ -127,10 +125,8 @@ const DIALOGS: OpenedDialog[] = [
     open: (p) => openFrom(p, p.getByRole('button', { name: 'Ask for rates' }), 'Ask the supplier for rates') },
   { name: 'purchase-booking-request', state: 'pb-task-work-final-rate',
     open: (p) => openFrom(p, p.getByRole('button', { name: 'Send booking request' }), 'Send the booking request') },
-  { name: 'purchase-advance-payment', state: 'pb-task-work-go-ahead-given',
-    open: (p) => openFrom(p, p.getByRole('button', { name: 'Request advance payment' }), 'Request a supplier payment') },
-  { name: 'purchase-balance-payment', state: 'pb-task-work-confirmed-pay',
-    open: (p) => openFrom(p, p.getByRole('button', { name: 'Request payment' }), 'Request a supplier payment') },
+  // Declutter (entry DC): 'purchase-advance-payment' and 'purchase-balance-payment' removed (payment requests are
+  // replaced by a record of payments made).
   // Flight
   { name: 'flight-mark-done', state: 'flight-ws-ready',
     open: async (p) => {

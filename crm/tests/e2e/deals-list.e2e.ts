@@ -5,9 +5,10 @@ import { waitForHydration } from './hydration';
 
 /**
  * Deals list through the design preview states (synthetic props). Direction A
- * Batch 1 (DE-01): owner and stage columns, details on demand, filter chips
- * with exact counts and their scope, "Search this page", a true pager, and the
- * freshness line apart from the live indicator. Also the layout: table on
+ * Batch 1 (DE-01): owner and stage columns, filter chips with exact counts and
+ * their scope, "Search this page" and a true pager. Declutter (3 December
+ * 2026): just the title (no line under it, no freshness or "Live updates"
+ * line), no row Details, chips "All" / "Mine". Also the layout: table on
  * desktop, labelled cards on a 390 px phone, accessible names, focus, loading
  * and the style policy. UX redesign R2 (C2, SL-12, SL-20): one toolbar row
  * (search, chips, order) and the customer name as the row's one link.
@@ -81,12 +82,12 @@ test.describe('Deals list: accessibility', () => {
 });
 
 test.describe('Deals list: layout', () => {
-  test('desktop: a captioned table with five column headers (Batch 1: owner instead of "why you can see it", details on demand)', async ({ page }) => {
+  test('desktop: a captioned table with four column headers (owner instead of "why you can see it"; declutter: no Details column)', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await open(page, 'deals-mixed');
     const table = page.getByRole('table', { name: '1–5 of 107 deals' });
     await expect(table).toBeVisible();
-    await expect(table.getByRole('columnheader')).toHaveText(['Reference', 'Customer and trip', 'Stage', 'Owner', 'Details']);
+    await expect(table.getByRole('columnheader')).toHaveText(['Reference', 'Customer and trip', 'Stage', 'Owner']);
     await expect(table.getByRole('columnheader').first()).toBeVisible();
     await expect(table.getByRole('row')).toHaveCount(6);
   });
@@ -110,16 +111,15 @@ test.describe('Deals list: layout', () => {
     expect(hidden.overflow).toBe('hidden');
     expect(hidden.width).toBeLessThanOrEqual(1);
     expect(hidden.height).toBeLessThanOrEqual(1);
-    await expect(table.getByRole('columnheader')).toHaveText(['Reference', 'Customer and trip', 'Stage', 'Owner', 'Details']);
-    expect(await table.getByRole('columnheader').count()).toBe(5);
+    await expect(table.getByRole('columnheader')).toHaveText(['Reference', 'Customer and trip', 'Stage', 'Owner']);
+    expect(await table.getByRole('columnheader').count()).toBe(4);
     const firstRow = table.getByRole('row').nth(1);
     await expect(firstRow).toBeVisible();
     // Each value cell shows its column name before the value (the first cell is the card title).
     const labels = await firstRow.getByRole('cell').evaluateAll((cells) =>
       cells.map((c) => getComputedStyle(c, '::before').content.replace(/^"|"$/g, '')),
     );
-    // The Details cell has no card label: its control says "Details" (Echo L4: never "Details Details").
-    expect(labels).toEqual(['none', 'Customer and trip', 'Stage', 'Owner', '']);
+    expect(labels).toEqual(['none', 'Customer and trip', 'Stage', 'Owner']);
     const box = await firstRow.boundingBox();
     expect(box?.width).toBeLessThanOrEqual(390);
     // The order links stack and stay full width and tappable.
@@ -152,18 +152,16 @@ test.describe('Deals list: content, links and status words', () => {
     await expect(table.locator('[data-slot="status-badge"]', { hasText: 'Not updated from Bitrix for over a day' })).toBeVisible();
     await expect(table.locator('[data-slot="status-badge"]', { hasText: 'Test record' })).toBeVisible();
     await expect(table).toContainText('Quote sent');
-    // Unknown codes are never given an invented name (copy §16.7): fallback in the cell, code in Details.
-    await expect(table).toContainText('Stage not recognised (code in details)');
-    await expect(table.getByText('Bitrix code: C1:UC_SYN7. Reading Bitrix names is switched off.')).toBeHidden();
-    await table.locator('summary', { hasText: 'Details for BX-900418' }).click();
-    await expect(table.getByText('Bitrix code: C1:UC_SYN7. Reading Bitrix names is switched off.')).toBeVisible();
-    await expect(table).toContainText('#900418');
-    await expect(table).toContainText('You are assigned to this deal.');
+    // Unknown codes are never given an invented name (copy §16.7). Declutter: no row Details, so the fallback
+    // names the Bitrix code in the cell.
+    await expect(table).toContainText('Stage not recognised (Bitrix code C1:UC_SYN7)');
+    await expect(table.locator('summary')).toHaveCount(0);
+    await expect(table).not.toContainText('You are assigned to this deal.');
     await expect(table).toContainText('Synthetic Sales Delhi B');
     await expect(table).toContainText('Another staff member');
     // DA-131: the list keeps one description line; the Bitrix-owns line lives once in the Deal's Details.
     await expect(page.getByRole('main')).not.toContainText('Stage and salesperson change only in Bitrix.');
-    // DA-94a: a Manager cannot change the names switch: no names-off line (the cells and Details say it).
+    // DA-94a: a Manager cannot change the names switch: no names-off line (the cells name the code).
     await expect(page.getByRole('main')).not.toContainText('Bitrix names are');
   });
 
@@ -178,9 +176,13 @@ test.describe('Deals list: content, links and status words', () => {
     await expect(page.getByRole('navigation', { name: 'Deal pages' }).getByRole('link', { name: 'Previous page' })).toHaveAttribute('rel', 'prev');
   });
 
-  test('live indicator sits under the title as a status', async ({ page }) => {
+  test('live indicator: not under the title and not announced (declutter: the live refresh is mounted out of sight)', async ({ page }) => {
     await open(page, 'deals-mixed');
-    await expect(page.locator('[data-slot="page-header"]').getByRole('status')).toHaveText(/Live/);
+    await expect(page.locator('[data-slot="page-header"]').getByRole('status')).toHaveCount(0);
+    await expect(page.getByRole('status').filter({ hasText: /Live/ })).toHaveCount(0);
+    const live = page.locator('main [data-slot="live-refresh"]');
+    await expect(live).toHaveCount(1);
+    await expect(live).toBeHidden();
   });
 
   test('empty list: one honest message and no table', async ({ page }) => {
@@ -236,12 +238,12 @@ test.describe('Deals list: content, links and status words', () => {
   });
 });
 
-test.describe('Deals list: Batch 1 chips, search and freshness', () => {
-  test('chips: exact counts, scope named, current chip marked; a failed count is words, never 0', async ({ page }) => {
+test.describe('Deals list: Batch 1 chips, search and the page header', () => {
+  test('chips "All" / "Mine": exact counts, scope named, current chip marked; a failed count is words, never 0', async ({ page }) => {
     await open(page, 'deals-mixed');
     const chips = page.getByRole('navigation', { name: 'Filter deals' });
-    await expect(chips.getByRole('link', { name: /All deals you can see \(107\)/ })).toHaveAttribute('aria-current', 'page');
-    await expect(chips.getByRole('link', { name: /Owned by you \(12\)/ })).toHaveAttribute('href', '/app/deals?filter=owned');
+    await expect(chips.getByRole('link', { name: /^All \(107\)/ })).toHaveAttribute('aria-current', 'page');
+    await expect(chips.getByRole('link', { name: /^Mine \(12\)/ })).toHaveAttribute('href', '/app/deals?filter=owned');
     await expect(page.getByRole('main')).toContainText('Counts include all pages.');
     await expect(chips.getByRole('link', { name: /Assigned to you\s*,\s*owned by someone else\s*\(4\)/ })).toHaveAttribute('href', '/app/deals?filter=assigned');
     await open(page, 'deals-counts-unavailable');
@@ -291,12 +293,17 @@ test.describe('Deals list: Batch 1 chips, search and freshness', () => {
     await expect(page.getByRole('table').getByRole('row')).toHaveCount(6);
   });
 
-  test('freshness line and live indicator are separate; the live words never claim freshness', async ({ page }) => {
+  test('just the title: no line under it, no freshness line, no "Live updates" words; the live refresh stays mounted out of sight', async ({ page }) => {
     await open(page, 'deals-mixed');
     const header = page.locator('[data-slot="page-header"]');
-    await expect(header.locator('[data-slot="freshness"]')).toContainText('Bitrix data updated');
-    await expect(header.getByRole('status')).toHaveText(/Live updates on/);
-    await expect(header.getByRole('status')).not.toContainText('updated');
+    await expect(header.getByRole('heading', { level: 1 })).toHaveText('Deals');
+    await expect(header).not.toContainText('Deals from Bitrix');
+    await expect(page.locator('main [data-slot="freshness"]')).toHaveCount(0);
+    await expect(page.getByRole('main')).not.toContainText('Bitrix data updated');
+    await expect(page.getByText(/Live updates/)).toBeHidden();
+    const live = page.locator('main [data-slot="live-refresh"]');
+    await expect(live).toHaveCount(1);
+    await expect(live).toBeHidden();
   });
 
   test('filtered empty and role empty states', async ({ page }) => {

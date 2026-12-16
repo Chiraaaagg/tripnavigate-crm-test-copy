@@ -320,9 +320,10 @@ export const SUPPLIER_FIELD = {
 } as const;
 
 export const SUPPLIER_DONE_TEXT = {
-  created: 'Supplier added. It stays unverified until a Manager checks it.',
+  // Declutter DC3 (3 Dec 2026): the details check is no longer shown, so the words no longer mention it.
+  created: 'Supplier added.',
   updated: 'Supplier saved.',
-  updatedReset: 'Supplier saved. It is unverified again until a Manager checks it.',
+  updatedReset: 'Supplier saved.',
   contactSaved: 'Contact saved.',
   contactRemoved: 'Contact removed.',
   hotelLinked: 'Hotel linked.',

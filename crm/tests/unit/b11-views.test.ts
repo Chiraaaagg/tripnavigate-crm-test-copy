@@ -82,8 +82,12 @@ describe('book-fields', () => {
     expect(tasksSentence(items, false)).toBe('1 task for the Purchase team, 1 task for the Flight team; 1 visa or passport service waits for the Visa & Passport desk launch (no task yet)');
     expect(tasksSentence(items, true)).toContain('1 task for the Visa & Passport desk');
     const lines = submitDialogLines(draftView({ items }));
-    expect(lines.join(' ')).toContain('It creates 2 internal tasks');
-    expect(lines.join(' ')).toContain('does not book anything');
+    // Declutter (fixes-booknow.md "Submit dialog"): two plain lines, then the per-team task count.
+    expect(lines).toEqual([
+      'The details lock and each team gets a task for its service.',
+      'Nothing is booked or paid yet, and the customer is not contacted.',
+      `Tasks: ${tasksSentence(items, false)}.`,
+    ]);
   });
 
   it('uses the revision dialog for a fix of a returned booking', () => {

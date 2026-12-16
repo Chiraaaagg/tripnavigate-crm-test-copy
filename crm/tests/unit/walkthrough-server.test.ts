@@ -106,7 +106,7 @@ describe('loadWalkthrough and the switch reader', () => {
     expect(off.tours.find((t) => t.key === 'sales')!.steps.map((s) => s.id)[0]).toBe('sales.2');
     const noNeeds = await loadWalkthrough(fakeStaff(ON([], { intakePrompt: false }), ['sales']).staff);
     expect(noNeeds.tours.find((t) => t.key === 'sales')!.steps[0]!.text).toBe(
-      'Tap Drafts, Missing details or Returned to see only those Deals, one at a time. All deals you can see brings everything back.');
+      'Tap Drafts, Missing details or Returned to see only those Deals, one at a time. All brings everything back.');
   });
 
   it('phone search Off (from the database reply) drops the mobile-number words; On keeps them', async () => {

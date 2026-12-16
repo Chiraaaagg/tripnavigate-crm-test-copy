@@ -235,7 +235,7 @@ export function FlightEditor({ env, start }: { env: EditorEnv; start: FlightEdit
 
   const isNew = !env.item;
   return (
-    <EditorShell title={isNew ? 'Add flight' : 'Edit flight'} description="Requested flight, not an issued ticket." saveLabel="Save flight" editable={env.editable} busy={busy} problem={live.problem} onSave={save} onClose={env.onClose}>
+    <EditorShell title={isNew ? 'Add flight' : 'Edit flight'} saveLabel="Save flight" editable={env.editable} busy={busy} problem={live.problem} onSave={save} onClose={env.onClose}>
       {env.copyOf && str(env.copyOf.facts.entryMode) === 'screenshot' ? (
         <div className="flex gap-2.5 rounded-control border border-status-info-line bg-status-info-tint px-3.5 py-3 text-sm text-copy">
           <ImageIcon aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-status-info" />
@@ -363,7 +363,7 @@ export function FlightEditor({ env, start }: { env: EditorEnv; start: FlightEdit
             ))}
           </div>
           <p id="svc-fare-hint" className="m-0 text-sm text-quiet">
-            Our cost estimate, not the customer price. One ticket covering several flights? Leave this blank and type the total under the flights list.
+            Our cost, not the customer price. One ticket for several flights? Leave blank and type the total under the flights list.
           </p>
         </div>
       ) : null}
@@ -388,7 +388,7 @@ export function FlightEditor({ env, start }: { env: EditorEnv; start: FlightEdit
       />
       )}
       <WhoChips env={env} label="Passengers flying" value={v.who} onChange={(x) => set('who', x)} />
-      <p className="m-0 text-sm text-quiet">Flight reads this. PNR and tickets are added later by the Flight team. Do not type the customer price.</p>
+      <p className="m-0 text-sm text-quiet">The Flight team books from this and adds the PNR and tickets later.</p>
     </EditorShell>
   );
 }

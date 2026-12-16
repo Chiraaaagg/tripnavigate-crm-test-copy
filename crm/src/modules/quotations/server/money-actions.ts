@@ -1,5 +1,6 @@
 'use server';
 
+import { refuseIfHidden } from '@/lib/hidden-gate';
 import { revalidatePath } from 'next/cache';
 import { asRpcClient } from '@/modules/fulfilment/commands';
 import { requireStaff } from '@/modules/identity/server/session';
@@ -57,6 +58,8 @@ const PLAN_HINTS = {
 /** All price lines of a draft version (quotation_lines_save replaces the set). */
 export async function saveQuotationLinesAction(_prev: Prev<QuotationSaveResult>, formData: FormData): Promise<QuotationActionResult<QuotationSaveResult>> {
   const staff = await requireStaff();
+  const hidden = refuseIfHidden('quotations');
+  if (hidden) return hidden;
   const parsed = parseQuotationLinesForm(formData);
   if (!parsed.ok) return qfail('invalid_input', parsed.fields);
   const wording = linesWordingFields(parsed.value.lines);
@@ -73,6 +76,8 @@ export async function saveQuotationLinesAction(_prev: Prev<QuotationSaveResult>,
 /** The typed quoted total of one option (DEC-34); empty clears it while drafting. */
 export async function saveQuotationTierTotalAction(_prev: Prev<QuotationSaveResult>, formData: FormData): Promise<QuotationActionResult<QuotationSaveResult>> {
   const staff = await requireStaff();
+  const hidden = refuseIfHidden('quotations');
+  if (hidden) return hidden;
   const parsed = parseQuotationTierTotalForm(formData);
   if (!parsed.ok) return qfail('invalid_input', parsed.fields);
   const v = parsed.value;
@@ -94,6 +99,8 @@ export async function saveQuotationTierTotalAction(_prev: Prev<QuotationSaveResu
 /** The payment schedule of one option (optional; must equal the typed total before sending). */
 export async function saveQuotationPlanAction(_prev: Prev<QuotationSaveResult>, formData: FormData): Promise<QuotationActionResult<QuotationSaveResult>> {
   const staff = await requireStaff();
+  const hidden = refuseIfHidden('quotations');
+  if (hidden) return hidden;
   const parsed = parseQuotationPlanForm(formData);
   if (!parsed.ok) return qfail('invalid_input', parsed.fields);
   const wording = planWordingFields(parsed.value.instalments);
@@ -113,6 +120,8 @@ export async function saveQuotationCostEstimatesAction(
   formData: FormData,
 ): Promise<QuotationActionResult<{ updated: number }>> {
   const staff = await requireStaff();
+  const hidden = refuseIfHidden('quotations');
+  if (hidden) return hidden;
   const parsed = parseQuotationCostEstimatesForm(formData);
   if (!parsed.ok) return qfail('invalid_input', parsed.fields);
   try {

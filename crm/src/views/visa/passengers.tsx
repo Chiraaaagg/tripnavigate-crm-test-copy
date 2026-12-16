@@ -40,7 +40,7 @@ export interface WorkCtx {
   actions: VisaWorkActions;
   /** The assignee may work (task in progress and theirs). */
   working: boolean;
-  /** Fee receipts, Send / Fix fee and other costs (also on a completed task for its last assignee: canManageFees). */
+  /** Fee receipts and other costs (also on a completed task for its last assignee: canManageFees). */
   managingFees: boolean;
   open: (p: Popup, returnFocusId?: string) => void;
   /** A popup's command succeeded: close it, show the result line, move focus there. */
@@ -102,6 +102,11 @@ function PassportLine({ a, working }: { a: VisaApplicant; working: boolean }) {
   return <span className="text-[0.8125rem] text-quiet">{working ? 'Passport no. not recorded' : 'Passport shown to the assigned executive'}</span>;
 }
 
+/*
+ * Declutter DC3: the owner removed "OK, checked" (24 November 2026), then brought it back on 3 December 2026 for one
+ * case only: a traveller held by the booking change (traveller_changed). The desk confirms the new name there and the
+ * hold clears. The database grants can.confirmTraveller only while that hold stands, so the button shows nowhere else.
+ */
 function TravellerChanged({ ctx, a }: { ctx: WorkCtx; a: VisaApplicant }) {
   const cmd = useCommand(ctx.actions.confirmTraveller);
   if (!a.travellerChanged) return null;
@@ -114,11 +119,7 @@ function TravellerChanged({ ctx, a }: { ctx: WorkCtx; a: VisaApplicant }) {
       </Notice>
       {a.can.confirmTraveller ? (
         <div>
-          <Button
-            size="sm"
-            loading={cmd.pending}
-            onClick={() => cmd.send((rid) => formOf(appTarget(ctx.ws, a), rid))}
-          >
+          <Button size="sm" loading={cmd.pending} onClick={() => cmd.send((rid) => formOf(appTarget(ctx.ws, a), rid))}>
             OK, checked<span className="sr-only"> for {nameOf(a)}</span>
           </Button>
         </div>

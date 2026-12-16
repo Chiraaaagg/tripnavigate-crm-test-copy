@@ -1,4 +1,4 @@
-import { Card, CardBody, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardBody, CardHeader, CardTitle } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { formatIst } from '../deal-labels';
 import { bySchedule, flightLabel, routeText, shortDate, timeRange } from './format';
@@ -9,7 +9,7 @@ import type { FlightWorkspace } from './types';
  * "Flight sector history" (prototype sectorHistoryCard): every sector the
  * flights ever had, including replaced, rejected, withdrawn and removed ones,
  * with who travels on it and the change remark. No amounts for anyone
- * (fixes FV:800 vs FV:2208).
+ * (fixes FV:800 vs FV:2208). Declutter DC3: no card description.
  */
 
 export function SectorHistoryCard({ ws }: { ws: FlightWorkspace }) {
@@ -22,7 +22,6 @@ export function SectorHistoryCard({ ws }: { ws: FlightWorkspace }) {
         <CardHeader>
           <div className="min-w-0">
             <CardTitle id="sector-history-heading">Flight sector history</CardTitle>
-            <CardDescription>Every flight these travellers had, with its outcome. No amounts are shown here.</CardDescription>
           </div>
         </CardHeader>
         <CardBody>

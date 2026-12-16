@@ -10,7 +10,7 @@ import { featuresPageModel } from '@/modules/settings/server/queries';
 import { SETTINGS_TEXT } from '@/modules/settings/text';
 import { switchStates } from './batch4-settings-fixtures';
 import { previewVisaCountAction, previewVisaUncountedAction } from './batch4-settings-preview-actions';
-import type { NoticeInbox, NoticesConfig } from '@/views/notices/types';
+import type { NoticeInbox, NoticeItem, NoticesConfig } from '@/views/notices/types';
 import { StaffShell, type ShellViewer } from '@/views/StaffShell';
 import { TallyMappingLoading, TallyMappingNoAccess, TallyMappingView, type TallyMappingPreview } from '@/views/tally-mapping/mapping';
 import type { TallyMappingPageView } from '@/views/tally-mapping/types';
@@ -113,6 +113,63 @@ function bell(inbox: NoticeInbox, preview: Omit<NonNullable<NoticesConfig['previ
   );
 }
 
+/*
+ * Declutter (DC6): the bell after the declutter. The new "package approved" notice, the reworded review notices,
+ * and two older notices whose pages are now closed (supplier payments, go-ahead): they keep their text and are
+ * not deleted, but show no "Open" link (noticeHref returns null for a hidden address). Synthetic rows only.
+ */
+const dcId = (n: number) => `d${String(n).padStart(7, '0')}-0000-4000-8000-${String(n).padStart(12, '0')}`;
+const dcAgo = (m: number) => new Date(Date.parse('2026-12-03T08:00:00Z') - m * 60_000).toISOString();
+function dcNotice(seq: number, over: Partial<NoticeItem>): NoticeItem {
+  return {
+    noticeId: dcId(1000 + seq),
+    seq,
+    kind: 'task_new',
+    priority: 'normal',
+    escalated: false,
+    createdAt: dcAgo(100 - seq),
+    readAt: null,
+    doneAt: null,
+    resolvedAt: null,
+    resolvedReason: null,
+    dealId: dcId(500 + seq),
+    dealReference: `SYN-JOD-2${seq}`,
+    taskId: null,
+    department: null,
+    params: { dealReference: `SYN-JOD-2${seq}` },
+    link: { kind: 'deal', id: dcId(500 + seq) },
+    ...over,
+  };
+}
+export const DC_BELL_INBOX: NoticeInbox = {
+  enabled: true,
+  unreadCount: 5,
+  urgentCount: 1,
+  latestSeq: 15,
+  soundOn: false,
+  items: [
+    dcNotice(15, { kind: 'review_returned', priority: 'urgent', createdAt: dcAgo(2), params: { dealReference: 'SYN-JOD-215', status: 'returned' } }),
+    dcNotice(14, { kind: 'package_approved', department: 'purchase', taskId: dcId(414), createdAt: dcAgo(14), params: { dealReference: 'SYN-JOD-214', department: 'purchase', status: '3' }, link: { kind: 'task', id: dcId(414) } }),
+    dcNotice(13, { kind: 'review_approved', createdAt: dcAgo(40), params: { dealReference: 'SYN-JOD-213', status: 'approved' } }),
+    // Older notices of closed areas: text kept, no link.
+    dcNotice(12, { kind: 'payment_to_record', createdAt: dcAgo(70), params: { refNo: 'SP-2026-000043' }, link: { kind: 'supplier_payment', id: dcId(43) } }),
+    dcNotice(11, { kind: 'go_ahead_decided', createdAt: dcAgo(110), params: { dealReference: 'SYN-JOD-211', status: 'approved' }, link: { kind: 'go_ahead', id: dcId(611) } }),
+  ],
+};
+const dcPurchaseViewer: ShellViewer = { displayName: 'Synthetic Purchase Jodhpur', primaryRole: 'Purchase', primaryBranch: 'Jodhpur', canAdministerStaff: false, canManageGrants: false };
+function dcBell(view: 'inbox' | 'history'): ReactNode {
+  const config: NoticesConfig = {
+    api: { inbox: NOOP, history: NOOP, mark: NOOP, markAllRead: NOOP, setSound: NOOP, setPopups: NOOP },
+    realtime: null,
+    preview: { inbox: DC_BELL_INBOX, history: { enabled: true, items: DC_BELL_INBOX.items.map((n) => ({ ...n, readAt: dcAgo(1), doneAt: dcAgo(1) })), nextBefore: null }, open: true, view },
+  };
+  return (
+    <StaffShell viewer={dcPurchaseViewer} currentPath="/app/purchase" notices={config}>
+      <PageHeader title="Purchase" description="The bell after the declutter: new package notices, and older notices of closed pages without a link." />
+    </StaffShell>
+  );
+}
+
 const refused = (message: string, field: string) => ({ ok: false, code: 'invalid_input', message, field }) as unknown as DeskResult;
 
 
@@ -164,8 +221,9 @@ const states: Record<string, () => ReactNode> = {
   /* R1 Features: switch rows, the notices switch, the confirm dialog */
   'acc2-settings-features': () => features(),
   'acc2-settings-features-dialog': () => features({ preview: { key: 'intake_prompt_enabled', open: true } }),
+  // Declutter (DC6): Referral drafts has no row any more; the refusal is shown on a money rule switch (reason required).
   'acc2-settings-features-refused': () =>
-    features({ preview: { key: 'referral_drafts', open: true, reason: 'Pilot', result: { ok: false, code: 'invalid_input', fields: ['reason'], message: SETTINGS_TEXT.refusedReason } } }),
+    features({ preview: { key: 'package_single_approval', open: true, reason: 'Pilot', result: { ok: false, code: 'invalid_input', fields: ['reason'], message: SETTINGS_TEXT.refusedReason } } }),
   'acc2-settings-features-not-authorized': () =>
     features({ preview: { key: 'service_items_enabled', open: true, reason: 'Owner APPROVE in chat (synthetic).', result: { ok: false, code: 'not_authorized', message: SETTINGS_TEXT.refusedNotAuthorized } } }),
   'acc2-settings-features-visa-dialog': () => features({ preview: { key: 'visa_passport_tasks_enabled', open: true } }),
@@ -180,6 +238,9 @@ const states: Record<string, () => ReactNode> = {
   'acc2-settings-bell-popups-blocked': () => bell(INBOX_SOUND_ON, { popupsOn: true, popupPermission: 'denied' }),
   'acc2-settings-bell-popups-unsupported': () => bell(INBOX_SOUND_ON, { popupsOn: true, popupPermission: 'unsupported' }),
   'acc2-settings-bell-all-off': () => bell(INBOX_ACCOUNTS_ALL_OFF, { popupsOn: false, popupPermission: 'granted' }),
+  /* Declutter (DC6): the bell's new and reworded notices; closed addresses show as plain text. */
+  'dc-bell-notices': () => dcBell('inbox'),
+  'dc-bell-history': () => dcBell('history'),
   'acc2-settings-bell-audio-locked': () => bell({ ...INBOX_ACCOUNTS, soundOn: true }, { popupsOn: true, popupPermission: 'granted', audioLocked: true }),
 };
 

@@ -1,3 +1,4 @@
+import { assertAreaOpen } from '@/lib/hidden-gate';
 import { customerDocumentPdfResponse } from '@/modules/customer-documents/server/download';
 
 /**
@@ -7,6 +8,7 @@ import { customerDocumentPdfResponse } from '@/modules/customer-documents/server
  * refusal; never cached.
  */
 export async function GET(_request: Request, ctx: { params: Promise<{ id: string; documentId: string }> }): Promise<Response> {
+  assertAreaOpen('customer_documents');
   const { id, documentId } = await ctx.params;
   return customerDocumentPdfResponse(id, documentId);
 }

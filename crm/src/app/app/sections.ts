@@ -1,3 +1,4 @@
+import type { KeptApprovalsCounts } from '@/modules/approvals/contracts';
 import type { MyWorkCounts } from '@/modules/fulfilment/contracts';
 import { SETTINGS_PREFIX, settingsHomeHref, settingsTabsFor } from '@/modules/settings/contracts';
 import type { SupplierMoneyHomeCounts } from '@/modules/supplier-money/contracts';
@@ -10,6 +11,7 @@ import {
   accountsSectionsFor,
 } from '@/views/accounts-desk/sections';
 import type { ShellViewer } from '@/views/StaffShell';
+import { isHiddenAddress } from './hidden-areas';
 
 /*
  * UX redesign R1 (build plan 4.4, CQ-7): the one list of "sections this
@@ -25,15 +27,17 @@ import type { ShellViewer } from '@/views/StaffShell';
  * decides access on its own.
  *
  * Groups (design plan 1.1, owner answer C1 and D5): a top group without a
- * heading (Home, Approvals), Sales, Desks, Accounts (the six sections), and
- * Settings pinned at the bottom. A group shows only when the person has a
- * link in it; a group with one link shows no heading.
+ * heading (Home, Approvals), Sales, Desks, Accounts, and Settings pinned at
+ * the bottom. A group shows only when the person has a link in it; a group
+ * with one link shows no heading.
  *
- * R2: Itineraries is a tab on the Quotations page (C5), so it has no menu
- * link of its own any more. /app/itineraries stays a working address: it is
- * one of the Quotations link's pageTabs (marks Quotations as current, passes
- * mayOpenAddress, stays in reachableAddresses for the same people as before).
- * Payment requests and Rate contracts keep their own links until R3.
+ * Declutter (build contract section 3, owner 3 December 2026): Sales has
+ * Leads and Deals; Desks has Purchase tasks, Flight tasks, Visa and passport
+ * tasks and Suppliers; Accounts has Packages to approve and Customer
+ * payments; a Manager has Approvals. Quotations, Itineraries, Dues, Payment
+ * requests, Rate contracts and the other Accounts sections are hidden areas
+ * (hidden-areas.ts): no link, and no address under a hidden area is ever
+ * offered, marked current or reachable from here.
  *
  * Plain data and pure functions only (no reads), so the browser bundle can
  * use it too. Icons are named here, next to the link (CQ-6); NavLinks maps
@@ -75,14 +79,10 @@ export type SectionKey =
   | 'approvals'
   | 'leads'
   | 'deals'
-  | 'quotations'
-  | 'own-dues'
   | 'purchase'
-  | 'payment-requests'
   | 'flight'
   | 'visa'
   | 'suppliers'
-  | 'rate-contracts'
   | `accounts:${AccountsSectionKey}`
   | 'settings';
 
@@ -96,8 +96,9 @@ export interface SectionLink {
   prefixes?: readonly string[];
   /**
    * Addresses shown as tabs on this link's page that once had a menu link of
-   * their own (R2: Itineraries on the Quotations page). They mark this link
-   * as current, pass mayOpenAddress and count as reachable addresses.
+   * their own. They mark this link as current, pass mayOpenAddress and count
+   * as reachable addresses. (None since the declutter: R2's Itineraries tab
+   * on Quotations is a hidden area.)
    */
   pageTabs?: readonly string[];
   /** The words read after the count ("3 waiting"). */
@@ -114,21 +115,10 @@ export type MenuCounts = AccountsCounts;
 
 const ACCOUNTS_ICON: Record<AccountsSectionKey, SectionIcon> = {
   'to-check': 'clipboard-check',
-  'money-in': 'arrow-down-to-line',
-  'money-out': 'arrow-up-from-line',
-  'cash-bank': 'landmark',
-  records: 'folder-search',
-  tally: 'book-check',
+  'customer-payments': 'receipt-text',
 };
 
-/** The Accounts sections this person may open; "Dues" alone (Sales, own Deals) moves to the Sales group. */
-function accountsSectionsOf(v: SectionsViewer): { sections: AccountsSection[]; ownDuesInSales: boolean } {
-  const withoutOwnDues = accountsSectionsFor({ ...v, canSeeOwnDues: false });
-  if (v.canSeeOwnDues && withoutOwnDues.length === 0) return { sections: [], ownDuesInSales: true };
-  return { sections: accountsSectionsFor(v), ownDuesInSales: false };
-}
-
-/** The address of the pinned Settings link: the person's first Settings area, as settingsHomeHref gives it (none: no Settings link). */
+/** The address of the pinned Settings link: the person's first open Settings area, as settingsHomeHref gives it (none: no Settings link). */
 function settingsHref(v: SectionsViewer): string | null {
   const tabs = settingsTabsFor({
     canAdministerStaff: v.canAdministerStaff,
@@ -138,7 +128,22 @@ function settingsHref(v: SectionsViewer): string | null {
     canManageFinancePolicy: !!v.canManageFinancePolicy,
     canImport: !!v.canImport,
   });
-  return settingsHomeHref(tabs);
+  return settingsHomeHref(tabs.filter((t) => !isHiddenAddress(t.href)));
+}
+
+/** A link without any hidden address; null when its own address is hidden. */
+function withoutHidden(link: SectionLink): SectionLink | null {
+  if (isHiddenAddress(link.href)) return null;
+  const open = (list: readonly string[] | undefined) => list?.filter((h) => !isHiddenAddress(h));
+  const prefixes = open(link.prefixes);
+  const pageTabs = open(link.pageTabs);
+  const tabs = open(link.tabs);
+  return {
+    ...link,
+    ...(prefixes ? { prefixes } : {}),
+    ...(pageTabs ? { pageTabs } : {}),
+    ...(tabs ? { tabs } : {}),
+  };
 }
 
 /**
@@ -148,31 +153,25 @@ function settingsHref(v: SectionsViewer): string | null {
  */
 export function sectionsFor(v: SectionsViewer): SectionLink[] {
   const out: SectionLink[] = [];
-  const add = (link: SectionLink) => out.push(link);
+  const add = (link: SectionLink) => {
+    const open = withoutHidden(link);
+    if (open) out.push(open);
+  };
 
   add({ key: 'home', href: '/app', label: 'Home', group: 'top', icon: 'house' });
   if (v.canSeeApprovals) add({ key: 'approvals', href: '/app/approvals', label: 'Approvals', group: 'top', icon: 'list-checks', countWord: 'waiting for you' });
 
   if (v.canSeeLeads) add({ key: 'leads', href: '/app/leads', label: 'Leads', group: 'sales', icon: 'inbox' });
   add({ key: 'deals', href: '/app/deals', label: 'Deals', group: 'sales', icon: 'briefcase' });
-  if (v.canSeeQuotations) {
-    add({ key: 'quotations', href: '/app/quotations', label: 'Quotations', group: 'sales', icon: 'file-text', countWord: 'drafts to finish', pageTabs: ['/app/itineraries'] });
-  }
-  const { sections, ownDuesInSales } = accountsSectionsOf(v);
-  if (ownDuesInSales) add({ key: 'own-dues', href: '/app/accounts/dues', label: 'Dues', group: 'sales', icon: 'calendar-clock' });
 
   if (v.canSeePurchaseTasks) add({ key: 'purchase', href: '/app/purchase', label: 'Purchase tasks', group: 'desks', icon: 'clipboard-list', countWord: 'not taken yet' });
-  if (v.canSeePurchasePayments) add({ key: 'payment-requests', href: '/app/purchase/payments', label: 'Payment requests', group: 'desks', icon: 'receipt-text' });
   if (v.canSeeFlightTasks) add({ key: 'flight', href: '/app/flight', label: 'Flight tasks', group: 'desks', icon: 'plane', countWord: 'waiting' });
   if (v.canSeeVisaDesk) add({ key: 'visa', href: '/app/visa', label: 'Visa and passport tasks', group: 'desks', icon: 'stamp', countWord: 'waiting' });
   if (v.canSeePurchaseTasks) add({ key: 'suppliers', href: '/app/purchase/suppliers', label: 'Suppliers', group: 'desks', icon: 'building-2' });
-  // N5: one fixed place for Rate contracts (next to Suppliers) for Purchase, Managers and Accounts alike.
-  if (v.canSeePurchaseTasks || v.canSeeAccountsDesk) {
-    add({ key: 'rate-contracts', href: '/app/purchase/rate-contracts', label: 'Rate contracts', group: 'desks', icon: 'scroll-text' });
-  }
 
-  for (const s of sections) {
-    const tabs = s.tabs.map((t) => t.href);
+  for (const s of accountsSectionsFor(v)) {
+    const tabs = s.tabs.map((t) => t.href).filter((h) => !isHiddenAddress(h));
+    if (tabs.length === 0) continue;
     add({ key: `accounts:${s.key}`, href: tabs[0]!, label: s.label, group: 'accounts', icon: ACCOUNTS_ICON[s.key], prefixes: tabs, tabs, countWord: 'waiting' });
   }
 
@@ -204,6 +203,7 @@ const pathOf = (href: string) => href.split(/[?#]/)[0]!.replace(/\/+$/, '') || '
  * still checks access on its own.
  */
 export function mayOpenAddress(v: SectionsViewer, href: string): boolean {
+  if (isHiddenAddress(href)) return false;
   const path = pathOf(href);
   return sectionsFor(v).some((s) =>
     [s.href, ...(s.prefixes ?? []), ...(s.pageTabs ?? [])].some((p) => {
@@ -278,10 +278,11 @@ export function groupCount(group: Pick<MenuGroup, 'links'>): number | 'unknown' 
 
 /**
  * The current link: the longest of each link's address and extra prefixes
- * that equals the path or sits above it. "/app" marks only Home.
+ * that equals the path or sits above it. "/app" marks only Home. A hidden
+ * address marks no link (Settings does not light up on Accounts settings).
  */
 export function currentMenuKey(links: ReadonlyArray<Pick<SectionLink, 'key' | 'href' | 'prefixes' | 'pageTabs'>>, path: string | null | undefined): SectionKey | undefined {
-  if (!path) return undefined;
+  if (!path || isHiddenAddress(path)) return undefined;
   const p = pathOf(path);
   let best: { key: SectionKey; length: number } | undefined;
   for (const link of links) {
@@ -312,7 +313,6 @@ export interface MenuCountRoles {
   visa: boolean;
   accounts: boolean;
   branchManager: boolean;
-  quotations: boolean;
 }
 
 /** The result of one existing read: its value, or 'failed' when it could not be read. Absent = not read (not for this person). */
@@ -320,6 +320,8 @@ export interface MenuCountSources {
   myWork?: MyWorkCounts | 'failed';
   supplierMoney?: SupplierMoneyHomeCounts | 'failed';
   flight?: FlightMenuCounts | 'failed';
+  /** The Manager's kept approvals (costs, fares, cancellations, changes). */
+  approvals?: KeptApprovalsCounts | 'failed';
 }
 
 const num = (n: unknown): n is number => typeof n === 'number' && Number.isFinite(n) && n >= 0;
@@ -331,8 +333,12 @@ const num = (n: unknown): n is number => typeof n === 'number' && Number.isFinit
  * Home) are never added up, so Deals has no count. A failed read gives
  * 'unknown' on the addresses it would have counted; a count the database
  * returned as null (not for this person) gives nothing. Several disjoint
- * counts for one list (supplier payments to approve, to record, to verify)
- * are summed.
+ * counts for one list are summed.
+ *
+ * Declutter (build contract section 3): Packages to approve counts the
+ * bookings waiting for the Accounts check; Customer payments counts the
+ * reported payments to check plus the receipts still only recorded;
+ * Approvals keeps the Manager's approvals count. No hidden list has a count.
  */
 export function menuCountsFrom(src: MenuCountSources, roles: MenuCountRoles): MenuCounts {
   const out: Record<string, number | 'unknown'> = {};
@@ -354,31 +360,23 @@ export function menuCountsFrom(src: MenuCountSources, roles: MenuCountRoles): Me
   if (roles.purchase && src.supplierMoney !== undefined) put('/app/purchase', moneyFailed, [money?.purchaseTasksNotTaken]);
   if (roles.flight && src.flight !== undefined) put('/app/flight', flightFailed, [flight?.flightDealsNotTaken, flight?.flightDealsMine]);
   if (roles.visa && src.myWork !== undefined) put('/app/visa', workFailed, [work?.visaTasksWaiting]);
-  if (roles.quotations && src.myWork !== undefined) put('/app/quotations', workFailed, [work?.quotationDraftsToFinish]);
-  if (roles.branchManager && src.supplierMoney !== undefined) put('/app/approvals', moneyFailed, [money?.managerApprovals ?? money?.requestsToApprove]);
-  if (roles.accounts) {
-    if (src.myWork !== undefined) {
-      // "Bookings to review" is waitingForMe only when Accounts is the one role it counts for (as on Home).
-      const reviewsOnly = !roles.bookings && !roles.purchase && !roles.visa;
-      put('/app/accounts', workFailed, [work?.receiptsToVerify, reviewsOnly ? work?.waitingForMe : null]);
-      put('/app/accounts/claims', workFailed, [work?.claimsToProcess]);
-      put('/app/accounts/expenses', workFailed, [work?.expensesToReview]);
-    }
-    if (src.supplierMoney !== undefined) {
-      put('/app/accounts/go-ahead', moneyFailed, [money?.goAheadToApprove]);
-      put('/app/accounts/supplier-payments', moneyFailed, [money?.supplierPaymentsToApprove, money?.supplierPaymentsToRecord, money?.supplierPaymentsToVerify]);
-      put('/app/accounts/supplier-invoices', moneyFailed, [money?.supplierDocumentsToReview]);
-      put('/app/accounts/funding', moneyFailed, [money?.fundingToApprove, money?.fundingToRecover]);
-    }
+  if (roles.branchManager && src.approvals !== undefined) put('/app/approvals', src.approvals === 'failed', [src.approvals === 'failed' ? null : src.approvals.total]);
+  if (roles.accounts && src.myWork !== undefined) {
+    // "Packages waiting" is waitingForMe only when Accounts is the one role it counts for (as on Home).
+    const reviewsOnly = !roles.bookings && !roles.purchase && !roles.visa;
+    put('/app/accounts', workFailed, [reviewsOnly ? work?.waitingForMe : null]);
+    put('/app/accounts/claims', workFailed, [work?.claimsToProcess, work?.receiptsToVerify]);
   }
+  for (const href of Object.keys(out)) if (isHiddenAddress(href)) delete out[href];
   return out;
 }
 
 /** Which existing reads the menu needs for these roles (so a person with none of them costs no read). */
-export function menuCountReads(roles: MenuCountRoles): { myWork: boolean; supplierMoney: boolean; flight: boolean } {
+export function menuCountReads(roles: MenuCountRoles): { myWork: boolean; supplierMoney: boolean; flight: boolean; approvals: boolean } {
   return {
-    myWork: roles.visa || roles.quotations || roles.accounts,
-    supplierMoney: roles.purchase || roles.branchManager || roles.accounts,
+    myWork: roles.visa || roles.accounts,
+    supplierMoney: roles.purchase,
     flight: roles.flight,
+    approvals: roles.branchManager,
   };
 }

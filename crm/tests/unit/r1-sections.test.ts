@@ -2,6 +2,7 @@ import { existsSync, readdirSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { HIDDEN_AREAS, isHiddenAddress } from '@/app/app/hidden-areas';
 import { accountsDeskLinks, homeWorkRoles, shellPermissions } from '@/app/app/shell-permissions';
 import {
   currentMenuKey,
@@ -33,6 +34,11 @@ import { legacyMenuHrefs } from './helpers/legacy-menu';
  * the addresses the menu offered before R1 (legacyMenuHrefs, a frozen copy):
  * the old flags were each written to match their page's own gate, so the
  * regrouping adds no link to a page that refuses the person and loses none.
+ *
+ * Declutter (build contract sections 2 and 3, owner 3 December 2026): the
+ * hidden areas (src/app/app/hidden-areas.ts) leave the menu. The oracle stays
+ * frozen; the menu must now offer exactly its addresses less the hidden ones,
+ * so the declutter removes links and adds none.
  */
 
 const HC = 'entity-holiday-chacha';
@@ -112,11 +118,11 @@ function hasPage(dir: string, segments: string[]): boolean {
 }
 
 describe('sectionsFor: the one list of sections a person may see', () => {
-  it(`offers each of ${PEOPLE.length} role combinations exactly the addresses the menu offered before R1 (no new link, none lost)`, () => {
+  it(`offers each of ${PEOPLE.length} role combinations exactly the addresses the menu offered before R1, less the hidden areas (no new link, no open one lost)`, () => {
     const wrong: string[] = [];
     for (const { name, viewer } of PEOPLE) {
       const now = [...reachableAddresses(viewer)].sort();
-      const before = [...new Set(legacyMenuHrefs(viewer))].sort();
+      const before = [...new Set(legacyMenuHrefs(viewer).filter((h) => !isHiddenAddress(h)))].sort();
       if (JSON.stringify(now) !== JSON.stringify(before)) wrong.push(`${name}: now ${now.join(' ')} | before ${before.join(' ')}`);
     }
     expect(wrong).toEqual([]);
@@ -134,10 +140,63 @@ describe('sectionsFor: the one list of sections a person may see', () => {
       for (const finance of [[HC], []]) {
         const links = sectionsFor(viewerOf(staff(roles.map((roleCode) => ({ roleCode }))), finance));
         expect(links.filter((l) => l.group === 'accounts'), roles.join('+')).toEqual([]);
-        expect(links.map((l) => l.key), roles.join('+')).not.toContain('leads');
-        expect(links.map((l) => l.key), roles.join('+')).not.toContain('quotations');
+        expect(links.map((l) => l.href), roles.join('+')).not.toContain('/app/leads');
+        expect(links.map((l) => l.href), roles.join('+')).not.toContain('/app/quotations');
       }
     }
+  });
+
+  it('declutter: no person gets a link, tab, page tab or prefix under a hidden area', () => {
+    const wrong: string[] = [];
+    for (const { name, viewer } of PEOPLE) {
+      for (const l of sectionsFor(viewer)) {
+        for (const href of [l.href, ...(l.tabs ?? []), ...(l.pageTabs ?? []), ...(l.prefixes ?? [])]) {
+          if (isHiddenAddress(href)) wrong.push(`${name}: ${l.key} ${href}`);
+        }
+      }
+    }
+    expect(wrong).toEqual([]);
+  });
+
+  it('declutter: the menu per role is the one in build contract section 3', () => {
+    const labels = (roles: string[], finance = [HC]) =>
+      menuFor(viewerOf(staff(roles.map((roleCode) => ({ roleCode }))), finance)).groups.map((g) => [g.label, g.links.map((l) => l.label)]);
+    expect(labels(['sales'])).toEqual([
+      ['', ['Home']],
+      ['Sales', ['Leads', 'Deals']],
+    ]);
+    expect(labels(['purchase'])).toEqual([
+      ['', ['Home']],
+      ['', ['Deals']],
+      ['Desks', ['Purchase tasks', 'Suppliers']],
+    ]);
+    expect(labels(['flight'])).toEqual([
+      ['', ['Home']],
+      ['', ['Deals']],
+      ['', ['Flight tasks']],
+    ]);
+    expect(labels(['visa'])).toEqual([
+      ['', ['Home']],
+      ['', ['Deals']],
+      ['', ['Visa and passport tasks']],
+    ]);
+    expect(labels(['accounts'])).toEqual([
+      ['', ['Home']],
+      ['', ['Deals']],
+      ['Accounts', ['Packages to approve', 'Customer payments']],
+    ]);
+    expect(labels(['manager'])).toEqual([
+      ['', ['Home', 'Approvals']],
+      ['Sales', ['Leads', 'Deals']],
+      ['Desks', ['Purchase tasks', 'Flight tasks', 'Visa and passport tasks', 'Suppliers']],
+    ]);
+    // No "Bills", "Notices", "Reports", Quotations, Dues, Payment requests or Rate contracts link for anyone.
+    const every = new Set(PEOPLE.flatMap((p) => sectionsFor(p.viewer).map((l) => l.label)));
+    for (const gone of ['Bills', 'Notices', 'Reports', 'Quotations', 'Itineraries', 'Dues', 'Payment requests', 'Rate contracts', 'To check', 'Money in', 'Money out', 'Cash and bank', 'Records', 'Tally']) {
+      expect(every.has(gone), gone).toBe(false);
+    }
+    // No Purchase tasks for Sales.
+    expect(labels(['sales']).flatMap(([, l]) => l)).not.toContain('Purchase tasks');
   });
 
   it('puts each link in its group, in order: top, Sales, Desks, Accounts, then Settings', () => {
@@ -150,33 +209,29 @@ describe('sectionsFor: the one list of sections a person may see', () => {
     }
   });
 
-  it('Accounts: six sections at most; each opens its first tab and marks every tab current', () => {
+  it('Accounts: two links, Packages to approve and Customer payments; hidden pages mark no link current', () => {
     const v = viewerOf(staff([{ roleCode: 'accounts' }]), [HC]);
     const accounts = sectionsFor(v).filter((l) => l.group === 'accounts');
-    expect(accounts.map((l) => [l.label, l.href])).toEqual([
-      ['To check', '/app/accounts'],
-      ['Money in', '/app/accounts/dues'],
-      ['Money out', '/app/accounts/go-ahead'],
-      ['Cash and bank', '/app/accounts/cash'],
-      ['Records', '/app/accounts/records'],
-      ['Tally', '/app/accounts/tally'],
+    expect(accounts.map((l) => [l.key, l.label, l.href])).toEqual([
+      ['accounts:to-check', 'Packages to approve', '/app/accounts'],
+      ['accounts:customer-payments', 'Customer payments', '/app/accounts/claims'],
     ]);
     const links = sectionsFor(v);
-    expect(currentMenuKey(links, '/app/accounts/claims')).toBe('accounts:to-check');
-    expect(currentMenuKey(links, '/app/accounts/customers/C-1')).toBe('accounts:to-check');
-    expect(currentMenuKey(links, '/app/accounts/supplier-invoices')).toBe('accounts:money-out');
-    expect(currentMenuKey(links, '/app/accounts/small-balances/monthly')).toBe('accounts:money-in');
-    expect(currentMenuKey(links, '/app/accounts/destinations')).toBe('accounts:cash-bank');
+    expect(currentMenuKey(links, '/app/accounts')).toBe('accounts:to-check');
+    expect(currentMenuKey(links, '/app/accounts/deals/BX-1')).toBe('accounts:to-check');
+    expect(currentMenuKey(links, '/app/accounts/claims')).toBe('accounts:customer-payments');
     expect(currentMenuKey(links, '/app')).toBe('home');
-    expect(currentMenuKey(links, '/app/purchase/rate-contracts/RC-1')).toBe('rate-contracts');
+    for (const hidden of ['/app/accounts/customers/C-1', '/app/accounts/supplier-invoices', '/app/accounts/small-balances/monthly', '/app/accounts/destinations', '/app/purchase/rate-contracts/RC-1', '/app/admin/accounts']) {
+      expect(currentMenuKey(links, hidden), hidden).toBeUndefined();
+    }
   });
 
-  it('Sales with Dues of their own Deals only: "Dues" in the Sales group, no Accounts group', () => {
+  it('Sales with Dues of their own Deals: no Dues link and no Accounts group (Dues is hidden)', () => {
     const v = viewerOf(staff([{ roleCode: 'sales' }]), [HC]);
     expect(v.canSeeOwnDues).toBe(true);
     const menu = menuFor(v);
     expect(menu.groups.map((g) => g.key)).toEqual(['top', 'sales']);
-    expect(menu.groups[1]!.links.map((l) => l.label)).toEqual(['Leads', 'Deals', 'Quotations', 'Dues']);
+    expect(menu.groups[1]!.links.map((l) => l.label)).toEqual(['Leads', 'Deals']);
   });
 
   it('a group with one link has no heading; with more it has its name', () => {
@@ -186,8 +241,9 @@ describe('sectionsFor: the one list of sections a person may see', () => {
       ['sales', ''],
       ['desks', ''],
     ]);
+    // Declutter: the Manager's view-only Accounts tabs (dues, documents, small balances, records) are hidden.
     const manager = menuFor(viewerOf(staff([{ roleCode: 'manager' }]), [HC]));
-    expect(manager.groups.map((g) => g.label)).toEqual(['', 'Sales', 'Desks', 'Accounts']);
+    expect(manager.groups.map((g) => g.label)).toEqual(['', 'Sales', 'Desks']);
   });
 
   it('maySeeSection and mayOpenAddress give the menu’s answer for Home and page gates', () => {
@@ -202,28 +258,29 @@ describe('sectionsFor: the one list of sections a person may see', () => {
     expect(mayOpenAddress(accounts, '/app/accounts/deals/BX-1')).toBe(true);
     expect(mayOpenAddress(accounts, '/app')).toBe(true);
     expect(mayOpenAddress(accounts, '/app/approvals')).toBe(false);
+    // Declutter: a hidden address under an open link's prefix is never offered.
+    expect(mayOpenAddress(accounts, '/app/accounts/dues')).toBe(false);
+    expect(mayOpenAddress(accounts, '/app/accounts/customers/C-1')).toBe(false);
+    expect(mayOpenAddress(accounts, '/app/accounts/records?kinds=receipt')).toBe(false);
   });
 
-  it('R2: Itineraries has no menu link but stays reachable as a tab of the Quotations page', () => {
+  it('declutter: Quotations and Itineraries are not reachable for anyone, and every hidden prefix fails mayOpenAddress', () => {
     const sales = viewerOf(staff([{ roleCode: 'sales' }]), [HC]);
     const links = sectionsFor(sales);
     expect(links.map((l) => l.label)).not.toContain('Itineraries');
-    expect(links.find((l) => l.key === 'quotations')?.pageTabs).toEqual(['/app/itineraries']);
-    expect(reachableAddresses(sales)).toContain('/app/itineraries');
-    expect(mayOpenAddress(sales, '/app/itineraries')).toBe(true);
-    expect(mayOpenAddress(sales, '/app/itineraries/IT-1/preview')).toBe(true);
-    expect(currentMenuKey(links, '/app/itineraries')).toBe('quotations');
-    expect(currentMenuKey(links, '/app/itineraries/IT-1/preview')).toBe('quotations');
-    expect(currentMenuKey(links, '/app/quotations/new')).toBe('quotations');
-    // Not for a desk role (same rule as the Quotations link).
-    const purchase = viewerOf(staff([{ roleCode: 'purchase' }]), [HC]);
-    expect(reachableAddresses(purchase)).not.toContain('/app/itineraries');
-    expect(mayOpenAddress(purchase, '/app/itineraries')).toBe(false);
+    expect(links.map((l) => l.label)).not.toContain('Quotations');
+    expect(reachableAddresses(sales)).not.toContain('/app/itineraries');
+    expect(reachableAddresses(sales)).not.toContain('/app/quotations');
+    expect(currentMenuKey(links, '/app/quotations/new')).toBeUndefined();
+    const examples = HIDDEN_AREAS.flatMap((a) => a.prefixes.map((p) => p.replace(/\[[^\]]+\]/g, 'X-1')));
+    for (const { name, viewer } of PEOPLE) {
+      for (const href of examples) expect(mayOpenAddress(viewer, href), `${name} ${href}`).toBe(false);
+    }
   });
 });
 
 describe('menu counts from the existing reads', () => {
-  const NONE: MenuCountRoles = { bookings: false, purchase: false, flight: false, visa: false, accounts: false, branchManager: false, quotations: false };
+  const NONE: MenuCountRoles = { bookings: false, purchase: false, flight: false, visa: false, accounts: false, branchManager: false };
   const work = (extra: Partial<MyWorkCounts>): MyWorkCounts => ({
     waitingForMe: 0,
     returnedToMe: 0,
@@ -254,25 +311,17 @@ describe('menu counts from the existing reads', () => {
     ...extra,
   });
 
-  it('Accounts: each list gets its own count; disjoint stages are added; Bookings to review joins To check when Accounts is the only role counted', () => {
+  it('Accounts: Packages to approve counts the bookings waiting; Customer payments adds reported payments and receipts still recorded; no hidden list has a count', () => {
     const counts = menuCountsFrom(
       {
-        myWork: work({ waitingForMe: 4, receiptsToVerify: 2, claimsToProcess: 1, expensesToReview: 0 }),
-        supplierMoney: money({ goAheadToApprove: 3, supplierPaymentsToApprove: 1, supplierPaymentsToRecord: 2, supplierPaymentsToVerify: null, supplierDocumentsToReview: 5, fundingToApprove: 0, fundingToRecover: 1 }),
+        myWork: work({ waitingForMe: 4, receiptsToVerify: 2, claimsToProcess: 1, expensesToReview: 3 }),
+        supplierMoney: money({ goAheadToApprove: 3, supplierPaymentsToApprove: 1, supplierPaymentsToRecord: 2, supplierDocumentsToReview: 5, fundingToApprove: 1, fundingToRecover: 1 }),
       },
       { ...NONE, accounts: true },
     );
-    expect(counts).toEqual({
-      '/app/accounts': 6,
-      '/app/accounts/claims': 1,
-      '/app/accounts/expenses': 0,
-      '/app/accounts/go-ahead': 3,
-      '/app/accounts/supplier-payments': 3,
-      '/app/accounts/supplier-invoices': 5,
-      '/app/accounts/funding': 1,
-    });
-    // With Sales too, waitingForMe mixes roles: only the receipts count for To check.
-    expect(menuCountsFrom({ myWork: work({ waitingForMe: 4, receiptsToVerify: 2 }) }, { ...NONE, accounts: true, bookings: true })['/app/accounts']).toBe(2);
+    expect(counts).toEqual({ '/app/accounts': 4, '/app/accounts/claims': 3 });
+    // With Sales too, waitingForMe mixes roles: Packages has no count rather than a wrong one.
+    expect(menuCountsFrom({ myWork: work({ waitingForMe: 4, receiptsToVerify: 2 }) }, { ...NONE, accounts: true, bookings: true })).toEqual({ '/app/accounts/claims': 2 });
   });
 
   it('a failed read shows "count not known" only on the lists it would have counted; a null count shows nothing', () => {
@@ -280,42 +329,49 @@ describe('menu counts from the existing reads', () => {
     expect(counts['/app/accounts']).toBe('unknown');
     expect(counts['/app/accounts/claims']).toBe('unknown');
     expect(counts['/app/accounts/go-ahead']).toBeUndefined();
+    expect(menuCountsFrom({ myWork: work({ claimsToProcess: null, receiptsToVerify: null }) }, { ...NONE, accounts: true, bookings: true })).toEqual({});
     expect(menuCountsFrom({ flight: 'failed' }, { ...NONE, flight: true })).toEqual({ '/app/flight': 'unknown' });
   });
 
   it('each desk gets only its own count; a Purchase person never gets an Accounts or Approvals count', () => {
     const src = {
       myWork: work({ waitingForMe: 9, receiptsToVerify: 2, visaTasksWaiting: 4, quotationDraftsToFinish: 1 }),
-      supplierMoney: money({ purchaseTasksNotTaken: 3, goAheadToApprove: 7, managerApprovals: 2 }),
+      supplierMoney: money({ purchaseTasksNotTaken: 3, goAheadToApprove: 7, managerApprovals: 9 }),
       flight: { flightDealsNotTaken: 2, flightDealsMine: 1 },
+      approvals: { costs: 1, fares: 0, cancellations: 1, changes: 0, total: 2 },
     };
     expect(menuCountsFrom(src, { ...NONE, purchase: true })).toEqual({ '/app/purchase': 3 });
     expect(menuCountsFrom(src, { ...NONE, flight: true })).toEqual({ '/app/flight': 3 });
     expect(menuCountsFrom(src, { ...NONE, visa: true })).toEqual({ '/app/visa': 4 });
-    expect(menuCountsFrom(src, { ...NONE, branchManager: true, quotations: true })).toEqual({ '/app/approvals': 2, '/app/quotations': 1 });
-    // Deals has no count: its Home rows overlap, and the menu never invents a total.
-    expect(Object.keys(menuCountsFrom(src, { ...NONE, bookings: true, quotations: true }))).toEqual(['/app/quotations']);
+    // DC5: the Approvals count is the kept approvals total, never the old supplier-money count.
+    expect(menuCountsFrom(src, { ...NONE, branchManager: true })).toEqual({ '/app/approvals': 2 });
+    expect(menuCountsFrom({ ...src, approvals: 'failed' }, { ...NONE, branchManager: true })).toEqual({ '/app/approvals': 'unknown' });
+    expect(menuCountsFrom({ ...src, approvals: undefined }, { ...NONE, branchManager: true })).toEqual({});
+    // Deals has no count (its Home rows overlap, the menu never invents a total); Quotations is hidden.
+    expect(menuCountsFrom(src, { ...NONE, bookings: true })).toEqual({});
   });
 
-  it('only the reads a person needs are made (Super Admin and Sales without quotations: none)', () => {
-    expect(menuCountReads(NONE)).toEqual({ myWork: false, supplierMoney: false, flight: false });
-    expect(menuCountReads({ ...NONE, purchase: true })).toEqual({ myWork: false, supplierMoney: true, flight: false });
-    expect(menuCountReads({ ...NONE, accounts: true })).toEqual({ myWork: true, supplierMoney: true, flight: false });
-    expect(menuCountReads({ ...NONE, flight: true })).toEqual({ myWork: false, supplierMoney: false, flight: true });
+  it('only the reads a person needs are made (Super Admin and Sales: none)', () => {
+    expect(menuCountReads(NONE)).toEqual({ myWork: false, supplierMoney: false, flight: false, approvals: false });
+    expect(menuCountReads({ ...NONE, bookings: true })).toEqual({ myWork: false, supplierMoney: false, flight: false, approvals: false });
+    expect(menuCountReads({ ...NONE, purchase: true })).toEqual({ myWork: false, supplierMoney: true, flight: false, approvals: false });
+    expect(menuCountReads({ ...NONE, accounts: true })).toEqual({ myWork: true, supplierMoney: false, flight: false, approvals: false });
+    expect(menuCountReads({ ...NONE, branchManager: true })).toEqual({ myWork: false, supplierMoney: false, flight: false, approvals: true });
+    expect(menuCountReads({ ...NONE, flight: true })).toEqual({ myWork: false, supplierMoney: false, flight: true, approvals: false });
     const roles = homeWorkRoles(staff([{ roleCode: 'super_admin' }]), [HC]);
-    expect(menuCountReads({ ...roles, quotations: false })).toEqual({ myWork: false, supplierMoney: false, flight: false });
+    expect(menuCountReads(roles)).toEqual({ myWork: false, supplierMoney: false, flight: false, approvals: false });
   });
 
-  it('menuFor: an Accounts section shows the sum of its tabs and opens the first tab with something waiting', () => {
+  it('menuFor: each Accounts link shows its own count; a hidden address never gets one', () => {
     const v = viewerOf(staff([{ roleCode: 'accounts' }]), [HC]);
-    const counts: MenuCounts = { '/app/accounts/go-ahead': 0, '/app/accounts/supplier-invoices': 4, '/app/accounts/funding': 'unknown', '/app/accounts/claims': 'unknown' };
+    const counts: MenuCounts = { '/app/accounts': 3, '/app/accounts/go-ahead': 7, '/app/accounts/supplier-invoices': 4, '/app/accounts/claims': 'unknown' };
     const accounts = menuFor(v, counts).groups.find((g) => g.key === 'accounts')!;
-    const out = accounts.links.find((l) => l.key === 'accounts:money-out')!;
-    expect(out).toMatchObject({ count: 4, href: '/app/accounts/supplier-invoices' });
-    expect(accounts.links.find((l) => l.key === 'accounts:to-check')).toMatchObject({ count: 'unknown', href: '/app/accounts' });
-    expect(accounts.links.find((l) => l.key === 'accounts:tally')).toMatchObject({ count: null, href: '/app/accounts/tally' });
+    expect(accounts.links.map((l) => [l.key, l.href, l.count])).toEqual([
+      ['accounts:to-check', '/app/accounts', 3],
+      ['accounts:customer-payments', '/app/accounts/claims', 'unknown'],
+    ]);
     // A folded group shows its total; "unknown" only when nothing in it is known.
-    expect(groupCount(accounts)).toBe(4);
+    expect(groupCount(accounts)).toBe(3);
     expect(groupCount({ links: [{ count: 'unknown' }, { count: null }] as never })).toBe('unknown');
     expect(groupCount({ links: [{ count: null }] as never })).toBeNull();
   });

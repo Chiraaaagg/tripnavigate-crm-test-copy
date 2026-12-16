@@ -1,3 +1,4 @@
+import { isHiddenAddress, isHiddenArea } from '@/app/app/hidden-areas';
 import type { NoticeDepartment, NoticeItemDTO } from './contracts';
 
 /**
@@ -5,6 +6,10 @@ import type { NoticeDepartment, NoticeItemDTO } from './contracts';
  * page applies its own access rules again; a notice never carries more than
  * the id the route needs. Returns null when the notice has no openable
  * target (the bell then shows the text without "Open").
+ *
+ * Declutter DC0: a link whose address falls under a hidden area
+ * (`src/app/app/hidden-areas.ts`) resolves to no link, so old notices of
+ * closed areas still show their text but never open a closed page.
  */
 
 const TASK_ROUTE: Record<NoticeDepartment, string> = {
@@ -17,9 +22,14 @@ function dealRef(item: { dealReference: string | null }): string {
   return item.dealReference ? `?dealReference=${encodeURIComponent(item.dealReference)}` : '';
 }
 
-export function noticeHref(
-  item: Pick<NoticeItemDTO, 'link' | 'department' | 'dealReference'> & Partial<Pick<NoticeItemDTO, 'kind' | 'dealId'>>,
-): string | null {
+type NoticeHrefItem = Pick<NoticeItemDTO, 'link' | 'department' | 'dealReference'> & Partial<Pick<NoticeItemDTO, 'kind' | 'dealId'>>;
+
+export function noticeHref(item: NoticeHrefItem): string | null {
+  const href = linkHref(item);
+  return href !== null && isHiddenAddress(href) ? null : href;
+}
+
+function linkHref(item: NoticeHrefItem): string | null {
   const link = item.link;
   if (!link) return null;
   const id = encodeURIComponent(link.id);
@@ -49,6 +59,8 @@ export function noticeHref(
     case 'refund':
       if (item.kind === 'refund_to_approve') return '/app/approvals?tab=refunds';
       if (item.kind === 'refund_payout_due') return '/app/accounts/refunds';
+      // Declutter: while Refunds is hidden the Deal page has no refund card, so the notice shows without a link.
+      if (isHiddenArea('refunds')) return null;
       return item.dealId ? `/app/deals/${encodeURIComponent(item.dealId)}?tab=money#refunds` : null;
     case 'customer_document':
       return `/app/accounts/documents${dealRef(item)}`;
@@ -59,9 +71,10 @@ export function noticeHref(
       return item.dealId ? `/app/deals/${encodeURIComponent(item.dealId)}` : null;
     // Accounts phase 3 (8.6): 40 the Deal documents card (Documents tab since UX redesign R2), 43 / 44 the
     // Deal messages card (Messages tab since R2), 41 / 42 small balances, 46 Settings > Customer messages
-    // (timer state). The older ?tab=services#... addresses still land on a "Moved to their own tabs" link.
+    // (timer state). Declutter: while Customer documents is hidden the Deal page has no documents card, so a
+    // document notice shows without a link.
     case 'deal_documents':
-      return `/app/deals/${id}?tab=documents#customer-documents`;
+      return isHiddenArea('customer_documents') ? null : `/app/deals/${id}?tab=documents#customer-documents`;
     case 'deal_messages':
       return `/app/deals/${id}?tab=messages#customer-messages`;
     case 'small_balances':

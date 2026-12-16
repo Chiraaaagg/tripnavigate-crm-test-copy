@@ -36,6 +36,20 @@ vi.mock('@/modules/documents/server/itinerary', async (importOriginal) => ({
 }));
 vi.mock('@/modules/documents/itinerary-adapter', () => ({ itineraryToEngine: (...a: unknown[]) => itineraryToEngine(...a) }));
 
+// Declutter (build contract section 2, "Hidden areas"): Branded itineraries (`itineraries`, /app/itineraries) are closed in release 1. Pages answer not found and
+// server actions refuse ("This part of the CRM is not available.") before any read; the code stays for later (hide, not
+// delete). The tests below keep that kept code covered with the area reopened for this file only (as a rollback would);
+// the "closed area" test checks the release 1 behaviour.
+const gate = vi.hoisted(() => ({ reopen: true }));
+vi.mock('@/app/app/hidden-areas', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/app/app/hidden-areas')>();
+  const keys: readonly string[] = ['itineraries'];
+  return {
+    ...actual,
+    isHiddenArea: (key: Parameters<typeof actual.isHiddenArea>[0]) => (gate.reopen && keys.includes(key) ? false : actual.isHiddenArea(key)),
+  };
+});
+
 const actions = await import('@/modules/itineraries/server/actions');
 const queries = await import('@/modules/itineraries/server/queries');
 const downloads = await import('@/modules/itineraries/server/downloads');
@@ -78,11 +92,25 @@ function rpcReplies(map: Record<string, RpcReply>) {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  gate.reopen = true;
   requireStaff.mockResolvedValue({ userId: USER, supabase: { rpc }, access: { userId: USER, memberships: [], rolePermissions: [], grants: [] } });
   storageFrom.mockReturnValue({ upload, createSignedUrl });
   adminFactory.mockReturnValue({ storage: { from: storageFrom } });
   upload.mockResolvedValue({ data: {}, error: null });
   createSignedUrl.mockResolvedValue({ data: { signedUrl: 'http://127.0.0.1:54321/storage/v1/object/sign/x?token=synthetic' }, error: null });
+});
+
+describe('declutter: the itineraries area is closed', () => {
+  it('create refuses in plain words; no database or storage call', async () => {
+    gate.reopen = false;
+    await expect(actions.createItineraryAction(null, form({ subjectKind: 'quotation', subjectId: Q, title: 'Goa itinerary', requestId: REQ }))).resolves.toMatchObject({
+      ok: false,
+      code: 'not_authorized',
+      message: 'This part of the CRM is not available.',
+    });
+    expect(rpc).not.toHaveBeenCalled();
+    expect(adminFactory).not.toHaveBeenCalled();
+  });
 });
 
 describe('create and source files', () => {

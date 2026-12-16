@@ -387,20 +387,34 @@ describe.skipIf(!speed)('Accounts phase 3 speed (database, contract 16.5)', () =
   it('automatic bill draft and checks add ≤ 100 ms; message and bill triggers together add ≤ 100 ms (receipt verify, review approve)', async () => {
     if (!seeded) return;
     // A perf Deal with an approved review and verified billing is not in the seed: verify a fresh cash receipt on a perf Deal
-    // (recorded by Accounts Jodhpur, verified by Accounts Jodhpur 2) inside each run.
+    // inside each run (switch Off: recorded by Accounts Jodhpur, verified by Accounts Jodhpur 2; switch On: see below).
     const deal = (await c.query<{ id: string; branch: string }>(`select d.id, d.branch_id as branch from public.deals d
       join public.accounts_booking_reviews a on a.deal_id = d.id and a.status = 'approved'
       where d.reference like 'SYN-PERF-%' order by d.reference
       limit 1 offset (select count(*) / 2 from public.deals x join public.accounts_booking_reviews y on y.deal_id = x.id and y.status = 'approved'
         where x.reference like 'SYN-PERF-%')`)).rows[0]!;
-    const setup = async () => {
-      await activatePhase2People();
-      const rec = await inTx<{ id: string }>(U.accountsJodhpur, 'select public.receipt_record($1, $2::jsonb, gen_random_uuid()) as r', [deal.id, JSON.stringify({
-        mode: 'cash', amountPaise: '100000', receivedOn: istToday(), branchId: deal.branch, collectorUserId: U.accountsJodhpur,
-        payerName: 'Synthetic Speed Payer', payerPan: `SPDQZ${String(Math.floor(Math.random() * 10000)).padStart(4, '0')}Q` })]);
-      return [rec.id];
-    };
-    const VERIFY = 'select public.receipt_verify($1, gen_random_uuid()) as r';
+    const cashFields = () => ({
+      mode: 'cash', amountPaise: '100000', receivedOn: istToday(), branchId: deal.branch, collectorUserId: U.accountsJodhpur,
+      payerName: 'Synthetic Speed Payer', payerPan: `SPDQZ${String(Math.floor(Math.random() * 10000)).padStart(4, '0')}Q` });
+    // Declutter R1-02 (owner decision 4 Dec 2026): while receipt_one_person is On (the seed sets it On) a cash
+    // receipt recorded with the old step can no longer be checked (no proof). The timed statement is then the
+    // one-step dc_receipt_record_checked with a synthetic payment reference, by Accounts Jodhpur 2: it records and
+    // verifies, so the same verify triggers fire; the switches-on minus switches-off difference still measures them.
+    const onePerson = (await c.query<{ one: boolean }>('select receipt_one_person as one from public.workflow_settings where id')).rows[0]?.one === true;
+    const setup = onePerson
+      ? async () => {
+        await activatePhase2People();
+        return [deal.id, JSON.stringify({ ...cashFields(), reference: `SYNSPD${String(Math.floor(Math.random() * 1e8)).padStart(8, '0')}` })];
+      }
+      : async () => {
+        await activatePhase2People();
+        const rec = await inTx<{ id: string }>(U.accountsJodhpur, 'select public.receipt_record($1, $2::jsonb, gen_random_uuid()) as r', [deal.id,
+          JSON.stringify(cashFields())]);
+        return [rec.id];
+      };
+    const VERIFY = onePerson
+      ? 'select public.dc_receipt_record_checked($1, $2::jsonb, gen_random_uuid()) as r'
+      : 'select public.receipt_verify($1, gen_random_uuid()) as r';
     const ACC_J2: Actor = { userId: U2.accountsJodhpur2 };
     await extraFrom('automatic bill draft and checks (receipt verify → Advance Invoice)', ACC_J2,
       async (on) => { await accountsSwitches(on); await messageSwitches(false); }, setup, VERIFY, 100);

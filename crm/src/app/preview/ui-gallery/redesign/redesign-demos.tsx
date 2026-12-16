@@ -78,7 +78,7 @@ export function SwitchRowsDemo() {
           />
         }
       />
-      <SwitchRow id="g-sw-unknown" name="Booking messages" effect="Sends the nine approved booking messages to customers." state="unknown" />
+      <SwitchRow id="g-sw-unknown" name="Booking messages" effect="Sends the approved booking messages to customers." state="unknown" />
       <SwitchRow
         id="g-sw-blocked"
         name="Bitrix sync scope"

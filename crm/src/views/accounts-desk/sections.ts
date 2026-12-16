@@ -1,24 +1,29 @@
 import type { ShellViewer } from '@/views/StaffShell';
 
 /*
- * D5: the six Accounts sections (owner answer D5: To check, Money in, Money
- * out, Cash and bank, Records, Tally). One list, lead-owned, read by the menu
- * (R1) and by the section tab strip on each Accounts page (ui/section-tabs.tsx).
+ * D5: the Accounts sections. One list, lead-owned, read by the menu (R1) and
+ * by the section tab strip on each Accounts page (ui/section-tabs.tsx).
+ *
+ * Declutter (build contract section 3, owner 3 December 2026): Accounts keeps
+ * two links, "Packages to approve" (/app/accounts) and "Customer payments"
+ * (/app/accounts/claims), each its own section with one tab, for the
+ * Accounts role. The other sections (Money in, Money out, Cash and bank,
+ * Records, Tally) and the Customers tab are hidden areas
+ * (src/app/app/hidden-areas.ts): they are no longer in ACCOUNTS_SECTIONS, so
+ * the menu never offers them. The hidden pages are kept (code stays, only
+ * the gate closes them), so their own tab strips keep the frozen tab lists
+ * in RETIRED_ACCOUNTS_SECTIONS; nobody can open those pages while the areas
+ * are closed.
  *
  * Every tab is an address that exists today; no page moves and no address
- * changes. Who sees a tab uses exactly the flags navItemsFor() reads today
- * (src/views/StaffShell.tsx, src/app/app/shell-permissions.ts): this file adds
- * no access rule. It is navigation only; every page, command and database
- * policy still decides access on its own. tests/unit/acc-sections.test.ts
- * proves both points (every address is a page; for every combination of
- * flags the visible tabs equal today's Accounts menu links).
- *
- * Tab lists follow design plan 1.1 and the approved prototype, limited to
- * pages that exist: the design plan's "Bills to release" (To check) has no
- * page of its own yet and is not listed; Rate contracts stays with Suppliers.
+ * changes. Navigation only; every page, command and database policy still
+ * decides access on its own. tests/unit/acc-sections.test.ts proves it.
  */
 
-export type AccountsSectionKey = 'to-check' | 'money-in' | 'money-out' | 'cash-bank' | 'records' | 'tally';
+export type AccountsSectionKey = 'to-check' | 'customer-payments';
+
+/** Sections removed by the declutter; hidden pages still name them. They have no tabs. */
+export type RetiredAccountsSectionKey = 'money-in' | 'money-out' | 'cash-bank' | 'records' | 'tally';
 
 /** The menu flags a tab depends on (the same names as ShellViewer). */
 export type AccountsSectionViewer = Pick<
@@ -34,7 +39,7 @@ export interface AccountsTab {
 }
 
 export interface AccountsSection {
-  key: AccountsSectionKey;
+  key: AccountsSectionKey | RetiredAccountsSectionKey;
   label: string;
   tabs: AccountsTab[];
 }
@@ -44,25 +49,29 @@ const desk = (v: AccountsSectionViewer) => !!v.canSeeAccountsDesk;
 // navItemsFor: the Manager's view-only links appear only when the desk links do not.
 const deskOrBranch = (v: AccountsSectionViewer) => !!v.canSeeAccountsDesk || !!v.canSeeBranchMoney;
 
-export const ACCOUNTS_SECTIONS: readonly AccountsSection[] = [
+export const ACCOUNTS_SECTIONS: ReadonlyArray<AccountsSection & { key: AccountsSectionKey }> = [
   {
     key: 'to-check',
-    label: 'To check',
-    tabs: [
-      { href: '/app/accounts', label: 'To check', visible: accounts },
-      { href: '/app/accounts/claims', label: 'Reported payments', visible: accounts },
-      { href: '/app/accounts/customers', label: 'Customers', visible: (v) => !!v.canCheckCustomers },
-    ],
+    label: 'Packages to approve',
+    tabs: [{ href: '/app/accounts', label: 'Packages to approve', visible: accounts }],
   },
+  {
+    key: 'customer-payments',
+    label: 'Customer payments',
+    tabs: [{ href: '/app/accounts/claims', label: 'Customer payments', visible: accounts }],
+  },
+];
+
+/**
+ * The sections removed by the declutter, exactly as they were, for the tab
+ * strips of the hidden pages only. Never read by the menu.
+ */
+export const RETIRED_ACCOUNTS_SECTIONS: ReadonlyArray<AccountsSection & { key: RetiredAccountsSectionKey }> = [
   {
     key: 'money-in',
     label: 'Money in',
     tabs: [
-      {
-        href: '/app/accounts/dues',
-        label: 'Dues',
-        visible: (v) => deskOrBranch(v) || !!v.canSeeOwnDues,
-      },
+      { href: '/app/accounts/dues', label: 'Dues', visible: (v) => deskOrBranch(v) || !!v.canSeeOwnDues },
       { href: '/app/accounts/documents', label: 'Customer documents', visible: deskOrBranch },
       { href: '/app/accounts/refunds', label: 'Refunds', visible: desk },
       { href: '/app/accounts/small-balances', label: 'Small balances', visible: deskOrBranch },
@@ -105,12 +114,13 @@ export const ACCOUNTS_SECTION_KEYS = ACCOUNTS_SECTIONS.map((s) => s.key);
 export type AccountsCounts = Readonly<Partial<Record<string, number | 'unknown'>>>;
 
 /** The sections this person may open, each with only their tabs; sections with no tab are left out. */
-export function accountsSectionsFor(viewer: AccountsSectionViewer): AccountsSection[] {
+export function accountsSectionsFor(viewer: AccountsSectionViewer): Array<AccountsSection & { key: AccountsSectionKey }> {
   return ACCOUNTS_SECTIONS.map((s) => ({ ...s, tabs: s.tabs.filter((t) => t.visible(viewer)) })).filter((s) => s.tabs.length > 0);
 }
 
-export function accountsSection(key: AccountsSectionKey): AccountsSection {
-  return ACCOUNTS_SECTIONS.find((s) => s.key === key)!;
+/** A section by key; a retired key gives its frozen tab list (hidden pages only). */
+export function accountsSection(key: AccountsSectionKey | RetiredAccountsSectionKey): AccountsSection {
+  return [...ACCOUNTS_SECTIONS, ...RETIRED_ACCOUNTS_SECTIONS].find((s) => s.key === key)!;
 }
 
 const pathOf = (href: string) => href.split(/[?#]/)[0]!.replace(/\/+$/, '') || '/';

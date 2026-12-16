@@ -91,7 +91,10 @@ export type FinanceErrorCode =
   // B1.1 revision (20261119000300): review, receipt and claim commands on a replaced version
   | 'version_superseded'
   // Accounts phase (20261203000110): return refused once the Deal is committed or tickets exist
-  | 'review_return_committed';
+  | 'review_return_committed'
+  // Declutter DC4 (20261214000410 / 0420): a command behind a switch that is Off; approval without billing details
+  | 'feature_off'
+  | 'billing_missing';
 
 /** SQLSTATE each token must arrive with; anything else maps to null (fail closed). */
 export const FINANCE_ERROR_STATES: Record<FinanceErrorCode, string | readonly string[]> = {
@@ -119,7 +122,71 @@ export const FINANCE_ERROR_STATES: Record<FinanceErrorCode, string | readonly st
   receipt_required: '55000',
   version_superseded: '55000',
   review_return_committed: '55000',
+  feature_off: '55000',
+  billing_missing: '55000',
 };
+
+/**
+ * Declutter (owner decision 4 Dec 2026, receipt_one_person On): a cash receipt that is recorded and checked
+ * in one step needs proof too, a proof file or a payment reference, at least one. The rule text is the
+ * one the Payments made form uses.
+ */
+export const CASH_PROOF_TEXT = {
+  rule: 'Add a proof file or a payment reference.',
+  reference: 'Enter the payment reference: 6 to 40 letters, digits, / or -.',
+  /** The cash proof file did not upload and no reference was typed: nothing is recorded. */
+  uploadFailed: 'The proof file could not be uploaded. Try again, or enter the payment reference instead.',
+  /** The cash proof file did not upload, but the typed reference proves the receipt. Follows the checked line. */
+  referenceOnly: 'The proof file could not be uploaded, so the payment reference is the proof.',
+  /**
+   * Verify on a cash receipt without proof (b6ae7373): the reason under the unavailable "Verify receipt"
+   * (review 3 R3-02) and the refusal from a stale screen. No proof can be added to a recorded cash receipt.
+   */
+  // Review 3 re-check N1: a correction, not a fresh receipt, so the amount does not count twice against the cash caps.
+  verify: 'This cash receipt has no proof, so it cannot be checked. Reject it as “Details entered wrongly”, then use “Record a correction” with proof.',
+  /**
+   * A cash receipt sent through a plain record step (a screen loaded before receipt_one_person was turned
+   * On) has no proof fields; the database refuses it (evidence_required, hint 'proof'; d8e1ad64).
+   */
+  reload: 'Cash now needs a proof file or a payment reference. Reload the page to add one.',
+  /** A payment reference is the proof (CI 47336579313): the receipt list's proof cell and the details line. */
+  referenceGiven: 'Payment reference given',
+} as const;
+
+/**
+ * The short proof summary of a receipt in the receipt list: file count, and "Payment reference given" when a
+ * payment reference is the proof (the reference text is never shown). Null: no proof at all.
+ */
+export function receiptProofSummary(files: number, hasPaymentReference: boolean | undefined): string | null {
+  const fileText = files > 0 ? `${files} ${files === 1 ? 'file' : 'files'}` : null;
+  if (hasPaymentReference) return fileText ? `${CASH_PROOF_TEXT.referenceGiven} · ${fileText}` : CASH_PROOF_TEXT.referenceGiven;
+  return fileText;
+}
+
+/**
+ * Review 3 R3-07: the value the cash "Payment reference" box starts with. After a refused attempt it is
+ * restored only when that attempt was cash; from a claim only when the claim is cash. A bank or UPI
+ * reference never becomes the proof of a cash receipt by switching the mode.
+ */
+export function cashReferenceDefault(restored: { mode: string; reference: string }, claim: { mode: string; reference: string | null } | null): string {
+  if (restored.mode !== '') return restored.mode === 'cash' ? restored.reference : '';
+  return claim?.mode === 'cash' ? (claim.reference ?? '') : '';
+}
+
+/**
+ * Whether a form answer is definitive, so the form issues a fresh requestId:
+ * success, or a refusal carrying a known finance code (a refusal writes
+ * nothing). upload_failed is definitive too (review 3 R3-03): the file did not
+ * store and nothing was recorded, so the retry must begin a new proof row
+ * instead of replaying the failed one. A reference-only cash receipt answers
+ * ok. Any other failure keeps the id, so a resubmit replays the committed
+ * result instead of recording a second receipt.
+ */
+export function isDefinitiveAnswer(result: { status: string; code?: string | null }, knownCodes: ReadonlySet<string>): boolean {
+  if (result.status === 'ok') return true;
+  if (result.status !== 'error' || !result.code) return false;
+  return result.code === 'upload_failed' || knownCodes.has(result.code);
+}
 
 export const FINANCE_ERROR_TEXT: Record<FinanceErrorCode, string> = {
   not_authorized: 'You do not have Accounts access for this record.',
@@ -149,6 +216,9 @@ export const FINANCE_ERROR_TEXT: Record<FinanceErrorCode, string> = {
   // Accounts phase (contract 5.2, owner answer H6)
   review_return_committed:
     'This booking cannot be returned: a supplier has already confirmed it. To stop or change the trip, ask the branch Manager to start a cancellation.',
+  // Declutter DC4
+  feature_off: 'This action is switched off. Ask the owner to turn it on.',
+  billing_missing: 'This Deal has no billing details yet. Ask Sales to add the Bill To details, then approve the package.',
 };
 
 /**
@@ -227,6 +297,12 @@ export interface AccountsQueueItem {
   reviewStatus: ReviewStatus | null;
   money: MoneySummary;
   updatedAt: string;
+  /**
+   * Declutter DC4 (20261214000430): open hotel tasks of the confirmed booking
+   * version, the hotels one "Approve package" covers. Present only while the
+   * package_single_approval switch is On.
+   */
+  hotelCount?: number;
 }
 
 export type AccountsQueueFilter = 'all' | 'needs_review' | 'returned' | 'awaiting_verification' | 'cheques_pending';
@@ -313,7 +389,8 @@ export interface BookingReviewView {
   reviewedByName: string | null;
   reviewedAt: string | null;
   canApprove: boolean;
-  approveBlock: ActionBlock | 'billing_not_verified';
+  /** Declutter DC4 (20261214000420): 'billing_missing' only while package_single_approval is On; then 'billing_not_verified' is never sent. */
+  approveBlock: ActionBlock | 'billing_not_verified' | 'billing_missing';
   /** Accounts phase (20261203000110): Return is offered (review not returned and the Deal not committed). */
   canReturn: boolean;
   /** Accounts phase (20261203000110): why Return is hidden after commitment; null otherwise. */
@@ -359,6 +436,11 @@ export interface ReceiptView {
   payerPanMasked: string | null;
   payerMobileMasked: string | null;
   reference: string | null;
+  /**
+   * A payment reference was given as the proof (cash, owner decision 4 Dec 2026). Only the flag; the
+   * reference text is never sent. Optional for older payloads and fixtures: missing means false.
+   */
+  hasPaymentReference?: boolean;
   chequeNumber: string | null;
   micrCode: string | null;
   chequeDate: string | null;
@@ -866,6 +948,15 @@ export const CLAIM_DISPLAY_STATUS_LABEL: Record<PaymentClaimDisplayStatus, { sal
   withdrawn: { sales: 'Withdrawn by Sales', accounts: 'Withdrawn by Sales' },
 };
 
+/**
+ * Declutter (owner, 3 December 2026; agent rule 10): while receipt_one_person is On one Accounts person
+ * records and checks a receipt, so the Sales words never mention a second check. Only the statuses whose
+ * words change are listed; switch Off keeps CLAIM_DISPLAY_STATUS_LABEL as it is.
+ */
+export const CLAIM_SALES_LABEL_ONE_PERSON: Partial<Record<PaymentClaimDisplayStatus, string>> = {
+  recorded: 'Receipt recorded, not checked yet',
+};
+
 export const CLAIM_ACTION_BLOCK_TEXT: Record<Exclude<ClaimActionBlock, null>, string> = {
   own_record: 'You reported this payment or you sell this deal, so another Accounts person must handle it.',
   deal_conflict: 'You own or sell this deal, so another Accounts person must handle it.',
@@ -890,6 +981,8 @@ export const CLAIM_ERROR_TEXT: Partial<Record<FinanceErrorCode, string>> = {
 export const CLAIM_TEXT = {
   // A-19
   disclaimer: 'Reported by Sales. Not money until a receipt is recorded and checked by a second Accounts person.',
+  // Declutter: the same line while receipt_one_person is On (brief: "Not money until Accounts records and checks a receipt.").
+  disclaimerOnePerson: 'Reported by Sales. Not money until Accounts records and checks a receipt.',
   accountsCallout:
     'Reported by Sales. Not money until a receipt is recorded and checked by a second Accounts person. Record the real receipt from it, or link a receipt already recorded.',
   reportedNotMoney: 'Reported by Sales (not money)',

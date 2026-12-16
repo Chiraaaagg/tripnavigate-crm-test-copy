@@ -97,7 +97,7 @@ function purchaseQueuePage(viewer: ShellViewer, canTake: boolean, show?: QueueSh
 const idProofsCard = <TravellerIdProofsCard state={ID_PROOFS} />;
 const purchaseWork = (
   <div className="flex flex-col gap-5">
-    <PurchaseWorkTab ws={inProgress} payments={null} actions={PB_ACTIONS} senderName="Synthetic Purchase Jodhpur" />
+    <PurchaseWorkTab ws={inProgress} actions={PB_ACTIONS} senderName="Synthetic Purchase Jodhpur" />
     <DepartmentCostCard taskId={hotelTask.taskId} department="purchase" costs={[]} canRecord={false} readOnlyReason={null} />
   </div>
 );
@@ -174,9 +174,9 @@ const STATES: Record<string, () => ReactNode> = {
   'b4-purchase-task-not-taken': () =>
     shell(purchase, '/app/purchase', <PurchaseTaskPage task={purchaseView(purchaseQueue[0]!)} tabs={tabsOf('details', { work: true, files: true, history: true })} />),
   'b4-purchase-task-confirmed': () =>
-    shell(purchase, '/app/purchase', <PurchaseTaskPage task={confirmedWs.task} tabs={tabsOf('work')} work={<PurchaseWorkTab ws={confirmedWs} payments={null} actions={PB_ACTIONS} senderName="Synthetic Purchase Jodhpur" />} />),
+    shell(purchase, '/app/purchase', <PurchaseTaskPage task={confirmedWs.task} tabs={tabsOf('work')} work={<PurchaseWorkTab ws={confirmedWs} actions={PB_ACTIONS} senderName="Synthetic Purchase Jodhpur" />} />),
   'b4-purchase-task-manager': () =>
-    shell(manager, '/app/purchase', <PurchaseTaskPage task={managerView.task} managerReadOnly tabs={tabsOf('work')} work={<PurchaseWorkTab ws={managerView} payments={null} actions={PB_ACTIONS} senderName="Synthetic Purchase Jodhpur" />} />),
+    shell(manager, '/app/purchase', <PurchaseTaskPage task={managerView.task} managerReadOnly tabs={tabsOf('work')} work={<PurchaseWorkTab ws={managerView} actions={PB_ACTIONS} senderName="Synthetic Purchase Jodhpur" />} />),
   'b4-purchase-task-manager-details': () => shell(manager, '/app/purchase', <PurchaseTaskPage task={managerView.task} managerReadOnly tabs={tabsOf('details')} />),
   // Sales opening a Purchase task: status only, no tab bar (R11).
   'b4-purchase-task-sales': () => shell(sales, '/app/deals', <PurchaseTaskPage task={{ ...confirmedWs.task, assignedToYou: false }} tabs={tabsOf('details', { work: false, files: false, history: false })} />),

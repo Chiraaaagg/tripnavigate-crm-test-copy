@@ -62,8 +62,9 @@ export const DONE_CHECKLIST: Array<{ token: string; label: string }> = [
   { token: 'tickets_pending', label: 'Every traveller confirmed on every active flight' },
   { token: 'traveller_changed', label: 'Ticket names match the booking' },
   { token: 'fare_approval_pending', label: 'No fares waiting for the Manager' },
-  { token: 'payment_missing', label: 'Every ticket batch is paid or has an approved payment request' },
-  { token: 'payment_returned', label: 'No payment returned by Accounts' },
+  // DC3: the fare is paid outside the CRM and recorded under "Payments made" (one payment made on the Deal counts).
+  { token: 'payment_missing', label: 'The fare payment is recorded' },
+  { token: 'payment_returned', label: 'The fare payment is recorded again' },
   { token: 'eticket_missing', label: 'E-tickets attached' },
 ];
 
@@ -71,7 +72,8 @@ export const PROGRESS_LABEL: Record<ProgressKey, string> = {
   take: 'Take',
   approvals: 'Approvals',
   tickets: 'Confirm tickets',
-  payment: 'Pay supplier',
+  // DC3: the step links to the "Payments made" card.
+  payment: 'Payments',
   etickets: 'Attach e-tickets',
   done: 'Flight done',
 };

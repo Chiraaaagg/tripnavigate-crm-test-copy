@@ -10,7 +10,6 @@ import { PageHeader } from '@/components/ui/page-header';
 import { QueueToolbar, type QueueChip } from '@/components/ui/queue-toolbar';
 import { RecordHeader, type NextButton } from '@/components/ui/record-header';
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import type { TabItem } from '@/components/ui/tabs';
 import type { TimelineItem } from '@/components/ui/timeline';
 import { dateRangeText, dayText, plural } from '@/lib/format';
 import {
@@ -37,9 +36,10 @@ import {
   type RowNext,
 } from './department/queue-show';
 import { QueueNothingMatches, QueueRowButton } from './department/queue-parts';
+import { QueueTakeButton } from './department/queue-take';
+import type { DecisionAction } from './accounts/supplier-forms';
 import {
   budgetText as departmentBudgetText,
-  InternalTaskLine,
   QueueEmpty,
   QueueShowTabs,
   TaskFilesPanel,
@@ -53,24 +53,26 @@ import {
 import { ClaimTaskForm } from './purchase-forms';
 import { factsSummary, ServiceTypePill } from './service-labels';
 import { WhatSalesBookedCard } from './purchase/what-sales-booked';
-import { GO_AHEAD_LABEL, goAheadOf, GoAheadBadge } from './purchase/go-ahead';
+import { bookingWaitsForPackage, goAheadOf, GoAheadBadge, PACKAGE_APPROVED_TEXT, PACKAGE_WAITING_TEXT, waitingForPackage } from './purchase/go-ahead';
 
 /*
  * Purchase screens (Direction A Batch 4, screen plan PU-01 / PU-02, DA-16,
  * DA-270 to DA-273; R3 redesign C1, 18 Nov 2026). The DTOs have no selling
  * price, margin or proof field at all; these views add none and start no read.
  *
- * List (design plan 1.2, C2): one muted line, pill tabs Not taken · Mine · All
- * (+ Payment requests for Purchase, DM-19), one toolbar row (search, status
- * chips, sort "Soonest travel first"), one row per task: What · Dates ·
- * Approved budget · Status (one badge + one plain fact) · Next step (words +
- * one row button) · Taken by · Deal. Search, chips and sort work only on the
- * rows the database already returned (`?show=&q=&chip=&sort=`).
+ * List (design plan 1.2, C2; declutter DC3): pill tabs Not taken · Mine · All
+ * (no Payment requests tab: supplier payments are recorded on each task), one
+ * toolbar row (search, status chips, sort "Soonest travel first"), one row per
+ * task: What · Dates · Approved budget · Status (one badge + one plain fact) ·
+ * Next step (words + one row button; "Take" takes the task in the row) · Who ·
+ * Deal. Search, chips and sort work only on the rows the database already
+ * returned (`?show=&q=&chip=&sort=`).
  *
  * Task (C4, O6): the shared record header (back link · kind and Deal; title,
- * type, status, go-ahead, taken by; "Next:" with the one primary) around the
- * frozen Work form; pill link tabs Details · Work · Files · History (no counts,
- * no Money tab). A status-only viewer (Sales, Accounts) gets no tab bar.
+ * type, status, package approval, taken by; "Next:" with the one primary)
+ * around the frozen Work form; pill link tabs Details · Work · Files · History
+ * (no counts, no Money tab). A status-only viewer (Sales, Accounts) gets no
+ * tab bar.
  */
 
 /** A budget of zero means none was entered (the database treats it as "budget missing"), never an approved ₹0.00. */
@@ -78,10 +80,6 @@ export function budgetText(paise: string): string {
   return departmentBudgetText(paise);
 }
 
-/** DA-273 list line (Purchase also handles transfers and activities, so it names them). */
-export const PURCHASE_QUEUE_NOTE = 'Hotels, transfers and activities from submitted bookings. Each counts as booked only after you record the supplier’s confirmation.';
-/** The branch Manager (and anyone else who only follows progress). */
-export const PURCHASE_QUEUE_FOLLOW_NOTE = 'Purchase colleagues take these tasks. You can follow progress here.';
 
 function travellers(t: PurchaseTaskSummary['travellers']): string {
   const adults = plural(t.adults, 'adult');
@@ -94,18 +92,18 @@ const linkClass = cn('rounded-chip font-semibold text-brand-strong underline-off
 // Queue: pure helpers (unit-tested in tests/unit/purchase-queue.test.ts)
 // ---------------------------------------------------------------------------
 
-/** Status chips, from the task rows and the go-ahead flags only (no extra read). */
-export const PURCHASE_QUEUE_CHIPS = ['goahead', 'returned', 'open', 'confirmed', 'cancelled'] as const;
+/** Status chips, from the task rows and the queue flags only (no extra read). Prototype QCHIPS, 3 Dec 2026. */
+export const PURCHASE_QUEUE_CHIPS = ['goahead', 'budget', 'open', 'confirmed', 'cancelled'] as const;
 export type PurchaseQueueChip = (typeof PURCHASE_QUEUE_CHIPS)[number];
 export const PURCHASE_CHIP_LABEL: Record<PurchaseQueueChip, string> = {
-  goahead: 'Waiting for go-ahead',
-  returned: 'Go-ahead returned',
+  goahead: PACKAGE_WAITING_TEXT,
+  budget: 'Price above budget',
   open: 'Not booked yet',
   confirmed: 'Confirmed',
   cancelled: 'Trip cancelled',
 };
 
-export const PURCHASE_SEARCH_PLACEHOLDER = 'Deal, hotel, service or place';
+export const PURCHASE_SEARCH_PLACEHOLDER = 'Deal, hotel, supplier or place';
 
 type Flags = Record<string, PurchaseQueueFlags>;
 
@@ -113,14 +111,23 @@ function goAheadFor(t: PurchaseTaskSummary, flags: Flags): GoAheadState | null {
   return flags[t.taskId]?.goAheadState ?? goAheadOf(t);
 }
 
+/**
+ * The final rate is above the approved budget and waits for the branch Manager. Read from an optional
+ * `overBudgetWaiting` queue flag; today's flag read does not send it, so the chip stays hidden until it does.
+ */
+export function purchaseOverBudgetWaiting(t: PurchaseTaskSummary, flags: Flags): boolean {
+  const flag = flags[t.taskId] as (PurchaseQueueFlags & { overBudgetWaiting?: unknown }) | undefined;
+  return flag?.overBudgetWaiting === true || (t as { overBudgetWaiting?: unknown }).overBudgetWaiting === true;
+}
+
 export function purchaseChipMatches(chip: PurchaseQueueChip, t: PurchaseTaskSummary, flags: Flags): boolean {
   const confirmed = t.status === 'supplier_confirmed';
   const ga = goAheadFor(t, flags);
   switch (chip) {
     case 'goahead':
-      return !confirmed && ga === 'pending';
-    case 'returned':
-      return !confirmed && (ga === 'returned' || ga === 'stale');
+      return !confirmed && t.serviceType === 'hotel' && waitingForPackage(ga);
+    case 'budget':
+      return !confirmed && purchaseOverBudgetWaiting(t, flags);
     case 'open':
       return !confirmed && (t.assignedToYou || !!t.assigneeName);
     case 'confirmed':
@@ -164,11 +171,14 @@ export function purchaseQueueModel(all: readonly PurchaseTaskSummary[], show: Qu
 }
 
 /** The second status fact beside the one badge, as plain words (never a second badge). */
-export function purchaseSecondFact(t: PurchaseTaskSummary, flags: Flags): string | null {
+export function purchaseSecondFact(t: PurchaseTaskSummary, flags: Flags, canTakeTasks = true): string | null {
   if (flags[t.taskId]?.tripCancelled) return 'Trip cancelled';
   if (t.status === 'supplier_confirmed') return null;
+  if (purchaseOverBudgetWaiting(t, flags)) return canTakeTasks ? 'Price above budget · waiting for Manager' : 'Price above budget · your approval';
+  if (t.serviceType !== 'hotel') return null;
   const ga = goAheadFor(t, flags);
-  return ga === 'pending' || ga === 'returned' || ga === 'stale' || ga === 'approved' ? GO_AHEAD_LABEL[ga] : null;
+  if (waitingForPackage(ga)) return PACKAGE_WAITING_TEXT;
+  return ga === 'approved' ? PACKAGE_APPROVED_TEXT : null;
 }
 
 /** Queue "Next step": words in the task page's own terms, and one row button when the viewer can act. */
@@ -182,14 +192,14 @@ function purchaseRowNextFor(t: PurchaseTaskSummary, flags: Flags, canTakeTasks: 
   const href = `/app/purchase/${t.taskId}`;
   if (t.status === 'supplier_confirmed') return { text: 'Nothing waiting' };
   if (!t.assignedToYou && !t.assigneeName) {
-    return canTakeTasks ? { text: 'Take this task', button: { label: 'Open to take', href } } : { text: 'Purchase takes this task' };
+    // DC3: "Take" takes the task from the row; the fallback link opens the task (where the header takes it).
+    return canTakeTasks ? { text: 'Take this task', take: true, button: { label: 'Take', href, primary: true } } : { text: 'Purchase takes this task' };
   }
   if (!t.assignedToYou) return { text: `${t.assigneeName} works on it` };
   const work = { label: 'Continue', href: `${href}?tab=work` };
   if (flags[t.taskId]?.tripCancelled) return { text: 'Enter what the supplier keeps and refunds', button: work };
-  const ga = goAheadFor(t, flags);
-  if (ga === 'pending') return { text: 'Wait for the Accounts go-ahead' };
-  if (ga === 'returned' || ga === 'stale') return { text: 'Send the booking request again', button: work };
+  if (purchaseOverBudgetWaiting(t, flags)) return { text: 'Wait for the branch Manager to approve the final rate', button: work };
+  if (t.serviceType === 'hotel' && bookingWaitsForPackage(goAheadFor(t, flags))) return { text: 'Wait for Accounts to approve the package, then send the booking request', button: work };
   return { text: 'Continue on the Work tab', button: work };
 }
 
@@ -212,6 +222,7 @@ export function PurchaseQueuePage({
   show,
   flags = {},
   query = { q: '', chip: null, sort: 'soonest' },
+  takeAction,
 }: {
   queue: PurchaseQueueView;
   /** The viewer holds the Purchase role. Sales and managers only follow progress. */
@@ -222,6 +233,8 @@ export function PurchaseQueuePage({
   flags?: Flags;
   /** R3: `?q=&chip=&sort=` (parseQueueQuery). Omitted = no search, no chip, soonest travel first. */
   query?: QueueQuery<PurchaseQueueChip>;
+  /** DC3: the claim action behind the row's "Take" (the route passes claimPurchaseTaskAction, the gallery a stub). Absent = "Take" is a link to the task. */
+  takeAction?: DecisionAction;
 }) {
   const current = show ?? parseQueueShow(undefined, canTakeTasks);
   const all = queue.tasks;
@@ -240,12 +253,10 @@ export function PurchaseQueuePage({
   const keep: Record<string, string> = {};
   if (showParam) keep.show = showParam;
   if (query.chip) keep.chip = query.chip;
-  // DM-19: Payment requests is a tab beside the task lists (Purchase only; no count here, this page reads only tasks).
-  const extra: TabItem[] = canTakeTasks ? [{ href: '/app/purchase/payments', label: 'Payment requests', tour: 'purchase-payment-requests-tab' }] : [];
   const noun = `${allHotel ? 'hotel ' : ''}${rows.length === 1 ? 'task' : 'tasks'}`;
   return (
     <div className="font-sans text-base text-copy">
-      <PageHeader eyebrow="Purchase" title="Purchase tasks" description={canTakeTasks ? PURCHASE_QUEUE_NOTE : PURCHASE_QUEUE_FOLLOW_NOTE} />
+      <PageHeader eyebrow="Purchase" title="Purchase tasks" />
       <QueueShowTabs
         basePath={base}
         show={current}
@@ -253,7 +264,6 @@ export function PurchaseQueuePage({
         counts={counts}
         label="Purchase task filters"
         keep={{ q: query.q, sort: query.sort }}
-        extra={extra}
         variant="pill"
       />
       {all.length > 0 ? (
@@ -297,13 +307,13 @@ export function PurchaseQueuePage({
                 <TableHead className="px-3" data-tour="queue-next-step" data-tour-fallback="queue-first-row">
                   Next step
                 </TableHead>
-                <TableHead className="px-3">Taken by</TableHead>
+                <TableHead className="px-3">Who</TableHead>
                 <TableHead className="px-3">Deal</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {rows.map((t, i) => {
-                const fact = purchaseSecondFact(t, flags);
+                const fact = purchaseSecondFact(t, flags, canTakeTasks);
                 const next = purchaseRowNext(t, flags, canTakeTasks);
                 return (
                   <TableRow key={t.taskId} className="align-top" data-tour={i === 0 ? 'queue-first-row' : undefined}>
@@ -331,11 +341,16 @@ export function PurchaseQueuePage({
                     </TableCell>
                     <TableCell label="Next step" className="px-3 align-top">
                       <span className="flex flex-col items-start gap-2 max-sm:items-end">
-                        <span className="text-sm text-copy">{next.text}</span>
-                        {next.button ? <QueueRowButton href={next.button.href} label={next.button.label} context={t.itemTitle} /> : null}
+                        {/* DC3: a "Take" button speaks for itself; the words are not repeated beside it. */}
+                        {next.take && next.button ? null : <span className="text-sm text-copy">{next.text}</span>}
+                        {next.take && takeAction ? (
+                          <QueueTakeButton taskId={t.taskId} context={t.itemTitle} action={takeAction} workHref={`/app/purchase/${t.taskId}?tab=work`} />
+                        ) : next.button ? (
+                          <QueueRowButton href={next.button.href} label={next.button.label} context={t.itemTitle} primary={next.button.primary} />
+                        ) : null}
                       </span>
                     </TableCell>
-                    <TableCell label="Taken by" className="px-3 align-top">
+                    <TableCell label="Who" className="px-3 align-top">
                       {takenByText(t)}
                     </TableCell>
                     <TableCell label="Deal" className="px-3 align-top text-sm">
@@ -410,12 +425,6 @@ function PurchaseDetails({ task, idProofs }: { task: PurchaseTaskView; idProofs?
           <dd className={ddClass}>{task.dealReference}</dd>
           <dt className={dtClass}>Branch</dt>
           <dd className={ddClass}>{task.branchName}</dd>
-          <dt className={dtClass}>Booking version</dt>
-          <dd className={ddClass}>{task.versionNo}</dd>
-          <dt className={dtClass}>Confirmed</dt>
-          <dd className={ddClass}>
-            {formatIst(task.confirmedAt)} by {task.confirmedByName}
-          </dd>
           <dt className={dtClass}>Task created</dt>
           <dd className={ddClass}>{formatIst(task.createdAt)}</dd>
         </dl>
@@ -459,7 +468,6 @@ const STEP_BY_TEXT: Readonly<Record<string, PurchaseNextStep>> = {
   'ask the supplier for rates, then add each rate you get': 'add-rate',
   'choose the final rate': 'final-rate',
   'send the booking request from the final rate, then record the supplier’s confirmation': 'booking-request',
-  'send the booking request again': 'booking-request',
   'record the supplier’s confirmation': 'confirmation',
 };
 
@@ -504,7 +512,7 @@ export function PurchaseTaskPage({
   history?: TaskHistoryVM | null;
   /** The branch Manager reading a Purchase task (DA-272). */
   managerReadOnly?: boolean;
-  /** Purchase build: the hotel's Accounts go-ahead (from the workspace read; absent for viewers without it). */
+  /** The hotel's package approval (from the workspace read; absent for viewers without it). */
   goAheadState?: GoAheadState | null;
   /** Purchase build: the "Next:" line computed from the workspace (purchaseNextText); default = the task-only line. */
   nextText?: string;
@@ -541,10 +549,6 @@ export function PurchaseTaskPage({
     : statusOnly
       ? `You can view this. Purchase in ${task.branchName} can change it.`
       : undefined;
-  const thing = task.serviceType === 'hotel' ? 'the hotel' : 'it';
-  const internal = confirmed
-    ? `Internal task — supplier confirmed${task.supplierConfirmedAt ? ` on ${formatIst(task.supplierConfirmedAt)}` : ''}. The CRM sent nothing to the customer. Paying the supplier is a separate request to Accounts.`
-    : `Internal task — ${task.serviceType === 'hotel' ? 'the hotel is' : 'this service is'} not booked yet. ${task.assignedToYou ? `Taking the task did not book ${thing}. ` : ''}The CRM sends nothing to the customer.`;
   return (
     <div className="font-sans text-base text-copy">
       <RecordHeader
@@ -555,7 +559,7 @@ export function PurchaseTaskPage({
           <>
             <ServiceTypePill type={task.serviceType} />
             <TaskStatusBadge department="purchase" status={task.status} wrap />
-            {!confirmed ? <GoAheadBadge state={goAheadState} /> : null}
+            {!confirmed && task.serviceType === 'hotel' ? <GoAheadBadge state={goAheadState} /> : null}
           </>
         }
         owner={takenByText(task)}
@@ -563,8 +567,6 @@ export function PurchaseTaskPage({
         next={someoneElse ? null : { text, button }}
         nextWho={someoneElse ? `${text}.` : undefined}
         readOnly={readOnly}
-        details={<InternalTaskLine>{internal}</InternalTaskLine>}
-        detailsLabel="About this task"
         // Kept mounted while the viewer may claim, so a "taken by a colleague" result survives the refresh.
         actions={task.canClaim ? <ClaimTaskForm taskId={task.taskId} canTake={showClaim} initialState={claimInitialState} /> : undefined}
       />

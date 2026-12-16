@@ -59,6 +59,9 @@ describe('settings areas per flag set', () => {
     }
     // D12: every customer message is in English; no language choice is named.
     expect(SETTINGS_AREA_LINE.messages).toContain('English');
+    // Declutter (DC6): the Overview says one line; no area line names quotations, itineraries or a count of messages.
+    expect(SETTINGS_AREA_LINE.overview).toBe('Changes here affect every branch.');
+    for (const c of SETTINGS_CATEGORIES) expect(SETTINGS_AREA_LINE[c], c).not.toMatch(/quotation|itinerar|\bnine\b/i);
   });
 
   it.each([
@@ -151,7 +154,8 @@ describe('Overview rows', () => {
     });
     const by = (c: string) => rows.find((r) => r.category === c)!;
     expect(by('people')).toMatchObject({ state: { tone: 'attention', label: 'Needs attention' }, text: '14 active staff members · 2 invitations not accepted yet' });
-    expect(by('company').text).toBe('Ahmedabad and Delhi have no GSTIN yet: final PDFs there are blocked.');
+    // Declutter (DC6): bill PDFs.
+    expect(by('company').text).toBe('Ahmedabad and Delhi have no GSTIN yet: their bill PDFs are blocked.');
     expect(by('messages')).toMatchObject({ state: { tone: 'attention', label: 'Set-up not finished' }, text: '4 of 18 on · pilot list on (2 Deals) · 1 sending key not saved yet' });
     expect(by('health')).toMatchObject({ state: { tone: 'off', label: 'Real bookings off' } });
     expect(by('money').state.label).toBe('3 of 4 on');

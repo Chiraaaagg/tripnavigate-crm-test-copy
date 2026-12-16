@@ -4,6 +4,7 @@ import {
   type AccountsCounts,
   type AccountsSectionKey,
   type AccountsSectionViewer,
+  type RetiredAccountsSectionKey,
 } from '@/views/accounts-desk/sections';
 import { Tabs } from './tabs';
 
@@ -21,7 +22,8 @@ export function SectionTabs({
   counts = {},
   className = 'mb-4',
 }: {
-  section: AccountsSectionKey;
+  /** A retired section (declutter: only a hidden area's page) shows its frozen tabs. */
+  section: AccountsSectionKey | RetiredAccountsSectionKey;
   /** The address of the page being shown (path, optionally with its query). */
   currentHref: string;
   /** The menu flags the page already has (the frame loads them for every page). */

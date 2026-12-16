@@ -1,6 +1,8 @@
 import type { Metadata } from 'next';
+import { takeFlightGroupFromQueueAction } from '@/modules/flight/server/actions';
 import { loadFlightQueue } from '@/modules/flight/server/queries';
 import { requireStaff } from '@/modules/identity/server/session';
+import type { DecisionAction } from '@/views/accounts/supplier-forms';
 import { parseQueueSearch, parseQueueShow, parseQueueSort } from '@/views/department/queue-show';
 import { FlightQueuePage, parseQueueOnly } from '@/views/flight/queue';
 
@@ -31,6 +33,9 @@ export default async function FlightQueueRoute({
       only={parseQueueOnly(only)}
       q={parseQueueSearch(q)}
       sort={parseQueueSort(sort)}
+      // DC3: "Take" in a row takes every open flight of the Deal (the same database command as
+      // "Take these flights" in the workspace header; the database decides).
+      takeAction={canTakeTasks ? (takeFlightGroupFromQueueAction as unknown as DecisionAction) : undefined}
     />
   );
 }

@@ -241,10 +241,12 @@ test.describe('Batch 3: lists (QL, IL)', () => {
     await expect(table.getByRole('link', { name: /Final PDF/ })).toHaveCount(1);
     await expect(table).not.toContainText('IT-');
     for (const word of MONEY) await expect(main).not.toContainText(word);
-    // R2: Itineraries is a tab of the Quotations page, so the menu has no Itineraries link and marks Quotations as current.
+    // Declutter DC0 (build contract section 3): Itineraries and Quotations are hidden areas, so the menu has
+    // neither link and, on a hidden address, marks no item as current.
     const menu = page.getByRole('navigation', { name: 'Main' });
     await expect(menu.getByRole('link', { name: 'Itineraries' })).toHaveCount(0);
-    await expect(menu.getByRole('link', { name: /^Quotations/ })).toHaveAttribute('aria-current', 'page');
+    await expect(menu.getByRole('link', { name: /^Quotations/ })).toHaveCount(0);
+    await expect(menu.locator('a[aria-current="page"]')).toHaveCount(0);
   });
 
   for (const state of NO_MONEY_STATES) {
@@ -346,8 +348,11 @@ test.describe('Batch 3: referral draft page', () => {
     await expect(main.getByRole('link', { name: 'Link to Bitrix' }).first()).toHaveAttribute('href', /\?tab=link$/);
     await expect(main).toContainText('Only the owner and the branch Manager can open this draft.');
     expect(await primaries(page)).toBe(1);
-    // Navigation: Quotations is the current menu item.
-    await expect(page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Quotations' })).toHaveAttribute('aria-current', 'page');
+    // Declutter DC0: Quotations is a hidden area, so the menu has no Quotations link and, on a hidden
+    // address, marks no item as current.
+    const menu = page.getByRole('navigation', { name: 'Main' });
+    await expect(menu.getByRole('link', { name: 'Quotations' })).toHaveCount(0);
+    await expect(menu.locator('a[aria-current="page"]')).toHaveCount(0);
   });
 
   test('Close draft: reason required (typed note kept), then closed', async ({ page }) => {
@@ -587,15 +592,18 @@ test.describe('Batch 3: Deal section, referral quotation, referral itinerary, Ho
     await expect(main.getByRole('link', { name: 'Back to the referral draft' })).toHaveAttribute('href', /\/app\/quotations\/drafts\//);
   });
 
-  test('Home: the two quotation rows open the Quotations list with the same filter in scope all', async ({ page }) => {
+  test('Home: no quotation rows (declutter: Quotations is a hidden area), even with quotation counts in the read', async ({ page }) => {
     await open(page, 'b3-home-sales');
     const needs = page.getByRole('region', { name: 'What needs you' });
-    await expect(needs.getByRole('link', { name: /Quotation drafts to finish \(yours\)$/ })).toHaveAttribute('href', '/app/quotations?filter=to_finish&scope=all');
-    await expect(needs.getByRole('link', { name: /Accepted quotations to link to a deal \(yours\)$/ })).toHaveAttribute('href', '/app/quotations?filter=accepted_not_linked&scope=all');
+    await expect(needs).not.toContainText(/quotation/i);
+    await expect(needs.locator('a[href^="/app/quotations"]')).toHaveCount(0);
     const nav = page.getByRole('navigation', { name: 'Main' });
-    await expect(nav.getByRole('link')).toContainText(['Home', 'Leads', 'Deals', 'Quotations']);
-    // R2: Itineraries is a tab of the Quotations page, not a menu link.
+    // Declutter DC0 (build contract section 3): the Sales menu is Home, Leads, Deals. Quotations and
+    // Itineraries are hidden areas, so neither has a link, even for a viewer once allowed to see Quotations.
+    await expect(nav.getByRole('link')).toHaveText(['Home', 'Leads', 'Deals']);
+    await expect(nav.getByRole('link', { name: 'Quotations' })).toHaveCount(0);
     await expect(nav.getByRole('link', { name: 'Itineraries' })).toHaveCount(0);
+    await expect(nav.locator('a[href^="/app/quotations"], a[href^="/app/itineraries"]')).toHaveCount(0);
   });
 
   test('reduced motion: the dialogs and pages still work', async ({ page }) => {

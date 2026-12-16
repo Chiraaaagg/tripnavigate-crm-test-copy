@@ -1,3 +1,4 @@
+import { assertAreaOpen } from '@/lib/hidden-gate';
 import type { Metadata } from 'next';
 import { loadCashOverview } from '@/modules/finance/server/queries';
 import { requireStaff } from '@/modules/identity/server/session';
@@ -16,6 +17,7 @@ const first = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v
  * work). The database decides every read and write.
  */
 export default async function AccountsCashPage({ searchParams }: { searchParams: Promise<{ entity?: string | string[]; branch?: string | string[] }> }) {
+  assertAreaOpen('branch_cash');
   const staff = await requireStaff();
   const { entity, branch } = await searchParams;
   const entityId = pickEntity(staff, 'accounts', entity);

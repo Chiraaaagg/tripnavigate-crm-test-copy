@@ -1,3 +1,4 @@
+import { assertAreaOpen } from '@/lib/hidden-gate';
 import type { Metadata } from 'next';
 import { WorkErrorBoundary } from '@/components/WorkErrorBoundary';
 import { accountsRoleEntityIds } from '@/modules/parties/import-access';
@@ -21,6 +22,7 @@ export const metadata: Metadata = { title: 'Check customer' };
  * same not-found page as a missing one.
  */
 export default async function CustomerCheckPage({ params }: { params: Promise<{ id: string }> }) {
+  assertAreaOpen('accounts_customers');
   const { id } = await params;
   const staff = await requireStaff();
   // Echo-A L12: the check screen is Accounts only. Sales and Managers who may read a customer use Bill To;

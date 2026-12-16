@@ -201,16 +201,16 @@ test.describe('accessibility (axe, WCAG 2.2 A/AA rules)', () => {
     });
   }
 
-  test('Home states only what this viewer can use: no Accounts claim for Sales, no "receipts unavailable"', async ({ page }) => {
-    // Direction A (FP-009): the note is on demand, behind "What this CRM does not do yet".
+  test('Home states only what this viewer can use: no receipts row for Sales, no "receipts unavailable"', async ({ page }) => {
+    // Declutter: the "What this CRM does not do yet" note is gone; Home shows only rows for this viewer's roles.
     await page.goto('/preview/home-sales');
-    await page.getByText('What this CRM does not do yet').click();
-    const next = page.getByRole('region', { name: 'Not available yet' });
-    await expect(next).toContainText('Customer billing details and receipts are handled by Accounts staff.');
-    await expect(next).not.toContainText(/receipts are in Accounts|receipts.*not available/i);
+    const main = page.getByRole('main');
+    await expect(page.getByText('What this CRM does not do yet')).toHaveCount(0);
+    await expect(main).not.toContainText(/receipt/i);
+    await expect(main).not.toContainText(/not available|unavailable/i);
     await page.goto('/preview/home-accounts');
-    await page.getByText('What this CRM does not do yet').click();
-    await expect(page.getByRole('region', { name: 'Not available yet' })).toContainText('Customer billing details and receipts are in Accounts.');
+    await expect(page.getByRole('main')).toContainText('Receipts left unchecked');
+    await expect(page.getByRole('main')).not.toContainText(/receipts.*not available/i);
   });
 
   test('keyboard users can skip to main content', async ({ page }) => {
@@ -372,11 +372,10 @@ test.describe('Bitrix provenance and sync administration (preview gallery, synth
   test('deal list shows Bitrix source, stage, sync time and a text stale marker', async ({ page }) => {
     await page.goto('/preview/deals-bitrix-source');
     const table = page.getByRole('table');
-    // Batch 1: stage fallback in the cell; deal number, code and check time in row Details.
-    await expect(table).toContainText('#900101');
-    await expect(table).toContainText('Stage not recognised (code in details)');
-    await expect(table).toContainText('Bitrix code: C1:NEW.');
-    await expect(table).toContainText('Last checked with Bitrix');
+    // Declutter: no row Details; the stage fallback names the Bitrix code in the cell; late rows keep their badge.
+    await expect(table).toContainText('Stage not recognised (Bitrix code C1:NEW)');
+    await expect(table).not.toContainText('Last checked with Bitrix');
+    await expect(table.locator('summary')).toHaveCount(0);
     await expect(table).toContainText('Not updated from Bitrix for over a day');
     await expect(table).toContainText('Test record');
   });
@@ -384,9 +383,8 @@ test.describe('Bitrix provenance and sync administration (preview gallery, synth
   test('Bitrix deal detail shows provenance and no synthetic label or amount', async ({ page }) => {
     await page.goto('/preview/deal-detail-bitrix');
     const source = page.getByRole('region', { name: 'Overview' });
-    await expect(source).toContainText('#900101');
-    await expect(source).toContainText('C1:NEW');
-    await expect(source).toContainText('Last checked with Bitrix');
+    // Declutter DC1: one Overview "Bitrix" row (Deal number and stage, the code named when the stage is unknown).
+    await expect(source.locator('[data-slot="overview-bitrix"]')).toHaveText('Deal #900101 · Stage not recognised (Bitrix code C1:NEW)');
     await expect(page.locator('main')).not.toContainText(/Not updated from Bitrix|Test record/);
     await expect(page.locator('main')).not.toContainText('₹');
     await page.goto('/preview/deal-detail-bitrix-stale');

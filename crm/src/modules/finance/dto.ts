@@ -88,6 +88,8 @@ export const AccountsQueueItemSchema = z.object({
   reviewStatus: reviewStatus.nullable(),
   money: MoneySchema,
   updatedAt: timestamp,
+  // Declutter DC4 (20261214000430): only while package_single_approval is On.
+  hotelCount: z.number().int().min(0).optional(),
 }) satisfies z.ZodType<AccountsQueueItem>;
 
 /**
@@ -180,6 +182,9 @@ const ReceiptSchema = z.object({
   payerPanMasked: nullableText,
   payerMobileMasked: nullableText,
   reference: nullableText,
+  // Review 3 CI 47336579313: a cash receipt checked with a payment reference (the text is never sent).
+  // Optional with a default so an older payload still parses.
+  hasPaymentReference: z.boolean().optional().default(false),
   chequeNumber: nullableText,
   micrCode: nullableText,
   chequeDate: isoDate.nullable(),
@@ -218,7 +223,7 @@ const BookingSchema = z.object({
   reviewedByName: nullableText,
   reviewedAt: timestamp.nullable(),
   canApprove: z.boolean(),
-  approveBlock: z.union([actionBlock, z.literal('billing_not_verified')]),
+  approveBlock: z.union([actionBlock, z.literal('billing_not_verified'), z.literal('billing_missing')]),
   // Accounts phase (20261203000110): no return after commitment or issued tickets.
   // Optional so a database without it still parses (then today's rule: Return unless already returned).
   canReturn: z.boolean().optional(),

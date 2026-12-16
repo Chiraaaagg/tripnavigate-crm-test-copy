@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { isHiddenAddress } from '@/app/app/hidden-areas';
 import { settingsTabsFor, type SettingsTabVM, type SettingsViewerFlags } from '@/modules/settings/contracts';
 import { StaffShell, type ShellViewer } from '@/views/StaffShell';
 import { SettingsFrame } from '@/views/settings/settings-frame';
@@ -60,9 +61,12 @@ export function previewSettingsFlags(viewer: ShellViewer): Partial<SettingsViewe
   };
 }
 
-/** The Settings areas of a synthetic viewer (the frame and the Overview rows use the same list). */
+/**
+ * The Settings areas of a synthetic viewer (the frame and the Overview rows use the same list). Declutter (DC6):
+ * hidden areas (Accounts, release 1) are left out, as settingsAreasFor does for the real frame.
+ */
 export function previewSettingsTabs(viewer: ShellViewer): SettingsTabVM[] {
-  return settingsTabsFor(previewSettingsFlags(viewer));
+  return settingsTabsFor(previewSettingsFlags(viewer)).filter((t) => !isHiddenAddress(t.href));
 }
 
 export function inSettings(viewer: ShellViewer, path: string, children: ReactNode): ReactNode {

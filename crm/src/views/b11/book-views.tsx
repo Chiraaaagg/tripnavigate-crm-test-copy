@@ -1,5 +1,4 @@
 import { ChevronLeft, CircleCheck, Clock, FileQuestion, Hourglass, Lock, PenLine, RotateCcw, Send, TriangleAlert, UserRound } from 'lucide-react';
-import { QuotationSourceNote } from './quotation-source';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { StatusBadge, type StatusTone } from '@/components/ui/badge';
@@ -295,21 +294,18 @@ export function SubmittedBookingView({
           <Card>
             <section aria-labelledby="book-returned-heading">
               <CardHeader>
-                <CardTitle id="book-returned-heading">Accounts returned this booking</CardTitle>
+                <CardTitle id="book-returned-heading">Accounts sent this back</CardTitle>
                 <StatusBadge tone="danger" icon={TriangleAlert}>
                   Returned
                 </StatusBadge>
               </CardHeader>
               <CardBody className="flex flex-col gap-3">
                 {review.reason ? (
-                  <blockquote className="m-0 rounded-control border-l-4 border-status-danger-line bg-status-danger-tint px-3.5 py-2.5 text-copy">
-                    <span className="sr-only">Accounts wrote: </span>
-                    {review.reason}
-                  </blockquote>
+                  <blockquote className="m-0 rounded-control border-l-4 border-status-danger-line bg-status-danger-tint px-3.5 py-2.5 text-copy">{review.reason}</blockquote>
                 ) : (
                   <p className="m-0 text-quiet">{review.reasonHidden ? 'Accounts gave a reason that is kept with Accounts. Ask Accounts what to change.' : 'Accounts did not give a reason here. Ask Accounts what to change.'}</p>
                 )}
-                <p className="m-0">Makes a new version. Departments keep their tasks.</p>
+                <p className="m-0">Fix it and submit again. Teams keep their tasks.</p>
                 {fixForm ?? <p className="m-0 text-quiet">Sales on this deal or the branch Manager can fix it.</p>}
               </CardBody>
             </section>
@@ -317,7 +313,6 @@ export function SubmittedBookingView({
         ) : null}
 
         <Notice tone="locked">{BOOK_NOW_TEXT.lockedNote}</Notice>
-        <QuotationSourceNote source={view.quotationSource} />
 
         <Card>
           <section aria-labelledby="book-services-heading">

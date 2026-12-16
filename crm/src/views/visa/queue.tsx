@@ -11,7 +11,9 @@ import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, Tabl
 import { dayText, plural } from '@/lib/format';
 import { parseTab } from '@/lib/parse-tab';
 import { VISA_TEXT } from '@/modules/fulfilment/contracts';
+import type { DecisionAction } from '../accounts/supplier-forms';
 import { QueueNothingMatches, QueueRowButton } from '../department/queue-parts';
+import { QueueTakeButton } from '../department/queue-take';
 import {
   DEFAULT_QUEUE_SORT,
   deskQueueHref,
@@ -41,6 +43,10 @@ import type { VisaQueueTask, VisaQueueView } from './types';
  *
  * Every old address keeps its rows: `?show=` means what it meant; `?only=`,
  * `?q=` and `?sort=` are new.
+ *
+ * Declutter DC3 (owner, 3 December 2026): no page description, and a task
+ * nobody holds gets a "Take" button in its row that takes the task (the same
+ * action as the task header) and opens its Work tab; no words beside it.
  */
 
 export function isNotTakenTask(t: VisaQueueTask): boolean {
@@ -127,7 +133,7 @@ export function visaRowNext(t: VisaQueueTask): RowNext {
   if (t.status.code === 'completed') return { text: 'Nothing waiting' };
   if (!t.assignedToYou && !t.assigneeName) {
     return t.canTake && !t.isManagerView
-      ? { text: 'Take this task', button: { label: 'Review and take', href: `/app/visa/${t.taskId}`, primary: true } }
+      ? { text: 'Take this task', take: true, button: { label: 'Take', href: `/app/visa/${t.taskId}`, primary: true } }
       : { text: 'The Visa and passport desk takes this task' };
   }
   if (!t.assignedToYou) return { text: `${t.assigneeName ?? 'Another staff member'} works on this task` };
@@ -143,12 +149,15 @@ export function VisaQueuePage({
   only = null,
   q = '',
   sort = DEFAULT_QUEUE_SORT,
+  takeAction,
 }: {
   queue: VisaQueueView;
   show: QueueShow;
   only?: VisaQueueOnly | null;
   q?: string;
   sort?: QueueSort;
+  /** DC3: the row's "Take" (the real claim action; the gallery passes a stub). Without it the row links to the task. */
+  takeAction?: DecisionAction;
 }) {
   const m = visaQueueModel(queue, { show, only, q, sort });
   const { canTake } = m;
@@ -164,11 +173,7 @@ export function VisaQueuePage({
   const filtered = !!(m.q || m.only);
   return (
     <div className="font-sans text-base text-copy">
-      <PageHeader
-        eyebrow="Visa and passport desk"
-        title="Visa and passport tasks"
-        description={!canTake ? 'Your branches’ visa and passport tasks. You can follow them here; the Visa desk does the work.' : 'Visa and passport tasks from accepted bookings.'}
-      />
+      <PageHeader eyebrow="Visa and passport desk" title="Visa and passport tasks" />
       {!canTake ? (
         <div className="mb-4">
           <InternalTaskLine>View only. The Visa desk takes and works on these tasks.</InternalTaskLine>
@@ -228,7 +233,7 @@ export function VisaQueuePage({
             </TableHeader>
             <TableBody>
               {m.rows.map((t, i) => (
-                <VisaRow key={t.taskId} t={t} markViewOnly={canTake && t.isManagerView} tour={i === 0 ? 'queue-first-row' : undefined} />
+                <VisaRow key={t.taskId} t={t} markViewOnly={canTake && t.isManagerView} takeAction={takeAction} tour={i === 0 ? 'queue-first-row' : undefined} />
               ))}
             </TableBody>
           </Table>
@@ -238,8 +243,20 @@ export function VisaQueuePage({
   );
 }
 
-function VisaRow({ t, markViewOnly, tour }: { t: VisaQueueTask; markViewOnly: boolean; /** Staff walkthrough: `data-tour` of the first row. */ tour?: string }) {
+function VisaRow({
+  t,
+  markViewOnly,
+  takeAction,
+  tour,
+}: {
+  t: VisaQueueTask;
+  markViewOnly: boolean;
+  takeAction?: DecisionAction;
+  /** Staff walkthrough: `data-tour` of the first row. */
+  tour?: string;
+}) {
   const next = visaRowNext(t);
+  const context = `${kindWord(t)} · ${t.title}, ${t.dealReference}`;
   // One status badge; progress and "View only" as plain words beside it (design plan 1.2).
   const second = [t.status.code === 'in_progress' && t.applicantCount > 0 ? `${t.appliedCount} of ${t.applicantCount} applied` : null, markViewOnly ? 'View only' : null]
     .filter(Boolean)
@@ -266,8 +283,13 @@ function VisaRow({ t, markViewOnly, tour }: { t: VisaQueueTask; markViewOnly: bo
       </TableCell>
       <TableCell label="Next step" className="align-top max-sm:flex-col max-sm:items-stretch max-sm:text-left">
         <span className="flex flex-col items-start gap-2 max-sm:items-stretch">
-          <span className="text-sm text-copy">{next.text}</span>
-          {next.button ? <QueueRowButton href={next.button.href} label={next.button.label} context={`${kindWord(t)} · ${t.title}, ${t.dealReference}`} primary={next.button.primary} /> : null}
+          {/* DC3: a "Take" button speaks for itself; the words are not repeated beside it. */}
+          {next.take && next.button ? null : <span className="text-sm text-copy">{next.text}</span>}
+          {next.take && takeAction ? (
+            <QueueTakeButton taskId={t.taskId} context={context} action={takeAction} workHref={`/app/visa/${t.taskId}?tab=work`} />
+          ) : next.button ? (
+            <QueueRowButton href={next.button.href} label={next.button.label} context={context} primary={next.button.primary} />
+          ) : null}
         </span>
       </TableCell>
       <TableCell label="Who" className="align-top">

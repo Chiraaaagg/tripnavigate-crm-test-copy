@@ -1513,6 +1513,31 @@ isOneToOne: false
       referencedColumns: ["user_id"]
     }
                   ]
+                },"customer_receipt_cash_references": {
+                  Row: {
+                    "legal_entity_id": string,"receipt_id": string,"recorded_at": string,"recorded_by": string,"reference": string
+                  }
+                  Insert: {
+                    "legal_entity_id": string,"receipt_id": string,"recorded_at"?: string,"recorded_by": string,"reference": string
+                  }
+                  Update: {
+                    "legal_entity_id"?: string,"receipt_id"?: string,"recorded_at"?: string,"recorded_by"?: string,"reference"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "customer_receipt_cash_reference_legal_entity_id_receipt_id_fkey"
+      columns: ["legal_entity_id","receipt_id"]
+isOneToOne: false
+      referencedRelation: "customer_receipts"
+      referencedColumns: ["legal_entity_id","id"]
+    },{
+      foreignKeyName: "customer_receipt_cash_references_recorded_by_fkey"
+      columns: ["recorded_by"]
+isOneToOne: false
+      referencedRelation: "staff_profiles"
+      referencedColumns: ["user_id"]
+    }
+                  ]
                 },"customer_receipts": {
                   Row: {
                     "account_payee": boolean | null,"amount_paise": number,"booking_version_id": string | null,"branch_id": string,"cheque_date": string | null,"cheque_number": string | null,"cleared_at": string | null,"cleared_by": string | null,"collector_user_id": string | null,"corrected_by_receipt_id": string | null,"corrects_receipt_id": string | null,"currency": string,"deal_id": string,"destination_snapshot": Json | null,"destination_version_id": string | null,"evidence_watermark": number,"fiscal_year": string,"id": string,"legal_entity_id": string,"marked_at": string | null,"marked_by": string | null,"micr_code": string | null,"mode": string,"note": string | null,"outcome_date": string | null,"payer_mobile": string | null,"payer_name": string,"payer_pan": string | null,"policy_version_id": string,"reason": string | null,"receipt_no": string,"received_on": string,"recorded_at": string,"recorded_by": string,"reference": string | null,"reference_norm": string | null,"rejected_at": string | null,"rejected_by": string | null,"rejection_kind": string | null,"represent_count": number,"request_id": string,"reversal_kind": string | null,"reversed_at": string | null,"reversed_by": string | null,"row_version": number,"status": string,"updated_at": string,"verified_at": string | null,"verified_by": string | null
@@ -2306,13 +2331,13 @@ isOneToOne: false
                   ]
                 },"finance_evidence": {
                   Row: {
-                    "branch_id": string | null,"created_at": string,"deposit_id": string | null,"file_name": string,"id": string,"kind": string,"legal_entity_id": string,"mime": string,"object_path": string,"receipt_id": string | null,"released": boolean,"request_id": string | null,"seq": number,"sha256": string,"size_bytes": number,"status": string,"stored_at": string | null,"updated_at": string,"uploaded_by": string
+                    "branch_id": string | null,"created_at": string,"deposit_id": string | null,"file_name": string,"id": string,"kind": string,"legal_entity_id": string,"mime": string,"object_path": string,"receipt_id": string | null,"released": boolean,"request_id": string | null,"seq": number,"sha256": string,"size_bytes": number,"staged_deal_id": string | null,"status": string,"stored_at": string | null,"updated_at": string,"uploaded_by": string
                   }
                   Insert: {
-                    "branch_id"?: string | null,"created_at"?: string,"deposit_id"?: string | null,"file_name": string,"id"?: string,"kind": string,"legal_entity_id": string,"mime": string,"object_path": string,"receipt_id"?: string | null,"released"?: boolean,"request_id"?: string | null,"seq"?: never,"sha256": string,"size_bytes": number,"status"?: string,"stored_at"?: string | null,"updated_at"?: string,"uploaded_by": string
+                    "branch_id"?: string | null,"created_at"?: string,"deposit_id"?: string | null,"file_name": string,"id"?: string,"kind": string,"legal_entity_id": string,"mime": string,"object_path": string,"receipt_id"?: string | null,"released"?: boolean,"request_id"?: string | null,"seq"?: never,"sha256": string,"size_bytes": number,"staged_deal_id"?: string | null,"status"?: string,"stored_at"?: string | null,"updated_at"?: string,"uploaded_by": string
                   }
                   Update: {
-                    "branch_id"?: string | null,"created_at"?: string,"deposit_id"?: string | null,"file_name"?: string,"id"?: string,"kind"?: string,"legal_entity_id"?: string,"mime"?: string,"object_path"?: string,"receipt_id"?: string | null,"released"?: boolean,"request_id"?: string | null,"seq"?: never,"sha256"?: string,"size_bytes"?: number,"status"?: string,"stored_at"?: string | null,"updated_at"?: string,"uploaded_by"?: string
+                    "branch_id"?: string | null,"created_at"?: string,"deposit_id"?: string | null,"file_name"?: string,"id"?: string,"kind"?: string,"legal_entity_id"?: string,"mime"?: string,"object_path"?: string,"receipt_id"?: string | null,"released"?: boolean,"request_id"?: string | null,"seq"?: never,"sha256"?: string,"size_bytes"?: number,"staged_deal_id"?: string | null,"status"?: string,"stored_at"?: string | null,"updated_at"?: string,"uploaded_by"?: string
                   }
                   Relationships: [
                     {
@@ -2339,6 +2364,12 @@ isOneToOne: false
 isOneToOne: false
       referencedRelation: "customer_receipts"
       referencedColumns: ["id"]
+    },{
+      foreignKeyName: "finance_evidence_staged_deal_fk"
+      columns: ["legal_entity_id","staged_deal_id"]
+isOneToOne: false
+      referencedRelation: "deals"
+      referencedColumns: ["legal_entity_id","id"]
     },{
       foreignKeyName: "finance_evidence_uploaded_by_fkey"
       columns: ["uploaded_by"]
@@ -4499,6 +4530,56 @@ isOneToOne: false
       referencedColumns: ["user_id"]
     }
                   ]
+                },"quotation_purge_files": {
+                  Row: {
+                    "bucket": string,"done_at": string | null,"done_by": string | null,"id": number,"legal_entity_id": string,"object_path": string,"run_id": number,"saved_at": string,"status": string
+                  }
+                  Insert: {
+                    "bucket": string,"done_at"?: string | null,"done_by"?: string | null,"id"?: never,"legal_entity_id": string,"object_path": string,"run_id": number,"saved_at"?: string,"status"?: string
+                  }
+                  Update: {
+                    "bucket"?: string,"done_at"?: string | null,"done_by"?: string | null,"id"?: never,"legal_entity_id"?: string,"object_path"?: string,"run_id"?: number,"saved_at"?: string,"status"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "quotation_purge_files_done_by_fkey"
+      columns: ["done_by"]
+isOneToOne: false
+      referencedRelation: "staff_profiles"
+      referencedColumns: ["user_id"]
+    },{
+      foreignKeyName: "quotation_purge_files_legal_entity_id_fkey"
+      columns: ["legal_entity_id"]
+isOneToOne: false
+      referencedRelation: "legal_entities"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "quotation_purge_files_run_id_fkey"
+      columns: ["run_id"]
+isOneToOne: false
+      referencedRelation: "quotation_purge_runs"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"quotation_purge_runs": {
+                  Row: {
+                    "id": number,"run_at": string,"run_by": string
+                  }
+                  Insert: {
+                    "id"?: never,"run_at"?: string,"run_by": string
+                  }
+                  Update: {
+                    "id"?: never,"run_at"?: string,"run_by"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "quotation_purge_runs_run_by_fkey"
+      columns: ["run_by"]
+isOneToOne: false
+      referencedRelation: "staff_profiles"
+      referencedColumns: ["user_id"]
+    }
+                  ]
                 },"quotation_version_contacts": {
                   Row: {
                     "booking_for": string | null,"company_name": string | null,"contact_name": string,"created_at": string,"email": string | null,"legal_entity_id": string,"mobile": string | null,"quotation_version_id": string,"updated_at": string,"updated_by": string
@@ -5840,6 +5921,43 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"supplier_payment_made_evidence": {
+                  Row: {
+                    "branch_id": string,"created_at": string,"deal_id": string,"department": string,"file_name": string,"id": string,"kind": string,"legal_entity_id": string,"mime": string,"object_path": string,"request_id": string,"sha256": string,"size_bytes": number,"status": string,"stored_at": string | null,"task_id": string,"updated_at": string,"uploaded_by": string
+                  }
+                  Insert: {
+                    "branch_id": string,"created_at"?: string,"deal_id": string,"department": string,"file_name": string,"id"?: string,"kind"?: string,"legal_entity_id": string,"mime": string,"object_path": string,"request_id": string,"sha256": string,"size_bytes": number,"status"?: string,"stored_at"?: string | null,"task_id": string,"updated_at"?: string,"uploaded_by": string
+                  }
+                  Update: {
+                    "branch_id"?: string,"created_at"?: string,"deal_id"?: string,"department"?: string,"file_name"?: string,"id"?: string,"kind"?: string,"legal_entity_id"?: string,"mime"?: string,"object_path"?: string,"request_id"?: string,"sha256"?: string,"size_bytes"?: number,"status"?: string,"stored_at"?: string | null,"task_id"?: string,"updated_at"?: string,"uploaded_by"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "supplier_payment_made_evidenc_legal_entity_id_branch_id_de_fkey"
+      columns: ["legal_entity_id","branch_id","deal_id"]
+isOneToOne: false
+      referencedRelation: "deals"
+      referencedColumns: ["legal_entity_id","branch_id","id"]
+    },{
+      foreignKeyName: "supplier_payment_made_evidence_legal_entity_id_fkey"
+      columns: ["legal_entity_id"]
+isOneToOne: false
+      referencedRelation: "legal_entities"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "supplier_payment_made_evidence_legal_entity_id_task_id_fkey"
+      columns: ["legal_entity_id","task_id"]
+isOneToOne: false
+      referencedRelation: "fulfilment_tasks"
+      referencedColumns: ["legal_entity_id","id"]
+    },{
+      foreignKeyName: "supplier_payment_made_evidence_uploaded_by_fkey"
+      columns: ["uploaded_by"]
+isOneToOne: false
+      referencedRelation: "staff_profiles"
+      referencedColumns: ["user_id"]
+    }
+                  ]
                 },"supplier_payment_requests": {
                   Row: {
                     "amount_paise": number,"approved_at": string | null,"approved_by": string | null,"bank_reference": string | null,"bank_revision_no": number | null,"branch_id": string,"cancelled_at": string | null,"cancelled_by": string | null,"cost_version_no": number | null,"customer_money_paise": number,"deal_id": string,"decided_at": string | null,"decided_by": string | null,"due_date": string | null,"flight_batch_id": string | null,"go_ahead_request_id": string | null,"id": string,"legal_entity_id": string,"note": string | null,"paid_on": string | null,"part": string,"payment_mode": string | null,"payment_proof_evidence_id": string | null,"proforma_evidence_id": string | null,"recorded_at": string | null,"recorded_by": string | null,"ref_no": string,"request_id": string,"requested_at": string,"requested_by": string,"resubmits_id": string | null,"return_reason": string | null,"route": string,"row_version": number,"status": string,"supplier_id": string,"task_id": string,"updated_at": string,"verified_at": string | null,"verified_by": string | null
@@ -5938,6 +6056,67 @@ isOneToOne: true
     },{
       foreignKeyName: "supplier_payment_requests_verified_by_fkey"
       columns: ["verified_by"]
+isOneToOne: false
+      referencedRelation: "staff_profiles"
+      referencedColumns: ["user_id"]
+    }
+                  ]
+                },"supplier_payments_made": {
+                  Row: {
+                    "amount_paise": number,"branch_id": string,"deal_id": string,"department": string,"flight_batch_id": string | null,"id": string,"legal_entity_id": string,"paid_on": string,"payee_name": string | null,"payment_mode": string,"proof_evidence_id": string | null,"recorded_at": string,"recorded_by": string,"reference": string | null,"request_id": string,"row_version": number,"supplier_id": string | null,"task_id": string,"updated_at": string,"void_reason": string | null,"voided_at": string | null,"voided_by": string | null
+                  }
+                  Insert: {
+                    "amount_paise": number,"branch_id": string,"deal_id": string,"department": string,"flight_batch_id"?: string | null,"id"?: string,"legal_entity_id": string,"paid_on": string,"payee_name"?: string | null,"payment_mode": string,"proof_evidence_id"?: string | null,"recorded_at"?: string,"recorded_by": string,"reference"?: string | null,"request_id": string,"row_version"?: number,"supplier_id"?: string | null,"task_id": string,"updated_at"?: string,"void_reason"?: string | null,"voided_at"?: string | null,"voided_by"?: string | null
+                  }
+                  Update: {
+                    "amount_paise"?: number,"branch_id"?: string,"deal_id"?: string,"department"?: string,"flight_batch_id"?: string | null,"id"?: string,"legal_entity_id"?: string,"paid_on"?: string,"payee_name"?: string | null,"payment_mode"?: string,"proof_evidence_id"?: string | null,"recorded_at"?: string,"recorded_by"?: string,"reference"?: string | null,"request_id"?: string,"row_version"?: number,"supplier_id"?: string | null,"task_id"?: string,"updated_at"?: string,"void_reason"?: string | null,"voided_at"?: string | null,"voided_by"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "supplier_payments_made_legal_entity_id_branch_id_deal_id_fkey"
+      columns: ["legal_entity_id","branch_id","deal_id"]
+isOneToOne: false
+      referencedRelation: "deals"
+      referencedColumns: ["legal_entity_id","branch_id","id"]
+    },{
+      foreignKeyName: "supplier_payments_made_legal_entity_id_fkey"
+      columns: ["legal_entity_id"]
+isOneToOne: false
+      referencedRelation: "legal_entities"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "supplier_payments_made_legal_entity_id_flight_batch_id_fkey"
+      columns: ["legal_entity_id","flight_batch_id"]
+isOneToOne: false
+      referencedRelation: "flight_ticket_batches"
+      referencedColumns: ["legal_entity_id","id"]
+    },{
+      foreignKeyName: "supplier_payments_made_legal_entity_id_proof_evidence_id_fkey"
+      columns: ["legal_entity_id","proof_evidence_id"]
+isOneToOne: false
+      referencedRelation: "supplier_payment_made_evidence"
+      referencedColumns: ["legal_entity_id","id"]
+    },{
+      foreignKeyName: "supplier_payments_made_legal_entity_id_supplier_id_fkey"
+      columns: ["legal_entity_id","supplier_id"]
+isOneToOne: false
+      referencedRelation: "suppliers"
+      referencedColumns: ["legal_entity_id","id"]
+    },{
+      foreignKeyName: "supplier_payments_made_legal_entity_id_task_id_fkey"
+      columns: ["legal_entity_id","task_id"]
+isOneToOne: false
+      referencedRelation: "fulfilment_tasks"
+      referencedColumns: ["legal_entity_id","id"]
+    },{
+      foreignKeyName: "supplier_payments_made_recorded_by_fkey"
+      columns: ["recorded_by"]
+isOneToOne: false
+      referencedRelation: "staff_profiles"
+      referencedColumns: ["user_id"]
+    },{
+      foreignKeyName: "supplier_payments_made_voided_by_fkey"
+      columns: ["voided_by"]
 isOneToOne: false
       referencedRelation: "staff_profiles"
       referencedColumns: ["user_id"]
@@ -6846,13 +7025,13 @@ isOneToOne: false
                   ]
                 },"workflow_settings": {
                   Row: {
-                    "deals_work_filters": boolean,"id": boolean,"intake_prompt_enabled": boolean,"phone_search": boolean,"prefill_auto_fill": boolean,"referral_auto_close_resumed_at": string | null,"referral_drafts": boolean,"service_items_enabled": boolean,"staff_walkthrough": boolean,"updated_at": string,"visa_passport_tasks_enabled": boolean
+                    "deals_work_filters": boolean,"id": boolean,"intake_prompt_enabled": boolean,"package_single_approval": boolean,"payments_tracking": boolean,"phone_search": boolean,"prefill_auto_fill": boolean,"receipt_one_person": boolean,"referral_auto_close_resumed_at": string | null,"referral_drafts": boolean,"service_items_enabled": boolean,"staff_walkthrough": boolean,"updated_at": string,"visa_passport_tasks_enabled": boolean
                   }
                   Insert: {
-                    "deals_work_filters"?: boolean,"id"?: boolean,"intake_prompt_enabled"?: boolean,"phone_search"?: boolean,"prefill_auto_fill"?: boolean,"referral_auto_close_resumed_at"?: string | null,"referral_drafts"?: boolean,"service_items_enabled"?: boolean,"staff_walkthrough"?: boolean,"updated_at"?: string,"visa_passport_tasks_enabled"?: boolean
+                    "deals_work_filters"?: boolean,"id"?: boolean,"intake_prompt_enabled"?: boolean,"package_single_approval"?: boolean,"payments_tracking"?: boolean,"phone_search"?: boolean,"prefill_auto_fill"?: boolean,"receipt_one_person"?: boolean,"referral_auto_close_resumed_at"?: string | null,"referral_drafts"?: boolean,"service_items_enabled"?: boolean,"staff_walkthrough"?: boolean,"updated_at"?: string,"visa_passport_tasks_enabled"?: boolean
                   }
                   Update: {
-                    "deals_work_filters"?: boolean,"id"?: boolean,"intake_prompt_enabled"?: boolean,"phone_search"?: boolean,"prefill_auto_fill"?: boolean,"referral_auto_close_resumed_at"?: string | null,"referral_drafts"?: boolean,"service_items_enabled"?: boolean,"staff_walkthrough"?: boolean,"updated_at"?: string,"visa_passport_tasks_enabled"?: boolean
+                    "deals_work_filters"?: boolean,"id"?: boolean,"intake_prompt_enabled"?: boolean,"package_single_approval"?: boolean,"payments_tracking"?: boolean,"phone_search"?: boolean,"prefill_auto_fill"?: boolean,"receipt_one_person"?: boolean,"referral_auto_close_resumed_at"?: string | null,"referral_drafts"?: boolean,"service_items_enabled"?: boolean,"staff_walkthrough"?: boolean,"updated_at"?: string,"visa_passport_tasks_enabled"?: boolean
                   }
                   Relationships: [
                     
@@ -7004,6 +7183,12 @@ isOneToOne: false
                            },
 "admin_customer_messages":
 { Args: { "p_entity": string }; Returns: Json
+                           },
+"admin_purge_quotation_files_done":
+{ Args: { "p_objects": Json }; Returns: Json
+                           },
+"admin_purge_quotations":
+{ Args: { "p_confirm": string,"p_dry_run"?: boolean,"p_reason": string }; Returns: Json
                            },
 "admin_set_accounts_exception_owner":
 { Args: { "p_entity": string,"p_reason": string,"p_user_id": string }; Returns: Json
@@ -7419,6 +7604,21 @@ isOneToOne: false
 "customer_whatsapp_restart":
 { Args: { "p_deal_id": string,"p_reason": string,"p_request_id": string }; Returns: Json
                            },
+"dc_receipt_proof_begin":
+{ Args: { "p_deal_id": string,"p_file_name": string,"p_kind": string,"p_mime": string,"p_request_id": string,"p_sha256": string,"p_size_bytes": number }; Returns: Json
+                           },
+"dc_receipt_record_checked":
+{ Args: { "p_deal_id": string,"p_fields": Json,"p_request_id": string }; Returns: Json
+                           },
+"dc_receipt_record_checked_from_claim":
+{ Args: { "p_claim_id": string,"p_fields": Json,"p_request_id": string }; Returns: Json
+                           },
+"dc_switch_states":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"dc_switches_get":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
 "deactivate_staff_member":
 { Args: { "p_reason": string,"p_user_id": string }; Returns: undefined
                            },
@@ -7438,6 +7638,9 @@ isOneToOne: false
 { Args: { "p_deal_id": string }; Returns: Json
                            },
 "deal_change_requests":
+{ Args: { "p_deal_id": string }; Returns: Json
+                           },
+"deal_checked_receipts":
 { Args: { "p_deal_id": string }; Returns: Json
                            },
 "deal_customer_documents":
@@ -7867,6 +8070,9 @@ isOneToOne: false
 { Args: { "p_invitation_id": string,"p_user_id": string }; Returns: undefined
                            },
 "manager_approvals":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"manager_approvals_kept":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
 "manager_cancellation_list":
@@ -8351,6 +8557,21 @@ isOneToOne: false
 "supplier_payment_decide":
 { Args: { "p_decision": string,"p_expected_row_version": number,"p_payment_id": string,"p_reason": string,"p_request_id": string }; Returns: Json
                            },
+"supplier_payment_made_proof_authorize_download":
+{ Args: { "p_evidence_id": string }; Returns: Json
+                           },
+"supplier_payment_made_proof_begin":
+{ Args: { "p_file_name": string,"p_mime": string,"p_request_id": string,"p_sha256": string,"p_size_bytes": number,"p_task_id": string }; Returns: Json
+                           },
+"supplier_payment_made_proof_finish":
+{ Args: { "p_evidence_id": string,"p_ok": boolean }; Returns: Json
+                           },
+"supplier_payment_made_record":
+{ Args: { "p_fields": Json,"p_request_id": string,"p_task_id": string }; Returns: Json
+                           },
+"supplier_payment_made_void":
+{ Args: { "p_expected_row_version": number,"p_id": string,"p_reason": string,"p_request_id": string }; Returns: Json
+                           },
 "supplier_payment_record":
 { Args: { "p_bank_reference": string,"p_expected_row_version": number,"p_mode": string,"p_paid_on": string,"p_payment_id": string,"p_proof_evidence_id": string,"p_request_id": string }; Returns: Json
                            },
@@ -8365,6 +8586,15 @@ isOneToOne: false
                            },
 "supplier_payment_verify":
 { Args: { "p_expected_row_version": number,"p_payment_id": string,"p_request_id": string }; Returns: Json
+                           },
+"supplier_payments_made_for_deal":
+{ Args: { "p_deal_id": string }; Returns: Json
+                           },
+"supplier_payments_made_for_supplier":
+{ Args: { "p_supplier_id": string }; Returns: Json
+                           },
+"supplier_payments_made_for_task":
+{ Args: { "p_task_id": string }; Returns: Json
                            },
 "supplier_refund_cancel":
 { Args: { "p_expected_row_version": number,"p_id": string,"p_reason": string,"p_request_id": string }; Returns: Json

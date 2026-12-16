@@ -3,8 +3,10 @@ import { PageHeader } from '@/components/ui/page-header';
 import type { TaskTab } from '@/modules/settings/contracts';
 import type { DecisionAction } from '@/views/accounts/supplier-forms';
 import type { DealServicesView, ServiceItemView } from '@/modules/fulfilment/contracts';
+import type { PaymentMadeRow, PaymentsMadeForTask } from '@/modules/payments-made/contracts';
 import { DealServicesCard } from '@/views/deal-services-view';
 import { DealHistoryTab } from '@/views/deal-workspace/history';
+import { PaymentsMadeCard, type PaymentsMadeActions } from '@/views/department/payments-made';
 import { toTaskHistoryVM } from '@/views/department/task-history-vm';
 import { HomeView, NO_HOME_ROLES } from '@/views/home-view';
 import { StaffShell, type ShellViewer } from '@/views/StaffShell';
@@ -22,7 +24,9 @@ import * as A from './visa-preview-actions';
  * page in each state, every Work-tab popup (open on first paint; the
  * "-refused" ones answer Save with the refusal), the Deal visa card with
  * notices, Deal History, Home rows and the Book now visa drawer. Synthetic
- * props only; rendered by the design-review gallery only.
+ * props only; rendered by the design-review gallery only. Declutter DC3: the
+ * fee review states (Fix fee, Send fee to Accounts) are gone, the queue rows
+ * "Take" a task, and visa-work-payments* show the shared "Payments made" card.
  */
 
 const visaViewer: ShellViewer = { displayName: 'Synthetic Visa Jodhpur', primaryRole: 'Visa', primaryBranch: 'Jodhpur', canAdministerStaff: false, canManageGrants: false, canSeeVisaDesk: true };
@@ -30,6 +34,8 @@ const managerViewer: ShellViewer = { ...visaViewer, displayName: 'Synthetic Mana
 const salesViewer: ShellViewer = { ...visaViewer, displayName: 'Synthetic Sales Jodhpur', primaryRole: 'Sales', canSeeVisaDesk: false };
 
 const act = (a: unknown) => a as DecisionAction;
+/** DC3: the queue row's "Take" (stand-in claim). */
+const TAKE = act(A.vsClaim);
 
 function actions(over: Partial<VisaWorkActions> = {}): VisaWorkActions {
   return {
@@ -99,6 +105,15 @@ const withChanges = workspace({
   },
 });
 
+/* DC3 (owner, 3 December 2026): one traveller renamed by the booking (traveller_changed hold) gets "OK, checked". */
+const renamedWs = workspace({
+  applicants: [
+    ready(1),
+    applicant(2, { travellerChanged: { was: 'Synthetic Vikram Rao', now: 'Synthetic Vikram R. Rao' }, documents: docs(2, 3), appointment: { date: '2026-11-06', time: null }, notReady: ['traveller_changed'] }),
+    applicant(3),
+  ],
+});
+
 const club = ['Synthetic Asha Rao', 'Synthetic Vikram Rao'];
 const appliedWs = workspace({
   status: { code: 'in_progress', step: 'decision', text: 'Waiting for decision' },
@@ -132,21 +147,6 @@ const evisaWs = workspace({
   steps: steps({ ready: 2, applied: 2, decision: 1, handover: 1 }, 3),
 });
 
-const returnedWs = workspace({
-  ...appliedWs,
-  applicants: [
-    applied(1, {
-      fees: [
-        { entryId: 'f1000000-0000-4000-8000-000000000011', costKind: 'government_fee', amountPaise: '650000', paidBy: 'company', paymentMode: 'upi', expenseStatus: 'returned', returnReason: 'Synthetic: the receipt shows ₹6,300. Upload the full receipt or correct the amount.', rowVersion: 2, receipt: { evidenceId: 'e1000000-0000-4000-8000-000000000900', fileName: 'synthetic-vfs-receipt.pdf' } },
-        { entryId: 'f1000000-0000-4000-8000-000000000012', costKind: 'service_fee', amountPaise: '80000', paidBy: 'company', paymentMode: 'upi', expenseStatus: 'accepted', returnReason: null, rowVersion: 2, receipt: { evidenceId: 'e1000000-0000-4000-8000-000000000900', fileName: 'synthetic-vfs-receipt.pdf' } },
-      ],
-    }),
-    applied(2, { fees: [{ entryId: 'f1000000-0000-4000-8000-000000000021', costKind: 'government_fee', amountPaise: '650000', paidBy: 'company', paymentMode: 'cash', expenseStatus: 'draft', returnReason: null, rowVersion: 1, receipt: null }] }),
-    ready(3),
-  ],
-  returnedFees: [{ entryId: 'f1000000-0000-4000-8000-000000000011', applicantName: NAMES[0]!, costKind: 'government_fee', amountPaise: '650000', returnReason: 'Synthetic: the receipt shows ₹6,300. Upload the full receipt or correct the amount.', rowVersion: 2 }],
-});
-
 const completed = workspace({
   ...mixed,
   status: { code: 'completed', step: null, text: 'Completed' },
@@ -154,37 +154,6 @@ const completed = workspace({
   applicants: mixed.applicants.map((a, i) => ({ ...a, closed: a.closed ?? { at: '2026-11-08T08:00:00Z', reason: i === 2 ? ('reapplied' as const) : ('delivered' as const) }, can: { edit: false, select: false, decide: false, handover: false, deliver: false, withdraw: false, reapply: false, confirmTraveller: false } })),
   steps: steps({ ready: 4, applied: 4, decision: 4, handover: 4 }, 4),
   addedAfterCompletion: 1,
-});
-
-/* Completed task, last assignee: fee work stays open (canManageFees, Track A 0140); everything else is read-only. */
-const completedFee = (n: number, over: Partial<VisaApplicant['fees'][number]>) => ({
-  entryId: `f1000000-0000-4000-8000-0000000000${40 + n}`,
-  costKind: 'government_fee' as const,
-  amountPaise: '650000',
-  paidBy: 'company' as const,
-  paymentMode: 'cash' as const,
-  expenseStatus: 'draft' as const,
-  returnReason: null,
-  rowVersion: 1,
-  receipt: null,
-  ...over,
-});
-const completedDraftFee = workspace({
-  ...completed,
-  canManageFees: true,
-  applicants: completed.applicants.map((a, i) =>
-    i === 0 ? { ...a, fees: [completedFee(1, {}), { ...completedFee(5, { costKind: 'other', amountPaise: '45000', expenseStatus: 'draft' }) }] } : a,
-  ),
-});
-const completedReturnedFee = workspace({
-  ...completed,
-  canManageFees: true,
-  applicants: completed.applicants.map((a, i) =>
-    i === 1
-      ? { ...a, fees: [completedFee(2, { expenseStatus: 'returned', returnReason: 'Synthetic: the receipt is for another passenger.', paymentMode: 'upi', receipt: { evidenceId: 'e1000000-0000-4000-8000-000000000900', fileName: 'synthetic-vfs-receipt.pdf' } })] }
-      : a,
-  ),
-  returnedFees: [{ entryId: 'f1000000-0000-4000-8000-000000000042', applicantName: NAMES[1]!, costKind: 'government_fee', amountPaise: '650000', returnReason: 'Synthetic: the receipt is for another passenger.', rowVersion: 1 }],
 });
 
 const reappliedWs = workspace({
@@ -262,6 +231,56 @@ const id = (ws: VisaWorkspace, n: number) => ws.applicants[n - 1]!.applicationId
 const APPLY_REFUSED_POPUP = { kind: 'apply' as const, ids: [id(docsStage, 1), id(docsStage, 2)] };
 const APPROVE_REFUSED_POPUP = { kind: 'approve' as const, id: id(appliedWs, 1) };
 
+/* ---------- Payments made (declutter DC3): "Fees for all travellers" ---------- */
+
+const pmAct = (a: unknown) => a as DecisionAction;
+const PM_ACTIONS: PaymentsMadeActions = { upload: pmAct(A.vsPaymentMadeUpload), record: pmAct(A.vsPaymentMadeRecord), void: pmAct(A.vsPaymentMadeVoid) };
+const pmRow = (n: number, over: Partial<PaymentMadeRow> = {}): PaymentMadeRow => ({
+  id: `e2000000-0000-4000-8000-0000000000${10 + n}`,
+  rowVersion: 1,
+  taskId: appliedWs.taskId,
+  amountPaise: '1300000',
+  paymentMode: 'bank_transfer',
+  paidOn: '2026-11-04',
+  payee: 'Synthetic Visa Centre Jodhpur',
+  supplierId: null,
+  reference: 'SYNVFS0001',
+  proofEvidenceId: `e1000000-0000-4000-8000-0000000009${10 + n}`,
+  flightBatchId: null,
+  recordedBy: 'Synthetic Visa Jodhpur',
+  recordedAt: '2026-11-04T07:30:00Z',
+  voided: false,
+  voidReason: null,
+  canVoid: true,
+  ...over,
+});
+/** Two applied travellers: government ₹6,500 + service ₹800 each = ₹14,600 agreed. */
+const PM_EMPTY: PaymentsMadeForTask = { agreedPaise: '1460000', paidPaise: '0', remainingPaise: '1460000', canRecord: true, switchOn: true, taskClosed: false, payments: [] };
+const PM_PART: PaymentsMadeForTask = { ...PM_EMPTY, paidPaise: '1300000', remainingPaise: '160000', payments: [pmRow(1)] };
+const PM_FULL: PaymentsMadeForTask = {
+  ...PM_EMPTY,
+  paidPaise: '1460000',
+  remainingPaise: '0',
+  payments: [pmRow(2, { amountPaise: '160000', paidOn: '2026-11-05', paymentMode: 'upi', reference: 'SYNUPI0002', proofEvidenceId: null, recordedAt: '2026-11-05T05:00:00Z' }), pmRow(1)],
+};
+const PM_NOT_HOLDER: PaymentsMadeForTask = { ...PM_PART, canRecord: false, payments: PM_PART.payments.map((p) => ({ ...p, canVoid: false })) };
+
+function paymentsMade(ws: VisaWorkspace, data: PaymentsMadeForTask | null, o: { viewerHolds?: boolean; initialOpen?: boolean } = {}) {
+  return (
+    <PaymentsMadeCard
+      id="work-payments"
+      taskId={ws.taskId}
+      data={data}
+      agreedLabel="Fees for all travellers"
+      context={`${ws.serviceType === 'passport' ? 'Passport' : 'Visa'} · ${ws.dealReference}`}
+      payees={[]}
+      actions={PM_ACTIONS}
+      viewerHolds={o.viewerHolds ?? ws.assignee.isYou}
+      initialOpen={o.initialOpen}
+    />
+  );
+}
+
 const HISTORY = toTaskHistoryVM(
   {
     taskId: docsStage.taskId,
@@ -279,21 +298,21 @@ const HISTORY = toTaskHistoryVM(
 
 const states: Record<string, () => ReactNode> = {
   /* Queue */
-  'visa-queue': () => shell(visaViewer, '/app/visa', <VisaQueuePage queue={QUEUE} show="not_taken" />),
-  'visa-queue-mine': () => shell(visaViewer, '/app/visa', <VisaQueuePage queue={QUEUE} show="mine" />),
-  'visa-queue-all': () => shell(visaViewer, '/app/visa', <VisaQueuePage queue={QUEUE} show="all" />),
+  'visa-queue': () => shell(visaViewer, '/app/visa', <VisaQueuePage queue={QUEUE} show="not_taken" takeAction={TAKE} />),
+  'visa-queue-mine': () => shell(visaViewer, '/app/visa', <VisaQueuePage queue={QUEUE} show="mine" takeAction={TAKE} />),
+  'visa-queue-all': () => shell(visaViewer, '/app/visa', <VisaQueuePage queue={QUEUE} show="all" takeAction={TAKE} />),
   'visa-queue-manager': () => shell(managerViewer, '/app/visa', <VisaQueuePage queue={{ ...QUEUE, isManagerView: true, canTake: false, tasks: QUEUE.tasks.map((t) => ({ ...t, assignedToYou: false, canTake: false, isManagerView: true, assigneeName: t.assigneeName ? 'Synthetic Visa Jodhpur' : null })) }} show="all" />),
   'visa-queue-mixed-roles': () =>
-    shell({ ...visaViewer, displayName: 'Synthetic Visa and Manager' }, '/app/visa', <VisaQueuePage queue={{ ...QUEUE, tasks: [...QUEUE.tasks, { ...QUEUE.tasks[1]!, taskId: 'a1000000-0000-4000-8000-000000000005', dealReference: 'SYN-DEL-801', branchName: 'Delhi', canTake: false, isManagerView: true }] }} show="all" />),
+    shell({ ...visaViewer, displayName: 'Synthetic Visa and Manager' }, '/app/visa', <VisaQueuePage queue={{ ...QUEUE, tasks: [...QUEUE.tasks, { ...QUEUE.tasks[1]!, taskId: 'a1000000-0000-4000-8000-000000000005', dealReference: 'SYN-DEL-801', branchName: 'Delhi', canTake: false, isManagerView: true }] }} show="all" takeAction={TAKE} />),
   'visa-queue-off': () => shell(visaViewer, '/app/visa', <VisaQueuePage queue={{ ...QUEUE, launch: 'off', waitingCount: 3, tasks: [] }} show="not_taken" />),
-  'visa-queue-unknown': () => shell(visaViewer, '/app/visa', <VisaQueuePage queue={{ ...QUEUE, launch: 'unknown', waitingCount: null }} show="all" />),
+  'visa-queue-unknown': () => shell(visaViewer, '/app/visa', <VisaQueuePage queue={{ ...QUEUE, launch: 'unknown', waitingCount: null }} show="all" takeAction={TAKE} />),
   'visa-queue-empty': () => shell(visaViewer, '/app/visa', <VisaQueuePage queue={{ ...QUEUE, tasks: [] }} show="not_taken" />),
   'visa-queue-loading': () => shell(visaViewer, '/app/visa', <VisaQueueLoading />),
   'visa-queue-error': () => shell(visaViewer, '/app/visa', <VisaQueueError />),
   /* UX redesign R3 (C2): the queue toolbar's search, filter chip, sort and "nothing matches" states. */
-  'visa-queue-search': () => shell(visaViewer, '/app/visa', <VisaQueuePage queue={QUEUE} show="all" q="france" />),
-  'visa-queue-chip': () => shell(visaViewer, '/app/visa', <VisaQueuePage queue={QUEUE} show="all" only="decision" />),
-  'visa-queue-sort-latest': () => shell(visaViewer, '/app/visa', <VisaQueuePage queue={QUEUE} show="all" sort="latest" />),
+  'visa-queue-search': () => shell(visaViewer, '/app/visa', <VisaQueuePage queue={QUEUE} show="all" q="france" takeAction={TAKE} />),
+  'visa-queue-chip': () => shell(visaViewer, '/app/visa', <VisaQueuePage queue={QUEUE} show="all" only="decision" takeAction={TAKE} />),
+  'visa-queue-sort-latest': () => shell(visaViewer, '/app/visa', <VisaQueuePage queue={QUEUE} show="all" sort="latest" takeAction={TAKE} />),
   'visa-queue-no-match': () => shell(visaViewer, '/app/visa', <VisaQueuePage queue={QUEUE} show="all" q="nothing-like-this" />),
 
   /* Task page */
@@ -313,6 +332,7 @@ const states: Record<string, () => ReactNode> = {
   'visa-work-edit-row-echo': () => page(docsStage, 'work', { actions: actions({ saveRow: act(A.vsRowEcho) }), preview: { editId: id(docsStage, 3) } }),
   'visa-work-edit-row-kind': () => page(evisaWs, 'work', { preview: { editId: id(evisaWs, 3) } }),
   'visa-work-booking-changed': () => page(withChanges, 'work'),
+  'visa-work-traveller-renamed': () => page(renamedWs, 'work'),
   'visa-popup-add-doc': () => page(docsStage, 'work', { preview: { popup: { kind: 'addDoc', id: id(docsStage, 3) }, editId: id(docsStage, 3) } }),
   'visa-popup-add-doc-refused': () => page(docsStage, 'work', { actions: actions({ addDocument: act(A.vsDocDuplicate) }), preview: { popup: { kind: 'addDoc', id: id(docsStage, 3) }, editId: id(docsStage, 3) } }),
   'visa-popup-upload-doc': () => page(docsStage, 'work', { preview: { popup: { kind: 'uploadDoc', id: id(docsStage, 3) }, editId: id(docsStage, 3) } }),
@@ -367,14 +387,17 @@ const states: Record<string, () => ReactNode> = {
   'visa-popup-reapply': () => page(mixed, 'work', { preview: { popup: { kind: 'reapply', id: id(mixed, 3) } } }),
   'visa-work-second-application': () => page(reappliedWs, 'work'),
   'visa-work-withdrawn': () => page(withdrawnWs, 'work'),
-  'visa-work-fee-returned': () => page(returnedWs, 'work'),
-  'visa-popup-fix-fee': () => page(returnedWs, 'work', { preview: { popup: { kind: 'fee', entryId: 'f1000000-0000-4000-8000-000000000011' } } }),
-  'visa-popup-fix-fee-refused': () => page(returnedWs, 'work', { actions: actions({ sendFee: act(A.vsFeeLocked) }), preview: { popup: { kind: 'fee', entryId: 'f1000000-0000-4000-8000-000000000011' } } }),
-  'visa-popup-send-fee': () => page(returnedWs, 'work', { preview: { popup: { kind: 'fee', entryId: 'f1000000-0000-4000-8000-000000000021' } } }),
   'visa-work-completed': () => page(completed, 'work'),
-  'visa-work-completed-draft-fee': () => page(completedDraftFee, 'work'),
-  'visa-work-completed-returned-fee': () => page(completedReturnedFee, 'work'),
-  'visa-popup-completed-send-fee': () => page(completedDraftFee, 'work', { preview: { popup: { kind: 'fee', entryId: 'f1000000-0000-4000-8000-000000000041' } } }),
+
+  /* Work tab: Payments made (declutter DC3), after the passenger tables */
+  'visa-work-payments': () => page(appliedWs, 'work', { paymentsMade: paymentsMade(appliedWs, PM_PART) }),
+  'visa-work-payments-empty': () => page(appliedWs, 'work', { paymentsMade: paymentsMade(appliedWs, PM_EMPTY) }),
+  'visa-work-payments-full': () => page(appliedWs, 'work', { paymentsMade: paymentsMade(appliedWs, PM_FULL) }),
+  'visa-work-payments-drawer': () => page(appliedWs, 'work', { paymentsMade: paymentsMade(appliedWs, PM_EMPTY, { initialOpen: true }) }),
+  'visa-work-payments-failed': () => page(appliedWs, 'work', { paymentsMade: paymentsMade(appliedWs, null) }),
+  'visa-passport-work-payments': () => page(passportWs, 'work', { paymentsMade: paymentsMade(passportWs, { ...PM_EMPTY, agreedPaise: '730000', remainingPaise: '730000' }) }),
+  'visa-manager-work-traveller-renamed': () => page(managerWs(renamedWs), 'work', {}, managerViewer),
+  'visa-manager-work-payments': () => page(managerWs(appliedWs), 'work', { paymentsMade: paymentsMade(managerWs(appliedWs), PM_NOT_HOLDER) }, managerViewer),
 
   /* Passport task */
   'visa-passport-work': () => page(passportWs, 'work'),
@@ -504,7 +527,7 @@ const LEGACY_ALIASES: Record<string, string> = {
   'b11-visa-task-refused': 'visa-work-rejected',
   'b11-visa-task-returned': 'visa-work-completed',
   'b11-visa-task-passport': 'visa-passport-work',
-  'b11-visa-task-fee-expense': 'visa-work-fee-returned',
+  'b11-visa-task-fee-expense': 'visa-work-applied',
   'b11-visa-task-manager': 'visa-manager-work',
   'b11-visa-task-not-visible': 'visa-task-not-found',
   'b4-visa-queue': 'visa-queue',

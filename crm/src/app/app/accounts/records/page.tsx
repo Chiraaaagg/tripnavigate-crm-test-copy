@@ -1,3 +1,4 @@
+import { assertAreaOpen } from '@/lib/hidden-gate';
 import type { Metadata } from 'next';
 import { recordsFilterToParams } from '@/modules/accounts-desk/filters';
 import { loadDailyCheck, loadFilterOptions, loadRecords, loadRecordsTotals } from '@/modules/accounts-desk/server/queries';
@@ -23,6 +24,7 @@ const act = (a: unknown) => a as DecisionAction;
  * totals are read only on "Show totals"; the daily check is Accounts only.
  */
 export default async function RecordsRoute({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  assertAreaOpen('records');
   const staff = await requireStaff();
   const sp = await searchParams;
   const filter = parseRecordsFilter(sp);

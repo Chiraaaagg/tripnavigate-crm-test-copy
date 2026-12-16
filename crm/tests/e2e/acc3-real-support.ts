@@ -351,9 +351,17 @@ export async function supplierConfirmedHotel(dealId: string, costPaise = '300000
     null, randomUUID()]);
   await asUser(USERS.purchase.id, 'select public.purchase_booking_request_send($1, $2, $3, $4::text[], $5, $6, $7) as r',
     [task!.id, 1, 'desk@example.test', [], 'Booking request · SYN · Synthetic', 'Synthetic body.', randomUUID()]);
+  // Declutter DC4 (package_single_approval On, as the CI seed sets it): the package approval in approvedDeal is the
+  // go-ahead for every hotel, so the booking request inserts no go-ahead request. With the switch Off the old
+  // second step (Accounts decides the request) still runs here.
   const [g] = await q<{ id: string; row_version: number }>(`select id, row_version from public.purchase_go_ahead_requests where task_id = $1 and status = 'pending'`,
     [task!.id]);
-  await asUser(USERS.accA.id, 'select public.purchase_go_ahead_decide($1, $2, $3, $4, $5) as r', [g!.id, 'approve', null, g!.row_version, randomUUID()]);
+  if (g) {
+    await asUser(USERS.accA.id, 'select public.purchase_go_ahead_decide($1, $2, $3, $4, $5) as r', [g.id, 'approve', null, g.row_version, randomUUID()]);
+  } else {
+    const [state] = await q<{ s: string }>('select authz.purchase_go_ahead_state($1) as s', [task!.id]);
+    expect(state?.s, 'the package approval gave the hotel its go-ahead').toBe('approved');
+  }
   const ev = await asUser<{ evidenceId: string; objectPath: string }>(USERS.purchase.id, 'select public.purchase_evidence_begin($1, $2, $3, $4, $5, $6) as r',
     [task!.id, 'supplier_confirmation', 'supplier.pdf', 'application/pdf', 2048, sha()]);
   await putObject('purchase-evidence', ev.objectPath);

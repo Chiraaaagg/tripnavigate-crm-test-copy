@@ -1,9 +1,11 @@
 'use server';
 
+import { HIDDEN_AREA_MESSAGE } from '@/lib/hidden-gate';
 import { recordsFilterFromParams } from '@/modules/accounts-desk/filters';
 import { loadLinkTargets, loadRecords } from '@/modules/accounts-desk/server/queries';
 import { requireStaff } from '@/modules/identity/server/session';
 import type { RecordsPage } from '@/views/accounts-desk/types';
+import { isHiddenArea } from '../../hidden-areas';
 
 /**
  * "Show more" on Documents and money: the next keyset page for the filter in
@@ -11,6 +13,8 @@ import type { RecordsPage } from '@/views/accounts-desk/types';
  */
 export async function loadMoreRecordsAction(query: string, after: string): Promise<RecordsPage | { error: string }> {
   const staff = await requireStaff();
+  // Declutter: the Records area is closed (build contract section 2).
+  if (isHiddenArea('records')) return { error: HIDDEN_AREA_MESSAGE };
   if (typeof query !== 'string' || typeof after !== 'string' || after.length > 200) return { error: 'The next rows could not be loaded. Reload the page.' };
   try {
     const r = await loadRecords(staff, recordsFilterFromParams(new URLSearchParams(query)), after);
@@ -28,6 +32,8 @@ export async function loadMoreRecordsAction(query: string, after: string): Promi
  */
 export async function loadLinkTargetsAction(documentId: string): Promise<Array<{ taskId: string; label: string }> | null> {
   const staff = await requireStaff();
+  // Declutter: the Records area is closed (build contract section 2); null = not available.
+  if (isHiddenArea('records')) return null;
   if (typeof documentId !== 'string') return null;
   try {
     const view = await loadLinkTargets(staff, documentId);

@@ -105,9 +105,27 @@ describe('8.5 sound and pop-ups ON by default', () => {
   });
 });
 
+describe('declutter package_approved: the hotel count is stored as a number', () => {
+  it('both parsers read a numeric status as text; the bell text names the count; bad values still fail closed', () => {
+    const notice = { ...item({ kind: 'package_approved', priority: 'normal', department: 'purchase', link: { kind: 'task', id: 'e0000000-0000-4000-8000-000000000001' } }),
+      params: { dealReference: 'BX-1001', department: 'purchase', serviceType: 'hotel', versionNo: 1, status: 2 } };
+    const inbox = { enabled: true, unreadCount: 1, urgentCount: 0, latestSeq: notice.seq, soundOn: true, items: [notice] };
+    const server = NoticeInboxSchema.parse(inbox);
+    const browser = parseNoticeInbox(inbox);
+    expect(server.items[0]!.params.status).toBe('2');
+    expect(browser?.items[0]!.params.status).toBe('2');
+    expect(noticeText(browser!.items[0]!)).toBe('Package approved. You may book all 2 hotels.');
+    for (const status of [-1, 1.5, 1000]) {
+      const bad = { ...inbox, items: [{ ...notice, params: { ...notice.params, status } }] };
+      expect(NoticeInboxSchema.safeParse(bad).success, `server ${status}`).toBe(false);
+      expect(parseNoticeInbox(bad), `browser ${status}`).toBeNull();
+    }
+  });
+});
+
 describe('8.3 / 8.6 new kinds: templates and links', () => {
   it('12 new kinds (34 dropped); references only', () => {
-    expect(NOTICE_KINDS).toHaveLength(54); // + Accounts phase 3: 40-46 (track D), 50-60 without 53 and 55 (track N)
+    expect(NOTICE_KINDS).toHaveLength(55); // + Accounts phase 3: 40-46 (track D), 50-60 without 53 and 55 (track N); + declutter package_approved
     expect(NOTICE_KINDS).not.toContain('supplier_refund_to_verify');
     const p = { dealReference: 'BX-1001', refNo: 'RF-2026-000001', status: 'returned' };
     const t = (kind: NoticeItemDTO['kind']) => noticeText({ kind, params: p, dealReference: 'BX-1001', department: null });
@@ -131,11 +149,12 @@ describe('8.3 / 8.6 new kinds: templates and links', () => {
     const dealId = 'd0000000-0000-4000-8000-000000000001';
     const href = (kind: NoticeItemDTO['kind'], link: NoticeItemDTO['link']) => noticeHref({ kind, link, dealId, department: null, dealReference: 'BX-1001' });
     expect(href('refund_to_approve', { kind: 'refund', id })).toBe('/app/approvals?tab=refunds');
-    expect(href('refund_payout_due', { kind: 'refund', id })).toBe('/app/accounts/refunds');
-    // UX redesign R2: the refunds card is on the Deal's Money tab.
-    expect(href('refund_paid', { kind: 'refund', id })).toBe(`/app/deals/${dealId}?tab=money#refunds`);
-    expect(href('document_to_release', { kind: 'customer_document', id })).toBe('/app/accounts/documents?dealReference=BX-1001');
-    expect(href('supplier_refund_due', { kind: 'supplier_refund', id })).toBe('/app/accounts/refunds');
+    // Declutter DC0: the Refunds and Customer documents pages are hidden areas, so their notices show no link.
+    expect(href('refund_payout_due', { kind: 'refund', id })).toBeNull();
+    // Review 2 H6: the Deal's refund card is gone while Refunds is hidden, so this notice has no link either.
+    expect(href('refund_paid', { kind: 'refund', id })).toBeNull();
+    expect(href('document_to_release', { kind: 'customer_document', id })).toBeNull();
+    expect(href('supplier_refund_due', { kind: 'supplier_refund', id })).toBeNull();
     expect(href('cancellation_to_approve', { kind: 'cancellation', id })).toBe('/app/approvals');
     expect(href('trip_cancelled', { kind: 'cancellation', id: dealId })).toBe(`/app/deals/${dealId}`);
   });

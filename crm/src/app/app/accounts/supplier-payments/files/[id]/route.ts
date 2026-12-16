@@ -1,3 +1,4 @@
+import { assertAreaOpen } from '@/lib/hidden-gate';
 import { supplierMoneyEvidenceDownloadResponse } from '@/modules/supplier-money/server/evidence';
 
 /**
@@ -7,6 +8,7 @@ import { supplierMoneyEvidenceDownloadResponse } from '@/modules/supplier-money/
  * proof). Dynamic, never cached.
  */
 export async function GET(_request: Request, ctx: { params: Promise<{ id: string }> }): Promise<Response> {
+  assertAreaOpen('supplier_payments');
   const { id } = await ctx.params;
   return supplierMoneyEvidenceDownloadResponse(id);
 }

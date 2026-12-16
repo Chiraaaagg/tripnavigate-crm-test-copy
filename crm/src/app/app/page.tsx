@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { financeEnabledEntityIds } from '@/modules/finance/server/queries';
 import { loadMyWorkCounts } from '@/modules/fulfilment/server/counts';
 import { loadWorkflowSettings } from '@/modules/fulfilment/server/workflow-settings';
+import { loadManagerApprovalCounts } from '@/modules/approvals/server/queries';
 import { requireStaff } from '@/modules/identity/server/session';
 import { loadSupplierMoneyHomeCounts } from '@/modules/supplier-money/server/queries';
 import { loadFlightHomeCounts } from '@/modules/flight/server/queries';
@@ -25,7 +26,10 @@ export default async function HomePage() {
   // Deals work filters (switch deals_work_filters): Sales and Managers read the switches so their
   // rows can open the filtered Deals list; a failed read keeps today's links (switch treated as off).
   const salesOrManager = staff.memberships.some((m) => m.roleCode === 'sales' || m.roleCode === 'manager');
-  const [financeEntities, myWork, supplierMoney, flight, visa, purchaseChanges, workflow] = await Promise.all([
+  const manager = staff.memberships.some((m) => m.roleCode === 'manager');
+  // Declutter (DC5): the Manager's approvals count comes from the narrowed approvals read, the same number as the
+  // Approvals page and menu. A refusal or failed read gives null, and Home falls back to the old count.
+  const [financeEntities, myWork, supplierMoney, flight, visa, purchaseChanges, workflow, approvals] = await Promise.all([
     financeEnabledEntityIds(staff),
     loadMyWorkCounts(staff).catch(() => null),
     loadSupplierMoneyHomeCounts(staff).catch(() => null),
@@ -34,6 +38,7 @@ export default async function HomePage() {
     // Accounts phase (contract 8.5, 11.8): "Bookings changed on your tasks" (Purchase only; null hides it).
     staff.memberships.some((m) => m.roleCode === 'purchase') ? loadPurchaseHomeCounts().catch(() => null) : Promise.resolve(null),
     salesOrManager ? loadWorkflowSettings(staff).catch(() => null) : Promise.resolve(null),
+    manager ? loadManagerApprovalCounts(staff).catch(() => null) : Promise.resolve(null),
   ]);
   const allowed = shellPermissions(staff, financeEntities);
   // UX redesign R2: the same menu flags the frame uses (layout.tsx), so Home offers only addresses the menu offers
@@ -43,10 +48,11 @@ export default async function HomePage() {
     <HomeView
       displayName={staff.displayName}
       canUseAccounts={allowed.canUseAccounts}
-      // Batch 3 (FP-081): the two quotation rows show only for people who see the Quotations menu item.
-      roles={{ ...homeWorkRoles(staff, financeEntities), quotations: allowed.canSeeQuotations }}
+      // Declutter: Quotations are a hidden area, so Home has no quotation rows (build contract section 4).
+      roles={homeWorkRoles(staff, financeEntities)}
       myWork={myWork}
       supplierMoney={supplierMoney}
+      managerApprovalsTotal={approvals?.total ?? null}
       flight={flight}
       visa={visa}
       purchaseChanges={purchaseChanges}

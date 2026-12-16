@@ -166,7 +166,11 @@ test.describe('T-e: session ended while Book now is open @measurement', () => {
       });
 
       await rec.run(page, 'press Save message settings (an explicit save) and wait 4 s', async () => {
-        if (!(await page.locator('#book-message-prefs').count())) throw new Error('Messages to the customer card not shown');
+        // Declutter (owner answer Q17): the card is hidden on Book now; recorded, not a failure.
+        if (!(await page.locator('#book-message-prefs').count())) {
+          rec.facts.messageCardHidden = true;
+          return;
+        }
         await saveMessageSettings(rec, page, `session ended ${c.key}`).catch((e: unknown) => rec.problem('save-message-session-ended', String(e).slice(0, 200), page.url()));
         await sleep(4_000);
         rec.facts.afterExplicitSave = await screenState(page);

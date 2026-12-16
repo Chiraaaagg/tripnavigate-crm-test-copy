@@ -68,9 +68,6 @@ const { HotelBookingPanel, HotelBookingUnavailable } = await import('@/views/boo
 const { LiveDealsRefresh } = await import('@/components/LiveDealsRefresh');
 const { DealBookingUnavailable, DealBookNowCard } = await import('@/views/b11/book-views');
 const { StartBookNowForm } = await import('@/views/b11/book-entry-forms');
-const { DealDuesCard } = await import('@/views/accounts-desk/deal-money');
-const { DealRefundsCard } = await import('@/views/refunds/deal-card');
-const { MovedCardsNote } = await import('@/views/deal-workspace/moved-cards');
 
 const DEAL_ID = '00000000-0000-4000-8000-000000000001';
 
@@ -128,7 +125,8 @@ describe('deal workspace page', () => {
 
   it('passes only view models and server-rendered slots to the view (never BookNowView or DealDetail)', async () => {
     const { view } = await render();
-    expect(Object.keys(view.props).sort()).toEqual(['documentsTab', 'live', 'messagesTab', 'moneyTab', 'reportPayment', 'servicesTab', 'startBookingForm', 'workspace']);
+    // Declutter DC1: Money and Documents come from the view models only (no route-placed cards).
+    expect(Object.keys(view.props).sort()).toEqual(['live', 'messagesTab', 'reportPayment', 'servicesTab', 'startBookingForm', 'workspace']);
     expect(view.props).not.toHaveProperty('deal');
     expect(view.props).not.toHaveProperty('booking');
   });
@@ -136,7 +134,7 @@ describe('deal workspace page', () => {
   it('Overview by default (no services yet): no other tab body is rendered, and the settings read is not made', async () => {
     const { view, workspace } = await render();
     expect(workspace.current).toBe('overview');
-    for (const slot of ['servicesTab', 'moneyTab', 'reportPayment', 'documentsTab', 'messagesTab']) expect(view.props[slot], slot).toBeUndefined();
+    for (const slot of ['servicesTab', 'reportPayment', 'messagesTab']) expect(view.props[slot], slot).toBeUndefined();
     expect(loadWorkflowSettings).not.toHaveBeenCalled();
   });
 
@@ -217,12 +215,27 @@ describe('deal workspace page', () => {
     expect(view.props.servicesTab).toBeUndefined();
   });
 
-  it('Sales price reader: Money appears only on the Money tab', async () => {
+  it('Sales price reader: Money appears only on the Money tab, with the checked receipts (DC1: no deal value)', async () => {
+    const rpc = vi.fn(async () => ({ data: [{ id: 'r1', receiptNo: 'RCPT-1', amountPaise: '2500000', mode: 'upi', receivedOn: '2026-10-12', status: 'verified' }], error: null }));
+    requireStaff.mockResolvedValue({ userId: 'u1', supabase: { rpc } });
     expect((await render()).workspace).not.toHaveProperty('money');
+    expect(rpc).not.toHaveBeenCalled();
     const { workspace } = await render('money');
     expect(workspace.current).toBe('money');
-    expect(workspace.money?.dealValue).toEqual({ state: 'shown', sellingTotal: '₹1,23,456.00', estimatedMargin: '₹11,111.00' });
+    expect(rpc).toHaveBeenCalledWith('deal_checked_receipts', { p_deal_id: DEAL_ID });
+    expect(workspace.money).not.toHaveProperty('dealValue');
+    expect(workspace.money?.receipts).toEqual([{ id: 'r1', receiptNo: 'RCPT-1', amount: '₹25,000.00', mode: 'upi', receivedOn: '2026-10-12', status: 'verified' }]);
     expect(JSON.stringify(workspace.header)).not.toContain('₹');
+  });
+
+  it('Money: a refused receipts read (42501) shows no receipts section; any other failure is "could not be loaded"', async () => {
+    const rpc = vi.fn(async (): Promise<{ data: unknown; error: { code: string } | null }> => ({ data: null, error: { code: '42501' } }));
+    requireStaff.mockResolvedValue({ userId: 'u1', supabase: { rpc } });
+    expect((await render('money')).workspace.money).not.toHaveProperty('receipts');
+    rpc.mockResolvedValue({ data: null, error: { code: 'XX000' } });
+    expect((await render('money')).workspace.money?.receipts).toBe('error');
+    rpc.mockResolvedValue({ data: [{ id: 'r1', receiptNo: 'RCPT-1', amountPaise: 'oops', mode: 'upi', receivedOn: '2026-10-12', status: 'verified' }], error: null });
+    expect((await render('money')).workspace.money?.receipts).toBe('error');
   });
 
   it('Documents: listed, but read only when its tab is open; rows and links pass through unchanged', async () => {
@@ -268,10 +281,10 @@ describe('deal workspace page', () => {
     ];
 
     function controls(view: ReactElement<Record<string, unknown>>, workspace: DealWorkspaceVM): number {
-      const kinds = ['start_booking', 'start_from_quotation', 'continue_booking', 'review_and_submit', 'fix_and_send_again'];
+      const kinds = ['start_booking', 'continue_booking', 'review_and_submit', 'fix_and_send_again'];
       const header = kinds.includes(workspace.header.primary?.kind ?? '') ? 1 : 0;
       let body = 0;
-      for (const slot of [view.props.servicesTab, view.props.documentsTab, view.props.moneyTab] as ReactNode[]) {
+      for (const slot of [view.props.servicesTab, view.props.messagesTab] as ReactNode[]) {
         if (find(slot, StartBookNowForm)) body += 1;
         if (find(slot, DealBookNowCard)) body += 1;
       }
@@ -323,7 +336,7 @@ describe('deal workspace page', () => {
   });
 });
 
-describe('R2 Deal page: default tab, re-homed cards and the money fence', () => {
+describe('R2 Deal page: default tab, declutter DC1 reads and the money fence', () => {
   const services = {
     dealId: DEAL_ID,
     version: { versionId: 'v1', versionNo: 1, status: 'confirmed', rowVersion: 1, contentHash: 'h', serviceType: 'package' },
@@ -333,9 +346,14 @@ describe('R2 Deal page: default tab, re-homed cards and the money fence', () => 
     canConfirm: false,
   };
 
+  // The viewer's own session client: only the receipts read uses rpc on this page.
+  const rpc = vi.fn<(fn: string, args?: Record<string, unknown>) => Promise<unknown>>(async () => ({ data: [], error: null }));
+  const staffAs = (roleCode: string) => ({ userId: 'u1', memberships: [{ roleCode }], supabase: { rpc } });
+  const receiptReads = () => rpc.mock.calls.filter(([fn]) => fn === 'deal_checked_receipts').length;
+
   beforeEach(() => {
     vi.clearAllMocks();
-    requireStaff.mockResolvedValue({ userId: 'u1', memberships: [{ roleCode: 'sales' }] });
+    requireStaff.mockResolvedValue(staffAs('sales'));
     getVisibleDeal.mockResolvedValue(salesDeal);
     loadBookNow.mockResolvedValue(null);
     loadBookingForDeal.mockResolvedValue(null);
@@ -355,24 +373,26 @@ describe('R2 Deal page: default tab, re-homed cards and the money fence', () => 
     expect(loadWorkflowSettings).toHaveBeenCalledTimes(1);
     // Overview stays one click away: its link carries ?tab=overview.
     expect(workspace.tabs[0]).toMatchObject({ tab: 'overview', href: `/app/deals/${DEAL_ID}?tab=overview`, current: false });
-    // Money reads are not part of Services and tasks any more.
-    expect(loadDealDues).not.toHaveBeenCalled();
-    expect(loadDealRefunds).not.toHaveBeenCalled();
+    // Money reads are not part of Services and tasks.
+    expect(receiptReads()).toBe(0);
     expect(loadDealCustomerMessages).not.toHaveBeenCalled();
   });
 
-  it('?tab=quotations opens Documents; customer documents, quotations and itineraries are read there', async () => {
+  it('?tab=quotations opens Documents: the file list only, no customer documents, quotation or itinerary read (DC1)', async () => {
     const { view, workspace } = await render('quotations');
     expect(workspace.current).toBe('documents');
-    expect(loadCustomerDocuments).toHaveBeenCalledTimes(1);
+    expect(loadDealDocuments).toHaveBeenCalledTimes(1);
+    expect(loadCustomerDocuments).not.toHaveBeenCalled();
     expect(view.props.servicesTab).toBeUndefined();
   });
 
-  it('Money tab: dues and refunds are read only there, for a price reader', async () => {
+  it('Money tab: the checked receipts are read only there, for a price reader; dues and refunds never (DC1)', async () => {
     const { workspace } = await render('money');
     expect(workspace.current).toBe('money');
-    expect(loadDealDues).toHaveBeenCalledTimes(1);
-    expect(loadDealRefunds).toHaveBeenCalledTimes(1);
+    expect(receiptReads()).toBe(1);
+    expect(workspace.money?.receipts).toEqual([]);
+    expect(loadDealDues).not.toHaveBeenCalled();
+    expect(loadDealRefunds).not.toHaveBeenCalled();
   });
 
   it('Messages tab: the customer-message read runs only there', async () => {
@@ -382,62 +402,38 @@ describe('R2 Deal page: default tab, re-homed cards and the money fence', () => 
     expect(view.props.messagesTab).toBeDefined();
   });
 
-  // Review R2 (P2): a branch Manager reading the Deal through a deal.read grant has no price summary
-  // (commercialAbsence 'withheld') but reads dues and refunds; those cards live on Money now.
+  // A branch Manager reading the Deal through a deal.read grant has no price summary (commercialAbsence
+  // 'withheld'). Declutter DC1: the dues and refunds cards left the Deal page, so Money is not listed for them.
   const managerDeal: DealDetail = { ...salesDeal, relation: 'scope', commercial: { visible: false }, commercialAbsence: 'withheld' };
 
-  it('branch Manager through deal.read (no price summary): Money is listed and shows the dues and refunds cards, no amounts in the model', async () => {
-    requireStaff.mockResolvedValue({ userId: 'u1', memberships: [{ roleCode: 'manager' }] });
+  it('branch Manager through deal.read (no price summary): no Money tab, no receipts, dues or refunds read (DC1)', async () => {
+    requireStaff.mockResolvedValue(staffAs('manager'));
     getVisibleDeal.mockResolvedValue(managerDeal);
-    loadDealDues.mockResolvedValue({ synthetic: 'dues', viewer: 'manager' });
-    loadDealRefunds.mockResolvedValue({ synthetic: 'refunds' });
-    const { view, workspace } = await render('money');
-    expect(workspace.current).toBe('money');
-    expect(workspace.tabs.map((t) => t.tab)).toContain('money');
-    // No price summary and no "Tell Accounts about a payment" (price readers only).
-    expect(workspace).not.toHaveProperty('money');
-    expect(view.props.reportPayment).toBeUndefined();
-    expect(JSON.stringify(workspace)).not.toMatch(/₹|selling|margin/i);
-    expect(loadDealDues).toHaveBeenCalledTimes(1);
-    expect(loadDealRefunds).toHaveBeenCalledTimes(1);
-    const moneyTab = view.props.moneyTab as ReactNode;
-    expect(find(moneyTab, DealDuesCard)?.props).toMatchObject({ dues: { synthetic: 'dues' }, viewer: 'manager' });
-    expect(find(moneyTab, DealRefundsCard)?.props).toMatchObject({ refunds: { synthetic: 'refunds' } });
-  });
-
-  it('branch Manager through deal.read: old ?tab=services#dues and #refunds anchors point to Money', async () => {
-    requireStaff.mockResolvedValue({ userId: 'u1', memberships: [{ roleCode: 'manager' }] });
-    getVisibleDeal.mockResolvedValue(managerDeal);
-    const { view, workspace } = await render('services');
-    expect(workspace.current).toBe('services');
-    const note = find(view.props.servicesTab as ReactNode, MovedCardsNote);
-    const links = (note?.props.links ?? []) as Array<{ anchor: string; href: string }>;
-    expect(links.find((l) => l.anchor === 'dues')?.href).toBe(`/app/deals/${DEAL_ID}?tab=money#dues`);
-    expect(links.find((l) => l.anchor === 'refunds')?.href).toBe(`/app/deals/${DEAL_ID}?tab=money#refunds`);
-    // Services and tasks does not read customer money itself.
+    for (const tab of ['money', 'services']) {
+      const { view, workspace } = await render(tab);
+      expect(workspace.tabs.map((t) => t.tab), `tab ${tab}`).not.toContain('money');
+      expect(workspace.current, `tab ${tab}`).not.toBe('money');
+      expect(workspace).not.toHaveProperty('money');
+      expect(view.props.reportPayment).toBeUndefined();
+      expect(JSON.stringify(workspace)).not.toMatch(/₹|selling|margin/i);
+    }
+    expect(receiptReads()).toBe(0);
     expect(loadDealDues).not.toHaveBeenCalled();
     expect(loadDealRefunds).not.toHaveBeenCalled();
   });
 
-  it('branch Manager through deal.read with no dues and no refunds: Money says so (never "could not load", never blank)', async () => {
-    requireStaff.mockResolvedValue({ userId: 'u1', memberships: [{ roleCode: 'manager' }] });
-    getVisibleDeal.mockResolvedValue(managerDeal);
-    const { view, workspace } = await render('money');
-    expect(workspace.current).toBe('money');
-    expect(view.props.moneyTab).toBeDefined();
-    expect(find(view.props.moneyTab as ReactNode, DealDuesCard)).toBeNull();
-  });
-
   for (const role of ['purchase', 'flight', 'visa']) {
     it(`${role} only, even on a Deal whose price is readable: no Money tab, no customer-money or change-request read`, async () => {
-      requireStaff.mockResolvedValue({ userId: 'u1', memberships: [{ roleCode: role }] });
+      requireStaff.mockResolvedValue(staffAs(role));
       getVisibleDeal.mockResolvedValue({ ...salesDeal, relation: 'assigned' });
       for (const tab of ['money', 'services']) {
         const { view, workspace } = await render(tab);
         expect(workspace.tabs.map((t) => t.tab), `tab ${tab}`).not.toContain('money');
         expect(workspace.current, `tab ${tab}`).not.toBe('money');
-        for (const slot of ['moneyTab', 'reportPayment']) expect(view.props[slot], `${slot} on tab ${tab}`).toBeUndefined();
+        expect(view.props.reportPayment, `reportPayment on tab ${tab}`).toBeUndefined();
       }
+      // The receipts read is never started for a desk-only viewer (the database refuses it too: 42501).
+      expect(receiptReads()).toBe(0);
       expect(loadDealDues).not.toHaveBeenCalled();
       expect(loadDealRefunds).not.toHaveBeenCalled();
       expect(loadDealChangeRequests).not.toHaveBeenCalled();
@@ -445,7 +441,7 @@ describe('R2 Deal page: default tab, re-homed cards and the money fence', () => 
     });
 
     it(`${role} only: no customer-money read on any tab or old address, and no money anywhere in the props`, async () => {
-      requireStaff.mockResolvedValue({ userId: 'u1', memberships: [{ roleCode: role }] });
+      requireStaff.mockResolvedValue(staffAs(role));
       getVisibleDeal.mockResolvedValue(purchaseDeal);
       for (const tab of [undefined, 'overview', 'services', 'quotations', 'documents', 'money', 'messages', 'history', 'nope']) {
         const { view, workspace } = await render(tab);
@@ -455,8 +451,10 @@ describe('R2 Deal page: default tab, re-homed cards and the money fence', () => 
         expect(workspace, `tab ${tab}`).not.toHaveProperty('money');
         expect(workspace.overview ?? {}, `tab ${tab}`).not.toHaveProperty('money');
         expect(JSON.stringify(workspace), `tab ${tab}`).not.toMatch(/₹|selling|margin/i);
-        for (const slot of ['moneyTab', 'reportPayment', 'messagesTab']) expect(view.props[slot], `${slot} on tab ${tab}`).toBeUndefined();
+        for (const slot of ['reportPayment', 'messagesTab']) expect(view.props[slot], `${slot} on tab ${tab}`).toBeUndefined();
+        expect(JSON.stringify(workspace), `tab ${tab}`).not.toMatch(/receipt/i);
       }
+      expect(receiptReads()).toBe(0);
       expect(loadDealDues).not.toHaveBeenCalled();
       expect(loadDealRefunds).not.toHaveBeenCalled();
       expect(loadCustomerDocuments).not.toHaveBeenCalled();

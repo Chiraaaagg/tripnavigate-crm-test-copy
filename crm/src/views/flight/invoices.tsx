@@ -1,6 +1,6 @@
 'use client';
 
-import { CircleCheck, Hourglass, Plus, RotateCcw } from 'lucide-react';
+import { FileCheck2, Plus } from 'lucide-react';
 import { useId, useRef, useState } from 'react';
 import { StatusBadge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -18,8 +18,9 @@ import type { FlightMoney } from './types';
 
 /*
  * Supplier invoices of the Deal's flights (decision 10: the invoice may come
- * after the tickets and after "done"; Accounts sees "Invoice missing" until
- * then). Same two-step pattern as the Purchase "Upload invoice or credit
+ * after the tickets and after "done"). Declutter DC3 (as Purchase): each row
+ * says "Stored", since Accounts no longer reviews supplier bills, and there is
+ * no "Invoice missing" notice. Same two-step pattern as the Purchase "Upload invoice or credit
  * note" drawer: the file is stored first (its own action returns the file
  * id, kept for a retry), then the invoice details are recorded against it.
  * Flight records invoices only: credit notes stay a Purchase document
@@ -27,12 +28,6 @@ import type { FlightMoney } from './types';
  */
 
 const ACCEPT = 'application/pdf,image/jpeg,image/png,image/webp';
-
-const STATUS: Record<'uploaded' | 'accepted' | 'returned', { word: string; tone: 'warning' | 'success' | 'danger'; icon: typeof Hourglass }> = {
-  uploaded: { word: 'Waiting for Accounts', tone: 'warning', icon: Hourglass },
-  accepted: { word: 'Accepted by Accounts', tone: 'success', icon: CircleCheck },
-  returned: { word: 'Returned by Accounts', tone: 'danger', icon: RotateCcw },
-};
 
 export interface InvoiceActions {
   /** Supplier-money file upload of a flight task (taskId, kind 'invoice', file, requestId) → data.evidenceId. */
@@ -53,25 +48,19 @@ export function FlightInvoicesSection({ money, canUpload, actions, dealId }: { m
         </h3>
         {canUpload && actions && suppliers.length > 0 ? <InvoiceDrawer suppliers={suppliers} actions={actions} dealId={dealId} /> : null}
       </div>
-      {money.invoiceMissing ? (
-        <Notice tone="warning" title="Invoice missing">
-          <p>The trip has ended and no supplier invoice is uploaded. Accounts sees this too. It does not block marking the flight done.</p>
-        </Notice>
-      ) : null}
       {invoices.length === 0 ? (
         <p className="m-0 text-sm text-quiet">{suppliers.length === 0 ? 'Invoices are added after the tickets are confirmed.' : 'No supplier invoice yet. It may come later.'}</p>
       ) : (
         <ul className="m-0 flex list-none flex-col gap-2 p-0" aria-label="Supplier invoices">
           {invoices.map((d) => {
-            const s = STATUS[d.status as keyof typeof STATUS] ?? STATUS.uploaded;
             return (
               <li key={d.documentId} className="m-0 flex flex-wrap items-start justify-between gap-2 rounded-control bg-wash px-3 py-2 text-sm">
                 <span className="min-w-0 wrap-anywhere">
                   <span className="font-medium text-ink">Invoice {d.number}</span> · <span className="tabular-nums">{inr(d.totalPaise)}</span> · {nameOf(d.supplierId)} · dated {shortDate(d.docDate)}
                 </span>
-                <StatusBadge tone={s.tone} icon={s.icon} wrap>
-                  <span className="sr-only">Accounts check: </span>
-                  {s.word}
+                <StatusBadge tone="success" icon={FileCheck2} wrap>
+                  <span className="sr-only">File: </span>
+                  Stored
                 </StatusBadge>
               </li>
             );
@@ -170,7 +159,7 @@ function InvoiceDrawer({ suppliers, actions, dealId }: { suppliers: Array<{ supp
         <DrawerHeader>
           <DrawerTitle className="m-0 text-lg font-semibold text-ink">Upload a supplier invoice</DrawerTitle>
           <DrawerDescription id={`${base}-desc`} className="m-0 text-sm text-quiet">
-            Accounts checks it. Uploading does not pay anyone.
+            Uploading does not pay anyone.
           </DrawerDescription>
         </DrawerHeader>
         {state?.ok ? (

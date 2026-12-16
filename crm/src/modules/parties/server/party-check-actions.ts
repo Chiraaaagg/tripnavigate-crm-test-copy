@@ -1,5 +1,6 @@
 'use server';
 
+import { refuseIfHidden } from '@/lib/hidden-gate';
 import { revalidatePath } from 'next/cache';
 import { requireStaff } from '@/modules/identity/server/session';
 import { asRpcClient } from '@/modules/fulfilment/commands';
@@ -50,6 +51,8 @@ function revalidate(partyId: string): void {
 /** "Save details" by Accounts: the customer goes back to Not checked (the database says so too). */
 export async function saveCheckedPartyAction(_prev: VnResult<Done> | null, formData: FormData): Promise<VnResult<Done>> {
   const staff = await requireStaff();
+  const hidden = refuseIfHidden('accounts_customers');
+  if (hidden) return hidden;
   const t = target(formData);
   const parsed = parsePartyFields(formData);
   if ('bad' in t || !parsed.ok) return vnFail('invalid_input', [...('bad' in t ? t.bad : []), ...(parsed.ok ? [] : parsed.fields)]);
@@ -66,6 +69,8 @@ export async function saveCheckedPartyAction(_prev: VnResult<Done> | null, formD
 /** "Mark checked": Accounts confirms the details. Nothing else changes (existing billing checks stay as they are). */
 export async function checkPartyAction(_prev: VnResult<Done> | null, formData: FormData): Promise<VnResult<Done>> {
   const staff = await requireStaff();
+  const hidden = refuseIfHidden('accounts_customers');
+  if (hidden) return hidden;
   const t = target(formData);
   if ('bad' in t) return vnFail('invalid_input', t.bad);
   try {
@@ -81,6 +86,8 @@ export async function checkPartyAction(_prev: VnResult<Done> | null, formData: F
 /** "Return to Sales" with a reason of 10 to 500 characters (Sales sees the reason and fixes the details). */
 export async function returnPartyAction(_prev: VnResult<Done> | null, formData: FormData): Promise<VnResult<Done>> {
   const staff = await requireStaff();
+  const hidden = refuseIfHidden('accounts_customers');
+  if (hidden) return hidden;
   const t = target(formData);
   const reason = readReturnReason(formData);
   if ('bad' in t || reason === null) return vnFail('invalid_input', [...('bad' in t ? t.bad : []), ...(reason === null ? [PARTY_FIELD.reason] : [])], reason === null ? 'Write why you are returning this customer (10 to 500 characters). Nothing was changed.' : undefined);

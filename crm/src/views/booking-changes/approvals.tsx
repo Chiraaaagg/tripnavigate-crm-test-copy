@@ -5,6 +5,7 @@ import { buttonVariants } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Notice } from '@/components/ui/notice';
 import { LoadingRegion, Skeleton } from '@/components/ui/skeleton';
+import { SummaryList, SummaryRow } from '@/components/ui/summary-list';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import type { DecisionAction } from '@/views/accounts/supplier-forms';
 import type { DeskResult } from '@/views/accounts-desk/desk-kit';
@@ -13,6 +14,7 @@ import { DEPARTMENT_WORD, KIND_WORD, REFUSAL_TEXT, ROUTE_WORD, STATUS_TONE, STAT
 import { itemNosText } from './rules';
 import { RowDecision } from '@/views/department/row-decision';
 import { ChangeReviewPanel } from './review';
+import type { ApprovalRowInput } from '@/views/purchase/manager-approval-forms';
 import type { ChangeRequestListRow, ChangeRequestsPage, ChangeReviewView, RemovalChargesView } from './types';
 
 /*
@@ -103,7 +105,8 @@ export function ChangeRequestsApprovals({
   );
 }
 
-function decideBlocked(r: ChangeRequestListRow, review?: ChangeReviewView | 'error'): string | null {
+/** Why Approve is not possible now (null: it is). Shared by the Approvals table row (DC5). */
+export function decideBlocked(r: ChangeRequestListRow, review?: ChangeReviewView | 'error'): string | null {
   if (r.status !== 'requested') return 'Not waiting for a decision.';
   if (r.kind === 'remove_service' && r.removalRoute === 'cancellation' && r.chargesComplete === false) return REFUSAL_TEXT.charges_missing!;
   if (!r.can.approve) return 'You asked for this change or are not its approver. Another Manager decides.';
@@ -179,17 +182,7 @@ function ApprovalRow({ r, charges, review, actions, open, headingLevel }: { r: C
               approveLabel="Approve this version"
               help={versionNo ? `You approve exactly version ${versionNo} as shown.` : 'You approve exactly the version shown.'}
               // A confirm step before posting, as before the redesign (the approval binds this version).
-              approveConfirm={{
-                title: `Approve ${r.refNo}?`,
-                effect: `${versionNo ? `You approve exactly version ${versionNo} as shown, with its selling total and payment plan. ` : 'You approve exactly the version shown. '}${
-                  r.kind === 'change'
-                    ? 'Purchase then reconfirms with each supplier; the change is applied when every supplier agreed. Your approval stands in for the Accounts review of the new version (no other approval). Cost above budget and the supplier payment rules still apply.'
-                    : r.kind === 'add_service'
-                      ? 'The new service then gets its task in the right department.'
-                      : 'The service\u2019s task then closes; money the customer paid above the new total goes back through an overpayment refund.'
-                }`,
-                confirmLabel: 'Approve this version',
-              }}
+              approveConfirm={{ title: `Approve ${r.refNo}?`, effect: approveEffectText(r, versionNo), confirmLabel: 'Approve this version' }}
               ret={{
                 title: `Return ${r.refNo}?`,
                 effect: 'The Sales owner sees your reason, fixes the same change version and sends it again, or withdraws it. Nothing changes in the booking.',
@@ -284,14 +277,85 @@ export function ChangeRequestsTabIntro({ count }: { count: number | null }) {
   );
 }
 
-/** The Approvals page section (titled, among the other Manager sections). */
-export function ChangeRequestsApprovalsSection({ page, actions, charges, reviews }: { page: ChangeRequestsPage | 'error'; actions: ChangeDecideActions | null; charges?: Record<string, RemovalChargesView | 'error'>; reviews?: Record<string, ChangeReviewView | 'error'> }) {
-  return (
-    <section aria-labelledby="ap-changes-h" className="flex flex-col gap-3 font-sans">
-      <h2 id="ap-changes-h" className="m-0 scroll-mt-18 text-lg font-semibold text-ink">
-        Changes after confirmation to approve
-      </h2>
-      <ChangeRequestsApprovals page={page} charges={charges} reviews={reviews} actions={actions} viewer="manager" headingLevel={3} />
-    </section>
-  );
+/** What approving a change does, in one paragraph (the row's confirm step and the Details drawer). */
+export function approveEffectText(r: Pick<ChangeRequestListRow, 'kind'>, versionNo: number | null): string {
+  const exact = versionNo ? `You approve exactly version ${versionNo} as shown, with its selling total and payment plan. ` : 'You approve exactly the version shown. ';
+  const then =
+    r.kind === 'change'
+      ? 'Purchase then reconfirms with each supplier; the change is applied when every supplier agreed. Your approval stands in for the Accounts review of the new version (no other approval). Cost above budget and the supplier payment rules still apply.'
+      : r.kind === 'add_service'
+        ? 'The new service then gets its task in the right department.'
+        : 'The service’s task then closes; money the customer paid above the new total goes back through an overpayment refund.';
+  return exact + then;
+}
+
+/**
+ * Declutter DC5: one change request as a row of the Manager's "Changes after
+ * confirmation" table (Request · Deal · Amount · Decision), with the old and
+ * new booking and any supplier charges in Details. Same action, fields,
+ * confirm step and blocking rules as the card above.
+ */
+export function changeApprovalRow(r: ChangeRequestListRow, decide: DecisionAction, review?: ChangeReviewView | 'error', charges?: RemovalChargesView | 'error'): ApprovalRowInput {
+  const blocked = decideBlocked(r, review);
+  const versionNo = review && review !== 'error' ? (review.proposed?.versionNo ?? null) : null;
+  const effect = approveEffectText(r, versionNo);
+  const canAct = r.status === 'requested' && (r.can.approve || r.can.return || r.chargesComplete === false);
+  return {
+    key: `change-${r.id}`,
+    decidable: r.status === 'requested' && r.can.approve,
+    recordName: r.refNo,
+    request: { title: `${KIND_WORD[r.kind]} ${r.refNo}`, sub: r.changeSummary, raisedBy: r.requestedByName, raisedAt: r.requestedAt },
+    deal: { reference: r.dealReference, href: `/app/deals/${r.dealId}#changes`, sub: r.dealTitle || null },
+    amount: { paise: r.customerChargePaise ?? null, lines: r.customerChargePaise != null ? ['Customer charge'] : [] },
+    decision: {
+      action: decide,
+      fields: { changeRequestId: r.id, expectedRowVersion: r.rowVersion },
+      decisionField: 'decision',
+      reasonField: 'reason',
+      requestIdField: 'requestId',
+      approveConfirm: { title: `Approve ${r.refNo}?`, effect, confirmLabel: 'Approve this version' },
+      ret: {
+        title: `Return ${r.refNo}?`,
+        effect: 'The Sales owner sees your reason, fixes the same change version and sends it again, or withdraws it. Nothing changes in the booking.',
+        confirmLabel: 'Return to the Sales owner',
+        blockedReason: r.can.return ? null : 'You asked for this change or are not its approver.',
+      },
+      disabledReason: canAct ? null : (blocked ?? 'You cannot decide this one. Another Manager decides.'),
+      approveBlockedReason: blocked,
+      noteOnApprove: true,
+    },
+    details: {
+      title: `${KIND_WORD[r.kind]} ${r.refNo}`,
+      description: `Change after confirmation · ${STATUS_WORD[r.status]}`,
+      approveEffect: effect,
+      body: (
+        <div className="flex flex-col gap-4">
+          <SummaryList>
+            <SummaryRow label="Deal">
+              {r.dealReference}
+              {r.dealTitle ? ` · ${r.dealTitle}` : ''} · {r.branchName}
+            </SummaryRow>
+            <SummaryRow label={r.kind === 'add_service' ? 'Adds' : 'Services'}>{r.kind === 'add_service' ? 'A new service' : itemNosText(r.itemNos)}</SummaryRow>
+            <SummaryRow label={r.kind === 'add_service' ? 'What to add' : 'What changes'}>
+              <span className="wrap-anywhere">{r.changeSummary}</span>
+            </SummaryRow>
+            <SummaryRow label="Why">
+              <span className="wrap-anywhere">{r.reason}</span>
+            </SummaryRow>
+            <SummaryRow label="Asked by">
+              {r.requestedByName} · {whenText(r.requestedAt)}
+            </SummaryRow>
+            {r.kind === 'remove_service' && r.removalRoute ? <SummaryRow label="Removal">{ROUTE_WORD[r.removalRoute]}</SummaryRow> : null}
+            {r.customerChargePaise != null ? (
+              <SummaryRow label="Customer charge" numeric>
+                {inr(r.customerChargePaise)}
+              </SummaryRow>
+            ) : null}
+          </SummaryList>
+          {review ? <ChangeReviewPanel review={review} /> : null}
+          {r.kind === 'remove_service' && r.removalRoute === 'cancellation' && charges ? <RemovalChargesTable charges={charges} /> : null}
+        </div>
+      ),
+    },
+  };
 }

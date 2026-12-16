@@ -76,7 +76,7 @@ const SCREENS: Record<string, { prefix: string; main: string; words?: RegExp[]; 
     },
   },
   '4 Settings › Customer messages': {
-    prefix: 'acc3-messages-settings', main: 'acc3-messages-settings', words: [/[Pp]ilot list/, /of 18 on/, /Every message is in English/],
+    prefix: 'acc3-messages-settings', main: 'acc3-messages-settings', words: [/[Pp]ilot list/, /of 16 on/, /Every message is in English/],
     states: {
       loading: ['acc3-messages-settings-loading'], empty: ['acc3-messages-settings-empty'], error: ['acc3-messages-settings-error'],
       refused: ['acc3-messages-settings-switch-refused', 'acc3-messages-settings-pilot-add-refused'],

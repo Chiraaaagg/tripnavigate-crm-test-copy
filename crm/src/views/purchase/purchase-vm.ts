@@ -180,15 +180,8 @@ export function isEmailShaped(value: string): boolean {
 }
 
 // ---------------------------------------------------------------------------
-// Payment routing preview (the server decides; this only explains)
+// Amounts typed by Purchase
 // ---------------------------------------------------------------------------
-
-/** ₹50,000 in paise: exactly this amount is Accounts; above is the branch Manager. */
-export const APPROVAL_LIMIT_PAISE = 5_000_000n;
-
-export function routeFor(cumulativePaise: bigint): 'accounts' | 'manager' {
-  return cumulativePaise > APPROVAL_LIMIT_PAISE ? 'manager' : 'accounts';
-}
 
 /** Rupees text ("1,14,000" or "1,14,000.50") to paise; null when not a positive amount (src/lib/money.ts). */
 export function rupeesToPaise(text: string): bigint | null {

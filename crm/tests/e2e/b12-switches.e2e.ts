@@ -33,7 +33,10 @@ test.describe('B1.2 switches', () => {
     await expect(page.locator('main')).not.toContainText('Live changes need the owner’s APPROVE first; write it in the reason.');
     for (const row of await rows(page).all()) await expect(row).not.toContainText('APPROVE first');
     await open(page, 'settings-overview');
-    await expect(page.locator('main')).toContainText('Changes here affect every branch. Live changes need the owner’s APPROVE first. Every change is recorded with the person and the time.');
+    // Declutter DC6 (dc6-brief Overview: one line "Changes here affect every branch."): the approval and the record are
+    // said in each change dialog instead (checked in the next test), not on the Overview.
+    await expect(page.locator('main')).toContainText('Changes here affect every branch.');
+    await expect(page.locator('main')).not.toContainText('Live changes need the owner’s APPROVE first. Every change is recorded with the person and the time.');
   });
 
   test('switching the copy on: one confirm dialog that says what changes and that open stops close; the reason may be left empty (owner, 18 Nov)', async ({ page }) => {

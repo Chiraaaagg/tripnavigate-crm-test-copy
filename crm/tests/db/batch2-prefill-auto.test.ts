@@ -267,7 +267,9 @@ describe('creation fill (C1, C2)', () => {
       // No staff history: the fill is not a staff write.
       expect(await h.count('select 1 from public.prefill_field_history where target_id = $1', [s.versionId])).toBe(0);
       const list = await one<{ items: Array<{ code: string; blocking: boolean; fields?: string[] }> }>(OWNER, CHECKLIST_SQL, [deal]);
-      expect(list.items.find((i) => i.code === 'contact_not_confirmed')).toMatchObject({ blocking: true });
+      // Declutter (20261214000200): an unticked contact no longer blocks; the filled contact stays unconfirmed (row above).
+      expect(list.items.map((i) => i.code)).not.toContain('contact_not_confirmed');
+      expect(list.items.map((i) => i.code)).not.toContain('contact_missing');
       expect(list.items.find((i) => i.code === 'prefill_unchecked')).toMatchObject({ blocking: false });
       expect(list.items.find((i) => i.code === 'billing_missing')).toMatchObject({ blocking: true }); // billing never filled
       expect(await h.count('select 1 from public.customer_billing_profiles where deal_id = $1', [deal])).toBe(0);

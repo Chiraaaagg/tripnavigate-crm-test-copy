@@ -133,7 +133,6 @@ const customer = (over: Partial<CustomerValues> = {}): CustomerValues => ({
   contactName: 'Sample Customer',
   mobile: '9876500012',
   email: '',
-  contactConfirmed: true,
   destination: 'Himachal',
   scope: 'domestic',
   start: '2026-11-03',
@@ -150,7 +149,8 @@ const customer = (over: Partial<CustomerValues> = {}): CustomerValues => ({
 describe('cards that save themselves: their checks', () => {
   it('customer card saves only when every check passes (D1)', () => {
     expect(customerIssues(customer(), null)).toEqual([]);
-    expect(customerIssues(customer({ contactConfirmed: false }), null)).toEqual(['Check the mobile or email with the customer, then tick the box.']);
+    // DC2 (owner 24 Nov): the contact tick is gone, so a filled card has no tick issue.
+    expect(customerIssues(customer(), null).some((t) => /tick/i.test(t))).toBe(false);
     expect(customerIssues(customer({ adults: '' }), null)[0]).toBe('Enter the number of adults.');
     expect(customerIssues(customer({ mobile: '', email: '' }), null)[0]).toBe('Enter a mobile number or email.');
     expect(postedTotal(customer(), null)).toBe('3');
@@ -172,11 +172,11 @@ describe('cards that save themselves: their checks', () => {
 
 describe('Before you submit (change 9)', () => {
   it('routes server rows to the seven items and never hides a blocking row', () => {
-    expect(readyBucket({ code: 'id_proof_missing', section: 'passengers' })).toBe('id');
-    expect(readyBucket({ code: 'plan_total_mismatch' as never, section: 'submit' })).toBe('plan');
-    expect(readyBucket({ code: 'quote_details_changed', section: 'submit' })).toBe('ok');
+    expect(readyBucket({ code: 'id_proof_missing', section: 'passengers' })).toBe('id-proofs');
+    expect(readyBucket({ code: 'plan_total_mismatch' as never, section: 'submit' })).toBe('payment-plan');
+    expect(readyBucket({ code: 'quote_details_changed', section: 'submit' })).toBe('customer-ok');
     const done = { done: true, why: null };
-    const all = { s1: done, id: done, s2: done, price: done, bill: done, plan: done, ok: done };
+    const all = { passengers: done, 'id-proofs': done, services: done, 'package-price': done, 'bill-to': done, 'payment-plan': done, 'customer-ok': done };
     const items = readyItems([{ code: 'hotel_nights_missing', blocking: true, section: 'services', text: '1 trip night has no hotel.' } as never], all);
     expect(items.map((i) => i.done)).toEqual([true, true, false, true, true, true, true]);
     expect(items[2]!.why).toBe('1 trip night has no hotel.');

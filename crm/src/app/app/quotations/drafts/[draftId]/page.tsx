@@ -1,3 +1,4 @@
+import { assertAreaOpen } from '@/lib/hidden-gate';
 import type { Metadata } from 'next';
 import { requireStaff } from '@/modules/identity/server/session';
 import { loadItineraryWorkList, loadQuotationWorkList, loadReferralDraft, loadReferralLinkCandidates, loadReferralOwnerCandidates, REFERRAL_LOAD_ERROR, REFERRAL_NOT_INSTALLED } from '@/modules/quotations/server/referral';
@@ -23,6 +24,7 @@ const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
  * (`?kind=lead|deal&query=`); nothing is preselected.
  */
 export default async function ReferralDraftPage({ params, searchParams }: { params: Promise<{ draftId: string }>; searchParams: Promise<Params> }) {
+  assertAreaOpen('quotations');
   const [{ draftId }, query] = await Promise.all([params, searchParams]);
   const staff = await requireStaff();
   const record = await loadReferralDraft(staff, draftId);

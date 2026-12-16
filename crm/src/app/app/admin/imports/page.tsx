@@ -9,7 +9,7 @@ import { applyImportAction, validateImportAction } from '@/modules/parties/serve
 import { loadImportPage } from '@/modules/parties/server/import-load';
 import type { B11Action } from '@/views/b11/shapes';
 import { ImportsIndexView, ImportView, RateSheetImportFrame } from '@/views/settings/import-view';
-import { importIndexRows, IMPORTS_INDEX_LABEL, parseImportKind } from '@/views/settings/imports-index';
+import { importIndexRows, IMPORTS_INDEX_LABEL, parseImportKind, rateSheetsShown } from '@/views/settings/imports-index';
 
 export const metadata: Metadata = { title: 'Imports' };
 
@@ -22,14 +22,16 @@ export const metadata: Metadata = { title: 'Imports' };
  * ?kind= is allowlisted (IMPORT_KINDS: hotel | customer | supplier; Accounts phase 2 contract 5.6;
  * rate_sheet, Accounts phase 3). UX redesign R1: the address without ?kind=
  * (and any value that is not a list) opens the Imports index; every ?kind=
- * address opens the same page as before.
+ * address opens the same page as before. Declutter (DC6): while rate
+ * contracts are hidden, "Rate sheets" is not offered and ?kind=rate_sheet
+ * opens the index (parseImportKind).
  */
 export default async function ImportsPage({ searchParams }: { searchParams: Promise<{ kind?: string | string[] }> }) {
   const staff = await requireStaff();
   const want = parseImportKind((await searchParams).kind);
   // Accounts phase 3 (contract 9.4): the rate sheet, for Purchase or a Super Admin of one company.
   const sheetEntity = rateSheetEntity(staff.access);
-  const sheetAllowed = sheetEntity.ok || sheetEntity.reason === 'several';
+  const sheetAllowed = rateSheetsShown() && (sheetEntity.ok || sheetEntity.reason === 'several');
   const links = (current: string) => [
     { kind: 'index', label: IMPORTS_INDEX_LABEL, href: '/app/admin/imports', current: false },
     ...IMPORT_KINDS.map((k) => ({ kind: k, label: IMPORT_KIND_LABEL[k], href: `/app/admin/imports?kind=${k}`, current: k === current })),

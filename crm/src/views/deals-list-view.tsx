@@ -15,7 +15,7 @@ import { DEAL_FILTER_SR_SUFFIX, isDealWorkFilter } from '@/modules/deals/list-mo
 import { plural } from '@/lib/format';
 import type { BitrixNameVM, DealListFilter, ListFiltersVM, ListFreshnessVM, ListPagerVM, RecordOwnerVM } from '@/modules/deals/workspace-contract';
 import { type DealProgress, type DealServiceSummaryView, progressText } from '@/modules/fulfilment/contracts';
-import { FreshnessLine, ListLoading, ListToolbar, namesSwitchedOff, nothingVisible } from './list-parts';
+import { ListLoading, ListToolbar, nothingVisible } from './list-parts';
 import { DealListRow, DealsTableHeader } from './list-rows';
 import { type DealSearchAction, DealsServerSearch, ListSearch } from './list-search';
 import { DEAL_SEEN_BECAUSE } from './list-seen-because';
@@ -32,6 +32,10 @@ import { ServiceTypeChips } from './service-labels';
  * UX redesign R2 (C2, owner choice A): search, chips and order in one toolbar
  * row (ListToolbar), the customer name as the row's one link, and loading
  * shapes in the same layout (ListLoading). Same filters, order and search.
+ * Declutter (3 December 2026): no line under the title, no freshness or
+ * "Live updates" line (the live refresh keeps running, out of sight), no row
+ * "Details", chips "All" / "Mine" / "Assigned to you", shorter empty text.
+ * Columns, work chips and paging stay.
  */
 
 export interface DealsPaging {
@@ -98,18 +102,22 @@ export interface DealListRowVM {
 export interface DealsListScreenProps {
   rows: DealListRowVM[];
   filters: ListFiltersVM<DealListFilter>;
+  /** Declutter: the freshness line is gone; late rows keep their badge. Kept for callers, not shown. */
   freshness: ListFreshnessVM;
   pager: ListPagerVM;
   sort: { current: 'id_desc' | 'id_asc'; newestHref: string; oldestHref: string };
   /** Sold services per deal id. null = the projection failed (one notice, columns left out); undefined = not loaded. */
   services?: Map<string, DealServiceSummaryView> | null;
-  /** Live-update indicator (DA-46), separate from the freshness line. */
+  /**
+   * The live refresh (LiveDealsRefresh). Declutter: mounted but not shown, so
+   * the list keeps refreshing without a "Live updates" line.
+   */
   live?: ReactNode;
   /** Role-specific empty text (DE-01). */
   emptyFor?: 'accounts' | 'super_admin';
-  /** ISO clock for "updated … ago" (tests and previews). */
+  /** Kept for callers (the freshness line is gone). */
   now?: string;
-  /** The viewer may change the Bitrix names switch (Super Admin): the freshness line then says when names are off (DA-94a). */
+  /** Kept for callers (the freshness line that named the Bitrix names switch is gone). */
   namesSwitchable?: boolean;
   /**
    * Batch 5: search every deal the viewer can see (server action, POST only).
@@ -217,7 +225,7 @@ function DealsEmpty({ filters, pager, emptyFor, workList }: Pick<DealsListScreen
           icon={Hourglass}
           headingLevel={2}
           title={NOTHING_WAITING_TEXT}
-          description={`No deal is in ${current.label} for you right now. Other deals you can see are under All deals.`}
+          description={`No deal is in ${current.label} for you right now.`}
           action={back('Show all deals')}
         />
       </Card>
@@ -233,7 +241,7 @@ function DealsEmpty({ filters, pager, emptyFor, workList }: Pick<DealsListScreen
   if (current && current.filter !== 'all') {
     return (
       <Card role="status">
-        <EmptyState icon={Briefcase} headingLevel={2} title="Nothing matches this filter" description="Other deals you can see are under All deals." action={back('Clear filters')} />
+        <EmptyState icon={Briefcase} headingLevel={2} title="Nothing matches this filter" description="No deal you can see matches this filter." action={back('Clear filters')} />
       </Card>
     );
   }
@@ -253,7 +261,7 @@ function DealsEmpty({ filters, pager, emptyFor, workList }: Pick<DealsListScreen
         action={
           emptyFor === 'accounts' ? (
             <Link href="/app/accounts" className={buttonVariants({ variant: 'secondary' })}>
-              Open To check
+              Open Packages to approve
             </Link>
           ) : undefined
         }
@@ -294,25 +302,21 @@ function WorkListFooter({ shown, workList }: { shown: number; workList: NonNulla
   );
 }
 
-/** Deals list (DE-01): freshness line + live indicator, chips with exact counts, search, compact table, true pager. */
+/** Deals list (DE-01): chips with exact counts, search, compact table, true pager; the live refresh runs out of sight. */
 export function DealsListScreen({
   rows,
   filters,
-  freshness,
   pager,
   sort,
   services,
   live,
   emptyFor,
-  now,
-  namesSwitchable = false,
   search,
   chipRow = 'counts',
   workList,
   notice,
 }: DealsListScreenProps) {
   const showServices = services instanceof Map;
-  const namesOff = namesSwitchable && namesSwitchedOff(rows.map((r) => r.stage));
   const servicesNotice =
     services === null ? (
       <p className="m-0 flex items-start gap-2 text-sm text-copy" role="status">
@@ -375,7 +379,6 @@ export function DealsListScreen({
                       </>
                     ) : undefined
                   }
-                  extraFacts={summary && summary.total > 0 ? [{ label: 'Services in detail', value: progressText(summary) }] : undefined}
                 />
               );
             })}
@@ -386,16 +389,13 @@ export function DealsListScreen({
     );
   return (
     <div className="font-sans text-base text-copy">
-      <PageHeader
-        title="Deals"
-        description="Deals from Bitrix that you can open."
-        status={
-          <>
-            <FreshnessLine freshness={freshness} now={now} namesOff={namesOff ? 'stages' : undefined} />
-            {live ? <span className="[&_.live-indicator]:m-0">{live}</span> : null}
-          </>
-        }
-      />
+      <PageHeader title="Deals" />
+      {/* The refresh keeps the list current; its "Live updates" words are not shown (declutter). */}
+      {live ? (
+        <div hidden data-slot="live-refresh">
+          {live}
+        </div>
+      ) : null}
       {search && !nothingVisible(rows.length, filters, pager) ? (
         <>
           {/* Batch 5: the box searches every deal the viewer can see; the chips and the order control show only while the list shows. */}

@@ -269,6 +269,10 @@ test.describe('Walkthrough: motion, zoom and phones', () => {
     expect(Math.abs(first.x - Math.max(0, target.x - 6))).toBeLessThan(2);
     await next(page).click();
     await expectStep(page, 'Find a Deal or Lead', 3, 5);
+    // The step text can paint a frame before the highlight is placed on the new
+    // target; wait for it to sit on the find box, then check it stays put.
+    const findBox = await box(page.locator('[data-tour="find-box"]'));
+    await expect.poll(async () => Math.abs((await box(spot)).y - Math.max(0, findBox.y - 6))).toBeLessThan(2);
     const moved = await box(spot);
     await page.waitForTimeout(400);
     expect(await box(spot)).toEqual(moved);
@@ -316,34 +320,34 @@ test.describe('Walkthrough: motion, zoom and phones', () => {
 });
 
 test.describe('Walkthrough: role tours on their own pages', () => {
-  test('Sales on Deals: chips, search, first row, Quotations (no Dues link: that card is left out)', async ({ page }) => {
+  // Declutter DC0 (tours version 2): the Quotations and Dues steps of the Sales tour and the Payment requests step of
+  // the Purchase tour are removed; the Purchase tour ends on Suppliers.
+  test('Sales on Deals: chips, search, first row, inside a Deal (no Quotations or Dues step)', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await open(page, 'wt-deals');
-    await expectStep(page, 'Pick what to work on', 1, 5);
+    await expectStep(page, 'Pick what to work on', 1, 4);
     await expect(card(page)).toContainText('Tap Drafts, Missing details or Returned');
     await next(page).click();
-    await expectStep(page, 'Search the list', 2, 5);
+    await expectStep(page, 'Search the list', 2, 4);
     await next(page).click();
-    await expectStep(page, 'Open a Deal', 3, 5);
+    await expectStep(page, 'Open a Deal', 3, 4);
     await next(page).click();
-    await expectStep(page, 'Inside a Deal', 4, 5);
-    await next(page).click();
-    await expectStep(page, 'Quotations', 5, 5);
+    await expectStep(page, 'Inside a Deal', 4, 4);
+    await expect(card(page)).not.toContainText(/Quotations|Dues/);
     expect(await axe(page)).toEqual([]);
   });
 
-  test('Purchase on Purchase tasks: tabs, Next step, first row, Payment requests, Suppliers', async ({ page }) => {
+  test('Purchase on Purchase tasks: tabs, Next step, first row, Suppliers (no Payment requests step)', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await open(page, 'wt-purchase');
-    await expectStep(page, 'Your task list', 1, 5);
+    await expectStep(page, 'Your task list', 1, 4);
     await next(page).click();
-    await expectStep(page, 'Take a task', 2, 5);
+    await expectStep(page, 'Take a task', 2, 4);
     await next(page).click();
-    await expectStep(page, 'The task page', 3, 5);
+    await expectStep(page, 'The task page', 3, 4);
     await next(page).click();
-    await expectStep(page, 'Payment requests', 4, 5);
-    await next(page).click();
-    await expectStep(page, 'Suppliers and Rate contracts', 5, 5);
+    await expectStep(page, 'Suppliers', 4, 4);
+    await expect(card(page)).not.toContainText(/Payment requests|Rate contracts/);
     // No selling price or margin words in a desk tour.
     await expect(card(page)).not.toContainText(/price|margin/i);
   });
@@ -351,9 +355,9 @@ test.describe('Walkthrough: role tours on their own pages', () => {
   test('Purchase on a phone: the Next step heading is hidden, so the card points at the first row', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await open(page, 'wt-purchase');
-    await expectStep(page, 'Your task list', 1, 5);
+    await expectStep(page, 'Your task list', 1, 4);
     await next(page).click();
-    await expectStep(page, 'Take a task', 2, 5);
+    await expectStep(page, 'Take a task', 2, 4);
     await page.waitForTimeout(600);
     expect(overlaps(await box(page.locator('[data-slot="product-tour-spotlight"]')), await box(page.locator('[data-tour="queue-first-row"]')))).toBe(true);
   });

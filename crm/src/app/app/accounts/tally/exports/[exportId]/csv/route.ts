@@ -1,3 +1,4 @@
+import { assertAreaOpen } from '@/lib/hidden-gate';
 import { tallyExportCsvResponse } from '@/modules/accounts-desk/server/export';
 
 /**
@@ -7,6 +8,7 @@ import { tallyExportCsvResponse } from '@/modules/accounts-desk/server/export';
  * 404 for every refusal; never cached. Not a Tally import file.
  */
 export async function GET(_request: Request, ctx: { params: Promise<{ exportId: string }> }): Promise<Response> {
+  assertAreaOpen('tally');
   const { exportId } = await ctx.params;
   return tallyExportCsvResponse(exportId);
 }

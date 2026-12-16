@@ -1,5 +1,6 @@
 'use server';
 
+import { refuseIfHidden } from '@/lib/hidden-gate';
 import { revalidatePath } from 'next/cache';
 import { createSupabaseAdminClient } from '@/lib/supabase/admin';
 import { istToday } from '@/modules/finance/forms';
@@ -104,6 +105,8 @@ const TIER_HINTS = { tiers: QFIELD.quotedTierLabel };
 /** "Create quotation" on a Lead or Deal (quotation_create; replay-safe by request id). */
 export async function createQuotationAction(_prev: Prev<QuotationCreateResult>, formData: FormData): Promise<QuotationActionResult<QuotationCreateResult>> {
   const staff = await requireStaff();
+  const hidden = refuseIfHidden('quotations');
+  if (hidden) return hidden;
   const parsed = parseCreateQuotationForm(formData);
   if (!parsed.ok) return qfail('invalid_input', parsed.fields);
   try {
@@ -118,6 +121,8 @@ export async function createQuotationAction(_prev: Prev<QuotationCreateResult>, 
 /** Trip, travellers (counts only), requirements and validity (quotation_version_save; every key of this form sent). */
 export async function saveQuotationDetailsAction(_prev: Prev<QuotationSaveResult>, formData: FormData): Promise<QuotationActionResult<QuotationSaveResult>> {
   const staff = await requireStaff();
+  const hidden = refuseIfHidden('quotations');
+  if (hidden) return hidden;
   const parsed = parseQuotationDetailsForm(formData, istToday());
   if (!parsed.ok) return qfail('invalid_input', parsed.fields);
   const v = parsed.value;
@@ -133,6 +138,8 @@ export async function saveQuotationDetailsAction(_prev: Prev<QuotationSaveResult
 /** Day-by-day, includes, excludes, terms and notes (quotation_version_save with `content` only). */
 export async function saveQuotationContentAction(_prev: Prev<QuotationSaveResult>, formData: FormData): Promise<QuotationActionResult<QuotationSaveResult>> {
   const staff = await requireStaff();
+  const hidden = refuseIfHidden('quotations');
+  if (hidden) return hidden;
   const parsed = parseQuotationContentForm(formData);
   if (!parsed.ok) return qfail('invalid_input', parsed.fields);
   const v = parsed.value;
@@ -150,6 +157,8 @@ export async function saveQuotationContentAction(_prev: Prev<QuotationSaveResult
 /** Customer contact printed on the quotation (quotation_contacts_save). */
 export async function saveQuotationContactAction(_prev: Prev<QuotationSaveResult>, formData: FormData): Promise<QuotationActionResult<QuotationSaveResult>> {
   const staff = await requireStaff();
+  const hidden = refuseIfHidden('quotations');
+  if (hidden) return hidden;
   const parsed = parseQuotationContactForm(formData);
   if (!parsed.ok) return qfail('invalid_input', parsed.fields);
   const wording = companyWordingFields(parsed.value.fields.companyName);
@@ -166,6 +175,8 @@ export async function saveQuotationContactAction(_prev: Prev<QuotationSaveResult
 /** Option names: quoted always, upgrade when offered (quotation_tiers_save replaces the set). */
 export async function saveQuotationTiersAction(_prev: Prev<QuotationSaveResult>, formData: FormData): Promise<QuotationActionResult<QuotationSaveResult>> {
   const staff = await requireStaff();
+  const hidden = refuseIfHidden('quotations');
+  if (hidden) return hidden;
   const parsed = parseQuotationTiersForm(formData);
   if (!parsed.ok) return qfail('invalid_input', parsed.fields);
   const wording = tiersWordingFields(parsed.value.tiers);
@@ -185,6 +196,8 @@ export async function saveQuotationItemAction(
   formData: FormData,
 ): Promise<QuotationActionResult<QuotationSaveResult | QuotationItemAddResult>> {
   const staff = await requireStaff();
+  const hidden = refuseIfHidden('quotations');
+  if (hidden) return hidden;
   const parsed = parseQuotationItemForm(formData);
   if (!parsed.ok) return qfail('invalid_input', parsed.fields);
   const v = parsed.value;
@@ -203,6 +216,8 @@ export async function saveQuotationItemAction(
 
 export async function removeQuotationItemAction(_prev: Prev<QuotationSaveResult>, formData: FormData): Promise<QuotationActionResult<QuotationSaveResult>> {
   const staff = await requireStaff();
+  const hidden = refuseIfHidden('quotations');
+  if (hidden) return hidden;
   const parsed = parseQuotationItemRemoveForm(formData);
   if (!parsed.ok) return qfail('invalid_input', parsed.fields);
   try {
@@ -217,6 +232,8 @@ export async function removeQuotationItemAction(_prev: Prev<QuotationSaveResult>
 /** "Mark ready" (quotation_mark_ready): freezes the content hash; not_ready lists the blocking issues. */
 export async function markQuotationReadyAction(_prev: Prev<QuotationMarkReadyResult>, formData: FormData): Promise<QuotationActionResult<QuotationMarkReadyResult>> {
   const staff = await requireStaff();
+  const hidden = refuseIfHidden('quotations');
+  if (hidden) return hidden;
   const parsed = parseVersionRowForm(formData);
   if (!parsed.ok) return qfail('invalid_input', parsed.fields);
   try {
@@ -232,6 +249,8 @@ export async function markQuotationReadyAction(_prev: Prev<QuotationMarkReadyRes
 /** "Mark as sent" after Sales sent the previewed document (quotation_mark_sent; bound to the ready hash). */
 export async function markQuotationSentAction(_prev: Prev<QuotationMarkSentResult>, formData: FormData): Promise<QuotationActionResult<QuotationMarkSentResult>> {
   const staff = await requireStaff();
+  const hidden = refuseIfHidden('quotations');
+  if (hidden) return hidden;
   const parsed = parseMarkSentForm(formData);
   if (!parsed.ok) return qfail('invalid_input', parsed.fields);
   try {
@@ -247,6 +266,8 @@ export async function markQuotationSentAction(_prev: Prev<QuotationMarkSentResul
 /** Upload the customer's written acceptance (or another file) on a sent version. */
 export async function uploadQuotationEvidenceAction(_prev: Prev<{ evidenceId: string }>, formData: FormData): Promise<QuotationActionResult<{ evidenceId: string }>> {
   const staff = await requireStaff();
+  const hidden = refuseIfHidden('quotations');
+  if (hidden) return hidden;
   const parsed = parseEvidenceUploadForm(formData);
   if (!parsed.ok) return qfail('invalid_input', parsed.fields);
   const file = formData.get(QFIELD.file);
@@ -288,6 +309,8 @@ export async function uploadQuotationEvidenceAction(_prev: Prev<{ evidenceId: st
 /** Remove a file while the version is still sent (soft; the database refuses after acceptance). */
 export async function removeQuotationEvidenceAction(_prev: Prev<{ evidenceId: string }>, formData: FormData): Promise<QuotationActionResult<{ evidenceId: string }>> {
   const staff = await requireStaff();
+  const hidden = refuseIfHidden('quotations');
+  if (hidden) return hidden;
   const parsed = parseEvidenceRemoveForm(formData);
   if (!parsed.ok) return qfail('invalid_input', parsed.fields);
   try {
@@ -302,6 +325,8 @@ export async function removeQuotationEvidenceAction(_prev: Prev<{ evidenceId: st
 /** "Mark accepted" with the stored written acceptance of THIS version and the chosen option (DEC-35). */
 export async function acceptQuotationAction(_prev: Prev<QuotationAcceptResult>, formData: FormData): Promise<QuotationActionResult<QuotationAcceptResult>> {
   const staff = await requireStaff();
+  const hidden = refuseIfHidden('quotations');
+  if (hidden) return hidden;
   const parsed = parseAcceptForm(formData);
   if (!parsed.ok) return qfail('invalid_input', parsed.fields);
   try {
@@ -316,6 +341,8 @@ export async function acceptQuotationAction(_prev: Prev<QuotationAcceptResult>, 
 
 export async function declineQuotationAction(_prev: Prev<Record<string, never>>, formData: FormData): Promise<QuotationActionResult<Record<string, never>>> {
   const staff = await requireStaff();
+  const hidden = refuseIfHidden('quotations');
+  if (hidden) return hidden;
   const parsed = parseDeclineForm(formData);
   if (!parsed.ok) return qfail('invalid_input', parsed.fields);
   try {
@@ -330,6 +357,8 @@ export async function declineQuotationAction(_prev: Prev<Record<string, never>>,
 /** "Make a new version" (copy, incl. money lines); an open working version is returned instead. */
 export async function newQuotationVersionAction(_prev: Prev<QuotationNewVersionResult>, formData: FormData): Promise<QuotationActionResult<QuotationNewVersionResult>> {
   const staff = await requireStaff();
+  const hidden = refuseIfHidden('quotations');
+  if (hidden) return hidden;
   const parsed = parseNewVersionForm(formData);
   if (!parsed.ok) return qfail('invalid_input', parsed.fields);
   try {
@@ -343,6 +372,8 @@ export async function newQuotationVersionAction(_prev: Prev<QuotationNewVersionR
 
 export async function discardQuotationVersionAction(_prev: Prev<Record<string, never>>, formData: FormData): Promise<QuotationActionResult<Record<string, never>>> {
   const staff = await requireStaff();
+  const hidden = refuseIfHidden('quotations');
+  if (hidden) return hidden;
   const parsed = parseVersionRowForm(formData);
   if (!parsed.ok) return qfail('invalid_input', parsed.fields);
   try {
@@ -357,6 +388,8 @@ export async function discardQuotationVersionAction(_prev: Prev<Record<string, n
 /** Link a Lead quotation's accepted version to the Deal Sales converted in Bitrix (stored Lead id must match). */
 export async function linkQuotationDealAction(_prev: Prev<QuotationLinkDealResult>, formData: FormData): Promise<QuotationActionResult<QuotationLinkDealResult>> {
   const staff = await requireStaff();
+  const hidden = refuseIfHidden('quotations');
+  if (hidden) return hidden;
   const parsed = parseLinkDealForm(formData);
   if (!parsed.ok) return qfail('invalid_input', parsed.fields);
   try {
@@ -387,6 +420,8 @@ export async function linkQuotationDealAction(_prev: Prev<QuotationLinkDealResul
  */
 export async function convertQuotationAction(_prev: Prev<QuotationConversionResult>, formData: FormData): Promise<QuotationActionResult<QuotationConversionResult>> {
   const staff = await requireStaff();
+  const hidden = refuseIfHidden('quotations');
+  if (hidden) return hidden;
   const parsed = parseConvertForm(formData);
   if (!parsed.ok) return qfail('invalid_input', parsed.fields);
   const client = asRpcClient(staff.supabase);

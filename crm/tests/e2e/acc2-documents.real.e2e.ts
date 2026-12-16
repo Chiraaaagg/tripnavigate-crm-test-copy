@@ -1,20 +1,37 @@
 import { randomUUID } from 'node:crypto';
-import { expect, test } from '@playwright/test';
+import { expect, type Page, test } from '@playwright/test';
 import {
-  HOTEL, USERS, type UserKey, approveBooking, asUser, configured, confirmedBooking, freshDeal, noServiceWorker, outbound, prepareUsers, q, releaseDoc,
-  renderCustomerOnce, restoreSwitches, saveSwitches, session, stamp, switchesOn, verifiedCash,
+  HOTEL, USERS, type UserKey, approveBooking, asUser, configured, confirmedBooking, entityId, freshDeal, noServiceWorker, outbound, prepareUsers, q,
+  releaseDoc, restoreSwitches, saveSwitches, session, stamp, switchesOn, verifiedCash,
 } from './acc2-real-support';
 
 /**
  * Accounts Phase 2 test plan 12.4 journey 1 "Document release end to end",
- * Track F (production build on the disposable stack, local render worker):
- * receipt recorded and verified → ADV draft → release …-ADV-1 → PDF made by
- * the local worker (sha256 stored) → download as Sales owner and Manager,
- * refused for Purchase → review approved → Invoice draft → link GST invoice
- * number → release …-INV-1 → revision approved → "Booking changed since
- * release" → replace → …-INV-2, old "Replaced by". Item 5: no outbound
- * request, no service worker. Screen labels are the contract's (section 11).
- * Skips without a real stack; teardown restores every switch.
+ * declutter form (build contract sections 2 and 8). Customer documents are a
+ * closed area in release 1 (owner, 3 December 2026; they return with the
+ * Billing release): Accounts › Customer documents and the old document PDF
+ * route answer "not found", and the Accounts deal page's Documents tab holds
+ * only the receipt proof files and the traveller ID proofs (DC4).
+ *
+ * Before the change this journey drafted and released an Advance Invoice and
+ * an Invoice on screen, downloaded the PDF made by the local render worker and
+ * replaced a released Invoice; none of those screens can be opened now. The
+ * journey proves, with the per-entity customer documents switch On for the
+ * run (so the closed area wins over the switch):
+ *
+ *   - the Documents tab of the Accounts deal page opens, shows the receipt
+ *     proof files, and has no "Customer documents" card or draft button;
+ *   - no Customer documents menu link; /app/accounts/documents shows
+ *     "Page not found" for Accounts and the branch Manager (never sign-in);
+ *   - a released Advance Invoice made through the database commands (fixture
+ *     steps; the commands stay for the Billing release) cannot be downloaded
+ *     through /app/deals/[id]/documents/[documentId]/pdf by the Sales owner,
+ *     the Manager or Purchase (404, no redirect), and no download audit row
+ *     is written.
+ *
+ * The old document rules stay covered by tests/db/acc2-documents.test.ts,
+ * tests/db/acc2b-documents.test.ts and tests/db/acc2c-credit-notes.test.ts.
+ * Item 5: no outbound request, no service worker.
  */
 
 test.describe.configure({ mode: 'serial' });
@@ -30,103 +47,58 @@ test.afterAll(async () => {
   await restoreSwitches();
 });
 
-test('1. document release end to end', async ({ browser }) => {
+/** Declutter (contract section 2): a hidden address shows the "Page not found" screen and never sends to sign-in. */
+async function expectNotFound(page: Page, path: string) {
+  await page.goto(path);
+  await expect(page.getByText('Page not found', { exact: true }), path).toBeVisible();
+  await expect(page, path).not.toHaveURL(/\/sign-in/);
+}
+
+test('1. customer documents cannot be opened; the Documents tab holds the receipt proofs, not customer documents', async ({ browser }) => {
   const ref = `ACC2DOC-${stamp}`;
   const dealId = await freshDeal(ref);
   const v = await confirmedBooking(dealId, [['hotel', HOTEL]], 1);
   await approveBooking(dealId, v.versionId);
   const rec = await verifiedCash(dealId, '500000', 1);
+  const [docsOn] = await q<{ on: boolean }>('select customer_documents_enabled as "on" from public.accounts_settings where legal_entity_id = $1',
+    [await entityId()]);
+  expect(docsOn?.on, 'the customer documents switch is On for the run, so the closed area must win over it').toBe(true);
 
-  // Accounts: the Accounts deal page, Documents tab, "Customer documents" card offers the payment; draft and release on screen.
+  // Fixture steps: a released Advance Invoice through the database commands (kept for the Billing release).
+  const draft = await asUser<{ documentId: string }>(USERS.accA.id, 'select public.customer_document_draft_create($1, $2, $3::jsonb, $4) as r',
+    [dealId, 'advance_invoice', JSON.stringify({ receiptId: rec.id }), randomUUID()]);
+  expect((await releaseDoc(draft.documentId)).number).toBe(`${ref}-ADV-1`);
+
+  // Accounts: the Documents tab opens (positive control) with the receipt proof files, and no customer documents.
   const acc = await session(browser, 'accA', secrets);
-  const docsUrl = `/app/accounts/deals/${dealId}?tab=documents`;
-  await acc.page.goto(docsUrl);
-  const card = acc.page.locator('section', { has: acc.page.getByRole('heading', { name: 'Customer documents' }) }).first();
-  await card.getByRole('button', { name: new RegExp(`^Create draft Advance Invoice for ${rec.receiptNo}`) }).click();
-  await card.getByRole('button', { name: /^Release (as |this )/ }).first().click();
-  const confirmDialog = acc.page.getByRole('dialog');
-  await expect(confirmDialog.getByRole('heading', { name: /^Release (as .+|this Advance Invoice)\?$/ })).toBeVisible();
-  await confirmDialog.getByRole('button', { name: /^Release/ }).last().click();
-  await expect(card.getByText(`${ref}-ADV-1`).first()).toBeVisible();
-  const [adv] = await q<{ id: string; number: string; status: string }>(
-    `select id, number, status from public.customer_documents where deal_id = $1 and kind = 'advance_invoice'`, [dealId]);
-  expect(adv).toMatchObject({ number: `${ref}-ADV-1`, status: 'released' });
-
-  // PDF made by the local worker (one job), stored with sha256.
-  const lines = await renderCustomerOnce();
-  expect(JSON.stringify(lines)).not.toMatch(/failed|refused/);
-  const [file] = await q<{ sha256: string; size_bytes: number }>('select sha256, size_bytes from public.customer_document_files where document_id = $1', [adv!.id]);
-  expect(file!.sha256).toMatch(/^[0-9a-f]{64}$/);
-
-  // Download as Sales owner and Manager; Purchase is refused.
-  for (const key of ['sales', 'manager'] as const) {
-    const s = await session(browser, key, secrets);
-    const res = await s.page.request.get(`/app/deals/${dealId}/documents/${adv!.id}/pdf`);
-    expect(res.status(), key).toBe(200);
-    expect(res.headers()['content-type']).toContain('application/pdf');
-    expect(res.headers()['cache-control']).toContain('no-store');
-    expect(res.headers()['content-disposition']).toContain(`${ref}-ADV-1.pdf`);
-    await s.ctx.close();
-  }
-  const pur = await session(browser, 'purchase', secrets);
-  const refused = await pur.page.request.get(`/app/deals/${dealId}/documents/${adv!.id}/pdf`);
-  expect([403, 404]).toContain(refused.status());
-  await pur.ctx.close();
-  const downloads = await q<{ n: number }>(`select count(*)::int as n from public.audit_events where action = 'accounts.customer_document.downloaded'
-    and target_id = $1`, [adv!.id]);
-  expect(downloads[0]!.n).toBe(2);
-
-  // Invoice: draft from the approved booking, link the GST number, release INV-1.
-  const inv = await asUser<{ documentId: string }>(USERS.accA.id, 'select public.customer_document_draft_create($1, $2, $3::jsonb, $4) as r',
-    [dealId, 'invoice', '{}', randomUUID()]);
-  const gst = await asUser<{ tallyInvoiceId?: string; id?: string }>(USERS.accA.id, 'select public.accounts_tally_invoice_add($1, $2::jsonb, $3) as r',
-    [dealId, JSON.stringify({ invoiceRef: `HC/E2E/${String(stamp).slice(-5)}`, invoiceDate: '2026-11-11', note: null }), randomUUID()]);
-  const gstId = gst.tallyInvoiceId ?? gst.id ?? (await q<{ id: string }>('select id from public.deal_tally_invoices where deal_id = $1', [dealId]))[0]!.id;
-  await acc.page.goto(docsUrl);
-  await card.getByRole('button', { name: /^Link GST invoice number for Invoice draft/ }).click();
-  const linkDialog = acc.page.getByRole('dialog');
-  const gstSelect = linkDialog.getByLabel('Tally GST invoice reference');
-  const gstOption = gstSelect.locator('option', { hasText: `HC/E2E/${String(stamp).slice(-5)}` });
-  await gstSelect.selectOption(await gstOption.getAttribute('value') ?? { index: 1 });
-  await linkDialog.getByRole('button', { name: 'Link the number' }).click();
-  await expect.poll(async () => (await q<{ t: string | null }>('select tally_invoice_id as t from public.customer_documents where id = $1',
-    [inv.documentId]))[0]!.t).toBe(gstId);
-  expect((await releaseDoc(inv.documentId)).number).toBe(`${ref}-INV-1`);
-
-  // Revision approved on a later version: "Booking changed since release"; replace → INV-2; old reads "Replaced by".
-  await asUser(USERS.accA.id, 'select public.accounts_review_return($1, $2, $3) as r', [v.versionId, 'Synthetic return: selling total changes', randomUUID()]);
-  const opened = await asUser<{ versionId: string; rowVersion: number }>(USERS.sales.id, 'select public.booking_open_revision($1) as r', [v.versionId]);
-  let rv = (await asUser<{ rowVersion: number }>(USERS.sales.id, 'select public.booking_save_draft($1, $2, $3::jsonb, $4::bigint, true) as r', [opened.versionId,
-    opened.rowVersion, JSON.stringify({ hotelName: null, city: null, checkIn: null, checkOut: null, rooms: null, roomType: null, mealPlan: null, adults: null,
-      children: null, inclusions: null, specialRequests: null, purchaseBudgetPaise: null }), '47000000'])).rowVersion;
-  rv = (await asUser<{ rowVersion: number }>(USERS.sales.id, 'select public.booking_instalments_save($1, $2, $3::jsonb) as r', [opened.versionId, rv,
-    JSON.stringify([{ seq: 1, label: 'Full payment', amountPaise: '47000000', dueDate: '2026-12-01' }])])).rowVersion;
-  await asUser(USERS.sales.id, 'select public.booking_classify_revision($1, $2, $3) as r', [opened.versionId, rv, 'customer_material']);
-  const ev = await asUser<{ evidenceId: string; objectPath: string }>(USERS.sales.id, 'select public.booking_begin_evidence($1, $2, $3, $4, $5, $6) as r',
-    [opened.versionId, 'acceptance_message', 'acceptance-2.pdf', 'application/pdf', 2048, 'd'.repeat(63) + '1']);
-  const { putObject } = await import('./acc2-real-support');
-  await putObject('booking-evidence', ev.objectPath);
-  await asUser(USERS.sales.id, 'select public.booking_finish_evidence($1, true) as r', [ev.evidenceId]);
-  const ready = await asUser<{ contentHash: string }>(USERS.sales.id, 'select public.booking_readiness($1) as r', [opened.versionId]);
-  await asUser(USERS.sales.id, 'select public.booking_confirm($1, $2) as r', [opened.versionId, ready.contentHash]);
-  await approveBooking(dealId, opened.versionId);
-  await acc.page.goto(docsUrl);
-  await expect(card.getByText('Booking changed since release').first()).toBeVisible();
-  await card.getByRole('button', { name: new RegExp(`^Replace Invoice ${ref}-INV-1`) }).click();
-  const rep = acc.page.getByRole('dialog');
-  await rep.getByLabel('Why it is replaced').fill('Synthetic: booking total changed after release');
-  await rep.getByRole('button', { name: 'Make the replacement draft' }).click();
-  await expect.poll(async () => (await q<{ n: number }>(`select count(*)::int as n from public.customer_documents where deal_id = $1 and replaces_document_id = $2
-    and status = 'draft'`, [dealId, inv.documentId]))[0]!.n).toBe(1);
-  const [draft] = await q<{ id: string }>(`select id from public.customer_documents where deal_id = $1 and replaces_document_id = $2 and status = 'draft'`,
-    [dealId, inv.documentId]);
-  expect((await releaseDoc(draft!.id)).number).toBe(`${ref}-INV-2`);
-  await acc.page.goto(docsUrl);
-  await expect(card.getByText(new RegExp(`Replaced by ${ref}-INV-2`)).first()).toBeVisible();
-  // Nothing in the documents says "not a tax invoice" (Q1).
-  await expect(acc.page.getByText(/not a tax invoice/i)).toHaveCount(0);
+  await acc.page.goto(`/app/accounts/deals/${dealId}?tab=documents`);
+  await expect(acc.page.locator('[data-slot="accounts-deal-tab"]')).toHaveAttribute('data-tab', 'documents');
+  await expect(acc.page.getByRole('heading', { name: 'Receipt proof files' })).toBeVisible();
+  await expect(acc.page.getByRole('heading', { name: 'Customer documents' })).toHaveCount(0);
+  await expect(acc.page.getByRole('button', { name: /^Create draft Advance Invoice/ })).toHaveCount(0);
+  await expect(acc.page.locator('main')).not.toContainText(`${ref}-ADV-1`);
+  await expect(acc.page.locator('nav[aria-label="Main"] a[href^="/app/accounts/documents"]')).toHaveCount(0);
+  await expectNotFound(acc.page, '/app/accounts/documents');
   await noServiceWorker(acc.page);
   await acc.ctx.close();
+
+  // The branch Manager: no menu link and the list cannot be opened either.
+  const mgr = await session(browser, 'manager', secrets);
+  await expect(mgr.page.locator('nav[aria-label="Main"] a[href^="/app/accounts/documents"]')).toHaveCount(0);
+  await expectNotFound(mgr.page, '/app/accounts/documents');
+  await mgr.ctx.close();
+
+  // The released document's PDF route is closed for every role that could download it before, and for Purchase.
+  for (const key of ['sales', 'manager', 'purchase'] as const) {
+    const s = await session(browser, key, secrets);
+    const res = await s.page.request.get(`/app/deals/${dealId}/documents/${draft.documentId}/pdf`, { maxRedirects: 0 });
+    expect(res.status(), `${key}: the document PDF answers not found`).toBe(404);
+    expect(res.headers()['content-type'] ?? '', key).not.toContain('application/pdf');
+    await s.ctx.close();
+  }
+  const downloads = await q<{ n: number }>(`select count(*)::int as n from public.audit_events where action = 'accounts.customer_document.downloaded'
+    and target_id = $1`, [draft.documentId]);
+  expect(downloads[0]!.n).toBe(0);
 });
 
 test('5. no outbound request to any other host during the run', () => {

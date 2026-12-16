@@ -1,3 +1,4 @@
+import { assertAreaOpen } from '@/lib/hidden-gate';
 import type { Metadata } from 'next';
 import { SectionTabs } from '@/components/ui/section-tabs';
 import { requireStaff } from '@/modules/identity/server/session';
@@ -22,6 +23,7 @@ const DEFAULT_LIMIT_PAISE = '500000';
  * preset, branch and keyset cursor live in the address.
  */
 export default async function SmallBalancesRoute({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  assertAreaOpen('small_balances');
   const staff = await requireStaff();
   const { filter, after } = parseSmallBalancesQuery(await searchParams);
   const [page, sectionViewer] = await Promise.all([loadSmallBalances(staff, filter, after).catch(() => 'error' as const), accountsSectionViewer(staff)]);

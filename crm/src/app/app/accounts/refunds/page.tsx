@@ -1,3 +1,4 @@
+import { assertAreaOpen } from '@/lib/hidden-gate';
 import type { Metadata } from 'next';
 import { SectionTabs } from '@/components/ui/section-tabs';
 import { requireStaff } from '@/modules/identity/server/session';
@@ -38,6 +39,7 @@ const ACTIONS: RefundActions = {
  * payout command re-checks every rule.
  */
 export default async function AccountsRefundsRoute({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  assertAreaOpen('refunds');
   const staff = await requireStaff();
   if (!staff.memberships.some((m) => m.roleCode === 'accounts')) return <RefundsNoAccess />;
   const sp = await searchParams;

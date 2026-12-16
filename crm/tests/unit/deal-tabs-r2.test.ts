@@ -15,7 +15,6 @@ import {
 } from '@/modules/deals/workspace';
 import type { DealTab } from '@/modules/deals/workspace-contract';
 import type { BookNowView, DealServicesView } from '@/modules/fulfilment/contracts';
-import type { QuotationListView } from '@/modules/quotations/contracts';
 
 /*
  * UX redesign R2, Deal tab contract (build plan 4.5): every old `?tab=` value
@@ -75,24 +74,21 @@ const salesView = (items: unknown[]): BookNowView =>
     claims: { dealId: DEAL_ID, sellingTotalPaise: '20000000', reportedPaise: '0', confirmedPaise: '5000000', balancePaise: '15000000', canReport: true, reportBlock: null, destinations: [], claims: [] },
   }) as unknown as BookNowView;
 
-const quotations = { subjectKind: 'deal', subjectId: DEAL_ID, canCreate: true, quotations: [] } as unknown as QuotationListView;
-
 interface Viewer {
   name: string;
   deal: DealDetail;
   roles: string[];
   book: DealWorkspaceInput['book'];
-  quotations: QuotationListView | null;
 }
 
 const OWNER_VIEW = salesView([item(1)]);
 const viewers: Viewer[] = [
-  { name: 'Sales owner', deal: base, roles: ['sales'], book: { state: 'ok', view: OWNER_VIEW }, quotations },
-  { name: 'branch Manager', deal: { ...base, relation: 'scope' }, roles: ['manager'], book: { state: 'ok', view: OWNER_VIEW }, quotations },
-  { name: 'Accounts', deal: { ...base, relation: 'scope' }, roles: ['accounts'], book: { state: 'none' }, quotations: null },
-  { name: 'Purchase', deal: { ...base, ...withheld, relation: 'assigned' }, roles: ['purchase'], book: { state: 'none' }, quotations: null },
-  { name: 'Flight', deal: { ...base, ...withheld, relation: 'assigned' }, roles: ['flight'], book: { state: 'none' }, quotations: null },
-  { name: 'Visa', deal: { ...base, ...withheld, relation: 'assigned' }, roles: ['visa'], book: { state: 'none' }, quotations: null },
+  { name: 'Sales owner', deal: base, roles: ['sales'], book: { state: 'ok', view: OWNER_VIEW } },
+  { name: 'branch Manager', deal: { ...base, relation: 'scope' }, roles: ['manager'], book: { state: 'ok', view: OWNER_VIEW } },
+  { name: 'Accounts', deal: { ...base, relation: 'scope' }, roles: ['accounts'], book: { state: 'none' } },
+  { name: 'Purchase', deal: { ...base, ...withheld, relation: 'assigned' }, roles: ['purchase'], book: { state: 'none' } },
+  { name: 'Flight', deal: { ...base, ...withheld, relation: 'assigned' }, roles: ['flight'], book: { state: 'none' } },
+  { name: 'Visa', deal: { ...base, ...withheld, relation: 'assigned' }, roles: ['visa'], book: { state: 'none' } },
 ];
 
 function build(v: Viewer, tab: unknown, over: Partial<DealWorkspaceInput> = {}) {
@@ -103,8 +99,6 @@ function build(v: Viewer, tab: unknown, over: Partial<DealWorkspaceInput> = {}) 
     book: v.book,
     legacyBooking: { ok: true, exists: false },
     services: { ok: true, view: services([item(1)]) },
-    quotations: v.quotations,
-    itinerariesReadable: false,
     leadLink: null,
     documentsAvailable: true,
     messagesListed: canListDealMessages(v.deal.relation, v.roles),
@@ -159,10 +153,11 @@ describe('R2 Deal tab contract: every old ?tab= value, per role', () => {
 describe('R2 Money tab listing (review R2, P2)', () => {
   const priced = { relation: 'scope' as const, commercialAbsence: undefined };
   const withheld = { relation: 'scope' as const, commercialAbsence: 'withheld' as const };
-  it('a branch Manager reading through deal.read (price withheld) still gets Money: dues and refunds live there', () => {
-    expect(canListDealMoney(withheld, ['manager'])).toBe(true);
-    expect(canListDealMoney(withheld, ['accounts'])).toBe(true);
-    expect(canListDealMoney({ ...withheld, relation: 'owner' }, ['sales'])).toBe(true);
+  // Declutter DC1 (3 December 2026): the dues and refunds cards left the Deal page, so Money is for price readers only.
+  it('a branch Manager reading through deal.read (price withheld) does not get Money any more (DC1)', () => {
+    expect(canListDealMoney(withheld, ['manager'])).toBe(false);
+    expect(canListDealMoney(withheld, ['accounts'])).toBe(false);
+    expect(canListDealMoney({ ...withheld, relation: 'owner' }, ['sales'])).toBe(false);
   });
   it('a price reader gets Money; a viewer with neither price nor money reading does not', () => {
     expect(canListDealMoney(priced, ['sales'])).toBe(true);
@@ -198,9 +193,12 @@ describe('R2 default tab (owner, 16 November 2026)', () => {
 
   it('tabsFor gives the same answer as the workspace', () => {
     const owner = viewers[0]!;
-    const { current, visible } = dealTabsFor({ deal: owner.deal, tab: undefined, quotations, itinerariesReadable: false, documentsAvailable: false, messagesListed: true, book: owner.book, services: { ok: true, view: services([item(1)]) } });
+    const tabsInput = { deal: owner.deal, tab: undefined, documentsAvailable: true, messagesListed: true, book: owner.book, services: { ok: true as const, view: services([item(1)]) } };
+    const { current, visible } = dealTabsFor(tabsInput);
     expect(current).toBe('services');
     expect(visible).toEqual(['overview', 'services', 'money', 'documents', 'messages', 'history']);
+    // Declutter DC1: Documents is listed only when the documents read is installed (no quotation keeps it).
+    expect(dealTabsFor({ ...tabsInput, documentsAvailable: false }).visible).not.toContain('documents');
   });
 });
 

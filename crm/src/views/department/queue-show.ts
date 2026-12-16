@@ -140,6 +140,11 @@ export function sortQueue<T>(rows: readonly T[], sort: QueueSort, travelDay: (ro
 export interface RowNext {
   text: string;
   button?: { label: string; href: string; primary?: boolean };
+  /**
+   * DC3: the row button takes the task itself ("Take"); the row then shows no words beside it
+   * (prototype rowNext, 3 Dec 2026). `button.href` stays as the fallback link when no take action is passed.
+   */
+  take?: boolean;
 }
 
 /**

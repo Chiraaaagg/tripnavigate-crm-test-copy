@@ -7,7 +7,6 @@ import {
   hotelBreakup,
   isEmailShaped,
   lowestPaise,
-  routeFor,
   rupeesToPaise,
   splitEmails,
   wholeStayFromPerNight,
@@ -86,9 +85,8 @@ describe('rates against the budget', () => {
     expect(wholeStayFromPerNight('abc', 4, 2)).toBeNull();
   });
 
-  it('routes exactly ₹50,000 to Accounts and above to the branch Manager', () => {
-    expect(routeFor(5_000_000n)).toBe('accounts');
-    expect(routeFor(5_000_001n)).toBe('manager');
+  // DC3: supplier payments are recorded, never approved, so the ₹50,000 routing helper is gone.
+  it('reads typed rupees as paise and refuses a negative amount', () => {
     expect(rupeesToPaise('50,000')).toBe(5_000_000n);
     expect(rupeesToPaise('-5')).toBeNull();
   });
@@ -119,20 +117,18 @@ describe('supplier e-mail drafts (procurement email-draft.ts, as the drawer uses
 });
 
 describe('Home rows from supplier_money_home_counts', () => {
-  it('per role, with links to the matching lists; null counts are hidden, never 0', async () => {
+  it('per role, with links to the matching lists; null counts are hidden, never 0; hidden areas never get a row', async () => {
     const { supplierMoneyRows, NO_HOME_ROLES } = await import('@/views/home-view');
     const none = Object.fromEntries(
       ['requestsToApprove', 'purchaseTasksNotTaken', 'purchaseWaitingForGoAhead', 'purchaseCostsWaitingForManager', 'paymentRequestsReturned', 'supplierInvoicesMissing', 'goAheadToApprove', 'supplierPaymentsToApprove', 'supplierPaymentsToRecord', 'supplierPaymentsToVerify', 'supplierDocumentsToReview', 'fundingToApprove', 'fundingToRecover', 'managerApprovals'].map((k) => [k, null]),
     ) as never;
+    // Declutter: payment requests are a hidden area, so their count is never pushed.
     const p = supplierMoneyRows({ ...(none as object), purchaseWaitingForGoAhead: 1, paymentRequestsReturned: 0 } as never, { ...NO_HOME_ROLES, purchase: true });
-    expect(p.map((r) => [r.key, r.count, r.href])).toEqual([
-      ['purchaseWaitingForGoAhead', 1, '/app/purchase?show=mine'],
-      ['paymentRequestsReturned', 0, '/app/purchase/payments?show=returned'],
-    ]);
+    expect(p.map((r) => [r.key, r.count, r.href])).toEqual([['purchaseWaitingForGoAhead', 1, '/app/purchase?show=mine']]);
     const m = supplierMoneyRows({ ...(none as object), requestsToApprove: 3 } as never, { ...NO_HOME_ROLES, branchManager: true });
-    expect(m.map((r) => [r.label, r.count, r.href])).toEqual([['Waiting for your approval', 3, '/app/approvals']]);
-    // Accounts rows never appear for Purchase, and Purchase rows never for Accounts.
+    expect(m.map((r) => [r.label, r.count, r.href])).toEqual([['Approvals waiting for you', 3, '/app/approvals']]);
+    // Go-ahead, supplier payments and funding are hidden areas: no row for Purchase or Accounts.
     expect(supplierMoneyRows({ ...(none as object), goAheadToApprove: 2 } as never, { ...NO_HOME_ROLES, purchase: true })).toEqual([]);
-    expect(supplierMoneyRows({ ...(none as object), goAheadToApprove: 2 } as never, { ...NO_HOME_ROLES, accounts: true }).map((r) => r.href)).toEqual(['/app/accounts/go-ahead']);
+    expect(supplierMoneyRows({ ...(none as object), goAheadToApprove: 2, supplierPaymentsToApprove: 1, fundingToApprove: 1 } as never, { ...NO_HOME_ROLES, accounts: true })).toEqual([]);
   });
 });

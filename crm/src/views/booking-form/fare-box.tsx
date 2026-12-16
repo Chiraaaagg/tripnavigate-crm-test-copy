@@ -128,7 +128,7 @@ export function FareBox({
         ) : null}
       </p>
       <p className="m-0 basis-full text-sm text-quiet">
-        {allAuto ? 'Added up from the fare on each flight. Change a flight’s fare to change it.' : 'Fills itself once every flight has a fare. One ticket with a layover? Type its total here instead.'} Our cost estimate, not the customer price.
+        {allAuto ? 'Our cost, not the customer price. Adds up from each flight’s fare.' : 'Our cost, not the customer price. One ticket for several flights? Type its total here.'}
       </p>
       {missing.length > 0 ? <p className="m-0 basis-full text-sm text-status-warning">{missing.map(({ k, t }) => `${FARE_LABEL[k]}: flight ${t.missing.join(', ')} has no fare yet`).join(' · ')}.</p> : null}
       {save.state === 'fix' && save.reason ? (

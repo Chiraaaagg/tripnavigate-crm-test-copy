@@ -206,10 +206,10 @@ export function CarEditor({ env }: { env: EditorEnv }) {
         <Field htmlFor="svc-quantity" label="Number of vehicles">
           <NumberStepper id="svc-quantity" name="quantity" min={1} max={100} value={v.qty} onChange={(x) => set('qty', x)} unitLabel={{ decrease: 'One vehicle fewer', increase: 'One vehicle more' }} statusLabel="Number of vehicles: " disabled={!env.editable} />
         </Field>
-        {env.estimatesVisible ? <MoneyField id="svc-vehicleRateRupees" name="vehicleRateRupees" label={full ? 'Rate per vehicle (whole trip) ₹' : 'Rate per vehicle ₹'} optional value={v.rate} onChange={(x) => set('rate', x)} disabled={!env.editable} /> : null}
+        {env.estimatesVisible ? <MoneyField id="svc-vehicleRateRupees" name="vehicleRateRupees" label={full ? 'Our cost per vehicle, whole trip' : 'Our cost per vehicle'} optional value={v.rate} onChange={(x) => set('rate', x)} disabled={!env.editable} /> : null}
       </div>
       <WhoChips env={env} label="Who rides" value={v.who} onChange={(x) => set('who', x)} />
-      <TextField id="svc-notes" name="notes" label="Remarks" optional hint="Purchase reads this. Do not type the customer price." value={v.notes} onChange={(x) => set('notes', x)} maxLength={2000} disabled={!env.editable} />
+      <TextField id="svc-notes" name="notes" label="Remarks for Purchase" optional value={v.notes} onChange={(x) => set('notes', x)} maxLength={2000} disabled={!env.editable} />
     </EditorShell>
   );
 }

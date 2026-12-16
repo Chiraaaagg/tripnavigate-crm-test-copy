@@ -1,3 +1,4 @@
+import { assertAreaOpen } from '@/lib/hidden-gate';
 import type { Metadata } from 'next';
 import { requireStaff } from '@/modules/identity/server/session';
 import { ITINERARIES_NOT_INSTALLED, loadItineraryEditor } from '@/modules/itineraries/server/queries';
@@ -8,6 +9,7 @@ import { ITINERARY_ACTIONS } from '../itinerary-actions';
 export const metadata: Metadata = { title: 'Itinerary' };
 
 export default async function ItineraryPage({ params }: { params: Promise<{ documentId: string }> }) {
+  assertAreaOpen('itineraries');
   const { documentId } = await params;
   const staff = await requireStaff();
   const editor = await loadItineraryEditor(staff, documentId).catch(() => 'failed' as const);

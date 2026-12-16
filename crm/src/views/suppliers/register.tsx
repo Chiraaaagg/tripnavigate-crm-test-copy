@@ -1,4 +1,4 @@
-import { BadgeCheck, Building2, CircleHelp, Landmark, SearchX, X } from 'lucide-react';
+import { Archive, Building2, CircleCheck, SearchX, X } from 'lucide-react';
 import Link from 'next/link';
 import { StatusBadge } from '@/components/ui/badge';
 import { buttonVariants } from '@/components/ui/button';
@@ -17,84 +17,48 @@ import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, Tabl
 import type { DecisionAction } from '@/views/accounts/supplier-forms';
 import { TaskBackLink } from '@/views/department/task-frame';
 import { AddDrawer } from './add-drawer';
-import { SupplierAreaTabs } from './area-tabs';
 import { SupplierDetailsForm } from './forms';
 import { SUPPLIER_IMPORT_PATH } from './import-area';
 import { filterHref, supplierSearchKeep, supplierStateChips } from './queue';
-import { BANK_WORD, KIND_LABEL, SERVICE_LABEL, stateText, VERIFICATION_WORD } from './labels';
+import { KIND_LABEL, SERVICE_LABEL, stateText } from './labels';
 import type { SupplierBankState, SupplierKind, SupplierRegisterFilter, SupplierRegisterPage, SupplierRegisterRow, SupplierServiceType, SupplierVerification, SupplierViewer } from './types';
 
 /*
  * Suppliers register (Accounts phase 2 contract 5.7 R-A1, 11.9; UX redesign
- * R3, DM-20). Queue pattern: the area tabs (Suppliers · Rate contracts), one
- * toolbar row (search on Enter, state chips as links), the less used filters
+ * R3, DM-20; declutter DC3, 3 Dec 2026). Queue pattern: one toolbar row (search on Enter, state chips as links), the less used filters
  * in a "More filters" fold, then one row per supplier. Every filter is the
  * same address value as before (q, kind, serviceType, city, verification,
  * status, bankState, hotelId, after), so old links (for example the
- * Manager's "?bankState=on_hold") open the same rows. "Add a supplier" opens
+ * Manager's "?bankState=on_hold") open the same rows. Declutter DC3: no
+ * page description, no area tabs (rate contracts are a closed area), no
+ * verification or bank chips, filters or badges: a supplier row reads
+ * Active or Archived. "Add a supplier" opens
  * the same form, with the same fields and action, in the side drawer. GSTIN
  * and PAN moved to the supplier page; the row keeps a small "No GSTIN" flag.
  * From 640 px the table scrolls inside its own labelled region; under 640 px
  * each row is a labelled card, so the page never scrolls sideways.
  */
 
-const TEXT: Record<SupplierViewer, { eyebrow: string; description: string; back: { href: string; label: string } | null }> = {
-  purchase: { eyebrow: 'Purchase', description: 'Hotels, transfers, activities, agents and booking channels. New details stay “Not verified” until a Manager checks them.', back: { href: '/app/purchase', label: 'Back to Purchase tasks' } },
-  flight: { eyebrow: 'Flight', description: 'Airlines and consolidators Flight pays. New details stay “Not verified” until a Manager checks them.', back: { href: '/app/flight', label: 'Back to Flight tasks' } },
-  manager: { eyebrow: 'Suppliers', description: 'Open a supplier to verify its details or approve bank details.', back: null },
-  accounts: { eyebrow: 'Suppliers', description: 'Every supplier of your company, with its bank state. GSTIN and PAN are on each supplier’s page.', back: null },
+const TEXT: Record<SupplierViewer, { eyebrow: string; back: { href: string; label: string } | null }> = {
+  purchase: { eyebrow: 'Purchase', back: { href: '/app/purchase', label: 'Back to Purchase tasks' } },
+  flight: { eyebrow: 'Flight', back: { href: '/app/flight', label: 'Back to Flight tasks' } },
+  manager: { eyebrow: 'Suppliers', back: null },
+  accounts: { eyebrow: 'Suppliers', back: null },
 };
 
-/** Two badges (details check and bank state), icon plus words. Kept for screens that show both. */
-export function SupplierStatusBadges({ row }: { row: Pick<SupplierRegisterRow, 'verification' | 'bankState'> }) {
-  const v = VERIFICATION_WORD[row.verification];
-  const b = BANK_WORD[row.bankState];
-  return (
-    <span className="flex flex-wrap gap-1.5">
-      <StatusBadge tone={v.tone} icon={row.verification === 'verified' ? BadgeCheck : CircleHelp} wrap>
-        <span className="sr-only">Details: </span>
-        {v.word}
-      </StatusBadge>
-      <StatusBadge tone={b.tone} icon={Landmark} wrap>
-        {b.word}
-      </StatusBadge>
-    </span>
-  );
-}
+/** The add drawer's one line (declutter DC3; prototype 40-purchase.js renderSuppliers). */
+export const SUPPLIER_ADD_DESCRIPTION = 'Contact details and payment terms for your records.';
 
 /**
- * The queue row's status: one main badge and the second fact as plain text
- * (design plan 1.2). "Payments on hold" is the main badge when it applies,
- * because it stops money; otherwise the details check is.
+ * The queue row's status (declutter DC3): Active or Archived, icon plus
+ * words. The details check and bank state are no longer shown.
  */
-export function SupplierStatusCell({ row }: { row: Pick<SupplierRegisterRow, 'verification' | 'bankState' | 'status'> }) {
-  const v = VERIFICATION_WORD[row.verification];
-  const b = BANK_WORD[row.bankState];
-  const hold = row.bankState === 'on_hold';
+export function SupplierStatusCell({ row }: { row: Pick<SupplierRegisterRow, 'status'> }) {
+  const archived = row.status === 'archived';
   return (
-    <span className="flex flex-col items-start gap-1">
-      {hold ? (
-        <StatusBadge tone="warning" icon={Landmark} wrap>
-          Payments on hold
-        </StatusBadge>
-      ) : (
-        <StatusBadge tone={v.tone} icon={row.verification === 'verified' ? BadgeCheck : CircleHelp} wrap>
-          <span className="sr-only">Details: </span>
-          {v.word}
-        </StatusBadge>
-      )}
-      <span className="text-sm text-quiet">
-        {hold ? (
-          <>
-            <span className="sr-only">Details: </span>
-            {v.word}
-          </>
-        ) : (
-          b.word
-        )}
-        {row.status === 'archived' ? ' · Archived' : null}
-      </span>
-    </span>
+    <StatusBadge tone={archived ? 'neutral' : 'success'} icon={archived ? Archive : CircleCheck} wrap>
+      {archived ? 'Archived' : 'Active'}
+    </StatusBadge>
   );
 }
 
@@ -134,7 +98,6 @@ export function SupplierRegisterView({
   hotelName,
   createInitialState,
   createOpen,
-  rateContracts,
   canImport = false,
 }: {
   viewer: SupplierViewer;
@@ -152,7 +115,7 @@ export function SupplierRegisterView({
   createInitialState?: Parameters<typeof SupplierDetailsForm>[0]['initialState'];
   /** Preview gallery: start with the add drawer open (default: open when a create result is given). */
   createOpen?: boolean;
-  /** Show the "Rate contracts" area tab (Purchase, Managers and Accounts). Default: everyone but Flight. */
+  /** Unused since declutter DC3 (the area tabs are gone; rate contracts are a closed area). Kept so callers compile. */
   rateContracts?: boolean;
   /** R3 (S14): the viewer may import the supplier list (Accounts or a Super Admin): link the in-area import page. */
   canImport?: boolean;
@@ -165,7 +128,7 @@ export function SupplierRegisterView({
     <AddDrawer
       buttonLabel="Add a supplier"
       title="Add a supplier"
-      description="If a supplier with the same GSTIN, PAN, bank account or a similar name in the same city exists, you are told after saving. Nothing is merged."
+      description={SUPPLIER_ADD_DESCRIPTION}
       initialOpen={createOpen ?? !!createInitialState}
     >
       <SupplierDetailsForm mode="create" action={createAction!} entities={entities} states={states} serviceChoices={serviceTypes} initialState={createInitialState} />
@@ -178,7 +141,6 @@ export function SupplierRegisterView({
         <PageHeader
           eyebrow={t.eyebrow}
           title="Suppliers"
-          description={t.description}
           className="mb-[0]"
           actions={
             addButton || canImport ? (
@@ -195,8 +157,6 @@ export function SupplierRegisterView({
         />
       </div>
 
-      <SupplierAreaTabs current="suppliers" rateContracts={rateContracts ?? viewer !== 'flight'} />
-
       <div className="flex flex-col gap-3">
         <QueueToolbar
           action={basePath}
@@ -207,7 +167,7 @@ export function SupplierRegisterView({
           keep={supplierSearchKeep(filter)}
           className="mb-[0]"
         />
-        <Fold summary="More filters" meta="Kind, service, city, details, bank" open={moreOpen} className="shadow-none">
+        <Fold summary="More filters" meta="Kind, service, city" open={moreOpen} className="shadow-none">
           <form method="get" action={basePath} aria-label="More supplier filters" className="flex flex-col gap-3">
             {filter.q ? <input type="hidden" name="q" value={filter.q} /> : null}
             {filter.hotelId ? <input type="hidden" name="hotelId" value={filter.hotelId} /> : null}
@@ -237,26 +197,11 @@ export function SupplierRegisterView({
               <Field htmlFor="sup-city" label="City">
                 <Input id="sup-city" name="city" defaultValue={filter.city ?? ''} maxLength={120} autoComplete="off" />
               </Field>
-              <Field htmlFor="sup-verification" label="Details">
-                <Select id="sup-verification" name="verification" defaultValue={filter.verification ?? ''}>
-                  <option value="">Any</option>
-                  <option value="unverified">Not verified</option>
-                  <option value="verified">Verified</option>
-                </Select>
-              </Field>
               <Field htmlFor="sup-status" label="Active or archived">
                 <Select id="sup-status" name="status" defaultValue={filter.status ?? ''}>
                   <option value="">Any</option>
                   <option value="active">Active</option>
                   <option value="archived">Archived</option>
-                </Select>
-              </Field>
-              <Field htmlFor="sup-bank" label="Bank details">
-                <Select id="sup-bank" name="bankState" defaultValue={filter.bankState ?? ''}>
-                  <option value="">Any</option>
-                  <option value="approved">Approved</option>
-                  <option value="on_hold">Payments on hold</option>
-                  <option value="none">None recorded</option>
                 </Select>
               </Field>
             </div>
@@ -379,7 +324,7 @@ function RegisterTable({ rows, basePath, states }: { rows: SupplierRegisterRow[]
   );
 }
 
-/** Route loading file shape for the register: header, area tabs, toolbar, five rows. */
+/** Route loading file shape for the register: header, toolbar, five rows. */
 export function SupplierRegisterLoading() {
   return (
     <div className="flex flex-col gap-4 font-sans">

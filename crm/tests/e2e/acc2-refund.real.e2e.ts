@@ -1,19 +1,34 @@
 import { randomUUID } from 'node:crypto';
-import { expect, test } from '@playwright/test';
+import { expect, type Page, test } from '@playwright/test';
 import {
-  FLIGHT, HOTEL, USERS, type UserKey, approveBooking, asUser, configured, confirmedBooking, entityId, freshDeal, istToday, noServiceWorker, outbound, popups,
-  prepareUsers, q, releaseDoc, restoreSwitches, saveSwitches, session, stamp, stubNotifications, switchesOn, ticketBatch, verifiedCash,
+  FLIGHT, HOTEL, USERS, type UserKey, approveBooking, asUser, configured, confirmedBooking, entityId, freshDeal, noServiceWorker, outbound, popups,
+  prepareUsers, q, restoreSwitches, saveSwitches, session, stamp, stubNotifications, switchesOn, ticketBatch, verifiedCash,
 } from './acc2-real-support';
 
 /**
- * Accounts Phase 2 test plan 12.4 journey 2 "Refund end to end", Track F:
- * Manager opens the cancellation → Purchase and Flight enter charges → sent →
- * Manager approves → Sales owner requests a payout (charge, original payer)
- * → Manager approves (Approvals › Refunds) → Accounts pays out with proof
- * ("Pay out and verify RF-…") → dues total = charge, journal posted → credit
- * note drafted and released → Tally export carries the refund and CN rows
- * with mapped ledgers; urgent notices pop up (stubbed) on the leader tab
- * only. Item 5: no outbound request, no service worker.
+ * Accounts Phase 2 test plan 12.4 journey 2, declutter DC1 form (build
+ * contract sections 2 and 8). Refunds are a hidden area since the declutter
+ * (owner, 3 December 2026): the Deal page has no Refunds card, Accounts ›
+ * Refunds answers "Page not found" and every refund server action refuses.
+ * Before the change this journey walked a customer refund from the Sales
+ * owner's "Ask for a refund" to the Accounts payout, the credit note and the
+ * Tally rows; none of those screens can be opened now, so the journey proves
+ * what is kept:
+ *
+ *   - the trip cancellation still runs: the branch Manager opens it, Purchase
+ *     and Flight enter their charges, Purchase sends them, the Manager approves
+ *     them, and the Sales owner's Deal page shows "Charges approved by the
+ *     Manager" (urgent trip_cancelled notices reach Purchase, Sales and
+ *     Accounts; pop-ups carry no amount);
+ *   - the refund screens cannot be opened, even with the per-entity refunds
+ *     switch On for the run: no Refunds card, "Ask for a refund" button or
+ *     moved-cards pointer on the Deal page (the Money tab itself stays, with the
+ *     receipt Accounts checked), no Refunds menu link and "Page not found" on
+ *     Accounts › Refunds and its evidence file link; no refund request exists.
+ *
+ * The old refund rules stay covered by tests/db/acc2c-refunds.test.ts,
+ * tests/db/acc2-cancellation.test.ts and tests/db/acc2c-cancellations.test.ts.
+ * Item 5: no outbound request, no service worker.
  */
 
 test.describe.configure({ mode: 'serial' });
@@ -29,15 +44,19 @@ test.afterAll(async () => {
   await restoreSwitches();
 });
 
-test('2. refund end to end', async ({ browser }) => {
+/** Declutter (contract section 2): a hidden address shows the "Page not found" screen and never sends to sign-in. */
+async function expectNotFound(page: Page, path: string) {
+  await page.goto(path);
+  await expect(page.getByText('Page not found', { exact: true }), path).toBeVisible();
+  await expect(page, path).not.toHaveURL(/\/sign-in/);
+}
+
+test('2. trip cancellation: charges approved by the Manager; refund screens cannot be opened', async ({ browser }) => {
   const ref = `ACC2RF-${stamp}`;
   const dealId = await freshDeal(ref);
   const v = await confirmedBooking(dealId, [['hotel', HOTEL], ['flight', FLIGHT]], 2);
   await approveBooking(dealId, v.versionId);
-  await verifiedCash(dealId, '900000', 2, 'Synthetic Refund Payer');
-  const inv = await asUser<{ documentId: string }>(USERS.accA.id, 'select public.customer_document_draft_create($1, $2, $3::jsonb, $4) as r',
-    [dealId, 'invoice', '{}', randomUUID()]);
-  await releaseDoc(inv.documentId);
+  const cash = await verifiedCash(dealId, '900000', 2, 'Synthetic Refund Payer');
   const tasks = await q<{ id: string; department: string }>('select id, department from public.fulfilment_tasks where deal_id = $1', [dealId]);
   const hotelTask = tasks.find((t) => t.department === 'purchase')!.id;
 
@@ -67,7 +86,7 @@ test('2. refund end to end', async ({ browser }) => {
   const cancelledTo = (await q<{ r: string }>(`select recipient_user_id as r from public.staff_notices where deal_id = $1 and kind = 'trip_cancelled'`, [dealId]))
     .map((x) => x.r);
   expect(cancelledTo).toEqual(expect.arrayContaining([USERS.purchase.id, USERS.sales.id, USERS.accA.id]));
-  // Purchase and Flight enter charges; Purchase sends.
+  // Purchase and Flight enter charges; Purchase sends; the Manager approves.
   await asUser(USERS.purchase.id, 'select public.purchase_cancellation_charge_set($1, $2::bigint, $3::bigint, $4, $5, $6, $7) as r',
     [hotelTask, '50000', '250000', null, null, 0, randomUUID()]);
   await asUser(USERS.flight.id, 'select public.flight_cancellation_charge_set($1, $2::jsonb, $3, $4) as r', [batchId, JSON.stringify({
@@ -77,79 +96,40 @@ test('2. refund end to end', async ({ browser }) => {
   const c2 = (await q<{ row_version: number }>('select row_version from public.deal_cancellations where id = $1', [opened.cancellationId]))[0]!;
   await asUser(USERS.manager.id, 'select public.deal_cancellation_decide($1, $2, $3, $4, $5) as r', [opened.cancellationId, 'approve', null, c2.row_version,
     randomUUID()]);
+  const [decided] = await q<{ status: string; decided_by: string }>('select status, decided_by from public.deal_cancellations where id = $1', [opened.cancellationId]);
+  expect(decided).toEqual({ status: 'approved', decided_by: USERS.manager.id });
 
-  // Sales owner requests the payout on the Deal page Refund card (charge, original payer). UX redesign R2: the card is
-  // on the Money tab; the old Services address keeps a pointer to it.
+  // Sales owner: the cancellation card on Services says the charges are approved; nothing on the Deal page leads to a refund.
   const so = await session(browser, 'sales', secrets);
   await stubNotifications(so.ctx, 'granted');
   await so.page.goto(`/app/deals/${dealId}?tab=services#refunds`);
-  await expect(so.page.locator('[data-slot="deal-moved-cards"]').getByRole('link', { name: /^Refunds: Money/ })).toHaveAttribute('href', `/app/deals/${dealId}?tab=money#refunds`);
+  await expect(so.page.getByRole('region', { name: 'Trip cancellation' })).toContainText('Charges approved by the Manager', { timeout: 30_000 });
+  // DC1: the "moved cards" pointer (it pointed at the Money tab's Refunds card) is gone with the card.
+  await expect(so.page.locator('[data-slot="deal-moved-cards"]')).toHaveCount(0);
+  await expectNotFound(so.page, '/app/accounts/refunds');
   await so.page.goto(`/app/deals/${dealId}?tab=money`);
-  const refundCard = so.page.locator('section', { has: so.page.getByRole('heading', { name: 'Refunds' }) }).first();
-  await expect(refundCard.getByText(/Money held/i).first()).toBeVisible();
-  await refundCard.getByRole('button', { name: 'Ask for a refund' }).click();
-  const form = so.page.getByRole('dialog', { name: 'Ask for a refund' });
-  await form.getByRole('radio', { name: 'Trip cancellation' }).check();
-  await form.getByRole('radio', { name: 'Pay the money back' }).check();
-  await form.getByLabel('Customer cancellation charge (₹)').fill('1000');
-  await form.getByLabel('Amount to pay back (₹)').fill('8000');
-  await form.getByRole('radio', { name: 'The person who paid' }).check();
-  const which = form.getByLabel('Which payment');
-  if (await which.count()) await which.selectOption({ index: (await which.locator('option').count()) > 1 ? 1 : 0 }).catch(() => undefined);
-  await form.getByLabel('Reason for the refund').fill('Synthetic refund reason: trip cancelled by the customer');
-  await form.getByRole('button', { name: 'Send to the Manager' }).click();
-  await expect.poll(async () => (await q<{ n: number }>('select count(*)::int as n from public.customer_refund_requests where deal_id = $1', [dealId]))[0]!.n)
-    .toBe(1);
-  const [req] = await q<{ id: string; ref_no: string; amount_paise: string; customer_charge_paise: string; payee_name: string }>(
-    `select id, ref_no, amount_paise::text, customer_charge_paise::text, payee_name from public.customer_refund_requests where deal_id = $1`, [dealId]);
-  expect(req).toMatchObject({ amount_paise: '800000', customer_charge_paise: '100000', payee_name: 'Synthetic Refund Payer' });
+  const main = so.page.locator('main');
+  // Not vacuous: the Money tab is open and shows the receipt Accounts checked.
+  await expect(so.page.getByRole('navigation', { name: 'Deal sections' }).getByRole('link', { name: 'Money' })).toHaveAttribute('aria-current', 'page');
+  await expect(main).toContainText('Receipts checked by Accounts', { timeout: 30_000 });
+  await expect(main).toContainText(cash.receiptNo);
+  await expect(so.page.getByRole('heading', { name: 'Refunds' })).toHaveCount(0);
+  await expect(so.page.getByRole('button', { name: 'Ask for a refund' })).toHaveCount(0);
+  await expect(main).not.toContainText('Money held');
+  await expect(so.page.locator('nav[aria-label="Main"] a[href^="/app/accounts/refunds"]')).toHaveCount(0);
 
-  // Manager approves in Approvals › Refunds ("Approve ₹8,000.00 refund (charge ₹1,000.00)").
-  const mgr = await session(browser, 'manager', secrets);
-  await stubNotifications(mgr.ctx, 'granted');
-  await mgr.page.goto('/app/approvals');
-  const toApprove = mgr.page.locator('section', { has: mgr.page.getByRole('heading', { name: 'Refunds to approve' }) }).first();
-  await expect(toApprove.getByText(req!.ref_no).first()).toBeVisible();
-  await toApprove.getByRole('button', { name: /^Approve ₹8,000\.00 refund \(charge ₹1,000\.00\)/ }).first().click();
-  await mgr.page.getByRole('dialog', { name: new RegExp(`Approve refund ${req!.ref_no}\\?`) }).getByRole('button', { name: 'Approve' }).click();
-  await expect.poll(async () => (await q<{ s: string }>('select status as s from public.customer_refund_requests where id = $1', [req!.id]))[0]!.s).toBe('approved');
-  await mgr.ctx.close();
-
-  // Accounts pays out with proof (one person records and verifies, Q6) on the Accounts deal page, Refunds tab (R4).
+  // Accounts: no Refunds menu link; Accounts › Refunds and its evidence file link cannot be opened (refunds switch On for the run).
   const accB = await session(browser, 'accB', secrets);
-  await accB.page.goto(`/app/accounts/deals/${dealId}?tab=refunds`);
-  await accB.page.getByRole('button', { name: `Pay out and verify ${req!.ref_no}` }).click();
-  const pay = accB.page.getByRole('dialog');
-  await pay.getByLabel('How it was paid').selectOption({ label: 'Bank transfer' });
-  await pay.getByLabel('Paid on').fill(istToday());
-  await pay.getByLabel('Bank or UPI reference').fill(`SYNRF${String(stamp).slice(-6)}`);
-  const pdf = Buffer.alloc(2048, 32);
-  pdf.write('%PDF-1.4\n% synthetic refund proof\n', 0);
-  await pay.getByLabel('Payment proof').setInputFiles({ name: 'refund-proof.pdf', mimeType: 'application/pdf', buffer: pdf });
-  await pay.getByRole('button', { name: /^Pay out and verify ₹/ }).click();
-  await expect.poll(async () => (await q<{ s: string }>('select status as s from public.customer_refund_requests where id = $1', [req!.id]))[0]!.s).toBe('paid');
-  const [entry] = await q<{ kind: string }>(`select e.kind from public.customer_refund_payouts p join public.finance_journal_entries e on e.id = p.journal_entry_id
-    where p.refund_request_id = $1`, [req!.id]);
-  expect(entry!.kind).toBe('refund_bank');
-  const dues = await asUser<{ basis: { kind: string }; totalPaise: string }>(USERS.accA.id, 'select public.deal_dues($1) as r', [dealId]);
-  expect(dues).toMatchObject({ basis: { kind: 'cancelled' }, totalPaise: '100000' });
+  await expect(accB.page.locator('nav[aria-label="Main"] a[href^="/app/accounts/refunds"]')).toHaveCount(0);
+  await expectNotFound(accB.page, '/app/accounts/refunds');
+  const evidence = await accB.page.request.get(`/app/accounts/refunds/evidence/${randomUUID()}`, { maxRedirects: 0 });
+  expect(evidence.status(), 'the refund evidence file link answers not found').toBe(404);
 
-  // Credit note drafted and released (case 1: Invoice total − charge).
-  const cn = await asUser<{ documentId: string }>(USERS.accA.id, 'select public.customer_document_draft_create($1, $2, $3::jsonb, $4) as r',
-    [dealId, 'credit_note', JSON.stringify({ refundRequestId: req!.id }), randomUUID()]);
-  expect((await releaseDoc(cn.documentId)).number).toBe(`${ref}-CN-1`);
+  // No refund request was made for the Deal.
+  const [requests] = await q<{ n: number }>('select count(*)::int as n from public.customer_refund_requests where deal_id = $1', [dealId]);
+  expect(requests!.n).toBe(0);
 
-  // Tally export: refund journal row and the credit note row with mapped ledgers and the Deal narration.
-  const exp = await asUser<{ exportId: string }>(USERS.accA.id, 'select public.accounts_tally_export_create($1::jsonb, $2) as r', [JSON.stringify({ entityId: entity,
-    from: istToday(), to: istToday(), kinds: ['journal_entry', 'customer_document'], includeExported: true }), randomUUID()]);
-  const lines = await asUser<{ lines: Array<{ values: Record<string, unknown> }> }>(USERS.accA.id, 'select public.accounts_tally_export_lines($1, $2, $3) as r',
-    [exp.exportId, 0, 1000]);
-  const texts = lines.lines.map((l) => JSON.stringify(l.values)).filter((t) => t.includes(ref));
-  expect(texts.some((t) => t.includes('Customer refund') && t.includes(req!.ref_no))).toBe(true);
-  expect(texts.some((t) => t.includes('Customer credit note') && t.includes(`${ref}-CN-1`))).toBe(true);
-  expect(texts.every((t) => t.includes(`| ${ref} |`))).toBe(true);
-
-  // Notices: the Manager's urgent approval notice popped up on a leader tab (stub), the payout notice never pops up.
+  // Notices: pop-ups never carry an amount; no service worker.
   const shown = await popups(so.page);
   expect(shown.every((p) => !/₹|[0-9]{5,}/.test(p.body.replace(/RF-[0-9-]+|ACC2RF-[0-9]+/g, '')))).toBe(true);
   await noServiceWorker(so.page);

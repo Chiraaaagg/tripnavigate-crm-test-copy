@@ -137,14 +137,17 @@ test.describe('Flight build preview states', () => {
     await expect(trigger).toBeFocused();
   });
 
-  test('Approvals: header names Flight; flight-only suppliers are decided here without a Purchase supplier link', async ({ page }) => {
+  test('Approvals: flight fares sit in "Costs above budget" without a Purchase supplier link', async ({ page }) => {
     // Flight build (lead UI review 5 Nov 2026; Track B 0280: flight-only suppliers are not on the Purchase supplier pages).
+    // Declutter DC5: fares are rows of the "Costs above budget" table (Request · Deal · Amount · Decision).
     test.skip(!STATES.includes('flight-approvals'), 'No flight-approvals preview state.');
     await open(page, 'flight-approvals');
     const main = page.locator('main');
-    await expect(main).toContainText('Purchase, Flight and Accounts requests that need the branch Manager.');
-    await expect(main).toContainText('Flight fares above budget');
-    await expect(main).toContainText(/Services\s*Flight/);
+    const costs = main.locator('section[data-group="costs"]');
+    await expect(costs.getByRole('heading', { level: 3, name: /^Costs above budget/ })).toBeVisible();
+    await expect(costs.getByRole('table')).toBeVisible();
+    await expect(costs.getByRole('link', { name: 'Flight fares' }).first()).toBeVisible();
+    await expect(costs).toContainText(/₹[0-9,]+\.[0-9]{2} above budget/);
     expect(await main.locator('a[href*="/app/purchase/suppliers"]').count(), 'no Purchase supplier link for flight-only suppliers').toBe(0);
   });
 
@@ -192,16 +195,21 @@ test.describe('Flight queue (R3 work-queue pattern)', () => {
     // Your own flights: "Continue" opens the Work tab of the Deal's flights.
     const mine = table.getByRole('row').filter({ hasText: 'SYN-JOD-901' });
     await expect(mine.getByRole('link', { name: /^Continue/ })).toHaveAttribute('href', /\/app\/flight\/deals\/[^?]+\?tab=work$/);
-    // Not taken and takeable: the row opens the flights, where "Take these flights" is the one primary action.
+    // Not taken and takeable (declutter DC3, fixes-desks Flight queue): one "Take" press takes the Deal's flights
+    // and opens their Work tab; the button names the Deal for screen readers.
     const open902 = table.getByRole('row').filter({ hasText: 'SYN-JOD-902' });
-    await expect(open902.getByRole('link', { name: /^Review and take/ })).toHaveCount(1);
+    await expect(open902.getByRole('button', { name: 'Take flights of SYN-JOD-902' })).toHaveCount(1);
+    await expect(open902.getByRole('link', { name: /^Review and take/ })).toHaveCount(0);
     // A colleague's flights: who works on them, no row button.
     const colleague = table.getByRole('row').filter({ hasText: 'SYN-JOD-904' });
     await expect(colleague).toContainText('Synthetic Flight Colleague works on these flights');
     await expect(colleague.getByRole('link', { name: /^(Continue|Review and take)/ })).toHaveCount(0);
+    await expect(colleague.getByRole('button', { name: /^Take/ })).toHaveCount(0);
     // One status badge per row (icon and words); the other facts are plain words.
     for (const row of await table.locator('tbody tr').all()) await expect(row.locator('[data-slot="status-badge"]')).toHaveCount(1);
     await expect(table).not.toContainText(/Selling|margin|receipt/i);
+    // DC3: payments are recorded on the Work tab, so the queue no longer flags "Payment needed".
+    await expect(page.locator('main')).not.toContainText('Payment needed');
   });
 
   test('old addresses: the tabs and Home chips keep their exact links', async ({ page }) => {
@@ -213,6 +221,8 @@ test.describe('Flight queue (R3 work-queue pattern)', () => {
     const chips = page.getByRole('navigation', { name: 'Show only' });
     await expect(chips.getByRole('link', { name: /^Ready to mark done/ })).toHaveAttribute('href', '/app/flight?show=mine&only=ready');
     await expect(chips.getByRole('link', { name: /^Booking changed/ })).toHaveAttribute('href', '/app/flight?show=mine&only=booking_changed');
+    // DC3: no "Payment needed" chip (the old `&only=payment` address still parses, it is just not offered).
+    await expect(chips.getByRole('link', { name: /^Payment/ })).toHaveCount(0);
     await open(page, 'flight-queue-mine-decisions');
     const current = page.getByRole('navigation', { name: 'Show only' }).getByRole('link', { name: /^Change decisions to see/ });
     await expect(current).toHaveAttribute('aria-current', 'page');
@@ -249,6 +259,7 @@ test.describe('Flight queue (R3 work-queue pattern)', () => {
     expect(await dealsInOrder(page)).toEqual(['SYN-JOD-904']);
     await open(page, 'flight-queue-manager');
     await expect(page.locator('main').getByRole('link', { name: /^(Continue|Review and take)/ })).toHaveCount(0);
+    await expect(page.locator('main').getByRole('button', { name: /^Take/ })).toHaveCount(0);
   });
 
   test('390 px: rows stack as labelled cards and the row button is full width', async ({ page }) => {

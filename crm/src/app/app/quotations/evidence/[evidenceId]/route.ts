@@ -1,3 +1,4 @@
+import { assertAreaOpen } from '@/lib/hidden-gate';
 import { quotationEvidenceDownloadResponse } from '@/modules/quotations/server/evidence-download';
 
 /**
@@ -6,6 +7,7 @@ import { quotationEvidenceDownloadResponse } from '@/modules/quotations/server/e
  * evidence-download). 404 for every refusal; never cached.
  */
 export async function GET(_request: Request, ctx: { params: Promise<{ evidenceId: string }> }): Promise<Response> {
+  assertAreaOpen('quotations');
   const { evidenceId } = await ctx.params;
   return quotationEvidenceDownloadResponse(evidenceId);
 }

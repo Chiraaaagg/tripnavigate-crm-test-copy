@@ -1,13 +1,13 @@
 'use client';
 
-import { useState } from 'react';
+import { createContext, useContext, useState, type ReactNode } from 'react';
 import { HandForm } from '@/components/hand-form';
 import { StatusBadge, type StatusTone } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Fieldset } from '@/components/ui/fieldset';
 import { Notice } from '@/components/ui/notice';
 import { NotEntered, SummaryList, SummaryRow } from '@/components/ui/summary-list';
-import type { ReceiptMode } from '@/modules/finance/contracts';
+import { CLAIM_SALES_LABEL_ONE_PERSON, CLAIM_TEXT, type ReceiptMode } from '@/modules/finance/contracts';
 import { CLAIM_DISCLAIMER, CLAIM_STATUS_SALES_LABEL, RECEIPT_MODE_TEXT, dateText, inr } from './book-fields';
 import { AreaField, MoneyField, SelectField, TextField, problemFor } from './controls';
 import { type FieldRef, newRequestId, PendingButton, refusedFields, ResultBox, useB11Action, type UiResult } from './form-kit';
@@ -41,11 +41,33 @@ const REPORT_BLOCK_TEXT: Record<string, string> = {
   no_booking: 'Save the booking draft first; then you can report a payment.',
 };
 
+/**
+ * Declutter: the switch receipt_one_person (dc_switches_get), set by the page. On: one Accounts person
+ * records and checks a receipt, so the Sales words never mention a second check. Off (and the default,
+ * for example a preview without the provider): the words as before.
+ */
+const OnePersonCheckContext = createContext(false);
+
+export function OnePersonCheckProvider({ value, children }: { value: boolean; children: ReactNode }) {
+  return <OnePersonCheckContext.Provider value={value}>{children}</OnePersonCheckContext.Provider>;
+}
+
+/** The Sales words of a reported payment's status, following receipt_one_person. */
+export function claimSalesLabel(status: ClaimDisplayStatus, onePerson: boolean): string {
+  return (onePerson ? CLAIM_SALES_LABEL_ONE_PERSON[status] : undefined) ?? CLAIM_STATUS_SALES_LABEL[status];
+}
+
+/** The status words alone (for a line such as the Deal History title). */
+export function ClaimStatusText({ status }: { status: ClaimDisplayStatus }) {
+  return <>{claimSalesLabel(status, useContext(OnePersonCheckContext))}</>;
+}
+
 export function ClaimStatusPill({ status }: { status: ClaimDisplayStatus }) {
+  const onePerson = useContext(OnePersonCheckContext);
   return (
     <StatusBadge tone={CLAIM_TONE[status]} wrap>
       <span className="sr-only">Payment status: </span>
-      {CLAIM_STATUS_SALES_LABEL[status]}
+      {claimSalesLabel(status, onePerson)}
     </StatusBadge>
   );
 }
@@ -76,6 +98,7 @@ export function SalesClaimsPanel({
   withdrawAction,
   reportInitialState,
   headingLevel = 3,
+  plainIntro = false,
 }: {
   dealId: string;
   claims: SalesClaims | null | undefined;
@@ -83,8 +106,11 @@ export function SalesClaimsPanel({
   withdrawAction: B11Action;
   reportInitialState?: UiResult | null;
   headingLevel?: 2 | 3 | 4;
+  /** Book now declutter (3 December 2026): one plain line instead of the notice about Bitrix stages. */
+  plainIntro?: boolean;
 }) {
   const H = `h${headingLevel}` as const;
+  const onePerson = useContext(OnePersonCheckContext);
   if (claims === undefined || claims === null) {
     return (
       <section aria-labelledby="bk-claims-heading" className="flex flex-col gap-3">
@@ -100,10 +126,14 @@ export function SalesClaimsPanel({
       <H id="bk-claims-heading" className="m-0 text-lg font-semibold text-ink">
         Payments the customer told you about
       </H>
-      <Notice tone="info">
-        <p>{CLAIM_DISCLAIMER}</p>
-        <p>No advance is required. A Bitrix stage does not prove payment.</p>
-      </Notice>
+      {plainIntro ? (
+        <p className="m-0 text-sm text-quiet">{CLAIM_PLAIN_INTRO}</p>
+      ) : (
+        <Notice tone="info">
+          <p>{onePerson ? CLAIM_TEXT.disclaimerOnePerson : CLAIM_DISCLAIMER}</p>
+          <p>No advance is required. A Bitrix stage does not prove payment.</p>
+        </Notice>
+      )}
       <ClaimsSummary claims={claims} />
       {claims.claims.length === 0 ? (
         <p className="m-0 text-quiet">No payment reported yet.</p>
@@ -117,13 +147,16 @@ export function SalesClaimsPanel({
         </ol>
       )}
       {claims.canReport ? (
-        <ReportClaimForm dealId={dealId} claims={claims} action={reportAction} initialState={reportInitialState} />
+        <ReportClaimForm dealId={dealId} claims={claims} action={reportAction} initialState={reportInitialState} plainHints={plainIntro} />
       ) : claims.reportBlock ? (
         <Notice tone="locked">{REPORT_BLOCK_TEXT[claims.reportBlock] ?? 'Payments cannot be reported right now.'}</Notice>
       ) : null}
     </section>
   );
 }
+
+/** The one line at the top of "Payment already received?" in Book now. */
+export const CLAIM_PLAIN_INTRO = 'Tell Accounts about money the customer already paid. It counts once Accounts checks the receipt.';
 
 function ClaimRow({ claim, withdrawAction }: { claim: SalesClaim; withdrawAction: B11Action }) {
   const [open, setOpen] = useState(false);
@@ -192,7 +225,7 @@ function ClaimRow({ claim, withdrawAction }: { claim: SalesClaim; withdrawAction
 
 const MODES: ReceiptMode[] = ['bank_transfer', 'upi', 'cash', 'cheque'];
 
-function ReportClaimForm({ dealId, claims, action, initialState }: { dealId: string; claims: SalesClaims; action: B11Action; initialState?: UiResult | null }) {
+function ReportClaimForm({ dealId, claims, action, initialState, plainHints = false }: { dealId: string; claims: SalesClaims; action: B11Action; initialState?: UiResult | null; plainHints?: boolean }) {
   const blank = { mode: 'bank_transfer' as ReceiptMode, amount: '', paidOn: '', payer: '', reference: '', destination: '', chequeNumber: '', chequeDate: '', note: '' };
   const [v, setV] = useState(blank);
   const [requestId, setRequestId] = useState(() => newRequestId());
@@ -233,7 +266,7 @@ function ReportClaimForm({ dealId, claims, action, initialState }: { dealId: str
         <TextField id="bk-claim-payer" name="claimPayerName" label="Paid by" value={v.payer} onChange={(x) => setV({ ...v, payer: x })} error={err('claimPayerName')} maxLength={200} />
         {electronic ? (
           <>
-            <TextField id="bk-claim-reference" name="claimReference" label="Reference or UTR" hint="Identifies the payment. It is not proof that money arrived." value={v.reference} onChange={(x) => setV({ ...v, reference: x })} error={err('claimReference')} maxLength={40} />
+            <TextField id="bk-claim-reference" name="claimReference" label="Reference or UTR" hint={plainHints ? 'Identifies the payment.' : 'Identifies the payment. It is not proof that money arrived.'} value={v.reference} onChange={(x) => setV({ ...v, reference: x })} error={err('claimReference')} maxLength={40} />
             <SelectField
               id="bk-claim-destination"
               name="claimDestinationVersionId"

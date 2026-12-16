@@ -53,17 +53,24 @@ export const SETTINGS_CATEGORY_LABEL: Record<SettingsCategory, string> = {
 
 /** The one muted line under each area heading (audit S2: one heading and one line). */
 export const SETTINGS_AREA_LINE: Record<SettingsCategory, string> = {
-  overview: 'Changes here affect every branch. Live changes need the owner’s APPROVE first. Every change is recorded with the person and the time.',
+  // Declutter (DC6, 3 Dec 2026): one line. The approval and the record are said in each change dialog.
+  overview: 'Changes here affect every branch.',
   people: 'Staff accounts, sign-in recovery, their roles and branches, and extra access to deals.',
-  company: 'Company details printed on quotations and itineraries, and the branches.',
+  company: 'Company details printed on bills, and the branches.',
   money: 'Receipt and cash limits, and which payment modes Accounts can record.',
   accounts: 'Customer documents and refunds switches, the Tally export, Tally ledger mapping and who owns Tally exceptions.',
   bitrix: 'How the CRM reads from Bitrix: status, which deals and leads come in, and the Bitrix switches.',
   features: 'Switch CRM features on or off for every branch.',
-  messages: 'The nine booking messages customers get by e-mail and WhatsApp. Every message is in English.',
+  messages: 'The booking messages customers get by e-mail and WhatsApp. Every message is in English.',
   imports: 'Hotels, customers and suppliers from a CSV file: check first, then import.',
   health: 'Bookings, PDFs, e-mail alerts and Bitrix updates at a glance. Read only.',
 };
+
+/**
+ * Declutter (DC6, 3 Dec 2026): customer messages not shown in Settings in release 1. "Refund paid" is off with
+ * Refunds. Its stored switches and texts are kept; they are only left out of what Settings shows and counts.
+ */
+export const SETTINGS_HIDDEN_MESSAGE_TYPES: readonly string[] = ['refund_paid'];
 
 /** Addresses (L1). Overview is new in R1; every other address is unchanged. */
 export const SETTINGS_PATH = {
@@ -252,7 +259,7 @@ function rowFor(category: SettingsCategory, facts: OverviewFacts): Pick<Overview
       if (f === 'unknown') return UNKNOWN_ROW;
       if (f.missingGstin.length === 0 && f.notApproved === 0) return { state: { tone: 'ok', label: 'All set' }, text: 'Every branch has its GSTIN.' };
       const parts: string[] = [];
-      if (f.missingGstin.length > 0) parts.push(`${listText(f.missingGstin)} ${f.missingGstin.length === 1 ? 'has' : 'have'} no GSTIN yet: final PDFs there are blocked.`);
+      if (f.missingGstin.length > 0) parts.push(`${listText(f.missingGstin)} ${f.missingGstin.length === 1 ? 'has' : 'have'} no GSTIN yet: their bill PDFs are blocked.`);
       if (f.notApproved > 0) parts.push(`${plural(f.notApproved, 'branch', 'branches')} not in the approved company details.`);
       return { state: { tone: 'attention', label: 'Needs attention' }, text: parts.join(' ') };
     }

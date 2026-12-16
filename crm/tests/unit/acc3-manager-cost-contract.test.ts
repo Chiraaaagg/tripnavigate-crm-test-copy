@@ -1,18 +1,19 @@
-import { createElement } from 'react';
+import { createElement, Fragment } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { ManagerApprovalsSchema } from '@/modules/supplier-money/commands';
-import type { ManagerApprovalsView } from '@/modules/supplier-money/contracts';
-import { toManagerApprovalsView } from '@/modules/supplier-money/dto';
+import { KeptApprovalsSchema } from '@/modules/approvals/commands';
+import { toKeptApprovalsView } from '@/modules/approvals/dto';
 import type { DecisionAction } from '@/views/accounts/supplier-forms';
-import { ManagerApprovalsPage } from '@/views/purchase/manager-approvals';
+import { costApprovalRow } from '@/views/purchase/manager-approvals';
 
 /**
  * Accounts phase 3 (contract 9.3, 16.4 item 6): the Manager's cost-above-budget
- * card shows "Differs from contract" with the contract total and Purchase's
- * reason before approving. manager_approvals (20261205000520) sends
- * contractState, contractTotalPaise and contractDeviationReason per cost row;
- * the keys are optional so an older database still parses.
+ * row shows "Differs from contract" under the amount, and its Details show the
+ * contract total and Purchase's reason before approving. Declutter DC5: the
+ * page reads manager_approvals_kept() (20261214000500), which keeps the cost
+ * item of manager_approvals (20261205000520) with contractState,
+ * contractTotalPaise and contractDeviationReason; the keys stay optional so an
+ * older database still parses.
  */
 
 const uuid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
@@ -31,19 +32,13 @@ const cost = (over: Record<string, unknown> = {}) => ({
 });
 const record = (rows: unknown[]) => ({
   costsAboveBudget: rows,
-  payments: [],
-  funding: [],
-  bankDetails: [],
-  suppliersToVerify: [],
-  cancellations: [],
   flightFares: [],
+  counts: { costs: rows.length, fares: 0, cancellations: 0, changes: 0, total: rows.length },
 });
 const noop = (async () => ({ ok: true, message: 'ok' })) as unknown as DecisionAction;
-const render = (view: ManagerApprovalsView) =>
-  renderToStaticMarkup(
-    createElement(ManagerApprovalsPage, { view, today: '2026-11-13', actions: { decidePayment: noop, decideFunding: noop, decideCancellation: noop } }),
-  );
-const view = (over: Record<string, unknown> = {}) => toManagerApprovalsView(ManagerApprovalsSchema.parse(record([cost(over)])));
+const view = (over: Record<string, unknown> = {}) => toKeptApprovalsView(KeptApprovalsSchema.parse(record([cost(over)])));
+const row = (over: Record<string, unknown> = {}) => costApprovalRow(view(over).costsAboveBudget[0]!, noop);
+const details = (over: Record<string, unknown> = {}) => renderToStaticMarkup(createElement(Fragment, null, row(over).details.body));
 
 describe('Manager cost-above-budget row: rate contract flags', () => {
   it('keeps the contract flags from the read', () => {
@@ -57,20 +52,23 @@ describe('Manager cost-above-budget row: rate contract flags', () => {
   });
 
   it('refuses an unknown state or a non-paise total', () => {
-    expect(ManagerApprovalsSchema.safeParse(record([cost({ contractState: 'other' })])).success).toBe(false);
-    expect(ManagerApprovalsSchema.safeParse(record([cost({ contractTotalPaise: '35200.5' })])).success).toBe(false);
+    expect(KeptApprovalsSchema.safeParse(record([cost({ contractState: 'other' })])).success).toBe(false);
+    expect(KeptApprovalsSchema.safeParse(record([cost({ contractTotalPaise: '35200.5' })])).success).toBe(false);
   });
 
-  it('shows "Differs from contract" with the contract total and Purchase’s reason', () => {
-    const html = render(view({ contractState: 'differs', contractTotalPaise: '3520000', contractDeviationReason: 'Festival surcharge.' }));
+  it('shows "Differs from contract" under the amount, and the contract total and Purchase’s reason in Details', () => {
+    const differs = { contractState: 'differs', contractTotalPaise: '3520000', contractDeviationReason: 'Festival surcharge.' };
+    expect(row(differs).amount.lines).toContain('Differs from contract');
+    const html = details(differs);
     expect(html).toContain('Differs from contract');
     expect(html).toContain('₹35,200');
     expect(html).toContain('Festival surcharge.');
   });
 
   it('says nothing about a contract when none applied, and "Matches" when it matched', () => {
-    expect(render(view())).not.toContain('contract');
-    const matches = render(view({ contractState: 'matches', contractTotalPaise: '3840000' }));
+    expect(details()).not.toContain('contract');
+    expect(row().amount.lines).not.toContain('Differs from contract');
+    const matches = details({ contractState: 'matches', contractTotalPaise: '3840000' });
     expect(matches).toContain('Matches the rate contract');
     expect(matches).not.toContain('Differs from contract');
   });

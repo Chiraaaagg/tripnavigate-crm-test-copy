@@ -2,6 +2,7 @@
 
 import { revalidatePath } from 'next/cache';
 import { asRpcClient } from '@/modules/fulfilment/commands';
+import { refuseIfHidden } from '@/lib/hidden-gate';
 import { requireStaff } from '@/modules/identity/server/session';
 import { expenseRecordAccept, expenseRecordReturn } from '../commands';
 import { type FinanceActionState, parseExpenseReviewForm } from '../forms';
@@ -19,6 +20,8 @@ const EXPENSES_PATH = '/app/accounts/expenses';
 
 export async function acceptExpenseRecordAction(_prev: Prev, formData: FormData): Promise<FinanceActionState> {
   const staff = await requireStaff();
+  const hidden = refuseIfHidden('department_costs');
+  if (hidden) return { status: 'error', code: hidden.code, message: hidden.message };
   const parsed = parseExpenseReviewForm(formData, false);
   if (!parsed.ok) return invalid(parsed.fieldErrors);
   try {
@@ -33,6 +36,8 @@ export async function acceptExpenseRecordAction(_prev: Prev, formData: FormData)
 
 export async function returnExpenseRecordAction(_prev: Prev, formData: FormData): Promise<FinanceActionState> {
   const staff = await requireStaff();
+  const hidden = refuseIfHidden('department_costs');
+  if (hidden) return { status: 'error', code: hidden.code, message: hidden.message };
   const parsed = parseExpenseReviewForm(formData, true);
   if (!parsed.ok) return invalid(parsed.fieldErrors);
   try {

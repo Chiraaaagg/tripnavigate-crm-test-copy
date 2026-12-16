@@ -4,10 +4,12 @@ import { fileURLToPath } from 'node:url';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
+import { isHiddenAddress } from '@/app/app/hidden-areas';
 import { SectionTabs } from '@/components/ui/section-tabs';
 import {
   ACCOUNTS_SECTIONS,
   ACCOUNTS_SECTION_KEYS,
+  RETIRED_ACCOUNTS_SECTIONS,
   accountsSection,
   accountsSectionCount,
   accountsSectionHref,
@@ -20,11 +22,16 @@ import type { ShellViewer } from '@/views/StaffShell';
 import { legacyMenuHrefs } from './helpers/legacy-menu';
 
 /**
- * D5: the six Accounts sections (src/views/accounts-desk/sections.ts).
- * Every tab address exists as a page, and for every combination of the menu
- * flags a person sees exactly the Accounts addresses the menu gave them before
- * the R1 regrouping (legacyMenuHrefs, a frozen copy of the old navItemsFor),
- * so the sections add no access rule and hide nothing.
+ * D5: the Accounts sections (src/views/accounts-desk/sections.ts). Every tab
+ * address exists as a page, and for every combination of the menu flags a
+ * person sees exactly the Accounts addresses the menu gave them before the R1
+ * regrouping (legacyMenuHrefs, a frozen copy of the old navItemsFor) less the
+ * hidden areas, so the sections add no access rule.
+ *
+ * Declutter (build contract section 3, owner 3 December 2026): two sections
+ * remain, Packages to approve and Customer payments. The five removed
+ * sections keep their frozen tab lists in RETIRED_ACCOUNTS_SECTIONS for the
+ * strips of the hidden pages only; every one of their tabs is a hidden area.
  */
 
 const app = join(resolve(dirname(fileURLToPath(import.meta.url)), '../..'), 'src/app');
@@ -48,21 +55,30 @@ const shell = (v: AccountsSectionViewer, extra: Partial<ShellViewer> = {}): Shel
   ...extra,
 });
 
-/** The menu before R1: its Accounts addresses (the Accounts group and the Sales "Dues" link); Rate contracts stays with Suppliers. */
+/** The menu before R1: its Accounts addresses (the Accounts group and the Sales "Dues" link) less the hidden areas. */
 function menuAccountsHrefs(viewer: ShellViewer): string[] {
   return legacyMenuHrefs(viewer)
-    .filter((href) => href.startsWith('/app/accounts'))
+    .filter((href) => href.startsWith('/app/accounts') && !isHiddenAddress(href))
     .sort();
 }
 
 describe('Accounts sections', () => {
-  it('are the six owner-approved sections, in order (D5)', () => {
-    expect(ACCOUNTS_SECTIONS.map((s) => s.label)).toEqual(['To check', 'Money in', 'Money out', 'Cash and bank', 'Records', 'Tally']);
-    expect(ACCOUNTS_SECTION_KEYS).toEqual(['to-check', 'money-in', 'money-out', 'cash-bank', 'records', 'tally']);
+  it('are the two declutter sections, in order: Packages to approve, Customer payments', () => {
+    expect(ACCOUNTS_SECTIONS.map((s) => [s.key, s.label, s.tabs.map((t) => [t.href, t.label])])).toEqual([
+      ['to-check', 'Packages to approve', [['/app/accounts', 'Packages to approve']]],
+      ['customer-payments', 'Customer payments', [['/app/accounts/claims', 'Customer payments']]],
+    ]);
+    expect(ACCOUNTS_SECTION_KEYS).toEqual(['to-check', 'customer-payments']);
+  });
+
+  it('keep the removed sections only for the hidden pages, and every one of their tabs is a hidden area', () => {
+    expect(RETIRED_ACCOUNTS_SECTIONS.map((s) => s.key)).toEqual(['money-in', 'money-out', 'cash-bank', 'records', 'tally']);
+    for (const s of RETIRED_ACCOUNTS_SECTIONS) for (const t of s.tabs) expect(isHiddenAddress(t.href), t.href).toBe(true);
+    for (const s of ACCOUNTS_SECTIONS) for (const t of s.tabs) expect(isHiddenAddress(t.href), t.href).toBe(false);
   });
 
   it('use every tab address once, and every address is an existing page', () => {
-    const hrefs = ACCOUNTS_SECTIONS.flatMap((s) => s.tabs.map((t) => t.href));
+    const hrefs = [...ACCOUNTS_SECTIONS, ...RETIRED_ACCOUNTS_SECTIONS].flatMap((s) => s.tabs.map((t) => t.href));
     expect(new Set(hrefs).size).toBe(hrefs.length);
     for (const href of hrefs) {
       expect(href).toMatch(/^\/app\/accounts(\/[a-z-]+)*$/);
@@ -72,7 +88,7 @@ describe('Accounts sections', () => {
   });
 
   it.each(combinations().map((v) => [FLAGS.filter((f) => v[f]).join('+') || 'no flags', v] as const))(
-    'show %s exactly the Accounts links of today’s menu',
+    'show %s exactly the open Accounts links of today’s menu',
     (_name, viewer) => {
       const fromSections = accountsSectionsFor(viewer).flatMap((s) => s.tabs.map((t) => t.href)).sort();
       expect(fromSections).toEqual(menuAccountsHrefs(shell(viewer)));
@@ -82,21 +98,20 @@ describe('Accounts sections', () => {
     },
   );
 
-  it('give a Sales person with own dues only Money in › Dues, and a branch Manager no Money out', () => {
-    const sales = accountsSectionsFor({ canSeeOwnDues: true });
-    expect(sales.map((s) => [s.key, s.tabs.map((t) => t.label)])).toEqual([['money-in', ['Dues']]]);
-    const manager = accountsSectionsFor({ canSeeBranchMoney: true });
-    expect(manager.map((s) => s.key)).toEqual(['money-in', 'records']);
-    expect(manager.find((s) => s.key === 'money-in')!.tabs.map((t) => t.label)).toEqual(['Dues', 'Customer documents', 'Small balances']);
+  it('give no section to a Sales person with own dues, a branch Manager or a Customers checker alone (all hidden)', () => {
+    expect(accountsSectionsFor({ canSeeOwnDues: true })).toEqual([]);
+    expect(accountsSectionsFor({ canSeeBranchMoney: true })).toEqual([]);
+    expect(accountsSectionsFor({ canCheckCustomers: true })).toEqual([]);
+    expect(accountsSectionsFor({ canUseAccounts: true }).map((s) => s.key)).toEqual(['to-check', 'customer-payments']);
   });
 
   it('find the section and tab of an address, including sub-pages and query strings', () => {
-    expect(accountsTabOf('/app/accounts')?.tab.label).toBe('To check');
-    expect(accountsTabOf('/app/accounts?filter=all')?.tab.label).toBe('To check');
-    expect(accountsTabOf('/app/accounts/customers/C-1')?.tab.label).toBe('Customers');
-    expect(accountsTabOf('/app/accounts/small-balances/monthly')?.section.key).toBe('money-in');
-    expect(accountsTabOf('/app/accounts/tally/exports/x/left-out')?.section.key).toBe('tally');
-    // The Accounts view of a Deal has its own record tabs; it falls under To check by address only.
+    expect(accountsTabOf('/app/accounts')?.tab.label).toBe('Packages to approve');
+    expect(accountsTabOf('/app/accounts?filter=all')?.tab.label).toBe('Packages to approve');
+    expect(accountsTabOf('/app/accounts/claims?status=reported')?.tab.label).toBe('Customer payments');
+    expect(accountsTabOf('/app/accounts/small-balances/monthly', RETIRED_ACCOUNTS_SECTIONS)?.section.key).toBe('money-in');
+    expect(accountsTabOf('/app/accounts/tally/exports/x/left-out', RETIRED_ACCOUNTS_SECTIONS)?.section.key).toBe('tally');
+    // The Accounts view of a Deal has its own record tabs; it falls under Packages to approve by address only.
     expect(accountsSectionOf('/app/accounts/deals/BX-1')?.key).toBe('to-check');
     expect(accountsSectionOf('/app/deals')).toBeNull();
   });
@@ -130,6 +145,11 @@ describe('<SectionTabs>', () => {
     expect(out).toContain('<span class="sr-only">, </span>5');
     expect(out).toContain('count not known');
     expect(out).not.toMatch(/\sstyle="/);
+  });
+
+  it('shows nothing for the two kept sections (one tab each)', () => {
+    expect(html({ section: 'to-check', currentHref: '/app/accounts', viewer: accounts })).toBe('');
+    expect(html({ section: 'customer-payments', currentHref: '/app/accounts/claims', viewer: accounts })).toBe('');
   });
 
   it('shows only the tabs the viewer may open, and nothing for a one-tab section', () => {

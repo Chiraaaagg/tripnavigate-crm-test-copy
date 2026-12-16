@@ -1,3 +1,4 @@
+import { assertAreaOpen } from '@/lib/hidden-gate';
 import type { Metadata } from 'next';
 import { requireStaff } from '@/modules/identity/server/session';
 import { IMPORT_ACCESS_TEXT, RATE_SHEET_NO_ACCESS_TEXT, rateSheetEntity } from '@/modules/parties/import-access';
@@ -17,6 +18,7 @@ export const metadata: Metadata = { title: 'Upload a rate sheet' };
  * Suppliers area. The actions and the database check access again.
  */
 export default async function RateSheetUploadRoute() {
+  assertAreaOpen('rate_contracts');
   const staff = await requireStaff();
   const sheetEntity = rateSheetEntity(staff.access);
   return (

@@ -27,6 +27,9 @@ export async function open(page: Page, state: string) {
 }
 
 export async function axe(page: Page): Promise<string[]> {
+  // Let anything that opens itself after hydration (the bell popover) mount and start its fade-in first,
+  // so the animation wait below sees it (CI run 47220921835: dc-bell-history read mid fade at 390).
+  await page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))));
   await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running' || a.effect?.getTiming().iterations === Infinity));
   const results = await new AxeBuilder({ page }).withTags(AXE_TAGS).analyze();
   return results.violations.map((v) => `${v.id}: ${v.help} (${v.nodes.map((n) => n.target.join(' ')).join(', ')})`);

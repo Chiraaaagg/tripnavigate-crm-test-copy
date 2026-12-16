@@ -2,13 +2,16 @@
 
 import { revalidatePath } from 'next/cache';
 import { asRpcClient } from '@/modules/fulfilment/commands';
+import { refuseIfHidden, type HiddenAreaRefusal } from '@/lib/hidden-gate';
 import { requireStaff } from '@/modules/identity/server/session';
+import { loadDcAccountsSwitches } from '@/app/app/accounts/deals/[id]/dc-switches';
 import {
   billingSave,
   billingVerify,
   chequeClear,
   chequeMark,
   chequeRepresent,
+  dcReceiptRecordChecked,
   depositRecord,
   depositReject,
   depositVerify,
@@ -29,6 +32,7 @@ import {
   reviewReturn,
 } from '../commands';
 import {
+  CASH_PROOF_TEXT,
   type DestinationVersionDetail,
   FINANCE_ERROR_TEXT,
   RECEIPT_STATUS_LABEL,
@@ -36,9 +40,14 @@ import {
   type ReceiptStatus,
 } from '../contracts';
 import {
+  afterFailedProofUpload,
+  cashGoesThroughCheckedStep,
+  checkedReceiptFieldRefusal,
+  checkedReceiptProofKind,
   FINANCE_FIELD as F,
   type FieldErrors,
   type FinanceActionState,
+  istToday,
   parseBillingForm,
   parseChequeMarkKind,
   parseChequeNote,
@@ -49,15 +58,17 @@ import {
   parsePolicyForm,
   parseReason,
   parseReceiptForm,
+  plainRecordRefusalText,
   parseReconciliationForm,
   parseRejectionKind,
   parseReversalKind,
   readExpectedRowVersion,
   readRequestId,
   readUuidField,
+  verifyRefusalText,
 } from '../forms';
 import { discardFinanceEvidence, storeFinanceEvidence, type StoreEvidenceResult } from './evidence';
-import { depositSlipRequestId } from './slip-id';
+import { dcInnerRequestId, depositSlipRequestId, receiptProofRequestId } from './slip-id';
 
 /**
  * Phase 5A server actions: (prevState, FormData) -> FinanceActionState.
@@ -120,6 +131,11 @@ function fromEvidence(result: Exclude<StoreEvidenceResult, { ok: true }>): Finan
   }
   if (result.code === 'unknown') throw new Error(UNKNOWN_OUTCOME);
   return { status: 'error', code: result.code, message: FINANCE_ERROR_TEXT[result.code] };
+}
+
+/** A closed area's action (declutter): the standard refusal, before anything is read or written. */
+function hiddenRefusal(hidden: HiddenAreaRefusal): FinanceActionState {
+  return { status: 'error', code: hidden.code, message: hidden.message };
 }
 
 function ok(message: string, result?: FinanceCommandResult): FinanceActionState {
@@ -187,7 +203,9 @@ export async function returnReviewAction(_prev: Prev, formData: FormData): Promi
   try {
     const result = await reviewReturn(asRpcClient(staff.supabase), { bookingVersionId, reason: reason.value, requestId });
     revalidateDeal(dealId);
-    return ok('Review returned. Sales sees the reason in Book now.', result);
+    // Declutter (prototype words): "Package returned." while package_single_approval is On; Off unchanged.
+    const single = (await loadDcAccountsSwitches(staff)).packageSingleApproval;
+    return ok(single ? 'Package returned. Sales sees the reason in Book now.' : 'Review returned. Sales sees the reason in Book now.', result);
   } catch (error) {
     return refused(error);
   }
@@ -203,7 +221,9 @@ export async function approveReviewAction(_prev: Prev, formData: FormData): Prom
   try {
     const result = await reviewApprove(asRpcClient(staff.supabase), { bookingVersionId, expectedRowVersion, requestId });
     revalidateDeal(dealId);
-    return ok('Booking review approved. No money was posted and no document was issued.', result);
+    // fixes-accounts.md line 20: while package_single_approval is On the approval releases every hotel; Off unchanged.
+    const single = (await loadDcAccountsSwitches(staff)).packageSingleApproval;
+    return ok(single ? 'Approved. Purchase has the go-ahead for every hotel in it.' : 'Booking review approved. No money was posted and no document was issued.', result);
   } catch (error) {
     if (error instanceof FinanceCommandError && error.code === 'version_changed') revalidateDeal(dealId);
     return refused(error);
@@ -216,17 +236,112 @@ export async function approveReviewAction(_prev: Prev, formData: FormData): Prom
 
 export async function recordReceiptAction(_prev: Prev, formData: FormData): Promise<FinanceActionState> {
   const staff = await requireStaff();
-  const parsed = parseReceiptForm(formData);
+  // receipt_one_person On (owner answer 6; 20261214000440): no "Account payee" tick and no second person
+  // (this action records a correction, checked afterwards with Verify). Off: exactly as before.
+  const onePerson = (await loadDcAccountsSwitches(staff)).receiptOnePerson;
+  // Review 3 R3-01 / R3-06: while the switch is On, cash (a correction included) needs proof, so it goes
+  // through the one-step checked command; receipt_record refuses cash then. Bank, UPI and cheque unchanged.
+  if (cashGoesThroughCheckedStep(onePerson, formData)) return recordChecked(staff, formData);
+  const parsed = onePerson ? parseReceiptForm(formData, istToday(), { accountPayeeRequired: false }) : parseReceiptForm(formData);
   if (!parsed.ok) return invalid(parsed.fieldErrors);
   try {
     const result = await receiptRecord(asRpcClient(staff.supabase), parsed.value);
     revalidateDeal(parsed.value.dealId);
     revalidatePath(CASH_PATH);
+    if (onePerson) return ok(`Receipt${result.receiptNo ? ` ${result.receiptNo}` : ''} recorded. It counts as money once someone presses Verify.`, result);
     return ok(`Receipt ${result.receiptNo ?? ''} recorded (internal number). Another Accounts person must verify it.`.replace('Receipt  ', 'Receipt '), result);
   } catch (error) {
     // The chosen company account was replaced or retired: refresh the page's
     // options so the person can choose again instead of resubmitting a stale one.
     if (error instanceof FinanceCommandError && error.code === 'destination_changed') revalidateDeal(parsed.value.dealId);
+    // Cash from a screen loaded before the switch was turned On: the database asks for proof this form lacks.
+    const stale = error instanceof FinanceCommandError ? plainRecordRefusalText(error.code, error.hint, parsed.value.fields.mode) : null;
+    if (stale) return { status: 'error', code: 'evidence_required', message: stale };
+    return refused(error);
+  }
+}
+
+const PROOF_NOT_UPLOADED =
+  'The proof file could not be uploaded, so the receipt is not checked yet. Upload the proof on the receipt, then press Verify.';
+
+function checkedText(result: FinanceCommandResult): string {
+  const no = result.receiptNo ? ` ${result.receiptNo}` : '';
+  return result.status === 'pending_clearance'
+    ? `Cheque receipt${no} recorded and checked. It counts as money when the bank clears the cheque.`
+    : `Receipt${no} recorded and checked. It counts as customer money.`;
+}
+
+/**
+ * Declutter DC4 (receipt_one_person): "Record receipt" saves, uploads the
+ * proof and checks in one action, by one Accounts person. The proof of a
+ * bank, UPI or cheque payment, and of a cash payment when a file was chosen
+ * (cash needs a proof file or a payment reference), is staged on the Deal first (its request id
+ * derives from the form's, so a retry replays it); dc_receipt_record_checked
+ * then records, links the proof and verifies in one transaction. When the
+ * upload itself fails (afterFailedProofUpload): a bank, UPI or cheque receipt
+ * is recorded alone (with the inner record step's request id, so a later retry
+ * of this form reuses it) and keeps its "Verify" button; a cash receipt is
+ * checked with its typed reference as the proof, or, without a reference,
+ * nothing is recorded. The cheque "Account payee" tick is not required.
+ */
+export async function recordCheckedReceiptAction(_prev: Prev, formData: FormData): Promise<FinanceActionState> {
+  const staff = await requireStaff();
+  return recordChecked(staff, formData);
+}
+
+/** The one-step record and check (receipt_one_person On), shared with recordReceiptAction for cash (review 3 R3-01). */
+async function recordChecked(staff: Awaited<ReturnType<typeof requireStaff>>, formData: FormData): Promise<FinanceActionState> {
+  // Owner decision 4 Dec 2026: cash needs proof too, a proof file or a payment reference (cashProof).
+  const parsed = parseReceiptForm(formData, istToday(), { accountPayeeRequired: false, cashProof: true });
+  if (!parsed.ok) return invalid(parsed.fieldErrors);
+  const { dealId, requestId, fields } = parsed.value;
+  const rpc = asRpcClient(staff.supabase);
+  const kind = checkedReceiptProofKind(fields.mode, formData);
+  let proofEvidenceId: string | null = null;
+  let referenceOnly = false;
+  if (kind) {
+    const stored = await storeFinanceEvidence(staff, {
+      targetType: 'deal',
+      targetId: dealId,
+      kind,
+      file: formData.get(F.file),
+      requestId: receiptProofRequestId(requestId),
+    });
+    if (!stored.ok && stored.code === 'upload_failed') {
+      const step = afterFailedProofUpload(fields);
+      // Cash always needs proof (owner decision 4 Dec 2026): never recorded alone.
+      if (step === 'refuse') return { status: 'error', code: 'upload_failed', message: CASH_PROOF_TEXT.uploadFailed, fieldErrors: { [F.file]: CASH_PROOF_TEXT.uploadFailed } };
+      if (step === 'record_alone') {
+        try {
+          const result = await receiptRecord(rpc, { dealId, fields, requestId: dcInnerRequestId('record', requestId) });
+          revalidateDeal(dealId);
+          revalidatePath(CASH_PATH);
+          const no = result.receiptNo ? ` ${result.receiptNo}` : '';
+          return { status: 'ok', code: 'upload_failed', message: `Receipt${no} recorded. ${PROOF_NOT_UPLOADED}` };
+        } catch (error) {
+          if (error instanceof FinanceCommandError && error.code === 'destination_changed') revalidateDeal(dealId);
+          return refused(error);
+        }
+      }
+      // reference_only: the one-step command runs without the file; the typed reference is the proof.
+      referenceOnly = true;
+    } else {
+      if (!stored.ok) return fromEvidence(stored);
+      proofEvidenceId = stored.evidenceId;
+    }
+  }
+  try {
+    const result = await dcReceiptRecordChecked(rpc, { dealId, fields, proofEvidenceId, requestId });
+    revalidateDeal(dealId);
+    revalidatePath(CASH_PATH);
+    return ok(referenceOnly ? `${checkedText(result)} ${CASH_PROOF_TEXT.referenceOnly}` : checkedText(result), result);
+  } catch (error) {
+    // Free the unused proof. If the command did commit, the proof is linked to
+    // a checked receipt and the database refuses the removal.
+    if (proofEvidenceId) await discardFinanceEvidence(rpc, proofEvidenceId);
+    if (error instanceof FinanceCommandError && error.code === 'destination_changed') revalidateDeal(dealId);
+    const onField = error instanceof FinanceCommandError ? checkedReceiptFieldRefusal(error.code, error.hint, fields.mode) : null;
+    if (onField) return { status: 'error', code: onField.code, message: onField.text, fieldErrors: { [onField.field]: onField.text } };
     return refused(error);
   }
 }
@@ -245,6 +360,12 @@ export async function verifyReceiptAction(_prev: Prev, formData: FormData): Prom
     revalidatePath(CASH_PATH);
     return ok(result.status === 'pending_clearance' ? 'Cheque verified. It now waits for bank clearance; nothing counts as received yet.' : 'Receipt verified.', result);
   } catch (error) {
+    // A cash receipt without proof (receipt_one_person On): the screen was stale, so refresh it (Verify is hidden there now).
+    const text = error instanceof FinanceCommandError ? verifyRefusalText(error.code, error.hint) : null;
+    if (text) {
+      revalidateDeal(dealId);
+      return { status: 'error', code: 'evidence_required', message: text };
+    }
     return refused(error);
   }
 }
@@ -359,6 +480,8 @@ export async function uploadEvidenceAction(_prev: Prev, formData: FormData): Pro
 
 export async function recordDepositAction(_prev: Prev, formData: FormData): Promise<FinanceActionState> {
   const staff = await requireStaff();
+  const hidden = refuseIfHidden('branch_cash');
+  if (hidden) return hiddenRefusal(hidden);
   const parsed = parseDepositForm(formData);
   if (!parsed.ok) return invalid(parsed.fieldErrors);
   const rpc = asRpcClient(staff.supabase);
@@ -390,6 +513,8 @@ function depositIds(formData: FormData) {
 
 export async function verifyDepositAction(_prev: Prev, formData: FormData): Promise<FinanceActionState> {
   const staff = await requireStaff();
+  const hidden = refuseIfHidden('branch_cash');
+  if (hidden) return hiddenRefusal(hidden);
   const { depositId, requestId } = depositIds(formData);
   if (!depositId || !requestId) return invalid({ _form: FORM_OUT_OF_DATE });
   try {
@@ -403,6 +528,8 @@ export async function verifyDepositAction(_prev: Prev, formData: FormData): Prom
 
 export async function rejectDepositAction(_prev: Prev, formData: FormData): Promise<FinanceActionState> {
   const staff = await requireStaff();
+  const hidden = refuseIfHidden('branch_cash');
+  if (hidden) return hiddenRefusal(hidden);
   const { depositId, requestId } = depositIds(formData);
   const reason = parseReason(formData);
   if (!reason.ok) return invalid(reason.fieldErrors);
@@ -418,6 +545,8 @@ export async function rejectDepositAction(_prev: Prev, formData: FormData): Prom
 
 export async function recordReconciliationAction(_prev: Prev, formData: FormData): Promise<FinanceActionState> {
   const staff = await requireStaff();
+  const hidden = refuseIfHidden('branch_cash');
+  if (hidden) return hiddenRefusal(hidden);
   const parsed = parseReconciliationForm(formData);
   if (!parsed.ok) return invalid(parsed.fieldErrors);
   try {
@@ -435,6 +564,8 @@ export async function recordReconciliationAction(_prev: Prev, formData: FormData
 
 export async function verifyReconciliationAction(_prev: Prev, formData: FormData): Promise<FinanceActionState> {
   const staff = await requireStaff();
+  const hidden = refuseIfHidden('branch_cash');
+  if (hidden) return hiddenRefusal(hidden);
   const reconciliationId = readUuidField(formData, F.reconciliationId);
   const requestId = readRequestId(formData);
   if (!reconciliationId || !requestId) return invalid({ _form: FORM_OUT_OF_DATE });
@@ -493,6 +624,8 @@ function revalidateDestinations(): void {
 /** Add a destination (version 1) or submit a replacement/correction version. Values never appear in messages. */
 export async function submitDestinationAction(_prev: Prev, formData: FormData): Promise<FinanceActionState> {
   const staff = await requireStaff();
+  const hidden = refuseIfHidden('company_accounts');
+  if (hidden) return hiddenRefusal(hidden);
   const parsed = parseDestinationForm(formData);
   if (!parsed.ok) return invalid(parsed.fieldErrors);
   try {
@@ -514,6 +647,8 @@ function decisionIds(formData: FormData) {
 
 export async function approveDestinationAction(_prev: Prev, formData: FormData): Promise<FinanceActionState> {
   const staff = await requireStaff();
+  const hidden = refuseIfHidden('company_accounts');
+  if (hidden) return hiddenRefusal(hidden);
   const { versionId, expectedRowVersion, requestId } = decisionIds(formData);
   if (!versionId || expectedRowVersion === null || !requestId) return invalid({ _form: FORM_OUT_OF_DATE });
   try {
@@ -527,6 +662,8 @@ export async function approveDestinationAction(_prev: Prev, formData: FormData):
 
 export async function returnDestinationAction(_prev: Prev, formData: FormData): Promise<FinanceActionState> {
   const staff = await requireStaff();
+  const hidden = refuseIfHidden('company_accounts');
+  if (hidden) return hiddenRefusal(hidden);
   const { versionId, expectedRowVersion, requestId } = decisionIds(formData);
   const reason = parseReason(formData);
   if (!versionId || expectedRowVersion === null || !requestId) return invalid({ _form: FORM_OUT_OF_DATE });
@@ -542,6 +679,8 @@ export async function returnDestinationAction(_prev: Prev, formData: FormData): 
 
 export async function retireDestinationAction(_prev: Prev, formData: FormData): Promise<FinanceActionState> {
   const staff = await requireStaff();
+  const hidden = refuseIfHidden('company_accounts');
+  if (hidden) return hiddenRefusal(hidden);
   const destinationId = readUuidField(formData, F.destinationId);
   const expectedRowVersion = readExpectedRowVersion(formData);
   const requestId = readRequestId(formData);
@@ -566,6 +705,8 @@ export type DestinationDetailState =
 /** "Show full details": one audited read of one version (POST, so nothing is prefetched or cached). */
 export async function showDestinationDetailAction(_prev: Prev, formData: FormData): Promise<DestinationDetailState> {
   const staff = await requireStaff();
+  const hidden = refuseIfHidden('company_accounts');
+  if (hidden) return { status: 'error', message: hidden.message };
   const versionId = readUuidField(formData, F.versionId);
   if (!versionId) return { status: 'error', message: FORM_OUT_OF_DATE };
   try {
