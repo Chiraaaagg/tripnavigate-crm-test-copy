@@ -21,8 +21,7 @@ import { Field, fieldDescribedBy } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { Notice } from '@/components/ui/notice';
 import { dayText } from '@/lib/format';
-import { GOOGLE_REVIEW_FIELD as F, GOOGLE_REVIEW_TEXT as T, GOOGLE_REVIEW_URL_MAX, type GoogleReviewActionResult, type GoogleReviewDTO } from '@/modules/deal-reviews/contracts';
-import { todayInIndia } from '@/modules/deal-reviews/forms';
+import { GOOGLE_REVIEW_FIELD as F, GOOGLE_REVIEW_TEXT as T, GOOGLE_REVIEW_URL_MAX, todayInIndia, type GoogleReviewActionResult, type GoogleReviewDTO } from '@/modules/deal-reviews/contracts';
 import { markGoogleReviewAction, undoGoogleReviewAction } from '@/modules/deal-reviews/server/actions';
 
 /*

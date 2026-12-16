@@ -154,6 +154,8 @@ export interface ReadyClientState {
   doneNote?: string;
   /** A focus id other than the row's own (the passengers row uses "bf-focus-contact" while the customer details need a fix). */
   focusId?: string;
+  /** A label other than the row's own (a reader without the price right sees "Package price", the locked card's title). */
+  label?: string;
 }
 
 type CoreKey = Exclude<ReadyKey, 'separate-prices' | 'package-price' | 'service-prices'>;
@@ -179,7 +181,7 @@ export function readyItems(
     const done = c.done && server.length === 0;
     return {
       key,
-      label: READY_LABEL[key],
+      label: c.label ?? READY_LABEL[key],
       done,
       why: (!c.done ? c.why : null) ?? server[0]?.text ?? DEFAULT_WHY[key],
       focusId: c.focusId ?? READY_FOCUS_ID[key],

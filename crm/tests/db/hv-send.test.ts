@@ -39,7 +39,7 @@ const SEND_SQL = 'select public.deal_hotel_voucher_send($1, $2::uuid[], $3) as r
 type HotelRow = { taskId: string; itemNo: number; hotelName: string; voucher: { evidenceId: string; fileName: string; readyAt: string } | null;
   message: { email: unknown; whatsapp: unknown } | null; sentAt: string | null };
 type Read = { switchOn: boolean; canSend: boolean; gate: string | null; hotels: HotelRow[] };
-type SendResult = { outcome: 'queued' | 'nothing_queued'; queued: number; reason: string | null };
+type SendResult = { outcome: 'queued' | 'nothing_queued'; queued: number; skipped: number; stopped: number; reason: string | null };
 
 async function salesSends(on: boolean): Promise<void> {
   await resetActor(db);
@@ -97,12 +97,13 @@ describe('send', () => {
       expect(first.queued).toBeGreaterThan(0);
       expect(first.reason).toBeNull();
       const rows = await h.messages(DEAL, 'hotel_voucher');
-      expect(rows.length).toBe(first.queued);
+      expect(rows.filter((r) => r.status === 'queued').length).toBe(first.queued);
+      expect(rows.length).toBe(first.queued + first.skipped + first.stopped);
       expect(rows.every((r) => r.event_key === `voucher:${ev}` && r.resend_of === null && r.rule === 'cmsg_hotel_voucher_sales')).toBe(true);
       expect(rows[0]!.attachment).toMatchObject({ source: 'purchase_evidence', id: ev });
       const again = await send(OWNER, [ev]);
-      expect(again).toEqual({ outcome: 'nothing_queued', queued: 0, reason: 'already_sent' });
-      expect((await h.messages(DEAL, 'hotel_voucher')).length).toBe(first.queued);
+      expect(again).toEqual({ outcome: 'nothing_queued', queued: 0, skipped: 0, stopped: 0, reason: 'already_sent' });
+      expect((await h.messages(DEAL, 'hotel_voucher')).length).toBe(rows.length);
     });
   });
 
@@ -126,7 +127,52 @@ describe('send', () => {
       await h.receipt(DEAL, SELLING);
       await resetActor(db);
       await owner(`update public.customer_message_switches set enabled = false where message_type = 'hotel_voucher'`);
-      expect(await send(OWNER, [ev])).toEqual({ outcome: 'nothing_queued', queued: 0, reason: 'message_off' });
+      expect(await send(OWNER, [ev])).toEqual({ outcome: 'nothing_queued', queued: 0, skipped: 0, stopped: 0, reason: 'message_off' });
+    });
+  });
+
+  it('review minor 3: only the file the card offers is sent (newest ready file of an open hotel task); an older ready file is refused (file)', async () => {
+    await asOwner(db, async () => {
+      const { task, ev } = await readyVoucher();
+      await h.receipt(DEAL, SELLING);
+      const second = await voucherFile(task, true, 'e');
+      expect((await one<{ outcome: string }>(PURCHASE, SQL3.voucherReady, [second, rid()])).outcome).toBe('created');
+      const offered = (await one<Read>(OWNER, READ_SQL, [DEAL])).hotels[0]!.voucher!.evidenceId;
+      const older = offered === ev ? second : ev;
+      await refusedHint(OWNER, SEND_SQL, [DEAL, [older], rid()], 'not_ready', /^file$/, '55000');
+      await refusedHint(OWNER, SEND_SQL, [DEAL, [offered, older], rid()], 'not_ready', /^file$/, '55000');
+      expect(await h.messages(DEAL, 'hotel_voucher')).toEqual([]);
+      expect((await send(OWNER, [offered])).outcome).toBe('queued');
+    });
+  });
+
+  it('review minor 2: rows that cannot go out are not counted as queued (skipped count, reason not_deliverable)', async () => {
+    await asOwner(db, async () => {
+      const { ev } = await readyVoucher();
+      await h.receipt(DEAL, SELLING);
+      // Pilot mode with the Deal outside the pilot: every channel row is inserted as skipped (not_in_pilot).
+      await owner('update public.customer_message_settings set pilot_only = true');
+      const r = await send(OWNER, [ev]);
+      const rows = await h.messages(DEAL, 'hotel_voucher');
+      expect(rows.length).toBeGreaterThan(0);
+      expect(rows.every((m) => m.status === 'skipped')).toBe(true);
+      expect(r).toEqual({ outcome: 'nothing_queued', queued: 0, skipped: rows.length, stopped: 0, reason: 'not_deliverable' });
+    });
+  });
+
+  it('review minor 4: the same request id replays the first result; no second message or audit row; another person is refused', async () => {
+    await asOwner(db, async () => {
+      const { ev } = await readyVoucher();
+      await h.receipt(DEAL, SELLING);
+      const before = await h.lastAuditId();
+      const requestId = rid();
+      const first = await send(OWNER, [ev], requestId);
+      expect(first.outcome).toBe('queued');
+      const rows = (await h.messages(DEAL, 'hotel_voucher')).length;
+      expect(await send(OWNER, [ev], requestId)).toEqual(first);
+      expect((await h.messages(DEAL, 'hotel_voucher')).length).toBe(rows);
+      expect((await h.auditsSince(before)).filter((a) => a.action === 'messages.voucher_sent_by_sales')).toHaveLength(1);
+      await refused(MANAGER, SEND_SQL, [DEAL, [ev], requestId], 'request_conflict', 'PT409');
     });
   });
 

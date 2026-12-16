@@ -8,10 +8,13 @@ import { BillSettingsView } from '@/views/customer-documents/bill-settings-view'
 import type { BillDealGroup, BillPanelDetail, BillRow, BillsByDealPage, BillsFilter, DealBillSummary, FlightSplitsView, OfficialRefsView, PilotCheckView } from '@/views/customer-documents/bill-types';
 import { BillsListLoading, BillsListView, BillsNoAccess } from '@/views/customer-documents/bills-list';
 import { DealBillsCard } from '@/views/customer-documents/deal-bills-card';
+import { DealCustomerDocumentsCard, type DocActions } from '@/views/customer-documents/deal-card';
 import { PilotCheckLoading, PilotCheckScreen, type PilotActions } from '@/views/customer-documents/pilot-check';
 import { StaffShell, type ShellViewer } from '@/views/StaffShell';
 import { INBOX, INBOX_ACCOUNTS } from './acc-fixtures';
 import { accNoticeNoop } from './acc-preview-actions';
+import { DEAL_AUTO_READY, DEAL_ID as DOCS_DEAL_ID } from './acc3-bills-fixtures';
+import * as DocStandIns from './acc3-bills-preview-actions';
 import {
   A_FLT,
   A_PKG,
@@ -173,6 +176,31 @@ function dealPage(viewer: ShellViewer, summary: DealBillSummary | 'error', path 
   );
 }
 
+const DOC_ACTIONS: DocActions = {
+  createDraft: act(DocStandIns.docOk),
+  refresh: act(DocStandIns.docOk),
+  release: act(DocStandIns.docReleaseOk),
+  discard: act(DocStandIns.docOk),
+  cancel: act(DocStandIns.docOk),
+  replace: act(DocStandIns.docOk),
+  linkTally: act(DocStandIns.docOk),
+  retryPdf: act(DocStandIns.docOk),
+};
+
+/** Review minor 17: the Deal page Documents tab with the Bills area open: the Bills card and, beside it, the
+ *  Customer documents card where Accounts release a bill by hand ("Release as …" after the preview). */
+function dealDocuments() {
+  return shell(
+    accountsViewer,
+    '/app/accounts/deals',
+    <div className="flex flex-col gap-5">
+      <PageHeader eyebrow="Deal · SYN-JOD-101" title="Synthetic family trip to the coast" />
+      <DealBillsCard summary={SUMMARY} />
+      <DealCustomerDocumentsCard docs={DEAL_AUTO_READY} dealId={DOCS_DEAL_ID} actions={DOC_ACTIONS} numberPrefix="10101" />
+    </div>,
+  );
+}
+
 function settings(action: DecisionAction | null, entity = SETTINGS_ENTITY) {
   return inSettings(settingsOwner, '/app/admin/accounts', <BillSettingsView entities={[entity]} action={action} />);
 }
@@ -213,6 +241,10 @@ const states: Record<string, () => ReactNode> = {
   'b6-bills-deal-card-waiting': () => dealPage(accountsViewer, SUMMARY_WAITING),
   'b6-bills-deal-card-sales': () => dealPage(salesViewer, SUMMARY_SALES, '/app/deals'),
   'b6-bills-deal-card-error': () => dealPage(accountsViewer, 'error'),
+  'b6-bills-deal-documents': () => dealDocuments(),
+  // Review minor 22: the same Accounts person once the Bills area is open (canSeeBills): the menu lists "Bills".
+  // Every other state keeps canSeeBills unset, the switches-Off menu.
+  'b6-bills-menu-open': () => dealPage({ ...accountsViewer, canSeeBills: true }, SUMMARY),
 
   /* Settings › Bills */
   'b6-bills-settings': () => settings(act(b6Done)),

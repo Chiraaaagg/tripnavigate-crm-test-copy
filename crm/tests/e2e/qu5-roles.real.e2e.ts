@@ -76,7 +76,8 @@ async function fromHome(page: Page, journey: string): Promise<Counter> {
 
 const escapeRe = (text: string) => text.replace(/[.*+?^$()|[\]\\{}]/g, '\\$&');
 // A menu link's accessible name may end with its count (", 3 waiting"); match the label up to that.
-const menu = (page: Page, name: string) => page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: new RegExp('^' + escapeRe(name) + '(,|$)') });
+// A menu link with a count is named "Approvals , 2 waiting" in Chromium (the label and the count are separate flex items).
+const menu = (page: Page, name: string) => page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: new RegExp('^' + escapeRe(name) + '\\s*(,|$)') });
 const needs = (page: Page) => page.getByRole('region', { name: 'What needs you', exact: true });
 /** A Home row's button: "Open 2 tasks: New Purchase tasks" (the row label is in the name after the colon). */
 const homeRow = (page: Page, label: string) => needs(page).getByRole('link', { name: new RegExp(`:\\s*${escapeRe(label)}$`) });
@@ -216,6 +217,9 @@ test('QU5 Sales: marks the Google review as received, then undoes it', async ({ 
   await c.click(page.getByRole('button', { name: 'Search', exact: true }), 'Search');
   await c.click(page.getByRole('link', { name: new RegExp(escapeRe(reference)) }).first(), `open Deal ${reference}`);
   await expect(page).toHaveURL(new RegExp(`/app/deals/${dealId}`));
+  // A Deal with services opens on Services and tasks; the Google review line is on Overview (contract 4.7, 5.6).
+  await c.click(page.getByRole('navigation', { name: 'Deal sections' }).getByRole('link', { name: 'Overview', exact: true }), 'tab Overview');
+  await expect(page).toHaveURL(/tab=overview/);
   const review = page.locator('[data-slot="overview-google-review"]');
   await expect(review).toContainText('Not received yet');
   await c.click(review.getByRole('button', { name: 'Mark as received' }), 'Mark as received');

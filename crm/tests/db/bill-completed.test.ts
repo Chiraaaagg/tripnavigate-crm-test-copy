@@ -18,6 +18,13 @@ import { relbHelpers } from './acc3-relb-support';
  *     a ready draft (waitingFor 'completed') and is released in the same
  *     transaction that completes the last task. Running again makes no second
  *     bill. Reopening the Deal does not un-release it.
+ *   - Review M2 (review-batch6-db.md, lead decision 17 December 2026): the
+ *     completion is recorded (deal_completions row, deal.completed /
+ *     deal.reopened audit, bill run) only while customer documents are On;
+ *     Off writes nothing (the read still computes live). An error while
+ *     recording never fails the desk's task write. A repeat touch of a
+ *     completed Deal writes nothing more. The two-session race (M1) is in
+ *     acc3-concurrency.test.ts (real Postgres only).
  *
  * Every scenario runs inside ONE rolled-back owner transaction. Synthetic data only.
  */
@@ -56,6 +63,8 @@ async function pilotOn(deal: string = DEAL): Promise<void> {
 describe('authz.deal_completed and public.deal_completion', () => {
   it('no confirmed booking: not completed; tasks open: not completed with the open services counted; last task done: completed', async () => {
     await asOwner(db, async () => {
+      await h.people();
+      await h.docsOn();
       expect(await completed()).toBe(false);
       expect(await one<Completion>(OWNER, SQL.completion, [DEAL])).toMatchObject({ completed: false, completedAt: null });
 
@@ -87,6 +96,8 @@ describe('authz.deal_completed and public.deal_completion', () => {
 
   it('a live change request reopens the Deal (audited); withdrawing it completes it again', async () => {
     await asOwner(db, async () => {
+      await h.people();
+      await h.docsOn();
       const c = await h.committedDeal([]);
       expect(await completed()).toBe(true);
       const cr = await h.requestChange({ itemIds: [c.hotelItem] });
@@ -134,6 +145,87 @@ describe('authz.deal_completed and public.deal_completion', () => {
       for (const sig of ['authz.deal_completed(uuid)', 'authz.deal_open_services(uuid)']) {
         for (const role of ['anon', 'authenticated', 'service_role']) expect(await h.canExecute(role, sig), `${role} ${sig}`).toBe(false);
       }
+    });
+  });
+});
+
+/** Fires authz.deal_completion_touch for `deal` through a temp table insert trigger (test probe, dropped at the end of the rolled-back transaction). */
+async function touch(deal: string = DEAL): Promise<void> {
+  await owner('create temporary table if not exists b6_touch_probe (deal_id uuid) on commit drop');
+  await owner('drop trigger if exists b6_touch_probe on b6_touch_probe');
+  await owner('create trigger b6_touch_probe after insert on b6_touch_probe for each row execute function authz.deal_completion_touch()');
+  await owner('insert into b6_touch_probe values ($1)', [deal]);
+}
+const docsEnabled = async (deal: string = DEAL) => (await owner<{ on: boolean }>(
+  'select authz.cdoc_enabled(d.legal_entity_id) as on from public.deals d where d.id = $1', [deal]))[0]!.on;
+
+describe('review M2: recorded only while customer documents are On; never fails the desk', () => {
+  it('documents Off: the Deal completes (live read) but nothing is written: no row, no audit', async () => {
+    await asOwner(db, async () => {
+      await h.people();
+      expect(await docsEnabled(), 'fixture: customer documents Off').toBe(false);
+      const b = await h.approvedBooking();
+      await h.supplierConfirmed(h.taskOf(b, 'hotel'));
+      expect(await completed()).toBe(true);
+      expect(await one<Completion>(OWNER, SQL.completion, [DEAL])).toEqual({ completed: true, completedAt: null, openServices: 0 });
+      expect(await completionRow()).toBeNull();
+      expect(await h.audits('deal.completed')).toHaveLength(0);
+      await touch();
+      expect(await completionRow()).toBeNull();
+      expect(await h.audits('deal.completed')).toHaveLength(0);
+    });
+  });
+
+  it('documents On: recorded once; a repeat touch of the completed Deal writes nothing more', async () => {
+    await asOwner(db, async () => {
+      await h.people();
+      await h.docsOn();
+      const b = await h.approvedBooking();
+      await h.supplierConfirmed(h.taskOf(b, 'hotel'));
+      const row = await completionRow();
+      expect(row).not.toBeNull();
+      expect(row!.at).not.toBeNull();
+      expect(await h.audits('deal.completed')).toHaveLength(1);
+      await touch();
+      await touch();
+      expect(await completionRow()).toEqual(row);
+      expect(await h.audits('deal.completed')).toHaveLength(1);
+      expect(await h.audits('deal.reopened')).toHaveLength(0);
+    });
+  });
+
+  it('an error while recording the completion never fails the task update: the confirmation commits, nothing is recorded', async () => {
+    await asOwner(db, async () => {
+      await h.people();
+      await h.docsOn();
+      const b = await h.approvedBooking();
+      const task = h.taskOf(b, 'hotel');
+      // SYNTHETIC FAULT (rolled back with the scenario): every new deal_completions row is refused.
+      await owner('alter table public.deal_completions add constraint b6_test_completion_fails check (deal_id is null) not valid');
+      await h.supplierConfirmed(task);
+      expect((await h.taskRow(task)).status, 'the desk command went through').toBe('supplier_confirmed');
+      expect(await completed()).toBe(true);
+      expect(await completionRow()).toBeNull();
+      expect(await h.audits('deal.completed')).toHaveLength(0);
+      expect((await h.pending()).filter((p) => p.deal_id === DEAL), 'automatic bills Off: nothing queued').toEqual([]);
+      // The fault gone, the next touch records it.
+      await owner('alter table public.deal_completions drop constraint b6_test_completion_fails');
+      await touch();
+      expect(await completionRow()).not.toBeNull();
+      expect(await h.audits('deal.completed')).toHaveLength(1);
+    });
+  });
+
+  it('with automatic bills On, the same error queues the Deal for the sweep (SQLSTATE only)', async () => {
+    await asOwner(db, async () => {
+      await h.people();
+      await h.docsOn();
+      await h.autoBills(true, true);
+      const b = await h.approvedBooking();
+      await owner('alter table public.deal_completions add constraint b6_test_completion_fails check (deal_id is null) not valid');
+      await h.supplierConfirmed(h.taskOf(b, 'hotel'));
+      expect(await completionRow()).toBeNull();
+      expect((await h.pending()).filter((p) => p.deal_id === DEAL)).toEqual([{ deal_id: DEAL, reason_code: '23514' }]);
     });
   });
 });

@@ -20,6 +20,7 @@ import { PilotExtraForm } from './bill-forms';
 import { BILLS_PATH, billsQuery, PILOT_CSV_PATH, PILOT_EXTRA_REASON_WORDS, PILOT_PATH, pilotPaired, pilotTiles, resultWords, rupees } from './bill-labels';
 import type { OfficialResult, PilotCheckView } from './bill-types';
 import { BillsTabs } from './bills-list';
+import { NoValue } from './no-value';
 
 /*
  * Accounts › Bills › Pilot check (billing plan 3.4, prototype pilotPage;
@@ -160,7 +161,7 @@ function PilotBody({ check, actions }: { check: PilotCheckView; actions: PilotAc
                     </Link>
                   </TableCell>
                   <TableCell label="For" className="min-w-44">
-                    <span className="block">{r.forText ?? '—'}</span>
+                    <span className="block">{r.forText ?? <NoValue words="Not set" />}</span>
                     <span className="block text-sm text-quiet">{r.dealReference}</span>
                   </TableCell>
                   <TableCell label="CRM total" numeric>
@@ -175,11 +176,13 @@ function PilotBody({ check, actions }: { check: PilotCheckView; actions: PilotAc
                         </span>
                       ))
                     ) : (
-                      <span className="text-quiet">—</span>
+                      <span className="text-quiet">
+                        <NoValue words="None linked" />
+                      </span>
                     )}
                   </TableCell>
                   <TableCell label="Official total" numeric>
-                    {r.officialTotalPaise ? rupees(r.officialTotalPaise) : <span className="text-quiet">—</span>}
+                    {r.officialTotalPaise ? rupees(r.officialTotalPaise) : <span className="text-quiet"><NoValue words="Not known" /></span>}
                   </TableCell>
                   <TableCell label="Result" className="min-w-40">
                     <span className="inline-flex flex-col items-end gap-1 sm:items-start">

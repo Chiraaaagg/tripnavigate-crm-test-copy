@@ -213,7 +213,7 @@ export function billStatusWords(b: BillRow, viewer: 'accounts' | 'manager' | 'sa
   if (b.status === 'draft') {
     if (b.autoState === 'held' || (b.holdReasons?.length ?? 0) > 0) {
       const n = b.holdReasons?.length ?? 0;
-      return { word: n > 1 ? `Held — ${n} checks to fix` : 'Held — check to fix', second: 'Draft', tone: 'warning' };
+      return { word: n > 1 ? `Held: ${n} checks to fix` : 'Held: check to fix', second: 'Draft', tone: 'warning' };
     }
     if (isReadyToRelease(b)) return { word: 'Ready to release', second: 'Draft · checks passed', tone: 'info' };
     if (b.autoState === 'ready') return { word: 'Draft', second: 'Checks passed', tone: 'neutral' };

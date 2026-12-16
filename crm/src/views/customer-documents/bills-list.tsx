@@ -33,6 +33,7 @@ import {
   sumPaise,
 } from './bill-labels';
 import type { BillDealGroup, BillRow, BillsByDealPage, BillsFilter } from './bill-types';
+import { NoValue } from './no-value';
 
 /*
  * Accounts › Bills (issues batch 6, contract 10.6; billing plan 3.2,
@@ -267,14 +268,14 @@ function DealGroup({ g, viewer, filter, after, open }: { g: BillDealGroup; viewe
               return (
                 <TableRow key={b.documentId}>
                   <TableCell label="For" className="min-w-44">
-                    {b.forText ?? '—'}
+                    {b.forText ?? <NoValue words="Not set" />}
                   </TableCell>
                   <TableCell label="Bill" className="min-w-36">
                     <Link href={docHref(b)} scroll={false} className={cn('font-semibold text-brand-strong underline-offset-4 hover:underline', focusRing)} aria-label={`Open ${billName(b)}`}>
                       {billName(b)}
                     </Link>
                   </TableCell>
-                  <TableCell label="Dated">{b.issueDate ? dayText(b.issueDate) : '—'}</TableCell>
+                  <TableCell label="Dated">{b.issueDate ? dayText(b.issueDate) : <NoValue words="Not released yet" />}</TableCell>
                   <TableCell label="Amount" numeric>
                     {b.kind === 'credit_note' ? `minus ${rupees(b.totalPaise)}` : rupees(b.totalPaise)}
                   </TableCell>

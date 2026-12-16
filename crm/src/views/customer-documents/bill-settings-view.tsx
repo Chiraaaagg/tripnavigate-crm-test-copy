@@ -39,7 +39,7 @@ export function BillSettingsView({ entities, action }: { entities: BillSettingsE
           <Card key={e.entityId}>
             <CardHeader>
               <CardTitle level={2}>Bills · {e.entityName}</CardTitle>
-              <CardDescription>Bills are one per service, made when Accounts approves the package and released when the trip work is finished.</CardDescription>
+              <CardDescription>Bills are made when Accounts approves the package and released when the trip work is finished. Hotels, cars and activities share one package bill.</CardDescription>
             </CardHeader>
             <CardBody className="flex flex-col gap-5">
               <SummaryList aria-label="Bill switches">
@@ -56,7 +56,7 @@ export function BillSettingsView({ entities, action }: { entities: BillSettingsE
                   {names === null ? <StatusBadge tone="neutral">Not known</StatusBadge> : names.length ? names.join(', ') : 'None'}
                 </SummaryRow>
               </SummaryList>
-              <p className="m-0 text-sm text-quiet">The three switches change in Settings › Accounts.</p>
+              <p className="m-0 text-sm text-quiet">The three switches change above on this page.</p>
               {action && pilot !== null ? (
                 <BillPilotBranchesForm action={action} entityId={e.entityId} branches={e.branches} current={pilot} />
               ) : !action ? (

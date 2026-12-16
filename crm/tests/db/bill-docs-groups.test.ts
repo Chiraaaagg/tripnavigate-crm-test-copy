@@ -22,7 +22,7 @@ import { ACC, DEAL, MANAGER, PURCHASE, SQL3, acc3Helpers, rid } from './acc3-sup
  *   bookings get two.
  * - The approved version's grouping is frozen at "Approve package" (0640
  *   trigger, documents On and group mode) and again before every group draft
- *   (0620).
+ *   (0620). A grouping error there never fails the approval (review M3).
  * - The bill numbering is "<Deal prefix>-<SVC>-INV-<n>".
  * - These bookings are priced as one package (model 1, acc-support helpers):
  *   one group bills the Deal total; several groups get no bill (contract D9:
@@ -260,6 +260,27 @@ describe('bill-docs: the pilot list (contract D9)', () => {
       expect(await groups()).toHaveLength(1);
       expect(await frozenAt(b.versionId)).not.toBeNull();
       expect(await groupDocs()).toEqual([]);
+    });
+  });
+
+  it('review M3: a grouping error at "Approve package" never fails the approval; the next freeze makes the groups', async () => {
+    await asOwner(db, async () => {
+      await h.people();
+      await h.docsOn();
+      await pilotOn();
+      // SYNTHETIC FAULT (rolled back with the scenario): every new bill group row is refused.
+      await owner('alter table public.deal_bill_groups add constraint b6_test_groups_fail check (group_no < 0) not valid');
+      const b = await h.approvedBooking();
+      const [review] = await owner<{ status: string }>('select status from public.accounts_booking_reviews where booking_version_id = $1', [b.versionId]);
+      expect(review!.status, 'the approval went through').toBe('approved');
+      expect(await frozenAt(b.versionId)).toBeNull();
+      expect(await groups()).toEqual([]);
+      expect((await h.pending()).filter((p) => p.deal_id === DEAL), 'automatic bills Off: nothing queued').toEqual([]);
+      // The fault gone, the freeze (as before a manual draft) makes the groups.
+      await owner('alter table public.deal_bill_groups drop constraint b6_test_groups_fail');
+      await owner(SQL.freeze, [b.versionId]);
+      expect(await groups()).toHaveLength(1);
+      expect(await frozenAt(b.versionId)).not.toBeNull();
     });
   });
 

@@ -39,6 +39,8 @@ import {
   NOT_FOUND_DEAL_TEXT,
   NOT_READY_HINT_TEXT,
   TEMPLATE_STATUSES,
+  VOUCHER_READY_TEXT,
+  voucherSendMessage,
   type Channel,
   type DealHotelVoucherSendResult,
   type MessageActionResult,
@@ -178,18 +180,14 @@ export async function markVoucherReadyAction(_prev: Prev<undefined>, formData: F
     const result = await markVoucherReady(asRpcClient(staff.supabase), evidenceId, requestId);
     revalidatePath('/app/purchase', 'layout');
     scheduleCustomerMessageDispatch();
-    return { ok: true, message: result.outcome === 'existing' ? 'This voucher is already marked ready.' : 'Voucher marked ready for the customer.' };
+    // Issues batch 6 (review M2): 'updated' is the drain of a file held for Sales (switch Off, queued now). With the
+    // switch On the Purchase panel shows its own frozen line instead of this message (VOUCHER_READY_TEXT.salesSends).
+    const message = result.outcome === 'existing' ? VOUCHER_READY_TEXT.existing : result.outcome === 'updated' ? VOUCHER_READY_TEXT.drained : VOUCHER_READY_TEXT.created;
+    return { ok: true, message };
   } catch (error) {
     return failFrom(error);
   }
 }
-
-/** Issues batch 6 (contract 10.3): result texts of "Send to customer" on the Deal's "Hotel vouchers" card. */
-const VOUCHER_SEND_TEXT = {
-  queued: 'Sent to the customer.',
-  message_off: 'The hotel voucher message is switched Off in Settings. Nothing was sent.',
-  already_sent: 'These vouchers were already sent. Nothing new was sent.',
-} as const;
 
 /**
  * Issues batch 6 (contract 6.8, 10.3): Sales sends the Deal's ready hotel
@@ -216,7 +214,8 @@ export async function sendDealHotelVouchersAction(
     const result = await sendDealHotelVouchers(asRpcClient(staff.supabase), dealId, evidenceIds, requestId);
     revalidateDeal(dealId);
     if (result.queued > 0) scheduleCustomerMessageDispatch();
-    const message = result.queued > 0 ? VOUCHER_SEND_TEXT.queued : VOUCHER_SEND_TEXT[result.reason ?? 'already_sent'];
+    // Review follow-up: only really queued rows count; not_deliverable and failed say why nothing went out.
+    const message = voucherSendMessage(result);
     return { ok: true, message, data: result };
   } catch (error) {
     return failFrom(error);

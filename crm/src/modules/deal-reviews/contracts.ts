@@ -96,3 +96,8 @@ export function googleReviewRefusalText(code: GoogleReviewRefusal, hint?: string
 export type GoogleReviewActionResult =
   | { ok: true; message: string }
   | { ok: false; code: GoogleReviewRefusal; hint?: string; fields?: Array<'receivedOn' | 'reviewUrl'>; message: string };
+
+/** Today's date in India (YYYY-MM-DD), as the database's (now() at time zone 'Asia/Kolkata')::date. */
+export function todayInIndia(now: Date = new Date()): string {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit' }).format(now);
+}

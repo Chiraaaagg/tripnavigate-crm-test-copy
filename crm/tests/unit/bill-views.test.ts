@@ -138,7 +138,7 @@ describe('Status and next step', () => {
   });
   it('held drafts count their checks; the ticket split comes first', () => {
     const held = row({ status: 'draft', autoState: 'held', holdReasons: ['flight_cost_split_needed', 'billing_not_verified'] });
-    expect(billStatusWords(held, 'accounts').word).toBe('Held — 2 checks to fix');
+    expect(billStatusWords(held, 'accounts').word).toBe('Held: 2 checks to fix');
     expect(billAttention(held)).toEqual({ text: 'Split the ticket cost between the flight bills.', button: 'Split ticket cost', focus: 'split' });
     expect(billAttention(row({ status: 'draft', autoState: 'held', holdReasons: ['billing_not_verified'] }))?.focus).toBe('held');
   });
@@ -216,5 +216,24 @@ describe('Pilot check', () => {
     expect(m[0]).toEqual({ value: '2027-01', label: 'January 2027' });
     expect(m[1]?.value).toBe('2026-12');
     expect(pilotMonths('not a date')).toEqual([]);
+  });
+});
+
+describe('signed amounts (review minor 20)', () => {
+  it('rupees() drops the minus sign, so every signed amount reaches the screen with words that say which way', () => {
+    // rupees() alone never shows a sign: a caller that may pass a negative amount must add the words itself.
+    expect(rupees('-250000')).toBe('₹2,500');
+    expect(rupees('250000')).toBe('₹2,500');
+    // The difference below cost reads "minus".
+    const below = costFacts({ kind: 'invoice', costState: 'known', costPaise: '1200000', differencePaise: '-200000', totalPaise: '1000000' });
+    expect(below.find((f) => f.label.startsWith('Difference'))?.value).toBe('minus ₹2,000');
+    const above = costFacts({ kind: 'invoice', costState: 'known', costPaise: '800000', differencePaise: '200000', totalPaise: '1000000' });
+    expect(above.find((f) => f.label.startsWith('Difference'))?.value).toBe('₹2,000');
+    // Shares over the ticket cost say "more than"; a share left says "left to split".
+    expect(leftToSplitText('-50000')).toBe('The shares are ₹500 more than the ticket cost.');
+    expect(leftToSplitText('50000')).toBe('₹500 is left to split.');
+    // A discount is shown only when it is above zero.
+    expect(discountLine('-50000')).toBeNull();
+    expect(discountLine('0')).toBeNull();
   });
 });

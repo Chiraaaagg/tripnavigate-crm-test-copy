@@ -67,11 +67,14 @@ type DuesRead = Awaited<ReturnType<typeof loadDealDues>> | 'error' | null;
 export async function customerDocumentsCard(
   staff: StaffContext,
   dealId: string,
-  opts: { moneyReader: boolean; numberPrefix: string | null; dues?: DuesRead },
+  opts: { moneyReader: boolean; numberPrefix: string | null; dues?: DuesRead; onlyWhenEnabled?: boolean },
 ): Promise<ReactNode> {
   const docs = await loadDealDocuments(staff, dealId).catch(() => 'error' as const);
   if (docs === 'error') return opts.moneyReader ? <DealCustomerDocumentsCard docs="error" dealId={dealId} /> : null;
   if (!docs) return null;
+  // Issues batch 6 (review minor 17): where the card sits beside the Bills card, nothing shows while customer
+  // documents is Off for the Deal's company (no "not switched on yet" notice).
+  if (opts.onlyWhenEnabled && !docs.enabled) return null;
   const accounts = docs.viewer === 'accounts';
   const drafts = accounts ? docs.documents.filter((d) => d.status === 'draft') : [];
   // Draft previews: track B's template rendered here on the server from the frozen content (no zod in the browser).

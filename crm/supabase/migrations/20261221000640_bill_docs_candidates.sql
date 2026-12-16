@@ -32,6 +32,13 @@
 -- Lock order: the approval command holds the Deal's finance head; the
 -- freeze then locks the version row and the grouping lock.
 --
+-- Review M3 (review-batch6-db.md, 17 December 2026): the freeze runs in its
+-- own exception block. An error there never fails "Approve package"
+-- (public.accounts_review_approve stays untouched, contract section 0): it
+-- raises a WARNING (SQLSTATE only) and, while automatic bills are On, puts
+-- the Deal in cdoc_auto_pending so the sweep runs the bill rule (which
+-- freezes again) once more.
+--
 -- Not behind a switch of its own (documents On and the bill pilot list).
 -- Refusal tokens: none. Audit: none (grouping rows only).
 -- Rollback (forward-only): a NEW migration dropping the two triggers and the
@@ -80,7 +87,25 @@ begin
     return null;
   end if;
   -- An approved booking version is never a draft, so the freeze does not refuse.
-  perform authz.bill_groups_freeze(new.booking_version_id);
+  -- Review M3 (17 December 2026): guarded like authz.cdoc_auto_run, so a
+  -- grouping error never fails "Approve package". The block's own work is
+  -- rolled back; nothing is lost: authz.cdoc_auto_run_inner and
+  -- authz.cdoc_new_group_draft freeze again before they read the groups.
+  begin
+    perform authz.bill_groups_freeze(new.booking_version_id);
+  exception when others then
+    raise warning 'bill grouping not frozen at approval (deal %, SQLSTATE %)', new.deal_id, sqlstate;
+    begin
+      if authz.cdoc_auto_on(new.legal_entity_id) then
+        insert into public.cdoc_auto_pending as p (deal_id, reason_code)
+        values (new.deal_id, left(coalesce(nullif(sqlstate, ''), 'error'), 40))
+        on conflict (deal_id) do update
+          set reason_code = excluded.reason_code, attempts = p.attempts + 1, updated_at = now();
+      end if;
+    exception when others then
+      raise warning 'bill grouping retry not queued (deal %, SQLSTATE %)', new.deal_id, sqlstate;
+    end;
+  end;
   return null;
 end;
 $$;

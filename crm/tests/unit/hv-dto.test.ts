@@ -53,9 +53,11 @@ describe('DealHotelVouchersSchema', () => {
 
 describe('DealHotelVoucherSendResultSchema', () => {
   it('parses the three outcomes and refuses anything else', () => {
-    expect(DealHotelVoucherSendResultSchema.parse({ outcome: 'queued', queued: 2, reason: null })).toEqual({ outcome: 'queued', queued: 2, reason: null });
+    expect(DealHotelVoucherSendResultSchema.parse({ outcome: 'queued', queued: 2, reason: null })).toEqual({ outcome: 'queued', queued: 2, skipped: 0, stopped: 0, reason: null });
     expect(DealHotelVoucherSendResultSchema.parse({ outcome: 'nothing_queued', queued: 0, reason: 'already_sent' }).reason).toBe('already_sent');
     expect(DealHotelVoucherSendResultSchema.parse({ outcome: 'nothing_queued', queued: 0, reason: 'message_off' }).reason).toBe('message_off');
+    expect(DealHotelVoucherSendResultSchema.parse({ outcome: 'nothing_queued', queued: 0, skipped: 1, stopped: 0, reason: 'not_deliverable' }).reason).toBe('not_deliverable');
+    expect(DealHotelVoucherSendResultSchema.parse({ outcome: 'nothing_queued', queued: 0, skipped: 0, stopped: 0, reason: 'failed' }).reason).toBe('failed');
     expect(DealHotelVoucherSendResultSchema.safeParse({ outcome: 'sent', queued: 1, reason: null }).success).toBe(false);
     expect(DealHotelVoucherSendResultSchema.safeParse({ outcome: 'queued', queued: -1, reason: null }).success).toBe(false);
   });

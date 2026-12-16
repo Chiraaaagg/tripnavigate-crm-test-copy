@@ -10,7 +10,7 @@ import { BlockedButton, CommandButton, DialogAction } from '@/views/accounts-des
 import type { DeskResult } from '@/views/accounts-desk/desk-kit';
 import { whenText } from '@/views/accounts-desk/labels';
 import { CHANNEL_LABEL, SEND_STATE_WORD, boardingPassDue } from './labels';
-import { BOARDING_PASS_NOT_LINKED_TEXT } from '@/modules/customer-messages/contracts';
+import { BOARDING_PASS_NOT_LINKED_TEXT, VOUCHER_READY_TEXT } from '@/modules/customer-messages/contracts';
 import type { TaskCustomerFiles } from '@/modules/customer-messages/dto';
 import type { BoardingPassSlot, ChannelSendState, TaskCustomerMessageStatus, VoucherFile } from './types';
 
@@ -44,7 +44,8 @@ export const VOUCHER_PANEL_TEXT = {
   on: {
     description: 'The hotel voucher Sales sends to the customer once the Deal is fully paid. Upload it, check it, then press “Ready for customer”.',
     fold: 'The file is private. Sales sends it to the customer after you press “Ready for customer”.',
-    okTitle: 'Voucher marked ready. Sales will send it',
+    /** The whole success line, exactly once (contract 10.4; review M2): no title, no server message. */
+    okText: VOUCHER_READY_TEXT.salesSends,
   },
   notSent: 'Ready, not sent',
   sendNow: 'Send to customer',
@@ -164,7 +165,8 @@ export function CustomerVoucherPanel({
                         label={VOUCHER_PANEL_TEXT.sendNow}
                         pendingLabel="Sending…"
                         variant="primary"
-                        okTitle={VOUCHER_PANEL_TEXT.off.okTitle}
+                        // The server's line alone: "Queued for the customer." (drained) or "already marked ready".
+                        okTitle=""
                         blockedReason={block}
                         initialState={preview?.ready?.evidenceId === f.evidenceId ? preview.ready.state : null}
                         ariaLabel={`${VOUCHER_PANEL_TEXT.sendNow}: ${f.fileName}`}
@@ -179,7 +181,8 @@ export function CustomerVoucherPanel({
                   label="Ready for customer"
                   pendingLabel="Marking…"
                   variant="primary"
-                  okTitle={words.okTitle}
+                  okTitle={salesSends ? undefined : VOUCHER_PANEL_TEXT.off.okTitle}
+                  okText={salesSends ? VOUCHER_PANEL_TEXT.on.okText : undefined}
                   blockedReason={block}
                   initialState={preview?.ready?.evidenceId === f.evidenceId ? preview.ready.state : null}
                   ariaLabel={`Ready for customer: ${f.fileName}`}

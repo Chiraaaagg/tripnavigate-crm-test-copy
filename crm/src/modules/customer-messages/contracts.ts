@@ -169,6 +169,19 @@ export const NOT_READY_HINT_TEXT: Readonly<Record<string, string>> = Object.free
 
 export const NOT_FOUND_DEAL_TEXT = 'No Deal with this reference in this company.';
 
+/**
+ * "Ready for customer" result lines (purchase_voucher_mark_ready outcome; issues batch 6, contract 10.4).
+ * `created` and `existing` are today's words (switch Off). `salesSends` is the frozen line with the
+ * `sales_sends_voucher` switch On, shown once and exactly (the panel passes it as the whole success line).
+ * `drained` answers "Send to customer" on a file held for Sales while the switch is Off (outcome `updated`).
+ */
+export const VOUCHER_READY_TEXT = Object.freeze({
+  created: 'Voucher marked ready for the customer.',
+  existing: 'This voucher is already marked ready.',
+  drained: 'Queued for the customer.',
+  salesSends: 'Voucher marked ready. Sales will send it.',
+} as const);
+
 /** Boarding pass stored (and queued) but the passenger / flight link was refused: no re-upload. */
 export const BOARDING_PASS_NOT_LINKED_TEXT = 'Saved and sent; not linked to this passenger.';
 
@@ -260,6 +273,25 @@ export interface DealHotelVouchers {
 /** public.deal_hotel_voucher_send result. */
 export interface DealHotelVoucherSendResult {
   outcome: 'queued' | 'nothing_queued';
+  /** Messages really queued to go out. */
   queued: number;
-  reason: 'message_off' | 'already_sent' | null;
+  /** Rows written but not sent: no usable email or WhatsApp (skipped), or opted out (stopped). */
+  skipped: number;
+  stopped: number;
+  reason: 'message_off' | 'already_sent' | 'not_deliverable' | 'failed' | null;
+}
+
+/** Issues batch 6 (contract 10.3): result texts of "Send to customer" on the Deal's "Hotel vouchers" card. */
+export const VOUCHER_SEND_TEXT = {
+  queued: 'Sent to the customer.',
+  message_off: 'The hotel voucher message is switched Off in Settings. Nothing was sent.',
+  already_sent: 'These vouchers were already sent. Nothing new was sent.',
+  not_deliverable: 'Not sent: the customer has no usable email or WhatsApp, or has opted out.',
+  failed: 'Not sent: the message could not be queued. Try again.',
+} as const;
+
+/** The line shown after "Send to customer": "Sent to the customer." only when a message was really queued. */
+export function voucherSendMessage(result: Pick<DealHotelVoucherSendResult, 'queued' | 'reason'>): string {
+  if (result.queued > 0) return VOUCHER_SEND_TEXT.queued;
+  return VOUCHER_SEND_TEXT[result.reason ?? 'already_sent'];
 }

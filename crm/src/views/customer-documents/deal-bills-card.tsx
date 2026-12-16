@@ -6,6 +6,7 @@ import { SummaryList, SummaryRow } from '@/components/ui/summary-list';
 import { dayText } from '@/views/accounts-desk/labels';
 import { billCompletedLine, billName, BILLS_PATH, billsQuery, billStatusWords, completedLine, discountLine, INSTALMENT_STATE_WORD, nextStepText, rupees } from './bill-labels';
 import type { DealBillSummary } from './bill-types';
+import { NoValue } from './no-value';
 
 /*
  * Deal bills card (billing plan 3.2 "Deal bill summary", prototype
@@ -57,7 +58,7 @@ export function DealBillsCard({ summary, headingLevel = 2 }: { summary: DealBill
                       <span className="font-semibold text-ink">{billName(b)}</span>
                     )}
                     <span className="text-sm text-quiet">
-                      {b.forText ?? '—'}
+                      {b.forText ?? <NoValue words="Not set" />}
                       {b.issueDate ? ` · ${dayText(b.issueDate)}` : ''}
                     </span>
                     {line ? <span className="text-sm text-copy">{line}</span> : null}

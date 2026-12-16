@@ -11,7 +11,7 @@ import type { BookingFormActions, FormStep } from '@/views/booking-form/types';
 import { check, draftView, travellers } from './b11-fixtures';
 import { sales, SAVING_ACTIONS } from './b11-states';
 import { previewBookformSavedAction } from './bookform-preview-actions';
-import { previewFlightsSeparateSavedAction, previewServicePricesRefusedAction, previewServicePricesSavedAction } from './b6-bookform-preview-actions';
+import { previewFlightsSeparateSavedAction, previewServicePricesLinesRefusedAction, previewServicePricesRefusedAction, previewServicePricesSavedAction } from './b6-bookform-preview-actions';
 
 /*
  * LOCAL DESIGN-REVIEW GALLERY (issues batch 6, contract-batch6-billing.md
@@ -39,6 +39,7 @@ const ACTIONS: BookingFormActions & ServicePriceActions = {
 };
 
 const REFUSING: BookingFormActions & ServicePriceActions = { ...ACTIONS, saveServicePrices: previewServicePricesRefusedAction };
+const LINES_REFUSING: BookingFormActions & ServicePriceActions = { ...ACTIONS, saveServicePrices: previewServicePricesLinesRefusedAction };
 
 const ITEM_ID = (n: number) => `i0000000-0000-4000-8000-${String(600 + n).padStart(12, '0')}`;
 const VERSION_ID = 'v0000000-0000-4000-8000-000000000600';
@@ -222,6 +223,24 @@ function scenario(name: string): Scenario | null {
     // The save refuses the markup of Hotel 1 (typed values stay; the box is named).
     case 'refused':
       return { view: v, vm: vmFor(v, card(rows(PRICED))), actions: REFUSING, flights: FLIGHTS };
+    // Review minor 10: Hotel 1 was priced at a cost other than the one Trip & services now says (₹60,000).
+    case 'suggested-differs': {
+      const r = rows(PRICED).map((x) => (x.itemNo === 1 ? { ...x, suggestedCostPaise: '6000000' } : x));
+      return { view: v, vm: vmFor(v, card(r)), flights: FLIGHTS };
+    }
+    // Review minor 10: Hotel 1 has a cost stored but no markup yet ("Type the markup for Hotel 1.").
+    case 'markup-needed': {
+      const r = rows(PRICED).map((x) => (x.itemNo === 1 ? { ...x, costPaise: '1500000', markupPaise: null, sellingPaise: null, lineTotalPaise: null, stored: true } : x));
+      return { view: v, vm: vmFor(v, card(r, [], { state: 'missing' })), flights: FLIGHTS };
+    }
+    // Review minor 10: a booking with one bill (hotel and car, both in the package bill): a discount gets no hint.
+    case 'one-bill': {
+      const r = rows(PRICED).filter((x) => x.itemNo <= 2);
+      return { view: v, vm: vmFor(v, card(r, [{ itemNo: 1, amountPaise: '200000' }]), ITEMS.slice(0, 2)), flights: null };
+    }
+    // Review minor 10: the save is refused because the services changed under the page ("lines"): the card reloads.
+    case 'lines-refused':
+      return { view: v, vm: vmFor(v, card(rows(PRICED))), actions: LINES_REFUSING, flights: FLIGHTS };
     // The Sales owner may not change prices here (card read only, no tick).
     case 'read-only': {
       const ro = view({ canEditCommercials: false });
@@ -237,7 +256,23 @@ function scenario(name: string): Scenario | null {
   }
 }
 
-export const B6_BOOKFORM_SCENARIOS = ['empty', 'priced', 'no-cost', 'discount', 'discount-too-high', 'out-of-date', 'below-cost', 'no-travellers', 'refused', 'read-only', 'locked'] as const;
+export const B6_BOOKFORM_SCENARIOS = [
+  'empty',
+  'priced',
+  'no-cost',
+  'discount',
+  'discount-too-high',
+  'out-of-date',
+  'below-cost',
+  'no-travellers',
+  'refused',
+  'read-only',
+  'locked',
+  'suggested-differs',
+  'markup-needed',
+  'one-bill',
+  'lines-refused',
+] as const;
 export const B6_BOOKFORM_STATES = B6_BOOKFORM_SCENARIOS.map((s) => `bookform-sp-${s}--finish`);
 
 export function renderB6BookformState(state: string): ReactNode | null {

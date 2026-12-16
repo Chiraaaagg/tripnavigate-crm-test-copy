@@ -26,6 +26,16 @@
 --      booking_version_service_discounts_sp_check (authz.sp_total_check()):
 --      the commercials row of a model 2 version equals authz.sp_total with list
 --      price and discount null, else priced_per_service.
+--   8. Review minor 1 (review-batch6-db.md, 17 December 2026): trigger
+--      booking_version_commercials_sp_delete_guard (authz.sp_total_delete_guard(),
+--      BEFORE DELETE, immediate): the total of a draft model 2 version cannot
+--      be removed while its rows give one (sp_state complete or out_of_date
+--      and sp_total above zero): priced_per_service. This closes the old path
+--      booking_save_draft(..., null, true). The sync removes the row only when
+--      that condition is false, so it is never refused. Model 1 and
+--      confirmed versions: unchanged. Checked at once (not deferred), so a
+--      later traveller change in the same transaction cannot turn a correct
+--      sync removal into a refusal at commit.
 --
 -- Deviations from contract 6.3 (reported to the lead):
 --   - The sync trigger names carry the event (_ins, _upd, _del): PostgreSQL
@@ -39,7 +49,8 @@
 --     sp_state's job. This keeps the deferred check stable when travellers
 --     change between two saves.
 --
--- Refusal tokens: 55000 priced_per_service (deferred check, at commit).
+-- Refusal tokens: 55000 priced_per_service (deferred check, at commit; the
+-- delete guard of review minor 1, at once).
 -- Audit: none (the commands audit; the sync is part of their transaction).
 -- Lock order: unchanged; the sync runs inside commands that already hold the
 -- version row (authz.lock_package_draft) and takes no finance head.
@@ -363,13 +374,34 @@ create constraint trigger booking_version_service_discounts_sp_check
   deferrable initially deferred
   for each row execute function authz.sp_total_check();
 
+-- Review minor 1: the old "no total" path cannot empty a priced model 2 draft.
+create function authz.sp_total_delete_guard() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  if exists (select 1 from public.booking_versions v
+             where v.id = old.version_id and v.status = 'draft' and v.pricing_model = 2)
+     and authz.sp_state(old.version_id) in ('complete', 'out_of_date')
+     and coalesce(authz.sp_total(old.version_id), 0) > 0 then
+    raise exception 'priced_per_service' using errcode = '55000';
+  end if;
+  return old;
+end;
+$$;
+comment on function authz.sp_total_delete_guard() is
+  'Issues batch 6 (20261221000210, review minor 1): refuses removing the total of a draft model 2 version whose rows give one (priced_per_service). Trigger only, no grant.';
+
+create trigger booking_version_commercials_sp_delete_guard
+  before delete on public.booking_version_commercials
+  for each row execute function authz.sp_total_delete_guard();
+
 -- ===========================================================================
 -- 6. Privileges (internal only)
 -- ===========================================================================
 
 revoke all on function authz.sp_model(uuid), authz.sp_expected(uuid), authz.sp_item_gross(uuid, uuid),
   authz.sp_item_discount(uuid, uuid), authz.sp_item_net(uuid, uuid), authz.sp_total(uuid), authz.sp_below_cost(uuid),
-  authz.sp_state(uuid), authz.sp_total_sync(uuid), authz.sp_sync_statement(), authz.sp_facts_sync(), authz.sp_total_check()
+  authz.sp_state(uuid), authz.sp_total_sync(uuid), authz.sp_sync_statement(), authz.sp_facts_sync(), authz.sp_total_check(),
+  authz.sp_total_delete_guard()
 from public, anon, authenticated, service_role;
 
 commit;

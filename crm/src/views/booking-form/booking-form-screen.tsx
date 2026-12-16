@@ -25,7 +25,7 @@ import { PricePerServiceCard, SP_TEXT, type ServicePriceActions } from './servic
 import type { BillFlightsChoice } from '@/modules/fulfilment/bill-groups';
 import { displayRows, PassengersCard, savedPassengerRows } from './passengers-card';
 import type { PassengerRow } from './passenger-drawer';
-import { ID_PROOF_NOT_NEEDED_TEXT, READY_FALLBACK_HEADING, READY_STEP, ReadyList, readyItems, readyNextLine, type ReadyItem } from './ready-list';
+import { ID_PROOF_NOT_NEEDED_TEXT, READY_FALLBACK_HEADING, READY_LABEL, READY_STEP, ReadyList, readyItems, readyNextLine, type ReadyItem } from './ready-list';
 import { SERVICE_CHIPS } from './service-labels';
 import { isScreenshotFlight, legsOf } from './service-model';
 import { ServicesStep } from './services-step';
@@ -205,7 +205,14 @@ function ScreenBody({ vm, view, actions, links, ownerText, vn, refreshFailed = f
     'id-proofs': vm.idProofRequired ? { done: slots > 0, why: slots > 0 ? 'Attach ID proof on step 1' : 'Add the passengers first' } : { done: true, why: null, doneNote: ID_PROOF_NOT_NEEDED_TEXT },
     services: { done: svcIssues.length === 0, why: svcIssues[0] ?? null },
     ...(perService
-      ? { 'service-prices': { done: !servicePrices || (liveTotal.settled && total !== null && liveTotal.gap === null && cards.price?.state !== 'fix'), why: liveTotal.gap ?? 'Add the price for each service' } }
+      ? {
+          'service-prices': {
+            done: !servicePrices || (liveTotal.settled && total !== null && liveTotal.gap === null && cards.price?.state !== 'fix'),
+            why: liveTotal.gap ?? 'Add the price for each service',
+            // Review minor 9: without the price card the locked "Package price" card shows; the row uses its name.
+            ...(servicePrices ? {} : { label: READY_LABEL['package-price'] }),
+          },
+        }
       : { 'package-price': { done: !vm.prices || (liveTotal.settled && total !== null && cards.price?.state !== 'fix'), why: liveTotal.gap ?? (!countsSaved ? 'Finish step 1 first' : 'Type the final sale per person') } }),
     'bill-to': { done: cards.billTo?.state !== 'fix' && cards.billTo?.state !== 'saving', why: cards.billTo?.reason ?? 'Choose who gets the bill' },
     'payment-plan': { done: cards.plan?.state !== 'fix' && cards.plan?.state !== 'saving', why: cards.plan?.reason ?? 'Instalments must add up to the total' },

@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardBody, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { cn, focusRing } from '@/components/ui/cn';
 import { Notice } from '@/components/ui/notice';
-import type { DealHotelVoucherRow, DealHotelVouchers, DealHotelVoucherSendResult, HvGateCode } from '@/modules/customer-messages/contracts';
+import { VOUCHER_SEND_TEXT, type DealHotelVoucherRow, type DealHotelVouchers, type DealHotelVoucherSendResult, type HvGateCode } from '@/modules/customer-messages/contracts';
 import type { DecisionAction } from '@/views/accounts/supplier-forms';
 import { BlockedButton } from '@/views/accounts-desk/acc2-kit';
 import { DeskDialog, type DeskResult } from '@/views/accounts-desk/desk-kit';
@@ -53,10 +53,20 @@ export const HV_CARD_TEXT = {
   notUploaded: 'Purchase has not uploaded the voucher yet',
   notReady: 'Purchase has uploaded the voucher and is still checking it',
   allSent: 'Every voucher that is ready has been sent.',
-  noneReady: 'Purchase has not uploaded the voucher yet.',
+  /*
+   * Closed reasons the contract has no line for (review M3; plain words for the owner's picture review). The read
+   * lists only vouchers Purchase marked ready, so "not uploaded" and "uploaded, still being checked" look the same
+   * here: the line is true for both.
+   */
+  noneReady: 'Purchase has not marked a voucher ready yet.',
+  sendFailed: 'The last send failed. Use “Send again” on the Messages to customer card.',
+  reopened: 'Purchase reopened this hotel booking. The voucher can be sent once the supplier confirms it again.',
   notSender: 'Only the Deal’s Sales person or the branch Manager sends vouchers.',
   messageOff: 'The hotel voucher message is switched Off in Settings. Nothing was sent.',
   alreadySent: 'These vouchers were already sent. Nothing was sent again. “Send again” is on the Messages to customer card.',
+  // Nothing went out (migration 20261221000300 reasons; owner's picture review list).
+  notDeliverable: VOUCHER_SEND_TEXT.not_deliverable,
+  notQueued: VOUCHER_SEND_TEXT.failed,
   queued: 'Queued for the customer. The state of each voucher shows below.',
   quietHours: 'Queued. It goes out at 8:00 in the morning.',
   loadError: 'The hotel vouchers could not be loaded just now. Nothing was changed. Reload the page.',
@@ -134,12 +144,29 @@ export function inQuietHours(now: Date): boolean {
   return hour >= 21 || hour < 8;
 }
 
-/** Why the button is closed, or null when it may be pressed. Switch Off: no button at all (undefined). */
+/** A ready voucher whose message could not be sent on a channel (not sendable again here; "Send again" is elsewhere). */
+function sendFailed(h: Pick<VoucherHotel, 'voucher' | 'message'>): boolean {
+  return Boolean(h.voucher?.readyAt) && (channelState(h.message?.email) === 'failed' || channelState(h.message?.whatsapp) === 'failed');
+}
+
+/** A ready voucher never sent whose hotel task is no longer supplier confirmed (Purchase reopened it). */
+function waitsForConfirmation(h: Pick<VoucherHotel, 'voucher' | 'message' | 'taskStatus'>): boolean {
+  if (!h.voucher?.readyAt || h.taskStatus === 'supplier_confirmed' || h.taskStatus === 'completed') return false;
+  return !STARTED.includes(channelState(h.message?.email)) && !STARTED.includes(channelState(h.message?.whatsapp));
+}
+
+/**
+ * Why the button is closed, or null when it may be pressed. Switch Off: no button at all (undefined). After the
+ * sender and gate checks (review M3): a failed send, a voucher waiting for the supplier's confirmation again,
+ * no voucher marked ready, then everything ready already sent.
+ */
 export function hvClosedReason(data: Pick<DealHotelVouchers, 'switchOn' | 'canSend' | 'gate' | 'hotels'>): string | null | undefined {
   if (!data.switchOn) return undefined;
   if (!data.canSend) return HV_CARD_TEXT.notSender;
   if (data.gate) return HV_GATE_TEXT[data.gate] ?? HV_GATE_TEXT.not_approved;
   if (data.hotels.some(voucherSendable)) return null;
+  if (data.hotels.some(sendFailed)) return HV_CARD_TEXT.sendFailed;
+  if (data.hotels.some(waitsForConfirmation)) return HV_CARD_TEXT.reopened;
   if (data.hotels.every((h) => !h.voucher?.readyAt)) return HV_CARD_TEXT.noneReady;
   return HV_CARD_TEXT.allSent;
 }
@@ -149,11 +176,13 @@ type SendOutcome = Partial<DealHotelVoucherSendResult>;
 /** The line shown after a confirmed send (contract 10.3), from the command's result. */
 export function hvOutcomeLine(data: unknown, now: Date): { tone: 'success' | 'warning'; text: string } {
   const r = (data && typeof data === 'object' ? data : {}) as SendOutcome;
-  if (r.outcome === 'nothing_queued') {
-    if (r.reason === 'message_off') return { tone: 'warning', text: HV_CARD_TEXT.messageOff };
-    return { tone: 'warning', text: HV_CARD_TEXT.alreadySent };
-  }
-  return { tone: 'success', text: inQuietHours(now) ? HV_CARD_TEXT.quietHours : HV_CARD_TEXT.queued };
+  // "Queued" only when a message was really queued (skipped and stopped rows are not counted in `queued`).
+  const queued = typeof r.queued === 'number' ? r.queued : r.outcome === 'queued' ? 1 : 0;
+  if (queued > 0) return { tone: 'success', text: inQuietHours(now) ? HV_CARD_TEXT.quietHours : HV_CARD_TEXT.queued };
+  if (r.reason === 'message_off') return { tone: 'warning', text: HV_CARD_TEXT.messageOff };
+  if (r.reason === 'not_deliverable') return { tone: 'warning', text: HV_CARD_TEXT.notDeliverable };
+  if (r.reason === 'failed') return { tone: 'warning', text: HV_CARD_TEXT.notQueued };
+  return { tone: 'warning', text: HV_CARD_TEXT.alreadySent };
 }
 
 function ChannelLine({ message }: { message: VoucherHotel['message'] }) {
@@ -189,7 +218,7 @@ function HotelRow({ hotel, fileHrefBase }: { hotel: VoucherHotel; fileHrefBase: 
         <>
           <p className="m-0 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
             <FileCheck aria-hidden="true" className="size-4 shrink-0 text-faint" />
-            <span className="text-copy">Voucher uploaded by Purchase{readyOn ? ` on ${readyOn}` : ''}</span>
+            <span className="text-copy">Voucher marked ready by Purchase{readyOn ? ` on ${readyOn}` : ''}</span>
             {fileHrefBase ? (
               <a href={`${fileHrefBase}${v.evidenceId}`} target="_blank" rel="noopener noreferrer" className={cn('font-semibold text-brand-strong underline underline-offset-4', focusRing)}>
                 {HV_CARD_TEXT.open}

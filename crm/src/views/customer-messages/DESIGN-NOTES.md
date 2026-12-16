@@ -40,7 +40,7 @@ Contract 10.3 (Deal page, Documents tab, `deal-vouchers.tsx`) and 10.4
 
 | # | Query | What came back | Adopted? | Why |
 |---|---|---|---|---|
-| 9 | `send file` | File Upload (multi-file dropzone), File Drop, File Upload (two more), Upload image button | No | All upload dropzones with progress bars. The card sends files already uploaded by Purchase, so it keeps the CRM's file line (icon, "Voucher uploaded by Purchase on …", "Open") and one confirm dialog. |
+| 9 | `send file` | File Upload (multi-file dropzone), File Drop, File Upload (two more), Upload image button | No | All upload dropzones with progress bars. The card sends files already uploaded by Purchase, so it keeps the CRM's file line (icon, "Voucher marked ready by Purchase on …", "Open") and one confirm dialog. |
 | 10 | `price table` | Pricing table, Pricing Section, Executive Pricing Plan, Pricing Table, Blueprint Tiers | No | Marketing plan cards, not a ledger. The per-service price table reuses the shared `Table` (stacks on mobile, sr-only caption, numbers right-aligned) and a totals list under it. |
 | 11 | `status badge` | Status Badge (two), Badge variants, Badge (ReUI), Styled Badges | Already in use | The existing StatusBadge (icon plus word, never colour alone) covers the per-channel send state and the "Completed" chip. No new component. |
 

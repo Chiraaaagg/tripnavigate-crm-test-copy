@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { Card, CardBody, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { PageHeader } from '@/components/ui/page-header';
-import type { DealHotelVoucherRow, DealHotelVouchers } from '@/modules/customer-messages/contracts';
+import { VOUCHER_READY_TEXT, type DealHotelVoucherRow, type DealHotelVouchers } from '@/modules/customer-messages/contracts';
 import type { ServicePriceRow, ServicePricesCard } from '@/modules/fulfilment/service-prices';
 import { StaffShell, type ShellViewer } from '@/views/StaffShell';
 import type { DecisionAction } from '@/views/accounts/supplier-forms';
@@ -99,6 +99,13 @@ const SENT: DealHotelVouchers = {
   ],
 };
 const NONE_UPLOADED: DealHotelVouchers = { ...READY, hotels: [{ ...HOTEL_1, voucher: null, message: null, taskStatus: 'in_progress' }] };
+/** Review M3: both channels of a ready voucher failed (nothing sendable; "Send again" lives on the Messages tab). */
+const FAILED: DealHotelVouchers = {
+  ...READY,
+  hotels: [{ ...HOTEL_1, message: { email: 'failed', whatsapp: 'failed' }, sentAt: null }, { ...HOTEL_2, message: { email: 'sent', whatsapp: 'sent' }, sentAt: '2026-12-19T05:12:00Z' }, HOTEL_3],
+};
+/** Review M3: a ready voucher on a hotel task that is no longer supplier confirmed (Purchase reopened it). */
+const REOPENED: DealHotelVouchers = { ...READY, hotels: [{ ...HOTEL_1, taskStatus: 'in_progress' }, HOTEL_3] };
 
 const SEND = act(A.hvSendQueued);
 
@@ -127,7 +134,10 @@ const PANEL_FILES: VoucherFile[] = [
 ];
 const STATUS_SENT: TaskCustomerMessageStatus = { taskId: TASK_ID, items: [{ evidenceId: PANEL_FILES[0]!.evidenceId, messageType: 'hotel_voucher', email: { state: 'sent' }, whatsapp: { state: 'waiting' } }] };
 const STATUS_NOT_SENT: TaskCustomerMessageStatus = { taskId: TASK_ID, items: [{ evidenceId: PANEL_FILES[0]!.evidenceId, messageType: 'hotel_voucher', email: { state: 'not_sent' }, whatsapp: { state: 'not_sent' } }] };
-const PANEL_ACTIONS = { upload: act(M.cmsgUploadOk), markReady: act(A.hvReadyAgainOk) };
+const PANEL_ACTIONS = { upload: act(M.cmsgUploadOk), markReady: act(A.hvMarkReadyOk) };
+/** The Off drain: "Send to customer" answers the 'updated' line. */
+const DRAIN_ACTIONS = { upload: act(M.cmsgUploadOk), markReady: act(A.hvReadyAgainOk) };
+const ok = (message: string): DeskResult => ({ ok: true, message }) as DeskResult;
 
 function purchase(body: ReactNode) {
   return shell(
@@ -208,13 +218,15 @@ const states: Record<string, () => ReactNode> = {
   'b6-vouchers-confirm-open': () => vouchers(salesViewer, READY, { preview: { open: true } }),
   'b6-vouchers-confirm-refused': () =>
     vouchers(salesViewer, READY, { action: act(A.hvSendBalanceDue), preview: { open: true, state: refused('not_ready', 'Balance still due. The voucher can be sent when the Deal is fully paid.') } }),
-  'b6-vouchers-queued': () => vouchers(salesViewer, SENT, { preview: { done: { data: { outcome: 'queued', queued: 2, reason: null }, at: '2026-12-19T05:12:00Z' } } }),
+  'b6-vouchers-queued': () => vouchers(salesViewer, SENT, { preview: { done: { data: { outcome: 'queued', queued: 2, skipped: 0, stopped: 0, reason: null }, at: '2026-12-19T05:12:00Z' } } }),
   'b6-vouchers-quiet-hours': () =>
     vouchers(salesViewer, { ...READY, hotels: [{ ...HOTEL_1, message: { email: 'waiting', whatsapp: 'waiting' } }, { ...HOTEL_2, message: { email: 'waiting', whatsapp: 'waiting' } }, HOTEL_3] }, {
-      preview: { done: { data: { outcome: 'queued', queued: 2, reason: null }, at: '2026-12-19T17:00:00Z' } },
+      preview: { done: { data: { outcome: 'queued', queued: 2, skipped: 0, stopped: 0, reason: null }, at: '2026-12-19T17:00:00Z' } },
     }),
-  'b6-vouchers-message-off': () => vouchers(salesViewer, READY, { action: act(A.hvSendMessageOff), preview: { done: { data: { outcome: 'nothing_queued', queued: 0, reason: 'message_off' }, at: '2026-12-19T05:12:00Z' } } }),
-  'b6-vouchers-already-sent': () => vouchers(salesViewer, SENT, { preview: { done: { data: { outcome: 'nothing_queued', queued: 0, reason: 'already_sent' }, at: '2026-12-19T05:12:00Z' } } }),
+  'b6-vouchers-message-off': () => vouchers(salesViewer, READY, { action: act(A.hvSendMessageOff), preview: { done: { data: { outcome: 'nothing_queued', queued: 0, skipped: 0, stopped: 0, reason: 'message_off' }, at: '2026-12-19T05:12:00Z' } } }),
+  'b6-vouchers-not-deliverable': () => vouchers(salesViewer, READY, { preview: { done: { data: { outcome: 'nothing_queued', queued: 0, skipped: 1, stopped: 1, reason: 'not_deliverable' }, at: '2026-12-19T05:12:00Z' } } }),
+  'b6-vouchers-not-queued': () => vouchers(salesViewer, READY, { preview: { done: { data: { outcome: 'nothing_queued', queued: 0, skipped: 0, stopped: 0, reason: 'failed' }, at: '2026-12-19T05:12:00Z' } } }),
+  'b6-vouchers-already-sent': () => vouchers(salesViewer, SENT, { preview: { done: { data: { outcome: 'nothing_queued', queued: 0, skipped: 0, stopped: 0, reason: 'already_sent' }, at: '2026-12-19T05:12:00Z' } } }),
   'b6-vouchers-sent': () => vouchers(salesViewer, SENT),
   'b6-vouchers-balance-due': () => vouchers(salesViewer, { ...READY, gate: 'balance_due' }),
   'b6-vouchers-payment-to-check': () => vouchers(salesViewer, { ...READY, gate: 'payment_to_check' }),
@@ -224,13 +236,30 @@ const states: Record<string, () => ReactNode> = {
   'b6-vouchers-switch-off': () => vouchers(salesViewer, { ...SENT, switchOn: false }),
   'b6-vouchers-read-only': () => vouchers(accountsViewer, { ...READY, canSend: false }, { action: null }),
   'b6-vouchers-none-uploaded': () => vouchers(salesViewer, NONE_UPLOADED),
+  'b6-vouchers-failed': () => vouchers(salesViewer, FAILED),
+  'b6-vouchers-reopened': () => vouchers(salesViewer, REOPENED),
   'b6-vouchers-error': () => vouchers(salesViewer, 'error'),
 
   /* Purchase "Customer voucher" panel (contract 10.4) */
   'b6-vouchers-purchase-on': () => purchase(<CustomerVoucherPanel taskId={TASK_ID} supplierConfirmed canWork files={PANEL_FILES} status={STATUS_NOT_SENT} actions={PANEL_ACTIONS} salesSends />),
   'b6-vouchers-purchase-on-upload-open': () => purchase(<CustomerVoucherPanel taskId={TASK_ID} supplierConfirmed canWork files={PANEL_FILES} status={STATUS_NOT_SENT} actions={PANEL_ACTIONS} salesSends preview={{ uploadOpen: true }} />),
   'b6-vouchers-purchase-off': () => purchase(<CustomerVoucherPanel taskId={TASK_ID} supplierConfirmed canWork files={PANEL_FILES} status={STATUS_SENT} actions={PANEL_ACTIONS} />),
-  'b6-vouchers-purchase-drain': () => purchase(<CustomerVoucherPanel taskId={TASK_ID} supplierConfirmed canWork files={PANEL_FILES} status={STATUS_NOT_SENT} actions={PANEL_ACTIONS} heldForSales={PANEL_FILES.filter((f) => f.readyAt).map((f) => f.evidenceId)} />),
+  'b6-vouchers-purchase-on-marked': () =>
+    purchase(<CustomerVoucherPanel taskId={TASK_ID} supplierConfirmed canWork files={PANEL_FILES} status={STATUS_NOT_SENT} actions={PANEL_ACTIONS} salesSends preview={{ ready: { evidenceId: PANEL_FILES[1]!.evidenceId, state: ok(VOUCHER_READY_TEXT.created) } }} />),
+  'b6-vouchers-purchase-drain': () => purchase(<CustomerVoucherPanel taskId={TASK_ID} supplierConfirmed canWork files={PANEL_FILES} status={STATUS_NOT_SENT} actions={DRAIN_ACTIONS} heldForSales={PANEL_FILES.filter((f) => f.readyAt).map((f) => f.evidenceId)} />),
+  'b6-vouchers-purchase-drain-done': () =>
+    purchase(
+      <CustomerVoucherPanel
+        taskId={TASK_ID}
+        supplierConfirmed
+        canWork
+        files={PANEL_FILES}
+        status={STATUS_NOT_SENT}
+        actions={DRAIN_ACTIONS}
+        heldForSales={[PANEL_FILES[0]!.evidenceId]}
+        preview={{ ready: { evidenceId: PANEL_FILES[0]!.evidenceId, state: ok(VOUCHER_READY_TEXT.drained) } }}
+      />,
+    ),
 
   /* Read-only "Price per service" table */
   'b6-sp-table-accounts': () => prices(accountsViewer, '/app/accounts', PRICES, 'Accounts review of the package.'),

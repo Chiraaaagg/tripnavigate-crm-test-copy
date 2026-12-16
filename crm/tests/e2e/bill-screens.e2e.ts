@@ -42,6 +42,8 @@ const STATES = [
   'b6-bills-deal-card-waiting',
   'b6-bills-deal-card-sales',
   'b6-bills-deal-card-error',
+  'b6-bills-deal-documents',
+  'b6-bills-menu-open',
   'b6-bills-settings',
   'b6-bills-settings-refused',
   'b6-bills-settings-unknown',
@@ -138,6 +140,27 @@ test.describe('Pilot check, Deal bills card, Settings', () => {
     await expect(main(page).getByText(/Balance · due/)).toBeVisible();
     await open(page, 'b6-bills-deal-card-waiting');
     await expect(main(page).getByText('Waiting for the trip work to finish').first()).toBeVisible();
+  });
+
+  test('review minor 17: the ready bill links straight to the Customer documents card, which has "Release"', async ({ page }) => {
+    await open(page, 'b6-bills-panel-ready');
+    const link = panel(page).getByRole('link', { name: 'Open Customer documents' });
+    await expect(link).toHaveAttribute('href', /\/app\/accounts\/deals\/[0-9a-f-]{36}\?tab=documents#customer-documents$/);
+    await expect(panel(page).getByText('then press “Release”')).toBeVisible();
+    await open(page, 'b6-bills-deal-documents');
+    const card = main(page).locator('#customer-documents');
+    await expect(card.getByRole('heading', { name: 'Customer documents' })).toBeVisible();
+    await expect(card.getByRole('button', { name: /^Release/ }).first()).toBeVisible();
+  });
+
+  test('review minor 22: the menu lists "Bills" only while the Bills area is open (canSeeBills)', async ({ page }) => {
+    const billsLink = (p: Page) => p.getByRole('navigation', { name: 'Main' }).locator('a[href="/app/accounts/documents"]');
+    await open(page, 'b6-bills-deal-card');
+    await expect(page.getByRole('navigation', { name: 'Main' })).toBeVisible();
+    await expect(billsLink(page)).toHaveCount(0);
+    await open(page, 'b6-bills-menu-open');
+    await expect(billsLink(page)).toHaveCount(1);
+    await expect(billsLink(page)).toHaveText(/Bills/);
   });
 
   test('Sales sees no discount line on the Deal bills card', async ({ page }) => {

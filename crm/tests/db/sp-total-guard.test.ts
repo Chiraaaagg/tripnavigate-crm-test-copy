@@ -17,6 +17,9 @@ import { LINES, PARTY, PRICES_SQL } from './booking-form-support';
  *     leave no row (the deferred check is forced to run here with SET
  *     CONSTRAINTS ... IMMEDIATE: every test is one rolled-back transaction, so
  *     a commit never happens);
+ *   - review minor 1: booking_save_draft(..., null, true) cannot remove the
+ *     total of a priced model 2 draft (priced_per_service, at once); on a
+ *     model 1 draft it still clears the total as before;
  *   - a new service removes the total; removing a service leaves the sum of the rest;
  *   - property test over random line sets: the total is the exact sum, whole
  *     paise, never negative.
@@ -44,8 +47,8 @@ const CHECKS = 'booking_version_commercials_sp_check, booking_version_service_pr
 type Exp = { item_id: string; item_no: number; basis: string; quantity: number };
 type SaveResult = { rowVersion: number; state: string; sellingTotalPaise: string | null };
 
-async function draft(items: Array<[string, unknown]> = [['hotel', HOTEL], ['activity', ACTIVITY]]) {
-  await m2.servicePricesOn(true);
+async function draft(items: Array<[string, unknown]> = [['hotel', HOTEL], ['activity', ACTIVITY]], model2 = true) {
+  await m2.servicePricesOn(model2);
   const s = await one<{ versionId: string; rowVersion: number }>(OWNER, START_SQL, [DEAL]);
   let rv = (await h.saveTravellers(OWNER, DEAL, s.rowVersion, TRAVELLERS)).rowVersion;
   const itemIds: string[] = [];
@@ -122,6 +125,38 @@ describe('the Deal total follows the rows', () => {
       expect(prices).toMatchObject({ message: 'priced_per_service', code: '55000' });
       expect(await commercials(d.versionId)).toBeNull();
       expect(await owner('select 1 from public.booking_version_price_lines where booking_version_id = $1', [d.versionId])).toEqual([]);
+    });
+  });
+
+  const NO_FACTS = JSON.stringify({ hotelName: null, city: null, checkIn: null, checkOut: null, rooms: null, roomType: null, mealPlan: null,
+    adults: null, children: null, inclusions: null, specialRequests: null, purchaseBudgetPaise: null });
+  const SAVE_DRAFT = 'select public.booking_save_draft($1, $2, $3::jsonb, $4::bigint, true) as r';
+
+  it('review minor 1: the old "no total" path cannot empty a priced model 2 draft (priced_per_service, at once)', async () => {
+    await asOwner(db, async () => {
+      const d = await draft();
+      const e = await expected(d.versionId);
+      const r = await save(d.versionId, d.rowVersion, e.map((x) => ({ itemId: x.item_id, basis: x.basis, costPaise: null, markupPaise: '100000' })));
+      const before = await commercials(d.versionId);
+      expect(before?.t).toBe(r.sellingTotalPaise);
+      const refused = await atCommit(OWNER, SAVE_DRAFT, [d.versionId, r.rowVersion, NO_FACTS, null]);
+      expect(refused).toMatchObject({ message: 'priced_per_service', code: '55000' });
+      expect(await commercials(d.versionId)).toEqual(before);
+    });
+  });
+
+  it('review minor 1: on a model 1 draft the old command still sets, then clears, the total; the checks pass', async () => {
+    await asOwner(db, async () => {
+      const one1 = await draft([['hotel', HOTEL]], false);
+      expect((await owner<{ m: number }>('select pricing_model as m from public.booking_versions where id = $1', [one1.versionId]))[0]!.m).toBe(1);
+      await h.run(OWNER, SAVE_DRAFT, [one1.versionId, one1.rowVersion, NO_FACTS, '9900000']);
+      await resetActor(db);
+      expect((await commercials(one1.versionId))?.t).toBe('9900000');
+      await h.run(OWNER, SAVE_DRAFT, [one1.versionId, await m2.versionRv(one1.versionId), NO_FACTS, null]);
+      await resetActor(db);
+      expect(await commercials(one1.versionId)).toBeNull();
+      await db.exec(`set constraints ${CHECKS} immediate`);
+      await db.exec(`set constraints ${CHECKS} deferred`);
     });
   });
 

@@ -230,6 +230,10 @@ export const DealHotelVouchersSchema = z.object({
 
 export const DealHotelVoucherSendResultSchema = z.object({
   outcome: z.enum(['queued', 'nothing_queued']),
+  // Only rows really queued to go out (migration 20261221000300); skipped (no usable address) and stopped
+  // (opted out) are counted apart. Older databases send neither count: read as 0.
   queued: z.number().int().min(0),
-  reason: z.enum(['message_off', 'already_sent']).nullable(),
+  skipped: z.number().int().min(0).default(0),
+  stopped: z.number().int().min(0).default(0),
+  reason: z.enum(['message_off', 'already_sent', 'not_deliverable', 'failed']).nullable(),
 });

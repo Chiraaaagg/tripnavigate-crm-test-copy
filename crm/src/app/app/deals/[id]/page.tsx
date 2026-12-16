@@ -1,11 +1,14 @@
 import type { Metadata } from 'next';
 import { resendCustomerMessageAction, restartWhatsappAction, sendDealHotelVouchersAction, setDealMessagePrefsAction } from '@/modules/customer-messages/server/actions';
-import { loadDealCustomerMessages, loadDealHotelVouchers } from '@/modules/customer-messages/server/queries';
+import { loadDealCustomerMessages, loadDealHotelVouchers, loadSalesSendsVoucher } from '@/modules/customer-messages/server/queries';
 import { hotelVoucherFileHrefBase } from '@/modules/customer-messages/server/voucher-file';
 import { DealCustomerMessagesCard } from '@/views/customer-messages/deal-card';
 import { DealHotelVouchersCard } from '@/views/customer-messages/deal-vouchers';
 import { isHiddenArea } from '@/app/app/hidden-areas';
 import { loadDealBillSummary } from '@/modules/customer-documents/server/official-refs-bills';
+import { billsOpenFor } from '@/modules/customer-documents/server/bills-gate';
+import { loadDealDocuments as loadCustomerDocuments } from '@/modules/customer-documents/server/queries';
+import { customerDocumentsCard } from '@/app/app/accounts/acc2-cards';
 import { loadDealCompletion } from '@/modules/deals/server/completion';
 import { loadServicePricesCard } from '@/modules/fulfilment/server/service-prices-load';
 import { DealBillsCard } from '@/views/customer-documents/deal-bills-card';
@@ -107,7 +110,16 @@ export default async function DealPage({
   );
   // Issues batch 6 (contract 10.6): "Completed" beside the status, on every tab; started with the deal read like
   // the others (no money in it; never asked for a desk-only viewer). null on any failure: no chip.
-  const completionRead = deskOnly ? Promise.resolve(null) : loadDealCompletion(staff, id).catch(() => null);
+  // The chip belongs to the Bills release: it shows only while customer documents (the bills switch) is On for the
+  // Deal's company, read from the Deal's own customer documents read (`enabled`, authz.cdoc_enabled; null for anyone
+  // who is not Accounts, the branch Manager or the Sales owner). That read is made only for a Deal that is completed,
+  // so with every batch 6 switch Off the page looks as it does today.
+  const completionRead =
+    deskOnly || isHiddenArea('customer_documents')
+      ? Promise.resolve(null)
+      : loadDealCompletion(staff, id)
+          .then(async (c) => (c?.completed && (await loadCustomerDocuments(staff, id))?.enabled === true ? c : null))
+          .catch(() => null);
   // Tab-only reads, started early only when the address names the tab (speed plan C4); otherwise started
   // below once the open tab is known. A tab named in the address that turns out to be refused only costs a read.
   const readSettings = () =>
@@ -399,12 +411,26 @@ export default async function DealPage({
   const servicePrices = current === 'money' && moneyReader && !deskOnly ? await loadServicePricesCard(staff, deal.id).catch(() => null) : null;
   // Issues batch 6 (contract 10.3, 10.6): the Hotel vouchers and Bills cards under the Documents tab's file list,
   // for customer-money readers only. With every batch 6 switch Off nothing here shows: the vouchers card hides while
-  // its switch is Off, the bills read is not made while the Bills area is closed, and a Deal with no bill has no card.
+  // its switch is Off, the bills read is not made while the Bills area is hidden, and a Deal with no bill has no card.
+  // A failed read shows its error card only while the feature is On (the voucher switch; the Bills area for this
+  // person), so a passing failure with the switches Off draws nothing new (review minor 12).
   let documentsExtra: ReactNode;
   if (current === 'documents' && moneyReader && !deskOnly) {
-    const [vouchers, bills] = await Promise.all([
+    const [vouchersRead, billsRead, customerDocs] = await Promise.all([
       loadDealHotelVouchers(staff, deal.id).catch(() => 'error' as const),
       isHiddenArea('customer_documents') ? Promise.resolve(null) : loadDealBillSummary(staff, deal.id).catch(() => 'error' as const),
+      // Review minor 17 (lead decision): the Customer documents card with "Release" (manual release, unchanged), beside
+      // the Bills card, only while the Bills area is open for this person (Accounts, branch Manager; never Sales) and
+      // customer documents is On for the Deal's company. Off: no read beyond the gate, nothing shown.
+      billsOpenFor(staff).then((open) =>
+        open
+          ? customerDocumentsCard(staff, deal.id, { moneyReader, numberPrefix: deal.source?.sourceDealId ?? deal.reference, onlyWhenEnabled: true }).catch(() => null)
+          : null,
+      ),
+    ]);
+    const [vouchers, bills] = await Promise.all([
+      vouchersRead === 'error' ? loadSalesSendsVoucher(staff).then((on) => (on ? vouchersRead : null)) : Promise.resolve(vouchersRead),
+      billsRead === 'error' ? billsOpenFor(staff).then((open) => (open ? billsRead : null)) : Promise.resolve(billsRead),
     ]);
     const billSummary = bills as DealBillSummary | 'error' | null;
     const vouchersCard =
@@ -418,10 +444,11 @@ export default async function DealPage({
       );
     const billsCard =
       billSummary === null || (billSummary !== 'error' && billSummary.bills.length === 0) ? null : <DealBillsCard summary={billSummary} />;
-    documentsExtra = vouchersCard || billsCard ? (
+    documentsExtra = vouchersCard || billsCard || customerDocs ? (
       <>
         {vouchersCard}
         {billsCard}
+        {customerDocs}
       </>
     ) : undefined;
   }

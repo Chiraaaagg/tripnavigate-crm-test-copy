@@ -153,6 +153,10 @@ describe('row checks', () => {
     const { w } = work([HOTEL], typed([HOTEL], { [rowKey(HOTEL)]: ['12.345', '1'] }));
     expect(w[0]).toMatchObject({ problem: 'Use rupees, 0 or more, with up to 2 decimals.', problemColumn: 'cost' });
   });
+  it('a bad markup keeps the markup words (a markup may be below zero; review minor 2)', () => {
+    const { w } = work([HOTEL], typed([HOTEL], { [rowKey(HOTEL)]: ['12000', '1.234'] }));
+    expect(w[0]).toMatchObject({ problem: 'Type the markup in rupees, for example 2000 or -500.', problemColumn: 'markup' });
+  });
   it('flags below cost without blocking the save', () => {
     const { w, blocks, totals } = work([HOTEL], typed([HOTEL], { [rowKey(HOTEL)]: ['15000', '-1000'] }));
     expect(w[0]).toMatchObject({ below: true, problem: null, sellingPaise: '1400000' });
@@ -164,6 +168,15 @@ describe('blocks and the ready row (contract 8.3)', () => {
   it('heads a hotel with its nights', () => {
     const { blocks } = work([HOTEL], spInitial(card([HOTEL])));
     expect(blocks[0]!.heading).toBe('Hotel 1 · Sample Hill Resort · Mount Abu · 2 nights');
+  });
+  it('uses the contract form when the facts name the hotel and the airports (review minor 4)', () => {
+    const items = [
+      item(1, 'hotel', { hotelName: 'Hilltone', city: 'Mount Abu', checkIn: '2026-12-20', checkOut: '2026-12-22' }),
+      item(2, 'transfer'),
+      item(3, 'flight', { segments: [{ from: 'JDH', to: 'BOM', date: '2026-12-20' }] }),
+    ];
+    const { blocks } = work([HOTEL, CAR, FLIGHT_A], spInitial(card([HOTEL, CAR, FLIGHT_A])), items);
+    expect(blocks.map((b) => b.heading)).toEqual(['Hotel 1 · Hilltone, Mount Abu · 2 nights', 'Car 1 · Udaipur to Mount Abu', 'Flight 1 · JDH – BOM']);
   });
   it('a per-traveller service with nobody picked comes first in the gap', () => {
     const items = [...ITEMS, item(5, 'activity', {}, [])];

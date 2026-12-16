@@ -58,7 +58,17 @@
 --
 -- Refusal tokens: 42501 not_authorized; 22023 invalid_input (hints requestId,
 -- evidenceIds); 55000 feature_off; 55000 not_ready (hint = the gate code, or
--- file). purchase_voucher_mark_ready: unchanged.
+-- file); PT409 request_conflict (same request id, another person or other
+-- files). purchase_voucher_mark_ready: unchanged.
+-- Review fixes (review-batch6-db.md, 17 December 2026) of the send:
+--   minor 2: queued counts only rows inserted as queued; the result adds
+--     skipped and stopped counts and, when nothing is queued, the reasons
+--     not_deliverable (rows inserted but none can go out) and failed (the
+--     queue raised) besides message_off and already_sent;
+--   minor 3: only the newest ready file of an open hotel task is accepted;
+--   minor 4: p_request_id replays the first result through
+--     authz.finance_replay / finance_remember (command
+--     'deal_hotel_voucher_send'); a replay writes no second audit row.
 -- Audit: messages.voucher_sent_by_sales, entity deal: {dealId, evidenceIds,
 -- queued}; messages.voucher_ready as before, plus "sentBy": "sales" (On) or
 -- "drained": true (Off, file queued late). Never an amount.
@@ -205,6 +215,12 @@ declare
   v_ev record;
   v_n integer;
   v_queued integer := 0;
+  v_skipped integer := 0;
+  v_stopped integer := 0;
+  v_failed integer := 0;
+  v_before uuid[];
+  v_payload jsonb;
+  v_result jsonb;
 begin
   if p_deal_id is null or not authz.hv_can_send(p_deal_id) then
     raise exception 'not_authorized' using errcode = '42501';
@@ -222,17 +238,32 @@ begin
   end if;
   -- A receipt reversal cannot interleave with the gate.
   v_deal := authz.finance_lock_deal(p_deal_id);
+  -- Review minor 4 (17 December 2026): a repeat with the same request id
+  -- replays the first result (same outcome and counts) and writes nothing.
+  v_payload := jsonb_build_object('dealId', v_deal.id,
+    'evidenceIds', (select jsonb_agg(x order by x) from unnest(p_evidence_ids) x));
+  v_result := authz.finance_replay(v_deal.legal_entity_id, p_request_id, 'deal_hotel_voucher_send', v_payload);
+  if v_result is not null then
+    return (v_result - 'firstOutcome') || jsonb_build_object('outcome', v_result->'firstOutcome');
+  end if;
   v_gate := authz.hv_gate(v_deal.id);
   if v_gate is not null then
     raise exception 'not_ready' using errcode = '55000', hint = v_gate;
   end if;
   -- All or nothing: every file is a ready, stored voucher of a confirmed hotel task of this Deal.
+  -- Review minor 3 (17 December 2026): and the file the read offers: the
+  -- newest ready file of an open hotel task (same order as deal_hotel_vouchers).
   if exists (select 1 from unnest(p_evidence_ids) x(id)
              where not exists (select 1 from public.purchase_evidence e
                                join public.fulfilment_tasks t on t.id = e.task_id
                                where e.id = x.id and t.deal_id = v_deal.id and e.kind = 'customer_voucher'
                                  and e.status = 'stored' and e.customer_ready_at is not null
-                                 and t.status in ('supplier_confirmed', 'completed'))) then
+                                 and t.status in ('supplier_confirmed', 'completed')
+                                 and t.service_purpose = 'hotel' and t.closed_state is null
+                                 and not exists (select 1 from public.purchase_evidence n
+                                                 where n.task_id = e.task_id and n.kind = 'customer_voucher'
+                                                   and n.status = 'stored' and n.customer_ready_at is not null
+                                                   and (n.customer_ready_at, n.id) > (e.customer_ready_at, e.id)))) then
     raise exception 'not_ready' using errcode = '55000', hint = 'file';
   end if;
   for v_ev in
@@ -241,25 +272,46 @@ begin
   loop
     -- The staff step never fails on a queue error (plan C12). A file already
     -- queued under its event key is not queued twice (D11).
+    v_before := array(select m.id from public.customer_messages m
+                      where m.deal_id = v_deal.id and m.message_type = 'hotel_voucher' and m.event_key = 'voucher:' || v_ev.id::text);
     begin
       v_n := authz.cmsg_enqueue_core(v_deal.id, 'hotel_voucher', 'voucher:' || v_ev.id::text, authz.cmsg_hotel_params(v_ev.task_id),
         jsonb_build_object('source', 'purchase_evidence', 'id', v_ev.id), null, 'cmsg_hotel_voucher_sales', null, null, null);
     exception when others then
       perform authz.cmsg_note_failure('hotel_voucher', sqlstate);
+      v_failed := v_failed + 1;
       v_n := 0;
     end;
-    v_queued := v_queued + coalesce(v_n, 0);
+    -- Review minor 2 (17 December 2026): only rows really queued count as
+    -- queued; rows inserted as skipped (no address) or stopped (opted out)
+    -- are counted apart.
+    if coalesce(v_n, 0) > 0 then
+      select v_queued + count(*) filter (where m.status = 'queued'),
+             v_skipped + count(*) filter (where m.status = 'skipped'),
+             v_stopped + count(*) filter (where m.status = 'stopped')
+      into v_queued, v_skipped, v_stopped
+      from public.customer_messages m
+      where m.deal_id = v_deal.id and m.message_type = 'hotel_voucher' and m.event_key = 'voucher:' || v_ev.id::text
+        and m.id <> all (v_before);
+    end if;
   end loop;
   perform authz.write_audit('messages.voucher_sent_by_sales', v_deal.legal_entity_id, v_deal.branch_id, 'deal', v_deal.id, null,
     jsonb_build_object('dealId', v_deal.id,
       'evidenceIds', (select jsonb_agg(x order by x) from unnest(p_evidence_ids) x), 'queued', v_queued));
-  return jsonb_build_object(
+  v_result := jsonb_build_object(
     'outcome', case when v_queued > 0 then 'queued' else 'nothing_queued' end,
     'queued', v_queued,
+    'skipped', v_skipped,
+    'stopped', v_stopped,
     'reason', case when v_queued > 0 then null
+                   when v_skipped + v_stopped > 0 then 'not_deliverable'
+                   when v_failed > 0 then 'failed'
                    when not authz.cmsg_switch_on(v_deal.legal_entity_id, 'hotel_voucher', 'email')
                         and not authz.cmsg_switch_on(v_deal.legal_entity_id, 'hotel_voucher', 'whatsapp') then 'message_off'
                    else 'already_sent' end);
+  perform authz.finance_remember(v_deal.legal_entity_id, p_request_id, 'deal_hotel_voucher_send', v_payload,
+    v_result || jsonb_build_object('firstOutcome', v_result->'outcome'));
+  return v_result;
 end;
 $$;
 comment on function public.deal_hotel_voucher_send(uuid, uuid[], uuid) is
@@ -291,6 +343,7 @@ declare
   v_task public.fulfilment_tasks%rowtype;
   v_ev public.purchase_evidence%rowtype;
   v_sales boolean := authz.hv_on();  -- B6 (20261221000300)
+  v_n integer;  -- B6 (20261221000300, review minor 9)
 begin
   if not coalesce(authz.session_ok(), false) then
     raise exception 'not_authorized' using errcode = '42501';
@@ -312,10 +365,13 @@ begin
        and not exists (select 1 from public.customer_messages m  -- B6 (20261221000300)
                        where m.deal_id = v_task.deal_id and m.message_type = 'hotel_voucher'  -- B6 (20261221000300)
                          and m.event_key = 'voucher:' || v_ev.id::text) then  -- B6 (20261221000300)
-      perform authz.cmsg_enqueue(v_task.deal_id, 'hotel_voucher', 'voucher:' || v_ev.id::text, authz.cmsg_hotel_params(v_task.id),  -- B6 (20261221000300)
+      v_n := authz.cmsg_enqueue(v_task.deal_id, 'hotel_voucher', 'voucher:' || v_ev.id::text, authz.cmsg_hotel_params(v_task.id),  -- B6 (20261221000300)
         jsonb_build_object('source', 'purchase_evidence', 'id', v_ev.id));  -- B6 (20261221000300)
-      perform authz.write_audit('messages.voucher_ready', v_task.legal_entity_id, v_task.branch_id, 'purchase_evidence', v_ev.id,  -- B6 (20261221000300)
-        null, jsonb_build_object('taskId', v_task.id, 'evidenceId', v_ev.id, 'drained', true));  -- B6 (20261221000300)
+      -- Review minor 9: no audit row when nothing was inserted (message switch Off: the next press drains again).
+      if coalesce(v_n, 0) > 0 then  -- B6 (20261221000300, review minor 9)
+        perform authz.write_audit('messages.voucher_ready', v_task.legal_entity_id, v_task.branch_id, 'purchase_evidence', v_ev.id,  -- B6 (20261221000300)
+          null, jsonb_build_object('taskId', v_task.id, 'evidenceId', v_ev.id, 'drained', true));  -- B6 (20261221000300)
+      end if;  -- B6 (20261221000300, review minor 9)
       return jsonb_build_object('outcome', 'updated', 'evidenceId', v_ev.id, 'readyAt', v_ev.customer_ready_at);  -- B6 (20261221000300)
     end if;  -- B6 (20261221000300)
     return jsonb_build_object('outcome', 'existing', 'evidenceId', v_ev.id, 'readyAt', v_ev.customer_ready_at);

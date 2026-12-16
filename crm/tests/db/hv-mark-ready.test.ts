@@ -14,7 +14,9 @@ import { SQL3, acc3Helpers } from './acc3-support';
  *     says sentBy sales;
  *   - drain rule: a file marked ready while On and never sent is queued when
  *     Purchase presses again after the switch is turned Off (outcome updated,
- *     audit drained true); a further press returns existing;
+ *     audit drained true); a further press returns existing; with the
+ *     message switch Off a drain press queues nothing and writes no audit
+ *     row (review minor 9);
  *   - refusals unchanged (file, not_confirmed, not_authorized);
  *   - integration (lead, 17 December 2026): the drain is limited to files
  *     marked ready while the switch was On (audit sentBy sales). A file marked
@@ -152,6 +154,21 @@ describe('switch On: Sales sends', () => {
     });
   });
 
+  it('review minor 9: a drain press while the hotel_voucher message is Off queues nothing and writes no audit row', async () => {
+    await asOwner(db, async () => {
+      const task = await confirmedHotel();
+      await salesSends(true);
+      const ev = await voucherFile(task);
+      await mark(ev);
+      await salesSends(false);
+      await owner(`update public.customer_message_switches set enabled = false where message_type = 'hotel_voucher'`);
+      await mark(ev);
+      await mark(ev);
+      expect(await h.messages(DEAL, 'hotel_voucher')).toEqual([]);
+      expect((await voucherAudits(ev)).map((a) => a.details)).toEqual([{ taskId: task, evidenceId: ev, sentBy: 'sales' }]);
+    });
+  });
+
   it('a file already sent by Sales is not queued again by the drain', async () => {
     await asOwner(db, async () => {
       const task = await confirmedHotel();
@@ -163,7 +180,7 @@ describe('switch On: Sales sends', () => {
       expect(sent.queued).toBeGreaterThan(0);
       await salesSends(false);
       expect((await mark(ev)).outcome).toBe('existing');
-      expect((await h.messages(DEAL, 'hotel_voucher')).length).toBe(sent.queued);
+      expect((await h.messages(DEAL, 'hotel_voucher')).filter((m) => m.status === 'queued').length).toBe(sent.queued);
     });
   });
 });

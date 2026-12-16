@@ -214,7 +214,8 @@ export function spWorkRows(card: Pick<ServicePricesCard, 'rows'>, values: SpValu
       let problem: string | null = null;
       let problemColumn: SpRowWork['problemColumn'] = null;
       if (math.error === 'cost_invalid') [problem, problemColumn] = [SP_TEXT.badAmount, 'cost'];
-      else if (math.error === 'markup_invalid') [problem, problemColumn] = [SP_TEXT.badAmount, 'markup'];
+      // A markup may be below zero (a price below cost), so the markup box keeps its own words (review minor 2).
+      else if (math.error === 'markup_invalid') [problem, problemColumn] = [SERVICE_PRICE_ROW_ERROR_TEXT.markup_invalid, 'markup'];
       else if (math.error === 'markup_needed') [problem, problemColumn] = [`Type the markup for ${name}.`, 'markup'];
       else if (math.error) [problem, problemColumn] = [SERVICE_PRICE_ROW_ERROR_TEXT[math.error], 'markup'];
       return { row, key, typed, postedCost, sellingPaise: math.sellingPaise, linePaise: serviceLineTotalPaise(math.sellingPaise, row.quantity), below: !math.error && servicePriceBelowCost(math), problem, problemColumn };
@@ -244,6 +245,30 @@ function nightsOf(item: BookingFormServiceItemView | undefined): number | null {
   return stayNights(typeof f.checkIn === 'string' ? f.checkIn : null, typeof f.checkOut === 'string' ? f.checkOut : null);
 }
 
+const factText = (v: unknown): string => (typeof v === 'string' ? v.trim() : '');
+
+/**
+ * The place part of a block heading in the contract's form (10.2, review minor 4): "Hilltone, Mount Abu" for a
+ * hotel and "JDH – BOM" for a flight, from the item's facts; any other service (or missing facts) keeps the
+ * service title as Trip & services stores it.
+ */
+function placeOf(serviceType: ServiceType, item: BookingFormServiceItemView | undefined, title: string): string {
+  const f = item?.facts ?? {};
+  if (serviceType === 'hotel') {
+    const hotel = factText(f.hotelName);
+    const city = factText(f.city);
+    if (hotel) return city && !hotel.includes(city) ? `${hotel}, ${city}` : hotel;
+  }
+  if (serviceType === 'flight' && Array.isArray(f.segments)) {
+    const stops: string[] = [];
+    for (const seg of f.segments as Array<Record<string, unknown>>) {
+      for (const code of [factText(seg?.from), factText(seg?.to)]) if (code && stops[stops.length - 1] !== code) stops.push(code);
+    }
+    if (stops.length >= 2) return stops.join(' – ');
+  }
+  return title.trim();
+}
+
 /** One block per service, in item order, including per-traveller services that have no rows yet. */
 export function spBlocks(card: Pick<ServicePricesCard, 'rows' | 'staleRows'>, work: readonly SpRowWork[], items: readonly BookingFormServiceItemView[], names: SpNames): SpServiceBlock[] {
   const byItem = new Map<string, SpRowWork[]>();
@@ -255,7 +280,8 @@ export function spBlocks(card: Pick<ServicePricesCard, 'rows' | 'staleRows'>, wo
     const item = items.find((i) => i.itemId === itemId);
     const nights = serviceType === 'hotel' ? nightsOf(item) : null;
     const name = nameOf(names, itemNo);
-    const base = title.trim() ? serviceLabel({ serviceType, itemNo, title }, name) : name;
+    const place = placeOf(serviceType, item, title);
+    const base = place ? serviceLabel({ serviceType, itemNo, title: place }, name) : name;
     const heading = nights ? `${base} · ${nights} ${nights === 1 ? 'night' : 'nights'}` : base;
     const priced = rows.length > 0 && rows.every((r) => r.sellingPaise !== null);
     const gross = priced ? rows.reduce((s, r) => s + BigInt(r.linePaise ?? '0'), 0n).toString() : null;
@@ -400,8 +426,9 @@ export function PricePerServiceCard({
     rowVersion: view.version?.rowVersion ?? card.rowVersion,
     saveable: false,
     tracksDirty: true,
-    // A reload after the services changed: rows that still exist keep what was typed.
-    merge: (current, incoming) => ({ rows: Object.fromEntries(Object.entries(incoming.rows).map(([k, v]) => [k, current.rows[k] ?? v])), discounts: incoming.discounts }),
+    // No merge (review minor 1): new server values replace only a clean form, so a clean form shows the newest stored
+    // prices. After a refused save ("lines") the form is dirty and keeps what was typed; rows the services added
+    // show empty (spWorkRows reads a missing row as empty) and removed rows are no longer posted.
   });
   const values = f.values;
   const names = useMemo(() => spNames(items, card.rows), [items, card.rows]);
@@ -424,8 +451,11 @@ export function PricePerServiceCard({
   };
   const setDiscount = (key: string, patch: Partial<SpDiscountTyped>) => f.setValues((v) => ({ ...v, discounts: v.discounts.map((d) => (d.key === key ? { ...d, ...patch } : d)) }));
   const removeDiscount = (key: string, n: number) => {
+    // The cursor goes to the line that moved up into this place, else the line before, else "Add a discount".
+    const left = values.discounts.length - 1;
+    const target = n < left ? spDiscountId(n, 'amount') : n > 0 ? spDiscountId(n - 1, 'amount') : 'sp-add-discount';
     f.setValues((v) => ({ ...v, discounts: v.discounts.filter((d) => d.key !== key) }));
-    requestAnimationFrame(() => (document.getElementById(n > 0 ? spDiscountId(n - 1, 'amount') : 'sp-add-discount') ?? document.getElementById('sp-discounts-heading'))?.focus());
+    requestAnimationFrame(() => (document.getElementById(target) ?? document.getElementById('sp-discounts-heading') ?? document.getElementById('price-heading'))?.focus());
   };
 
   // Refused field names from the server (costRupees[…], markupRupees[…], discountItemId[n], discountRupees[n]).
@@ -444,7 +474,7 @@ export function PricePerServiceCard({
     () => [
       ...card.rows.flatMap((r) => [
         { field: `costRupees[${rowKey(r)}]`, id: spFieldId(rowKey(r), 'cost'), label: `${spFieldName(r, 'cost', names)}: ${SP_TEXT.badAmount}` },
-        { field: `markupRupees[${rowKey(r)}]`, id: spFieldId(rowKey(r), 'markup'), label: `${spFieldName(r, 'markup', names)}: ${SP_TEXT.badAmount}` },
+        { field: `markupRupees[${rowKey(r)}]`, id: spFieldId(rowKey(r), 'markup'), label: `${spFieldName(r, 'markup', names)}: ${SERVICE_PRICE_ROW_ERROR_TEXT.markup_invalid}` },
       ]),
       ...values.discounts.flatMap((_, n) => [
         { field: `discountItemId[${n}]`, id: spDiscountId(n, 'item'), label: `${SP_TEXT.takeItOff}: ${SERVICE_DISCOUNT_ERROR_TEXT.unknown_service}` },
@@ -549,99 +579,100 @@ export function PricePerServiceCard({
             </div>
           ))}
 
-          <section aria-labelledby="sp-discounts-heading" className="mt-5 border-t border-line pt-4">
-            <div className="flex flex-wrap items-center justify-between gap-2.5">
-              <h4 id="sp-discounts-heading" tabIndex={-1} className="m-0 text-base font-semibold text-ink outline-none">
-                {SP_TEXT.discounts}
-              </h4>
-              {canAddDiscount ? (
-                <Button id="sp-add-discount" size="sm" onClick={addDiscount}>
-                  <Plus aria-hidden="true" />
-                  {SP_TEXT.addDiscount}
-                </Button>
-              ) : null}
-            </div>
-            {values.discounts.length > 0 ? (
-              <ul className="m-0 mt-3 flex list-none flex-col gap-3 p-0">
-                {values.discounts.map((d, n) => {
-                  const block = blocks.find((x) => x.itemId === d.itemId);
-                  const problem = totals.discountProblems.find((p) => p.key === d.key) ?? null;
-                  const itemWrong = refused(`discountItemId[${n}]`) || problem?.column === 'item';
-                  const amountWrong = refused(`discountRupees[${n}]`) || problem?.column === 'amount';
-                  const options = pricedBlocks.filter((x) => x.itemId === d.itemId || !usedItems.has(x.itemId));
-                  const hint = spDiscountHint(block, blocks, flightsSeparate);
-                  const errId = `${spDiscountId(n, 'amount')}-error`;
-                  const hintId = `${spDiscountId(n, 'amount')}-hint`;
-                  return (
-                    <li key={d.key} data-discount-line={n} className="m-0 rounded-control border border-line p-3">
-                      <div className="grid grid-cols-[minmax(0,1.6fr)_minmax(7rem,1fr)_auto] items-end gap-2.5 max-sm:grid-cols-1">
-                        <div className="flex min-w-0 flex-col gap-1">
-                          <label htmlFor={spDiscountId(n, 'item')} className="text-sm font-medium text-copy">
-                            {SP_TEXT.takeItOff}
-                          </label>
-                          <Select
-                            id={spDiscountId(n, 'item')}
-                            name={`discountItemId[${n}]`}
-                            value={d.itemId}
-                            disabled={!editable}
-                            invalid={itemWrong}
-                            aria-describedby={itemWrong && problem ? errId : hint ? hintId : undefined}
-                            onChange={(e) => setDiscount(d.key, { itemId: e.target.value })}
-                          >
-                            {d.itemId === '' ? <option value="">{SP_TEXT.pickService}</option> : null}
-                            {d.itemId !== '' && !options.some((o) => o.itemId === d.itemId) ? <option value={d.itemId}>{block?.heading ?? SP_TEXT.pickService}</option> : null}
-                            {options.map((o) => (
-                              <option key={o.itemId} value={o.itemId}>
-                                {o.heading}
-                              </option>
-                            ))}
-                          </Select>
+          {/* Shown once a discount can be added or exists (review minor 3: little helper text). */}
+          {canAddDiscount || hasDiscount ? (
+            <section aria-labelledby="sp-discounts-heading" className="mt-5 border-t border-line pt-4">
+              <div className="flex flex-wrap items-center justify-between gap-2.5">
+                <h4 id="sp-discounts-heading" tabIndex={-1} className="m-0 text-base font-semibold text-ink outline-none">
+                  {SP_TEXT.discounts}
+                </h4>
+                {canAddDiscount ? (
+                  <Button id="sp-add-discount" size="sm" onClick={addDiscount}>
+                    <Plus aria-hidden="true" />
+                    {SP_TEXT.addDiscount}
+                  </Button>
+                ) : null}
+              </div>
+              {values.discounts.length > 0 ? (
+                <ul className="m-0 mt-3 flex list-none flex-col gap-3 p-0">
+                  {values.discounts.map((d, n) => {
+                    const block = blocks.find((x) => x.itemId === d.itemId);
+                    const problem = totals.discountProblems.find((p) => p.key === d.key) ?? null;
+                    const itemWrong = refused(`discountItemId[${n}]`) || problem?.column === 'item';
+                    const amountWrong = refused(`discountRupees[${n}]`) || problem?.column === 'amount';
+                    const options = pricedBlocks.filter((x) => x.itemId === d.itemId || !usedItems.has(x.itemId));
+                    const hint = spDiscountHint(block, blocks, flightsSeparate);
+                    const errId = `${spDiscountId(n, 'amount')}-error`;
+                    const hintId = `${spDiscountId(n, 'amount')}-hint`;
+                    return (
+                      <li key={d.key} data-discount-line={n} className="m-0 rounded-control border border-line p-3">
+                        <div className="grid grid-cols-[minmax(0,1.6fr)_minmax(7rem,1fr)_auto] items-end gap-2.5 max-sm:grid-cols-1">
+                          <div className="flex min-w-0 flex-col gap-1">
+                            <label htmlFor={spDiscountId(n, 'item')} className="text-sm font-medium text-copy">
+                              {SP_TEXT.takeItOff}
+                            </label>
+                            <Select
+                              id={spDiscountId(n, 'item')}
+                              name={`discountItemId[${n}]`}
+                              value={d.itemId}
+                              disabled={!editable}
+                              invalid={itemWrong}
+                              aria-describedby={itemWrong && problem ? errId : hint ? hintId : undefined}
+                              onChange={(e) => setDiscount(d.key, { itemId: e.target.value })}
+                            >
+                              {d.itemId === '' ? <option value="">{SP_TEXT.pickService}</option> : null}
+                              {d.itemId !== '' && !options.some((o) => o.itemId === d.itemId) ? <option value={d.itemId}>{block?.heading ?? SP_TEXT.pickService}</option> : null}
+                              {options.map((o) => (
+                                <option key={o.itemId} value={o.itemId}>
+                                  {o.heading}
+                                </option>
+                              ))}
+                            </Select>
+                          </div>
+                          <div className="flex min-w-0 flex-col gap-1">
+                            <label htmlFor={spDiscountId(n, 'amount')} className="text-sm font-medium text-copy">
+                              {SP_TEXT.discountAmount}
+                            </label>
+                            <MoneyInput
+                              id={spDiscountId(n, 'amount')}
+                              name={`discountRupees[${n}]`}
+                              aria-label={`Discount on ${block?.name ?? 'the service'}, rupees`}
+                              aria-describedby={[amountWrong && problem ? errId : null, hint ? hintId : null].filter(Boolean).join(' ') || undefined}
+                              value={d.amount}
+                              disabled={!editable}
+                              invalid={amountWrong}
+                              onChange={(e) => setDiscount(d.key, { amount: e.target.value })}
+                            />
+                          </div>
+                          {editable ? (
+                            <Button size="sm" variant="ghost" onClick={() => removeDiscount(d.key, n)} aria-label={`${SP_TEXT.remove} the discount on ${block?.name ?? 'this service'}`}>
+                              <Trash2 aria-hidden="true" />
+                              {SP_TEXT.remove}
+                            </Button>
+                          ) : null}
                         </div>
-                        <div className="flex min-w-0 flex-col gap-1">
-                          <label htmlFor={spDiscountId(n, 'amount')} className="text-sm font-medium text-copy">
-                            {SP_TEXT.discountAmount}
-                          </label>
-                          <MoneyInput
-                            id={spDiscountId(n, 'amount')}
-                            name={`discountRupees[${n}]`}
-                            aria-label={`Discount on ${block?.name ?? 'the service'}, rupees`}
-                            aria-describedby={[amountWrong && problem ? errId : null, hint ? hintId : null].filter(Boolean).join(' ') || undefined}
-                            value={d.amount}
-                            disabled={!editable}
-                            invalid={amountWrong}
-                            onChange={(e) => setDiscount(d.key, { amount: e.target.value })}
-                          />
-                        </div>
-                        {editable ? (
-                          <Button size="sm" variant="ghost" onClick={() => removeDiscount(d.key, n)} aria-label={`${SP_TEXT.remove} the discount on ${block?.name ?? 'this service'}`}>
-                            <Trash2 aria-hidden="true" />
-                            {SP_TEXT.remove}
-                          </Button>
+                        {hint ? (
+                          <p id={hintId} className="m-0 mt-2 text-sm text-quiet">
+                            {hint}
+                          </p>
                         ) : null}
-                      </div>
-                      {hint ? (
-                        <p id={hintId} className="m-0 mt-2 text-sm text-quiet">
-                          {hint}
-                        </p>
-                      ) : null}
-                      {problem ? (
-                        <p id={errId} className="m-0 mt-1.5 flex items-start gap-1 text-sm font-medium text-status-danger">
-                          <CircleAlert aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
-                          {problem.text}
-                        </p>
-                      ) : null}
-                    </li>
-                  );
-                })}
-              </ul>
-            ) : (
-              <p className="m-0 mt-2 text-sm text-quiet">No discount.</p>
-            )}
-          </section>
+                        {problem ? (
+                          <p id={errId} className="m-0 mt-1.5 flex items-start gap-1 text-sm font-medium text-status-danger">
+                            <CircleAlert aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
+                            {problem.text}
+                          </p>
+                        ) : null}
+                      </li>
+                    );
+                  })}
+                </ul>
+              ) : null}
+            </section>
+          ) : null}
 
           <div className="mt-4 flex flex-col items-end gap-1 border-t border-line pt-3.5 text-right">
             {hasDiscount ? (
-              <dl className="m-0 flex flex-col items-end gap-0.5 text-sm" aria-label="Totals before the Deal total">
+              <dl className="m-0 flex flex-col items-end gap-0.5 text-sm">
                 <div className="flex gap-3">
                   <dt className="text-quiet">{SP_TEXT.services}</dt>
                   <dd className="m-0 tabular-nums text-copy">{formatInr(totals.grossPaise, SP_TEXT.notWorkedOut)}</dd>
@@ -658,7 +689,7 @@ export function PricePerServiceCard({
             <span className="text-sm text-quiet" id="sp-total-label">
               {SP_TEXT.dealTotal}
             </span>
-            <strong aria-labelledby="sp-total-label" className="block text-2xl font-semibold text-ink tabular-nums max-sm:text-xl">
+            <strong data-slot="sp-deal-total" className="block text-2xl font-semibold text-ink tabular-nums max-sm:text-xl">
               {shownTotal ? formatInr(shownTotal) : SP_TEXT.notWorkedOut}
             </strong>
             <span className="block text-xs text-status-warning">{shownTotal && !settled && editable ? SP_TEXT.workingOut : ''}</span>
@@ -735,6 +766,17 @@ function ServiceBlock({
   );
 }
 
+/** A row amount, or a dash that screen readers hear as "Not priced". */
+function Amount({ paise }: { paise: string | null }) {
+  if (paise !== null) return <>{formatInr(paise)}</>;
+  return (
+    <>
+      <span aria-hidden="true">—</span>
+      <span className="sr-only">Not priced</span>
+    </>
+  );
+}
+
 function PriceRow({ work, heads, names, editable, refused, onRow }: { work: SpRowWork; heads: readonly [string, string, string, string]; names: SpNames; editable: boolean; refused: (name: string) => boolean; onRow: (key: string, patch: Partial<SpTyped>) => void }) {
   const { row, key, typed } = work;
   const costId = spFieldId(key, 'cost');
@@ -760,14 +802,12 @@ function PriceRow({ work, heads, names, editable, refused, onRow }: { work: SpRo
         {row.stale ? <span className="sr-only"> (check this price)</span> : null}
       </div>
       <div className="flex min-w-0 flex-col gap-1">
-        <span className="text-xs text-quiet sm:hidden" aria-hidden="true">
-          {heads[0]}
-        </span>
+        <span className="text-xs text-quiet sm:hidden">{heads[0]}</span>
         <MoneyInput
           id={costId}
           aria-label={spFieldName(row, 'cost', names)}
           aria-describedby={[fromServices || differs ? noteIds.cost : null, work.problemColumn === 'cost' ? noteIds.problem : null].filter(Boolean).join(' ') || undefined}
-          placeholder={suggested === null ? SP_TEXT.costOptional : undefined}
+          placeholder={SP_TEXT.costOptional}
           value={typed.cost}
           disabled={!editable}
           invalid={costWrong}
@@ -789,9 +829,7 @@ function PriceRow({ work, heads, names, editable, refused, onRow }: { work: SpRo
         ) : null}
       </div>
       <div className="flex min-w-0 flex-col gap-1">
-        <span className="text-xs text-quiet sm:hidden" aria-hidden="true">
-          {heads[1]}
-        </span>
+        <span className="text-xs text-quiet sm:hidden">{heads[1]}</span>
         <MoneyInput
           id={markupId}
           aria-label={spFieldName(row, 'markup', names)}
@@ -802,20 +840,25 @@ function PriceRow({ work, heads, names, editable, refused, onRow }: { work: SpRo
           onChange={(e) => onRow(key, { markup: e.target.value })}
         />
       </div>
+      {/* Review M4: the amount is named by real text, read just before it inside the row's group ("Hotel 1,
+          Whole stay"): the column word is the visible label on a phone and screen-reader text on wider screens
+          (where the column heads above carry it visually); "Not priced" is words, never a bare dash. */}
       <div className="flex min-w-0 flex-col gap-1 text-sm">
-        <span className="text-xs text-quiet sm:hidden" aria-hidden="true">
+        <span className="text-xs text-quiet sm:sr-only">
           {heads[2]}
+          <span className="sr-only">: </span>
         </span>
-        <span className="min-h-10 py-2 font-medium tabular-nums text-ink" aria-label={`${name}, ${label.toLowerCase()}, ${heads[2].toLowerCase()}: ${formatInr(work.sellingPaise, 'not priced')}`}>
-          {formatInr(work.sellingPaise, '—')}
+        <span className="min-h-10 py-2 font-medium tabular-nums text-ink">
+          <Amount paise={work.sellingPaise} />
         </span>
       </div>
       <div className="flex min-w-0 flex-col gap-1 text-sm">
-        <span className="text-xs text-quiet sm:hidden" aria-hidden="true">
+        <span className="text-xs text-quiet sm:sr-only">
           {heads[3]}
+          <span className="sr-only">: </span>
         </span>
-        <span className="min-h-10 py-2 font-semibold tabular-nums text-ink" aria-label={`${name}, ${label.toLowerCase()}, total: ${formatInr(work.linePaise, 'not priced')}`}>
-          {formatInr(work.linePaise, '—')}
+        <span className="min-h-10 py-2 font-semibold tabular-nums text-ink">
+          <Amount paise={work.linePaise} />
         </span>
       </div>
       {noCost || work.problem || work.below ? (

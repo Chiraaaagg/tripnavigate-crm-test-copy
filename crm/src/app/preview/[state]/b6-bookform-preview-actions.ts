@@ -27,6 +27,11 @@ export async function previewServicePricesRefusedAction(): Promise<Result> {
   return settle({ ok: false, code: 'invalid_input', message: ERROR_TEXT.invalid_input, fields: ['markupRupees[i0000000-0000-4000-8000-000000000601.service]'] });
 }
 
+/** Review minor 10: the services changed under the page ("lines"): the card reloads and the typed values stay. */
+export async function previewServicePricesLinesRefusedAction(): Promise<Result> {
+  return settle({ ok: false, code: 'invalid_input', message: ERROR_TEXT.invalid_input, fields: ['lines'] });
+}
+
 export async function previewFlightsSeparateSavedAction(): Promise<BillActionResult<BillFlightsSaveResult>> {
   return settle({ ok: true, data: { rowVersion: 9, contentHash: 'preview' }, message: 'Saved.' });
 }

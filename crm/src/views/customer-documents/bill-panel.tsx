@@ -24,6 +24,7 @@ import {
 } from './bill-labels';
 import type { BillPanelDetail, BillRow, FlightSplitsView, OfficialRefsView } from './bill-types';
 import { holdReasonWords } from './labels';
+import { NoValue } from './no-value';
 
 /*
  * The bill panel (billing plan 3.2 "bill side panel", prototype panelBody,
@@ -102,9 +103,9 @@ export function BillPanelBody({
         ) : null}
         {isReadyToRelease(b) && accounts ? (
           <p className="m-0 text-sm text-copy">
-            Release it from the Deal’s Customer documents card after its preview.{' '}
-            <Link href={dealHref} className="font-semibold text-brand-strong underline-offset-4 hover:underline">
-              Open the Deal
+            Release it on the Deal’s Customer documents card: check its preview, then press “Release”.{' '}
+            <Link href={`${dealHref}?tab=documents#customer-documents`} className="font-semibold text-brand-strong underline-offset-4 hover:underline">
+              Open Customer documents
             </Link>
           </p>
         ) : null}
@@ -112,7 +113,7 @@ export function BillPanelBody({
 
       {held ? (
         <div id="bill-held" tabIndex={-1} className={SECTION}>
-          <Notice tone="warning" title="Held — the CRM did not release this draft">
+          <Notice tone="warning" title="Held: the CRM did not release this draft">
             <ul className="m-0 flex list-disc flex-col gap-1 pl-5">
               {(b.holdReasons ?? []).map((code) => (
                 <li key={code}>{holdReasonWords(code)}</li>
@@ -143,7 +144,7 @@ export function BillPanelBody({
                 {detail.dealReference}
               </Link>
             </SummaryRow>
-            <SummaryRow label="For">{b.forText ?? '—'}</SummaryRow>
+            <SummaryRow label="For">{b.forText ?? <NoValue words="Not set" />}</SummaryRow>
             {detail.billToName ? <SummaryRow label="Bill To">{detail.billToName}</SummaryRow> : null}
             <SummaryRow label="Dated">{b.issueDate ? dayText(b.issueDate) : 'Not released yet'}</SummaryRow>
             {facts.map((f, i) => (
@@ -230,7 +231,7 @@ export function BillPanelBody({
                   <li key={o.documentId} className="m-0 flex flex-wrap items-start justify-between gap-2">
                     <span className="min-w-0">
                       <span className="block font-semibold text-ink">{billName(o)}</span>
-                      <span className="block text-sm text-quiet">{o.forText ?? '—'}</span>
+                      <span className="block text-sm text-quiet">{o.forText ?? <NoValue words="Not set" />}</span>
                     </span>
                     <span className="flex flex-col items-end gap-1">
                       <span className="tabular-nums">{rupees(o.totalPaise)}</span>
