@@ -364,8 +364,13 @@ test.describe('Supplier payment approval: real journey (issues batch 3)', () => 
       await stepRun('1 · fixture: staff, two hotels with an approved package, final rates, approval On', async () => {
         switchesBefore = await db(async (c) => (await c.query<{ pkg: boolean; pay: boolean; approval: boolean }>(
           'select package_single_approval as pkg, payments_tracking as pay, supplier_payment_approval as approval from public.workflow_settings where id')).rows[0]);
-        expect(switchesBefore, 'the CI seed turns the declutter switches On').toMatchObject({ pkg: true, pay: true });
+        expect(switchesBefore, 'workflow settings row').toBeDefined();
         secrets = await prepareUsers();
+        // Runs alone too (targeted rerun, or a seed with the declutter switches Off): turn the two switches the
+        // approval needs On through the audited setter; the cleanup puts them back.
+        for (const [key, on] of [['package_single_approval', switchesBefore!.pkg], ['payments_tracking', switchesBefore!.pay]] as const) {
+          if (!on) await asUser(SUPER_ID, 'select public.admin_set_workflow_setting($1, $2, $3) as r', [key, true, SWITCH_REASON]);
+        }
         // Supplier payment approval On through the audited setter (needs the two switches above On).
         await asUser(SUPER_ID, 'select public.admin_set_workflow_setting($1, $2, $3) as r', ['supplier_payment_approval', true, SWITCH_REASON]);
         const booked = await seedConfirmedHotels(stamp);
@@ -566,6 +571,9 @@ test.describe('Supplier payment approval: real journey (issues batch 3)', () => 
       // Leave the stack as found: approval Off first (the setter refuses the other two Off while it is On).
       if (switchesBefore) {
         await asUser(SUPER_ID, 'select public.admin_set_workflow_setting($1, $2, $3) as r', ['supplier_payment_approval', switchesBefore.approval, SWITCH_REASON]).catch(() => undefined);
+        for (const [key, on] of [['payments_tracking', switchesBefore.pay], ['package_single_approval', switchesBefore.pkg]] as const) {
+          if (!on) await asUser(SUPER_ID, 'select public.admin_set_workflow_setting($1, $2, $3) as r', [key, false, SWITCH_REASON]).catch(() => undefined);
+        }
       }
     }
   });

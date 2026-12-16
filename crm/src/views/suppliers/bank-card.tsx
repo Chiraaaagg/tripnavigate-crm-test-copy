@@ -93,6 +93,15 @@ export function BankCard({
 }) {
   const T = PA_BANK_TEXT;
   const headingId = `${id}-title`;
+  // Review fix: a successful check refreshes the card to "checked", which removes the check button (and any line
+  // it showed) in the same commit as the result. The card reads the result from the action itself and keeps the
+  // confirmation in its own live region.
+  const [checkDone, setCheckDone] = useState<string | null>(null);
+  const check: DecisionAction = async (prev, formData) => {
+    const result = await actions.check(prev, formData);
+    if (result.ok) setCheckDone(result.message);
+    return result;
+  };
   if (!card.open) return null;
   const stateLine = bankStateLine(card);
   const account = bankAccountText(card);
@@ -138,13 +147,16 @@ export function BankCard({
         {card.can.add || (card.can.check && card.state === 'to_check' && card.revisionNo !== null) ? (
           <div className="flex flex-wrap items-start gap-2">
             {card.can.check && card.state === 'to_check' && card.revisionNo !== null ? (
-              <CheckBankButton supplierId={supplierId} revisionNo={card.revisionNo} action={actions.check} initialOpen={preview?.check} />
+              <CheckBankButton supplierId={supplierId} revisionNo={card.revisionNo} action={check} initialOpen={preview?.check} />
             ) : null}
             {card.can.add ? (
               <BankDrawer supplierId={supplierId} supplierName={supplierName} change={card.state !== 'none'} action={actions.add} initialOpen={preview?.drawer} />
             ) : null}
           </div>
         ) : null}
+        <p role="status" className={checkDone ? 'm-0 text-sm text-copy' : 'sr-only'} data-slot="bank-check-done">
+          {checkDone}
+        </p>
       </CardBody>
     </Card>
   );
@@ -395,9 +407,6 @@ function CheckBankButton({ supplierId, revisionNo, action, initialOpen = false }
           </HandForm>
         </AlertDialogContent>
       </AlertDialog>
-      <p role="status" className="m-0 text-sm text-copy">
-        {state?.ok ? state.message : null}
-      </p>
     </div>
   );
 }
