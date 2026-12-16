@@ -63,7 +63,24 @@ export function GoogleReviewLine({
   /** Gallery only: render with a dialog already open. */
   initialDialog?: 'mark' | 'undo' | null;
 }) {
+  // The action states live here, not in the buttons: the server action's reply and the refreshed Overview arrive
+  // together, so the Mark button is already gone (the review is received) when its reply lands. Kept here, the
+  // confirmation survives the refresh, for Mark and for Undo alike.
   const [done, setDone] = useState<string | null>(null);
+  const [markState, markRun, markPending] = useActionState(markAction, null);
+  const [undoState, undoRun, undoPending] = useActionState(undoAction, null);
+  const markRequestId = useRequestId(markState);
+  const undoRequestId = useRequestId(undoState);
+  const [seenMark, setSeenMark] = useState(markState);
+  const [seenUndo, setSeenUndo] = useState(undoState);
+  if (markState !== seenMark) {
+    setSeenMark(markState);
+    if (markState?.ok) setDone(markState.message);
+  }
+  if (undoState !== seenUndo) {
+    setSeenUndo(undoState);
+    if (undoState?.ok) setDone(undoState.message);
+  }
   const received = review.status === 'received';
   return (
     <div className="flex flex-col gap-1.5" data-slot="overview-google-review">
@@ -87,9 +104,9 @@ export function GoogleReviewLine({
           ) : null}
           {review.canMark ? (
             received ? (
-              <UndoButton review={review} action={undoAction} onDone={setDone} initialOpen={initialDialog === 'undo'} />
+              <UndoButton review={review} run={{ state: undoState, run: undoRun, pending: undoPending, requestId: undoRequestId }} initialOpen={initialDialog === 'undo'} />
             ) : (
-              <MarkButton review={review} action={markAction} onDone={setDone} initialOpen={initialDialog === 'mark'} />
+              <MarkButton review={review} run={{ state: markState, run: markRun, pending: markPending, requestId: markRequestId }} initialOpen={initialDialog === 'mark'} />
             )
           ) : null}
         </div>
@@ -110,31 +127,32 @@ function Refusal({ state, refusalRef }: { state: GoogleReviewActionResult | null
   );
 }
 
+/** One command's action state, owned by GoogleReviewLine so its reply outlives the button. */
+interface ReviewRun {
+  state: GoogleReviewActionResult | null;
+  run: (fd: FormData) => void;
+  pending: boolean;
+  requestId: string;
+}
+
 function MarkButton({
   review,
-  action,
-  onDone,
+  run: { state, run, pending, requestId },
   initialOpen,
 }: {
   review: GoogleReviewDTO;
-  action: GoogleReviewAction;
-  onDone: (message: string) => void;
+  run: ReviewRun;
   initialOpen: boolean;
 }) {
   const [open, setOpen] = useState(initialOpen);
-  const [state, run, pending] = useActionState(action, null);
   const [seen, setSeen] = useState(state);
-  const requestId = useRequestId(state);
   const refusalRef = useRef<HTMLDivElement>(null);
   const dateId = useId();
   const urlId = useId();
   const today = todayInIndia();
   if (state !== seen) {
     setSeen(state);
-    if (state?.ok) {
-      setOpen(false);
-      onDone(state.message);
-    }
+    if (state?.ok) setOpen(false);
   }
   useEffect(() => {
     if (state && !state.ok) refusalRef.current?.focus();
@@ -205,26 +223,19 @@ function MarkButton({
 
 function UndoButton({
   review,
-  action,
-  onDone,
+  run: { state, run, pending, requestId },
   initialOpen,
 }: {
   review: GoogleReviewDTO;
-  action: GoogleReviewAction;
-  onDone: (message: string) => void;
+  run: ReviewRun;
   initialOpen: boolean;
 }) {
   const [open, setOpen] = useState(initialOpen);
-  const [state, run, pending] = useActionState(action, null);
   const [seen, setSeen] = useState(state);
-  const requestId = useRequestId(state);
   const refusalRef = useRef<HTMLDivElement>(null);
   if (state !== seen) {
     setSeen(state);
-    if (state?.ok) {
-      setOpen(false);
-      onDone(state.message);
-    }
+    if (state?.ok) setOpen(false);
   }
   useEffect(() => {
     if (state && !state.ok) refusalRef.current?.focus();
