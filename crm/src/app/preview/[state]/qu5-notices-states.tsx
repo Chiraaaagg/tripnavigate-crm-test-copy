@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import type { NoticeHistory, NoticeInbox, NoticeItem, NoticesConfig } from '@/views/notices/types';
 import { NoticesPageView } from '@/views/notices/page-view';
+import { PageHeader } from '@/components/ui/page-header';
 import { StaffShell, type ShellViewer } from '@/views/StaffShell';
 import { accNoticeNoop } from './acc-preview-actions';
 
@@ -117,7 +118,7 @@ const STATES: Record<string, () => ReactNode> = {
   // The bell panel open on another page: detail lines and the new "Open the Notices page" link.
   'qu5-notices-bell': () => (
     <StaffShell viewer={purchaseViewer} currentPath="/app/purchase" notices={config(INBOX, { open: true, view: 'inbox' })}>
-      <p className="m-0 text-copy">Synthetic page behind the bell.</p>
+      <PageHeader title="Purchase tasks" description="Synthetic page behind the bell." />
     </StaffShell>
   ),
 };

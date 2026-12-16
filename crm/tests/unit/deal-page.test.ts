@@ -219,7 +219,8 @@ describe('deal workspace page', () => {
     const rpc = vi.fn(async () => ({ data: [{ id: 'r1', receiptNo: 'RCPT-1', amountPaise: '2500000', mode: 'upi', receivedOn: '2026-10-12', status: 'verified' }], error: null }));
     requireStaff.mockResolvedValue({ userId: 'u1', supabase: { rpc } });
     expect((await render()).workspace).not.toHaveProperty('money');
-    expect(rpc).not.toHaveBeenCalled();
+    // Issues batch 5 (QU5, contract 4.7): Overview reads the Google review row; no money read off the Money tab.
+    expect(rpc.mock.calls.map((c) => (c as unknown[])[0])).toEqual(['deal_google_review_get']);
     const { workspace } = await render('money');
     expect(workspace.current).toBe('money');
     expect(rpc).toHaveBeenCalledWith('deal_checked_receipts', { p_deal_id: DEAL_ID });

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { GOOGLE_REVIEW_EARLIEST, GOOGLE_REVIEW_FIELD as F, GOOGLE_REVIEW_URL_MAX } from './contracts';
+import { GOOGLE_REVIEW_EARLIEST, GOOGLE_REVIEW_FIELD as F, GOOGLE_REVIEW_URL_MAX, todayInIndia } from './contracts';
 import { safeReviewUrl } from './dto';
 
 /**
@@ -8,10 +8,9 @@ import { safeReviewUrl } from './dto';
  * name the field to highlight before a round trip.
  */
 
-/** Today's date in India (YYYY-MM-DD), as the database's (now() at time zone 'Asia/Kolkata')::date. */
-export function todayInIndia(now: Date = new Date()): string {
-  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit' }).format(now);
-}
+// todayInIndia lives in ./contracts (no zod) so the browser bundle of the Overview row never loads zod: zod probes
+// `new Function` and the production Content Security Policy blocks eval.
+export { todayInIndia };
 
 function isRealDate(value: string): boolean {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
