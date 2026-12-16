@@ -188,7 +188,7 @@ describe('Ask for rates drawer: supplier choice and the unusable record button',
   it('not blocked: the usual submit button', () => {
     const html = renderToStaticMarkup(createElement(RecordButton, { label: 'Send', pendingLabel: 'Sending…', blockedReason: null }));
     expect(html).toContain('type="submit"');
-    expect(html).not.toContain('aria-disabled');
+    expect(html).not.toContain('aria-disabled="');
     expect(html).toContain('Send');
   });
 

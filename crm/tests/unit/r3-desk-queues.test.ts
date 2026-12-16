@@ -197,7 +197,8 @@ const VQ: VisaQueueView = {
 describe('Visa queue model', () => {
   it('old ?show= addresses give the same rows; default sort is soonest travel', () => {
     expect(refs(visaQueueModel(VQ, { show: 'not_taken' }).rows)).toEqual(['V-2']);
-    expect(refs(visaQueueModel(VQ, { show: 'mine' }).rows)).toEqual(['V-4', 'V-1']);
+    // Issues batch 1: "Mine" lists open work only, so the completed V-4 moves to All.
+    expect(refs(visaQueueModel(VQ, { show: 'mine' }).rows)).toEqual(['V-1']);
     expect(refs(visaQueueModel(VQ, { show: 'all' }).rows)).toEqual(['V-4', 'V-2', 'V-1', 'V-3']);
   });
 

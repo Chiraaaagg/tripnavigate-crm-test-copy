@@ -287,7 +287,8 @@
         "src/views/booking-form/flight-editor.tsx",
         "src/views/booking-form/hotel-editor.tsx",
         "src/views/booking-form/service-model.ts",
-        "src/views/purchase/email-drawer.tsx"
+        "src/views/purchase/email-drawer.tsx",
+        "tests/unit/check-frozen-forms.test.ts"
       ],
       "deletes": []
     }
