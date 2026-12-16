@@ -395,10 +395,7 @@ export function CancelRequestButton({
           </HandForm>
         </AlertDialogContent>
       </AlertDialog>
-      {/* Always in the page, so screen readers announce the words when they appear. */}
-      <p role="status" className="m-0 text-sm text-copy">
-        {state?.ok ? state.message : null}
-      </p>
+      {/* The confirmation lives in the card's own live region (PaymentRequestsCard): the refresh removes this button. */}
     </div>
   );
 }

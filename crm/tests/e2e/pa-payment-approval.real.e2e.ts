@@ -75,6 +75,8 @@ const DEPOSIT_RUPEES = 25000; // asked in the browser on hotel 1
 const SECOND_PAISE = '3000000'; // hotel 2 deposit, ₹30,000 (fixture)
 const LATE_PAISE = '1000000'; // hotel 1 second deposit, waiting when approval goes Off, ₹10,000
 const IFSC = 'SYNB0000001';
+/** "Paid on" in the Record dialog: yesterday (UTC), today or earlier in India too. */
+const PAID_ON = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
 const ACCOUNT = '000123456789';
 
 const HOTEL = {
@@ -396,7 +398,8 @@ test.describe('Supplier payment approval: real journey (issues batch 3)', () => 
         await drawer.getByLabel(/^Part/).selectOption('deposit');
         await drawer.getByLabel(/^Amount/).fill(String(DEPOSIT_RUPEES));
         await drawer.getByRole('button', { name: 'Send to the branch Manager' }).click();
-        await expect(page.getByText('Sent to the branch Manager. Nothing is paid yet.')).toBeVisible({ timeout: 30_000 });
+        // The card keeps the confirmation in its own live region (the drawer shows it too while open).
+        await expect(card.locator('[data-slot="requests-done"]')).toContainText('Sent to the branch Manager. Nothing is paid yet.', { timeout: 30_000 });
         await page.reload();
         await expect(requestsCard(page)).toContainText('Waiting for the branch Manager');
         await shot(page, 'purchase-asked');
@@ -495,6 +498,8 @@ test.describe('Supplier payment approval: real journey (issues batch 3)', () => 
         await expect(dialog).toBeVisible();
         for (const row of [1, 2]) {
           const set = dialog.locator(`fieldset[data-row="${row}"]`);
+          // "Paid on" starts empty (the person types the day it was paid): yesterday is valid in every time zone.
+          await set.getByLabel('Paid on').fill(PAID_ON);
           await set.getByLabel('Paid by').selectOption('bank_transfer');
           await set.getByLabel(/^Bank reference/).fill(`SYNUTRPA${stamp}${row}`);
         }
@@ -539,9 +544,11 @@ test.describe('Supplier payment approval: real journey (issues batch 3)', () => 
         const row = A.page.getByRole('row').filter({ hasText: ref });
         await row.getByRole('button', { name: /^Record payment/ }).click();
         const dialog = A.page.getByRole('dialog', { name: 'Record payment' });
+        await dialog.getByLabel('Paid on').fill(PAID_ON);
         await dialog.getByLabel('Paid by').selectOption('bank_transfer');
         await dialog.getByLabel(/^Bank reference/).fill(`SYNUTRPA${stamp}9`);
         await dialog.getByRole('button', { name: 'Record payment' }).click();
+        await expect(A.page.getByText('Payment recorded.', { exact: true })).toBeVisible({ timeout: 30_000 });
         await expect.poll(() => statusOf(req.late!), { timeout: 30_000 }).toBe('paid');
 
         // Nothing is live any more: the page answers "not found" again.

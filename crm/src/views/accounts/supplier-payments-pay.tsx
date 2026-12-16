@@ -459,9 +459,25 @@ function RowDetails({ row }: { row: PaAccountsRowBase }) {
 function PaidSection({ data, query, voidAction }: { data: PaPaid; query: string; voidAction: PaClientAction }) {
   const T = PA_PAID_TEXT;
   const shown = data.rows.filter((r) => matchesSearch(r, query));
+  // Review fix: cancelling an entry refreshes the list, which removes the row's "Cancel this entry" (and the line
+  // it showed) in the same commit as the result. The section reads the result from the action itself and keeps
+  // the confirmation in its own live region.
+  const [done, setDone] = useState<string | null>(null);
+  const keptVoid: PaClientAction = async (prev, formData) => {
+    const result = await voidAction(prev, formData);
+    if (result.ok) setDone(result.message);
+    return result;
+  };
   return (
     <section aria-label="Paid">
       <p className="m-0 mb-3 text-sm text-quiet">{T.subLine}</p>
+      <div role="status" className={done ? 'mb-4' : 'sr-only'} data-slot="paid-done">
+        {done ? (
+          <Notice tone="success" role="none">
+            <p>{done}</p>
+          </Notice>
+        ) : null}
+      </div>
       {data.rows.length === 0 ? (
         <Card role="status">
           <EmptyState icon={BadgeCheck} headingLevel={2} title={T.empty} description={PA_ACCOUNTS_TEXT.emptyText} />
@@ -492,7 +508,7 @@ function PaidSection({ data, query, voidAction }: { data: PaPaid; query: string;
             </TableHeader>
             <TableBody>
               {shown.map((row) => (
-                <PaidRowView key={row.paymentMadeId} row={row} voidAction={voidAction} />
+                <PaidRowView key={row.paymentMadeId} row={row} voidAction={keptVoid} />
               ))}
             </TableBody>
           </Table>

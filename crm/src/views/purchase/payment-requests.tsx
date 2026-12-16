@@ -1,5 +1,8 @@
+'use client';
+
 import { Ban, CircleCheck, CircleDot, Clock, Landmark, Undo2, type LucideIcon } from 'lucide-react';
 import Link from 'next/link';
+import { useState } from 'react';
 import { StatusBadge, type StatusTone } from '@/components/ui/badge';
 import { Card, CardBody, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { cn, focusRing } from '@/components/ui/cn';
@@ -18,7 +21,7 @@ import {
   type PaTaskRequest,
   type PaTaskRequests,
 } from '@/modules/payment-approval/contracts';
-import { UnavailableAction } from '../accounts/supplier-forms';
+import { type DecisionAction, UnavailableAction } from '../accounts/supplier-forms';
 import { AskPaymentDrawer, CancelRequestButton, type PaymentRequestActions } from './payment-request-form';
 
 /*
@@ -101,6 +104,16 @@ export function PaymentRequestsCard({
   const T = PA_TASK_TEXT;
   const headingId = `${id}-title`;
   const context = paDrawerDescription(serviceTitle, dealReference);
+  // Review fix: the refresh after asking, sending again or cancelling can remove the button that was used (and
+  // the line it showed) in the same commit as the result. The card reads each result from the action itself and
+  // keeps the confirmation in its own live region.
+  const [done, setDone] = useState<string | null>(null);
+  const keep = (action: DecisionAction): DecisionAction => async (prev, formData) => {
+    const result = await action(prev, formData);
+    if (result.ok) setDone(result.message);
+    return result;
+  };
+  const kept: PaymentRequestActions = { ...actions, ask: keep(actions.ask), resubmit: keep(actions.resubmit), cancel: keep(actions.cancel) };
 
   if (data === 'error') {
     return (
@@ -133,6 +146,9 @@ export function PaymentRequestsCard({
         </div>
       </CardHeader>
       <CardBody className="flex flex-col gap-4">
+        <p role="status" className={done ? 'm-0 text-sm text-copy' : 'sr-only'} data-slot="requests-done">
+          {done}
+        </p>
         <SummaryList aria-label="Payment request figures">
           <SummaryRow label={T.agreed} numeric>
             {money(data.agreedPaise)}
@@ -154,7 +170,7 @@ export function PaymentRequestsCard({
               context={context}
               leftToAskPaise={data.leftToAskPaise}
               confirmed={data.confirmed}
-              action={actions.ask}
+              action={kept.ask}
               upload={actions.upload}
               initialOpen={preview?.ask}
             />
@@ -168,7 +184,7 @@ export function PaymentRequestsCard({
         ) : (
           <ul className="m-0 flex list-none flex-col divide-y divide-line p-0" aria-label={T.title}>
             {data.requests.map((r) => (
-              <RequestRow key={r.id} r={r} taskId={taskId} data={data} context={context} actions={actions} cancelOpen={preview?.cancel === r.id} />
+              <RequestRow key={r.id} r={r} taskId={taskId} data={data} context={context} actions={kept} cancelOpen={preview?.cancel === r.id} />
             ))}
           </ul>
         )}
