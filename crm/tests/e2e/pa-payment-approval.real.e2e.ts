@@ -398,8 +398,14 @@ test.describe('Supplier payment approval: real journey (issues batch 3)', () => 
         await drawer.getByLabel(/^Part/).selectOption('deposit');
         await drawer.getByLabel(/^Amount/).fill(String(DEPOSIT_RUPEES));
         await drawer.getByRole('button', { name: 'Send to the branch Manager' }).click();
-        // The card keeps the confirmation in its own live region (the drawer shows it too while open).
-        await expect(card.locator('[data-slot="requests-done"]')).toContainText('Sent to the branch Manager. Nothing is paid yet.', { timeout: 30_000 });
+        // The drawer shows the confirmation while open, and the card keeps it in its own live region after the
+        // refresh. While the (modal) drawer is open the rest of the page is aria-hidden, so the card is found by
+        // its id here, not by its role.
+        await expect(drawer).toContainText('Sent to the branch Manager. Nothing is paid yet.', { timeout: 30_000 });
+        await expect(page.locator('#payment-requests [data-slot="requests-done"]')).toContainText('Sent to the branch Manager. Nothing is paid yet.');
+        await page.keyboard.press('Escape');
+        await expect(drawer).toHaveCount(0);
+        await expect(card.locator('[data-slot="requests-done"]')).toContainText('Sent to the branch Manager. Nothing is paid yet.');
         await page.reload();
         await expect(requestsCard(page)).toContainText('Waiting for the branch Manager');
         await shot(page, 'purchase-asked');
