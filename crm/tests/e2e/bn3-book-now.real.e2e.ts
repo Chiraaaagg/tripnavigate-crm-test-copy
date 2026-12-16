@@ -285,6 +285,13 @@ test.describe('BN3 Book now journey (real local stack)', () => {
       await price.getByLabel('Adult purchase per person, rupees').fill('40000');
       await price.getByLabel('Adult markup per person, rupees').fill('7500');
       await expect(price).toContainText('₹47,500');
+      // As every other journey does: Bill To starts after the price save (and the page refresh after it) has
+      // landed. Second CI run: typed straight away, the Bill To save met that save's refresh, the server could
+      // not confirm it, and the card paused (nothing more is sent until an edit or "Try again").
+      await expect.poll(() => db(async (client) => (await client.query<{ t: string | null }>(
+        `select c.selling_total_paise::text as t from public.booking_version_commercials c join public.booking_versions v on v.id = c.version_id
+         where v.deal_id = $1 and v.status = 'draft'`, [dealId])).rows[0]?.t ?? null), { timeout: 30_000 }).toBe('4750000');
+      await expect(sales.locator('#pill-price')).toHaveAttribute('data-state', 'saved', { timeout: 30_000 });
       const bill = main.locator('section#billTo');
       await bill.getByRole('button', { name: 'Type the details instead' }).click();
       await bill.getByRole('button', { name: 'Use booking contact' }).click();
@@ -294,6 +301,7 @@ test.describe('BN3 Book now journey (real local stack)', () => {
       await city.press('Escape');
       await bill.getByLabel('State').selectOption('08');
       await bill.getByLabel('PIN code').fill('342001');
+      await expect(sales.locator('#pill-billTo')).toHaveAttribute('data-state', 'saved', { timeout: 30_000 });
       await expect.poll(() => db(async (client) => (await client.query<{ pin: string | null }>(
         'select postal_code as pin from public.customer_billing_profiles where deal_id = $1', [dealId])).rows[0]?.pin ?? null), { timeout: 30_000 }).toBe('342001');
     });
