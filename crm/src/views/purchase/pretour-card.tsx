@@ -163,6 +163,7 @@ function ReconfirmForm({ taskId, check, action, submitLabel }: { taskId: string;
             value={confirmedWith}
             onChange={(e) => setConfirmedWith(e.target.value)}
             invalid={!!shown.confirmedWith}
+            aria-required="true"
             aria-describedby={fieldDescribedBy(fieldId('confirmedWith'), { hint: T.confirmedWithHint, error: shown.confirmedWith })}
           />
         </Field>
@@ -227,6 +228,7 @@ function DriverForm({ taskId, check, action, submitLabel }: { taskId: string; ch
             value={driverName}
             onChange={(e) => setDriverName(e.target.value)}
             invalid={!!shown.driverName}
+            aria-required="true"
             aria-describedby={fieldDescribedBy(fieldId('driverName'), { error: shown.driverName })}
           />
         </Field>
@@ -241,6 +243,7 @@ function DriverForm({ taskId, check, action, submitLabel }: { taskId: string; ch
             value={driverMobile}
             onChange={(e) => setDriverMobile(e.target.value)}
             invalid={!!shown.driverMobile}
+            aria-required="true"
             aria-describedby={fieldDescribedBy(fieldId('driverMobile'), { hint: T.mobileHint, error: shown.driverMobile })}
           />
         </Field>
@@ -254,6 +257,7 @@ function DriverForm({ taskId, check, action, submitLabel }: { taskId: string; ch
             value={vehicleNumber}
             onChange={(e) => setVehicleNumber(e.target.value)}
             invalid={!!shown.vehicleNumber}
+            aria-required="true"
             aria-describedby={fieldDescribedBy(fieldId('vehicleNumber'), { hint: T.vehicleHint, error: shown.vehicleNumber })}
           />
         </Field>

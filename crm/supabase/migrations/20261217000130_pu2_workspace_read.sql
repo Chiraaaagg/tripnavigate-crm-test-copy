@@ -16,8 +16,10 @@
 --       stayCounts: hotel tasks, {rooms, nights, extraBeds,
 --         childrenWithoutBed} from authz.pu2_hotel_counts (the numbers the
 --         rate command multiplies, so the form's total and the saved total
---         agree); JSON null for other tasks and for a hotel booking with no
---         room count or dates (every key of the object is a whole number).
+--         agree); JSON null for other tasks, for a hotel booking with no
+--         room count or dates, and for counts the rate command refuses
+--         (rooms below 1, nights outside 1..366). Every key of the object is
+--         a whole number.
 --     Access is unchanged (authz.can_read_purchase_workspace: Purchase of the
 --     company or the Deal's branch Manager). The new keys are supplier-side
 --     cost figures, the same class as quotedCostPaise already there; no
@@ -59,7 +61,8 @@ begin
     where f.service_item_id = v_task.service_item_id and f.booking_version_id = authz.task_current_version(v_task.id);
     -- PU2 (4): the counts purchase_quote_add multiplies (null when the booking has no room count or dates).
     select * into v_counts from authz.pu2_hotel_counts(v_task.id);
-    if v_counts.rooms is not null and v_counts.nights is not null and v_counts.rooms >= 0 and v_counts.nights >= 0 then
+    -- Only counts the rate command accepts (rooms >= 1, nights 1..366); null otherwise.
+    if v_counts.rooms >= 1 and v_counts.nights between 1 and 366 then
       v_stay := jsonb_build_object('rooms', v_counts.rooms, 'nights', v_counts.nights,
         'extraBeds', v_counts.extra_beds, 'childrenWithoutBed', v_counts.no_bed);
     end if;

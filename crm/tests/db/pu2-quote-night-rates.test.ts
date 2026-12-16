@@ -198,6 +198,19 @@ describe('per-night total (3.3 point 4)', () => {
     });
   });
 
+  it('counts the rate command refuses are not offered to the form (367 nights, 0 rooms)', async () => {
+    await asOwner(db, async () => {
+      const { task, supplierId } = await hotelTask();
+      // 10 December 2026 to 12 December 2027 is 367 nights, one more than the command accepts.
+      await setFacts(task, { rooms: 1, checkOut: '2027-12-12' });
+      expect((await one<Workspace>(PURCHASE, WORKSPACE, [task])).stayCounts).toBeNull();
+      await h.refused(PURCHASE, SQL.quoteAdd, [task, rid(), fields({ supplierId, roomNightPaise: '500000' })], 'stay_incomplete', '55000');
+      await setFacts(task, { rooms: 0 });
+      expect((await one<Workspace>(PURCHASE, WORKSPACE, [task])).stayCounts).toBeNull();
+      await h.refused(PURCHASE, SQL.quoteAdd, [task, rid(), fields({ supplierId, roomNightPaise: '500000' })], 'stay_incomplete', '55000');
+    });
+  });
+
   it('per-night keys on a transfer task are refused', async () => {
     await asOwner(db, async () => {
       const b = await h.book([TRANSFER_ITEM]);

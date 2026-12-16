@@ -3,6 +3,7 @@
 import { Plus } from 'lucide-react';
 import Link from 'next/link';
 import { useActionState, useId, useMemo, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { HandForm, useSavedKey } from '@/components/hand-form';
 import { Button } from '@/components/ui/button';
 import { Drawer, DrawerBody, DrawerContent, DrawerDescription, DrawerHeader, DrawerTitle, DrawerTrigger } from '@/components/ui/drawer';
@@ -185,6 +186,12 @@ export function AddRateForm({
   const refused = state && !state.ok ? refusedRateField((state as { field?: string }).field) : null;
   const problemOf = (k: RateProblem): string | undefined => problems[k] ?? (refused === k && state && !state.ok ? state.message : undefined);
   const fid = (k: RateProblem) => `${base}-${k}`;
+  // The link that was clicked unmounts with the mode it belongs to: render the
+  // other mode now and move focus to its first field, so focus never drops to the page.
+  const switchMode = (next: 'night' | 'lump') => {
+    flushSync(() => setMode(next));
+    document.getElementById(fid(next === 'night' ? 'room' : 'amount'))?.focus();
+  };
 
   const check = (): Partial<Record<RateProblem, string>> => {
     const p: Partial<Record<RateProblem, string>> = {};
@@ -355,7 +362,7 @@ export function AddRateForm({
             )}
           </div>
           <div>
-            <Button type="button" variant="link" onClick={() => setMode('lump')}>
+            <Button type="button" variant="link" onClick={() => switchMode('lump')}>
               {T.lumpLink}
             </Button>
           </div>
@@ -386,7 +393,7 @@ export function AddRateForm({
           </div>
           {counts ? (
             <div>
-              <Button type="button" variant="link" onClick={() => setMode('night')}>
+              <Button type="button" variant="link" onClick={() => switchMode('night')}>
                 {T.perNightLink}
               </Button>
             </div>
