@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { type TestDb, asOwner, createTestDb } from '../helpers/db';
-import { ACC, MANAGER, OWNER, PURCHASE, containsToken, rid } from './acc-support';
+import { ACC, DEAL, MANAGER, OWNER, PURCHASE, SQL, containsToken, rid, today } from './acc-support';
 import { ACCOUNT_NUMBER, IFSC, PA, paHelpers } from './pa-support';
 
 /**
@@ -30,6 +30,8 @@ const { one, refused } = h;
 type ExportRow = { refNo: string; dealReference: string; supplierName: string; accountHolder: string; bankName: string; accountNumber: string;
   ifsc: string; amountPaise: string; dueDate: string | null; purpose: string };
 type Export = { exportedAt: string; rows: ExportRow[]; heldBack: number };
+type ToPay = { rows: Array<Record<string, unknown> & { id: string; canPay: boolean; blockedReason: string | null; bank: unknown }>;
+  counts: { toPay: number; bankToCheck: number } };
 
 describe('download rows', () => {
   it('rows only for checked suppliers; heldBack counts the others; audit with counts only', async () => {
@@ -77,6 +79,34 @@ describe('download rows', () => {
       await h.approvalOn();
       for (const actor of [PURCHASE, MANAGER, OWNER]) await refused(actor, PA.exportRows, [rid()], 'not_authorized', '42501');
       await refused(ACC, PA.exportRows, [null], 'invalid_input', '22023');
+    });
+  });
+});
+
+describe('a request that cannot be paid now (review fix: the checks of the pay command)', () => {
+  it('after a trip cancellation: To pay says trip_cancelled with no bank values; the download leaves it out and counts it held back', async () => {
+    await asOwner(db, async () => {
+      const { task } = await h.flowTask();
+      const a = await h.approved(task, 2_000_000);
+      const before = await one<ToPay>(ACC, PA.toPay);
+      expect(before.rows.find((r) => r.id === a.id)).toMatchObject({ canPay: true, blockedReason: null });
+
+      await one(MANAGER, SQL.cancelOpen, [DEAL, 'Synthetic: the customer cancelled the trip', rid()]);
+      const after = await one<ToPay>(ACC, PA.toPay);
+      const row = after.rows.find((r) => r.id === a.id)!;
+      expect(row).toMatchObject({ canPay: false, blockedReason: 'trip_cancelled', bank: null });
+      expect(JSON.stringify(row)).not.toContain(ACCOUNT_NUMBER);
+
+      const out = await one<Export>(ACC, PA.exportRows, [rid()]);
+      expect(out.rows).toEqual([]);
+      expect(out.heldBack).toBe(1);
+      expect(JSON.stringify(out)).not.toContain(ACCOUNT_NUMBER);
+      const audits = await h.audits('finance.supplier_payments_exported');
+      expect(audits[0]).toMatchObject({ details: { count: 0, heldBack: 1 } });
+
+      // The pay command refuses it the same way.
+      await refused(ACC, PA.pay, [a.id, await h.rv(a.id), JSON.stringify({ paidOn: today(), paymentMode: 'bank_transfer', reference: 'SYN-BLOCKED-1' }), rid()],
+        'trip_cancelled', '55000');
     });
   });
 });

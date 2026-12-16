@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { type TestDb, asOwner, createTestDb, expectDbError, resetActor } from '../helpers/db';
 import { ACC, ANON, FLIGHT, MANAGER, OWNER, PURCHASE, SQL, dayFrom, rid, sha, today } from './acc-support';
-import { ACCOUNT_NUMBER, PA, type Paid, payFields, paHelpers } from './pa-support';
+import { ACCOUNT_NUMBER, PA, type Paid, VOID_REASON, payFields, paHelpers } from './pa-support';
 
 /**
  * Payment approval (PA), migration 20261218000310_pa_pay_commands:
@@ -109,6 +109,19 @@ describe('Accounts pays an approved request', () => {
       // Proof begin needs an approved approval-flow request.
       await refused(ACC, PA.proofBegin, [a.id, 'proof.pdf', 'application/pdf', 2048, sha(), rid()], 'already_decided', '55000');
       await refused(PURCHASE, PA.proofBegin, [b.id, 'proof.pdf', 'application/pdf', 2048, sha(), rid()], 'not_authorized', '42501');
+    });
+  });
+
+  it('paid again after a cancelled payment: the earlier proof file is refused proof_used; a fresh upload is accepted', async () => {
+    await asOwner(db, async () => {
+      const { task } = await h.flowTask();
+      const a = await h.approved(task, 2_000_000);
+      const first = await h.requestProof(a.id);
+      const paid = await h.pay(a.id, { proofEvidenceId: first });
+      await one(ACC, PA.void, [paid.paymentMadeId, 1, VOID_REASON, rid()]);
+      await refusedHint(ACC, PA.pay, await payArgs(a.id, { proofEvidenceId: first }), 'proof_used', /^proofEvidenceId$/, '22023');
+      const fresh = await h.requestProof(a.id);
+      expect(await h.pay(a.id, { proofEvidenceId: fresh })).toMatchObject({ status: 'paid' });
     });
   });
 

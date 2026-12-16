@@ -95,6 +95,7 @@ const base = (n: number, over: Partial<PaToPayRow> = {}): PaToPayRow => ({
   billEvidenceId: id(600 + n, 'b'),
   bankState: 'checked',
   bank: { accountHolder: 'Synthetic Lake Hotels Pvt Ltd', bankName: 'Synthetic Bank', ifsc: 'SYNB0001234', accountNumber: '000123456789' },
+  blockedReason: null,
   canPay: true,
   ...over,
 });
@@ -121,9 +122,10 @@ const toPayEmpty: PaToPay = { rows: [], counts: { toPay: 0, bankToCheck: 0 } };
 const paidRow = (n: number, over: Partial<PaPaidRow> = {}): PaPaidRow => {
   const row: Partial<PaToPayRow> = { ...base(10 + n) };
   delete row.bank;
+  delete row.blockedReason;
   delete row.canPay;
   return {
-    ...(row as Omit<PaToPayRow, 'bank' | 'canPay'>),
+    ...(row as Omit<PaToPayRow, 'bank' | 'blockedReason' | 'canPay'>),
     paymentMadeId: id(700 + n, 'f'),
     paymentMadeRowVersion: 1,
     paidOn: '2026-12-14',

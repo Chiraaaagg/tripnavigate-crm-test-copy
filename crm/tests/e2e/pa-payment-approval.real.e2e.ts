@@ -414,10 +414,12 @@ test.describe('Supplier payment approval: real journey (issues batch 3)', () => 
           const ref = await refOf(id);
           await expect(group).toContainText(ref);
           await group.getByRole('button', { name: new RegExp(`^Approve\\W+${ref}$`) }).click();
-          // The group lists pending requests only: once approved, the row (and its done message) leaves the
-          // page on the refresh, as in the other Approvals groups. Check the database, then the row is gone.
+          // The group lists pending requests only: once approved, the row leaves the page on the refresh. The
+          // group keeps the done message in its own live region (review fix) and focus moves to its heading.
           await expect.poll(() => statusOf(id), { timeout: 30_000 }).toBe('approved');
           await expect(group.getByRole('button', { name: new RegExp(`^Approve\\W+${ref}$`) })).toHaveCount(0, { timeout: 30_000 });
+          await expect(group.locator('[data-slot="supplier-payments-done"]')).toContainText('Payment approved. Accounts pays the supplier and records it.');
+          await expect(group.getByRole('heading', { name: /^Supplier payments/ })).toBeFocused();
         }
         await shot(page, 'manager-approved');
       });

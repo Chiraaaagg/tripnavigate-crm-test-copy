@@ -101,6 +101,10 @@ const SupplierPaymentSchema = z.object({
   requestedByName: nullableText,
   requestedAt: timestamp,
   canDecide: z.boolean(),
+  // Review fix: why canDecide is false. An unknown or missing reason reads as null (the screen then says
+  // only that another Manager decides).
+  cannotDecideReason: z.enum(['own_request', 'holds_purchase', 'finance_gate', 'not_branch_manager']).nullable().optional().catch(null)
+    .transform((v) => v ?? null),
 });
 
 export const KeptApprovalsSchema = z

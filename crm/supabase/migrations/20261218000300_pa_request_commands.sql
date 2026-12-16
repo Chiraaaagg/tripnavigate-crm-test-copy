@@ -25,8 +25,9 @@
 -- the row (approval_flow). Legacy rows (approval_flow false) behave exactly as
 -- before.
 --
--- Refusal tokens: as before, plus 55000 approval_required
--- (supplier_payment_made_record: Purchase while approval is On).
+-- Refusal tokens: as before, plus 55000 approval_required, payment_request_open
+-- (supplier_payment_made_record: Purchase while approval is On; payment_request_open while a
+-- request of the task is pending or approved, also after approval is Off).
 -- Audit: unchanged names; purchase.payment_requested/_resubmitted details gain
 -- approvalFlow true for approval-flow requests. No amount in any audit row.
 --
@@ -74,7 +75,16 @@ $$;
 comment on function authz.pa_task_committed(uuid) is
   'Payment approval (PA): paise already asked or paid on a task: live payment requests plus payments made the desk recorded itself (not voided).';
 
-revoke all on function authz.pa_is_flow(uuid), authz.pa_create_gate(uuid), authz.pa_task_committed(uuid)
+create function authz.pa_task_has_live_request(p_task uuid) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select exists (select 1 from public.supplier_payment_requests p
+                 where p.task_id = p_task and p.approval_flow and p.status in ('pending', 'approved'))
+$$;
+comment on function authz.pa_task_has_live_request(uuid) is
+  'Payment approval (PA, review fix): an approval-flow request of the task waits or is approved (Accounts still pays it), so Purchase records no payment of the task directly.';
+
+revoke all on function authz.pa_is_flow(uuid), authz.pa_create_gate(uuid), authz.pa_task_committed(uuid),
+  authz.pa_task_has_live_request(uuid)
 from public, anon, authenticated, service_role;
 
 -- ===========================================================================
@@ -469,6 +479,11 @@ begin
   end if;
   if v_task.department = 'purchase' and authz.pa_effective() then  -- PA (20261218000300)
     raise exception 'approval_required' using errcode = '55000';  -- PA (20261218000300)
+  end if;  -- PA (20261218000300)
+  -- PA (20261218000300, review fix): while a payment request of the task waits or is approved (Accounts pays it,
+  -- also after approval is switched Off), Purchase does not record the same bill directly: no double payment.
+  if v_task.department = 'purchase' and authz.pa_task_has_live_request(v_task.id) then  -- PA (20261218000300)
+    raise exception 'payment_request_open' using errcode = '55000';  -- PA (20261218000300)
   end if;  -- PA (20261218000300)
   v_result := authz.sm_replay(v_task.legal_entity_id, p_request_id, 'supplier_payment_made_record', v_payload);
   if v_result is not null then

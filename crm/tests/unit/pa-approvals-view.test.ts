@@ -42,6 +42,7 @@ const row = (over: Partial<ManagerSupplierPaymentRow> = {}): ManagerSupplierPaym
   requestedByName: 'Synthetic Purchase',
   requestedAt: '2026-12-14T06:30:00Z',
   canDecide: true,
+  cannotDecideReason: null,
   ...over,
 });
 
@@ -154,9 +155,20 @@ describe('Manager · Approvals: Supplier payments group', () => {
   });
 
   it('own request: no buttons, the line says another Manager decides', () => {
-    const html = render({ counts: NONE, rows: [row({ canDecide: false })] });
+    const html = render({ counts: NONE, rows: [row({ canDecide: false, cannotDecideReason: 'own_request' })] });
     expect(html).toContain('Your own request. Another Manager decides.');
     expect(html).not.toContain('name="decision"');
+  });
+
+  it('not decidable for another reason: the line names that reason, not "your own request"', () => {
+    const purchase = render({ counts: NONE, rows: [row({ canDecide: false, cannotDecideReason: 'holds_purchase' })] });
+    expect(purchase).toContain('You also hold Purchase, so another Manager decides.');
+    expect(purchase).not.toContain('Your own request');
+    const gate = render({ counts: NONE, rows: [row({ canDecide: false, cannotDecideReason: 'finance_gate' })] });
+    expect(gate).toContain('Money actions are not set up for this Deal');
+    const unknown = render({ counts: NONE, rows: [row({ canDecide: false, cannotDecideReason: null })] });
+    expect(unknown).toContain('Another Manager decides.');
+    expect(unknown).not.toContain('Your own request');
   });
 
   it("the supplier's bill link and the note when present", () => {

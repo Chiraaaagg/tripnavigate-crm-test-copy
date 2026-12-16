@@ -15,8 +15,14 @@
 --   authz.pa_manager_can_decide(p_entity, p_deal, p_synthetic, p_requested_by)
 --     the manager route of authz.sm_can_decide_route without its Deal-owner
 --     clause, and never the requester (owner answer, 16 December 2026).
+--   authz.pa_manager_cannot_decide(p_entity, p_deal, p_synthetic, p_requested_by)
+--     why the caller may not decide (own_request, holds_purchase, finance_gate,
+--     not_branch_manager), else null; the reason behind a false canDecide.
 --   authz.pa_manager_row(p_payment uuid)            one supplierPayments item.
 --   authz.pa_pay_row(p_payment uuid)                one Accounts list item (no bank values).
+--   authz.pa_pay_block(p_payment uuid)              why an approved request cannot be paid now
+--     (trip_cancelled, version_changed: the checks of authz.sm_payment_still_valid that
+--     authz.pa_pay_one applies), else null. To pay shows it; the download leaves the row out.
 -- New reads (security definer, execute for authenticated only):
 --   public.supplier_payment_requests_for_task(p_task_id uuid)  stable
 --   public.supplier_payments_to_pay()                          stable
@@ -69,6 +75,20 @@ $$;
 comment on function authz.pa_manager_can_decide(uuid, uuid, boolean, uuid) is
   'Payment approval (PA): the caller may approve or return this approval-flow request: the Deal''s branch Manager, not holding Purchase, finance gate clear, never the requester.';
 
+create function authz.pa_manager_cannot_decide(p_entity uuid, p_deal uuid, p_synthetic boolean, p_requested_by uuid)
+returns text
+language sql stable security definer set search_path = '' as $$
+  select case
+    when authz.pa_manager_can_decide(p_entity, p_deal, p_synthetic, p_requested_by) then null
+    when p_requested_by = (select auth.uid()) then 'own_request'
+    when authz.holds_role('purchase', p_entity) then 'holds_purchase'
+    when coalesce(authz.is_branch_sales_manager(p_deal), false)
+         and authz.finance_gate_issue(p_entity, p_synthetic) is not null then 'finance_gate'
+    else 'not_branch_manager' end
+$$;
+comment on function authz.pa_manager_cannot_decide(uuid, uuid, boolean, uuid) is
+  'Payment approval (PA): why the caller may not decide this request (own_request, holds_purchase, finance_gate, not_branch_manager), or null when they may.';
+
 create function authz.pa_manager_row(p_payment uuid) returns jsonb
 language sql stable security definer set search_path = '' as $$
   select jsonb_build_object(
@@ -84,7 +104,8 @@ language sql stable security definer set search_path = '' as $$
     'dueDate', p.due_date, 'note', p.note, 'billEvidenceId', p.proforma_evidence_id,
     'customerMoneyCovers', authz.pa_customer_money_covers(p.id),
     'requestedByName', rb.display_name, 'requestedAt', p.requested_at,
-    'canDecide', authz.pa_manager_can_decide(p.legal_entity_id, p.deal_id, d.is_synthetic, p.requested_by))
+    'canDecide', authz.pa_manager_can_decide(p.legal_entity_id, p.deal_id, d.is_synthetic, p.requested_by),
+    'cannotDecideReason', authz.pa_manager_cannot_decide(p.legal_entity_id, p.deal_id, d.is_synthetic, p.requested_by))
   from public.supplier_payment_requests p
   join public.deals d on d.id = p.deal_id
   join public.fulfilment_tasks t on t.id = p.task_id
@@ -93,6 +114,26 @@ language sql stable security definer set search_path = '' as $$
   left join public.staff_profiles rb on rb.user_id = p.requested_by
   where p.id = p_payment
 $$;
+
+-- Why an approved request cannot be paid now: the same checks authz.pa_pay_one runs through
+-- authz.sm_payment_still_valid (a cancelled trip; a changed agreed cost or go-ahead). Null: payable.
+create function authz.pa_pay_block(p_payment uuid) returns text
+language plpgsql stable security definer set search_path = '' as $$
+declare
+  v_message text;
+begin
+  perform authz.sm_payment_still_valid(p_payment);
+  return null;
+exception when sqlstate '55000' or sqlstate 'PT409' then
+  get stacked diagnostics v_message = message_text;
+  if v_message in ('trip_cancelled', 'version_changed') then
+    return v_message;
+  end if;
+  raise;
+end;
+$$;
+comment on function authz.pa_pay_block(uuid) is
+  'Payment approval (PA): trip_cancelled or version_changed when an approved request cannot be paid now (the checks of authz.sm_payment_still_valid), else null.';
 
 -- One Accounts list item without bank values (to pay, paid).
 create function authz.pa_pay_row(p_payment uuid) returns jsonb
@@ -122,7 +163,8 @@ language sql stable security definer set search_path = '' as $$
 $$;
 
 revoke all on function authz.pa_customer_money_covers(uuid), authz.pa_manager_can_decide(uuid, uuid, boolean, uuid),
-  authz.pa_manager_row(uuid), authz.pa_pay_row(uuid)
+  authz.pa_manager_cannot_decide(uuid, uuid, boolean, uuid), authz.pa_manager_row(uuid), authz.pa_pay_row(uuid),
+  authz.pa_pay_block(uuid)
 from public, anon, authenticated, service_role;
 
 -- ===========================================================================
@@ -232,13 +274,17 @@ declare
   v_bank bigint;
 begin
   perform authz.finance_require_accounts_anywhere();
+  -- A row that cannot be paid now (authz.pa_pay_block) carries its reason and no bank values.
   select coalesce(jsonb_agg(authz.pa_pay_row(x.id) || jsonb_build_object(
-           'bank', case when x.checked then jsonb_build_object('accountHolder', x.account_holder, 'bankName', x.bank_name,
-                                                                'accountNumber', x.account_number, 'ifsc', x.ifsc) end,
-           'canPay', x.checked)
+           'bank', case when x.checked and x.block is null
+                        then jsonb_build_object('accountHolder', x.account_holder, 'bankName', x.bank_name,
+                                                'accountNumber', x.account_number, 'ifsc', x.ifsc) end,
+           'blockedReason', x.block,
+           'canPay', x.checked and x.block is null)
            order by x.due_date nulls last, x.approved_at, x.id), '[]'::jsonb)
   into v_rows
   from (select p.id, p.due_date, p.approved_at, coalesce(br.status = 'approved', false) as checked,
+               authz.pa_pay_block(p.id) as block,
                br.account_holder, br.bank_name, br.account_number, br.ifsc
         from public.supplier_payment_requests p
         join public.deals d on d.id = p.deal_id
@@ -302,7 +348,8 @@ begin
     raise exception 'invalid_input' using errcode = '22023';
   end if;
 
-  -- Approved requests the caller may pay whose supplier's newest bank details are checked.
+  -- Approved requests the caller may pay whose supplier's newest bank details are checked and that can be
+  -- paid now (authz.pa_pay_block null: no cancelled trip, no changed agreed cost or go-ahead).
   select coalesce(jsonb_agg(jsonb_build_object(
            'refNo', p.ref_no, 'dealReference', d.reference, 'supplierName', s.name,
            'accountHolder', br.account_holder, 'bankName', br.bank_name, 'accountNumber', br.account_number,
@@ -317,19 +364,21 @@ begin
   join lateral (select r.* from public.supplier_beneficiary_revisions r
                 where r.supplier_id = p.supplier_id order by r.revision_no desc limit 1) br on br.status = 'approved'
   where p.approval_flow and p.status = 'approved'
-    and authz.sm_accounts_sees(p.legal_entity_id, d.is_synthetic);
+    and authz.sm_accounts_sees(p.legal_entity_id, d.is_synthetic)
+    and authz.pa_pay_block(p.id) is null;
 
   select count(*) into v_held
   from public.supplier_payment_requests p
   join public.deals d on d.id = p.deal_id
-  where p.approval_flow and p.status = 'approved' and not authz.sm_bank_approved(p.supplier_id)
+  where p.approval_flow and p.status = 'approved'
+    and (not authz.sm_bank_approved(p.supplier_id) or authz.pa_pay_block(p.id) is not null)
     and authz.sm_accounts_sees(p.legal_entity_id, d.is_synthetic);
 
   -- One audit row per company in the answer: counts only (no bank value, amount or reference).
   for v_entity in
     select p.legal_entity_id,
-           count(*) filter (where authz.sm_bank_approved(p.supplier_id)) as n,
-           count(*) filter (where not authz.sm_bank_approved(p.supplier_id)) as held
+           count(*) filter (where authz.sm_bank_approved(p.supplier_id) and authz.pa_pay_block(p.id) is null) as n,
+           count(*) filter (where not authz.sm_bank_approved(p.supplier_id) or authz.pa_pay_block(p.id) is not null) as held
     from public.supplier_payment_requests p
     join public.deals d on d.id = p.deal_id
     where p.approval_flow and p.status = 'approved'
@@ -486,7 +535,9 @@ begin
     'agreedPaise', v_agreed::text,
     'paidPaise', v_paid::text,
     'remainingPaise', case when v_agreed is null then null else (v_agreed - v_paid)::text end,
-    'canRecord', v_switch and authz.spm_holds_open_task(v_task.id) and not v_approval,  -- PA (20261218000400)
+    -- PA (20261218000400, review fix): not while a payment request of a Purchase task waits or is approved.
+    'canRecord', v_switch and authz.spm_holds_open_task(v_task.id) and not v_approval  -- PA (20261218000400)
+                 and not (v_task.department = 'purchase' and authz.pa_task_has_live_request(v_task.id)),  -- PA (20261218000400)
     'approvalOn', v_approval,  -- PA (20261218000400)
     'switchOn', v_switch,
     'taskClosed', v_task.closed_state is not null or v_removed is not null,

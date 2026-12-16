@@ -112,12 +112,14 @@ describe('bank details notices', () => {
       // Off (tracking Off too: with tracking On and approval Off the bank command is closed without a live request).
       await h.switches({ approval: false, tracking: false });
       const before = new Set((await h.notices('bank_details_to_approve')).map((n) => n.id));
-      const off = await h.uncheckedSupplier();
+      await h.uncheckedSupplier();
       const offTo = (await h.notices('bank_details_to_approve')).filter((n) => !before.has(n.id)).map((n) => n.recipient_user_id);
       expect(offTo).toEqual(expect.arrayContaining([MANAGER.userId, MANAGER_AMD.userId]));
       expect(offTo).not.toContain(ACC.userId);
       const mgrNotice = (await h.inbox(MANAGER)).items.find((n) => n.kind === 'bank_details_to_approve' && !n.resolvedAt);
-      expect(mgrNotice?.link).toEqual({ kind: 'supplier', id: off.supplierId });
+      // Review fix: with approval Off and no live request the supplier's bank card is hidden, so no link.
+      expect(mgrNotice).toBeDefined();
+      expect(mgrNotice?.link ?? null).toBeNull();
     });
   });
 });

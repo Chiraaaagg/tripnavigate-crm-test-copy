@@ -50,6 +50,7 @@ const row = (n: number, over: Partial<PaToPayRow> = {}): PaToPayRow => ({
   billEvidenceId: null,
   bankState: 'checked',
   bank: { accountHolder: `Synthetic Holder ${n}`, bankName: 'Synthetic Bank', accountNumber: '000123456789', ifsc: 'SYNB0001234' },
+  blockedReason: null,
   canPay: true,
   ...over,
 });
@@ -114,6 +115,16 @@ describe('To pay', () => {
       expect(i, c).toBeGreaterThan(at);
       at = i;
     }
+  });
+
+  it('a request that cannot be paid now says why, shows no bank values and cannot be ticked or recorded', () => {
+    const blocked: PaToPay = { rows: [row(7, { bank: null, blockedReason: 'trip_cancelled', canPay: false })], counts: { toPay: 1, bankToCheck: 0 } };
+    const html = render({ toPay: blocked });
+    expect(html).toContain('Do not pay');
+    expect(html).toContain('The trip was cancelled after approval. The Manager can return this request.');
+    expect(html).not.toContain('A/c 000123456789');
+    const tick = html.match(/<input[^>]*aria-label="Select SP-2026-900017"[^>]*>/)?.[0] ?? '';
+    expect(tick).toMatch(/\saria-disabled="true"/);
   });
 
   it('checked bank details show holder, bank, A/c and IFSC; the row can be ticked and recorded', () => {

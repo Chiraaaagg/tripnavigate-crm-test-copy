@@ -1,9 +1,12 @@
+'use client';
+
 import { CircleAlert, CircleCheck } from 'lucide-react';
 import Link from 'next/link';
-import type { ReactNode } from 'react';
+import { type ReactNode, useCallback, useEffect, useState } from 'react';
 import { CountBadge, StatusBadge } from '@/components/ui/badge';
 import { Card, CardHeader, CardTitle } from '@/components/ui/card';
 import { cn, focusRing } from '@/components/ui/cn';
+import { Notice } from '@/components/ui/notice';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { dayText } from '@/lib/format';
 import { APPROVAL_GROUP_TEXT } from '@/modules/approvals/contracts';
@@ -71,16 +74,35 @@ export function ManagerSupplierPaymentsGroup({
 }) {
   const text = APPROVAL_GROUP_TEXT.supplier_payments;
   const M = PA_MANAGER_TEXT;
+  // Review fix: the page refresh after a decision removes the decided row and its "Done" line, so the
+  // group keeps the last message in its own live region and moves focus to the group heading.
+  // A new object per decision, so a second identical message still moves focus.
+  const [done, setDone] = useState<{ message: string } | null>(null);
+  const onDone = useCallback((message: string) => setDone({ message }), []);
+  useEffect(() => {
+    if (done) document.getElementById(text.headingId)?.focus();
+  }, [done, text.headingId]);
   const [cRequest, cDeal, cSupplier, cPart, cAmount, cAgreed, cPaid, cCustomer, cAsked, cDecision] = M.columns;
   return (
     <section aria-labelledby={text.headingId} data-group="supplier_payments">
       <Card>
         <CardHeader>
-          <CardTitle level={3} id={text.headingId} className="flex scroll-mt-18 items-center gap-2">
+          <CardTitle level={3} id={text.headingId} tabIndex={-1} className="flex scroll-mt-18 items-center gap-2 outline-none">
             {M.heading} <CountBadge aria-label={`${count} waiting`}>{countText(count)}</CountBadge>
           </CardTitle>
         </CardHeader>
         {top ? <div className="flex flex-col gap-3 px-4.5 pt-4">{top}</div> : null}
+        {/* One live region that stays in the group, so the done message is announced and kept. */}
+        <div role="status" className={done ? 'px-4.5 pt-4' : 'sr-only'} data-slot="supplier-payments-done">
+          {done ? (
+            <Notice tone="success" role="none">
+              <p>
+                <strong>Done: </strong>
+                {done.message}
+              </p>
+            </Notice>
+          ) : null}
+        </div>
         {rows.length > 0 ? (
           <Table label={M.heading} stackOnMobile wrapperClassName="rounded-b-card">
             <TableHeader>
@@ -155,7 +177,10 @@ export function ManagerSupplierPaymentsGroup({
                         effect: `${r.refNo} goes back to ${r.requestedByName ?? 'Purchase'} with your reason. Nothing is paid.`,
                         confirmLabel: M.returnConfirm,
                       }}
-                      disabledReason={r.canDecide ? undefined : M.ownRequest}
+                      onDone={onDone}
+                      disabledReason={
+                        r.canDecide ? undefined : r.cannotDecideReason ? M.cannotDecide[r.cannotDecideReason] : M.cannotDecideOther
+                      }
                     />
                   </TableCell>
                 </TableRow>

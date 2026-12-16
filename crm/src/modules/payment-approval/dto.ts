@@ -1,5 +1,6 @@
 import {
   PA_PARTS,
+  PA_PAY_BLOCKS,
   PA_PAY_MODES,
   PA_REQUEST_STATUSES,
   type PaAccountsRowBase,
@@ -250,9 +251,11 @@ function toBankAccount(raw: unknown, path: string): PaBankAccount | null {
 function toToPayRow(raw: unknown, path: string): PaToPayRow {
   const o = obj(raw, path);
   const base = toRowBase(o, path);
-  // Bank values only travel with checked details; a row is payable only then.
-  const bank = base.bankState === 'checked' ? toBankAccount(o.bank, `${path}.bank`) : null;
-  return { ...base, bank, canPay: base.bankState === 'checked' && bank !== null && flag(o, 'canPay') };
+  // A row that cannot be paid now (a cancelled trip, a changed agreed cost) carries its reason and no bank values.
+  const blockedReason = oneOf(o.blockedReason, PA_PAY_BLOCKS);
+  // Bank values only travel with checked details of a payable row; a row is payable only then.
+  const bank = base.bankState === 'checked' && blockedReason === null ? toBankAccount(o.bank, `${path}.bank`) : null;
+  return { ...base, bank, blockedReason, canPay: blockedReason === null && base.bankState === 'checked' && bank !== null && flag(o, 'canPay') };
 }
 
 export function toToPay(raw: unknown): PaToPay {

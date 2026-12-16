@@ -174,6 +174,8 @@ export type PaymentApprovalErrorCode =
   | 'invalid_input'
   | 'date_invalid'
   | 'evidence_rejected'
+  // Review fix: the proof file belongs to an earlier (cancelled) payment of the request.
+  | 'proof_used'
   | 'already_decided'
   | 'already_voided'
   | 'version_changed'
@@ -206,6 +208,7 @@ export const PA_ERROR_STATES: Readonly<Record<PaymentApprovalErrorCode, string |
   invalid_input: '22023',
   date_invalid: '22023',
   evidence_rejected: '22023',
+  proof_used: '22023',
   already_decided: '55000',
   already_voided: '55000',
   version_changed: CONFLICT_STATES,
@@ -242,6 +245,7 @@ export const PA_ERROR_TEXT: Readonly<Record<PaFailureCode, string>> = {
   invalid_input: 'Check the highlighted fields.',
   date_invalid: 'Enter the date it was paid: today or earlier.',
   evidence_rejected: 'Upload a PDF, JPG, PNG or WebP file of at most 4 MB.',
+  proof_used: 'This proof file belongs to the cancelled payment. Upload the proof again to record this payment.',
   already_decided: 'This payment was already recorded or returned. The page now shows the latest.',
   already_voided: 'This entry is already cancelled.',
   version_changed: 'Someone changed this request. The page now shows the latest.',
@@ -500,11 +504,17 @@ export interface PaAccountsRowBase {
   bankState: PaBankState;
 }
 
+/** Why an approved request cannot be paid now (authz.pa_pay_block): the checks the pay command makes. */
+export type PaPayBlock = 'trip_cancelled' | 'version_changed';
+export const PA_PAY_BLOCKS: readonly PaPayBlock[] = ['trip_cancelled', 'version_changed'];
+
 /** One row of public.supplier_payments_to_pay(). */
 export interface PaToPayRow extends PaAccountsRowBase {
-  /** Only when bankState = 'checked'. */
+  /** Only when bankState = 'checked' and the row is not blocked. */
   bank: PaBankAccount | null;
-  /** bankState = 'checked'. */
+  /** Set when the request cannot be paid now; the row carries no bank values then. */
+  blockedReason: PaPayBlock | null;
+  /** bankState = 'checked' and not blocked. */
   canPay: boolean;
 }
 
@@ -611,7 +621,12 @@ export interface ManagerSupplierPaymentRow {
   requestedAt: string;
   /** Not the caller's own request, and the caller is the branch Manager who may decide. */
   canDecide: boolean;
+  /** Why canDecide is false (authz.pa_manager_cannot_decide); null when the caller may decide. */
+  cannotDecideReason: PaCannotDecideReason | null;
 }
+
+export type PaCannotDecideReason = 'own_request' | 'holds_purchase' | 'finance_gate' | 'not_branch_manager';
+export const PA_CANNOT_DECIDE_REASONS: readonly PaCannotDecideReason[] = ['own_request', 'holds_purchase', 'finance_gate', 'not_branch_manager'];
 
 // ---------------------------------------------------------------------------
 // Text (section 8). Normal English, no em dashes.
@@ -698,6 +713,14 @@ export const PA_MANAGER_TEXT = {
   returnReason: 'Reason for Purchase',
   returnConfirm: 'Return request',
   ownRequest: 'Your own request. Another Manager decides.',
+  // Review fix: the reason behind a false canDecide (authz.pa_manager_cannot_decide).
+  cannotDecide: {
+    own_request: 'Your own request. Another Manager decides.',
+    holds_purchase: 'You also hold Purchase, so another Manager decides.',
+    finance_gate: 'Money actions are not set up for this Deal, so it cannot be decided here yet.',
+    not_branch_manager: 'Only a Manager of this branch decides.',
+  },
+  cannotDecideOther: 'Another Manager decides.',
   bill: 'Supplier’s bill',
   approved: 'Payment approved. Accounts pays the supplier and records it.',
   returned: 'Payment request returned with your reason.',
@@ -715,7 +738,7 @@ export const PA_ACCOUNTS_TEXT = {
   search: 'Search',
   searchPlaceholder: 'Deal, request or supplier',
   download: 'Download for Excel',
-  downloadHint: 'A CSV file that opens in Excel. Suppliers whose bank details are not checked are left out.',
+  downloadHint: 'A CSV file that opens in Excel. Suppliers whose bank details are not checked, and requests that cannot be paid now, are left out.',
   recordSelected: 'Record payments',
   recordN: (n: number) => (n === 1 ? 'Record 1 payment' : `Record ${n} payments`),
   columns: { select: 'Select', request: 'Request', deal: 'Deal', supplier: 'Supplier', for: 'For', amount: 'Amount', payBy: 'Pay by', bank: 'Bank details', action: 'Action' },
@@ -726,6 +749,12 @@ export const PA_ACCOUNTS_TEXT = {
   checkBank: 'Check bank details',
   noBank: 'No bank details yet',
   noBankLine: 'Purchase adds them on the supplier page.',
+  // Review fix: an approved request the pay command would refuse (authz.pa_pay_block).
+  blocked: 'Do not pay',
+  blockedLine: {
+    trip_cancelled: 'The trip was cancelled after approval. The Manager can return this request.',
+    version_changed: 'The agreed cost or go-ahead changed after approval. The Manager can return this request.',
+  },
   recordOne: 'Record payment',
   showDetails: 'Show details',
   note: 'Note',

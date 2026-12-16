@@ -55,6 +55,7 @@ export function toKeptApprovalsView(r: KeptApprovalsRecord): KeptApprovalsView {
       requestedByName: p.requestedByName,
       requestedAt: p.requestedAt,
       canDecide: p.canDecide,
+      cannotDecideReason: p.canDecide ? null : p.cannotDecideReason,
     })),
     counts: toKeptApprovalsCounts(r),
   };

@@ -18,7 +18,8 @@
 --     while approval is effective the recipients are Accounts (not the person
 --     who typed the details); otherwise the Managers, as before.
 --   authz.notice_link                  from 20261214000110_dc_notice_kinds.sql:84-172
---     bank_details_to_approve opens the supplier ({ kind: 'supplier', id }).
+--     bank_details_to_approve opens the supplier ({ kind: 'supplier', id }) while its
+--     bank card is open (approval effective or a live request); otherwise no link.
 --   authz.notice_row_visible           from 20261216000100_qf_resolve_closed_area_notices.sql:125-250
 --     (contract 6.8 names 20261214000110; issues batch 1 re-created it since).
 --     bank_details_to_approve is also visible to Accounts of the company.
@@ -185,9 +186,15 @@ begin
     -- ("Reconfirm with supplier", R-G3).
     when p_kind = 'cost_over_budget' and p_subject_kind = 'reconfirmation' and p_task is not null then
       return jsonb_build_object('kind', 'task', 'id', p_task);
-    -- PA (20261218000500): bank details are checked on the supplier's page.
+    -- PA (20261218000500): bank details are checked on the supplier's page, while its bank card is open
+    -- (the condition of public.supplier_bank_card: approval effective, or a live approval-flow request of
+    -- the supplier). Otherwise no link: the card is hidden there (review fix).
     when p_kind = 'bank_details_to_approve' then  -- PA (20261218000500)
-      return (select jsonb_build_object('kind', 'supplier', 'id', r.supplier_id)  -- PA (20261218000500)
+      return (select case when authz.pa_effective()  -- PA (20261218000500)
+                            or exists (select 1 from public.supplier_payment_requests p  -- PA (20261218000500)
+                                       where p.supplier_id = r.supplier_id and p.approval_flow  -- PA (20261218000500)
+                                         and p.status in ('pending', 'approved'))  -- PA (20261218000500)
+                          then jsonb_build_object('kind', 'supplier', 'id', r.supplier_id) end  -- PA (20261218000500)
               from public.supplier_beneficiary_revisions r where r.id = p_subject_id);  -- PA (20261218000500)
     when p_kind in ('cost_over_budget', 'fare_to_approve') then  -- PA (20261218000500)
       return jsonb_build_object('kind', 'approvals', 'id', p_subject_id);

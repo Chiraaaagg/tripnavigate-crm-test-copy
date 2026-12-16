@@ -85,14 +85,21 @@ describe('(a) approval Off with live requests', () => {
     });
   });
 
-  it('Purchase records directly again once approval is Off', async () => {
+  it('Purchase records directly again once approval is Off and no request of the task is live (review fix: no double payment)', async () => {
     await asOwner(db, async () => {
       const r = await liveRows();
-      await refused(PURCHASE, PA.record, [r.task, JSON.stringify({ supplierId: r.supplierId, amountPaise: '500000', paidOn: today(),
-        paymentMode: 'bank_transfer', reference: 'SYN-UTR-5000' }), rid()], 'approval_required', '55000');
+      const fields = JSON.stringify({ supplierId: r.supplierId, amountPaise: '500000', paidOn: today(),
+        paymentMode: 'bank_transfer', reference: 'SYN-UTR-5000' });
+      await refused(PURCHASE, PA.record, [r.task, fields, rid()], 'approval_required', '55000');
       await h.switches({ approval: false });
-      expect(await one(PURCHASE, PA.record, [r.task, JSON.stringify({ supplierId: r.supplierId, amountPaise: '500000', paidOn: today(),
-        paymentMode: 'bank_transfer', reference: 'SYN-UTR-5000' }), rid()])).toMatchObject({ outcome: 'created' });
+      // A pending and an approved request still wait for Accounts: the same bill is not recorded directly.
+      await refused(PURCHASE, PA.record, [r.task, fields, rid()], 'payment_request_open', '55000');
+      expect((await one<{ canRecord: boolean }>(PURCHASE, PA.madeForTask, [r.task])).canRecord).toBe(false);
+      await one(PURCHASE, PA.cancel, [r.pending.id, await h.rv(r.pending.id), rid()]);
+      await refused(PURCHASE, PA.record, [r.task, fields, rid()], 'payment_request_open', '55000');
+      await h.decide(r.approved.id, 'return');
+      expect((await one<{ canRecord: boolean }>(PURCHASE, PA.madeForTask, [r.task])).canRecord).toBe(true);
+      expect(await one(PURCHASE, PA.record, [r.task, fields, rid()])).toMatchObject({ outcome: 'created' });
     });
   });
 });

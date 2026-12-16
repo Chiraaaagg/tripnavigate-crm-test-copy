@@ -79,9 +79,9 @@ const CLOSED: Array<{ name: string; file: string; line: number; sql: string; arg
  * one's newest source is now its PA migration, which already carries the gate (see tests/db/pa-*.test.ts).
  */
 const PA_SOURCE: Record<string, { file: string; line: number }> = {
-  supplier_payment_request_create: { file: '20261218000300_pa_request_commands.sql', line: 85 },
-  supplier_payment_request_resubmit: { file: '20261218000300_pa_request_commands.sql', line: 94 },
-  supplier_payment_decide: { file: '20261218000300_pa_request_commands.sql', line: 340 },
+  supplier_payment_request_create: { file: '20261218000300_pa_request_commands.sql', line: 95 },
+  supplier_payment_request_resubmit: { file: '20261218000300_pa_request_commands.sql', line: 104 },
+  supplier_payment_decide: { file: '20261218000300_pa_request_commands.sql', line: 350 },
   supplier_add_beneficiary: { file: '20261218000320_pa_bank_details.sql', line: 64 },
   supplier_approve_beneficiary: { file: '20261218000320_pa_bank_details.sql', line: 122 },
 };
@@ -180,7 +180,7 @@ describe('static proof of the replaced bodies', () => {
     const [live] = await db.query<{ src: string }>(`select prosrc as src from pg_proc where oid = 'authz.purchase_has_live_payment(uuid)'::regprocedure`);
     // Issues batch 3 (20261218000300): an approval-flow request still waiting or approved counts while the switch is On.
     expect(live!.src).toContain("(not authz.dc_switch_on('payments_tracking') and p.status in ('pending', 'approved', 'paid', 'verified'))");
-    expect(live!.src).toBe(sourceBody('20261218000300_pa_request_commands.sql', 420));
+    expect(live!.src).toBe(sourceBody('20261218000300_pa_request_commands.sql', 430));
     const [cancel] = await db.query<{ src: string }>(
       `select prosrc as src from pg_proc where oid = 'public.supplier_payment_request_cancel(uuid, integer, uuid)'::regprocedure`);
     expect(cancel!.src).not.toContain('dc_money_out_refuse');

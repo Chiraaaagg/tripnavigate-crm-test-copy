@@ -35,7 +35,7 @@
 -- two bulk calls lock in the same order.
 --
 -- Refusal tokens: 42501 not_authorized | P0002 not_found | 22023 invalid_input,
--- date_invalid, reference_required, amount_mismatch, evidence_rejected,
+-- date_invalid, reference_required, amount_mismatch, evidence_rejected, proof_used,
 -- too_many_rows | 55000 already_decided, bank_details_on_hold, trip_cancelled,
 -- environment_unset, not_configured, already_voided | PT409 version_changed,
 -- duplicate_request. Bulk: the row's token with hint 'row:<n>' (n from 1, as
@@ -137,9 +137,13 @@ begin
     select * into v_proof from public.supplier_payment_made_evidence e
     where e.id = v_text::uuid and e.payment_request_id = v.id
     for update;
-    if v_proof.id is null or v_proof.status <> 'stored'
-       or exists (select 1 from public.supplier_payments_made m where m.proof_evidence_id = v_proof.id) then
+    if v_proof.id is null or v_proof.status <> 'stored' then
       raise exception 'evidence_rejected' using errcode = '22023', hint = 'proofEvidenceId';
+    end if;
+    -- A proof file stays with the payment it was recorded with, also once that payment is cancelled:
+    -- paying again needs a fresh upload (review fix: its own token, so the screen says so).
+    if exists (select 1 from public.supplier_payments_made m where m.proof_evidence_id = v_proof.id) then
+      raise exception 'proof_used' using errcode = '22023', hint = 'proofEvidenceId';
     end if;
   end if;
 

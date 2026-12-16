@@ -62,6 +62,16 @@ describe('toToPay', () => {
     expect(missing.canPay).toBe(false);
   });
 
+  it('a blocked row (cancelled trip, changed agreed cost) is never payable and carries no bank values', () => {
+    const blocked = toToPay({ rows: [{ ...rowBase(), bank, blockedReason: 'trip_cancelled', canPay: true }], counts: { toPay: 1, bankToCheck: 0 } }).rows[0]!;
+    expect(blocked.blockedReason).toBe('trip_cancelled');
+    expect(blocked.bank).toBeNull();
+    expect(blocked.canPay).toBe(false);
+    const open = toToPay({ rows: [{ ...rowBase(), bank, blockedReason: 'something_new', canPay: true }], counts: { toPay: 1, bankToCheck: 0 } }).rows[0]!;
+    expect(open.blockedReason).toBeNull();
+    expect(open.canPay).toBe(true);
+  });
+
   it('an unknown bank state is "none": not payable, no bank values', () => {
     expect(toBankState('verified_by_bank')).toBe('none');
     const row = toToPay({ rows: [{ ...rowBase({ bankState: 'verified_by_bank' }), bank, canPay: true }], counts: { toPay: 1, bankToCheck: 0 } }).rows[0]!;

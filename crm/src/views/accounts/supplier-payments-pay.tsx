@@ -358,6 +358,19 @@ function purposeOf(row: PaAccountsRowBase): string {
 
 function BankCell({ row, reasonId }: { row: PaToPayRow; reasonId: string }) {
   const T = PA_ACCOUNTS_TEXT;
+  // Review fix: a request the pay command would refuse shows why and no bank values (it is not in the download).
+  if (row.blockedReason) {
+    return (
+      <span className="flex flex-col items-start gap-1 text-left">
+        <StatusBadge tone="warning" icon={TriangleAlert} wrap>
+          {T.blocked}
+        </StatusBadge>
+        <span id={reasonId} className="text-sm text-copy">
+          {T.blockedLine[row.blockedReason]}
+        </span>
+      </span>
+    );
+  }
   if (row.bankState === 'checked' && row.bank) {
     return (
       <span className="flex min-w-0 items-start gap-2 text-left">

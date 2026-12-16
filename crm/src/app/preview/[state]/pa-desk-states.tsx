@@ -232,6 +232,7 @@ const spRow = (n: number, over: Partial<ManagerSupplierPaymentRow> = {}): Manage
   requestedByName: 'Synthetic Purchase Jodhpur',
   requestedAt: '2026-12-14T06:30:00Z',
   canDecide: true,
+  cannotDecideReason: null,
   ...over,
 });
 
@@ -248,7 +249,7 @@ const SP_ROWS: ManagerSupplierPaymentRow[] = [
     customerMoneyCovers: false,
     dueDate: null,
   }),
-  spRow(3, { refNo: 'SP-2026-900103', requestedByName: 'Synthetic Manager Jodhpur', canDecide: false, part: 'balance', amountPaise: '5900000', alreadyPaidPaise: '2500000' }),
+  spRow(3, { refNo: 'SP-2026-900103', requestedByName: 'Synthetic Manager Jodhpur', canDecide: false, cannotDecideReason: 'own_request', part: 'balance', amountPaise: '5900000', alreadyPaidPaise: '2500000' }),
 ];
 
 const NO_COUNTS: KeptApprovalsCounts = { costs: 0, fares: 0, cancellations: 0, changes: 0, supplierPayments: 0, total: 0 };
