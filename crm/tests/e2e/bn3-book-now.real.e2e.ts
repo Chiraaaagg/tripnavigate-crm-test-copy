@@ -48,6 +48,9 @@ const ENTITY_ID = 'e0000000-0000-4000-8000-0000000000f0';
 const ENTITY_CODE = 'SYNTHETIC_FIN';
 const USERS = {
   a: { id: 'a0000000-0000-4000-8000-000000000101', email: 'accounts.fin.a@example.test', name: 'Synthetic Accounts Finance A' },
+  // Not signed in here, but the shared fixture file gives this person a staff profile: created here too
+  // (idempotently, as the other journeys do), so this journey also runs on its own.
+  b: { id: 'a0000000-0000-4000-8000-000000000102', email: 'accounts.fin.b@example.test', name: 'Synthetic Accounts Finance B' },
   sales: { id: 'a0000000-0000-4000-8000-000000000103', email: 'sales.fin@example.test', name: 'Synthetic Sales Finance' },
 } as const;
 /** Run-local Purchase person in the synthetic entity (not in the shared fixture file). */
