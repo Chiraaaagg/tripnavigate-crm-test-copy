@@ -306,7 +306,7 @@ export function spBlocks(card: Pick<ServicePricesCard, 'rows' | 'staleRows'>, wo
   }
   for (const i of items) {
     // Only a per-traveller service with nobody picked has no rows; anything else waits for the read.
-    if (seen.has(i.itemId) || !PER_PERSON_TYPES.includes(i.serviceType) || i.participants.length > 0) continue;
+    if (seen.has(i.itemId) || !PER_PERSON_TYPES.includes(i.serviceType) || (i.participants ?? []).length > 0) continue;
     add(i.itemId, i.itemNo, i.serviceType, '', []);
   }
   return blocks.sort((a, b) => a.itemNo - b.itemNo);

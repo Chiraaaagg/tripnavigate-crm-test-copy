@@ -59,11 +59,12 @@ async function voucherFile(taskId: string, finish = true, sha = 'c'): Promise<st
 /** Approved hotel booking on DEAL (live, messages On), supplier confirmed, one voucher marked ready with the switch On. */
 async function readyVoucher() {
   const b = await h.approvedBooking();
-  await h.liveDeal();
   await h.messagesOn();
   await salesSends(true);
   const task = h.taskOf(b, 'hotel');
   await h.supplierConfirmed(task);
+  // The Deal stays synthetic (as acc3-a-messages 5.6): on a live Deal the Purchase steps and the voucher upload
+  // need live supplier confirmation switched on (procurement_disabled).
   const ev = await voucherFile(task);
   const marked = await one<{ outcome: string }>(PURCHASE, SQL3.voucherReady, [ev, rid()]);
   expect(marked.outcome).toBe('created');

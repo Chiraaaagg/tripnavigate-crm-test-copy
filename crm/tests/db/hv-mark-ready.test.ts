@@ -55,10 +55,11 @@ async function voucherFile(taskId: string, finish = true): Promise<string> {
 
 async function confirmedHotel() {
   const b = await h.approvedBooking();
-  await h.liveDeal();
   await h.messagesOn();
   const task = h.taskOf(b, 'hotel');
   await h.supplierConfirmed(task);
+  // The Deal stays synthetic (as acc3-a-messages 5.6): on a live Deal the Purchase steps and the voucher upload
+  // need live supplier confirmation switched on (procurement_disabled).
   return task;
 }
 

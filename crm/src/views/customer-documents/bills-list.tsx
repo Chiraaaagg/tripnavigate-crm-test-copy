@@ -327,6 +327,8 @@ function DealGroup({ g, viewer, filter, after, open }: { g: BillDealGroup; viewe
 export function BillsListLoading() {
   return (
     <div className="flex flex-col gap-5 font-sans" aria-busy="true">
+      {/* The page's one heading while it loads (the loaded page's PageHeader replaces it). */}
+      <h1 className="sr-only">Bills</h1>
       <span role="status" className="sr-only">
         Loading bills…
       </span>

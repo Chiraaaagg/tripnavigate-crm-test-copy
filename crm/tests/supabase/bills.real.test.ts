@@ -114,6 +114,14 @@ beforeAll(async () => {
   if (!enabled) return;
   const [w] = await ownerQuery<{ items: boolean; prices: boolean }>(
     'select service_items_enabled as items, service_prices as prices from public.workflow_settings where id');
+  // The seed has no accounts_settings row for the company until a switch is first saved: make the default row
+  // (every switch Off, no pilot branch) so the saved values below can be read and restored.
+  await ownerTransaction(async (c) => {
+    await c.query(`select set_config('tripnavigate.change_reason', 'bills.real.test.ts: default settings row', true)`);
+    await c.query(`insert into public.accounts_settings (legal_entity_id)
+                   select e.id from public.legal_entities e where e.code = 'HOLIDAY_CHACHA'
+                   on conflict (legal_entity_id) do nothing`);
+  });
   const [a] = await ownerQuery<{ docs: boolean; pilot: string[] }>(
     `select s.customer_documents_enabled as docs, s.bill_pilot_branch_ids::text[] as pilot
      from public.accounts_settings s join public.legal_entities e on e.id = s.legal_entity_id where e.code = 'HOLIDAY_CHACHA'`);

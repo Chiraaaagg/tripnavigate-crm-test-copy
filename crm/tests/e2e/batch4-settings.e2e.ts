@@ -41,9 +41,9 @@ accessibilitySuite('Batch 4 Settings: accessibility', STATES);
 cspSuite('Batch 4 Settings: production style policy', STATES);
 
 // R1 area list (S1): Overview first, then the areas in order. Voice-note batch: Imports (the preview owner holds the
-// import right too). Customer messages is its own area since R1 (D12), for a Super Admin. Declutter (DC6): the
-// "Accounts" area is hidden in release 1 (its address is under a hidden area), so it is not listed.
-const AREAS = ['Overview', 'People and access', 'Company and branches', 'Money rules', 'Bitrix connection', 'Features', 'Customer messages', 'Imports', 'System health'];
+// import right too). Customer messages is its own area since R1 (D12), for a Super Admin. Issues batch 6 (contract
+// section 9): the "Accounts" area, hidden by the declutter (DC6), is open again after Money rules.
+const AREAS = ['Overview', 'People and access', 'Company and branches', 'Money rules', 'Accounts', 'Bitrix connection', 'Features', 'Customer messages', 'Imports', 'System health'];
 const OLD_FRAME_LINE = 'Live changes need the owner’s APPROVE first; write it in the reason.';
 
 test.describe('Settings frame (DA-250 to DA-252; R1 area list)', () => {
@@ -100,7 +100,7 @@ test.describe('Settings frame (DA-250 to DA-252; R1 area list)', () => {
     }
     await expect(areas.first()).toHaveAttribute('href', '/app/admin');
     await expect(areas.nth(AREAS.indexOf('Money rules'))).toHaveAttribute('href', '/app/admin/finance-policy');
-    await expect(page.getByRole('navigation', { name: 'Settings sections' }).getByRole('link', { name: 'Accounts', exact: true })).toHaveCount(0);
+    await expect(areas.nth(AREAS.indexOf('Accounts'))).toHaveAttribute('href', '/app/admin/accounts');
     await expect(areas.nth(AREAS.indexOf('Imports'))).toHaveAttribute('href', '/app/admin/imports');
     await expect(areas.nth(AREAS.indexOf('Customer messages'))).toHaveAttribute('href', '/app/admin/customer-messages');
     await expect(areas.nth(AREAS.length - 1)).toHaveAttribute('href', '/app/admin/bookings');
@@ -298,9 +298,10 @@ test.describe('Switch rows (DA-253 to DA-256, R1 C6)', () => {
   test('D12: the staff notices switch is a row on Features (Super Admin), with its own dialog and an optional reason', async ({ page }) => {
     await open(page, 'acc2-settings-features');
     const row = page.locator('[data-slot="setting-row"][data-key="staff_notices"]');
-    // Eleven workflow switches (Referral drafts has no row since the declutter, DC6; issues batch 3 adds Supplier
-    // payment approval) plus the staff notices row.
-    await expect(page.locator('#feature-switches [data-slot="setting-row"]')).toHaveCount(12);
+    // Thirteen workflow switches (Referral drafts has no row since the declutter, DC6; issues batch 3 adds Supplier
+    // payment approval; issues batch 6, contract 10.5, adds Price per service and Sales sends hotel voucher) plus the
+    // staff notices row.
+    await expect(page.locator('#feature-switches [data-slot="setting-row"]')).toHaveCount(14);
     await expect(row).toContainText('Staff notices (the bell)');
     await expect(row).toContainText('State: On');
     await row.getByRole('button', { name: 'Change Staff notices (the bell)' }).click();

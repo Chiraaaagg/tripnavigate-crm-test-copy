@@ -60,8 +60,10 @@ test.describe('Bills list', () => {
   test('"Ready to release" chip and the completed lines', async ({ page }) => {
     await open(page, 'b6-bills-list');
     await expect(main(page).getByRole('navigation', { name: 'Quick views' }).getByRole('link', { name: 'Ready to release' })).toBeVisible();
-    await expect(main(page).getByText('Deal completed on 21 Dec').first()).toBeVisible();
-    await expect(main(page).getByText('Waiting for the trip work to finish').first()).toBeVisible();
+    // Each Deal's bills sit in a fold, closed on the unfiltered list: open every fold, then read the lines.
+    for (const summary of await main(page).locator('[data-slot="fold"] > summary').all()) await summary.click();
+    await expect(main(page).getByText('Deal completed on 21 Dec').filter({ visible: true }).first()).toBeVisible();
+    await expect(main(page).getByText('Waiting for the trip work to finish').filter({ visible: true }).first()).toBeVisible();
   });
 
   test('the Ready to release view marks its chip current and lists the ready draft', async ({ page }) => {

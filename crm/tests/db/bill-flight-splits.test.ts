@@ -55,7 +55,8 @@ const SQL = {
 
 const FLIGHT_A = { type: 'flight', facts: typedFlight([LEG_JDH_DEL]), budget: '3000000' };
 const FLIGHT_B = { type: 'flight', facts: typedFlight([LEG_DEL_GOI]), budget: '3000000' };
-const FLIGHT_C = { type: 'flight', facts: typedFlight([LEG_GOI_JDH]), budget: '3000000' };
+// The trip of the fixture ends on 13 December (acc-support TRIP); the return leg flies that day (service_dates_outside_trip).
+const FLIGHT_C = { type: 'flight', facts: typedFlight([{ ...LEG_GOI_JDH, date: '2026-12-13' }]), budget: '3000000' };
 const SPLIT_REASON = 'Synthetic split of one shared ticket confirmation';
 
 const entityOf = async () => (await owner<{ e: string }>('select legal_entity_id as e from public.deals where id = $1', [DEAL]))[0]!.e;

@@ -445,7 +445,7 @@ begin
   select * into v_ev from public.purchase_evidence e where e.id = p_evidence_id;
   select * into v_task from public.fulfilment_tasks t where t.id = v_ev.task_id;
   if v_ev.id is null or v_task.id is null or v_ev.kind <> 'customer_voucher' or v_ev.status <> 'stored'
-     or v_ev.customer_ready_at is null or v_task.service_purpose <> 'hotel'
+     or v_ev.customer_ready_at is null or v_task.service_purpose <> 'hotel' or v_task.closed_state is not null
      or not authz.hv_on() or not authz.hv_can_send(v_task.deal_id) then
     raise exception 'not_found' using errcode = 'P0002';
   end if;

@@ -93,13 +93,13 @@ isOneToOne: false
                   ]
                 },"accounts_settings": {
                   Row: {
-                    "auto_bill_release_enabled": boolean,"auto_bills_enabled": boolean,"auto_bills_since": string | null,"created_at": string,"customer_documents_enabled": boolean,"exception_owner_user_id": string | null,"legal_entity_id": string,"refunds_enabled": boolean,"row_version": number,"tally_company_name": string | null,"tally_export_enabled": boolean,"tally_xml_enabled": boolean,"updated_at": string,"updated_by": string | null,"write_off_enabled": boolean,"write_off_limit_paise": number
+                    "auto_bill_release_enabled": boolean,"auto_bills_enabled": boolean,"auto_bills_since": string | null,"bill_pilot_branch_ids": (string)[],"created_at": string,"customer_documents_enabled": boolean,"exception_owner_user_id": string | null,"legal_entity_id": string,"refunds_enabled": boolean,"row_version": number,"tally_company_name": string | null,"tally_export_enabled": boolean,"tally_xml_enabled": boolean,"updated_at": string,"updated_by": string | null,"write_off_enabled": boolean,"write_off_limit_paise": number
                   }
                   Insert: {
-                    "auto_bill_release_enabled"?: boolean,"auto_bills_enabled"?: boolean,"auto_bills_since"?: string | null,"created_at"?: string,"customer_documents_enabled"?: boolean,"exception_owner_user_id"?: string | null,"legal_entity_id": string,"refunds_enabled"?: boolean,"row_version"?: number,"tally_company_name"?: string | null,"tally_export_enabled"?: boolean,"tally_xml_enabled"?: boolean,"updated_at"?: string,"updated_by"?: string | null,"write_off_enabled"?: boolean,"write_off_limit_paise"?: number
+                    "auto_bill_release_enabled"?: boolean,"auto_bills_enabled"?: boolean,"auto_bills_since"?: string | null,"bill_pilot_branch_ids"?: (string)[],"created_at"?: string,"customer_documents_enabled"?: boolean,"exception_owner_user_id"?: string | null,"legal_entity_id": string,"refunds_enabled"?: boolean,"row_version"?: number,"tally_company_name"?: string | null,"tally_export_enabled"?: boolean,"tally_xml_enabled"?: boolean,"updated_at"?: string,"updated_by"?: string | null,"write_off_enabled"?: boolean,"write_off_limit_paise"?: number
                   }
                   Update: {
-                    "auto_bill_release_enabled"?: boolean,"auto_bills_enabled"?: boolean,"auto_bills_since"?: string | null,"created_at"?: string,"customer_documents_enabled"?: boolean,"exception_owner_user_id"?: string | null,"legal_entity_id"?: string,"refunds_enabled"?: boolean,"row_version"?: number,"tally_company_name"?: string | null,"tally_export_enabled"?: boolean,"tally_xml_enabled"?: boolean,"updated_at"?: string,"updated_by"?: string | null,"write_off_enabled"?: boolean,"write_off_limit_paise"?: number
+                    "auto_bill_release_enabled"?: boolean,"auto_bills_enabled"?: boolean,"auto_bills_since"?: string | null,"bill_pilot_branch_ids"?: (string)[],"created_at"?: string,"customer_documents_enabled"?: boolean,"exception_owner_user_id"?: string | null,"legal_entity_id"?: string,"refunds_enabled"?: boolean,"row_version"?: number,"tally_company_name"?: string | null,"tally_export_enabled"?: boolean,"tally_xml_enabled"?: boolean,"updated_at"?: string,"updated_by"?: string | null,"write_off_enabled"?: boolean,"write_off_limit_paise"?: number
                   }
                   Relationships: [
                     {
@@ -139,6 +139,130 @@ isOneToOne: false
 isOneToOne: false
       referencedRelation: "legal_entities"
       referencedColumns: ["id"]
+    }
+                  ]
+                },"bill_flight_batch_splits": {
+                  Row: {
+                    "batch_id": string,"bill_group_id": string,"cost_paise": number,"created_at": string,"created_by": string,"customer_total_paise": number | null,"deal_id": string,"id": string,"legal_entity_id": string,"reason": string,"request_id": string,"split_no": number,"status": string
+                  }
+                  Insert: {
+                    "batch_id": string,"bill_group_id": string,"cost_paise": number,"created_at"?: string,"created_by": string,"customer_total_paise"?: number | null,"deal_id": string,"id"?: string,"legal_entity_id": string,"reason": string,"request_id": string,"split_no": number,"status"?: string
+                  }
+                  Update: {
+                    "batch_id"?: string,"bill_group_id"?: string,"cost_paise"?: number,"created_at"?: string,"created_by"?: string,"customer_total_paise"?: number | null,"deal_id"?: string,"id"?: string,"legal_entity_id"?: string,"reason"?: string,"request_id"?: string,"split_no"?: number,"status"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "bill_flight_batch_splits_bill_group_id_fkey"
+      columns: ["bill_group_id"]
+isOneToOne: false
+      referencedRelation: "deal_bill_groups"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "bill_flight_batch_splits_created_by_fkey"
+      columns: ["created_by"]
+isOneToOne: false
+      referencedRelation: "staff_profiles"
+      referencedColumns: ["user_id"]
+    },{
+      foreignKeyName: "bill_flight_batch_splits_deal_id_fkey"
+      columns: ["deal_id"]
+isOneToOne: false
+      referencedRelation: "deals"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "bill_flight_batch_splits_legal_entity_id_batch_id_fkey"
+      columns: ["legal_entity_id","batch_id"]
+isOneToOne: false
+      referencedRelation: "flight_ticket_batches"
+      referencedColumns: ["legal_entity_id","id"]
+    }
+                  ]
+                },"bill_group_members": {
+                  Row: {
+                    "bill_group_id": string,"booking_version_id": string,"created_at": string,"deal_id": string,"id": string,"legal_entity_id": string,"service_item_id": string
+                  }
+                  Insert: {
+                    "bill_group_id": string,"booking_version_id": string,"created_at"?: string,"deal_id": string,"id"?: string,"legal_entity_id": string,"service_item_id": string
+                  }
+                  Update: {
+                    "bill_group_id"?: string,"booking_version_id"?: string,"created_at"?: string,"deal_id"?: string,"id"?: string,"legal_entity_id"?: string,"service_item_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "bill_group_members_legal_entity_id_deal_id_bill_group_id_fkey"
+      columns: ["legal_entity_id","deal_id","bill_group_id"]
+isOneToOne: false
+      referencedRelation: "deal_bill_groups"
+      referencedColumns: ["legal_entity_id","deal_id","id"]
+    },{
+      foreignKeyName: "bill_group_members_legal_entity_id_deal_id_booking_version_fkey"
+      columns: ["legal_entity_id","deal_id","booking_version_id"]
+isOneToOne: false
+      referencedRelation: "booking_versions"
+      referencedColumns: ["legal_entity_id","deal_id","id"]
+    },{
+      foreignKeyName: "bill_group_members_legal_entity_id_service_item_id_fkey"
+      columns: ["legal_entity_id","service_item_id"]
+isOneToOne: false
+      referencedRelation: "service_items"
+      referencedColumns: ["legal_entity_id","id"]
+    }
+                  ]
+                },"bill_pilot_official_extras": {
+                  Row: {
+                    "branch_id": string,"created_at": string,"created_by": string,"fiscal_year": string | null,"id": string,"invoice_date": string,"invoice_ref": string,"is_synthetic": boolean,"legal_entity_id": string,"note": string | null,"reason_code": string,"ref_norm": string | null,"request_id": string,"row_version": number,"status": string,"total_paise": number,"updated_at": string,"withdraw_reason": string | null,"withdrawn_at": string | null,"withdrawn_by": string | null
+                  }
+                  Insert: {
+                    "branch_id": string,"created_at"?: string,"created_by": string,"fiscal_year"?: never,"id"?: string,"invoice_date": string,"invoice_ref": string,"is_synthetic": boolean,"legal_entity_id": string,"note"?: string | null,"reason_code": string,"ref_norm"?: never,"request_id": string,"row_version"?: number,"status"?: string,"total_paise": number,"updated_at"?: string,"withdraw_reason"?: string | null,"withdrawn_at"?: string | null,"withdrawn_by"?: string | null
+                  }
+                  Update: {
+                    "branch_id"?: string,"created_at"?: string,"created_by"?: string,"fiscal_year"?: never,"id"?: string,"invoice_date"?: string,"invoice_ref"?: string,"is_synthetic"?: boolean,"legal_entity_id"?: string,"note"?: string | null,"reason_code"?: string,"ref_norm"?: never,"request_id"?: string,"row_version"?: number,"status"?: string,"total_paise"?: number,"updated_at"?: string,"withdraw_reason"?: string | null,"withdrawn_at"?: string | null,"withdrawn_by"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "bill_pilot_official_extras_created_by_fkey"
+      columns: ["created_by"]
+isOneToOne: false
+      referencedRelation: "staff_profiles"
+      referencedColumns: ["user_id"]
+    },{
+      foreignKeyName: "bill_pilot_official_extras_legal_entity_id_branch_id_fkey"
+      columns: ["legal_entity_id","branch_id"]
+isOneToOne: false
+      referencedRelation: "branches"
+      referencedColumns: ["legal_entity_id","id"]
+    },{
+      foreignKeyName: "bill_pilot_official_extras_withdrawn_by_fkey"
+      columns: ["withdrawn_by"]
+isOneToOne: false
+      referencedRelation: "staff_profiles"
+      referencedColumns: ["user_id"]
+    }
+                  ]
+                },"bill_version_options": {
+                  Row: {
+                    "booking_version_id": string,"created_at": string,"deal_id": string,"flights_separate": boolean | null,"flights_set_at": string | null,"flights_set_by": string | null,"groups_frozen_at": string | null,"legal_entity_id": string,"updated_at": string
+                  }
+                  Insert: {
+                    "booking_version_id": string,"created_at"?: string,"deal_id": string,"flights_separate"?: boolean | null,"flights_set_at"?: string | null,"flights_set_by"?: string | null,"groups_frozen_at"?: string | null,"legal_entity_id": string,"updated_at"?: string
+                  }
+                  Update: {
+                    "booking_version_id"?: string,"created_at"?: string,"deal_id"?: string,"flights_separate"?: boolean | null,"flights_set_at"?: string | null,"flights_set_by"?: string | null,"groups_frozen_at"?: string | null,"legal_entity_id"?: string,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "bill_version_options_flights_set_by_fkey"
+      columns: ["flights_set_by"]
+isOneToOne: false
+      referencedRelation: "staff_profiles"
+      referencedColumns: ["user_id"]
+    },{
+      foreignKeyName: "bill_version_options_legal_entity_id_deal_id_booking_versi_fkey"
+      columns: ["legal_entity_id","deal_id","booking_version_id"]
+isOneToOne: false
+      referencedRelation: "booking_versions"
+      referencedColumns: ["legal_entity_id","deal_id","id"]
     }
                   ]
                 },"bitrix_customer_type_options": {
@@ -610,6 +734,80 @@ isOneToOne: false
       referencedColumns: ["user_id"]
     }
                   ]
+                },"booking_version_service_discounts": {
+                  Row: {
+                    "amount_paise": number,"booking_version_id": string,"created_at": string,"deal_id": string,"legal_entity_id": string,"service_item_id": string,"updated_at": string,"updated_by": string
+                  }
+                  Insert: {
+                    "amount_paise": number,"booking_version_id": string,"created_at"?: string,"deal_id": string,"legal_entity_id": string,"service_item_id": string,"updated_at"?: string,"updated_by": string
+                  }
+                  Update: {
+                    "amount_paise"?: number,"booking_version_id"?: string,"created_at"?: string,"deal_id"?: string,"legal_entity_id"?: string,"service_item_id"?: string,"updated_at"?: string,"updated_by"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "booking_version_service_disco_legal_entity_id_deal_id_book_fkey"
+      columns: ["legal_entity_id","deal_id","booking_version_id"]
+isOneToOne: false
+      referencedRelation: "booking_versions"
+      referencedColumns: ["legal_entity_id","deal_id","id"]
+    },{
+      foreignKeyName: "booking_version_service_disco_legal_entity_id_service_item_fkey"
+      columns: ["legal_entity_id","service_item_id"]
+isOneToOne: false
+      referencedRelation: "service_items"
+      referencedColumns: ["legal_entity_id","id"]
+    },{
+      foreignKeyName: "booking_version_service_disco_service_item_id_booking_vers_fkey"
+      columns: ["service_item_id","booking_version_id"]
+isOneToOne: false
+      referencedRelation: "service_item_facts"
+      referencedColumns: ["service_item_id","booking_version_id"]
+    },{
+      foreignKeyName: "booking_version_service_discounts_updated_by_fkey"
+      columns: ["updated_by"]
+isOneToOne: false
+      referencedRelation: "staff_profiles"
+      referencedColumns: ["user_id"]
+    }
+                  ]
+                },"booking_version_service_prices": {
+                  Row: {
+                    "basis": string,"booking_version_id": string,"cost_paise": number | null,"cost_source": string | null,"created_at": string,"deal_id": string,"legal_entity_id": string,"line_total_paise": number | null,"markup_paise": number | null,"quantity": number,"selling_paise": number | null,"service_item_id": string,"updated_at": string,"updated_by": string
+                  }
+                  Insert: {
+                    "basis": string,"booking_version_id": string,"cost_paise"?: number | null,"cost_source"?: string | null,"created_at"?: string,"deal_id": string,"legal_entity_id": string,"line_total_paise"?: never,"markup_paise"?: never,"quantity": number,"selling_paise"?: number | null,"service_item_id": string,"updated_at"?: string,"updated_by": string
+                  }
+                  Update: {
+                    "basis"?: string,"booking_version_id"?: string,"cost_paise"?: number | null,"cost_source"?: string | null,"created_at"?: string,"deal_id"?: string,"legal_entity_id"?: string,"line_total_paise"?: never,"markup_paise"?: never,"quantity"?: number,"selling_paise"?: number | null,"service_item_id"?: string,"updated_at"?: string,"updated_by"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "booking_version_service_price_legal_entity_id_deal_id_book_fkey"
+      columns: ["legal_entity_id","deal_id","booking_version_id"]
+isOneToOne: false
+      referencedRelation: "booking_versions"
+      referencedColumns: ["legal_entity_id","deal_id","id"]
+    },{
+      foreignKeyName: "booking_version_service_price_legal_entity_id_service_item_fkey"
+      columns: ["legal_entity_id","service_item_id"]
+isOneToOne: false
+      referencedRelation: "service_items"
+      referencedColumns: ["legal_entity_id","id"]
+    },{
+      foreignKeyName: "booking_version_service_price_service_item_id_booking_vers_fkey"
+      columns: ["service_item_id","booking_version_id"]
+isOneToOne: false
+      referencedRelation: "service_item_facts"
+      referencedColumns: ["service_item_id","booking_version_id"]
+    },{
+      foreignKeyName: "booking_version_service_prices_updated_by_fkey"
+      columns: ["updated_by"]
+isOneToOne: false
+      referencedRelation: "staff_profiles"
+      referencedColumns: ["user_id"]
+    }
+                  ]
                 },"booking_version_traveller_identities": {
                   Row: {
                     "booking_version_id": string,"created_at": string,"date_of_birth": string | null,"legal_entity_id": string,"nationality": string | null,"passport_expiry": string | null,"passport_number": string | null,"seq": number
@@ -650,13 +848,13 @@ isOneToOne: false
                   ]
                 },"booking_versions": {
                   Row: {
-                    "acceptance_from_version_id": string | null,"adults": number | null,"adults_count": number | null,"branch_id": string,"change_class": string | null,"change_request_id": string | null,"changed_fields": (string)[] | null,"check_in": string | null,"check_out": string | null,"children": number | null,"children_count": number | null,"city": string | null,"commercial_revision": string,"confirmed_at": string | null,"confirmed_by": string | null,"confirmed_deal_source_modified_at": string | null,"content_hash": string,"created_at": string,"created_by": string,"deal_id": string,"discarded_at": string | null,"discarded_by": string | null,"form_rules": number,"hash_schema": number,"hotel_name": string | null,"id": string,"inclusions": string | null,"infants_count": number | null,"legal_entity_id": string,"meal_plan": string | null,"pax_total": number | null,"purchase_budget_paise": number | null,"revises_version_id": string | null,"room_type": string | null,"rooms": number | null,"row_version": number,"service_type": string,"source_accepted_tier": string | null,"source_quotation_hash": string | null,"source_quotation_version_id": string | null,"special_requests": string | null,"status": string,"superseded_at": string | null,"superseded_by_version_id": string | null,"trip_destination": string | null,"trip_end": string | null,"trip_scope": string | null,"trip_start": string | null,"updated_at": string,"updated_by": string | null,"version_no": number
+                    "acceptance_from_version_id": string | null,"adults": number | null,"adults_count": number | null,"branch_id": string,"change_class": string | null,"change_request_id": string | null,"changed_fields": (string)[] | null,"check_in": string | null,"check_out": string | null,"children": number | null,"children_count": number | null,"city": string | null,"commercial_revision": string,"confirmed_at": string | null,"confirmed_by": string | null,"confirmed_deal_source_modified_at": string | null,"content_hash": string,"created_at": string,"created_by": string,"deal_id": string,"discarded_at": string | null,"discarded_by": string | null,"form_rules": number,"hash_schema": number,"hotel_name": string | null,"id": string,"inclusions": string | null,"infants_count": number | null,"legal_entity_id": string,"meal_plan": string | null,"pax_total": number | null,"pricing_model": number,"purchase_budget_paise": number | null,"revises_version_id": string | null,"room_type": string | null,"rooms": number | null,"row_version": number,"service_type": string,"source_accepted_tier": string | null,"source_quotation_hash": string | null,"source_quotation_version_id": string | null,"special_requests": string | null,"status": string,"superseded_at": string | null,"superseded_by_version_id": string | null,"trip_destination": string | null,"trip_end": string | null,"trip_scope": string | null,"trip_start": string | null,"updated_at": string,"updated_by": string | null,"version_no": number
                   }
                   Insert: {
-                    "acceptance_from_version_id"?: string | null,"adults"?: number | null,"adults_count"?: number | null,"branch_id": string,"change_class"?: string | null,"change_request_id"?: string | null,"changed_fields"?: (string)[] | null,"check_in"?: string | null,"check_out"?: string | null,"children"?: number | null,"children_count"?: number | null,"city"?: string | null,"commercial_revision"?: string,"confirmed_at"?: string | null,"confirmed_by"?: string | null,"confirmed_deal_source_modified_at"?: string | null,"content_hash": string,"created_at"?: string,"created_by": string,"deal_id": string,"discarded_at"?: string | null,"discarded_by"?: string | null,"form_rules"?: number,"hash_schema"?: number,"hotel_name"?: string | null,"id"?: string,"inclusions"?: string | null,"infants_count"?: number | null,"legal_entity_id": string,"meal_plan"?: string | null,"pax_total"?: number | null,"purchase_budget_paise"?: number | null,"revises_version_id"?: string | null,"room_type"?: string | null,"rooms"?: number | null,"row_version"?: number,"service_type"?: string,"source_accepted_tier"?: string | null,"source_quotation_hash"?: string | null,"source_quotation_version_id"?: string | null,"special_requests"?: string | null,"status"?: string,"superseded_at"?: string | null,"superseded_by_version_id"?: string | null,"trip_destination"?: string | null,"trip_end"?: string | null,"trip_scope"?: string | null,"trip_start"?: string | null,"updated_at"?: string,"updated_by"?: string | null,"version_no": number
+                    "acceptance_from_version_id"?: string | null,"adults"?: number | null,"adults_count"?: number | null,"branch_id": string,"change_class"?: string | null,"change_request_id"?: string | null,"changed_fields"?: (string)[] | null,"check_in"?: string | null,"check_out"?: string | null,"children"?: number | null,"children_count"?: number | null,"city"?: string | null,"commercial_revision"?: string,"confirmed_at"?: string | null,"confirmed_by"?: string | null,"confirmed_deal_source_modified_at"?: string | null,"content_hash": string,"created_at"?: string,"created_by": string,"deal_id": string,"discarded_at"?: string | null,"discarded_by"?: string | null,"form_rules"?: number,"hash_schema"?: number,"hotel_name"?: string | null,"id"?: string,"inclusions"?: string | null,"infants_count"?: number | null,"legal_entity_id": string,"meal_plan"?: string | null,"pax_total"?: number | null,"pricing_model"?: number,"purchase_budget_paise"?: number | null,"revises_version_id"?: string | null,"room_type"?: string | null,"rooms"?: number | null,"row_version"?: number,"service_type"?: string,"source_accepted_tier"?: string | null,"source_quotation_hash"?: string | null,"source_quotation_version_id"?: string | null,"special_requests"?: string | null,"status"?: string,"superseded_at"?: string | null,"superseded_by_version_id"?: string | null,"trip_destination"?: string | null,"trip_end"?: string | null,"trip_scope"?: string | null,"trip_start"?: string | null,"updated_at"?: string,"updated_by"?: string | null,"version_no": number
                   }
                   Update: {
-                    "acceptance_from_version_id"?: string | null,"adults"?: number | null,"adults_count"?: number | null,"branch_id"?: string,"change_class"?: string | null,"change_request_id"?: string | null,"changed_fields"?: (string)[] | null,"check_in"?: string | null,"check_out"?: string | null,"children"?: number | null,"children_count"?: number | null,"city"?: string | null,"commercial_revision"?: string,"confirmed_at"?: string | null,"confirmed_by"?: string | null,"confirmed_deal_source_modified_at"?: string | null,"content_hash"?: string,"created_at"?: string,"created_by"?: string,"deal_id"?: string,"discarded_at"?: string | null,"discarded_by"?: string | null,"form_rules"?: number,"hash_schema"?: number,"hotel_name"?: string | null,"id"?: string,"inclusions"?: string | null,"infants_count"?: number | null,"legal_entity_id"?: string,"meal_plan"?: string | null,"pax_total"?: number | null,"purchase_budget_paise"?: number | null,"revises_version_id"?: string | null,"room_type"?: string | null,"rooms"?: number | null,"row_version"?: number,"service_type"?: string,"source_accepted_tier"?: string | null,"source_quotation_hash"?: string | null,"source_quotation_version_id"?: string | null,"special_requests"?: string | null,"status"?: string,"superseded_at"?: string | null,"superseded_by_version_id"?: string | null,"trip_destination"?: string | null,"trip_end"?: string | null,"trip_scope"?: string | null,"trip_start"?: string | null,"updated_at"?: string,"updated_by"?: string | null,"version_no"?: number
+                    "acceptance_from_version_id"?: string | null,"adults"?: number | null,"adults_count"?: number | null,"branch_id"?: string,"change_class"?: string | null,"change_request_id"?: string | null,"changed_fields"?: (string)[] | null,"check_in"?: string | null,"check_out"?: string | null,"children"?: number | null,"children_count"?: number | null,"city"?: string | null,"commercial_revision"?: string,"confirmed_at"?: string | null,"confirmed_by"?: string | null,"confirmed_deal_source_modified_at"?: string | null,"content_hash"?: string,"created_at"?: string,"created_by"?: string,"deal_id"?: string,"discarded_at"?: string | null,"discarded_by"?: string | null,"form_rules"?: number,"hash_schema"?: number,"hotel_name"?: string | null,"id"?: string,"inclusions"?: string | null,"infants_count"?: number | null,"legal_entity_id"?: string,"meal_plan"?: string | null,"pax_total"?: number | null,"pricing_model"?: number,"purchase_budget_paise"?: number | null,"revises_version_id"?: string | null,"room_type"?: string | null,"rooms"?: number | null,"row_version"?: number,"service_type"?: string,"source_accepted_tier"?: string | null,"source_quotation_hash"?: string | null,"source_quotation_version_id"?: string | null,"special_requests"?: string | null,"status"?: string,"superseded_at"?: string | null,"superseded_by_version_id"?: string | null,"trip_destination"?: string | null,"trip_end"?: string | null,"trip_scope"?: string | null,"trip_start"?: string | null,"updated_at"?: string,"updated_by"?: string | null,"version_no"?: number
                   }
                   Relationships: [
                     {
@@ -1049,6 +1247,31 @@ isOneToOne: false
       referencedColumns: ["user_id"]
     }
                   ]
+                },"customer_document_cost_checks": {
+                  Row: {
+                    "checked_at": string,"checked_by": string,"cost_paise": number | null,"cost_state": string,"deal_id": string,"document_id": string,"id": string,"legal_entity_id": string,"request_id": string
+                  }
+                  Insert: {
+                    "checked_at"?: string,"checked_by": string,"cost_paise"?: number | null,"cost_state": string,"deal_id": string,"document_id": string,"id"?: string,"legal_entity_id": string,"request_id": string
+                  }
+                  Update: {
+                    "checked_at"?: string,"checked_by"?: string,"cost_paise"?: number | null,"cost_state"?: string,"deal_id"?: string,"document_id"?: string,"id"?: string,"legal_entity_id"?: string,"request_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "customer_document_cost_checks_checked_by_fkey"
+      columns: ["checked_by"]
+isOneToOne: false
+      referencedRelation: "staff_profiles"
+      referencedColumns: ["user_id"]
+    },{
+      foreignKeyName: "customer_document_cost_checks_legal_entity_id_deal_id_docu_fkey"
+      columns: ["legal_entity_id","deal_id","document_id"]
+isOneToOne: false
+      referencedRelation: "customer_documents"
+      referencedColumns: ["legal_entity_id","deal_id","id"]
+    }
+                  ]
                 },"customer_document_counters": {
                   Row: {
                     "deal_id": string,"kind": string,"last_no": number,"prefix": string | null
@@ -1093,6 +1316,68 @@ isOneToOne: false
       referencedColumns: ["legal_entity_id","id"]
     }
                   ]
+                },"customer_document_group_counters": {
+                  Row: {
+                    "deal_id": string,"kind": string,"last_no": number,"svc_code": string
+                  }
+                  Insert: {
+                    "deal_id": string,"kind": string,"last_no"?: number,"svc_code": string
+                  }
+                  Update: {
+                    "deal_id"?: string,"kind"?: string,"last_no"?: number,"svc_code"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "customer_document_group_counters_deal_id_fkey"
+      columns: ["deal_id"]
+isOneToOne: false
+      referencedRelation: "deals"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"customer_document_official_refs": {
+                  Row: {
+                    "branch_id": string,"created_at": string,"created_by": string,"deal_id": string,"difference_reason": string | null,"document_id": string,"id": string,"kind": string,"legal_entity_id": string,"no_official_reason": string | null,"request_id": string,"row_version": number,"status": string,"tally_invoice_id": string | null,"updated_at": string,"withdraw_reason": string | null,"withdrawn_at": string | null,"withdrawn_by": string | null
+                  }
+                  Insert: {
+                    "branch_id": string,"created_at"?: string,"created_by": string,"deal_id": string,"difference_reason"?: string | null,"document_id": string,"id"?: string,"kind": string,"legal_entity_id": string,"no_official_reason"?: string | null,"request_id": string,"row_version"?: number,"status"?: string,"tally_invoice_id"?: string | null,"updated_at"?: string,"withdraw_reason"?: string | null,"withdrawn_at"?: string | null,"withdrawn_by"?: string | null
+                  }
+                  Update: {
+                    "branch_id"?: string,"created_at"?: string,"created_by"?: string,"deal_id"?: string,"difference_reason"?: string | null,"document_id"?: string,"id"?: string,"kind"?: string,"legal_entity_id"?: string,"no_official_reason"?: string | null,"request_id"?: string,"row_version"?: number,"status"?: string,"tally_invoice_id"?: string | null,"updated_at"?: string,"withdraw_reason"?: string | null,"withdrawn_at"?: string | null,"withdrawn_by"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "customer_document_official_re_legal_entity_id_branch_id_de_fkey"
+      columns: ["legal_entity_id","branch_id","deal_id"]
+isOneToOne: false
+      referencedRelation: "deals"
+      referencedColumns: ["legal_entity_id","branch_id","id"]
+    },{
+      foreignKeyName: "customer_document_official_re_legal_entity_id_deal_id_docu_fkey"
+      columns: ["legal_entity_id","deal_id","document_id"]
+isOneToOne: false
+      referencedRelation: "customer_documents"
+      referencedColumns: ["legal_entity_id","deal_id","id"]
+    },{
+      foreignKeyName: "customer_document_official_re_legal_entity_id_deal_id_tall_fkey"
+      columns: ["legal_entity_id","deal_id","tally_invoice_id"]
+isOneToOne: false
+      referencedRelation: "deal_tally_invoices"
+      referencedColumns: ["legal_entity_id","deal_id","id"]
+    },{
+      foreignKeyName: "customer_document_official_refs_created_by_fkey"
+      columns: ["created_by"]
+isOneToOne: false
+      referencedRelation: "staff_profiles"
+      referencedColumns: ["user_id"]
+    },{
+      foreignKeyName: "customer_document_official_refs_withdrawn_by_fkey"
+      columns: ["withdrawn_by"]
+isOneToOne: false
+      referencedRelation: "staff_profiles"
+      referencedColumns: ["user_id"]
+    }
+                  ]
                 },"customer_document_render_jobs": {
                   Row: {
                     "attempts": number,"available_at": string,"content_sha256": string,"created_at": string,"document_id": string,"finished_at": string | null,"id": string,"last_error_code": string | null,"lease_owner": string | null,"lease_until": string | null,"legal_entity_id": string,"max_attempts": number,"priority": number,"requested_by": string | null,"started_at": string | null,"status": string,"template_version": string
@@ -1120,16 +1405,28 @@ isOneToOne: false
                   ]
                 },"customer_documents": {
                   Row: {
-                    "auto_rule": string | null,"auto_state": string | null,"basis_version_id": string | null,"branch_id": string,"content": NonNullable<Json>,"content_sha256": string,"created_at": string,"created_by": string | null,"credits_document_id": string | null,"deal_id": string,"end_reason": string | null,"end_rule": string | null,"ended_at": string | null,"ended_by": string | null,"evaluated_at": string | null,"hold_reasons": (string)[],"id": string,"issue_date": string | null,"kind": string,"legal_entity_id": string,"number": string | null,"receipt_id": string | null,"refreshed_at": string | null,"refund_request_id": string | null,"release_request_id": string | null,"release_rule": string | null,"released_at": string | null,"released_by": string | null,"replace_reason": string | null,"replaces_document_id": string | null,"request_id": string,"row_version": number,"seq": number | null,"source_hash": string,"status": string,"tally_invoice_id": string | null,"total_paise": number,"updated_at": string,"warnings": (string)[]
+                    "auto_rule": string | null,"auto_state": string | null,"basis_version_id": string | null,"bill_group_id": string | null,"branch_id": string,"content": NonNullable<Json>,"content_sha256": string,"cost_checked_at": string | null,"cost_checked_by": string | null,"cost_paise": number | null,"cost_state": string | null,"created_at": string,"created_by": string | null,"credits_document_id": string | null,"deal_id": string,"end_reason": string | null,"end_rule": string | null,"ended_at": string | null,"ended_by": string | null,"evaluated_at": string | null,"hold_reasons": (string)[],"id": string,"issue_date": string | null,"kind": string,"legal_entity_id": string,"number": string | null,"receipt_id": string | null,"refreshed_at": string | null,"refund_request_id": string | null,"release_request_id": string | null,"release_rule": string | null,"released_at": string | null,"released_by": string | null,"replace_reason": string | null,"replaces_document_id": string | null,"request_id": string,"row_version": number,"seq": number | null,"service_change_id": string | null,"source_hash": string,"status": string,"svc_code": string | null,"tally_invoice_id": string | null,"total_paise": number,"updated_at": string,"warnings": (string)[]
                   }
                   Insert: {
-                    "auto_rule"?: string | null,"auto_state"?: string | null,"basis_version_id"?: string | null,"branch_id": string,"content": NonNullable<Json>,"content_sha256": string,"created_at"?: string,"created_by"?: string | null,"credits_document_id"?: string | null,"deal_id": string,"end_reason"?: string | null,"end_rule"?: string | null,"ended_at"?: string | null,"ended_by"?: string | null,"evaluated_at"?: string | null,"hold_reasons"?: (string)[],"id"?: string,"issue_date"?: string | null,"kind": string,"legal_entity_id": string,"number"?: string | null,"receipt_id"?: string | null,"refreshed_at"?: string | null,"refund_request_id"?: string | null,"release_request_id"?: string | null,"release_rule"?: string | null,"released_at"?: string | null,"released_by"?: string | null,"replace_reason"?: string | null,"replaces_document_id"?: string | null,"request_id": string,"row_version"?: number,"seq"?: number | null,"source_hash": string,"status"?: string,"tally_invoice_id"?: string | null,"total_paise": number,"updated_at"?: string,"warnings"?: (string)[]
+                    "auto_rule"?: string | null,"auto_state"?: string | null,"basis_version_id"?: string | null,"bill_group_id"?: string | null,"branch_id": string,"content": NonNullable<Json>,"content_sha256": string,"cost_checked_at"?: string | null,"cost_checked_by"?: string | null,"cost_paise"?: number | null,"cost_state"?: string | null,"created_at"?: string,"created_by"?: string | null,"credits_document_id"?: string | null,"deal_id": string,"end_reason"?: string | null,"end_rule"?: string | null,"ended_at"?: string | null,"ended_by"?: string | null,"evaluated_at"?: string | null,"hold_reasons"?: (string)[],"id"?: string,"issue_date"?: string | null,"kind": string,"legal_entity_id": string,"number"?: string | null,"receipt_id"?: string | null,"refreshed_at"?: string | null,"refund_request_id"?: string | null,"release_request_id"?: string | null,"release_rule"?: string | null,"released_at"?: string | null,"released_by"?: string | null,"replace_reason"?: string | null,"replaces_document_id"?: string | null,"request_id": string,"row_version"?: number,"seq"?: number | null,"service_change_id"?: string | null,"source_hash": string,"status"?: string,"svc_code"?: string | null,"tally_invoice_id"?: string | null,"total_paise": number,"updated_at"?: string,"warnings"?: (string)[]
                   }
                   Update: {
-                    "auto_rule"?: string | null,"auto_state"?: string | null,"basis_version_id"?: string | null,"branch_id"?: string,"content"?: NonNullable<Json>,"content_sha256"?: string,"created_at"?: string,"created_by"?: string | null,"credits_document_id"?: string | null,"deal_id"?: string,"end_reason"?: string | null,"end_rule"?: string | null,"ended_at"?: string | null,"ended_by"?: string | null,"evaluated_at"?: string | null,"hold_reasons"?: (string)[],"id"?: string,"issue_date"?: string | null,"kind"?: string,"legal_entity_id"?: string,"number"?: string | null,"receipt_id"?: string | null,"refreshed_at"?: string | null,"refund_request_id"?: string | null,"release_request_id"?: string | null,"release_rule"?: string | null,"released_at"?: string | null,"released_by"?: string | null,"replace_reason"?: string | null,"replaces_document_id"?: string | null,"request_id"?: string,"row_version"?: number,"seq"?: number | null,"source_hash"?: string,"status"?: string,"tally_invoice_id"?: string | null,"total_paise"?: number,"updated_at"?: string,"warnings"?: (string)[]
+                    "auto_rule"?: string | null,"auto_state"?: string | null,"basis_version_id"?: string | null,"bill_group_id"?: string | null,"branch_id"?: string,"content"?: NonNullable<Json>,"content_sha256"?: string,"cost_checked_at"?: string | null,"cost_checked_by"?: string | null,"cost_paise"?: number | null,"cost_state"?: string | null,"created_at"?: string,"created_by"?: string | null,"credits_document_id"?: string | null,"deal_id"?: string,"end_reason"?: string | null,"end_rule"?: string | null,"ended_at"?: string | null,"ended_by"?: string | null,"evaluated_at"?: string | null,"hold_reasons"?: (string)[],"id"?: string,"issue_date"?: string | null,"kind"?: string,"legal_entity_id"?: string,"number"?: string | null,"receipt_id"?: string | null,"refreshed_at"?: string | null,"refund_request_id"?: string | null,"release_request_id"?: string | null,"release_rule"?: string | null,"released_at"?: string | null,"released_by"?: string | null,"replace_reason"?: string | null,"replaces_document_id"?: string | null,"request_id"?: string,"row_version"?: number,"seq"?: number | null,"service_change_id"?: string | null,"source_hash"?: string,"status"?: string,"svc_code"?: string | null,"tally_invoice_id"?: string | null,"total_paise"?: number,"updated_at"?: string,"warnings"?: (string)[]
                   }
                   Relationships: [
                     {
+      foreignKeyName: "customer_documents_bill_group_fk"
+      columns: ["bill_group_id"]
+isOneToOne: false
+      referencedRelation: "deal_bill_groups"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "customer_documents_cost_checked_by_fkey"
+      columns: ["cost_checked_by"]
+isOneToOne: false
+      referencedRelation: "staff_profiles"
+      referencedColumns: ["user_id"]
+    },{
       foreignKeyName: "customer_documents_created_by_fkey"
       columns: ["created_by"]
 isOneToOne: false
@@ -1863,6 +2160,37 @@ isOneToOne: false
       referencedColumns: ["user_id"]
     }
                   ]
+                },"deal_bill_groups": {
+                  Row: {
+                    "branch_id": string,"created_at": string,"created_by": string | null,"deal_id": string,"group_key": string,"group_kind": string,"group_no": number,"id": string,"legal_entity_id": string,"svc_code": string
+                  }
+                  Insert: {
+                    "branch_id": string,"created_at"?: string,"created_by"?: string | null,"deal_id": string,"group_key": string,"group_kind": string,"group_no": number,"id"?: string,"legal_entity_id": string,"svc_code": string
+                  }
+                  Update: {
+                    "branch_id"?: string,"created_at"?: string,"created_by"?: string | null,"deal_id"?: string,"group_key"?: string,"group_kind"?: string,"group_no"?: number,"id"?: string,"legal_entity_id"?: string,"svc_code"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "deal_bill_groups_created_by_fkey"
+      columns: ["created_by"]
+isOneToOne: false
+      referencedRelation: "staff_profiles"
+      referencedColumns: ["user_id"]
+    },{
+      foreignKeyName: "deal_bill_groups_legal_entity_id_branch_id_deal_id_fkey"
+      columns: ["legal_entity_id","branch_id","deal_id"]
+isOneToOne: false
+      referencedRelation: "deals"
+      referencedColumns: ["legal_entity_id","branch_id","id"]
+    },{
+      foreignKeyName: "deal_bill_groups_legal_entity_id_fkey"
+      columns: ["legal_entity_id"]
+isOneToOne: false
+      referencedRelation: "legal_entities"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"deal_bitrix_refresh_state": {
                   Row: {
                     "deal_id": string,"last_request_id": string,"last_requested_at": string,"last_requested_by": string,"legal_entity_id": string
@@ -1960,6 +2288,25 @@ isOneToOne: false
 isOneToOne: false
       referencedRelation: "deals"
       referencedColumns: ["legal_entity_id","id","is_synthetic"]
+    }
+                  ]
+                },"deal_completions": {
+                  Row: {
+                    "branch_id": string,"completed_at": string | null,"deal_id": string,"first_completed_at": string,"legal_entity_id": string,"updated_at": string
+                  }
+                  Insert: {
+                    "branch_id": string,"completed_at"?: string | null,"deal_id": string,"first_completed_at": string,"legal_entity_id": string,"updated_at"?: string
+                  }
+                  Update: {
+                    "branch_id"?: string,"completed_at"?: string | null,"deal_id"?: string,"first_completed_at"?: string,"legal_entity_id"?: string,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "deal_completions_legal_entity_id_branch_id_deal_id_fkey"
+      columns: ["legal_entity_id","branch_id","deal_id"]
+isOneToOne: false
+      referencedRelation: "deals"
+      referencedColumns: ["legal_entity_id","branch_id","id"]
     }
                   ]
                 },"deal_google_reviews": {
@@ -2089,13 +2436,13 @@ isOneToOne: false
                   ]
                 },"deal_tally_invoices": {
                   Row: {
-                    "branch_id": string,"created_at": string,"created_by": string,"deal_id": string,"fiscal_year": string | null,"id": string,"invoice_date": string,"invoice_ref": string,"legal_entity_id": string,"note": string | null,"ref_norm": string | null,"request_id": string,"row_version": number,"status": string,"updated_at": string,"withdraw_reason": string | null,"withdrawn_at": string | null,"withdrawn_by": string | null
+                    "branch_id": string,"created_at": string,"created_by": string,"deal_id": string,"fiscal_year": string | null,"id": string,"invoice_date": string,"invoice_ref": string,"legal_entity_id": string,"note": string | null,"official_total_paise": number | null,"ref_norm": string | null,"request_id": string,"row_version": number,"source_note": string | null,"status": string,"updated_at": string,"withdraw_reason": string | null,"withdrawn_at": string | null,"withdrawn_by": string | null
                   }
                   Insert: {
-                    "branch_id": string,"created_at"?: string,"created_by": string,"deal_id": string,"fiscal_year"?: never,"id"?: string,"invoice_date": string,"invoice_ref": string,"legal_entity_id": string,"note"?: string | null,"ref_norm"?: never,"request_id": string,"row_version"?: number,"status"?: string,"updated_at"?: string,"withdraw_reason"?: string | null,"withdrawn_at"?: string | null,"withdrawn_by"?: string | null
+                    "branch_id": string,"created_at"?: string,"created_by": string,"deal_id": string,"fiscal_year"?: never,"id"?: string,"invoice_date": string,"invoice_ref": string,"legal_entity_id": string,"note"?: string | null,"official_total_paise"?: number | null,"ref_norm"?: never,"request_id": string,"row_version"?: number,"source_note"?: string | null,"status"?: string,"updated_at"?: string,"withdraw_reason"?: string | null,"withdrawn_at"?: string | null,"withdrawn_by"?: string | null
                   }
                   Update: {
-                    "branch_id"?: string,"created_at"?: string,"created_by"?: string,"deal_id"?: string,"fiscal_year"?: never,"id"?: string,"invoice_date"?: string,"invoice_ref"?: string,"legal_entity_id"?: string,"note"?: string | null,"ref_norm"?: never,"request_id"?: string,"row_version"?: number,"status"?: string,"updated_at"?: string,"withdraw_reason"?: string | null,"withdrawn_at"?: string | null,"withdrawn_by"?: string | null
+                    "branch_id"?: string,"created_at"?: string,"created_by"?: string,"deal_id"?: string,"fiscal_year"?: never,"id"?: string,"invoice_date"?: string,"invoice_ref"?: string,"legal_entity_id"?: string,"note"?: string | null,"official_total_paise"?: number | null,"ref_norm"?: never,"request_id"?: string,"row_version"?: number,"source_note"?: string | null,"status"?: string,"updated_at"?: string,"withdraw_reason"?: string | null,"withdrawn_at"?: string | null,"withdrawn_by"?: string | null
                   }
                   Relationships: [
                     {
@@ -7142,13 +7489,13 @@ isOneToOne: false
                   ]
                 },"workflow_settings": {
                   Row: {
-                    "deals_work_filters": boolean,"id": boolean,"intake_prompt_enabled": boolean,"package_single_approval": boolean,"payments_tracking": boolean,"phone_search": boolean,"prefill_auto_fill": boolean,"receipt_one_person": boolean,"referral_auto_close_resumed_at": string | null,"referral_drafts": boolean,"service_items_enabled": boolean,"staff_walkthrough": boolean,"supplier_payment_approval": boolean,"updated_at": string,"visa_passport_tasks_enabled": boolean
+                    "deals_work_filters": boolean,"id": boolean,"intake_prompt_enabled": boolean,"package_single_approval": boolean,"payments_tracking": boolean,"phone_search": boolean,"prefill_auto_fill": boolean,"receipt_one_person": boolean,"referral_auto_close_resumed_at": string | null,"referral_drafts": boolean,"sales_sends_voucher": boolean,"service_items_enabled": boolean,"service_prices": boolean,"staff_walkthrough": boolean,"supplier_payment_approval": boolean,"updated_at": string,"visa_passport_tasks_enabled": boolean
                   }
                   Insert: {
-                    "deals_work_filters"?: boolean,"id"?: boolean,"intake_prompt_enabled"?: boolean,"package_single_approval"?: boolean,"payments_tracking"?: boolean,"phone_search"?: boolean,"prefill_auto_fill"?: boolean,"receipt_one_person"?: boolean,"referral_auto_close_resumed_at"?: string | null,"referral_drafts"?: boolean,"service_items_enabled"?: boolean,"staff_walkthrough"?: boolean,"supplier_payment_approval"?: boolean,"updated_at"?: string,"visa_passport_tasks_enabled"?: boolean
+                    "deals_work_filters"?: boolean,"id"?: boolean,"intake_prompt_enabled"?: boolean,"package_single_approval"?: boolean,"payments_tracking"?: boolean,"phone_search"?: boolean,"prefill_auto_fill"?: boolean,"receipt_one_person"?: boolean,"referral_auto_close_resumed_at"?: string | null,"referral_drafts"?: boolean,"sales_sends_voucher"?: boolean,"service_items_enabled"?: boolean,"service_prices"?: boolean,"staff_walkthrough"?: boolean,"supplier_payment_approval"?: boolean,"updated_at"?: string,"visa_passport_tasks_enabled"?: boolean
                   }
                   Update: {
-                    "deals_work_filters"?: boolean,"id"?: boolean,"intake_prompt_enabled"?: boolean,"package_single_approval"?: boolean,"payments_tracking"?: boolean,"phone_search"?: boolean,"prefill_auto_fill"?: boolean,"receipt_one_person"?: boolean,"referral_auto_close_resumed_at"?: string | null,"referral_drafts"?: boolean,"service_items_enabled"?: boolean,"staff_walkthrough"?: boolean,"supplier_payment_approval"?: boolean,"updated_at"?: string,"visa_passport_tasks_enabled"?: boolean
+                    "deals_work_filters"?: boolean,"id"?: boolean,"intake_prompt_enabled"?: boolean,"package_single_approval"?: boolean,"payments_tracking"?: boolean,"phone_search"?: boolean,"prefill_auto_fill"?: boolean,"receipt_one_person"?: boolean,"referral_auto_close_resumed_at"?: string | null,"referral_drafts"?: boolean,"sales_sends_voucher"?: boolean,"service_items_enabled"?: boolean,"service_prices"?: boolean,"staff_walkthrough"?: boolean,"supplier_payment_approval"?: boolean,"updated_at"?: string,"visa_passport_tasks_enabled"?: boolean
                   }
                   Relationships: [
                     
@@ -7319,6 +7666,9 @@ isOneToOne: false
 "admin_set_auto_bills":
 { Args: { "p_drafts": boolean,"p_entity": string,"p_reason": string,"p_release": boolean }; Returns: Json
                            },
+"admin_set_bill_pilot_branches":
+{ Args: { "p_branch_ids": (string)[],"p_entity": string,"p_reason": string }; Returns: Json
+                           },
 "admin_set_booking_changes_enabled":
 { Args: { "p_enabled": boolean,"p_reason": string }; Returns: Json
                            },
@@ -7378,6 +7728,48 @@ isOneToOne: false
                            },
 "begin_mfa_recovery":
 { Args: { "p_reason": string,"p_user_id": string }; Returns: Json
+                           },
+"bill_flight_batch_split_save":
+{ Args: { "p_batch_id": string,"p_lines": Json,"p_reason": string,"p_request_id": string }; Returns: Json
+                           },
+"bill_flight_splits":
+{ Args: { "p_deal_id": string }; Returns: Json
+                           },
+"bill_flights_choice":
+{ Args: { "p_deal_id": string }; Returns: Json
+                           },
+"bill_flights_separate_save":
+{ Args: { "p_expected_row_version": number,"p_separate": boolean,"p_version_id": string }; Returns: Json
+                           },
+"bill_official_none_mark":
+{ Args: { "p_document_id": string,"p_reason": string,"p_request_id": string }; Returns: Json
+                           },
+"bill_official_ref_add":
+{ Args: { "p_document_id": string,"p_fields": Json,"p_request_id": string }; Returns: Json
+                           },
+"bill_official_ref_withdraw":
+{ Args: { "p_expected_row_version": number,"p_reason": string,"p_ref_id": string,"p_request_id": string }; Returns: Json
+                           },
+"bill_official_refs":
+{ Args: { "p_document_id": string }; Returns: Json
+                           },
+"bill_pilot_check":
+{ Args: { "p_branch_id": string,"p_month": string }; Returns: Json
+                           },
+"bill_pilot_check_export":
+{ Args: { "p_branch_id": string,"p_month": string }; Returns: Json
+                           },
+"bill_pilot_extra_add":
+{ Args: { "p_branch_id": string,"p_fields": Json,"p_request_id": string }; Returns: Json
+                           },
+"bill_pilot_extra_withdraw":
+{ Args: { "p_expected_row_version": number,"p_id": string,"p_reason": string,"p_request_id": string }; Returns: Json
+                           },
+"bills_area_open":
+{ Args: Record<PropertyKey, never>; Returns: boolean
+                           },
+"bills_by_deal":
+{ Args: { "p_after"?: string,"p_filter": Json,"p_limit"?: number }; Returns: Json
                            },
 "bitrix_destination_options":
 { Args: Record<PropertyKey, never>; Returns: Json
@@ -7520,6 +7912,12 @@ isOneToOne: false
 "booking_save_draft":
 { Args: { "p_expected_row_version": number,"p_facts": Json,"p_selling_total_paise": number,"p_selling_total_provided": boolean,"p_version_id": string }; Returns: Json
                            },
+"booking_service_prices":
+{ Args: { "p_deal_id": string }; Returns: Json
+                           },
+"booking_service_prices_save":
+{ Args: { "p_discounts": Json,"p_expected_row_version": number,"p_lines": Json,"p_request_id": string,"p_version_id": string }; Returns: Json
+                           },
 "booking_service_save":
 { Args: { "p_estimate": Json,"p_expected_row_version": number,"p_facts": Json,"p_item_id": string,"p_participants": (number)[],"p_purchase_budget_paise": number,"p_request_id": string,"p_service_type": string,"p_version_id": string }; Returns: Json
                            },
@@ -7624,6 +8022,9 @@ isOneToOne: false
                            },
 "customer_document_link_tally":
 { Args: { "p_document_id": string,"p_expected_row_version": number,"p_request_id": string,"p_tally_invoice_id": string }; Returns: Json
+                           },
+"customer_document_mark_cost_checked":
+{ Args: { "p_document_id": string,"p_expected_row_version": number,"p_request_id": string }; Returns: Json
                            },
 "customer_document_refresh":
 { Args: { "p_document_id": string,"p_expected_row_version": number,"p_request_id": string }; Returns: Json
@@ -7745,6 +8146,9 @@ isOneToOne: false
 "deactivate_staff_member":
 { Args: { "p_reason": string,"p_user_id": string }; Returns: undefined
                            },
+"deal_bill_summary":
+{ Args: { "p_deal_id": string }; Returns: Json
+                           },
 "deal_cancellation_decide":
 { Args: { "p_cancellation_id": string,"p_decision": string,"p_expected_row_version": number,"p_reason": string,"p_request_id": string }; Returns: Json
                            },
@@ -7764,6 +8168,9 @@ isOneToOne: false
 { Args: { "p_deal_id": string }; Returns: Json
                            },
 "deal_checked_receipts":
+{ Args: { "p_deal_id": string }; Returns: Json
+                           },
+"deal_completion":
 { Args: { "p_deal_id": string }; Returns: Json
                            },
 "deal_customer_documents":
@@ -7792,6 +8199,15 @@ isOneToOne: false
                            },
 "deal_google_review_undo":
 { Args: { "p_deal_id": string,"p_expected_row_version": number,"p_request_id": string }; Returns: Json
+                           },
+"deal_hotel_voucher_authorize_download":
+{ Args: { "p_evidence_id": string }; Returns: Json
+                           },
+"deal_hotel_voucher_send":
+{ Args: { "p_deal_id": string,"p_evidence_ids": (string)[],"p_request_id": string }; Returns: Json
+                           },
+"deal_hotel_vouchers":
+{ Args: { "p_deal_id": string }; Returns: Json
                            },
 "deal_message_prefs_get":
 { Args: { "p_deal_id": string }; Returns: Json
@@ -8825,6 +9241,9 @@ isOneToOne: false
 { Args: { "p_expected_row_version": number,"p_reason": string,"p_reconfirmation_id": string,"p_request_id": string }; Returns: Json
                            },
 "task_reconfirmation_get":
+{ Args: { "p_task_id": string }; Returns: Json
+                           },
+"task_vouchers_held_for_sales":
 { Args: { "p_task_id": string }; Returns: Json
                            },
 "timer_tick":

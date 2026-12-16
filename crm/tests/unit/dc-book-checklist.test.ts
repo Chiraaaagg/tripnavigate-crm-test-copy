@@ -39,7 +39,7 @@ const allDone = {
   'bill-to': done,
   'payment-plan': done,
   'customer-ok': done,
-} satisfies Record<Exclude<ReadyKey, 'separate-prices'>, ReadyClientState>;
+} satisfies Record<Exclude<ReadyKey, 'separate-prices' | 'service-prices'>, ReadyClientState>;
 
 const item = (key: ReadyKey, isDone: boolean, why = DEFAULT_WHY[key]): ReadyItem => ({ key, label: READY_LABEL[key], done: isDone, why, focusId: READY_FOCUS_ID[key] });
 
@@ -57,6 +57,8 @@ describe('"Before you submit" rows (contract section 7)', () => {
       'id-proofs': 'travellers',
       services: 'stay',
       'package-price': 'finish',
+      // Issues batch 6 (contract 10.1): the Price per service card's row, on the last step like the package price.
+      'service-prices': 'finish',
       'separate-prices': 'finish',
       'bill-to': 'finish',
       'payment-plan': 'finish',
@@ -69,6 +71,7 @@ describe('"Before you submit" rows (contract section 7)', () => {
       services: 'bf-focus-add-service',
       'flight-times': 'bf-focus-flight-times',
       'package-price': 'bf-focus-package-price',
+      'service-prices': 'bf-focus-service-prices',
       'separate-prices': 'bf-focus-separate-prices',
       'bill-to': 'bf-focus-bill-to',
       'payment-plan': 'bf-focus-payment-plan',

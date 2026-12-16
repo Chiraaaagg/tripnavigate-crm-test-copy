@@ -132,7 +132,9 @@ test.describe('Deal page: Hotel vouchers card', () => {
       const b = sendButton(page);
       await expect(b).toHaveAttribute('aria-disabled', 'true');
       await expect(card(page)).toContainText(reason);
-      await b.click();
+      // Playwright will not click an aria-disabled button; a keyboard user can still press it and nothing opens.
+      await b.focus();
+      await page.keyboard.press('Enter');
       await expect(dialog(page)).toHaveCount(0);
     });
   }
@@ -224,7 +226,8 @@ test.describe('Read-only Price per service table', () => {
     await open(page, 'b6-sp-table-discount');
     const t = main(page).locator('[data-slot="service-prices-table"]');
     await expect(t).toContainText('Services');
-    await expect(t).toContainText('Discount on Sample Hill Resort');
+    // The line names the service as the table does ("Hotel 1", contract 10.1 and 10.2), not the hotel.
+    await expect(t).toContainText('Discount on Hotel 1');
     await expect(t).toContainText('minus');
   });
 

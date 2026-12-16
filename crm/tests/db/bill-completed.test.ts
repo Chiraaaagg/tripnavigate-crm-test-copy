@@ -117,15 +117,18 @@ describe('authz.deal_completed and public.deal_completion', () => {
       const b = await h.approvedBooking(DEAL, { items: [HOTEL_ITEM, HOTEL_ITEM] });
       await h.supplierConfirmed(h.taskOf(b, 'hotel', 0));
       expect(await completed()).toBe(false);
-      // SYNTHETIC FIXTURE STEP (rolled back): the second hotel cancelled with its task closed, bypassing the guards.
+      // SYNTHETIC FIXTURE STEP (rolled back): the second hotel cancelled with its task closed, bypassing the guards
+      // (replica mode skips the foreign keys; fulfilment_tasks_closed_together still needs every closed column).
       await owner(`set local session_replication_role = replica`);
       await owner(`update public.service_items set state = 'cancelled' where id = $1`, [b.itemIds[1]]);
-      await owner(`update public.fulfilment_tasks set closed_state = 'cancelled' where service_item_id = $1`, [b.itemIds[1]]);
+      await owner(`update public.fulfilment_tasks set closed_state = 'cancelled', closed_at = now(), closed_by = $2, closed_change_request_id = gen_random_uuid()
+                   where service_item_id = $1`, [b.itemIds[1], OWNER.userId]);
       await owner(`set local session_replication_role = origin`);
       expect(await completed(), 'the cancelled hotel is ignored').toBe(true);
       // The live hotel without any open task: the rule needs a task per live service.
       await owner(`set local session_replication_role = replica`);
-      await owner(`update public.fulfilment_tasks set closed_state = 'withdrawn' where service_item_id = $1`, [b.itemIds[0]]);
+      await owner(`update public.fulfilment_tasks set closed_state = 'withdrawn', closed_at = now(), closed_by = $2, closed_change_request_id = gen_random_uuid()
+                   where service_item_id = $1`, [b.itemIds[0], OWNER.userId]);
       await owner(`set local session_replication_role = origin`);
       expect(await completed(), 'no task left on a live service').toBe(false);
     });

@@ -11,9 +11,9 @@
 --        * it has at least one service item with state <> 'cancelled';
 --        * every such item has at least one open task (closed_state null) and
 --          every open task of those items is done;
---        * no booking change request is requested, returned, approved or
---          submitted (the list of authz.deal_change_open,
---          20261205000620:226; a draft change request does not count).
+--        * no live booking change request: authz.deal_change_open (latest
+--          body 20261205000780:127, which counts draft, requested, returned,
+--          approved and submitted; a new request starts as a draft).
 --      "Done" (interpretation, reported to the lead): status 'completed', or
 --      for a Purchase task status 'supplier_confirmed'. Purchase tasks can
 --      never be 'completed' (constraint fulfilment_tasks_completed_department,
@@ -115,8 +115,8 @@ language sql stable security definer set search_path = '' as $$
              or exists (select 1 from public.fulfilment_tasks t
                         where t.service_item_id = i.id and t.closed_state is null
                           and not (t.status = 'completed' or (t.department = 'purchase' and t.status = 'supplier_confirmed')))))
-    and not exists (select 1 from public.booking_change_requests r
-                    where r.deal_id = p_deal and r.status in ('requested', 'returned', 'approved', 'submitted'))
+    -- A live change request, as authz.deal_change_open counts it (20261205000780 added 'draft').
+    and not authz.deal_change_open(p_deal)
 $$;
 
 comment on function authz.deal_completed(uuid) is

@@ -141,7 +141,8 @@ test.describe('staff app frame: layout and behaviour', () => {
       '/app/admin/staff',
       '/app/admin/company',
       '/app/admin/finance-policy',
-      // Declutter (owner, 3 December 2026): the Accounts settings area (Tally export switch) is hidden.
+      // Issues batch 6 (contract section 9): the Accounts settings area is open again (it holds the Bills block).
+      '/app/admin/accounts',
       '/app/admin/integration',
       '/app/admin/workflow',
       '/app/admin/customer-messages',

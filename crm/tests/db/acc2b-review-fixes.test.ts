@@ -141,6 +141,9 @@ describe('L7 review 3: list filters (dynamic query, same answers)', () => {
       expect((await one<Page>(ACC, SQL.list, [JSON.stringify({ pdfState: 'none', status: ['draft'] }), null, 50])).items.map((i) => i.documentId))
         .toEqual([adv.documentId]);
       // SYNTHETIC FIXTURE STEP: the approved total moves (commercial row edited with its guard off, rolled back).
+      // Issues batch 6: the deferred price-per-service check (20261221000210) has queued events from the steps above;
+      // run them now so the table can be altered in this transaction.
+      await owner('set constraints all immediate');
       await owner('alter table public.booking_version_commercials disable trigger user');
       await owner(`update public.booking_version_commercials set selling_total_paise = selling_total_paise + 100
                    where version_id = (select basis_version_id from public.customer_documents where id = $1)`, [inv.documentId]);

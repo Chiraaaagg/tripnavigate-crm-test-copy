@@ -202,7 +202,7 @@ describe('property: the total is the exact sum', () => {
         const byItem = new Map<string, bigint>();
         for (const x of e) byItem.set(x.item_id, (byItem.get(x.item_id) ?? 0n) + prices.get(`${x.item_id}.${x.basis}`)! * BigInt(x.quantity));
         const gross = [...byItem.values()].reduce((a, b) => a + b, 0n);
-        const discounts = rnd(2) === 0 ? [] : [{ itemId: e[0]!.item_id, amountPaise: (BigInt(rnd(Number(byItem.get(e[0]!.item_id)! - 1n)) + 1n)).toString() }];
+        const discounts = rnd(2) === 0 ? [] : [{ itemId: e[0]!.item_id, amountPaise: (BigInt(rnd(Number(byItem.get(e[0]!.item_id)! - 1n))) + 1n).toString() }];
         const off = discounts.reduce((a, x) => a + BigInt(x.amountPaise), 0n);
         const r = await save(d.versionId, rv, lines, discounts);
         rv = r.rowVersion;

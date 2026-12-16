@@ -572,7 +572,7 @@ export function toBookingFormVM(input: BookingFormVMInput): BookingFormVM {
     labelByNo: itemLabelsByNo(items),
     pricingModel,
     ...(servicePrices ? { servicePrices } : {}),
-    noParticipantNos: items.filter((i) => PER_PERSON_TYPES.has(i.serviceType) && i.participants.length === 0).map((i) => i.itemNo),
+    noParticipantNos: items.filter((i) => PER_PERSON_TYPES.has(i.serviceType) && (i.participants ?? []).length === 0).map((i) => i.itemNo),
   });
   const sectionStatus = formSectionStatus(checklist, started);
   const prefillMode: BookingFormPrefillMode = view.prefill?.autoFill?.enabled === true ? 'auto' : 'off';
