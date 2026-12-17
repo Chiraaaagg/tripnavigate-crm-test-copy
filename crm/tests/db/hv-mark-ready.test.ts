@@ -41,11 +41,12 @@ const h = { ...base, receipt: (...args: Parameters<typeof base.receipt>) => onSy
 const { one, owner, refused, refusedHint } = h;
 
 const LIVE_COLUMNS = ['source_system', 'source_portal', 'source_deal_id', 'source_stage_id', 'source_category_id', 'source_created_at',
-  'source_modified_at', 'last_synced_at', 'last_verified_at', 'intake_inbox_id'];
+  'source_modified_at', 'last_synced_at', 'last_verified_at', 'intake_inbox_id', 'source_assigned_by_id'];
 /**
  * SYNTHETIC FIXTURE STEP (rolled back with the test): in the test environment the finance gate refuses money commands on
  * a live Deal (not_configured), so the Deal is relabelled synthetic for `fn` (a receipt) and live again afterwards,
- * with the same provenance (deals_provenance needs all or none of the source columns).
+ * with the same provenance (deals_provenance needs all or none of the source columns, and
+ * deals_source_assigned_by_provenance ties source_assigned_by_id to is_synthetic).
  */
 async function onSyntheticDeal<T>(fn: () => Promise<T>): Promise<T> {
   await resetActor(db);
