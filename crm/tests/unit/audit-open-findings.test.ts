@@ -82,7 +82,7 @@ describe('M-05: cash deposit sent again after an unknown outcome', () => {
       if (fn === 'finance_evidence_begin') {
         const outcome = slip ? 'existing' : 'created';
         slip ??= { status: 'pending_upload' };
-        return data({ outcome, id: EVIDENCE, objectPath: 'e/b/slip' });
+        return data({ outcome, id: EVIDENCE, objectPath: [EVIDENCE, EVIDENCE, EVIDENCE].join('/') });
       }
       if (fn === 'finance_evidence_finish') {
         const want = args.p_ok ? 'stored' : 'failed';
