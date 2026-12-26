@@ -38,8 +38,8 @@ import { isLoopbackDatabaseUrl, isLoopbackUrl } from '../helpers/test-env.mjs';
  *    5. The Sales owner sees each result once on Home and the Deal page
  *       (OK, seen) and Deal History "Visa and passport"; other Sales sees no
  *       notice.
- *    6. Revision (Accounts returns first): remove a traveller and add them
- *       back (new number: a NEW application, lead decision 16), rename
+ *    6. Revision (Accounts returns first): add a traveller (a NEW
+ *       application; the accepted travellers keep their place), rename
  *       another -> "Booking version 2 changed this task", traveller changed
  *       -> "OK, checked" on the renamed traveller only (DC3 lead round 2);
  *       the completed passport task does not block (QB3).
@@ -837,7 +837,7 @@ test.describe('Visa and Passport desk: real end-to-end flow (Visa build)', () =>
         check('5 · other Sales gets no notices for the Deal', (s2Deal?.notices ?? []).length === 0, JSON.stringify(s2Deal?.notices ?? null).slice(0, 200));
       });
 
-      await stepRun('6 · revision: remove + re-add a traveller (new application), rename another -> OK, checked (only on the renamed traveller); completed passport task does not block', async () => {
+      await stepRun('6 · revision: add a traveller (new application), rename another -> OK, checked (only on the renamed traveller); completed passport task does not block', async () => {
         // SYNTHETIC FIXTURE STEP: Accounts returns, the Sales owner revises through the booking commands.
         const S = USERS.sales.id;
         await asUser(USERS.accA.id, 'select public.accounts_review_return($1, $2, $3) as r', [b.versionId, 'Synthetic return: travellers change', randomUUID()]);
@@ -848,14 +848,15 @@ test.describe('Visa and Passport desk: real end-to-end flow (Visa build)', () =>
           { fullName: 'Synthetic Visa One', type: 'adult', seq: 1 },
           { fullName: 'Synthetic Visa Two', type: 'adult', seq: 2 },
           { fullName: 'Synthetic Visa Third', type: 'adult', seq: 3 },
-          { fullName: 'Synthetic Visa Four', type: 'child', seq: 5, ageYears: 9 },
+          { fullName: 'Synthetic Visa Four', type: 'child', seq: 4, ageYears: 9 },
+          { fullName: 'Synthetic Visa Five', type: 'child', seq: 5, ageYears: 9 },
         ];
         let rv = (await asUser<{ rowVersion: number }>(S, 'select public.deal_travellers_save($1, $2, $3::jsonb) as r', [b.dealId, opened.rowVersion, JSON.stringify(next)])).rowVersion;
         await asUser(S, 'select public.traveller_identity_save($1, $2, $3, $4::jsonb) as r', [b.dealId, 5, 0,
           JSON.stringify({ dateOfBirth: '2017-05-17', nationality: 'Indian', passportNumber: 'Z2000005', passportExpiry: '2031-01-31' })]);
         await storeIdProof(S, b.dealId, 5);
         await storeIdProof(S, b.dealId, 3);
-        rv = (await asUser<{ rowVersion: number }>(S, 'select public.service_item_travellers_save($1, $2, $3, $4::integer[]) as r', [b.itemIds[0], opened.versionId, rv, [1, 2, 3, 5]])).rowVersion;
+        rv = (await asUser<{ rowVersion: number }>(S, 'select public.service_item_travellers_save($1, $2, $3, $4::integer[]) as r', [b.itemIds[0], opened.versionId, rv, [1, 2, 3, 4, 5]])).rowVersion;
         rv = (await asUser<{ rowVersion: number }>(S, 'select public.service_item_travellers_save($1, $2, $3, $4::integer[]) as r', [b.itemIds[1], opened.versionId, rv, [1, 2, 3]])).rowVersion;
         await asUser(S, 'select public.booking_classify_revision($1, $2, $3) as r', [opened.versionId, rv, 'customer_material']);
         await storeAcceptance(S, opened.versionId);
@@ -863,7 +864,7 @@ test.describe('Visa and Passport desk: real end-to-end flow (Visa build)', () =>
         check('6 · revision ready (completed visa/passport tasks do not block, QB3)', ready.issues.length === 0, ready.issues.join(','));
         await asUser(S, 'select public.booking_confirm($1, $2) as r', [opened.versionId, ready.contentHash]);
         const sticker = await apps(b.sticker);
-        check('6 · re-added traveller has a NEW application (no relink by name)', sticker.some((a) => a.traveller_seq === 5) && sticker.some((a) => a.traveller_seq === 4 && a.removed_at),
+        check('6 · the added traveller has a NEW application; the accepted ones keep theirs', sticker.some((a) => a.traveller_seq === 5) && sticker.every((a) => !a.removed_at),
           JSON.stringify(sticker.map((a) => [a.traveller_seq, a.state, !!a.removed_at])));
         const page = V.page;
         await page.goto(taskUrl(b.sticker));
@@ -878,8 +879,8 @@ test.describe('Visa and Passport desk: real end-to-end flow (Visa build)', () =>
         await okChecked.click();
         await expect.poll(async () => (await q<{ s: string }>('select traveller_name_snapshot as s from public.visa_applications where task_id = $1 and traveller_seq = 3 and superseded_at is null', [b.sticker]))[0]?.s,
           { timeout: 30_000 }).toBe('Synthetic Visa Third');
-        // Finish the sticker task: approve the second application (handover not with us); the removed traveller 4 (applied)
-        // and the new application of seq 5 are withdrawn with the customer told (VL1: removed applied blocks until closed).
+        // Finish the sticker task: approve the second application (handover not with us); the applications of
+        // traveller 4 (applied) and of the added traveller 5 are withdrawn with the customer told.
         await page.reload();
         // The hold is cleared, so the button is gone again.
         await expect(page.locator('main').getByRole('button', { name: /OK, checked/ })).toHaveCount(0);

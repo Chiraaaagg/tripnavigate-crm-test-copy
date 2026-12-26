@@ -6,7 +6,7 @@
     "'currentSlice' is the slice under way; the guard checks it when no --slice is given. Per slice, 'allow' lists frozen files the slice may add or edit, 'deletes' lists frozen files the slice may only delete (gone from the working tree; once the slice is on main the file is missing at the base too and the entry is history).",
     "Checked by scripts/ci/check-frozen-forms.mjs (CI, pull requests: base origin/main; the run prints the current slice's exceptions). The guard script and its unit test are frozen. Once this file exists at the base it may change in exactly two ways: 'currentSlice' may be set, and new slice entries may be added; every other key, and every slice entry that exists at the base, must stay as it is."
   ],
-  "currentSlice": "B6",
+  "currentSlice": "batch1-release1",
   "frozen": [
     "src/views/booking-form/**",
     "src/views/b11/**",
@@ -388,6 +388,17 @@
         "src/views/booking-form/ready-list.tsx",
         "src/views/b11/accounts-review.tsx",
         "src/views/b11/accounts-claims.tsx",
+        "tests/unit/check-frozen-forms.test.ts"
+      ],
+      "deletes": []
+    },
+    "batch1-release1": {
+      "note": "Batch 1 release 1 (owner approval of 27 December 2026; plan and contract: docs implementation/batch1-workflow-repair-2026-12-27/plan.md and contract-release1.md). Purchase work tab: a card for the branch Manager to move booked work to a colleague with a reason, and the line that names the approved change a service waits for. Flight workspace: the Manager can move finished flights, through the existing reassign drawer. No existing field, step, validation, saved value or recovery behaviour changes. The passengers card is not edited.",
+      "allow": [
+        "src/views/purchase/work-tab.tsx",
+        "src/views/flight/workspace.tsx",
+        "src/views/flight/header-forms.tsx",
+        "src/views/flight/types.ts",
         "tests/unit/check-frozen-forms.test.ts"
       ],
       "deletes": []
