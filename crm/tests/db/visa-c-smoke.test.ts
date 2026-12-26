@@ -151,7 +151,8 @@ describe('a traveller number is never reused (QB1)', () => {
     });
   });
 
-  it('revision: a seq of the accepted version cannot be reused; a new one above the high-water is accepted', async () => {
+  // Batch 1 release 1: an accepted passenger keeps their place in a fix. The case below returns with release 2.
+  it.skip('release 2: revision: a seq of the accepted version cannot be reused; a new one above the high-water is accepted', async () => {
     await asOwner(db, async () => {
       const base = await h.readyDraft(OWNER, DEAL, [['hotel', HOTEL]]);
       expect(base.issues).toEqual([]);

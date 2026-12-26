@@ -18,8 +18,8 @@ import { CONFLICT_STATE } from '../helpers/sqlstates';
  *     sectors; participant subsets are respected; a Deal assignment of kind
  *     flight is recorded.
  *   - A second Flight person gets task_conflict.
- *   - The branch Manager reassigns the group together (completed tasks keep
- *     their assignee); nobody else may; purchase_task_reassign refuses flight
+ *   - The branch Manager reassigns the group together (open completed tasks of
+ *     the same person move with it); nobody else may; purchase_task_reassign refuses flight
  *     tasks.
  */
 
@@ -157,7 +157,7 @@ describe('flight_group_claim', () => {
 });
 
 describe('flight_group_reassign', () => {
-  it('the branch Manager moves every in-progress task together; completed tasks keep their assignee', async () => {
+  it('the branch Manager moves every in-progress task together, with the open completed tasks of the same person', async () => {
     await asOwner(db, async () => {
       const b = await twoFlights();
       await h.claim();
@@ -175,7 +175,7 @@ describe('flight_group_reassign', () => {
       const r = await one<Record<string, unknown>>(MANAGER, SQL.groupReassign, [DEAL, U.movedStaff, U.salesAhmedabad, REASON, rid()]);
       expect(r).toBeTruthy();
       expect(await h.taskRow(b.flightTasks[0]!)).toMatchObject({ status: 'in_progress', assignee_user_id: U.salesAhmedabad });
-      expect(await h.taskRow(b.flightTasks[1]!)).toMatchObject({ status: 'completed', assignee_user_id: U.movedStaff });
+      expect(await h.taskRow(b.flightTasks[1]!)).toMatchObject({ status: 'completed', assignee_user_id: U.salesAhmedabad });
       const assignments = await owner<{ user_id: string; ended: boolean }>(
         `select user_id, ended_at is not null as ended from public.deal_assignments where deal_id = $1 and assignment_kind = 'flight' `, [DEAL]);
       expect(assignments.sort((a, b) => Number(b.ended) - Number(a.ended)))
@@ -183,7 +183,8 @@ describe('flight_group_reassign', () => {
       const audit = await owner<{ action: string; reason: string | null; details: Record<string, unknown> }>(
         `select action, reason, details from public.audit_events where action in ('fulfilment.task_reassigned', 'flight.group_reassigned') order by id`);
       expect(audit.filter((a) => a.action === 'fulfilment.task_reassigned').map((a) => a.details)).toEqual([
-        expect.objectContaining({ dealId: DEAL, fromUserId: U.movedStaff, toUserId: U.salesAhmedabad })]);
+        expect.objectContaining({ dealId: DEAL, fromUserId: U.movedStaff, toUserId: U.salesAhmedabad, status: 'in_progress' }),
+        expect.objectContaining({ dealId: DEAL, fromUserId: U.movedStaff, toUserId: U.salesAhmedabad, status: 'completed' })]);
       expect(audit.find((a) => a.action === 'flight.group_reassigned')?.reason).toBe(REASON);
       // The old Flight person can no longer work; the new one can.
       expect(await one<{ canWork: boolean }>(FLIGHT, SQL.workspace, [DEAL])).toMatchObject({ canWork: false });

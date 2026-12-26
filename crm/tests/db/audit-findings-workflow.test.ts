@@ -42,6 +42,7 @@ const CANCEL_SEND = 'select public.deal_cancellation_send($1, $2, $3) as r';
 const CANCEL_DECIDE = 'select public.deal_cancellation_decide($1, $2, $3, $4, $5) as r';
 const PURCHASE_CLAIM = 'select public.purchase_task_claim($1) as r';
 const PURCHASE_REASSIGN = 'select public.purchase_task_reassign($1, $2, $3) as r';
+const PURCHASE_MOVE = 'select public.purchase_task_reassign($1, $2, $3, $4) as r';
 const FLIGHT_CHARGE = 'select public.flight_cancellation_charge_set($1, $2::jsonb, $3, $4) as r';
 const FLIGHT_CLAIM = 'select public.flight_group_claim($1, $2) as r';
 const FLIGHT_REASSIGN = 'select public.flight_group_reassign($1, $2, $3, $4, $5) as r';
@@ -128,19 +129,32 @@ describe('passengers after a draft is given up', () => {
         expect(o.before.live).toEqual(o.before.accepted);
         expect(o.after).toEqual(o.before);
       });
-      it('today: a passenger removed in the draft stays removed, with their details and file', async () => {
+      it('an accepted passenger keeps their place in the draft', async () => {
         const o = await removed();
-        expect(o.steps.at(-1)).toMatch(/: ok$/);
-        expect(o.steps.some((s) => s === 'remove: ok')).toBe(true);
+        expect(o.steps).toContain('remove: traveller_identity_locked');
         expect(o.draft).toBe('discarded');
         expect(o.after.accepted).toHaveLength(4);
-        expect(o.after).toMatchObject({ identities: 3, files: 3 });
-        expect(o.after.live).toHaveLength(3);
       });
-      it.fails('expected: the passengers, details and files are those of the accepted booking again', async () => {
+      it('expected: the passengers, details and files are those of the accepted booking again', async () => {
         const o = await removed();
         expect(o.after).toEqual(o.before);
       });
+      if (door === 'change') {
+        it('an accepted passenger keeps their name in the draft', async () => {
+          const o = await renamed();
+          expect(o.steps).toEqual(['rename: traveller_identity_locked']);
+          expect(o.draft).toBe('discarded');
+        });
+        it('expected: the accepted name and file are there', async () => {
+          const o = await renamed();
+          expect(o.after).toEqual(o.before);
+        });
+        it('expected: the desk keeps the accepted passengers while the draft is open', async () => {
+          const o = await renamed();
+          expect(o.open.desk).toEqual(o.before.desk);
+        });
+        return;
+      }
       it('today: a passenger renamed in the draft keeps the new name and loses the file', async () => {
         const o = await renamed();
         expect(o.steps).toEqual(['rename: ok']);
@@ -177,6 +191,7 @@ describe('work that remains when the person who booked is away', () => {
       chargeByOther: word(await charge(PURCHASE_2)),
       claimByOther: word(await h.attempt(PURCHASE_2, PURCHASE_CLAIM, [task])),
       reassign: word(await h.attempt(MANAGER, PURCHASE_REASSIGN, [task, PURCHASE.userId, PURCHASE_2.userId])),
+      move: word(await h.attempt(MANAGER, PURCHASE_MOVE, [task, PURCHASE.userId, PURCHASE_2.userId, REASON])),
       chargeAfterReassign: word(await charge(PURCHASE_2)),
       chargeByManager: word(await charge(MANAGER)),
       send: word(await h.attempt(PURCHASE_2, CANCEL_SEND, [c.cancellationId, await cancellationRv(c.cancellationId), rid()])),
@@ -195,15 +210,13 @@ describe('work that remains when the person who booked is away', () => {
   it('control: the person who booked can enter the charge', async () => {
     expect(await purchaseControl()).toEqual({ charge: 'ok', missing: 0 });
   });
-  it('today, Purchase: nobody else can enter the charge or take the task over', async () => {
+  it('Purchase: the Manager moves the booked task with a reason and its new holder enters the charge', async () => {
     const o = await purchase();
-    expect(o).toMatchObject({ chargeByOther: 'not_authorized', reassign: 'already_confirmed', chargeAfterReassign: 'not_authorized',
-      chargeByManager: 'not_authorized', missing: 1 });
+    expect(o).toMatchObject({ chargeByOther: 'not_authorized', reassign: 'already_confirmed', move: 'ok', chargeAfterReassign: 'ok',
+      chargeByManager: 'not_authorized', missing: 0, send: 'ok', approve: 'ok' });
     expect(o.claimByOther).not.toBe('ok');
-    expect(o.send).not.toBe('ok');
-    expect(o.approve).not.toBe('ok');
   });
-  it.fails('expected, Purchase: another desk person or the Manager can finish it', async () => {
+  it('expected, Purchase: another desk person or the Manager can finish it', async () => {
     const o = await purchase();
     expect([o.chargeByOther, o.chargeAfterReassign, o.chargeByManager]).toContain('ok');
   });
@@ -233,15 +246,14 @@ describe('work that remains when the person who booked is away', () => {
     };
     return { ...answers, how, missingBefore, missing: await chargesMissing(c.cancellationId), items: b.itemIds.length };
   });
-  it('today, Flight: nobody else can enter the airline charge or take the finished task over', async () => {
+  it('Flight: the Manager moves the finished flights and their new holder enters the airline charge', async () => {
     const o = await flight();
-    expect(o).toMatchObject({ chargeByOther: 'not_authorized', reassign: 'not_ready', chargeAfterReassign: 'not_authorized',
+    expect(o).toMatchObject({ chargeByOther: 'not_authorized', reassign: 'ok', chargeAfterReassign: 'ok',
       chargeByManager: 'not_authorized' });
     expect(o.claimByOther).not.toBe('ok');
-    expect(o.missing).toBe(o.missingBefore);
-    expect(o.missing).toBeGreaterThan(0);
+    expect(o.missing).toBeLessThan(o.missingBefore);
   });
-  it.fails('expected, Flight: another desk person or the Manager can finish it', async () => {
+  it('expected, Flight: another desk person or the Manager can finish it', async () => {
     const o = await flight();
     expect([o.chargeByOther, o.chargeAfterReassign, o.chargeByManager]).toContain('ok');
   });
@@ -278,17 +290,17 @@ describe('a supplier confirmed while an approved change is still open', () => {
        from public.fulfilment_tasks t where t.id in ($1, $2) order by 1`, [first!.id, second!.id]);
     return { asked, confirm, change: (await h.crRow(cr.changeRequestId)).status, state };
   });
-  it('today: the second hotel is confirmed for the old dates and nobody is asked to confirm it again', async () => {
+  it('a changed service is confirmed after its change is applied', async () => {
     const o = await scenario();
     expect(o.asked).toEqual(['first']);
-    expect(o.confirm).toBe('ok');
+    expect(o.confirm).toBe('not_ready');
     expect(o.change).toBe('applied');
     expect(o.state).toEqual([
       { task: 'first', status: 'supplier_confirmed', on_current: true, reconfirmations: 1 },
-      { task: 'second', status: 'supplier_confirmed', on_current: false, reconfirmations: 0 },
+      expect.objectContaining({ task: 'second', status: 'in_progress', reconfirmations: 0 }),
     ]);
   });
-  it.fails('expected: a confirmed service stands on the current booking, or was asked again, or was refused', async () => {
+  it('expected: a confirmed service stands on the current booking, or was asked again, or was refused', async () => {
     const o = await scenario();
     const second = o.state.find((s) => s.task === 'second')!;
     expect(second.status !== 'supplier_confirmed' || second.on_current || second.reconfirmations > 0).toBe(true);

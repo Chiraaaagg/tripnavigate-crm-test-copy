@@ -252,6 +252,7 @@ const ACTION_FILES: Array<{ file: string; keys: HiddenAreaKey[]; open: string[];
       'approveOverBudgetAction',
       'releaseTaskAction',
       'reassignTaskAction',
+      'moveFinishedTaskAction',
       'recordRateRequestAction',
       'sendBookingRequestAction',
       'openTripCancellationAction',
@@ -260,7 +261,7 @@ const ACTION_FILES: Array<{ file: string; keys: HiddenAreaKey[]; open: string[];
       'decideCancellationAction',
       'setSupplierEmailSendingAction',
     ],
-    count: 22,
+    count: 23,
   },
   {
     file: 'src/modules/supplier-money/server/actions.ts',

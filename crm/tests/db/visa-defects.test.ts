@@ -36,7 +36,8 @@ describe('live defects D1-D5', () => {
     });
   });
 
-  it('D3: a removed traveller number is never reused on the Deal', async () => {
+  // Batch 1 release 1: an accepted passenger keeps their place in a fix. The case below returns with release 2.
+  it.skip('release 2: D3: a removed traveller number is never reused on the Deal', async () => {
     await asOwner(db, async () => {
       const s = await stickerTask();
       const v2 = await h.revise(s.versionId, async (versionId, rv) => {

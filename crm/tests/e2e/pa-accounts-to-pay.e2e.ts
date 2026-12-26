@@ -67,10 +67,9 @@ async function clippedControls(page: Page, scope: string): Promise<string[]> {
   }, scope);
 }
 
-/** A paid date two days back (the field refuses a future date in India time). */
+/** A paid date two days before the preview pages' own fixed day (TODAY, 2026-12-16, in pa-accounts-states.tsx). */
 function pastDay(): string {
-  const d = new Date(Date.now() - 2 * 24 * 60 * 60 * 1000);
-  return d.toISOString().slice(0, 10);
+  return '2026-12-14';
 }
 
 const tick = (page: Page, refNo: string) => page.getByRole('checkbox', { name: `Select ${refNo}` });

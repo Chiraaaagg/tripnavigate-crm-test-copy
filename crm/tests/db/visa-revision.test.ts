@@ -45,7 +45,21 @@ async function setTravellers(versionId: string, rowVersion: number, itemId: stri
 const T = (seq: number, fullName: string, type = 'adult') => ({ seq, fullName, type });
 
 describe('removed and re-added travellers (section 7 steps 2-3, lead decision 16)', () => {
-  it('(a) a removed traveller keeps the application flagged removed, nothing deleted, fees stay; (b) re-added -> new application, never relinked', async () => {
+  it('an accepted traveller keeps their place in a fix: refused, passengers and applications unchanged', async () => {
+    await asOwner(db, async () => {
+      const s = await stickerTask();
+      const before = await owner('select seq, full_name from public.deal_travellers where deal_id = $1 order by seq', [DEAL]);
+      const apps = (await applicants(s.taskId)).map((a) => [a.seq, a.state, a.removed]);
+      await one(ACC, SQL.reviewReturn, [s.versionId, 'Synthetic return: passenger list', rid()]);
+      const opened = await one<Opened>(OWNER, SQL.openRevision, [s.versionId]);
+      await refusedHint(OWNER, SQL.travellers, [DEAL, opened.rowVersion, JSON.stringify(TRAVELLERS.slice(0, 3))], 'traveller_identity_locked', /^fix_draft$/);
+      expect(await owner('select seq, full_name from public.deal_travellers where deal_id = $1 order by seq', [DEAL])).toEqual(before);
+      expect((await applicants(s.taskId)).map((a) => [a.seq, a.state, a.removed])).toEqual(apps);
+    });
+  });
+
+  // Batch 1 release 1: an accepted passenger keeps their place in a fix. The case below returns with release 2.
+  it.skip('release 2: (a) a removed traveller keeps the application flagged removed, nothing deleted, fees stay; (b) re-added -> new application, never relinked', async () => {
     await asOwner(db, async () => {
       const s = await stickerTask();
       const four = await app(s.taskId, 4);
@@ -86,7 +100,8 @@ describe('removed and re-added travellers (section 7 steps 2-3, lead decision 16
     });
   });
 
-  it('(b) the same person re-added (new number, same name and type) gets a new application; the removed records stay apart', async () => {
+  // Batch 1 release 1: an accepted passenger keeps their place in a fix. The case below returns with release 2.
+  it.skip('release 2: (b) the same person re-added (new number, same name and type) gets a new application; the removed records stay apart', async () => {
     await asOwner(db, async () => {
       const s = await stickerTask();
       const old = await app(s.taskId, 4);
@@ -107,7 +122,8 @@ describe('removed and re-added travellers (section 7 steps 2-3, lead decision 16
 });
 
 describe('traveller numbers are never reused (QB1, 5.6)', () => {
-  it('(f) deal_travellers_save refuses a removed seq (traveller_seq_reused); travellerSeqHigh and deal_traveller_seq_high count every source', async () => {
+  // Batch 1 release 1: an accepted passenger keeps their place in a fix. The case below returns with release 2.
+  it.skip('release 2: (f) deal_travellers_save refuses a removed seq (traveller_seq_reused); travellerSeqHigh and deal_traveller_seq_high count every source', async () => {
     await asOwner(db, async () => {
       const s = await stickerTask();
       const v2 = await revise(s.versionId, (versionId, rv) => setTravellers(versionId, rv, s.itemIds[0]!, TRAVELLERS.slice(0, 3) as never));
