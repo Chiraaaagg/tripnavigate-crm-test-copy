@@ -411,7 +411,8 @@ describe('moveFinishedTaskAction (Batch 1 release 1): a booked task moves with a
   });
 
   it('refuses a reason outside 10 to 300 characters, and a malformed id, without calling the database', async () => {
-    for (const over of [{ reason: '' }, { reason: 'x'.repeat(9) }, { reason: ' '.repeat(40) }, { reason: `   ${'x'.repeat(9)}   ` }, { reason: 'x'.repeat(301) }, { taskId: 'x' }, { expectedAssigneeId: '' }, { toUserId: 'x' }]) {
+    const refused: Array<Record<string, string>> = [{ reason: '' }, { reason: 'x'.repeat(9) }, { reason: ' '.repeat(40) }, { reason: `   ${'x'.repeat(9)}   ` }, { reason: 'x'.repeat(301) }, { taskId: 'x' }, { expectedAssigneeId: '' }, { toUserId: 'x' }];
+    for (const over of refused) {
       await expect(run(over)).resolves.toMatchObject({ ok: false, code: 'invalid_input', message: PROCUREMENT_ERROR_TEXT.invalid_input });
     }
     expect(rpc).not.toHaveBeenCalled();
