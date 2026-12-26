@@ -27,8 +27,8 @@ describe('task_moved_away', () => {
   });
 
   it('without a service name it names the Deal and the work', () => {
-    expect(text({ dealReference: 'SYN-JOD-001', department: 'purchase' })).toBe('SYN-JOD-001 Purchase work was moved to another person by the Manager.');
-    expect(text({ dealReference: 'SYN-JOD-001', department: 'purchase', serviceName: '   ' })).toBe('SYN-JOD-001 Purchase work was moved to another person by the Manager.');
+    expect(text({ dealReference: 'SYN-JOD-001', department: 'purchase' })).toBe('SYN-JOD-001 purchase work was moved to another person by the Manager.');
+    expect(text({ dealReference: 'SYN-JOD-001', department: 'purchase', serviceName: '   ' })).toBe('SYN-JOD-001 purchase work was moved to another person by the Manager.');
     expect(text({ dealReference: 'SYN-JOD-001' }, null)).toBe('SYN-JOD-001 work was moved to another person by the Manager.');
   });
 

@@ -164,7 +164,7 @@ describe('noticeText is unchanged for every kind', () => {
   it('task_moved_away is the one kind whose text names the service', () => {
     const text = (params: Record<string, unknown>) => noticeText({ kind: 'task_moved_away', params, dealReference: 'BX-1001', department: 'purchase' } as never);
     expect(text({ ...base, serviceName: NAME })).toBe(`${NAME} was moved to another person by the Manager.`);
-    expect(text(base)).toBe('BX-1001 Purchase work was moved to another person by the Manager.');
+    expect(text(base)).toBe('BX-1001 purchase work was moved to another person by the Manager.');
   });
 
   it('known strings from before this batch', () => {

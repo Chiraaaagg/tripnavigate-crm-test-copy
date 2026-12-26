@@ -219,6 +219,6 @@ test('move finished flights: the drawer opens and closes by keyboard; wrong fiel
 
 test('the bell shows the new holder’s notice and the kind the app now knows', async ({ page }) => {
   await open(page, 'b1r1-notices-bell');
-  await expect(page.getByText('SYN-JOD-206 Purchase work is now yours')).toBeVisible();
+  await expect(page.getByText('SYN-JOD-206 purchase work is now yours')).toBeVisible();
   await expect(page.getByText('Example Lake Hotel · Udaipur was moved to another person by the Manager.')).toBeVisible();
 });

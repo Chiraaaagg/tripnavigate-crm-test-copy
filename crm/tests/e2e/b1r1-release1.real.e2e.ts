@@ -14,7 +14,6 @@ import {
  * The gallery file tests/e2e/b1r1-release1.e2e.ts covers layout and keyboard.
  */
 
-test.describe.configure({ mode: 'serial' });
 test.skip(!configured, 'needs the real local stack (TEST_DATABASE_URL, Supabase URL and keys)');
 test.setTimeout(10 * 60_000);
 test.use({ actionTimeout: 30_000 });
@@ -70,6 +69,12 @@ async function openChange(dealId: string, itemIds: string[]) {
   return { id, versionId };
 }
 
+/** The party of the open draft, 2 adults, as the Customer & trip card saves it (the shared booking helper leaves it empty). */
+async function twoAdults(versionId: string, trip: { start: string; end: string }) {
+  await asUser(USERS.sales.id, 'select public.booking_trip_save($1, $2, $3::jsonb) as r', [versionId, await rvOf(versionId), JSON.stringify({
+    destination: 'Synthetic City, Rajasthan', scope: 'domestic', start: trip.start, end: trip.end, paxTotal: 2, adults: 2, children: 0, infants: 0 })]);
+}
+
 // ---------------------------------------------------------------- the passengers card
 const nameBox = (page: Page, n: number) => page.locator('main').getByLabel(`Passenger ${n} full name`);
 const adults = (page: Page) => page.locator('main').getByRole('spinbutton', { name: 'Adults' });
@@ -114,7 +119,7 @@ async function afterRefusedRemoval(page: Page, dealId: string, key: string, sent
   await openPassengers(page, dealId);
   await expect(nameBox(page, 1)).toHaveValue(ONE);
   await expect(nameBox(page, 2)).toHaveValue(TWO);
-  const [counts] = await q<{ total: number | null; children: number | null; infants: number | null }>('select pax_total as total, children_count as children, infants_count as infants from public.booking_versions where id = $1', [versionId]);
+  const [counts] = await q<{ total: number | null; adults: number | null; children: number | null; infants: number | null }>('select pax_total as total, adults_count as adults, children_count as children, infants_count as infants from public.booking_versions where id = $1', [versionId]);
   facts[`${key}: after reload`] = { ...(await look(page)), storedCounts: counts };
   await shots(page, `${key}-c-after-reload`, heading(page));
   if ((await adults(page).inputValue()) !== '2') {
@@ -135,6 +140,7 @@ test('1 and 2. a change after confirmation: a new name and a removal of an accep
   await approveBooking(dealId, v.versionId);
   await supplierConfirmedHotel(dealId);
   const change = await openChange(dealId, [v.itemIds[0]!]);
+  await twoAdults(change.versionId, v);
   const { ctx, page } = await session(browser, 'sales', secrets);
   await openPassengers(page, dealId);
   const files = await proofs(dealId);
@@ -182,6 +188,7 @@ test('3. the fix of a returned booking: a removal is refused; a new name asks fi
   const v = await bookingWithTrip(dealId, 30, 33, 102);
   await asUser(USERS.accA.id, 'select public.accounts_review_return($1, $2, $3) as r', [v.versionId, 'Synthetic: check the passenger names', randomUUID()]);
   const fix = await asUser<{ versionId: string }>(USERS.sales.id, 'select public.booking_open_revision($1) as r', [v.versionId]);
+  await twoAdults(fix.versionId, v);
   const { ctx, page } = await session(browser, 'sales', secrets);
   await openPassengers(page, dealId);
 
