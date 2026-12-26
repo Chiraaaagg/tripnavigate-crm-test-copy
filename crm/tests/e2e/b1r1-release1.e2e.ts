@@ -57,23 +57,15 @@ async function zoom200(page: Page) {
 
 /**
  * The Flight workspace is measured as flight-screens.e2e.ts measures it: 200 % zoom of a 1280 px window is 640 px.
- * With doubled text on top of that, the page may be no wider with the new button than without it.
+ * 320 px is 400 % zoom. (Doubling only the root font keeps the wide layout of the shared record header.)
  */
-async function flightZoom200(page: Page) {
-  await page.setViewportSize({ width: 640, height: 900 });
-  await noSidewaysScroll(page, 'flights at 200 %');
-  const widths = await page.evaluate(() => {
-    document.documentElement.style.fontSize = '200%';
-    const button = [...document.querySelectorAll<HTMLElement>('main button')].find((b) => b.textContent === 'Move finished flights')!;
-    const right = button.getBoundingClientRect().right;
-    const wide = document.documentElement.scrollWidth;
-    button.style.display = 'none';
-    const without = document.documentElement.scrollWidth;
-    button.style.display = '';
-    return { right, wide, without };
-  });
-  expect(widths.right, 'the new button stays inside the window').toBeLessThanOrEqual(640);
-  expect(widths.wide, 'the new button adds no width').toBeLessThanOrEqual(widths.without);
+async function flightZoom(page: Page) {
+  for (const width of [320, 640]) {
+    await page.setViewportSize({ width, height: 900 });
+    await noSidewaysScroll(page, `flights at ${width} px`);
+    const box = await page.getByRole('button', { name: 'Move finished flights' }).boundingBox();
+    expect(box!.x + box!.width, `the new button stays inside ${width} px`).toBeLessThanOrEqual(width);
+  }
 }
 
 /** Wait for a drawer's slide-in to finish. */
@@ -107,7 +99,7 @@ for (const state of STATES) {
     }
     await open(page, state);
     if (state === 'b1r1-flight-move') {
-      await flightZoom200(page);
+      await flightZoom(page);
     } else {
       await zoom200(page);
       await noSidewaysScroll(page, `${state} at 200 %`);

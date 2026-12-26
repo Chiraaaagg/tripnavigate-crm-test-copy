@@ -26,6 +26,7 @@ const CHANGE_STOP =
 const FIX_STOP =
   'Removing a passenger here is not available yet. Set the number of passengers back and reload the page. You can correct a name or add a passenger. Nothing was saved.';
 const REASON = 'Synthetic: leave cover for two weeks';
+const BRANCH_READ = 'SYNTHETIC FIXTURE: branch read scope for the release 1 journey';
 const REQUEST_FIRST = 'Send the booking request for the latest final rate to the supplier first.';
 
 let secrets: Record<UserKey, string>;
@@ -45,6 +46,8 @@ test.afterEach(() => {
   writeFileSync(file, JSON.stringify({ ...before, ...facts }, null, 2));
 });
 test.afterAll(async () => {
+  await q(`update public.access_grants set revoked_at = now(), revoked_by = $2, revocation_reason = $3 where user_id = $1 and reason = $3 and revoked_at is null`,
+    [USERS.manager.id, 'a0000000-0000-4000-8000-000000000007', BRANCH_READ]);
   await allLiveOff();
   await restoreSwitches3();
 });
@@ -305,7 +308,11 @@ test('4, 5 and 6. a hotel waits for an approved change, needs a new booking requ
   await shots(page, '6-after-change-c-request-recorded', confirmButton(page));
   await ctx.close();
 
-  // 4. The branch Manager moves the booked hotel.
+  // 4. The branch Manager moves the booked hotel. SYNTHETIC FIXTURE STEP: the read access to the branch's Deals that a
+  // Manager needs to open a Purchase task (as in supabase/fixtures/synthetic_fixtures.sql).
+  await q(`insert into public.access_grants (user_id, permission_code, legal_entity_id, branch_id, reason, granted_by, starts_at)
+    select $1, 'deal.read', d.legal_entity_id, d.branch_id, $3, $4, now() - interval '1 hour' from public.deals d where d.id = $2`,
+    [USERS.manager.id, dealId, BRANCH_READ, 'a0000000-0000-4000-8000-000000000007']);
   expect(await taskRow(first)).toMatchObject({ status: 'supplier_confirmed', assignee_user_id: USERS.purchase.id });
   const mgr = await session(browser, 'manager', secrets);
   await mgr.page.goto(ROUTES.purchaseTask(first));
@@ -372,6 +379,7 @@ test('7 and 8. finished flights move with a reason, and the new holder finds the
     await next.page.locator('button[data-tour="notices-bell"]').filter({ visible: true }).click();
     await expect(next.page.getByRole('heading', { name: 'Notices' }).filter({ visible: true }).first()).toBeVisible();
     await expect(next.page.getByText(new RegExp(`${ref} flight work is now yours`)).filter({ visible: true }).first()).toBeVisible();
+    await next.page.waitForTimeout(600);
     await next.page.screenshot({ path: `${SHOTS}/8-bell-new-holder-${width}.png` });
   }
   await next.ctx.close();
