@@ -318,7 +318,8 @@ describe('after a booked task moved', () => {
       await move(task);
       expect(word(await h.attempt(PURCHASE, SQLB.reconfirmRecord, [x!.id, x!.row_version, '{}', rid()]))).toBe('not_authorized');
       await h.recordReconfirm(x!.id, task, { newRatePaise: '12000000' }, PURCHASE_2);
-      expect((await h.reconfirmations(cr.changeRequestId))[0]).toMatchObject({ status: 'recorded', recorded_by: SECOND });
+      // The only reconfirmation of the change: recording it also applies the change.
+      expect((await h.reconfirmations(cr.changeRequestId))[0]).toMatchObject({ status: 'applied', recorded_by: SECOND });
       expect((await h.crRow(cr.changeRequestId)).status).toBe('applied');
       expect(await holder(task)).toBe(SECOND);
     });
