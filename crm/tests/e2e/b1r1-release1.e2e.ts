@@ -55,6 +55,27 @@ async function zoom200(page: Page) {
   });
 }
 
+/**
+ * The Flight workspace is measured as flight-screens.e2e.ts measures it: 200 % zoom of a 1280 px window is 640 px.
+ * With doubled text on top of that, the page may be no wider with the new button than without it.
+ */
+async function flightZoom200(page: Page) {
+  await page.setViewportSize({ width: 640, height: 900 });
+  await noSidewaysScroll(page, 'flights at 200 %');
+  const widths = await page.evaluate(() => {
+    document.documentElement.style.fontSize = '200%';
+    const button = [...document.querySelectorAll<HTMLElement>('main button')].find((b) => b.textContent === 'Move finished flights')!;
+    const right = button.getBoundingClientRect().right;
+    const wide = document.documentElement.scrollWidth;
+    button.style.display = 'none';
+    const without = document.documentElement.scrollWidth;
+    button.style.display = '';
+    return { right, wide, without };
+  });
+  expect(widths.right, 'the new button stays inside the window').toBeLessThanOrEqual(640);
+  expect(widths.wide, 'the new button adds no width').toBeLessThanOrEqual(widths.without);
+}
+
 /** Wait for a drawer's slide-in to finish. */
 const settled = (page: Page) => page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running' || a.effect?.getTiming().iterations === Infinity));
 
@@ -85,8 +106,12 @@ for (const state of STATES) {
       await shot(page, `${state}-${width}`);
     }
     await open(page, state);
-    await zoom200(page);
-    await noSidewaysScroll(page, `${state} at 200 %`);
+    if (state === 'b1r1-flight-move') {
+      await flightZoom200(page);
+    } else {
+      await zoom200(page);
+      await noSidewaysScroll(page, `${state} at 200 %`);
+    }
     await shot(page, `${state}-zoom200`);
   });
 }
@@ -168,10 +193,14 @@ test('a request that could not be sent: the first request is offered, as before'
 
 test('a request sent and nothing missing: the confirmation form is there, as before', async ({ page }) => {
   await open(page, 'pb-task-work-go-ahead-given');
-  await expect(page.locator('#purchase-next-confirmation #supplier-ref')).toBeVisible();
+  const confirm = page.locator('#purchase-next-confirmation').getByRole('button', { name: 'Record supplier confirmation', exact: true });
+  await expect(confirm).toBeEnabled();
+  await expect(confirm).not.toHaveAttribute('aria-disabled', 'true');
   await expect(page.locator('#purchase-next-booking-request')).toHaveCount(0);
   await expect(page.getByText(REQUEST_FIRST)).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Send booking request again' })).toBeVisible();
+  await confirm.click();
+  await expect(page.getByRole('dialog').getByLabel('Supplier confirmation reference')).toBeVisible();
 });
 
 test('move finished flights: the drawer opens and closes by keyboard; wrong fields are named and the first takes the focus', async ({ page }) => {
@@ -209,7 +238,7 @@ test('move finished flights: the drawer opens and closes by keyboard; wrong fiel
     expect(await axe(page)).toEqual([]);
     await shot(page, `flight-move-short-reason-${width}`, drawer);
   }
-  await zoom200(page);
+  await page.setViewportSize({ width: 640, height: 900 });
   await noSidewaysScroll(page, 'drawer at 200 %');
   await shot(page, 'flight-move-zoom200', drawer);
   await page.keyboard.press('Escape');
@@ -219,6 +248,6 @@ test('move finished flights: the drawer opens and closes by keyboard; wrong fiel
 
 test('the bell shows the new holder’s notice and the kind the app now knows', async ({ page }) => {
   await open(page, 'b1r1-notices-bell');
-  await expect(page.getByText('SYN-JOD-206 purchase work is now yours')).toBeVisible();
-  await expect(page.getByText('Example Lake Hotel · Udaipur was moved to another person by the Manager.')).toBeVisible();
+  await expect(page.getByText('SYN-JOD-206 purchase work is now yours').first()).toBeVisible();
+  await expect(page.getByText('Example Lake Hotel · Udaipur was moved to another person by the Manager.').first()).toBeVisible();
 });

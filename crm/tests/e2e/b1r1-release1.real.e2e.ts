@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { expect, type Locator, type Page, test } from '@playwright/test';
 import {
   FLIGHT, HOTEL, ROUTES, USERS, type UserKey, allLiveOff, approveBooking, asUser, bookingWithTrip, configured, dayFromToday, entityId, freshDeal, prepareUsers,
@@ -39,7 +39,10 @@ test.beforeAll(async () => {
   await switchesOn3({ changes: true, serviceChanges: true });
 });
 test.afterEach(() => {
-  writeFileSync(`${SHOTS}/facts.json`, JSON.stringify(facts, null, 2));
+  // Merged with the file: a failed test starts a new worker with an empty record.
+  const file = `${SHOTS}/facts.json`;
+  const before = existsSync(file) ? (JSON.parse(readFileSync(file, 'utf8')) as Record<string, unknown>) : {};
+  writeFileSync(file, JSON.stringify({ ...before, ...facts }, null, 2));
 });
 test.afterAll(async () => {
   await allLiveOff();
@@ -113,7 +116,7 @@ async function afterRefusedRemoval(page: Page, dealId: string, key: string, sent
   await settle(page);
   await expect(why(page)).toHaveText(sentence);
   facts[`${key}: one more edit`] = await look(page);
-  await shots(page, `${key}-b-one-more-edit`, heading(page));
+  await shots(page, `${key}-b-one-more-edit`, why(page));
   expect(await stored(dealId)).toEqual([`1:${ONE}`, `2:${TWO}`]);
 
   await openPassengers(page, dealId);
@@ -122,11 +125,8 @@ async function afterRefusedRemoval(page: Page, dealId: string, key: string, sent
   const [counts] = await q<{ total: number | null; adults: number | null; children: number | null; infants: number | null }>('select pax_total as total, adults_count as adults, children_count as children, infants_count as infants from public.booking_versions where id = $1', [versionId]);
   facts[`${key}: after reload`] = { ...(await look(page)), storedCounts: counts };
   await shots(page, `${key}-c-after-reload`, heading(page));
-  if ((await adults(page).inputValue()) !== '2') {
-    await adults(page).fill('2');
-    await adults(page).blur();
-    await settle(page);
-  }
+  // The lower count was not saved either: it is right again without a step by the user.
+  await expect(adults(page)).toHaveValue('2');
   await nameBox(page, 1).fill(ONE.toUpperCase());
   await expect.poll(() => stored(dealId), { timeout: 30_000 }).toEqual([`1:${ONE.toUpperCase()}`, `2:${TWO}`]);
   await expect(why(page)).toHaveCount(0);
@@ -152,7 +152,7 @@ test('1 and 2. a change after confirmation: a new name and a removal of an accep
   await expect(why(page)).toHaveText(CHANGE_STOP);
   await expect(nameBox(page, 2)).toHaveValue('Synthetic Other Person');
   facts['1 rename: refused'] = await look(page);
-  await shots(page, '1-change-rename-a-refused', heading(page));
+  await shots(page, '1-change-rename-a-refused', why(page));
   expect(await stored(dealId)).toEqual([`1:${ONE}`, `2:${TWO}`]);
   expect(await proofs(dealId)).toBe(files);
 
@@ -176,7 +176,7 @@ test('1 and 2. a change after confirmation: a new name and a removal of an accep
   await removeSecond(page);
   await expect(why(page)).toHaveText(CHANGE_STOP);
   facts['2 removal: refused'] = await look(page);
-  await shots(page, '2-change-remove-a-refused', heading(page));
+  await shots(page, '2-change-remove-a-refused', why(page));
   expect(await stored(dealId)).toEqual([`1:${ONE}`, `2:${TWO}`]);
   await afterRefusedRemoval(page, dealId, '2-change-remove', CHANGE_STOP, change.versionId);
   expect(await proofs(dealId)).toBe(files);
@@ -195,7 +195,7 @@ test('3. the fix of a returned booking: a removal is refused; a new name asks fi
   await removeSecond(page);
   await expect(why(page)).toHaveText(FIX_STOP);
   facts['3 removal: refused'] = await look(page);
-  await shots(page, '3-fix-remove-a-refused', heading(page));
+  await shots(page, '3-fix-remove-a-refused', why(page));
   expect(await stored(dealId)).toEqual([`1:${ONE}`, `2:${TWO}`]);
   await afterRefusedRemoval(page, dealId, '3-fix-remove', FIX_STOP, fix.versionId);
   expect(await proofs(dealId)).toBe(2);
@@ -230,6 +230,9 @@ const sendRequest = (taskId: string) => asUser(USERS.purchase.id, 'select public
   [taskId, 1, 'desk@example.test', [], 'Booking request · SYN · Synthetic', 'Synthetic body.', randomUUID()]);
 const taskRow = async (id: string) => (await q<{ status: string; assignee_user_id: string }>('select status, assignee_user_id from public.fulfilment_tasks where id = $1', [id]))[0]!;
 
+/** The confirmation as Purchase uses it today: a button that opens the reference dialog. */
+const confirmButton = (page: Page) => page.locator('#purchase-next-confirmation').getByRole('button', { name: 'Record supplier confirmation', exact: true });
+
 test('4, 5 and 6. a hotel waits for an approved change, needs a new booking request after it, and a booked hotel moves with a reason', async ({ browser }) => {
   const ref = `B1R1PU-${stamp}`;
   const dealId = await freshDeal(ref);
@@ -245,7 +248,7 @@ test('4, 5 and 6. a hotel waits for an approved change, needs a new booking requ
 
   const { ctx, page } = await session(browser, 'purchase', secrets);
   await page.goto(ROUTES.purchaseTask(second));
-  await expect(page.locator('#supplier-ref')).toBeVisible();
+  await expect(confirmButton(page)).toBeEnabled();
 
   // Sales changes both hotels; the Manager approves; the first hotel's supplier has not answered yet.
   const change = await openChange(dealId, v.itemIds);
@@ -261,8 +264,10 @@ test('4, 5 and 6. a hotel waits for an approved change, needs a new booking requ
   expect(cr.status).toBe('approved');
 
   // The page opened before the approval: the database refuses, and the page says why.
-  await page.locator('#supplier-ref').fill('SYN-CONF-SECOND');
-  await page.locator('#purchase-next-confirmation form button[type="submit"]').click();
+  await confirmButton(page).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByLabel('Supplier confirmation reference').fill('SYN-CONF-SECOND');
+  await dialog.locator('button[type="submit"]').click();
   const refused = page.getByText('A change to this booking is approved and not finished yet. Confirm this service after the change is applied or withdrawn. Nothing was confirmed.');
   const waiting = page.getByText(`Change ${cr.ref_no} to this booking is approved and not finished yet. Confirm this service after the change is applied or withdrawn.`);
   await expect(refused.or(waiting).first()).toBeVisible();
@@ -295,9 +300,9 @@ test('4, 5 and 6. a hotel waits for an approved change, needs a new booking requ
   // Once it is recorded, the confirmation is offered again.
   await sendRequest(second);
   await page.goto(ROUTES.purchaseTask(second));
-  await expect(page.locator('#supplier-ref')).toBeVisible();
+  await expect(confirmButton(page)).toBeEnabled();
   await expect(page.getByText(REQUEST_FIRST)).toHaveCount(0);
-  await shots(page, '6-after-change-c-request-recorded', page.locator('#supplier-ref'));
+  await shots(page, '6-after-change-c-request-recorded', confirmButton(page));
   await ctx.close();
 
   // 4. The branch Manager moves the booked hotel.
@@ -360,10 +365,14 @@ test('7 and 8. finished flights move with a reason, and the new holder finds the
 
   // 8. The new holder.
   const next = await session(browser, 'flight2', secrets);
-  await next.page.goto('/app');
-  await next.page.locator('button[data-tour="notices-bell"]').click();
-  const notice = next.page.getByText(new RegExp(`${ref}.* work is now yours`)).first();
-  await expect(notice).toBeVisible();
-  await shots(next.page, '8-bell-new-holder', notice);
+  for (const width of [1280, 375]) {
+    await next.page.setViewportSize({ width, height: 900 });
+    await next.page.goto('/app');
+    // One bell in the sidebar and one in the top bar: the layout shows one of them.
+    await next.page.locator('button[data-tour="notices-bell"]').filter({ visible: true }).click();
+    await expect(next.page.getByRole('heading', { name: 'Notices' }).filter({ visible: true }).first()).toBeVisible();
+    await expect(next.page.getByText(new RegExp(`${ref} flight work is now yours`)).filter({ visible: true }).first()).toBeVisible();
+    await next.page.screenshot({ path: `${SHOTS}/8-bell-new-holder-${width}.png` });
+  }
   await next.ctx.close();
 });
