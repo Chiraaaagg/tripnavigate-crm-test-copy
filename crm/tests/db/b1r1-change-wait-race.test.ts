@@ -162,7 +162,7 @@ async function freshDeal(): Promise<string> {
   return deal!.id;
 }
 
-type Outcome = { ok: boolean; result?: unknown; error?: string; code?: string; hint?: string };
+type Outcome = { ok: boolean; result?: unknown; error?: string; code?: string; hint?: string; where?: string };
 type Step = { actor: Actor; sql: string; params: unknown[] };
 async function begin(client: pg.Client, actor: Actor): Promise<void> {
   await client.query('begin');
@@ -174,8 +174,8 @@ async function attempt(client: pg.Client, step: Step): Promise<Outcome> {
     const { rows } = await client.query<{ r: unknown }>(step.sql, step.params);
     return { ok: true, result: rows[0]?.r };
   } catch (error) {
-    const e = error as { message: string; code?: string; hint?: string };
-    return { ok: false, error: e.message, code: e.code, hint: e.hint };
+    const e = error as { message: string; code?: string; hint?: string; where?: string };
+    return { ok: false, error: e.message, code: e.code, hint: e.hint, where: e.where };
   }
 }
 async function waitsOnLock(): Promise<boolean> {
@@ -199,7 +199,7 @@ async function race(first: Step, second: Step): Promise<{ a: Outcome; b: Outcome
   return { a, b, secondWaited };
 }
 const q = <T = Record<string, unknown>>(sql: string, params: unknown[] = []) => db.query<T>(sql, params);
-const noDeadlock = (...o: Outcome[]) => { for (const x of o) expect(`${x.code ?? ''} ${x.error ?? ''}`).not.toMatch(/40P01|deadlock/i); };
+const noDeadlock = (...o: Outcome[]) => { for (const x of o) expect(x.code === '40P01' ? `deadlock: ${x.where ?? ''}` : 'none').toBe('none'); };
 
 /**
  * Committed: two hotels on a fresh Deal, the first booked, the second with its
@@ -272,7 +272,7 @@ describe.skipIf(!url)('a supplier confirmation and the approval of a change, two
 
   it('both started at once, unordered: exactly one of the two results, never a deadlock', async () => {
     const seen: string[] = [];
-    for (let i = 0; i < RUNS * 2; i += 1) {
+    for (let i = 0; i < RUNS * 4; i += 1) {
       const s = await sentChange();
       const run = async (client: pg.Client, step: Step) => {
         await begin(client, step.actor);
