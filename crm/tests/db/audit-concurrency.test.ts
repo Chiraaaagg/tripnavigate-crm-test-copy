@@ -383,31 +383,54 @@ describe.skipIf(!url)('Audit: races on local Postgres (skipped on PGlite: one co
       return { base: b.versionId, draft: d.versionId, hash: ready.contentHash, task };
     });
   }
-  let seen: Promise<{ supplier: string; correction: string; taskStatus: string; base: string }> | undefined;
-  const supplierThenCorrection = () => (seen ??= (async () => {
-    const r = await correctionReady();
-    const { a, b, secondWaited } = await race(
-      { actor: PURCHASE, sql: SQL.supplierConfirm, params: [r.task, 1, 'SYN-CONF-RACE'] },
-      { actor: OWNER, sql: 'select public.booking_confirm($1, $2) as r', params: [r.draft, r.hash] });
-    const [task] = await q<{ status: string }>('select status from public.fulfilment_tasks where id = $1', [r.task]);
-    const [base] = await q<{ status: string }>('select status from public.booking_versions where id = $1', [r.base]);
-    const out = { supplier: a.error ?? 'ok', correction: b.error ?? 'ok', taskStatus: task!.status, base: base!.status };
-    see('supplier then correction', { ...out, secondWaited });
-    return out;
-  })());
-  it('control: one after the other, a correction is refused once a supplier confirmed', async () => {
+  const CONFIRM_SQL = 'select public.booking_confirm($1, $2) as r';
+  /** Which booking version the supplier's confirmation names, and the state of the first version. */
+  async function named(r: { task: string; base: string }) {
+    const [x] = await q<{ version: string; first: string }>(
+      `select coalesce((select case when c.booking_version_id = $2 then 'first' else 'corrected' end from public.task_confirmations c where c.task_id = $1), 'none') as version,
+              (select status from public.booking_versions where id = $2) as first`, [r.task, r.base]);
+    return x!;
+  }
+  it('one after the other: a correction is refused once a supplier confirmed', async () => {
     const r = await correctionReady();
     await committed(() => h.one(PURCHASE, SQL.supplierConfirm, [r.task, 1, 'SYN-CONF-FIRST']));
     await begin(c1, OWNER);
-    const late = await attempt(c1, { actor: OWNER, sql: 'select public.booking_confirm($1, $2) as r', params: [r.draft, r.hash] });
+    const late = await attempt(c1, { actor: OWNER, sql: CONFIRM_SQL, params: [r.draft, r.hash] });
     await c1.query('rollback');
     expect(late).toMatchObject({ ok: false, error: 'already_committed' });
   });
-  it('today: at the same moment both are accepted', async () => {
-    expect(await supplierThenCorrection()).toEqual({ supplier: 'ok', correction: 'ok', taskStatus: 'supplier_confirmed', base: 'superseded' });
+  it('at the same moment, supplier first: the correction waits and is refused', async () => {
+    const r = await correctionReady();
+    const { a, b, secondWaited } = await race(
+      { actor: PURCHASE, sql: SQL.supplierConfirm, params: [r.task, 1, 'SYN-CONF-RACE'] }, { actor: OWNER, sql: CONFIRM_SQL, params: [r.draft, r.hash] });
+    const out = { supplier: a.error ?? 'ok', correction: b.error ?? 'ok', ...(await named(r)) };
+    see('supplier then correction', { ...out, secondWaited });
+    expect(out).toEqual({ supplier: 'ok', correction: 'already_committed', version: 'first', first: 'confirmed' });
   });
-  it.fails('expected: at the same moment only one of the two is accepted', async () => {
-    const o = await supplierThenCorrection();
-    expect([o.supplier, o.correction].filter((x) => x === 'ok')).toHaveLength(1);
+  it('one after the other: after a correction the supplier confirmation names the corrected version', async () => {
+    const r = await correctionReady();
+    await committed(() => h.one(OWNER, CONFIRM_SQL, [r.draft, r.hash]));
+    await begin(c1, PURCHASE);
+    const late = await attempt(c1, { actor: PURCHASE, sql: SQL.supplierConfirm, params: [r.task, 1, 'SYN-CONF-AFTER'] });
+    await c1.query(late.ok ? 'commit' : 'rollback');
+    const out = { supplier: late.error ?? 'ok', ...(await named(r)) };
+    see('correction, later supplier', out);
+    expect(out).toEqual({ supplier: 'ok', version: 'corrected', first: 'superseded' });
+  });
+  let seen: Promise<{ correction: string; supplier: string; version: string; first: string }> | undefined;
+  const correctionThenSupplier = () => (seen ??= (async () => {
+    const r = await correctionReady();
+    const { a, b, secondWaited } = await race(
+      { actor: OWNER, sql: CONFIRM_SQL, params: [r.draft, r.hash] }, { actor: PURCHASE, sql: SQL.supplierConfirm, params: [r.task, 1, 'SYN-CONF-RACE-2'] });
+    const out = { correction: a.error ?? 'ok', supplier: b.error ?? 'ok', ...(await named(r)) };
+    see('correction then supplier', { ...out, secondWaited });
+    return out;
+  })());
+  it('today: at the same moment, correction first: both are accepted and the supplier confirmation names the replaced version', async () => {
+    expect(await correctionThenSupplier()).toEqual({ correction: 'ok', supplier: 'ok', version: 'first', first: 'superseded' });
+  });
+  it.fails('expected: a supplier confirmation never names a replaced version', async () => {
+    const o = await correctionThenSupplier();
+    expect(o.version === 'first' && o.first === 'superseded').toBe(false);
   });
 });

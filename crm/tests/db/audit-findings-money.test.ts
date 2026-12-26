@@ -62,6 +62,8 @@ describe('the date of a customer payment', () => {
     await db.exec('alter table public.customer_receipts disable trigger user');
     await owner(`update public.customer_receipts set received_on = $2::date where id = $1`, [first.id, dayFrom(-40)]);
     await db.exec('alter table public.customer_receipts enable trigger user');
+    // The link between a receipt and its correction is checked at commit.
+    await db.exec('set constraints all deferred');
     const again = async (receivedOn: string) => word(await h.trying(async () =>
       h.fin.record(ACC, DEAL, await h.fin.bankFields({ amountPaise: '2500000', receivedOn, correctsReceiptId: first.id }))));
     return { ownDate: await again(dayFrom(-40)), otherDate: await again(dayFrom(-30)) };

@@ -7,6 +7,7 @@ import { ACC, ACC2, DEAL, HOTEL_ITEM, OWNER, PURCHASE, TRANSFER_ITEM, rid } from
 import { auditHelpers, word } from './audit-support';
 import { ACTIVITY, HOTEL, SELLING } from './b1-support';
 import { PARTY } from './booking-form-support';
+import { SQL as VISA_SQL, VISA_A, visaHelpers } from './visa-e-support';
 
 /**
  * Random command sequences against a small reference model (branch
@@ -30,6 +31,7 @@ afterAll(async () => {
 const h = auditHelpers(() => db);
 const m2 = model2Helpers(h as unknown as Parameters<typeof model2Helpers>[0], () => db);
 const { one, owner } = h;
+const visa = visaHelpers(() => db);
 
 /** One fingerprint over the rows a command may touch, and the number of audit rows. */
 async function snapshot(tables: string[]): Promise<{ rows: string; audits: number }> {
@@ -42,7 +44,7 @@ async function snapshot(tables: string[]): Promise<{ rows: string; audits: numbe
   return { rows: parts.join(','), audits: a!.n };
 }
 
-interface Command { name: string; actor: Actor; sql: string; params: unknown[]; /** What the model expects: 'ok' or the refusal. */ expect: string; onOk?: (value: never) => void }
+interface Command { name: string; actor: Actor; sql: string; params: unknown[]; /** What the model expects: 'ok', the refusal, or 'refused' for any refusal. */ expect: string; onOk?: (value: never) => void }
 
 /** Sends one command, compares the answer with the model and checks the general rules. */
 async function step(trace: string[], tables: string[], c: Command, r: Prng): Promise<void> {
@@ -51,7 +53,8 @@ async function step(trace: string[], tables: string[], c: Command, r: Prng): Pro
   const after = await snapshot(tables);
   trace.push(`${c.name}=${word(answer)}`);
   const where = trace.join(' > ');
-  expect(word(answer), where).toBe(c.expect);
+  if (c.expect === 'refused') expect(answer.ok, where).toBe(false);
+  else expect(word(answer), where).toBe(c.expect);
   if (!answer.ok) {
     expect(after, `a refused command changes nothing: ${where}`).toEqual(before);
     return;
@@ -141,11 +144,13 @@ describe('customer receipts', () => {
         } else {
           const kind = r.pick(['verify', 'verify', 'reject', 'reverse'] as const);
           const allowed = { verify: x.state === 'recorded' && x.proof, reject: x.state === 'recorded', reverse: x.state === 'verified' }[kind];
+          // ACC2 checked the receipt, so (two people, the default) ACC2 may not take it back.
+          const own = kind === 'reverse' && r.chance(0.4);
           await step(trace, TABLES, {
-            name: `${kind}[${x.state}${x.proof ? '+proof' : ''}]`, actor: ACC2,
+            name: `${kind}[${x.state}${x.proof ? '+proof' : ''}]${own ? ':own' : ''}`, actor: kind === 'reverse' && !own ? ACC : ACC2,
             sql: kind === 'verify' ? 'select public.receipt_verify($1, $2) as r' : `select public.receipt_${kind}($1, $2, $3, $4) as r`,
             params: kind === 'verify' ? [x.id, rid()] : [x.id, 'data_error', 'Synthetic reason for the audit', rid()],
-            expect: allowed ? 'ok' : kind === 'verify' && x.state === 'recorded' ? 'evidence_required' : 'wrong_state',
+            expect: allowed ? (own ? 'not_self_approval' : 'ok') : kind === 'verify' && x.state === 'recorded' ? 'evidence_required' : 'wrong_state',
             onOk: () => { x.state = ({ verify: 'verified', reject: 'rejected', reverse: 'reversed' } as const)[kind]; },
           }, r);
         }
@@ -210,7 +215,7 @@ describe('the booking draft until it is confirmed', () => {
     const r = prng(seed);
     const trace: string[] = [];
     await asOwner(db, async () => {
-      const d = await h.draft([HOTEL_ITEM]);
+      const d = await h.draft([HOTEL_ITEM], { selling: SELLING });
       let rv = d.rowVersion;
       let selling = BigInt(SELLING);
       let plan = BigInt(SELLING);
@@ -265,5 +270,42 @@ describe('the booking draft until it is confirmed', () => {
       }
     });
     done('booking draft', seed, trace);
+  });
+});
+
+describe('the applications of a visa task', () => {
+  const TABLES = ['visa_applications', 'visa_application_documents', 'fulfilment_tasks'];
+  it.each(SEEDS)('each passenger moves alone and the task ends with the last one (seed %i)', async (seed) => {
+    const r = prng(seed);
+    const trace: string[] = [];
+    await asOwner(db, async () => {
+      const { taskId } = await visa.stickerTask();
+      const people = (await visa.applicants(taskId)).map((a) => ({ id: a.applicationId, rv: a.rowVersion, open: true, remark: null as string | null }));
+      for (let i = 0; i < 16; i += 1) {
+        const a = r.pick(people);
+        const withdraw = r.chance(0.3);
+        const stale = r.chance(0.2);
+        const bad = !stale && r.chance(0.15);
+        const remark = `Synthetic remark ${i}`;
+        const fields = withdraw ? { reason: 'Synthetic: the customer stays home', customerInformed: !bad } : bad ? { remark: 'x'.repeat(301) } : { remark };
+        await step(trace, TABLES, {
+          name: `${withdraw ? 'withdraw' : 'row'}${stale ? ':old' : ''}${bad ? ':bad' : ''}${a.open ? '' : '[closed]'}`, actor: VISA_A,
+          sql: withdraw ? VISA_SQL.withdraw : VISA_SQL.setRow, params: [a.id, stale ? a.rv - 1 : a.rv, JSON.stringify(fields), rid()],
+          expect: !a.open ? 'refused' : stale ? 'version_changed' : bad ? 'invalid_input' : 'ok',
+          onOk: () => {
+            a.rv += 1;
+            if (withdraw) a.open = false;
+            else a.remark = remark;
+          },
+        }, r);
+        await resetActor(db);
+        const stored = await owner<{ id: string; rv: number; open: boolean; remark: string | null }>(
+          `select id, row_version as rv, state <> 'withdrawn' as open, remark from public.visa_applications where task_id = $1`, [taskId]);
+        const byId = (list: typeof people) => Object.fromEntries(list.map((x) => [x.id, [x.rv, x.open, x.remark]]));
+        expect(byId(stored), trace.join(' > ')).toEqual(byId(people));
+        expect((await visa.taskRow(taskId)).status, trace.join(' > ')).toBe(people.some((x) => x.open) ? 'in_progress' : 'completed');
+      }
+    });
+    done('visa task', seed, trace);
   });
 });

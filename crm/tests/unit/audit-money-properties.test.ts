@@ -65,7 +65,10 @@ describe('typed rupees and shown rupees', () => {
     const near = fc.stringMatching(/^[-+ ]?[0-9]{0,14}[,.]?[0-9]{0,4}[,.]?[0-9]{0,3} ?$/);
     await holds('money.any-text', 1002, 4000, fc.property(fc.oneof(near, wildText(24)), fc.boolean(), (raw, signed) => {
       const got = rupeesToPaise(raw, { signed });
-      if (raw.trim() === '') return expect(got).toBeNull();
+      if (raw.trim() === '') {
+        expect(got).toBeNull();
+        return;
+      }
       if (got === undefined) return;
       expect(typeof got).toBe('string');
       const value = BigInt(got as string);
