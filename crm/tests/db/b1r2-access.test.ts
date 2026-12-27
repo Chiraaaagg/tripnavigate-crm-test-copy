@@ -87,6 +87,7 @@ const passport = (number: string) => JSON.stringify({ dateOfBirth: '1990-05-17',
 
 /** An open draft with passenger 1 renamed, 2 edited, 3 removed and 5 added, a file for each present one, and entries by Sales and the desk. */
 async function editedDraft(kind: Kind, items: Item[] = [SMALL_HOTEL, VISA_ITEM, FLIGHT_ITEM]): Promise<Draft> {
+  await h.addFlightPeople();
   const b = await h.approvedDeal(items);
   await h.addRole(VISA_DESK.userId!, 'visa');
   const visaTask = h.taskOf(b, 'visa');

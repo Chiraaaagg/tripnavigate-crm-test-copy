@@ -71,12 +71,16 @@ async function sql<T = Row>(text: string, params: unknown[] = []): Promise<T[]> 
 // ---------------------------------------------------------------------------
 // The booking and its draft, through the commands
 // ---------------------------------------------------------------------------
-/** Hotel and visa for four people, approved; `desk` holds the visa task, Purchase the hotel task. */
-async function accepted(desk: Actor = VISA_DESK): Promise<Booking> {
+/** Gives the person the Visa role; they claim the visa task. */
+async function takeVisaTask(actor: Actor, visaTask: string): Promise<void> {
+  await h.addRole(actor.userId!, 'visa');
+  await one(actor, VISA_CLAIM_SQL, [visaTask]);
+}
+/** Hotel and visa for four people, approved; the desk holds the visa task unless it is left open. */
+async function accepted(claimed = true): Promise<Booking> {
   const b = await h.approvedDeal([SMALL_HOTEL, VISA_ITEM]);
-  await h.addRole(desk.userId!, 'visa');
   const visaTask = h.taskOf(b, 'visa');
-  await one(desk, VISA_CLAIM_SQL, [visaTask]);
+  if (claimed) await takeVisaTask(VISA_DESK, visaTask);
   return { baseId: b.versionId, itemIds: b.itemIds, hotelTask: h.taskOf(b, 'hotel'), visaTask };
 }
 async function open(kind: Kind, b: Booking): Promise<Draft> {
@@ -89,7 +93,7 @@ async function open(kind: Kind, b: Booking): Promise<Draft> {
   const { changeRequestId } = await h.requestChange({ itemIds: b.itemIds });
   return { ...b, kind, versionId: (await h.openChange(changeRequestId)).versionId, changeId: changeRequestId };
 }
-const openDraft = async (kind: Kind, desk?: Actor) => open(kind, await accepted(desk));
+const openDraft = async (kind: Kind) => open(kind, await accepted());
 const rv = async (d: Draft) => {
   await resetActor(db);
   return h.versionRv(d.versionId);
@@ -123,11 +127,11 @@ async function submit(d: Draft): Promise<void> {
   expect(v!.status, 'the draft is the accepted version').toBe('confirmed');
 }
 /** The draft is given up: a fix is discarded, a change withdrawn. */
-async function giveUp(d: Draft): Promise<void> {
-  if (d.kind === 'fix') expect(await one(OWNER, DISCARD, [d.versionId, await rv(d)])).toMatchObject({ outcome: 'discarded' });
+async function giveUp(d: Draft, by: Actor = OWNER): Promise<void> {
+  if (d.kind === 'fix') expect(await one(by, DISCARD, [d.versionId, await rv(d)])).toMatchObject({ outcome: 'discarded' });
   else {
     await resetActor(db);
-    await h.withdraw(d.changeId, OWNER);
+    await h.withdraw(d.changeId, by);
   }
   const [v] = await sql<{ status: string }>('select status from public.booking_versions where id = $1', [d.versionId]);
   expect(v!.status).toBe('discarded');
@@ -415,7 +419,10 @@ describe.each(KINDS)('names and passport details, in a %s', (kind) => {
 
   it('J15: a person with Sales and Visa who renames a passenger: the Visa page waits, the passenger drawer saves for the draft', async () => {
     await asOwner(db, async () => {
-      const d = await openDraft(kind, OWNER);
+      // A person with the Visa role cannot ask for a change or withdraw one, so the role comes after the draft is open
+      // and the Manager gives it up.
+      const d = await open(kind, await accepted(false));
+      await takeVisaTask(OWNER, d.visaTask);
       const before = await passport(1);
       await save(d, { 1: { fullName: RENAMED } });
       const during = await everything();
@@ -424,7 +431,7 @@ describe.each(KINDS)('names and passport details, in a %s', (kind) => {
       expect(await drawer(OWNER, 1, { passportNumber: NEW_NUMBER })).toMatchObject({ ok: true });
       expect(await passport(1)).toMatchObject({ passport_number: NEW_NUMBER });
       expect((await applicant(d, 1, OWNER)).passport!.number).toBe(before!.passport_number);
-      await giveUp(d);
+      await giveUp(d, MANAGER);
       expect(await passport(1)).toEqual(before);
     });
   }, TIMEOUT);
