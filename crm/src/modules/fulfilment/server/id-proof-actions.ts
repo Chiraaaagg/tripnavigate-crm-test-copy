@@ -148,6 +148,10 @@ export async function removeTravellerIdProofAction(
     revalidateBook(dealId, 'draft_save');
     return { ok: true, data: result, message: ID_PROOF_TEXT.removed };
   } catch (error) {
+    // Batch 1 release 2: a file of the accepted booking stays while a fix or a change is open.
+    if (error instanceof BookingCommandError && error.code === 'traveller_identity_locked' && error.hintKeys.includes('accepted_file')) {
+      return { ok: false, code: 'traveller_identity_locked', message: ID_PROOF_TEXT.acceptedFileKept };
+    }
     const refusal = failFrom(error, { fileId: ID_PROOF_FIELD.fileId });
     if (!refusal.ok && refusal.code === 'version_changed') revalidateBook(dealId, 'draft_save');
     if (!refusal.ok && refusal.code === 'deal_removed') return { ...refusal, message: ID_PROOF_TEXT.dealRemoved };

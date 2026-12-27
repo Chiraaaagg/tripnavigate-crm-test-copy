@@ -3,6 +3,7 @@
 import { asRpcClient } from '@/modules/fulfilment/commands';
 import { requireStaff } from '@/modules/identity/server/session';
 import {
+  VisaCommandError,
   visaApplicationConfirmTraveller,
   visaApplicationDecide,
   visaApplicationDocumentAdd,
@@ -31,6 +32,7 @@ import {
   type VisaRowSaveResult,
   VISA_DONE_TEXT,
   VISA_FIELD,
+  VISA_TEXT,
 } from '../contracts';
 import {
   parseApplicationTarget,
@@ -97,6 +99,10 @@ export async function saveVisaRowAction(_prev: Prev<VisaRowSaveResult>, formData
     revalidateVisa(target.taskId, target.dealId);
     return { ok: true, data: result, message: result.ready ? VISA_DONE_TEXT.rowSavedReady : VISA_DONE_TEXT.rowSaved };
   } catch (error) {
+    // First: this page still shows the right state, so it is not refreshed and the typed row stays.
+    if (error instanceof VisaCommandError && error.code === 'wrong_state' && error.hintKeys.includes('passenger_name_change')) {
+      return fail('wrong_state', undefined, VISA_TEXT.passengerNameChange);
+    }
     if (isVisaCode(error, 'version_changed', 'wrong_state', 'application_closed')) revalidateVisa(target.taskId, target.dealId);
     return failFrom(error);
   }

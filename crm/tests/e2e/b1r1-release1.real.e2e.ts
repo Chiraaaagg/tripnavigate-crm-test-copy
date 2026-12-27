@@ -8,7 +8,8 @@ import {
 
 /**
  * Batch 1 release 1 (contract-release1.md 6.4) on the disposable local stack:
- * the eight pictured states, each at 1280 and 375 px. Every refusal, move and
+ * the pictured states 4 to 8, each at 1280 and 375 px (the passengers card in
+ * a change and in a fix moved to tests/e2e/b1r2-release2.real.e2e.ts). Every refusal, move and
  * notice on these pages comes from the database; set-up steps are SYNTHETIC
  * FIXTURE STEPS through the commands the screens call. Synthetic names only.
  * The gallery file tests/e2e/b1r1-release1.e2e.ts covers layout and keyboard.
@@ -19,12 +20,6 @@ test.setTimeout(10 * 60_000);
 test.use({ actionTimeout: 30_000 });
 
 const SHOTS = 'test-results/real-journey/b1r1';
-const ONE = 'Synthetic Acc3 One';
-const TWO = 'Synthetic Acc3 Two';
-const CHANGE_STOP =
-  'Renaming or removing a passenger in a change is not available yet. Put the name back as it was, or reload the page. You can still add a passenger and edit the other details. Nothing was saved.';
-const FIX_STOP =
-  'Removing a passenger here is not available yet. Set the number of passengers back and reload the page. You can correct a name or add a passenger. Nothing was saved.';
 const REASON = 'Synthetic: leave cover for two weeks';
 const BRANCH_READ = 'SYNTHETIC FIXTURE: branch read scope for the release 1 journey';
 const REQUEST_FIRST = 'Send the booking request for the latest final rate to the supplier first.';
@@ -74,146 +69,6 @@ async function openChange(dealId: string, itemIds: string[]) {
   const { versionId } = await asUser<{ versionId: string }>(USERS.sales.id, 'select public.booking_change_open_version($1, $2) as r', [id, randomUUID()]);
   return { id, versionId };
 }
-
-/** The party of the open draft, 2 adults, as the Customer & trip card saves it (the shared booking helper leaves it empty). */
-async function twoAdults(versionId: string, trip: { start: string; end: string }) {
-  await asUser(USERS.sales.id, 'select public.booking_trip_save($1, $2, $3::jsonb) as r', [versionId, await rvOf(versionId), JSON.stringify({
-    destination: 'Synthetic City, Rajasthan', scope: 'domestic', start: trip.start, end: trip.end, paxTotal: 2, adults: 2, children: 0, infants: 0 })]);
-}
-
-// ---------------------------------------------------------------- the passengers card
-const nameBox = (page: Page, n: number) => page.locator('main').getByLabel(`Passenger ${n} full name`);
-const adults = (page: Page) => page.locator('main').getByRole('spinbutton', { name: 'Adults' });
-const why = (page: Page) => page.locator('#why-passengers');
-const heading = (page: Page) => page.locator('#passengers-heading');
-const stored = async (dealId: string) => (await q<{ seq: number; full_name: string }>(
-  'select seq, full_name from public.deal_travellers where deal_id = $1 order by seq', [dealId])).map((t) => `${t.seq}:${t.full_name}`);
-const proofs = async (dealId: string) => (await q<{ n: number }>(
-  `select count(*)::int as n from public.traveller_id_proofs where deal_id = $1 and status = 'stored'`, [dealId]))[0]!.n;
-/** What the card and the page footer say now. */
-const look = async (page: Page) => ({
-  names: await page.locator('main').getByLabel(/^Passenger \d+ full name$/).evaluateAll((xs) => xs.map((x) => (x as HTMLInputElement).value)),
-  adults: await adults(page).inputValue(),
-  pill: await page.locator('#pill-passengers').getAttribute('data-state'),
-  reason: (await why(page).count()) > 0 ? await why(page).innerText() : null,
-  footer: ((await page.locator('[data-slot="step-footer"] p').first().textContent()) ?? '').trim(),
-});
-/** Time for a pending save to start and finish. */
-const settle = (page: Page) => page.waitForTimeout(6_000);
-
-async function openPassengers(page: Page, dealId: string) {
-  await page.goto(`/app/deals/${dealId}/book/travellers`);
-  await expect(nameBox(page, 1)).toBeVisible();
-  await expect(nameBox(page, 2)).toBeVisible();
-}
-/** Lowers the adults from 2 to 1 and removes the second passenger, as the card offers it. */
-async function removeSecond(page: Page) {
-  await adults(page).fill('1');
-  await adults(page).blur();
-  await page.getByRole('button', { name: `Remove ${TWO}` }).click();
-  await page.getByRole('alertdialog').or(page.getByRole('dialog')).getByRole('button', { name: 'Remove passenger' }).click();
-}
-/** After a refused removal: one more edit is refused too; after a reload both passengers are there and the next edit saves. */
-async function afterRefusedRemoval(page: Page, dealId: string, key: string, sentence: string, versionId: string) {
-  await nameBox(page, 1).fill(ONE.toUpperCase());
-  await settle(page);
-  await expect(why(page)).toHaveText(sentence);
-  facts[`${key}: one more edit`] = await look(page);
-  await shots(page, `${key}-b-one-more-edit`, why(page));
-  expect(await stored(dealId)).toEqual([`1:${ONE}`, `2:${TWO}`]);
-
-  await openPassengers(page, dealId);
-  await expect(nameBox(page, 1)).toHaveValue(ONE);
-  await expect(nameBox(page, 2)).toHaveValue(TWO);
-  const [counts] = await q<{ total: number | null; adults: number | null; children: number | null; infants: number | null }>('select pax_total as total, adults_count as adults, children_count as children, infants_count as infants from public.booking_versions where id = $1', [versionId]);
-  facts[`${key}: after reload`] = { ...(await look(page)), storedCounts: counts };
-  await shots(page, `${key}-c-after-reload`, heading(page));
-  // The lower count was not saved either: it is right again without a step by the user.
-  await expect(adults(page)).toHaveValue('2');
-  await nameBox(page, 1).fill(ONE.toUpperCase());
-  await expect.poll(() => stored(dealId), { timeout: 30_000 }).toEqual([`1:${ONE.toUpperCase()}`, `2:${TWO}`]);
-  await expect(why(page)).toHaveCount(0);
-  facts[`${key}: next edit saved`] = await look(page);
-  await shots(page, `${key}-d-next-edit-saved`, heading(page));
-}
-
-test('1 and 2. a change after confirmation: a new name and a removal of an accepted passenger are refused; other edits save', async ({ browser }) => {
-  const dealId = await freshDeal(`B1R1CH-${stamp}`);
-  const v = await bookingWithTrip(dealId, 30, 33, 101);
-  await approveBooking(dealId, v.versionId);
-  await supplierConfirmedHotel(dealId);
-  const change = await openChange(dealId, [v.itemIds[0]!]);
-  await twoAdults(change.versionId, v);
-  const { ctx, page } = await session(browser, 'sales', secrets);
-  await openPassengers(page, dealId);
-  const files = await proofs(dealId);
-  expect(files).toBe(2);
-
-  // 1. Rename: refused at the card; the typed name stays; nothing is saved.
-  await nameBox(page, 2).fill('Synthetic Other Person');
-  await page.getByRole('button', { name: 'Change name' }).click();
-  await expect(why(page)).toHaveText(CHANGE_STOP);
-  await expect(nameBox(page, 2)).toHaveValue('Synthetic Other Person');
-  facts['1 rename: refused'] = await look(page);
-  await shots(page, '1-change-rename-a-refused', why(page));
-  expect(await stored(dealId)).toEqual([`1:${ONE}`, `2:${TWO}`]);
-  expect(await proofs(dealId)).toBe(files);
-
-  // The old name back.
-  await nameBox(page, 2).fill(TWO);
-  await settle(page);
-  facts['1 rename: old name back'] = await look(page);
-  await shots(page, '1-change-rename-b-old-name-back', heading(page));
-
-  // The next edit saves.
-  await nameBox(page, 1).fill(ONE.toUpperCase());
-  await expect.poll(() => stored(dealId), { timeout: 30_000 }).toEqual([`1:${ONE.toUpperCase()}`, `2:${TWO}`]);
-  await expect(why(page)).toHaveCount(0);
-  facts['1 rename: next edit saved'] = await look(page);
-  await shots(page, '1-change-rename-c-next-edit-saved', heading(page));
-  await nameBox(page, 1).fill(ONE);
-  await expect.poll(() => stored(dealId), { timeout: 30_000 }).toEqual([`1:${ONE}`, `2:${TWO}`]);
-  await settle(page);
-
-  // 2. Removal: refused.
-  await removeSecond(page);
-  await expect(why(page)).toHaveText(CHANGE_STOP);
-  facts['2 removal: refused'] = await look(page);
-  await shots(page, '2-change-remove-a-refused', why(page));
-  expect(await stored(dealId)).toEqual([`1:${ONE}`, `2:${TWO}`]);
-  await afterRefusedRemoval(page, dealId, '2-change-remove', CHANGE_STOP, change.versionId);
-  expect(await proofs(dealId)).toBe(files);
-  await ctx.close();
-});
-
-test('3. the fix of a returned booking: a removal is refused; a new name asks first and is saved', async ({ browser }) => {
-  const dealId = await freshDeal(`B1R1FX-${stamp}`);
-  const v = await bookingWithTrip(dealId, 30, 33, 102);
-  await asUser(USERS.accA.id, 'select public.accounts_review_return($1, $2, $3) as r', [v.versionId, 'Synthetic: check the passenger names', randomUUID()]);
-  const fix = await asUser<{ versionId: string }>(USERS.sales.id, 'select public.booking_open_revision($1) as r', [v.versionId]);
-  await twoAdults(fix.versionId, v);
-  const { ctx, page } = await session(browser, 'sales', secrets);
-  await openPassengers(page, dealId);
-
-  await removeSecond(page);
-  await expect(why(page)).toHaveText(FIX_STOP);
-  facts['3 removal: refused'] = await look(page);
-  await shots(page, '3-fix-remove-a-refused', why(page));
-  expect(await stored(dealId)).toEqual([`1:${ONE}`, `2:${TWO}`]);
-  await afterRefusedRemoval(page, dealId, '3-fix-remove', FIX_STOP, fix.versionId);
-  expect(await proofs(dealId)).toBe(2);
-
-  // Rename: today's question, then saved.
-  await nameBox(page, 2).fill('Synthetic Corrected Name');
-  await expect(page.getByText('Changing this name removes the ID proofs attached to this passenger. Change the name?')).toBeVisible();
-  await shots(page, '3-fix-rename-a-question', page.getByRole('button', { name: 'Change name' }));
-  await page.getByRole('button', { name: 'Change name' }).click();
-  await expect.poll(() => stored(dealId), { timeout: 30_000 }).toEqual([`1:${ONE.toUpperCase()}`, '2:Synthetic Corrected Name']);
-  await settle(page);
-  facts['3 rename: saved'] = await look(page);
-  await shots(page, '3-fix-rename-b-saved', heading(page));
-  await ctx.close();
-});
 
 // ---------------------------------------------------------------- Purchase
 /** The second hotel up to "waiting only for its supplier": rate, final rate, booking request, stored proof. */
@@ -337,7 +192,7 @@ test('4, 5 and 6. a hotel waits for an approved change, needs a new booking requ
   await mgr.ctx.close();
 });
 
-test('7 and 8. finished flights move with a reason, and the new holder finds the notice in the bell', async ({ browser }) => {
+test('7 and 8. finished flights move with a reason, and both the new and the previous holder find their notice in the bell', async ({ browser }) => {
   const ref = `B1R1FL-${stamp}`;
   const dealId = await freshDeal(ref);
   const v = await bookingWithTrip(dealId, 30, 33, 104, { items: [['flight', { ...FLIGHT, segments: [{ ...FLIGHT.segments[0], date: dayFromToday(30) }] }]] });
@@ -383,4 +238,14 @@ test('7 and 8. finished flights move with a reason, and the new holder finds the
     await next.page.screenshot({ path: `${SHOTS}/8-bell-new-holder-${width}.png` });
   }
   await next.ctx.close();
+
+  // Batch 1 release 2: the previous holder is told once, with the service name.
+  const before = await session(browser, 'flight', secrets);
+  await before.page.goto('/app');
+  await before.page.locator('button[data-tour="notices-bell"]').filter({ visible: true }).click();
+  await expect(before.page.getByRole('heading', { name: 'Notices' }).filter({ visible: true }).first()).toBeVisible();
+  await expect(before.page.getByText(/ was moved to another person by the Manager\.$/).filter({ visible: true }).first()).toBeVisible();
+  expect((await q<{ n: number }>(`select count(*)::int as n from public.staff_notices where kind = 'task_moved_away' and task_id = $1 and recipient_user_id = $2`,
+    [task!.id, USERS.flight.id]))[0]!.n).toBe(1);
+  await before.ctx.close();
 });

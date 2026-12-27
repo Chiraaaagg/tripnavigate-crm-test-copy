@@ -391,6 +391,9 @@ export const VISA_TEXT = {
   notAvailable: 'This task is not available to you. It may not exist, or you may not have access.',
   appliedTogether: 'Applied together: {n} travellers',
   reapplyConfirm: 'Start a new application for {name}? The rejected one stays in History.',
+  /** Batch 1 release 2: a row Save while the open booking draft renames or removes this passenger. */
+  passengerNameChange:
+    "Sales is changing this passenger's name or has taken them off the booking. The passport number was not saved. Save it again after the change is settled.",
 } as const;
 
 /** Home rows (section 8). */

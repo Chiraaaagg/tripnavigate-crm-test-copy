@@ -329,6 +329,7 @@ const states: Record<string, () => ReactNode> = {
   'visa-work': () => page(docsStage, 'work'),
   'visa-work-edit-row': () => page(docsStage, 'work', { preview: { editId: id(docsStage, 3) } }),
   'visa-work-edit-row-refused': () => page(docsStage, 'work', { actions: actions({ saveRow: act(A.vsRowRefused) }), preview: { editId: id(docsStage, 3) } }),
+  'b1r2-visa-name-change': () => page(docsStage, 'work', { actions: actions({ saveRow: act(A.vsRowNameChange) }), preview: { editId: id(docsStage, 3) } }),
   'visa-work-edit-row-echo': () => page(docsStage, 'work', { actions: actions({ saveRow: act(A.vsRowEcho) }), preview: { editId: id(docsStage, 3) } }),
   'visa-work-edit-row-kind': () => page(evisaWs, 'work', { preview: { editId: id(evisaWs, 3) } }),
   'visa-work-booking-changed': () => page(withChanges, 'work'),
