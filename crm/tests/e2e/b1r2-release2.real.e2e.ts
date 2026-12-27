@@ -50,8 +50,8 @@ test.afterEach(() => {
   writeFileSync(file, JSON.stringify({ ...before, ...facts }, null, 2));
 });
 test.afterAll(async () => {
-  await q(`update public.access_grants set revoked_at = now(), revoked_by = $2, revocation_reason = $3 where user_id = $1 and reason = $3 and revoked_at is null`,
-    [USERS.manager.id, ADMIN, BRANCH_READ]);
+  await q(`update public.access_grants set revoked_at = now(), revoked_by = $2, revocation_reason = $3 where user_id = any($1::uuid[]) and reason = $3 and revoked_at is null`,
+    [[USERS.manager.id, USERS.accA.id], ADMIN, BRANCH_READ]);
   await allLiveOff();
   await restoreSwitches3();
 });
@@ -69,6 +69,28 @@ async function shots(page: Page, name: string, at: Locator) {
   await page.setViewportSize({ width: 1280, height: 900 });
   expect(Math.max(...Object.values(wider)), `${name} sideways scroll ${JSON.stringify(wider)}`).toBeLessThanOrEqual(0);
 }
+
+/**
+ * A click on the page title, as a person makes on a page they opened: the bell then drops its "sound paused" mark,
+ * which a freshly loaded page shows. The 375 px width of the page before that click is written down, not judged.
+ */
+async function firstClick(page: Page, name: string) {
+  await page.setViewportSize({ width: 375, height: 900 });
+  const bell = page.locator('button[data-tour="notices-bell"]').filter({ visible: true });
+  await expect(bell).toBeVisible();
+  facts[`${name}: before the first click at 375`] = {
+    bell: await bell.getAttribute('aria-label'),
+    wider: await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth),
+  };
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.getByRole('heading', { level: 1 }).first().click();
+  await expect(page.locator('button[data-tour="notices-bell"]').filter({ visible: true })).not.toHaveAccessibleName(/sound paused/);
+}
+/** SYNTHETIC FIXTURE STEP: read access to the Deals of this Deal's branch, revoked after the file. */
+const grantBranchRead = (userId: string, dealId: string) => q(
+  `insert into public.access_grants (user_id, permission_code, legal_entity_id, branch_id, reason, granted_by, starts_at)
+    select $1, 'deal.read', d.legal_entity_id, d.branch_id, $3, $4, now() - interval '1 hour' from public.deals d where d.id = $2`,
+  [userId, dealId, BRANCH_READ, ADMIN]);
 
 // ---------------------------------------------------------------- drafts of a booking
 const rvOf = async (versionId: string) => (await q<{ v: number }>('select row_version as v from public.booking_versions where id = $1', [versionId]))[0]!.v;
@@ -163,6 +185,7 @@ async function acceptedIsBack(page: Page, dealId: string, key: string) {
   await expect(files).toContainText('id-1.pdf');
   await expect(files).toContainText('id-2.pdf');
   await expect(files).not.toContainText(DRAFT_FILE);
+  await firstClick(page, `${key}-booking-page`);
   await shots(page, `${key}-booking-page`, page.locator('#book-id-proofs-heading'));
 }
 async function cardHasAccepted(page: Page, dealId: string, key: string) {
@@ -171,6 +194,7 @@ async function cardHasAccepted(page: Page, dealId: string, key: string) {
   await expect(nameBox(page, 2)).toHaveValue(TWO);
   await expect(row(page, 1)).toContainText('ID proof attached');
   await expect(row(page, 2)).toContainText('ID proof attached');
+  await firstClick(page, `${key}-card`);
   await shots(page, `${key}-card`, heading(page));
 }
 
@@ -183,9 +207,14 @@ test('a change: a new name, what the desks see meanwhile, a withdraw, a passenge
   await supplierConfirmedHotel(dealId);
   const [visaTask] = await q<{ id: string }>(`select id from public.fulfilment_tasks where deal_id = $1 and department = 'visa'`, [dealId]);
   await asUser(USERS.visa.id, 'select public.visa_task_claim($1) as r', [visaTask!.id]);
+  const visa = await session(browser, 'visa', secrets);
+  // The Deal page of the desk person before any draft, to compare with step 8.
+  const deskHeader = async () => (await visa.page.locator('main').innerText()).split('\n').filter(Boolean).slice(0, 9);
+  await visa.page.goto(ROUTES.deal(dealId, 'documents'));
+  await expect(visa.page.getByRole('list', { name: 'Documents you can open' })).toContainText('id-1.pdf');
+  facts['8 Deal page of the desk: before the draft'] = await deskHeader();
   const first = await openChange(dealId, [v.itemIds[0]!], v);
   const { ctx, page } = await session(browser, 'sales', secrets);
-  const visa = await session(browser, 'visa', secrets);
 
   // 1. Rename, and a file attached for the new person.
   await openPassengers(page, dealId);
@@ -232,14 +261,26 @@ test('a change: a new name, what the desks see meanwhile, a withdraw, a passenge
   await visa.page.goto(`/app/visa/${visaTask!.id}?tab=work`);
   await expect(people).toContainText(passports[1]!);
 
-  // 8. The Deal documents list, as a desk person and as Accounts.
+  // 8. Accounts on its own page of the Deal: the accepted passengers and their files.
   const accounts = await session(browser, 'accA', secrets);
+  await accounts.page.goto(ROUTES.accountsDeal(dealId, 'documents'));
+  const proofs = accounts.page.getByRole('list', { name: 'Travellers and their ID proofs' });
+  for (const text of [ONE, TWO, 'id-1.pdf', 'id-2.pdf']) await expect(proofs).toContainText(text);
+  await expect(proofs).not.toContainText(DRAFT_FILE);
+  await expect(proofs).not.toContainText(OTHER);
+  await firstClick(accounts.page, '8-accounts-own-page');
+  await shots(accounts.page, '8-accounts-own-page', proofs);
+
+  // 8. The Deal documents list, as a desk person and as Accounts. Accounts opens the Deal page only with read access.
+  await grantBranchRead(USERS.accA.id, dealId);
   for (const [who, desk] of [['visa', visa.page], ['accounts', accounts.page]] as const) {
     await desk.goto(ROUTES.deal(dealId, 'documents'));
     const list = desk.getByRole('list', { name: 'Documents you can open' });
     await expect(list).toContainText('id-1.pdf');
     await expect(list).toContainText('id-2.pdf');
     await expect(list).not.toContainText(DRAFT_FILE);
+    if (who === 'visa') facts['8 Deal page of the desk: while the draft is open'] = await deskHeader();
+    await firstClick(desk, `8-documents-${who}`);
     facts[`8 documents: ${who}`] = await list.getByRole('listitem').allInnerTexts();
     await shots(desk, `8-documents-${who}`, list);
   }
@@ -332,10 +373,8 @@ test('the previous holder reads in the bell which work moved: booked work, and w
   const [other] = await q<{ id: string }>(`select id from public.fulfilment_tasks where deal_id = $1 and department = 'purchase' and id <> $2`, [dealId, booked]);
   const working = other!.id;
   await asUser(USERS.purchase.id, 'select public.purchase_task_claim($1) as r', [working]);
-  // SYNTHETIC FIXTURE STEP: the read access to the branch's Deals that a Manager needs to open a Purchase task.
-  await q(`insert into public.access_grants (user_id, permission_code, legal_entity_id, branch_id, reason, granted_by, starts_at)
-    select $1, 'deal.read', d.legal_entity_id, d.branch_id, $3, $4, now() - interval '1 hour' from public.deals d where d.id = $2`,
-    [USERS.manager.id, dealId, BRANCH_READ, ADMIN]);
+  // A Manager needs this read access to open a Purchase task.
+  await grantBranchRead(USERS.manager.id, dealId);
   const assignee = async (id: string) => (await q<{ a: string }>('select assignee_user_id as a from public.fulfilment_tasks where id = $1', [id]))[0]!.a;
 
   const mgr = await session(browser, 'manager', secrets);
@@ -364,9 +403,12 @@ test('the previous holder reads in the bell which work moved: booked work, and w
     // One bell in the sidebar and one in the top bar: the layout shows one of them.
     await before.page.locator('button[data-tour="notices-bell"]').filter({ visible: true }).click();
     await expect(before.page.getByRole('heading', { name: 'Notices' }).filter({ visible: true }).first()).toBeVisible();
+    // Several notices about one Deal are one line that opens.
+    const updates = before.page.getByRole('dialog', { name: 'Notices' }).locator('details').filter({ hasText: `updates on B1R2MV-${stamp}` });
+    await updates.locator('summary').click();
     for (const hotel of [HOTEL.hotelName, SECOND]) {
       const name = hotel.replace(/[()]/g, '\\$&');
-      await expect(before.page.getByText(new RegExp(`${name}.* was moved to another person by the Manager\\.$`)).filter({ visible: true }).first()).toBeVisible();
+      await expect(updates.getByText(new RegExp(`${name}.* was moved to another person by the Manager\\.$`)).filter({ visible: true }).first()).toBeVisible();
     }
     await before.page.waitForTimeout(600);
     await before.page.screenshot({ path: `${SHOTS}/9-bell-previous-holder-${width}.png` });
