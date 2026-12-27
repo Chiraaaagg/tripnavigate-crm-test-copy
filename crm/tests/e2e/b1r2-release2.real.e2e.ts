@@ -491,12 +491,20 @@ test('a fix with a new name and a removal is submitted: every page shows the new
   await dialog(page).getByRole('button', { name: 'Remove passenger' }).click();
   await expect.poll(() => travellers(dealId), { timeout: 30_000 }).toEqual([`1:${OTHER}`]);
   // The count is typed again on the loaded page, where one passenger is named.
+  const adultsSaved = async () => (await q<{ n: number | null }>('select adults_count as n from public.booking_versions where id = $1', [fixId]))[0]!.n;
+  await page.waitForTimeout(8_000);
+  facts['11 adults 8 seconds after the removal: page, saved'] = [await adults(page).inputValue(), await adultsSaved()];
+  await shots(page, '11-fix-submit-after-removal', heading(page));
   await page.goto(`/app/deals/${dealId}/book/travellers`);
   await expect(nameBox(page, 1)).toHaveValue(OTHER);
   facts['11 adults after the removal and a reload'] = await adults(page).inputValue();
   await adults(page).fill('1');
   await adults(page).blur();
-  await expect.poll(async () => (await q<{ n: number | null }>('select adults_count as n from public.booking_versions where id = $1', [fixId]))[0]!.n, { timeout: 30_000 }).toBe(1);
+  await expect.poll(adultsSaved, { timeout: 30_000 }).toBe(1);
+  // SYNTHETIC FIXTURE STEP: the hotel is for one adult too, as the services step saves it.
+  facts['11 issues while the hotel is still for two adults'] = await issuesOf(fixId);
+  await asUser(USERS.sales.id, 'select public.service_item_save($1, $2, $3, $4::jsonb, $5::bigint) as r', [v.itemIds[0], fixId, await rvOf(fixId),
+    JSON.stringify({ ...HOTEL, checkIn: v.start, checkOut: v.end, adults: 1 }), '99999999']);
   await newPassport(dealId, 1);
 
   await page.goto(`/app/deals/${dealId}/book/finish`);
@@ -568,7 +576,9 @@ test('a change with a new name is approved by the Manager and applied: every pag
   await mgr.page.keyboard.press('Escape');
   await expect(details).toHaveCount(0);
   await item.getByRole('button', { name: /^Approve/ }).click();
-  await dialog(mgr.page).getByRole('button', { name: /^Approve this version/ }).click();
+  const confirm = mgr.page.getByRole('alertdialog');
+  await expect(confirm).toContainText(`Approve ${(await request()).ref_no}?`);
+  await confirm.getByRole('button', { name: 'Approve this version' }).click();
   await expect.poll(async () => (await request()).status, { timeout: 60_000 }).toBe('approved');
   await mgr.ctx.close();
   // Approved, waiting for the supplier: the accepted booking and its files still stand.
