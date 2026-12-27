@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { expect, type Locator, type Page, test } from '@playwright/test';
 import { BOOK_RELIABILITY_TEXT, ID_PROOF_TEXT, REVISION_CONFIRM_DIALOG_TEXT } from '../../src/modules/fulfilment/contracts';
-import { VISA_TEXT } from '../../src/modules/visa/contracts';
+import { VISA_APPLICANT_WORD, VISA_TEXT } from '../../src/modules/visa/contracts';
 import {
   HOTEL, ROUTES, USERS, type UserKey, VISA, allLiveOff, approveBooking, asUser, bookingWithTrip, configured, dayFromToday, freshDeal, prepareUsers, purchaseFile, q,
   restoreSwitches3, saveSwitches3, session, stamp, supplierConfirmedHotel, switchesOn3,
@@ -422,8 +422,12 @@ async function newPassport(dealId: string, seq: 1 | 2) {
 const issuesOf = async (versionId: string) => (await asUser<{ issues: string[] }>(USERS.sales.id, 'select public.booking_readiness($1) as r', [versionId])).issues;
 const fileIds = async (dealId: string) => q<{ id: string; file_name: string; status: string; removed_reason: string | null }>(
   'select id, file_name, status, removed_reason from public.traveller_id_proofs where deal_id = $1 order by file_name', [dealId]);
-type Outcome = { names: string[]; oldNames: string[]; files: string[]; oldFiles: string[]; passports: string[]; oldPassports: string[] };
-/** The Deal page, the booking page, the Visa page and the Accounts page show the new list; no old name, passport or file is left on them. */
+/** `visaTells`: the sentences in which the Visa page names the earlier passenger on purpose (its own "what changed" record). */
+type Outcome = { visaTells: string[]; names: string[]; oldNames: string[]; files: string[]; oldFiles: string[]; passports: string[]; oldPassports: string[] };
+/**
+ * The Deal page, the booking page, the Visa page and the Accounts page show the new list; no old name, passport or file is left on them.
+ * The Visa page alone names the earlier passenger, in the sentences of `visaTells` and in the row it keeps, marked removed.
+ */
 async function newListEverywhere(browser: Parameters<typeof session>[0], dealId: string, visaTaskId: string, key: string, want: Outcome) {
   const sales = await session(browser, 'sales', secrets);
   const visa = await session(browser, 'visa', secrets);
@@ -433,7 +437,13 @@ async function newListEverywhere(browser: Parameters<typeof session>[0], dealId:
     await page.goto(url);
     const main = page.locator('main');
     for (const text of present) await expect.soft(main, `${where} shows ${text}`).toContainText(text);
-    const words = await main.innerText();
+    let words = await main.innerText();
+    if (where.startsWith('visa')) {
+      const kept = main.getByRole('row').filter({ hasText: VISA_APPLICANT_WORD.removed });
+      const told = [...want.visaTells.filter((t) => words.includes(t)), ...(await kept.allInnerTexts())];
+      facts[`${key}: ${where} names the earlier passenger in`] = told;
+      for (const t of told) words = words.replaceAll(t, '');
+    }
     for (const old of [...want.oldNames, ...want.oldFiles, ...want.oldPassports]) if (words.includes(old)) left.push(`${where}: ${old}`);
     await firstClick(page, `${key}-${where}`);
     const at = main.getByText(present[0]!).filter({ visible: true }).first();
@@ -444,6 +454,14 @@ async function newListEverywhere(browser: Parameters<typeof session>[0], dealId:
   await read(sales.page, 'booking', `/app/deals/${dealId}/book`, [...want.names, ...want.files]);
   await read(visa.page, 'visa-work', `/app/visa/${visaTaskId}?tab=work`, [...want.names, ...want.passports]);
   await read(visa.page, 'visa-details', `/app/visa/${visaTaskId}?tab=details`, [...want.names, ...want.files]);
+  // The desk checks the new passenger: the note in the row goes, the new name stays.
+  await visa.page.goto(`/app/visa/${visaTaskId}?tab=work`);
+  const okChecked = visa.page.locator('main').getByRole('button', { name: /^OK, checked/ });
+  await expect(okChecked).toHaveCount(1);
+  await okChecked.click();
+  await expect(okChecked).toHaveCount(0, { timeout: 30_000 });
+  await read(visa.page, 'visa-work-checked', `/app/visa/${visaTaskId}?tab=work`, [...want.names, ...want.passports]);
+  await expect.soft(visa.page.locator('main')).not.toContainText('The booking changed this traveller');
   await read(accounts.page, 'accounts-package', ROUTES.accountsDeal(dealId, 'package'), ['Synthetic']);
   await read(accounts.page, 'accounts-documents', ROUTES.accountsDeal(dealId, 'documents'), [...want.names, ...want.files]);
   // The files: the kept ones open for the desk and for Accounts, the replaced ones open for nobody.
@@ -509,6 +527,7 @@ test('a fix with a new name and a removal is submitted: every page shows the new
 
   await page.goto(`/app/deals/${dealId}/book/finish`);
   facts['11 issues before the acceptance and the change type'] = await issuesOf(fixId);
+  await firstClick(page, '11-fix-submit-finish');
   await page.getByLabel('Screenshot or PDF of the customer saying yes').setInputFiles({ name: 'synthetic-acceptance.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n') });
   await expect(page.locator('section#ok')).toContainText('synthetic-acceptance.pdf', { timeout: 30_000 });
   await page.reload();
@@ -527,6 +546,7 @@ test('a fix with a new name and a removal is submitted: every page shows the new
   await ctx.close();
 
   await newListEverywhere(browser, dealId, visaTaskId, '11-after-the-fix', {
+    visaTells: [`Renamed: ${ONE} → ${OTHER}.`, `The booking changed this traveller: ${ONE} → ${OTHER}.`, `Removed from the booking: ${TWO}.`],
     names: [OTHER], oldNames: [ONE, TWO], files: [DRAFT_FILE], oldFiles: ['id-1.pdf', 'id-2.pdf'], passports: [NEW_PASSPORT], oldPassports: passports });
 });
 
@@ -592,5 +612,6 @@ test('a change with a new name is approved by the Manager and applied: every pag
   expect((await q<{ s: string }>('select status as s from public.booking_versions where id = $1', [change.versionId]))[0]!.s).toBe('confirmed');
 
   await newListEverywhere(browser, dealId, visaTaskId, '12-after-the-change', {
+    visaTells: [`Renamed: ${TWO} → ${OTHER}.`, `The booking changed this traveller: ${TWO} → ${OTHER}.`],
     names: [ONE, OTHER], oldNames: [TWO], files: [DRAFT_FILE, 'id-1.pdf'], oldFiles: ['id-2.pdf'], passports: [passports[0]!, NEW_PASSPORT], oldPassports: [passports[1]!] });
 });
