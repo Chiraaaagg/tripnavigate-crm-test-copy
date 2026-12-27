@@ -210,6 +210,9 @@ const STEPS = ['rename', 'rename again', 'spelling', 'remove', 'add', 'post a re
   'passport by Sales', 'passport by Sales on a renamed passenger', 'passport by the desk', 'passport by the desk on a renamed or removed passenger',
   'attach an ID', 'attach an ID to a renamed passenger', 'attach an ID, then remove the passenger', 'remove an ID', 'fill a name'] as const;
 type Step = (typeof STEPS)[number];
+/** The steps that found something to act on, by kind of draft, and the sequences that ended. */
+const performed: Record<Kind, Set<Step>> = { fix: new Set(), change: new Set() };
+let ended = 0;
 
 async function sequence(seed: number, kind: Kind, end: End): Promise<void> {
   const { pick, shuffled } = generator(seed);
@@ -419,6 +422,7 @@ async function sequence(seed: number, kind: Kind, end: End): Promise<void> {
       const r = await run(step);
       taken[taken.length - 1] = `${step}: ${r?.did ?? 'nothing to do it on'}`;
       if (!r) continue;
+      performed[kind].add(step);
 
       const reads = await deskReads(d);
       expect(differences(baseline, reads).filter((p) => !r.moves?.test(p)), 'the desk reads the accepted booking').toEqual([]);
@@ -484,6 +488,7 @@ async function sequence(seed: number, kind: Kind, end: End): Promise<void> {
         expect(t ? nameKey(t.full_name) : null, `file ${String(f.id)}`).toBe(attachedFor.get(f.id as string));
       }
     }
+    ended += 1;
   } catch (error) {
     const e = error as Error;
     e.message = `seed ${seed}, ${kind}, ${end}\n${taken.map((t, i) => `  ${i + 1}. ${t}`).join('\n')}\n${e.message}`;
@@ -502,6 +507,12 @@ describe.each<Kind>(['fix', 'change'])('a drawn sequence of passenger steps in a
 });
 
 describe('the generator', () => {
+  it('performs every kind of step, in a fix and in a change', (ctx) => {
+    // Only after a whole run: one seed on its own need not reach every step.
+    if (ended < SEEDS.length * 4) ctx.skip();
+    for (const kind of ['fix', 'change'] as const) expect(STEPS.filter((s) => !performed[kind].has(s)), kind).toEqual([]);
+  });
+
   it('gives the same sequence for the same seed', () => {
     const drawn = (seed: number) => {
       const g = generator(seed);
