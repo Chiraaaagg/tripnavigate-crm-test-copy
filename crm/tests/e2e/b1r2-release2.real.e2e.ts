@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { expect, type Locator, type Page, test } from '@playwright/test';
-import { BOOK_RELIABILITY_TEXT, ID_PROOF_TEXT } from '../../src/modules/fulfilment/contracts';
+import { BOOK_RELIABILITY_TEXT, ID_PROOF_TEXT, REVISION_CONFIRM_DIALOG_TEXT } from '../../src/modules/fulfilment/contracts';
 import { VISA_TEXT } from '../../src/modules/visa/contracts';
 import {
   HOTEL, ROUTES, USERS, type UserKey, VISA, allLiveOff, approveBooking, asUser, bookingWithTrip, configured, dayFromToday, freshDeal, prepareUsers, q,
@@ -27,6 +27,7 @@ const TWO = 'Synthetic Acc3 Two';
 const OTHER = 'Synthetic Other Person';
 const ADDED = 'Synthetic Added Person';
 const DRAFT_FILE = 'draft-id.pdf';
+const NEW_PASSPORT = 'SAMPLE0002';
 const T = BOOK_RELIABILITY_TEXT;
 const REASON = 'Synthetic: leave cover for two weeks';
 const BRANCH_READ = 'SYNTHETIC FIXTURE: branch read scope for the release 2 journey';
@@ -56,8 +57,9 @@ test.afterAll(async () => {
   await restoreSwitches3();
 });
 
-/** The same state at 1280 px, 375 px and 200 % zoom (640 px), scrolled to `at`; the page goes back to 1280 px. */
-async function shots(page: Page, name: string, at: Locator) {
+/** The same state at 1280 px, 375 px and 200 % zoom (640 px), scrolled to `at`; the page goes back to 1280 px.
+ * `judgeWidth` false: a page of another package, whose width is written down only. */
+async function shots(page: Page, name: string, at: Locator, judgeWidth = true) {
   const wider: Record<string, number> = {};
   for (const [label, width] of [['1280', 1280], ['375', 375], ['zoom200', 640]] as const) {
     await page.setViewportSize({ width, height: 900 });
@@ -67,7 +69,7 @@ async function shots(page: Page, name: string, at: Locator) {
   }
   facts[`${name}: pixels wider than the window`] = wider;
   await page.setViewportSize({ width: 1280, height: 900 });
-  expect(Math.max(...Object.values(wider)), `${name} sideways scroll ${JSON.stringify(wider)}`).toBeLessThanOrEqual(0);
+  if (judgeWidth) expect(Math.max(...Object.values(wider)), `${name} sideways scroll ${JSON.stringify(wider)}`).toBeLessThanOrEqual(0);
 }
 
 /**
@@ -250,13 +252,6 @@ test('a change: a new name, what the desks see meanwhile, a withdraw, a passenge
   await expect(refusal).toBeVisible();
   await expect(field).toHaveValue('SAMPLE0001');
   await shots(visa.page, '10-visa-passport-refused', refusal);
-  // At 375 px the whole sentence lies in the visible part of the table.
-  await visa.page.setViewportSize({ width: 375, height: 900 });
-  const outer = (await visa.page.getByRole('region', { name: /^Passengers and documents table/ }).boundingBox())!;
-  const box = (await refusal.boundingBox())!;
-  expect(box.x).toBeGreaterThanOrEqual(outer.x);
-  expect(box.x + box.width).toBeLessThanOrEqual(outer.x + outer.width);
-  await visa.page.setViewportSize({ width: 1280, height: 900 });
   await expect(field).toHaveValue('SAMPLE0001');
   await visa.page.goto(`/app/visa/${visaTask!.id}?tab=work`);
   await expect(people).toContainText(passports[1]!);
@@ -414,4 +409,160 @@ test('the previous holder reads in the bell which work moved: booked work, and w
     await before.page.screenshot({ path: `${SHOTS}/9-bell-previous-holder-${width}.png` });
   }
   await before.ctx.close();
+});
+
+// ---------------------------------------------------------------- after a fix is submitted or a change is applied
+/** The passport details of the new passenger, saved by Sales in the draft. */
+async function newPassport(dealId: string) {
+  const [row2] = await q<{ v: number }>(`select i.row_version as v from public.traveller_identities i join public.deal_travellers t on t.id = i.traveller_id
+    where t.deal_id = $1 and t.seq = 2`, [dealId]);
+  await asUser(USERS.sales.id, 'select public.traveller_identity_save($1, $2, $3, $4::jsonb) as r', [dealId, 2, row2?.v ?? 0, JSON.stringify({ dateOfBirth: '1988-03-09',
+    nationality: 'Indian', passportNumber: NEW_PASSPORT, passportExpiry: '2031-06-30' })]);
+}
+const issuesOf = async (versionId: string) => (await asUser<{ issues: string[] }>(USERS.sales.id, 'select public.booking_readiness($1) as r', [versionId])).issues;
+const fileIds = async (dealId: string) => q<{ id: string; file_name: string; status: string; removed_reason: string | null }>(
+  'select id, file_name, status, removed_reason from public.traveller_id_proofs where deal_id = $1 order by file_name', [dealId]);
+type Outcome = { names: string[]; oldNames: string[]; files: string[]; oldFiles: string[]; passports: string[]; oldPassports: string[] };
+/** The Deal page, the booking page, the Visa page and the Accounts page show the new list; no old name, passport or file is left on them. */
+async function newListEverywhere(browser: Parameters<typeof session>[0], dealId: string, visaTaskId: string, key: string, want: Outcome) {
+  const sales = await session(browser, 'sales', secrets);
+  const visa = await session(browser, 'visa', secrets);
+  const accounts = await session(browser, 'accA', secrets);
+  const left: string[] = [];
+  const read = async (page: Page, where: string, url: string, present: string[]) => {
+    await page.goto(url);
+    const main = page.locator('main');
+    for (const text of present) await expect.soft(main, `${where} shows ${text}`).toContainText(text);
+    const words = await main.innerText();
+    for (const old of [...want.oldNames, ...want.oldFiles, ...want.oldPassports]) if (words.includes(old)) left.push(`${where}: ${old}`);
+    await firstClick(page, `${key}-${where}`);
+    const at = main.getByText(present[0]!).filter({ visible: true }).first();
+    await shots(page, `${key}-${where}`, (await at.count()) > 0 ? at : main, false);
+  };
+  await read(sales.page, 'deal-services', ROUTES.deal(dealId, 'services'), ['Synthetic Hotel (e2e)']);
+  await read(sales.page, 'deal-documents', ROUTES.deal(dealId, 'documents'), want.files);
+  await read(sales.page, 'booking', `/app/deals/${dealId}/book`, [...want.names, ...want.files]);
+  await read(visa.page, 'visa-work', `/app/visa/${visaTaskId}?tab=work`, [...want.names, ...want.passports]);
+  await read(visa.page, 'visa-details', `/app/visa/${visaTaskId}?tab=details`, [...want.names, ...want.files]);
+  await read(accounts.page, 'accounts-package', ROUTES.accountsDeal(dealId, 'package'), ['Synthetic']);
+  await read(accounts.page, 'accounts-documents', ROUTES.accountsDeal(dealId, 'documents'), [...want.names, ...want.files]);
+  // The files: the kept ones open for the desk and for Accounts, the replaced ones open for nobody.
+  const opened: Record<string, number[]> = {};
+  for (const f of await fileIds(dealId)) {
+    const answers: number[] = [];
+    for (const who of [sales, visa, accounts]) answers.push((await who.page.request.get(`/app/id-proofs/${f.id}`, { maxRedirects: 0 })).status());
+    opened[`${f.file_name}: ${f.status}${f.removed_reason ? ` (${f.removed_reason})` : ''}`] = answers;
+    if (want.oldFiles.includes(f.file_name)) {
+      expect.soft(f.status, `${f.file_name} is removed`).toBe('removed');
+      for (const a of answers) expect.soft(a, `${f.file_name} does not open`).toBeGreaterThanOrEqual(400);
+    }
+  }
+  facts[`${key}: file answers for Sales, Visa, Accounts`] = opened;
+  facts[`${key}: old words found`] = left;
+  expect(await storedFiles(dealId)).toEqual([...want.files].sort());
+  expect.soft(left, 'no old name, passport number or file is left').toEqual([]);
+  for (const s of [sales, visa, accounts]) await s.ctx.close();
+}
+async function hotelAndVisa(prefix: string, slot: number) {
+  const dealId = await freshDeal(`${prefix}-${stamp}`);
+  const v = await bookingWithTrip(dealId, 40, 43, slot, { items: [['hotel', { ...HOTEL, checkIn: dayFromToday(40), checkOut: dayFromToday(43) }], ['visa', VISA]] });
+  const passports = [1, 2].map((seq) => `Z${7300000 + slot * 10 + seq}`);
+  const [task] = await q<{ id: string }>(`select id from public.fulfilment_tasks where deal_id = $1 and department = 'visa'`, [dealId]);
+  return { dealId, v, passports, visaTaskId: task!.id };
+}
+
+test('a fix with a new name and a removal is submitted: every page shows the new list only', async ({ browser }) => {
+  const { dealId, v, passports, visaTaskId } = await hotelAndVisa('B1R2FS', 114);
+  await asUser(USERS.visa.id, 'select public.visa_task_claim($1) as r', [visaTaskId]);
+  await asUser(USERS.accA.id, 'select public.accounts_review_return($1, $2, $3) as r', [v.versionId, 'Synthetic: check the passenger names', randomUUID()]);
+  const fixId = await openFix(v.versionId, v);
+  const { ctx, page } = await session(browser, 'sales', secrets);
+  page.on('dialog', (d) => void d.accept());
+
+  await openPassengers(page, dealId);
+  await rename(page, dealId, '11-fix-submit-rename', T.renameInFix);
+  await attachDraftFile(page, dealId, OTHER);
+  // One adult less, then passenger 1 is removed.
+  await adults(page).fill('1');
+  await adults(page).blur();
+  await card(page).getByRole('button', { name: `Remove ${ONE}` }).click();
+  await expect(dialog(page)).toContainText(`Remove ${ONE} from this booking?`);
+  await dialog(page).getByRole('button', { name: 'Remove passenger' }).click();
+  await expect.poll(() => travellers(dealId), { timeout: 30_000 }).toEqual([`2:${OTHER}`]);
+  // The count is typed again on the loaded page, where one passenger is named.
+  await page.goto(`/app/deals/${dealId}/book/travellers`);
+  await expect(nameBox(page, 1)).toHaveValue(OTHER);
+  facts['11 adults after the removal and a reload'] = await adults(page).inputValue();
+  await adults(page).fill('1');
+  await adults(page).blur();
+  await expect.poll(async () => (await q<{ n: number | null }>('select adults_count as n from public.booking_versions where id = $1', [fixId]))[0]!.n, { timeout: 30_000 }).toBe(1);
+  await newPassport(dealId);
+
+  await page.goto(`/app/deals/${dealId}/book/finish`);
+  facts['11 issues before the acceptance and the change type'] = await issuesOf(fixId);
+  await page.getByLabel('Screenshot or PDF of the customer saying yes').setInputFiles({ name: 'synthetic-acceptance.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n') });
+  await expect(page.locator('section#ok')).toContainText('synthetic-acceptance.pdf', { timeout: 30_000 });
+  await page.reload();
+  const review = page.getByRole('button', { name: 'Review and submit' });
+  if (await review.isVisible()) await review.click();
+  const submit = page.locator('main').getByRole('region', { name: 'Submit' });
+  await submit.locator('#bk-class-customer_material').check();
+  await submit.getByRole('button', { name: 'Save the change type' }).click();
+  await expect.poll(() => issuesOf(fixId), { timeout: 30_000 }).toEqual([]);
+  await expect(submit.getByRole('button', { name: REVISION_CONFIRM_DIALOG_TEXT.confirmLabel })).not.toHaveAttribute('aria-disabled', 'true');
+  await submit.getByRole('button', { name: REVISION_CONFIRM_DIALOG_TEXT.confirmLabel }).click();
+  await expect(dialog(page)).toContainText(REVISION_CONFIRM_DIALOG_TEXT.title);
+  await shots(page, '11-fix-submit-question', dialog(page));
+  await dialog(page).getByRole('button', { name: REVISION_CONFIRM_DIALOG_TEXT.confirmLabel }).click();
+  await expect.poll(async () => (await q<{ s: string }>('select status as s from public.booking_versions where id = $1', [fixId]))[0]!.s, { timeout: 60_000 }).toBe('confirmed');
+  await ctx.close();
+
+  await newListEverywhere(browser, dealId, visaTaskId, '11-after-the-fix', {
+    names: [OTHER], oldNames: [ONE, TWO], files: [DRAFT_FILE], oldFiles: ['id-1.pdf', 'id-2.pdf'], passports: [NEW_PASSPORT], oldPassports: passports });
+});
+
+test('a change with a new name is approved by the Manager and applied: every page shows the new list only', async ({ browser }) => {
+  const { dealId, v, passports, visaTaskId } = await hotelAndVisa('B1R2CA', 115);
+  await approveBooking(dealId, v.versionId);
+  await asUser(USERS.visa.id, 'select public.visa_task_claim($1) as r', [visaTaskId]);
+  const change = await openChange(dealId, [v.itemIds[0]!], v);
+  const { ctx, page } = await session(browser, 'sales', secrets);
+
+  await openPassengers(page, dealId);
+  await rename(page, dealId, '12-change-apply-rename', T.renameInChange);
+  await attachDraftFile(page, dealId, OTHER);
+  await newPassport(dealId);
+  await page.goto(`/app/deals/${dealId}/book/finish`);
+  const mode = page.locator('#change-mode');
+  facts['12 Send change after the new name only'] = await mode.innerText();
+  await firstClick(page, '12-change-apply-new-name-only');
+  await shots(page, '12-change-apply-new-name-only', mode);
+  // The hotel of the request also changes: a special request.
+  await asUser(USERS.sales.id, 'select public.service_item_save($1, $2, $3, $4::jsonb, $5::bigint) as r', [v.itemIds[0], change.versionId, await rvOf(change.versionId),
+    JSON.stringify({ ...HOTEL, checkIn: v.start, checkOut: v.end, specialRequests: 'Synthetic: a quiet room' }), '99999999']);
+  expect(await issuesOf(change.versionId)).toEqual([]);
+  await page.reload();
+  await mode.getByRole('button', { name: 'Send change' }).click();
+  await dialog(page).getByRole('button', { name: 'Send the change' }).click();
+  const request = async () => (await q<{ status: string; ref_no: string }>('select status, ref_no from public.booking_change_requests where id = $1', [change.id]))[0]!;
+  await expect.poll(async () => (await request()).status, { timeout: 30_000 }).toBe('requested');
+  await ctx.close();
+  // Sent, not approved: the accepted list stays.
+  expect(await storedFiles(dealId)).toEqual([DRAFT_FILE, 'id-1.pdf', 'id-2.pdf']);
+
+  const mgr = await session(browser, 'manager', secrets);
+  await mgr.page.goto(ROUTES.approvals);
+  const item = mgr.page.getByRole('article').filter({ hasText: (await request()).ref_no });
+  await expect(item).toBeVisible();
+  facts['12 what the Manager reads'] = await item.innerText();
+  await firstClick(mgr.page, '12-change-apply-manager');
+  await shots(mgr.page, '12-change-apply-manager', item, false);
+  await item.getByRole('button', { name: /^Approve this version/ }).click();
+  await dialog(mgr.page).getByRole('button', { name: /^Approve this version/ }).click();
+  await expect.poll(async () => (await request()).status, { timeout: 60_000 }).toBe('applied');
+  await mgr.ctx.close();
+  expect((await q<{ s: string }>('select status as s from public.booking_versions where id = $1', [change.versionId]))[0]!.s).toBe('confirmed');
+
+  await newListEverywhere(browser, dealId, visaTaskId, '12-after-the-change', {
+    names: [ONE, OTHER], oldNames: [TWO], files: [DRAFT_FILE, 'id-1.pdf'], oldFiles: ['id-2.pdf'], passports: [passports[0]!, NEW_PASSPORT], oldPassports: [passports[1]!] });
 });

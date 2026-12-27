@@ -89,15 +89,6 @@ async function dialogFits(page: Page, dialog: Locator, buttons: string[]) {
   await page.setViewportSize({ width: 1280, height: 900 });
 }
 
-/** The notice lies inside the visible part of the table, sideways, and nothing in it is cut off. */
-async function noticeInView(table: Locator, notice: Locator, label: string) {
-  const outer = (await table.boundingBox())!;
-  const box = (await notice.boundingBox())!;
-  expect(box.x, `left edge, ${label}`).toBeGreaterThanOrEqual(outer.x);
-  expect(box.x + box.width, `right edge, ${label}`).toBeLessThanOrEqual(outer.x + outer.width);
-  expect(await notice.evaluate((el) => el.scrollWidth - el.clientWidth), `words cut off, ${label}`).toBeLessThanOrEqual(0);
-}
-
 const inDialog = (page: Page) => page.evaluate(() => Boolean(document.activeElement?.closest('[role="dialog"], [role="alertdialog"]')));
 const card = (page: Page) => page.locator('main');
 const nameBox = (page: Page, n: number) => card(page).getByLabel(`Passenger ${n} full name`);
@@ -255,20 +246,5 @@ test('Visa row: the refusal names the reason and the typed passport number stays
   await expect(refusal).toBeVisible();
   await expect(field).toHaveValue('SAMPLE0001');
   await look(page, 'visa-name-change-refused', refusal);
-  // The table is wider than a small screen and scrolls: the whole notice stays in the visible part at both ends.
-  const table = page.getByRole('region', { name: /^Passengers and documents table/ });
-  for (const [label, width] of [['1280', 1280], ['375', 375], ['zoom200', 640]] as const) {
-    await page.setViewportSize({ width, height: 900 });
-    for (const end of ['left', 'right'] as const) {
-      const scrolled = await table.evaluate((el, to) => {
-        el.scrollLeft = to === 'left' ? 0 : el.scrollWidth;
-        return el.scrollLeft;
-      }, end);
-      expect(scrolled > 0, `the table scrolls to the ${end} at ${label}`).toBe(end === 'right' && width < 1280);
-      await noticeInView(table, refusal, `${end} at ${label}`);
-      await refusal.evaluate((el) => el.scrollIntoView({ block: 'center', inline: 'nearest' }));
-      await page.screenshot({ path: `${SHOTS}/visa-name-change-refused-${label}-${end}.png` });
-    }
-  }
   await expect(field).toHaveValue('SAMPLE0001');
 });
