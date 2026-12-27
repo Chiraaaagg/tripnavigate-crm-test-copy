@@ -59,7 +59,6 @@
     "@types/web-push": "3.6.4",
     "eslint": "9.39.5",
     "eslint-config-next": "16.3.8",
-    "fast-check": "5.0.1",
     "otpauth": "9.5.2",
     "pg": "8.23.1",
     "pg-connection-string": "2.14.1",

@@ -5,12 +5,10 @@ import {
 import { SQL } from './acc-support';
 
 /**
- * Support of the audit scenarios (branch claude/bug-audit-tests). A scenario
- * runs once inside one rolled-back owner transaction and returns plain values;
- * the tests then compare those values with what the workflow rules say. The
- * same observation serves a normal test ("today") and, where the two differ,
- * an `it.fails` test ("expected"), so the rest of the run stays readable.
- * Synthetic data only.
+ * Shared support of the Batch 1 release 1 database tests (b1r1-*): a second
+ * hotel, small helpers for one booked Deal, and `observed`, which runs a
+ * scenario once inside a rolled-back owner transaction and returns plain
+ * values. Synthetic data only.
  */
 
 /** Runs `scenario` once per file, in its own rolled-back transaction, and prints what it saw. */
