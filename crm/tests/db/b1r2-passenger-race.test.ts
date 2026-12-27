@@ -344,8 +344,8 @@ async function goesThroughStep(d: Draft): Promise<Step> {
 // ---------------------------------------------------------------------------
 // A pair of commands: each first, then both at once
 // ---------------------------------------------------------------------------
-type Pair = { d: Draft; left: Step; right: Step; file?: string };
-function pair(what: string, names: [string, string], make: () => Promise<Pair>, end: (p: Pair, left: Outcome, right: Outcome) => Promise<void>): void {
+type Pair = { d: Draft; left: Step; right: Step; file?: string; during?: Row[] };
+function pair(what: string, names: [string, string], make: () => Promise<Pair>, end: (p: Pair, left: Outcome, right: Outcome, atOnce: boolean) => Promise<void>): void {
   describe(what, () => {
     it.each([[names[0], 'left'], [names[1], 'right']])(`%s first (${RUNS} runs): the other waits, then ends as the rule says`, async (_name, first) => {
       for (let i = 0; i < RUNS; i += 1) {
@@ -354,16 +354,16 @@ function pair(what: string, names: [string, string], make: () => Promise<Pair>, 
         noDeadlock(a, b);
         expect(a.ok, a.error).toBe(true);
         expect(secondWaited).toBe(true);
-        await (first === 'left' ? end(p, a, b) : end(p, b, a));
+        await (first === 'left' ? end(p, a, b, false) : end(p, b, a, false));
       }
     }, TIMEOUT);
 
-    it(`both started at once (${AT_ONCE} runs): one of the two results, never a deadlock`, async () => {
+    it(`both started at once (${AT_ONCE} runs): a result the rule allows, never a deadlock`, async () => {
       for (let i = 0; i < AT_ONCE; i += 1) {
         const p = await committed(make);
         const [left, right] = await together(p.left, p.right);
         noDeadlock(left, right);
-        await end(p, left, right);
+        await end(p, left, right, true);
       }
     }, TIMEOUT);
   });
@@ -466,22 +466,41 @@ describe.skipIf(!url)('passengers of a revising draft, two sessions (skipped on 
     expect(await fileOf(file!)).toEqual({ status: 'stored', draft: null });
   });
 
+  /** The nightly step finds this one draft of a removed Deal and settles it. */
+  async function nightly(): Promise<void> {
+    const [night] = await committed(() => h.owner<{ r: Row }>('select authz.draft_passenger_images_sweep() as r'));
+    expect(night!.r).toMatchObject({ restored: 1, failed: 0 });
+  }
+  /** The removal left the draft alone: its passengers and file are as they were, and no failure is recorded. */
+  async function leftForTheNight(d: Draft, file: string, during: Row[]): Promise<void> {
+    expect(await images(d.deal)).toEqual([1, 2]);
+    expect(await stored(d.deal)).toEqual(during);
+    expect(await fileOf(file)).toEqual({ status: 'stored', draft: d.versionId });
+    expect(await q(`select 1 from public.audit_events where action = 'booking.passenger_restore_failed' and target_id = $1`, [d.versionId])).toEqual([]);
+  }
+
   /** An edited fix with a file of its own, on a Deal that came from Bitrix (only such a Deal is removed by the sync). */
-  async function imported(): Promise<Draft & { file: string }> {
+  async function imported(): Promise<Draft & { file: string; during: Row[] }> {
     const d = await edited('fix');
     const file = await attach(d.deal, 2);
     await h.liveDeal(d.deal);
-    return { ...d, file };
+    return { ...d, file, during: await stored(d.deal) };
   }
 
   pair('the removal of the Deal by the sync and a discard', ['the removal', 'the discard'], async () => {
     const d = await imported();
-    return { d, left: { actor: null, sql: REMOVE_DEAL, params: [d.deal] }, right: await giveUpStep(d), file: d.file };
-  }, async ({ d, file }, removal, discard) => {
+    return { d, left: { actor: null, sql: REMOVE_DEAL, params: [d.deal] }, right: await giveUpStep(d), file: d.file, during: d.during };
+  }, async ({ d, file, during }, removal, discard, atOnce) => {
     expect(removal.ok, removal.error).toBe(true);
     expect(removal.result).toBe(1);
     if (!discard.ok) expect(discard).toMatchObject({ error: 'deal_removed', code: '55000' });
     expect(await statusOf(d.versionId)).toBe(discard.ok ? 'discarded' : 'draft');
+    if (atOnce && !discard.ok && (await images(d.deal)).length > 0) {
+      // The discard held the draft when the removal came, so the removal passed it by; the discard then found the Deal
+      // removed and was refused. The draft is whole, and the nightly step settles it.
+      await leftForTheNight(d, file!, during!);
+      await nightly();
+    }
     expect(await images(d.deal)).toEqual([]);
     expect((await fileOf(file!))!.status).toBe('removed');
     expect(await stored(d.deal)).toEqual(d.before);
@@ -490,7 +509,6 @@ describe.skipIf(!url)('passengers of a revising draft, two sessions (skipped on 
   it(`a Deal removed while another session holds its draft (${RUNS} runs): the removal does not wait, and the nightly step restores the passengers`, async () => {
     for (let i = 0; i < RUNS; i += 1) {
       const d = await committed(imported);
-      const during = await stored(d.deal);
       let removal: Outcome | undefined;
       await c1.query('begin');
       try {
@@ -505,14 +523,8 @@ describe.skipIf(!url)('passengers of a revising draft, two sessions (skipped on 
       }
       expect(removal).toEqual({ ok: true, result: 1 });
       expect(await q('select removed_at is not null as removed from public.deals where id = $1', [d.deal])).toEqual([{ removed: true }]);
-      expect(await images(d.deal)).toEqual([1, 2]);
-      expect(await stored(d.deal)).toEqual(during);
-      expect(await fileOf(d.file)).toEqual({ status: 'stored', draft: d.versionId });
-      // Skipped is not failed: no failure is recorded.
-      expect(await q(`select 1 from public.audit_events where action = 'booking.passenger_restore_failed' and target_id = $1`, [d.versionId])).toEqual([]);
-
-      const [night] = await committed(() => h.owner<{ r: Row }>('select authz.draft_passenger_images_sweep() as r'));
-      expect(night!.r).toMatchObject({ restored: 1, failed: 0 });
+      await leftForTheNight(d, d.file, d.during);
+      await nightly();
       expect(await images(d.deal)).toEqual([]);
       expect(await stored(d.deal)).toEqual(d.before);
       expect((await fileOf(d.file))!.status).toBe('removed');
