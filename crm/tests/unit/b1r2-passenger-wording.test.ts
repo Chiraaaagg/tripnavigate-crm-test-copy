@@ -45,27 +45,27 @@ describe('the eight sentences', () => {
     [
       'renameInChange',
       BOOK_RELIABILITY_TEXT.renameInChange,
-      "Changing this name replaces this passenger's ID files when the change is approved. Attach the new ID before you send it. If you withdraw the change, nothing changes.",
+      "Changing this name replaces this passenger's ID files when the change is approved. An ID you already attached in this change is removed now. Attach the new ID before you send it. If you withdraw the change, nothing changes.",
     ],
     [
       'renameInFix',
       BOOK_RELIABILITY_TEXT.renameInFix,
-      "Changing this name replaces this passenger's ID files when you submit the fix. Attach the new ID before you submit. If you discard the fix, nothing changes.",
+      "Changing this name replaces this passenger's ID files when you submit the fix. An ID you already attached in this fix is removed now. Attach the new ID before you submit. If you discard the fix, nothing changes.",
     ],
     [
       'removeInChange',
       BOOK_RELIABILITY_TEXT.removeInChange,
-      'This passenger stays on the booking until the change is approved. To undo this, withdraw the change. If you add the person again later, they get a new number, and their ID, passport details and visa papers must be entered again.',
+      'If this passenger is on the accepted booking, they stay on it until the change is approved. To undo this, withdraw the change. If you add the person again later, they get a new number, and their ID, passport details and visa papers must be entered again.',
     ],
     [
       'removeInFix',
       BOOK_RELIABILITY_TEXT.removeInFix,
-      'This passenger stays on the booking until you submit the fix. To undo this, discard the fix. If you add the person again later, they get a new number, and their ID, passport details and visa papers must be entered again.',
+      'If this passenger is on the accepted booking, they stay on it until you submit the fix. To undo this, discard the fix. If you add the person again later, they get a new number, and their ID, passport details and visa papers must be entered again.',
     ],
     [
       'replacedWhenApproved',
       ID_PROOF_TEXT.replacedWhenApproved,
-      'The earlier ID files stay with the accepted booking until this is approved. An ID attached before the name changed was removed. Attach the new ID for {name}.',
+      'Any ID files of the accepted booking stay until this is approved or submitted. An ID attached before the name changed was removed. Attach the new ID for {name}.',
     ],
     [
       'acceptedFileKept',

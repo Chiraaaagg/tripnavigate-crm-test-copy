@@ -306,7 +306,10 @@ function EditRow({ ctx, a, draft, setDraft, onClose }: { ctx: WorkCtx; a: VisaAp
     {cmd.state && !cmd.state.ok ? (
       <TableRow className="hover:bg-transparent">
         <TableCell colSpan={6} className="pb-0">
-          <ResultNotice state={cmd.state} failTitle={`${who} not saved`} />
+          {/* The table is wider than a small screen: the notice keeps to the visible part while the table scrolls (4.5 = the cell padding). */}
+          <div className="sticky left-4.5 w-[calc(100cqw_-_var(--spacing)*9)]">
+            <ResultNotice state={cmd.state} failTitle={`${who} not saved`} />
+          </div>
         </TableCell>
       </TableRow>
     ) : null}
@@ -510,7 +513,7 @@ export function PassengersCard({ ctx, rows, initialEditId = null }: { ctx: WorkC
             <Notice tone="warning">No passengers came with this task. Ask Sales to check the booking.</Notice>
           </div>
         ) : (
-          <Table label="Passengers and documents table, scrolls sideways on small screens" wrapperClassName="rounded-b-card" className="min-w-[56rem] table-fixed">
+          <Table label="Passengers and documents table, scrolls sideways on small screens" wrapperClassName="@container rounded-b-card" className="min-w-[56rem] table-fixed">
             <TableCaption className="caption-top border-b border-line py-3 text-left font-medium text-copy">
               {plural(rows.length, 'passenger')} · {ready} ready for Appointment
             </TableCaption>

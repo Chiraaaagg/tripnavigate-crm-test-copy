@@ -484,6 +484,8 @@ describe('a change after confirmation', () => {
 
       const edited = await c.editHotel(b.itemIds[0]!, v.versionId, await c.versionRv(v.versionId));
       await c.newTotal(v.versionId, edited);
+      // A changed name needs an ID attached in this draft before the change can be sent (20261228000500).
+      await h.storeIdProof(OWNER, DEAL, 3);
       await c.submitChange(cr.changeRequestId, [b.itemIds[0]!]);
       const before = await stored();
       for (const seq of [1, 2]) {

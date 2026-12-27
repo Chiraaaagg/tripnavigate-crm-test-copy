@@ -221,6 +221,13 @@ test('a change: a new name, what the desks see meanwhile, a withdraw, a passenge
   await expect(refusal).toBeVisible();
   await expect(field).toHaveValue('SAMPLE0001');
   await shots(visa.page, '10-visa-passport-refused', refusal);
+  // At 375 px the whole sentence lies in the visible part of the table.
+  await visa.page.setViewportSize({ width: 375, height: 900 });
+  const outer = (await visa.page.getByRole('region', { name: /^Passengers and documents table/ }).boundingBox())!;
+  const box = (await refusal.boundingBox())!;
+  expect(box.x).toBeGreaterThanOrEqual(outer.x);
+  expect(box.x + box.width).toBeLessThanOrEqual(outer.x + outer.width);
+  await visa.page.setViewportSize({ width: 1280, height: 900 });
   await expect(field).toHaveValue('SAMPLE0001');
   await visa.page.goto(`/app/visa/${visaTask!.id}?tab=work`);
   await expect(people).toContainText(passports[1]!);
