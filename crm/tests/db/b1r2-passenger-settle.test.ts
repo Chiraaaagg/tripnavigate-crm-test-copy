@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { type TestDb, asOwner, claimsFor, createTestDb, expectDbError, resetActor } from '../helpers/db';
-import { SQL, TRIP } from './acc-support';
+import { SQL, TRAVELLERS, TRIP } from './acc-support';
 import { ACC, DEAL, HOTEL_ITEM, MANAGER, OWNER, PURCHASE, REASON, SQLB, VISA_ITEM, rid } from './acc3-relb-support';
 import { SQL2 } from './acc2-support';
 import { auditHelpers } from './audit-support';
@@ -52,6 +52,7 @@ describe('the first statement of 20261228000100', () => {
 type Kind = 'change' | 'fix';
 type Draft = { kind: Kind; versionId: string; baseId: string; itemIds: string[]; hotelTask: string; changeId: string };
 const RENAMED = 'Synthetic Traveller Renamed';
+const [ONE, TWO, THREE, FOUR] = TRAVELLERS;
 
 /** Table owner with the Sales owner's sign-in, as inside a definer command. */
 const asCommand = async () => {
@@ -120,26 +121,12 @@ const fileList = async () => {
 const LIVE_IMAGES = ['1:touched:name', '2:touched:name', '4:touched', '5:added'];
 
 /**
- * The edits of one draft: passenger 1 renamed, 2 removed, 3 left alone, a need noted for 4,
- * 5 added. Written as table owner, with the images of the four.
+ * The edits of one draft, saved by Sales: passenger 1 renamed, 2 removed, 3 left alone,
+ * a need noted for 4, 5 added.
  */
 async function edit(d: Draft): Promise<void> {
-  await asCommand();
-  await flagOn();
-  for (const seq of [1, 2, 4]) {
-    await owner('select authz.draft_passenger_image_take(v, $2) from public.booking_versions v where v.id = $1', [d.versionId, seq]);
-  }
-  await owner('delete from public.service_item_travellers where booking_version_id = $1 and traveller_seq = 2', [d.versionId]);
-  await owner('delete from public.deal_travellers where deal_id = $1 and seq = 2', [DEAL]);
-  await owner('update public.deal_travellers set full_name = $2 where deal_id = $1 and seq = 1', [DEAL, RENAMED]);
-  await owner(`update public.deal_travellers set special_needs = 'Synthetic need' where deal_id = $1 and seq = 4`, [DEAL]);
-  await owner(`insert into public.deal_travellers (deal_id, legal_entity_id, seq, full_name, traveller_type)
-    select id, legal_entity_id, 5, 'Synthetic Traveller Five', 'adult' from public.deals where id = $1`, [DEAL]);
-  await owner(`insert into authz.booking_draft_passenger_images (booking_version_id, deal_id, legal_entity_id, seq, kind, traveller_id, created_by)
-    select $1::uuid, t.deal_id, t.legal_entity_id, t.seq, 'added', t.id, $3::uuid from public.deal_travellers t where t.deal_id = $2 and t.seq = 5`,
-  [d.versionId, DEAL, OWNER.userId]);
-  await owner('update authz.booking_draft_passenger_images set name_changed = true where deal_id = $1 and seq in (1, 2)', [DEAL]);
-  await flagOff();
+  await h.saveTravellers(OWNER, DEAL, await rv(d), [{ ...ONE, fullName: RENAMED }, THREE, { ...FOUR, ageYears: 7, specialNeeds: 'Synthetic need' },
+    { fullName: 'Synthetic Traveller Five', type: 'adult', seq: 5 }]);
   expect(await images()).toEqual(LIVE_IMAGES);
 }
 /** A new ID file for the renamed and for the added passenger, attached in the draft. */
@@ -272,8 +259,8 @@ describe('a draft that is given up', () => {
       const before = await state();
       const ages = (s: State) => s.passengers.map((p) => p.age_years);
       expect(ages(before)).toEqual(['null', 'null', 'null', '7']);
-      await asCommand();
-      await owner('select authz.draft_passenger_image_take(v, 1) from public.booking_versions v where v.id = $1', [d.versionId]);
+      await h.saveTravellers(OWNER, DEAL, await rv(d), [{ ...ONE, specialNeeds: 'Synthetic need' }, TWO, THREE, { ...FOUR, ageYears: 7 }]);
+      expect(await images()).toEqual(['1:touched']);
       const moved = (day: string) => new Date(Date.parse(`${day}T00:00:00Z`) + 2 * 86_400_000).toISOString().slice(0, 10);
       await one(OWNER, 'select public.booking_trip_save($1, $2, $3::jsonb) as r',
         [d.versionId, await rv(d), JSON.stringify({ ...TRIP, start: moved(TRIP.start), end: moved(TRIP.end) })]);
