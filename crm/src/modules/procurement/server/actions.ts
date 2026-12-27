@@ -35,6 +35,7 @@ import {
   supplierApproveBeneficiary,
   supplierUpdate,
   supplierVerify,
+  taskMoveFinished,
   taskReassign,
   taskRelease,
 } from '../commands';
@@ -43,6 +44,7 @@ import {
   type BookingRequestResult,
   type CancellationChargeResult,
   type CancellationResult,
+  CHANGE_WAITING_TEXT,
   type EmailRecordResult,
   type GoAheadDecisionResult,
   PURCHASE_BUILD_TEXT,
@@ -353,6 +355,9 @@ export async function confirmSupplierAction(
     if (error instanceof ProcurementCommandError && (error.code === 'version_changed' || error.code === 'not_ready')) {
       revalidatePath(taskPath(taskId));
     }
+    if (error instanceof ProcurementCommandError && error.code === 'not_ready' && error.hint === 'change_waiting') {
+      return { ok: false, code: 'not_ready', message: CHANGE_WAITING_TEXT, values };
+    }
     return { ...failFrom(error), values };
   }
 }
@@ -445,6 +450,26 @@ export async function reassignTaskAction(_prev: Prev<Outcome>, formData: FormDat
     revalidatePath(taskPath(taskId));
     revalidatePath('/app/purchase');
     return { ok: true, data: { outcome: result.outcome }, message: result.outcome === 'created' ? A1_TEXT.reassignDone : A1_TEXT.reassignExisting };
+  } catch (error) {
+    if (error instanceof ProcurementCommandError && error.code === 'task_conflict') revalidatePath(taskPath(taskId));
+    return failFrom(error);
+  }
+}
+
+/** Batch 1 release 1: the branch Manager moves a booked task to a colleague; the reason goes to the history. */
+export async function moveFinishedTaskAction(_prev: Prev<Outcome>, formData: FormData): Promise<ProcurementActionResult<Outcome>> {
+  const staff = await requireStaff();
+  const taskId = readUuid(formData, PFIELD.taskId);
+  const expected = readUuid(formData, PFIELD.expectedAssigneeId);
+  const toUserId = readUuid(formData, PFIELD.toUserId);
+  const typed = formData.get(PFIELD.reason);
+  const reason = typeof typed === 'string' ? typed.trim() : '';
+  if (!taskId || !expected || !toUserId || reason.length < 10 || reason.length > 300) return fail('invalid_input');
+  try {
+    const result = await taskMoveFinished(asRpcClient(staff.supabase), taskId, expected, toUserId, reason);
+    revalidatePath(taskPath(taskId));
+    revalidatePath('/app/purchase');
+    return { ok: true, data: { outcome: result.outcome }, message: result.outcome === 'created' ? A1_TEXT.moveDone : A1_TEXT.moveExisting };
   } catch (error) {
     if (error instanceof ProcurementCommandError && error.code === 'task_conflict') revalidatePath(taskPath(taskId));
     return failFrom(error);

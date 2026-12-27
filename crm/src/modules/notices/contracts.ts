@@ -72,6 +72,8 @@ export const NOTICE_KINDS = [
   // Declutter DC0 (build contract, notice kinds; migration 20261214000110): one notice per hotel task of the
   // approved version, to its Purchase holder. params.status carries the number of hotels (N).
   'package_approved',
+  // Batch 1 release 1: the app can show this kind; no migration of the release writes it.
+  'task_moved_away',
 ] as const;
 export type NoticeKind = (typeof NOTICE_KINDS)[number];
 
@@ -318,6 +320,11 @@ export function noticeText(item: Pick<NoticeItemDTO, 'kind' | 'params' | 'dealRe
       return dep ? `New ${DEPARTMENT_WORD[dep]} task on ${bx}` : `New task on ${bx}`;
     case 'task_assigned':
       return dep ? `${bx} ${DEPARTMENT_WORK[dep]} work is now yours` : `${bx} work is now yours`;
+    case 'task_moved_away': {
+      const service = str(p.serviceName)?.trim();
+      if (service) return `${service} was moved to another person by the Manager.`;
+      return dep ? `${bx} ${DEPARTMENT_WORK[dep]} work was moved to another person by the Manager.` : `${bx} work was moved to another person by the Manager.`;
+    }
     case 'booking_changed':
       return `${bx} booking changed — check the details`;
     // Declutter DC0: Accounts approves or returns the package once (build contract, notice kinds).
@@ -588,6 +595,8 @@ export const NOTICE_TONE: Record<NoticeKind, NoticeTone> = {
   contract_ending: 'none',
   // Declutter DC0: normal priority, no tone (like review_approved).
   package_approved: 'none',
+  // Batch 1 release 1: the same tone as task_assigned.
+  task_moved_away: 'normal',
 };
 
 /** The tone a new notice plays (escalation never plays; bank details only when stored urgent). */

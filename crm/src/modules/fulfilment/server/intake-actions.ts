@@ -29,6 +29,7 @@ import {
   UNKNOWN_OUTCOME_TEXT,
 } from '../contracts';
 import { FIELD, parseServiceItemForm, parseTravellersForm, readContentHash, readRowVersion, readUuid } from '../forms';
+import { passengerStopFailure } from './passenger-stop';
 
 /**
  * Intake screen commands (contract §7.1). Same shape as actions.ts:
@@ -197,7 +198,7 @@ export async function saveTravellersAction(_prev: Prev<TravellersSaveResult>, fo
     return { ok: true, data: result, message: n === 0 ? 'Traveller list cleared.' : `${n} ${n === 1 ? 'traveller' : 'travellers'} saved.` };
   } catch (error) {
     if (isCode(error, 'version_changed') || isCode(error, 'traveller_identity_locked')) revalidateDeal(dealId);
-    return failFrom(error);
+    return passengerStopFailure(error) ?? failFrom(error);
   }
 }
 

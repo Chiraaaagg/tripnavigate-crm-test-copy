@@ -63,7 +63,22 @@ describe('revision access', () => {
     });
   });
 
-  it('Visa build (contract 5.6, QB1): a removed traveller number is never posted again; the form reports the high-water mark', async () => {
+  it('an accepted passenger keeps their place in a fix; a new one is numbered above the high-water mark', async () => {
+    await asOwner(db, async () => {
+      const base = await readyDraft(OWNER, DEAL, [['hotel', HOTEL]]);
+      await confirm(OWNER, base.versionId, base.hash);
+      await one(ACC, 'select public.accounts_review_return($1, $2, $3) as r', [base.versionId, 'Synthetic return reason for the test', rid()]);
+      const opened = await one<{ versionId: string; rowVersion: number }>(OWNER, 'select public.booking_open_revision($1) as r', [base.versionId]);
+      const before = await owner('select seq, full_name from public.deal_travellers where deal_id = $1 order by seq', [DEAL]);
+      await refused(OWNER, TRAVELLERS_SQL, [DEAL, opened.rowVersion, JSON.stringify(TRAVELLERS.slice(0, 3))], '55000', 'traveller_identity_locked');
+      expect(await owner('select seq, full_name from public.deal_travellers where deal_id = $1 order by seq', [DEAL])).toEqual(before);
+      await h.saveTravellers(OWNER, DEAL, opened.rowVersion, [...TRAVELLERS, { fullName: 'Synthetic Traveller Five', type: 'adult', seq: 5 }]);
+      expect(await h.form(OWNER)).toMatchObject({ travellerSeqHigh: 5 });
+    });
+  });
+
+  // Batch 1 release 1: an accepted passenger keeps their place in a fix. The case below returns with release 2.
+  it.skip('release 2: Visa build (contract 5.6, QB1): a removed traveller number is never posted again; the form reports the high-water mark', async () => {
     await asOwner(db, async () => {
       const base = await readyDraft(OWNER, DEAL, [['hotel', HOTEL]]);
       await confirm(OWNER, base.versionId, base.hash);

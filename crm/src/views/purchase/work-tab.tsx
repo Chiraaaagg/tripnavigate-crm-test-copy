@@ -11,6 +11,7 @@ import { formatEmailRupees } from '@/modules/procurement/email-draft';
 import {
   A1_TEXT,
   CANCELLATION_STATUS_LABEL,
+  changeWaitingText,
   PROCUREMENT_ISSUE_TEXT,
   PURCHASE_BUILD_TEXT,
   PURCHASE_EVIDENCE_KIND_LABEL,
@@ -28,6 +29,7 @@ import { budgetText } from '../department/task-frame';
 import {
   ApproveOverBudgetForm,
   ConfirmSupplierForm,
+  MoveFinishedTaskForm,
   ReassignTaskForm,
   ReleaseTaskForm,
   RemovePurchaseFileForm,
@@ -277,11 +279,22 @@ function FinalTileActions({ ws, latest, quote, actions, sender, confirmState }: 
       {sent.sentByName ? ` by ${sent.sentByName}` : ''}
     </p>,
   );
+  const requestNeeded = !ws.changeWaiting && ws.issues.includes('booking_request_not_sent');
   const blockers = ws.issues.filter((i) => i !== 'booking_request_not_sent' && i !== 'go_ahead_missing');
   if (waitingPackage) {
     // A booking request sent before the package rule: the confirmation still waits for the package approval.
     parts.push(<UnavailableAction key="conf" label="Record supplier confirmation" reason={GO_AHEAD_MISSING_TEXT} />);
     return <>{parts}</>;
+  } else if (ws.changeWaiting) {
+    // An approved change waits for this service: the confirmation follows it.
+    parts.push(
+      <div key="chg" id={NEXT_TARGET.confirmation}>
+        <UnavailableAction label="Record supplier confirmation" reason={changeWaitingText(ws.changeWaiting.refNo)} />
+      </div>,
+    );
+  } else if (requestNeeded) {
+    // The request above does not count for the latest details (a change was applied after it): a new one comes first.
+    parts.push(<UnavailableAction key="conf" label="Record supplier confirmation" reason={PROCUREMENT_ISSUE_TEXT.booking_request_not_sent} />);
   } else {
     parts.push(
       <div key="conf" id={NEXT_TARGET.confirmation} data-slot="work-primary">
@@ -296,7 +309,11 @@ function FinalTileActions({ ws, latest, quote, actions, sender, confirmState }: 
       </div>,
     );
   }
-  parts.push(<div key="again">{drawer(T.bookingRequestAgainLabel, 'secondary')}</div>);
+  parts.push(
+    <div key="again" id={requestNeeded ? NEXT_TARGET.bookingRequest : undefined}>
+      {drawer(T.bookingRequestAgainLabel, 'secondary')}
+    </div>,
+  );
   return <>{parts}</>;
 }
 
@@ -919,6 +936,12 @@ export function PurchaseWorkTab({
       {ws.canReassign && ws.assigneeUserId ? (
         <WorkCard id="work-reassign" title={A1_TEXT.reassignLabel} description={`Currently with ${t.assigneeName ?? 'a Purchase colleague'}.`}>
           <ReassignTaskForm taskId={taskId} expectedAssigneeId={ws.assigneeUserId} candidates={ws.reassignCandidates} />
+        </WorkCard>
+      ) : null}
+
+      {ws.canMoveFinished && ws.assigneeUserId ? (
+        <WorkCard id="work-move" title={A1_TEXT.moveLabel} description={`Currently with ${t.assigneeName ?? 'a Purchase colleague'}.`}>
+          <MoveFinishedTaskForm taskId={taskId} expectedAssigneeId={ws.assigneeUserId} candidates={ws.moveCandidates} />
         </WorkCard>
       ) : null}
       </WorkFlashProvider>

@@ -125,7 +125,8 @@ describe('declutter package_approved: the hotel count is stored as a number', ()
 
 describe('8.3 / 8.6 new kinds: templates and links', () => {
   it('12 new kinds (34 dropped); references only', () => {
-    expect(NOTICE_KINDS).toHaveLength(55); // + Accounts phase 3: 40-46 (track D), 50-60 without 53 and 55 (track N); + declutter package_approved
+    expect(NOTICE_KINDS).toHaveLength(56); // + Accounts phase 3: 40-46 (track D), 50-60 without 53 and 55 (track N); + declutter package_approved; + task_moved_away
+    expect(NOTICE_KINDS.at(-1)).toBe('task_moved_away');
     expect(NOTICE_KINDS).not.toContain('supplier_refund_to_verify');
     const p = { dealReference: 'BX-1001', refNo: 'RF-2026-000001', status: 'returned' };
     const t = (kind: NoticeItemDTO['kind']) => noticeText({ kind, params: p, dealReference: 'BX-1001', department: null });

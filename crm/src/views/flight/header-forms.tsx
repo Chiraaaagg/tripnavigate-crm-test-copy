@@ -54,17 +54,19 @@ function TakeButton({ describedBy }: { describedBy: string | undefined }) {
   );
 }
 
-/** Branch Manager: move all in-progress flights of the Deal to another Flight colleague (A2). */
+/** Branch Manager: move all in-progress flights of the Deal to another Flight colleague (A2); `finished`: the finished ones. */
 export function ReassignGroupDrawer({
   dealId,
   expectedAssignee,
   candidates,
   action,
+  finished = false,
 }: {
   dealId: string;
   expectedAssignee: string;
   candidates: Array<{ userId: string; name: string }>;
   action: DecisionAction;
+  finished?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [to, setTo] = useState('');
@@ -74,19 +76,23 @@ export function ReassignGroupDrawer({
   return (
     <Drawer open={open} onOpenChange={setOpen}>
       <DrawerTrigger asChild>
-        <Button variant="secondary">Move to another colleague</Button>
+        <Button variant="secondary" className={finished ? 'h-auto min-h-10 max-w-full whitespace-normal' : undefined}>
+          {finished ? 'Move finished flights' : 'Move to another colleague'}
+        </Button>
       </DrawerTrigger>
       <DrawerContent aria-describedby={`${base}-desc`}>
         <DrawerHeader>
-          <DrawerTitle className="m-0 text-lg font-semibold text-ink">Move these flights</DrawerTitle>
+          <DrawerTitle className="m-0 text-lg font-semibold text-ink">{finished ? 'Move these finished flights' : 'Move these flights'}</DrawerTitle>
           <DrawerDescription id={`${base}-desc`} className="m-0 text-sm text-quiet">
-            All flights of this Deal that are in progress move together. Finished flights keep their Flight colleague.
+            {finished
+              ? 'All finished flights of this Deal move together. The new colleague can then enter airline charges and take new flights of this Deal.'
+              : 'All flights of this Deal that are in progress move together. Finished flights keep their Flight colleague.'}
           </DrawerDescription>
         </DrawerHeader>
         <ActionForm
           action={action}
           fields={{ [FF.dealId]: dealId, [FF.expectedAssignee]: expectedAssignee }}
-          label="Move these flights"
+          label={finished ? 'Move these finished flights' : 'Move these flights'}
           className="flex flex-1 flex-col"
           onSubmit={(e) => {
             const p: typeof problem = {};

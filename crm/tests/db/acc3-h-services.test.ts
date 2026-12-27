@@ -417,6 +417,8 @@ const R12_ALLOW: Record<string, (typeof R12_REASONS)[number]> = {
   'authz.visa_added_after_completion': 'core', 'authz.visa_desk_launch_items': 'core', 'authz.visa_sync_after_revision': 'core',
   'authz.visa_sync_task': 'core', 'authz.visa_task_complete_if_done': 'core', 'public.admin_set_workflow_setting': 'core',
   'public.booking_confirm': 'core', 'public.flight_booking_change_apply': 'core',
+  // Batch 1 release 1 (20261227000200): one task's own service id only; whether a request is newer than its last applied change.
+  'authz.purchase_booking_request_sent': 'core',
   // notices
   'authz.notice_resolve_task_for_others': 'notices', 'authz.notice_task_or_queue': 'notices', 'authz.notice_visible_unread': 'notices',
   'authz.notices_on_boarding_pass_alert': 'notices', 'authz.notices_on_cancellation': 'notices', 'authz.notices_on_cancellation_status': 'notices',

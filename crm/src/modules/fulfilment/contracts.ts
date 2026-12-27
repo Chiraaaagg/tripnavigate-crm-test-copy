@@ -541,6 +541,14 @@ export const PROOF_HIDDEN_TEXT =
 export const CONFIRM_SUCCESS_TEXT =
   'Booking details confirmed and a Purchase task was created. The hotel is not booked yet.';
 
+/** Batch 1 release 1: a passenger save refused in a change after confirmation, or in the fix of a returned booking. */
+export const PASSENGER_STOP_TEXT = {
+  change_draft:
+    'Renaming or removing a passenger in a change is not available yet. Put the name back as it was, or reload the page. You can still add a passenger and edit the other details. Nothing was saved.',
+  fix_draft:
+    'Removing a passenger here is not available yet. Set the number of passengers back and reload the page. You can correct a name or add a passenger. Nothing was saved.',
+} as const;
+
 export const ERROR_TEXT: Record<BookingErrorCode | 'upload_failed' | 'session', string> = {
   service_on_hold: 'Train isn’t handled in the CRM yet. Add the other services only.',
   item_locked: 'This service is already part of an accepted version. Changes come through a new version.',
