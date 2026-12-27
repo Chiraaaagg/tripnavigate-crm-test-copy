@@ -52,6 +52,7 @@ import {
 } from '../contracts';
 import { FIELD, readUuid } from '../forms';
 import { type BookRefreshKind, fail, failFrom, failWithConflict, isCode, refreshAfterDraftSave } from './b11-results';
+import { passengerStopFailure } from './passenger-stop';
 
 /**
  * Book now server actions (freeze note §5, appendix D §5.3 renamed). Every
@@ -193,6 +194,8 @@ export async function saveBookTravellersAction(_prev: Prev<DraftSaveResult>, for
     revalidateBook(v.dealId, 'draft_save');
     return { ok: true, data: result, message: SAVED };
   } catch (error) {
+    const stop = passengerStopFailure(error);
+    if (stop) return stop;
     if (isCode(error, 'version_changed')) revalidateBook(v.dealId, 'draft_save');
     return failWithConflict(error, rpc, v.dealId, TRAVELLERS_HINTS);
   }

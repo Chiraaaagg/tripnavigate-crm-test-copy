@@ -130,11 +130,14 @@ export function FlightWorkspacePage(p: FlightWorkspaceProps) {
         owner={taken}
         ownerLabel="Taken by"
         actions={
-          ws.canTake || (ws.canReassign && ws.assigneeUserId) ? (
+          ws.canTake || (ws.canReassign && ws.assigneeUserId) || (ws.canMoveFinished && ws.moveAssigneeUserId) ? (
             <>
               {ws.canTake ? <ClaimGroupForm dealId={ws.dealId} flightCount={ws.flights.length} action={p.actions.claim} /> : null}
               {ws.canReassign && ws.assigneeUserId && p.actions.reassign ? (
                 <ReassignGroupDrawer dealId={ws.dealId} expectedAssignee={ws.assigneeUserId} candidates={ws.reassignCandidates} action={p.actions.reassign} />
+              ) : null}
+              {ws.canMoveFinished && ws.moveAssigneeUserId && p.actions.reassign ? (
+                <ReassignGroupDrawer finished dealId={ws.dealId} expectedAssignee={ws.moveAssigneeUserId} candidates={ws.moveCandidates ?? []} action={p.actions.reassign} />
               ) : null}
             </>
           ) : undefined

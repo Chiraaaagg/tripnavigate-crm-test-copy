@@ -23,7 +23,8 @@ const at = (minutes: number) => new Date(Date.UTC(2026, 10, 10, 6, 0, 0) + minut
 
 describe('9.1 frozen kinds and templates', () => {
   it('25 Phase 1 kinds + 12 Phase 2 kinds (26-38 without 34, Addendum L1) + refund_shortfall (Addendum L6); params allowlist; references only', () => {
-    expect(NOTICE_KINDS).toHaveLength(55); // + Accounts phase 3: 40-46 (track D), 50-60 without 53 and 55 (track N); + declutter package_approved
+    expect(NOTICE_KINDS).toHaveLength(56); // + Accounts phase 3: 40-46 (track D), 50-60 without 53 and 55 (track N); + declutter package_approved; + task_moved_away
+    expect(NOTICE_KINDS.at(-1)).toBe('task_moved_away');
     expect(NOTICE_KINDS).toContain('refund_shortfall');
     expect(NOTICE_KINDS).not.toContain('supplier_refund_to_verify');
     // Issues batch 5 (contract 3.4): task notices name the service (serviceName).
@@ -40,10 +41,10 @@ describe('9.1 frozen kinds and templates', () => {
       // Issues batch 3 (contract 8.6): Accounts pays from the bank, then records it.
       .toBe('Payment request SP-2026-000001 approved. Pay the supplier, then record it.');
   });
-  it('urgent tone for 3, 4, 8, 16 (urgent), 19, 20; normal tone only for 1 and 2; others silent', () => {
+  it('urgent tone for 3, 4, 8, 16 (urgent), 19, 20; normal tone only for 1, 2 and task_moved_away; others silent', () => {
     const urgent = Object.entries(NOTICE_TONE).filter(([, t]) => t === 'urgent').map(([k]) => k).sort();
     expect(urgent).toEqual(expect.arrayContaining(['booking_changed', 'cost_over_budget', 'fare_to_approve', 'review_returned', 'trip_cancelled']));
-    expect(Object.entries(NOTICE_TONE).filter(([, t]) => t === 'normal').map(([k]) => k).sort()).toEqual(['task_assigned', 'task_new']);
+    expect(Object.entries(NOTICE_TONE).filter(([, t]) => t === 'normal').map(([k]) => k).sort()).toEqual(['task_assigned', 'task_moved_away', 'task_new']);
     for (const k of ['payment_reported', 'receipt_to_verify', 'visa_result', 'tally_exception', 'review_approved']) expect(NOTICE_TONE[k as never]).toBe('none');
   });
 });

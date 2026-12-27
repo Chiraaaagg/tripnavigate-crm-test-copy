@@ -297,6 +297,10 @@ export interface FlightWorkspace {
   canUploadETicket: boolean;
   /** Assignee user id, needed by the Manager's reassign form (`p_expected_assignee`). */
   assigneeUserId?: string | null;
+  /** The Manager may move the finished flights (none in progress), from this person to one of these colleagues. */
+  canMoveFinished?: boolean;
+  moveAssigneeUserId?: string | null;
+  moveCandidates?: Array<{ userId: string; name: string }>;
   /** Completed state facts for the "Done" line (optional in the read). */
   completedAt?: string | null;
   completedByName?: string | null;

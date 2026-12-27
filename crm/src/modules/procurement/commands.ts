@@ -301,6 +301,10 @@ const WorkspaceSchema = z.object({
   canApproveOverBudget: z.boolean(),
   assigneeUserId: z.uuid().nullable(),
   reassignCandidates: z.array(z.object({ userId: z.uuid(), name: z.string() })),
+  // Batch 1 release 1 (20261227000110); absent on an older database.
+  canMoveFinished: z.boolean().optional().default(false),
+  moveCandidates: z.array(z.object({ userId: z.uuid(), name: z.string() })).optional().default([]),
+  changeWaiting: z.object({ refNo: z.string() }).nullable().optional().default(null),
   gateIssue: z.enum(['environment_unset', 'procurement_disabled', 'deal_removed', 'service_removed']).nullable(),
   issues: z.array(z.enum(PROCUREMENT_ISSUE_CODES)),
   supplierReference: nullableText,
@@ -659,6 +663,16 @@ export async function taskReassign(client: RpcClient, taskId: string, expectedAs
     fn,
     z.object({ taskId: z.uuid(), outcome: Outcome }),
     await invoke(client, fn, { p_task_id: taskId, p_expected_assignee: expectedAssigneeId, p_to_user_id: toUserId }),
+  );
+}
+
+/** Batch 1 release 1: the four-argument form, which also moves a booked task; the reason is kept in the history. */
+export async function taskMoveFinished(client: RpcClient, taskId: string, expectedAssigneeId: string, toUserId: string, reason: string) {
+  const fn = 'purchase_task_reassign';
+  return parse(
+    fn,
+    z.object({ taskId: z.uuid(), outcome: Outcome }),
+    await invoke(client, fn, { p_task_id: taskId, p_expected_assignee: expectedAssigneeId, p_to_user_id: toUserId, p_reason: reason }),
   );
 }
 

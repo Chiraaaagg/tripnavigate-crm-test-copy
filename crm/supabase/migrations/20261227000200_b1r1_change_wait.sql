@@ -13,7 +13,11 @@
 --     and stays 'existing'.
 --   authz.cr_lock_h(uuid): body copied from
 --     20261205000780_manager_approves_final.sql:152-173. A change also locks
---     the Deal's open Purchase tasks, by id, before the request row.
+--     the Deal's open Purchase tasks, by id, before the request row. The two
+--     versions are locked FOR NO KEY UPDATE before the tasks: other writers of
+--     the versions wait, and a command that holds a task may still add a row
+--     that names a version. authz.cr_lock_apply (unchanged) takes them FOR
+--     UPDATE after the tasks.
 --   authz.purchase_booking_request_sent(uuid): body copied from
 --     20261130000100_purchase_workflow.sql:431-438. A booking request counts
 --     when it was recorded after the last applied change of the service
@@ -173,9 +177,11 @@ begin
   end if;
   perform authz.finance_lock_deal(v.deal_id);
   perform 1 from public.deals d where d.id = v.deal_id for no key update;
-  perform 1 from public.booking_versions b where b.id = v.base_version_id for update;
+  -- B1R1 (20261227000200): the versions are locked against other writers; rows that name
+  -- the version may still be added until the tasks below are held.
+  perform 1 from public.booking_versions b where b.id = v.base_version_id for no key update;  -- B1R1 (20261227000200)
   if v.change_version_id is not null then
-    perform 1 from public.booking_versions b where b.id = v.change_version_id for update;
+    perform 1 from public.booking_versions b where b.id = v.change_version_id for no key update;  -- B1R1 (20261227000200)
   end if;
   -- B1R1 (20261227000200): a change locks the Deal's open Purchase tasks (order 17.1:
   -- versions, then tasks by id, then the request row), so a supplier confirmation

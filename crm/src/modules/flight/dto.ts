@@ -295,6 +295,10 @@ export const FlightWorkspaceSchema = z.object({
   /** 20261201000140: the Flight person's user id, only for the branch Manager who may reassign (else null). */
   assigneeUserId: z.uuid().nullable(),
   reassignCandidates: z.array(z.object({ userId: z.uuid(), name })),
+  // Batch 1 release 1 (20261227000110): the branch Manager may move the finished flights; absent on an older database.
+  canMoveFinished: z.boolean().optional().default(false),
+  moveAssigneeUserId: z.uuid().nullable().optional().default(null),
+  moveCandidates: z.array(z.object({ userId: z.uuid(), name })).optional().default([]),
   status: FlightStatusSchema,
   progress: z.array(z.object({ key: z.enum(FLIGHT_PROGRESS_KEYS), state: z.enum(['done', 'current', 'todo']), sub: z.string().nullable() })),
   /** Flight assignee only (null for other readers). Unknown tokens a newer database adds are dropped. */

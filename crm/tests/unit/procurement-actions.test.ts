@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   A1_TEXT,
+  CHANGE_WAITING_TEXT,
   PROCUREMENT_ERROR_TEXT,
   PROCUREMENT_UNKNOWN_OUTCOME_TEXT,
   PU2_REFUSAL_TEXT,
@@ -52,7 +53,7 @@ function form(fields: Record<string, string | Blob>): FormData {
   return fd;
 }
 
-type RpcReply = { data?: unknown; error?: { code: string; message: string } | null; throws?: boolean };
+type RpcReply = { data?: unknown; error?: { code: string; message: string; hint?: string } | null; throws?: boolean };
 function rpcReplies(map: Record<string, RpcReply | RpcReply[]>) {
   const queues = Object.fromEntries(Object.entries(map).map(([k, v]) => [k, Array.isArray(v) ? [...v] : [v]]));
   rpc.mockImplementation(async (fn: string) => {
@@ -394,6 +395,78 @@ describe('amendment A1 actions (manager decisions, release, reassignment)', () =
     });
     expect(revalidatePath).toHaveBeenCalledWith(`/app/purchase/${TASK}`);
     await expect(actions.releaseTaskAction(null, form({ taskId: TASK }))).rejects.toThrow(PROCUREMENT_UNKNOWN_OUTCOME_TEXT);
+  });
+});
+
+describe('moveFinishedTaskAction (Batch 1 release 1): a booked task moves with a reason', () => {
+  const TO = '66666666-6666-4666-8666-666666666666';
+  const REASON = 'Synthetic leave cover for two weeks';
+  const fields = (over: Record<string, string> = {}) => form({ taskId: TASK, expectedAssigneeId: USER, toUserId: TO, reason: REASON, ...over });
+  const run = (over?: Record<string, string>) => actions.moveFinishedTaskAction(null, fields(over));
+
+  it('stops at the session gate before any database call', async () => {
+    requireStaff.mockRejectedValue(new Error('NEXT_REDIRECT /mfa/challenge'));
+    await expect(run()).rejects.toThrow('NEXT_REDIRECT');
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it('refuses a reason outside 10 to 300 characters, and a malformed id, without calling the database', async () => {
+    const refused: Array<Record<string, string>> = [{ reason: '' }, { reason: 'x'.repeat(9) }, { reason: ' '.repeat(40) }, { reason: `   ${'x'.repeat(9)}   ` }, { reason: 'x'.repeat(301) }, { taskId: 'x' }, { expectedAssigneeId: '' }, { toUserId: 'x' }];
+    for (const over of refused) {
+      await expect(run(over)).resolves.toMatchObject({ ok: false, code: 'invalid_input', message: PROCUREMENT_ERROR_TEXT.invalid_input });
+    }
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it('sends the four arguments with the trimmed reason, and words moved and already there', async () => {
+    rpcReplies({ purchase_task_reassign: [{ data: { taskId: TASK, outcome: 'created' } }, { data: { taskId: TASK, outcome: 'existing' } }] });
+    expect(await run({ reason: `  ${REASON}  ` })).toEqual({ ok: true, data: { outcome: 'created' }, message: A1_TEXT.moveDone });
+    expect(rpc).toHaveBeenCalledWith('purchase_task_reassign', { p_task_id: TASK, p_expected_assignee: USER, p_to_user_id: TO, p_reason: REASON });
+    expect(revalidatePath).toHaveBeenCalledWith(`/app/purchase/${TASK}`);
+    expect(revalidatePath).toHaveBeenCalledWith('/app/purchase');
+    expect(await run()).toEqual({ ok: true, data: { outcome: 'existing' }, message: A1_TEXT.moveExisting });
+  });
+
+  it.each([10, 300])('accepts a reason of %i characters', async (length) => {
+    rpcReplies({ purchase_task_reassign: { data: { taskId: TASK, outcome: 'created' } } });
+    await expect(run({ reason: 'x'.repeat(length) })).resolves.toMatchObject({ ok: true });
+  });
+
+  it.each([
+    ['not_authorized', '42501'],
+    ['environment_unset', '55000'],
+    ['invalid_input', '22023'],
+    ['task_conflict', 'PT409'],
+    ['not_ready', '55000'],
+  ] as const)('%s is answered with its own sentence', async (code, sqlState) => {
+    rpcReplies({ purchase_task_reassign: { error: { code: sqlState, message: code } } });
+    expect(await run()).toMatchObject({ ok: false, code, message: PROCUREMENT_ERROR_TEXT[code] });
+    if (code === 'task_conflict') expect(revalidatePath).toHaveBeenCalledWith(`/app/purchase/${TASK}`);
+    else expect(revalidatePath).not.toHaveBeenCalled();
+  });
+
+  it('a lost answer is reported as unknown', async () => {
+    rpcReplies({ purchase_task_reassign: { throws: true } });
+    await expect(run()).rejects.toThrow(PROCUREMENT_UNKNOWN_OUTCOME_TEXT);
+  });
+});
+
+describe('the supplier confirmation while an approved change waits (Batch 1 release 1)', () => {
+  it('names the rule and keeps the typed reference; any other not_ready keeps its sentence', async () => {
+    rpcReplies({
+      purchase_supplier_confirm: [
+        { error: { code: '55000', message: 'not_ready', hint: 'change_waiting' } },
+        { error: { code: '55000', message: 'not_ready' } },
+      ],
+    });
+    expect(await actions.confirmSupplierAction(null, form(confirmFields()))).toEqual({
+      ok: false,
+      code: 'not_ready',
+      message: CHANGE_WAITING_TEXT,
+      values: { reference: 'SYN-CONF-0001' },
+    });
+    expect(revalidatePath).toHaveBeenCalledWith(`/app/purchase/${TASK}`);
+    expect(await actions.confirmSupplierAction(null, form(confirmFields()))).toMatchObject({ ok: false, code: 'not_ready', message: PROCUREMENT_ERROR_TEXT.not_ready });
   });
 });
 

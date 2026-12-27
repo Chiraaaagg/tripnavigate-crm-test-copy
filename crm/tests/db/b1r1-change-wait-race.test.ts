@@ -16,7 +16,8 @@ import { SECOND_HOTEL, auditHelpers } from './audit-support';
 /**
  * Batch 1 release 1 (20261227000200) on a REAL local Postgres
  * (TEST_DATABASE_URL): a supplier confirmation and the approval of a change of
- * the same service, from two sessions, in both orders. PGlite has one
+ * the same service, from two sessions, in both orders and started at once, and
+ * the neighbouring commands on the same Deal. PGlite has one
  * connection, so the races are skipped there; a job that requires the real
  * stack fails if the database is not configured. Setup, race and exact
  * clean-up follow acc3-concurrency.test.ts: setup rows are committed on fresh
@@ -162,7 +163,7 @@ async function freshDeal(): Promise<string> {
   return deal!.id;
 }
 
-type Outcome = { ok: boolean; result?: unknown; error?: string; code?: string; hint?: string };
+type Outcome = { ok: boolean; result?: unknown; error?: string; code?: string; hint?: string; where?: string };
 type Step = { actor: Actor; sql: string; params: unknown[] };
 async function begin(client: pg.Client, actor: Actor): Promise<void> {
   await client.query('begin');
@@ -174,8 +175,8 @@ async function attempt(client: pg.Client, step: Step): Promise<Outcome> {
     const { rows } = await client.query<{ r: unknown }>(step.sql, step.params);
     return { ok: true, result: rows[0]?.r };
   } catch (error) {
-    const e = error as { message: string; code?: string; hint?: string };
-    return { ok: false, error: e.message, code: e.code, hint: e.hint };
+    const e = error as { message: string; code?: string; hint?: string; where?: string };
+    return { ok: false, error: e.message, code: e.code, hint: e.hint, where: e.where };
   }
 }
 async function waitsOnLock(): Promise<boolean> {
@@ -199,13 +200,24 @@ async function race(first: Step, second: Step): Promise<{ a: Outcome; b: Outcome
   return { a, b, secondWaited };
 }
 const q = <T = Record<string, unknown>>(sql: string, params: unknown[] = []) => db.query<T>(sql, params);
-const noDeadlock = (...o: Outcome[]) => { for (const x of o) expect(`${x.code ?? ''} ${x.error ?? ''}`).not.toMatch(/40P01|deadlock/i); };
+const noDeadlock = (...o: Outcome[]) => { for (const x of o) expect(x.code === '40P01' ? `deadlock: ${x.where ?? ''}` : 'none').toBe('none'); };
+
+/** Both sessions start their step at the same moment; each ends its own transaction. */
+async function together(first: Step, second: Step): Promise<[Outcome, Outcome]> {
+  const run = async (client: pg.Client, step: Step) => {
+    await begin(client, step.actor);
+    const o = await attempt(client, step);
+    await client.query(o.ok ? 'commit' : 'rollback');
+    return o;
+  };
+  return Promise.all([run(c1, first), run(c2, second)]);
+}
 
 /**
  * Committed: two hotels on a fresh Deal, the first booked, the second with its
- * confirmation proof stored; a change of both sent to the Manager.
+ * confirmation proof stored; a change of both (or of the named one) sent to the Manager.
  */
-async function sentChange() {
+async function sentChange(changes: 'both' | 'first' | 'second' = 'both') {
   return committed(async () => {
     const deal = await freshDeal();
     const b = await h.approvedDeal([HOTEL_ITEM, SECOND_HOTEL], { deal });
@@ -217,12 +229,14 @@ async function sentChange() {
     await h.owner(`insert into storage.objects (bucket_id, name, metadata) values ('purchase-evidence', $1, jsonb_build_object('size', 2048::bigint))`,
       [ev.objectPath]);
     await h.one(PURCHASE, 'select public.purchase_evidence_finish($1, true) as r', [ev.evidenceId]);
-    const cr = await h.requestChange({ itemIds: [first!.itemId, second!.itemId], changeSummary: 'Synthetic change: suites in both hotels' }, OWNER, deal);
+    const itemIds = [...(changes === 'second' ? [] : [first!.itemId]), ...(changes === 'first' ? [] : [second!.itemId])];
+    const cr = await h.requestChange({ itemIds, changeSummary: 'Synthetic change: hotel suites' }, OWNER, deal);
     const v = await h.openChange(cr.changeRequestId);
-    let rv = await h.editHotel(first!.itemId, v.versionId, v.rowVersion);
-    rv = await h.editHotel(second!.itemId, v.versionId, rv, { roomType: 'Synthetic Suite', hotelName: 'Synthetic Second Hotel (fixture)' });
+    let rv = v.rowVersion;
+    if (changes !== 'second') rv = await h.editHotel(first!.itemId, v.versionId, rv);
+    if (changes !== 'first') rv = await h.editHotel(second!.itemId, v.versionId, rv, { roomType: 'Synthetic Suite', hotelName: 'Synthetic Second Hotel (fixture)' });
     await h.newTotal(v.versionId, rv);
-    await h.submitChange(cr.changeRequestId, [first!.itemId, second!.itemId]);
+    await h.submitChange(cr.changeRequestId, itemIds);
     await resetActor(db);
     const change = cr.changeRequestId;
     const approve: Step = { actor: MANAGER, sql: SQLB.crDecide, params: [change, 'approve', null, (await h.crRow(change)).row_version, rid()] };
@@ -272,15 +286,9 @@ describe.skipIf(!url)('a supplier confirmation and the approval of a change, two
 
   it('both started at once, unordered: exactly one of the two results, never a deadlock', async () => {
     const seen: string[] = [];
-    for (let i = 0; i < RUNS * 2; i += 1) {
+    for (let i = 0; i < RUNS * 4; i += 1) {
       const s = await sentChange();
-      const run = async (client: pg.Client, step: Step) => {
-        await begin(client, step.actor);
-        const o = await attempt(client, step);
-        await client.query(o.ok ? 'commit' : 'rollback');
-        return o;
-      };
-      const [confirm, approve] = await Promise.all([run(c1, s.confirm), run(c2, s.approve)]);
+      const [confirm, approve] = await together(s.confirm, s.approve);
       noDeadlock(confirm, approve);
       expect(approve.ok, approve.error).toBe(true);
       const end = await after(s);
@@ -292,6 +300,100 @@ describe.skipIf(!url)('a supplier confirmation and the approval of a change, two
       seen.push(confirm.ok ? 'confirmed' : 'refused');
     }
     console.info(`[b1r1] unordered results: ${seen.join(', ')}`);
+  }, TIMEOUT);
+
+  it('while the approval waits for an open task, the holder of that task still adds a row that names the version', async () => {
+    const s = await sentChange();
+    const [versions] = await q<{ base: string; change: string }>(
+      'select base_version_id as base, change_version_id as change from public.booking_change_requests where id = $1', [s.change]);
+    await c1.query('begin');
+    let approve: Outcome | undefined;
+    let waited = false;
+    const named: Outcome[] = [];
+    try {
+      // Shorter than the server's deadlock check, so a wait shows here as 55P03.
+      await c1.query(`set local lock_timeout = '300ms'`);
+      await c1.query('select 1 from public.fulfilment_tasks where id = $1 for update', [s.second]);
+      await begin(c2, s.approve.actor);
+      const pending = attempt(c2, s.approve);
+      waited = await waitsOnLock();
+      // The lock a foreign key takes on the version when a row that names it is added.
+      for (const id of [versions!.base, versions!.change]) {
+        await c1.query('savepoint named');
+        try {
+          await c1.query('select 1 from public.booking_versions where id = $1 for key share', [id]);
+          named.push({ ok: true });
+        } catch (error) {
+          const e = error as { message: string; code?: string };
+          await c1.query('rollback to savepoint named');
+          named.push({ ok: false, error: e.message, code: e.code });
+        }
+      }
+      await c1.query('commit');
+      approve = await pending;
+    } finally {
+      await c1.query('rollback');
+      await c2.query(approve?.ok ? 'commit' : 'rollback');
+    }
+    expect(waited).toBe(true);
+    expect(named).toEqual([{ ok: true }, { ok: true }]);
+    noDeadlock(approve!);
+    expect(approve!.ok, approve!.error).toBe(true);
+    expect(await after(s)).toEqual({ change: 'approved', second: 'in_progress', asked: ['first'] });
+  }, TIMEOUT);
+
+  // A guard of the lock order: a new cost takes the task and the Deal, and its row names no version.
+  it('a new cost of an open task and the approval, started at once: both succeed, never a deadlock', async () => {
+    for (let i = 0; i < RUNS * 4; i += 1) {
+      const s = await sentChange();
+      const [quote] = await q<{ id: string }>(`select id from public.purchase_quotes where task_id = $1 and status = 'open'`, [s.second]);
+      const propose: Step = { actor: PURCHASE, sql: SQL.costPropose, params: [s.second, quote!.id, 1, '10500000', null, null, rid()] };
+      const [cost, approve] = await together(propose, s.approve);
+      noDeadlock(cost, approve);
+      expect(cost.ok, cost.error).toBe(true);
+      expect(approve.ok, approve.error).toBe(true);
+      expect(cost.result).toMatchObject({ versionNo: 2, created: true });
+      expect(await after(s)).toEqual({ change: 'approved', second: 'in_progress', asked: ['first'] });
+    }
+  }, TIMEOUT);
+
+  it('an approval that applies at once and a confirmation of the changed service, started at once: one of the two results, never a deadlock', async () => {
+    const seen: string[] = [];
+    for (let i = 0; i < RUNS * 4; i += 1) {
+      const s = await sentChange('second');
+      const [confirm, approve] = await together(s.confirm, s.approve);
+      noDeadlock(confirm, approve);
+      expect(approve.ok, approve.error).toBe(true);
+      const end = await after(s);
+      if (confirm.ok) expect(end).toEqual({ change: 'approved', second: 'supplier_confirmed', asked: ['second'] });
+      else {
+        // The change is applied: the booking request sent before it no longer counts.
+        expect(confirm).toMatchObject({ error: 'booking_request_not_sent', code: '55000' });
+        expect(end).toEqual({ change: 'applied', second: 'in_progress', asked: [] });
+      }
+      seen.push(confirm.ok ? 'confirmed' : 'refused');
+    }
+    console.info(`[b1r1] applied at once, results: ${seen.join(', ')}`);
+  }, TIMEOUT);
+
+  it('the last reconfirmation, which applies the change, and a confirmation of an unchanged service, started at once: both succeed, never a deadlock', async () => {
+    for (let i = 0; i < RUNS * 4; i += 1) {
+      const s = await sentChange('first');
+      await committed(() => h.one(s.approve.actor, s.approve.sql, s.approve.params));
+      const record = await committed(async (): Promise<Step> => {
+        const [asked] = await h.reconfirmations(s.change);
+        const evidenceId = await h.reconfirmProof(s.first);
+        await resetActor(db);
+        const fields = { newRatePaise: '12000000', supplierFeePaise: '0', newReference: 'SYN-CONF-0002', note: null, evidenceId };
+        return { actor: PURCHASE, sql: SQLB.reconfirmRecord, params: [asked!.id, await h.reconfRv(asked!.id), JSON.stringify(fields), rid()] };
+      });
+      expect(await after(s)).toEqual({ change: 'approved', second: 'in_progress', asked: ['first'] });
+      const [confirm, recorded] = await together(s.confirm, record);
+      noDeadlock(confirm, recorded);
+      expect(recorded.ok, recorded.error).toBe(true);
+      expect(confirm.ok, confirm.error).toBe(true);
+      expect(await after(s)).toEqual({ change: 'applied', second: 'supplier_confirmed', asked: [] });
+    }
   }, TIMEOUT);
 
   it('separate transactions: after the apply the earlier booking request does not count, a new one does', async () => {

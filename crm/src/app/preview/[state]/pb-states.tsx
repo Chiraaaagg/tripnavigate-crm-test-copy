@@ -149,6 +149,9 @@ const base: PurchaseWorkspaceView = {
   canApproveOverBudget: false,
   assigneeUserId: id(3, 'a'),
   reassignCandidates: [],
+  canMoveFinished: false,
+  moveCandidates: [],
+  changeWaiting: null,
   gateIssue: null,
   issues: [],
   supplierReference: null,
@@ -215,6 +218,14 @@ const confirmedWs: PurchaseWorkspaceView = {
   supplierConfirmedByName: ME,
   quotes: quotes.map((q) => (q.quoteId === quotes[2]!.quoteId ? { ...q, status: 'selected' as const } : q)),
   costVersions: [{ ...finalCost, versionNo: 2, stage: 'committed', createdAt: '2026-10-24T06:00:00Z' }, finalCost],
+};
+/** Batch 1 release 1: the branch Manager's view of a booked service that another person holds. */
+const moveWs: PurchaseWorkspaceView = {
+  ...confirmedWs,
+  task: { ...confirmedWs.task, assignedToYou: false },
+  canMoveFinished: true,
+  moveCandidates: [{ userId: id(4, 'a'), name: 'Synthetic Purchase Colleague' }],
+  supplierChoices: [],
 };
 const cancelled: PurchaseWorkspaceView = {
   ...goAheadGiven,
@@ -677,6 +688,14 @@ const states: Record<string, () => ReactNode> = {
   'dc-pm-purchase-drawer-refused': () => workPage(purchase, goAheadGiven, { data: PM_PART, actions: PM_ACTIONS_REFUSED, initialOpen: true }),
   'dc-pm-purchase-package-waiting': () => workPage(purchase, { ...finalChosen, goAhead: { ...noGoAhead, state: 'pending' } }),
   'dc-pm-purchase-services': () => workPage(purchase, goAheadGiven, { data: PM_PART, otherServices: OTHER_SERVICES }),
+  /* Batch 1 release 1: a Manager moves booked work; a service waits for an approved change; after the change is applied. */
+  'b1r1-purchase-move': () => workPage(manager, moveWs, { data: { ...PM_FULL, canRecord: false, payments: PM_FULL.payments.map((p) => ({ ...p, canVoid: false })) }, viewerHolds: false }, true),
+  'b1r1-purchase-move-nobody': () => workPage(manager, { ...moveWs, moveCandidates: [] }, { data: { ...PM_FULL, canRecord: false, payments: PM_FULL.payments.map((p) => ({ ...p, canVoid: false })) }, viewerHolds: false }, true),
+  'b1r1-purchase-change-waiting': () => workPage(purchase, { ...goAheadGiven, changeWaiting: { refNo: 'CR-2026-000001' } }, { data: PM_PART }),
+  // The same card while a CRM e-mail is on its way, and after it could not be sent (the request then does not count as sent).
+  'b1r1-purchase-request-queued': () => workPage(purchase, { ...goAheadGiven, issues: ['booking_request_not_sent'], emails: [{ ...bookingEmail, status: 'queued' }, rateEmail] }, { data: PM_PART }),
+  'b1r1-purchase-request-failed': () => workPage(purchase, { ...goAheadGiven, issues: ['booking_request_not_sent'], emails: [{ ...bookingEmail, status: 'failed', failed: true }, rateEmail] }, { data: PM_PART }),
+  'b1r1-purchase-after-change': () => workPage(purchase, { ...goAheadGiven, issues: ['booking_request_not_sent'] }, { data: PM_PART }),
   'pb-payments': () => paymentsPage('open'),
   'pb-payments-returned': () => paymentsPage('returned'),
   'pb-payments-all': () => paymentsPage('all'),

@@ -29,6 +29,7 @@ import {
   addQuoteAction,
   approveBeneficiaryAction,
   approveOverBudgetAction,
+  moveFinishedTaskAction,
   reassignTaskAction,
   releaseTaskAction,
   verifySupplierAction,
@@ -658,6 +659,93 @@ export function ReassignTaskForm({
       </div>
       <SubmitButton pendingLabel="Reassigning…" variant="secondary">
         {A1_TEXT.reassignLabel}
+      </SubmitButton>
+    </form>
+  );
+}
+
+/**
+ * Batch 1 release 1: the branch Manager moves a booked task to a colleague.
+ * The reassign form plus a reason; a reason outside 10 to 300 characters is
+ * named beside the field and takes the focus before anything is sent.
+ */
+export function MoveFinishedTaskForm({
+  taskId,
+  expectedAssigneeId,
+  candidates,
+}: {
+  taskId: string;
+  expectedAssigneeId: string;
+  candidates: Array<{ userId: string; name: string }>;
+}) {
+  const [state, action] = useActionState(guard(moveFinishedTaskAction), null);
+  const [reasonProblem, setReasonProblem] = useState(false);
+  const keepValues = useKeepValuesOnFailure(state);
+  // After a move the list can become empty; the result of that move stays on the card.
+  if (candidates.length === 0)
+    return (
+      <>
+        <SmallResult state={state} />
+        <p className="note info">{A1_TEXT.reassignNobody}</p>
+      </>
+    );
+  return (
+    <form
+      onSubmit={(event) => {
+        const reason = event.currentTarget.elements.namedItem(PFIELD.reason) as HTMLTextAreaElement;
+        const length = reason.value.trim().length;
+        const wrong = length < 10 || length > 300;
+        setReasonProblem(wrong);
+        if (wrong) {
+          event.preventDefault();
+          reason.focus();
+          return;
+        }
+        keepValues(event);
+      }}
+      action={action}
+      noValidate
+      aria-label="Move this booked work"
+    >
+      <SmallResult state={state} />
+      <input type="hidden" name={PFIELD.taskId} value={taskId} />
+      <input type="hidden" name={PFIELD.expectedAssigneeId} value={expectedAssigneeId} />
+      <div className="field">
+        <label htmlFor="move-to">Move to</label>
+        <span id="move-help" className="hint">
+          {A1_TEXT.moveHelp}
+        </span>
+        <select id="move-to" name={PFIELD.toUserId} required aria-describedby="move-help">
+          {candidates.map((c) => (
+            <option key={c.userId} value={c.userId}>
+              {c.name}
+            </option>
+          ))}
+        </select>
+      </div>
+      <div className="field">
+        <label htmlFor="move-reason">Why are you moving this work?</label>
+        <span id="move-reason-hint" className="hint">
+          10 to 300 characters. Staff who review the history can read it.
+        </span>
+        <textarea
+          id="move-reason"
+          name={PFIELD.reason}
+          required
+          minLength={10}
+          maxLength={300}
+          rows={3}
+          aria-invalid={reasonProblem || undefined}
+          aria-describedby={reasonProblem ? 'move-reason-hint move-reason-error' : 'move-reason-hint'}
+        />
+        {reasonProblem ? (
+          <span id="move-reason-error" role="alert" className="field-issue">
+            Write a reason of 10 to 300 characters.
+          </span>
+        ) : null}
+      </div>
+      <SubmitButton pendingLabel="Moving…" variant="secondary">
+        {A1_TEXT.moveLabel}
       </SubmitButton>
     </form>
   );

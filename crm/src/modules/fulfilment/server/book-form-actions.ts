@@ -65,6 +65,7 @@ import { countIssues, planTravellerSave } from '../passenger-slots';
 import { selectBillToParty } from '@/modules/parties/server/parties-db';
 import { derivedRequestId, isVnCode, vnFailFrom } from '@/modules/parties/server/party-results';
 import { type BookRefreshKind, fail, failFrom, failWithConflict, fieldsFromHint, isCode, refreshAfterDraftSave } from './b11-results';
+import { passengerStopFailure } from './passenger-stop';
 
 /**
  * Booking form server actions (Terra, 22 October 2026). Every action:
@@ -682,6 +683,8 @@ export async function saveBookingTravellersAction(
     const data: BookingTravellersSaveResult = { rowVersion: result.rowVersion, contentHash: result.contentHash, travellers: posted };
     return { ok: true, data, message: removed > 0 ? `Passengers saved. ${removed === 1 ? '1 passenger was' : `${removed} passengers were`} removed as you asked.` : PASSENGER_TEXT.saved };
   } catch (error) {
+    const stop = passengerStopFailure(error);
+    if (stop) return stop;
     if (isCode(error, 'version_changed')) revalidateBook(v.dealId, 'draft_save');
     if (error instanceof BookingCommandError && error.code === 'invalid_input' && error.hintKeys.some((k) => k === 'adult' || k === 'child' || k === 'infant')) {
       return fail('invalid_input', [FIELD.travellerName], fromBitrix ? `${COUNTS_FROM_BITRIX_TEXT} Nothing was saved.` : PASSENGER_TEXT.exceeded);

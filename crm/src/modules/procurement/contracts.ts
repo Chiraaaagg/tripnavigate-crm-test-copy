@@ -202,6 +202,12 @@ export interface PurchaseWorkspaceView {
   assigneeUserId: string | null;
   /** Other active Purchase people in the entity (only when canReassign). */
   reassignCandidates: Array<{ userId: string; name: string }>;
+  /** Manager of the deal's branch: may move this booked task to a colleague, with a reason (Batch 1 release 1). */
+  canMoveFinished: boolean;
+  /** Other active Purchase people in the entity (only when canMoveFinished). */
+  moveCandidates: Array<{ userId: string; name: string }>;
+  /** An approved change this service waits for; the supplier confirmation follows it. */
+  changeWaiting: { refNo: string } | null;
   gateIssue: 'environment_unset' | 'procurement_disabled' | 'deal_removed' | 'service_removed' | null;
   issues: ProcurementIssueCode[];
   supplierReference: string | null;
@@ -723,7 +729,20 @@ export const A1_TEXT = {
   reassignDone: 'Task reassigned.',
   reassignExisting: 'The task is already with this person. Nothing changed.',
   reassignNobody: 'No other active Purchase colleague can take this task.',
+  moveLabel: 'Move this booked work',
+  moveHelp:
+    'Moves this confirmed service to another Purchase colleague. Everything recorded stays. They can then enter cancellation charges, record a reconfirmation and release the voucher.',
+  moveDone: 'Work moved.',
+  moveExisting: 'The work is already with this person. Nothing changed.',
 } as const;
+
+/** Batch 1 release 1: shown in place of "Record supplier confirmation" while an approved change waits. */
+export const changeWaitingText = (refNo: string) =>
+  `Change ${refNo} to this booking is approved and not finished yet. Confirm this service after the change is applied or withdrawn.`;
+
+/** The same rule as a refusal of the confirmation (not_ready, hint change_waiting). */
+export const CHANGE_WAITING_TEXT =
+  'A change to this booking is approved and not finished yet. Confirm this service after the change is applied or withdrawn. Nothing was confirmed.';
 
 // ---------------------------------------------------------------------------
 // Purchase build frozen wording (20261130000100)

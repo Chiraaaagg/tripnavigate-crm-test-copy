@@ -246,6 +246,15 @@ const managerView = workspace({
   canUploadETicket: false,
 });
 
+/** Batch 1 release 1: every flight is finished, and the branch Manager may move them to a colleague. */
+const finishedMove = workspace({
+  ...done,
+  assignee: { name: 'Synthetic Flight Jodhpur', isYou: false },
+  canMoveFinished: true,
+  moveAssigneeUserId: 'e0000000-0000-4000-8000-000000000011',
+  moveCandidates: [{ userId: 'e0000000-0000-4000-8000-000000000012', name: 'Synthetic Flight Colleague' }],
+});
+
 const HISTORY = toTaskHistoryVM(
   {
     taskId: T1,
@@ -400,6 +409,8 @@ const states: Record<string, () => ReactNode> = {
   'flight-ws-suppliers': () => ws('work', { ws: ticketed, money: money() }),
   'flight-ws-files': () => ws('files', { ws: ready, money: null, files: { flight: [{ fileId: 'b0000000-0000-4000-8000-000000000501', kind: 'flight_screenshot', fileName: 'synthetic-fare-quote.png', sizeLabel: '240 KB', uploadedAt: '2026-11-03T12:00:00Z', uploadedByYou: false, downloadHref: '/preview/flight-ws-files' }] as never } }),
   'flight-ws-history': () => ws('history', { ws: pendingPkg, history: HISTORY }),
+  /* Batch 1 release 1: the branch Manager moves finished flights to a colleague. */
+  'b1r1-flight-move': () => ws('work', { ws: finishedMove, money: money(), paymentsMade: pm(PM_CLOSED) }, managerViewer),
   'flight-ws-manager': () => ws('work', { ws: managerView, money: money(), paymentsMade: pm(PM_READ) }, managerViewer),
   'flight-deal-approval': () =>
     shell(

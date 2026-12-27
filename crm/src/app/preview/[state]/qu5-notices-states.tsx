@@ -123,6 +123,29 @@ const STATES: Record<string, () => ReactNode> = {
   ),
 };
 
+// Batch 1 release 1: the bell with the new holder's notice and the kind the app now knows (nothing writes it in this release).
+STATES['b1r1-notices-bell'] = () => {
+  const items: NoticeItem[] = [
+    notice(61, {
+      kind: 'task_moved_away',
+      dealReference: 'SYN-JOD-207',
+      dealId: id(507),
+      params: { dealReference: 'SYN-JOD-207', department: 'purchase', serviceType: 'hotel', serviceName: 'Example Lake Hotel · Udaipur' },
+    }),
+    notice(62, {
+      kind: 'task_assigned',
+      dealReference: 'SYN-JOD-206',
+      dealId: id(506),
+      params: { dealReference: 'SYN-JOD-206', department: 'purchase', serviceType: 'hotel', serviceName: 'Example Fort Stay · Jodhpur' },
+    }),
+  ];
+  return (
+    <StaffShell viewer={purchaseViewer} currentPath="/app/purchase" notices={config({ enabled: true, unreadCount: items.length, urgentCount: 0, latestSeq: 62, soundOn: false, items }, { open: true, view: 'inbox' })}>
+      <PageHeader title="Purchase tasks" description="Synthetic page behind the bell." />
+    </StaffShell>
+  );
+};
+
 export const QU5_NOTICES_STATES = Object.keys(STATES);
 
 export function renderQu5NoticesState(state: string): ReactNode | null {

@@ -174,7 +174,10 @@ export class BookingCommandError extends Error {
     /** The mapped refusal, 'session' for an ended JWT, or null for anything unexpected. */
     readonly code: BookingErrorCode | 'session' | null,
     readonly sqlState: string | null,
-    /** B1.1: refused input keys from the database hint (invalid_input only); never shown as text. */
+    /**
+     * Keys from the database hint: the refused input keys (invalid_input), or which draft refused a passenger
+     * change (traveller_identity_locked: change_draft, fix_draft). Empty for every other code; never shown as text.
+     */
     readonly hintKeys: string[] = [],
   ) {
     // Never include the database message: it could echo arguments.
@@ -227,7 +230,7 @@ async function invoke(client: RpcClient, fn: string, args: Record<string, unknow
   if (result.error) {
     if (!result.error.code) console.error(`[booking] ${fn} answered an error without a code`);
     const code = mapBookingError(result.error);
-    throw new BookingCommandError(fn, code, result.error.code ?? null, code === 'invalid_input' ? safeHintKeys(result.error.hint) : []);
+    throw new BookingCommandError(fn, code, result.error.code ?? null, code === 'invalid_input' || code === 'traveller_identity_locked' ? safeHintKeys(result.error.hint) : []);
   }
   return result.data;
 }

@@ -152,12 +152,19 @@ describe('noticeText is unchanged for every kind', () => {
   const base = { dealReference: 'BX-1001', refNo: 'SP-2026-000001', department: 'purchase' as const, status: 'approved', serviceType: 'hotel', versionNo: 2 };
 
   it('adding serviceName changes no notice text (push and pop-up bodies stay as they were)', () => {
-    for (const kind of NOTICE_KINDS) {
+    // task_moved_away names its service in the text itself (exact words below); every other kind stays as it was.
+    for (const kind of NOTICE_KINDS.filter((k) => k !== 'task_moved_away')) {
       const without = noticeText({ kind, params: base, dealReference: 'BX-1001', department: 'purchase' } as never);
       const withName = noticeText({ kind, params: { ...base, serviceName: NAME }, dealReference: 'BX-1001', department: 'purchase' } as never);
       expect(withName, kind).toBe(without);
       expect(withName, kind).not.toContain('Udaipur');
     }
+  });
+
+  it('task_moved_away is the one kind whose text names the service', () => {
+    const text = (params: Record<string, unknown>) => noticeText({ kind: 'task_moved_away', params, dealReference: 'BX-1001', department: 'purchase' } as never);
+    expect(text({ ...base, serviceName: NAME })).toBe(`${NAME} was moved to another person by the Manager.`);
+    expect(text(base)).toBe('BX-1001 purchase work was moved to another person by the Manager.');
   });
 
   it('known strings from before this batch', () => {
