@@ -56,21 +56,18 @@ test.afterAll(async () => {
   await restoreSwitches3();
 });
 
-/** The same state at 1280 px, 375 px and 200 % zoom, scrolled to `at`; the page goes back to 1280 px. */
+/** The same state at 1280 px, 375 px and 200 % zoom (640 px), scrolled to `at`; the page goes back to 1280 px. */
 async function shots(page: Page, name: string, at: Locator) {
   const wider: Record<string, number> = {};
-  for (const [label, width, size] of [['1280', 1280, ''], ['375', 375, ''], ['zoom200', 640, '200%']] as const) {
+  for (const [label, width] of [['1280', 1280], ['375', 375], ['zoom200', 640]] as const) {
     await page.setViewportSize({ width, height: 900 });
-    await page.evaluate((s) => void (document.documentElement.style.fontSize = s), size);
     await at.evaluate((el) => el.scrollIntoView({ block: 'center' }));
     wider[label] = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     await page.screenshot({ path: `${SHOTS}/${name}-${label}.png` });
   }
   facts[`${name}: pixels wider than the window`] = wider;
-  await page.evaluate(() => void (document.documentElement.style.fontSize = ''));
   await page.setViewportSize({ width: 1280, height: 900 });
-  expect(wider['1280'], `${name} sideways scroll at 1280`).toBeLessThanOrEqual(0);
-  expect(wider['375'], `${name} sideways scroll at 375`).toBeLessThanOrEqual(0);
+  expect(Math.max(...Object.values(wider)), `${name} sideways scroll ${JSON.stringify(wider)}`).toBeLessThanOrEqual(0);
 }
 
 // ---------------------------------------------------------------- drafts of a booking
@@ -219,7 +216,7 @@ test('a change: a new name, what the desks see meanwhile, a withdraw, a passenge
   if (isMenu) await visa.page.getByRole('menuitem', { name: 'Edit details' }).click();
   const field = people.getByLabel(`Passport number for ${TWO}`);
   await field.fill('SAMPLE0001');
-  await people.getByRole('row').filter({ has: field }).getByRole('button', { name: /^Save/ }).click();
+  await people.getByRole('row').filter({ has: visa.page.getByLabel(`Passport number for ${TWO}`) }).getByRole('button', { name: /^Save/ }).click();
   const refusal = people.getByText(VISA_TEXT.passengerNameChange);
   await expect(refusal).toBeVisible();
   await expect(field).toHaveValue('SAMPLE0001');

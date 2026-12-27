@@ -58,22 +58,20 @@ const focusVisible = (page: Page) =>
     return (s.outlineStyle !== 'none' && parseFloat(s.outlineWidth) > 0) || (s.boxShadow !== 'none' && s.boxShadow !== '');
   });
 
-/** The same moment at 1280 px, 375 px and 200 % zoom (640 px with doubled text): no sideways scroll, axe clean, one picture each. */
+/** The same moment at 1280 px, 375 px and 200 % zoom (a 1280 px window is then 640 px wide): no sideways scroll, axe clean, one picture each. */
 async function look(page: Page, name: string, at: Locator) {
-  for (const [label, width, size] of [['1280', 1280, ''], ['375', 375, ''], ['zoom200', 640, '200%']] as const) {
+  for (const [label, width] of [['1280', 1280], ['375', 375], ['zoom200', 640]] as const) {
     await page.setViewportSize({ width, height: 900 });
-    await textSize(page, size);
     await settled(page);
     await at.evaluate((el) => el.scrollIntoView({ block: 'center' }));
     await noSidewaysScroll(page, `${name} at ${label}`);
     expect(await axe(page), `${name} at ${label}`).toEqual([]);
     await page.screenshot({ path: `${SHOTS}/${name}-${label}.png` });
   }
-  await textSize(page, '');
   await page.setViewportSize({ width: 1280, height: 900 });
 }
 
-/** A dialog fits the window: every button can be reached inside it. */
+/** A dialog fits the window, also with doubled text: every button can be reached inside it. */
 async function dialogFits(page: Page, dialog: Locator, buttons: string[]) {
   for (const [width, size] of [[375, ''], [640, '200%']] as const) {
     await page.setViewportSize({ width, height: 900 });
@@ -120,6 +118,18 @@ for (const state of [...KINDS.map((k) => k.state), VISA_STATE]) {
     await look(page, state, state === VISA_STATE ? page.getByRole('heading', { level: 1 }) : page.locator('#passengers-heading'));
   });
 }
+
+test('doubled text on a 640 px window: a change and a fix make the form no wider than a first draft', async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.setViewportSize({ width: 640, height: 900 });
+  const widths: number[] = [];
+  for (const state of ['bookform-owner--travellers', ...KINDS.map((k) => k.state)]) {
+    await open(page, state);
+    await textSize(page, '200%');
+    widths.push(await page.evaluate(() => document.documentElement.scrollWidth));
+  }
+  expect(Math.max(...widths.slice(1)), `widths ${widths.join(', ')}`).toBeLessThanOrEqual(widths[0]!);
+});
 
 for (const { kind, state, rename, remove } of KINDS) {
   test(`${kind}, a new name: the question says when the files are replaced, and "Keep the old name" keeps it`, async ({ page }) => {
@@ -231,7 +241,7 @@ test('Visa row: the refusal names the reason and the typed passport number stays
   await open(page, VISA_STATE);
   const field = card(page).getByLabel(/^Passport number for /);
   await field.fill('SAMPLE0001');
-  await card(page).getByRole('row').filter({ has: field }).getByRole('button', { name: /^Save/ }).click();
+  await card(page).getByRole('row').filter({ has: page.getByLabel(/^Passport number for /) }).getByRole('button', { name: /^Save/ }).click();
   const refusal = card(page).getByRole('alert').filter({ hasText: VISA_TEXT.passengerNameChange });
   await expect(refusal).toBeVisible();
   await expect(field).toHaveValue('SAMPLE0001');
