@@ -7140,13 +7140,13 @@ isOneToOne: false
                   ]
                 },"traveller_id_proofs": {
                   Row: {
-                    "booking_version_id": string | null,"consent_at": string,"consent_by": string,"created_at": string,"deal_id": string,"file_name": string,"id": string,"legal_entity_id": string,"mime": string,"object_path": string,"removed_at": string | null,"removed_by": string | null,"removed_reason": string | null,"request_id": string,"row_version": number,"sha256": string,"size_bytes": number,"status": string,"stored_at": string | null,"traveller_id": string,"traveller_seq": number,"updated_at": string,"uploaded_by": string
+                    "booking_version_id": string | null,"consent_at": string,"consent_by": string,"created_at": string,"deal_id": string,"draft_version_id": string | null,"file_name": string,"id": string,"legal_entity_id": string,"mime": string,"object_path": string,"removed_at": string | null,"removed_by": string | null,"removed_reason": string | null,"request_id": string,"row_version": number,"sha256": string,"size_bytes": number,"status": string,"stored_at": string | null,"traveller_id": string,"traveller_seq": number,"updated_at": string,"uploaded_by": string
                   }
                   Insert: {
-                    "booking_version_id"?: string | null,"consent_at": string,"consent_by": string,"created_at"?: string,"deal_id": string,"file_name": string,"id"?: string,"legal_entity_id": string,"mime": string,"object_path": string,"removed_at"?: string | null,"removed_by"?: string | null,"removed_reason"?: string | null,"request_id": string,"row_version"?: number,"sha256": string,"size_bytes": number,"status"?: string,"stored_at"?: string | null,"traveller_id": string,"traveller_seq": number,"updated_at"?: string,"uploaded_by": string
+                    "booking_version_id"?: string | null,"consent_at": string,"consent_by": string,"created_at"?: string,"deal_id": string,"draft_version_id"?: string | null,"file_name": string,"id"?: string,"legal_entity_id": string,"mime": string,"object_path": string,"removed_at"?: string | null,"removed_by"?: string | null,"removed_reason"?: string | null,"request_id": string,"row_version"?: number,"sha256": string,"size_bytes": number,"status"?: string,"stored_at"?: string | null,"traveller_id": string,"traveller_seq": number,"updated_at"?: string,"uploaded_by": string
                   }
                   Update: {
-                    "booking_version_id"?: string | null,"consent_at"?: string,"consent_by"?: string,"created_at"?: string,"deal_id"?: string,"file_name"?: string,"id"?: string,"legal_entity_id"?: string,"mime"?: string,"object_path"?: string,"removed_at"?: string | null,"removed_by"?: string | null,"removed_reason"?: string | null,"request_id"?: string,"row_version"?: number,"sha256"?: string,"size_bytes"?: number,"status"?: string,"stored_at"?: string | null,"traveller_id"?: string,"traveller_seq"?: number,"updated_at"?: string,"uploaded_by"?: string
+                    "booking_version_id"?: string | null,"consent_at"?: string,"consent_by"?: string,"created_at"?: string,"deal_id"?: string,"draft_version_id"?: string | null,"file_name"?: string,"id"?: string,"legal_entity_id"?: string,"mime"?: string,"object_path"?: string,"removed_at"?: string | null,"removed_by"?: string | null,"removed_reason"?: string | null,"request_id"?: string,"row_version"?: number,"sha256"?: string,"size_bytes"?: number,"status"?: string,"stored_at"?: string | null,"traveller_id"?: string,"traveller_seq"?: number,"updated_at"?: string,"uploaded_by"?: string
                   }
                   Relationships: [
                     {
@@ -7155,6 +7155,12 @@ isOneToOne: false
 isOneToOne: false
       referencedRelation: "staff_profiles"
       referencedColumns: ["user_id"]
+    },{
+      foreignKeyName: "traveller_id_proofs_draft_version_fkey"
+      columns: ["legal_entity_id","deal_id","draft_version_id"]
+isOneToOne: false
+      referencedRelation: "booking_versions"
+      referencedColumns: ["legal_entity_id","deal_id","id"]
     },{
       foreignKeyName: "traveller_id_proofs_legal_entity_id_deal_id_booking_versio_fkey"
       columns: ["legal_entity_id","deal_id","booking_version_id"]

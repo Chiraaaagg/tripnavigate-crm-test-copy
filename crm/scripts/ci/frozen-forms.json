@@ -6,7 +6,7 @@
     "'currentSlice' is the slice under way; the guard checks it when no --slice is given. Per slice, 'allow' lists frozen files the slice may add or edit, 'deletes' lists frozen files the slice may only delete (gone from the working tree; once the slice is on main the file is missing at the base too and the entry is history).",
     "Checked by scripts/ci/check-frozen-forms.mjs (CI, pull requests: base origin/main; the run prints the current slice's exceptions). The guard script and its unit test are frozen. Once this file exists at the base it may change in exactly two ways: 'currentSlice' may be set, and new slice entries may be added; every other key, and every slice entry that exists at the base, must stay as it is."
   ],
-  "currentSlice": "batch1-release1",
+  "currentSlice": "batch1-release2",
   "frozen": [
     "src/views/booking-form/**",
     "src/views/b11/**",
@@ -399,6 +399,14 @@
         "src/views/flight/workspace.tsx",
         "src/views/flight/header-forms.tsx",
         "src/views/flight/types.ts",
+        "tests/unit/check-frozen-forms.test.ts"
+      ],
+      "deletes": []
+    },
+    "batch1-release2": {
+      "note": "Batch 1 release 2 (owner approval of 27 December 2026; plan and contract: docs implementation/batch1-workflow-repair-2026-12-27/plan.md and contract-release2.md). Passengers card: while a fix or a change of an accepted booking is open, the rename question, the remove question and the note after a rename use their own sentences. A first draft reads as before. No field, step, validation, saved value or recovery behaviour changes.",
+      "allow": [
+        "src/views/booking-form/passengers-card.tsx",
         "tests/unit/check-frozen-forms.test.ts"
       ],
       "deletes": []

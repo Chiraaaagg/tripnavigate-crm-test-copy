@@ -10,9 +10,12 @@
 --
 -- New (authz, no grant to any API role):
 --   authz.traveller_identity_current(uuid, integer): the accepted passport row of a passenger.
---   authz.traveller_identity_write(uuid, integer, integer, jsonb, text): the one writer of passport
+--   authz.traveller_identity_write(uuid, integer, integer, jsonb, text, text): the one writer of passport
 --     details; body copied from public.traveller_identity_save, 20261210000100:190-352, with the
---     routing by p_route ('editor' or 'desk').
+--     routing by p_route ('editor' or 'desk') and the test of the name the form showed.
+-- New (authenticated only, as the four-argument one):
+--   public.traveller_identity_save(uuid, integer, integer, jsonb, text): the passenger drawer with the
+--     passenger's name as the form showed it. Another name than the stored one answers not_found.
 --
 -- Replaced (same signature, attributes and grants; changed lines marked "B1R2 (20261228000400)"):
 --   public.traveller_identity_save(uuid, integer, integer, jsonb), from 20261210000100:190-352: calls the writer.
@@ -65,7 +68,7 @@ revoke all on function authz.traveller_identity_current(uuid, integer) from publ
 -- the same name: the image, and on the live row the fields this save changed. W6 desk, renamed or removed
 -- in the draft: refused. W7 desk, added in the draft: not found.
 create function authz.traveller_identity_write(p_deal_id uuid, p_seq integer, p_expected_row_version integer, p_fields jsonb,
-  p_route text)
+  p_route text, p_shown_name text)
 returns jsonb
 language plpgsql volatile security definer set search_path = '' as $$
 declare
@@ -131,6 +134,12 @@ begin
   end if;
   select * into v_trav from public.deal_travellers t where t.deal_id = p_deal_id and t.seq = p_seq for update;
   if v_trav.id is null then
+    raise exception 'not_found' using errcode = 'P0002';
+  end if;
+  -- B1R2 (20261228000400): the form names the passenger it showed. Read after the draft and the
+  -- passenger row are held, so a discard or withdraw that ran first is seen.
+  if p_shown_name is not null
+     and authz.traveller_name_key(p_shown_name) is distinct from authz.traveller_name_key(v_trav.full_name) then
     raise exception 'not_found' using errcode = 'P0002';
   end if;
   v_age_before := v_trav.age_years;  -- B2-1
@@ -231,8 +240,6 @@ begin
   -- B1R2 (20261228000400) W5: a desk save on an accepted passenger the draft has touched.
   if v_accepted then
     -- The live row takes only the fields this save changed; every other field stays as the draft has it.
-    -- The table's own checks apply to the result: a date of birth after a marriage date held by the
-    -- draft is refused by the check (23514) and nothing is written. No screen sends that combination.
     if (v_old.date_of_birth, v_old.nationality, v_old.passport_number, v_old.passport_expiry, v_old.date_of_marriage,
         v_old.phone, v_old.email, coalesce(v_old.extra_phones, '{}'::text[]))
        is distinct from (v_dob, v_nat, v_pass, v_exp, v_dom, v_phone, v_email, v_extra) then
@@ -246,6 +253,11 @@ begin
       if v_old.email is distinct from v_email then v_new.email := v_email; end if;
       if coalesce(v_old.extra_phones, '{}'::text[]) is distinct from v_extra then v_new.extra_phones := v_extra; end if;
       v_new.extra_phones := coalesce(v_new.extra_phones, '{}'::text[]);
+      -- B1R2 (20261228000400): the result is checked here, in the function's own words; the table's
+      -- check is never reached with a value the caller did not send.
+      if v_new.date_of_marriage < v_new.date_of_birth then
+        raise exception 'invalid_input' using errcode = '22023', hint = 'dateOfMarriage';
+      end if;
       if v_new.date_of_birth is null and v_new.nationality is null and v_new.passport_number is null
          and v_new.passport_expiry is null and v_new.date_of_marriage is null and v_new.phone is null
          and v_new.email is null and cardinality(v_new.extra_phones) = 0 then
@@ -359,7 +371,7 @@ begin
             else '{}'::jsonb end;
 end;
 $$;
-revoke all on function authz.traveller_identity_write(uuid, integer, integer, jsonb, text)
+revoke all on function authz.traveller_identity_write(uuid, integer, integer, jsonb, text, text)
   from public, anon, authenticated, service_role;
 
 -- ===========================================================================
@@ -372,9 +384,24 @@ language plpgsql volatile security definer set search_path = '' as $$
 begin
   -- B1R2 (20261228000400): one writer; the passenger drawer routes as the draft's editor when the caller may edit the draft.
   return authz.traveller_identity_write(p_deal_id, p_seq, p_expected_row_version, p_fields,
-    case when authz.can_edit_booking_draft(p_deal_id) then 'editor' else 'desk' end);
+    case when authz.can_edit_booking_draft(p_deal_id) then 'editor' else 'desk' end, null);
 end;
 $$;
+
+-- The same command for a form that names the passenger it showed (new signature). No argument has a
+-- default, so a call by name with the four older arguments reaches the function above and never this one.
+create function public.traveller_identity_save(p_deal_id uuid, p_seq integer, p_expected_row_version integer, p_fields jsonb,
+  p_shown_name text)
+returns jsonb
+language plpgsql volatile security definer set search_path = '' as $$
+begin
+  return authz.traveller_identity_write(p_deal_id, p_seq, p_expected_row_version, p_fields,
+    case when authz.can_edit_booking_draft(p_deal_id) then 'editor' else 'desk' end, p_shown_name);
+end;
+$$;
+revoke all on function public.traveller_identity_save(uuid, integer, integer, jsonb, text)
+  from public, anon, authenticated, service_role;
+grant execute on function public.traveller_identity_save(uuid, integer, integer, jsonb, text) to authenticated;
 
 -- ===========================================================================
 -- 4. The Visa work page row (replaces 20261202000140:585)
@@ -563,7 +590,7 @@ begin
         jsonb_strip_nulls(jsonb_build_object(
           'dateOfBirth', to_char(v_ident.date_of_birth, 'YYYY-MM-DD'), 'nationality', v_ident.nationality,
           'passportExpiry', to_char(v_ident.passport_expiry, 'YYYY-MM-DD')))
-        || jsonb_build_object('passportNumber', v_pass), 'desk');
+        || jsonb_build_object('passportNumber', v_pass), 'desk', null);
     end if;
   end if;
 

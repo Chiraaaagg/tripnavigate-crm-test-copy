@@ -20,6 +20,7 @@ import { normaliseResult, type FieldRef, type UiResult } from '../b11/form-kit';
 import type { B11Action, BookNowView } from '../b11/shapes';
 import type { BookingFormActions } from './types';
 import { cardStateOf, reasonRole, refusalReason, SaveRecovery, useAutosave, useCardLatest, useSaveQueue, type SendOutcome } from './autosave-queue';
+import { useChangeMode } from './change-mode-context';
 import { ConfirmDialog } from './confirm-dialog';
 import { HiddenDraftInputs, editableOf, useShownRefusal } from './form-helpers';
 import { useFormToast } from './form-toast';
@@ -118,6 +119,9 @@ export function PassengersCard({
   });
   const [renameBase, setRenameBase] = useState<Pick<BookNowView, 'travellers'> | null>(null);
   const [detached, setDetached] = useState<Array<{ seq: number; fullName: string }>>([]);
+  // Batch 1 release 2: in a change or a fix the accepted booking keeps its passengers and ID files until it is settled.
+  const changeMode = useChangeMode();
+  const revising = changeMode !== null ? 'change' : view.version?.revisesVersionId ? 'fix' : null;
   if (renameBase && renameBase.travellers !== view.travellers) {
     setDetached(idProofsDetachedByRename(renameBase, view));
     setRenameBase(null);
@@ -422,7 +426,7 @@ export function PassengersCard({
             <Notice tone="warning" role="status">
               <ul className="m-0 flex list-none flex-col gap-1 p-0">
                 {detached.map((d) => (
-                  <li key={d.seq}>{ID_PROOF_TEXT.detachedOnRename.replace('{name}', d.fullName || `passenger ${d.seq}`)}</li>
+                  <li key={d.seq}>{(revising ? ID_PROOF_TEXT.replacedWhenApproved : ID_PROOF_TEXT.detachedOnRename).replace('{name}', d.fullName || `passenger ${d.seq}`)}</li>
                 ))}
               </ul>
             </Notice>
@@ -597,9 +601,10 @@ export function PassengersCard({
         onOpenChange={(o) => {
           if (!o) answerRename(false);
         }}
-        title={BOOK_RELIABILITY_TEXT.renameRemovesIdProofs}
+        title={revising ? BOOK_RELIABILITY_TEXT.renameRevisingTitle : BOOK_RELIABILITY_TEXT.renameRemovesIdProofs}
         description={
           <span className="flex flex-col gap-0.5">
+            {revising ? <span>{revising === 'change' ? BOOK_RELIABILITY_TEXT.renameInChange : BOOK_RELIABILITY_TEXT.renameInFix}</span> : null}
             {(renameAsk?.renames ?? []).map((r) => (
               <span key={r.seq}>
                 {r.from} → {r.to}
@@ -617,7 +622,13 @@ export function PassengersCard({
           if (!o) setRemoveKey(null);
         }}
         title={`Remove ${removing?.row?.name.trim() || `passenger ${removeIndex + 1}`} from this booking?`}
-        description="The passenger is removed from this booking draft. Their ID proof files go with them."
+        description={
+          revising === 'change'
+            ? BOOK_RELIABILITY_TEXT.removeInChange
+            : revising === 'fix'
+              ? BOOK_RELIABILITY_TEXT.removeInFix
+              : 'The passenger is removed from this booking draft. Their ID proof files go with them.'
+        }
         confirmLabel="Remove passenger"
         cancelLabel="Keep passenger"
         onConfirm={() => {

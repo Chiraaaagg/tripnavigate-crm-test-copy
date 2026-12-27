@@ -691,7 +691,14 @@ describe('revision drafts (DEC-38)', () => {
       const [adult] = await owner<{ id: string; row_version: number }>(
         `select f.id, f.row_version from public.traveller_id_proofs f join public.deal_travellers t on t.id = f.traveller_id
          where f.deal_id = $1 and t.seq = 1 and f.status = 'stored'`, [DEAL]);
-      await one(OWNER, REMOVE, [adult!.id, adult!.row_version]);
+      // The accepted file stays while the fix is open (Batch 1 release 2).
+      await refused(OWNER, REMOVE, [adult!.id, adult!.row_version], '55000', 'traveller_identity_locked');
+      expect(await owner('select status from public.traveller_id_proofs where id = $1', [adult!.id])).toEqual([{ status: 'stored' }]);
+      expect((await h.readiness(OWNER, opened.versionId)).issues).not.toContain('id_proof_missing');
+      // Another person at the number needs an ID of their own; the confirmed base is still not re-checked.
+      const [now] = await owner<{ rv: number }>('select row_version as rv from public.booking_versions where id = $1', [opened.versionId]);
+      await h.saveTravellers(OWNER, DEAL, now!.rv,
+        TRAVELLERS.map((t) => (t.seq === 1 ? { ...t, fullName: 'Synthetic Traveller Renamed' } : t)));
       expect((await h.readiness(OWNER, opened.versionId)).issues).toContain('id_proof_missing');
       expect((await checklist()).items.find((i) => i.code === 'id_proof_missing')).toMatchObject({ blocking: true, travellerSeqs: [1] });
       expect((await h.readiness(OWNER, base.versionId)).issues).not.toContain('id_proof_missing');

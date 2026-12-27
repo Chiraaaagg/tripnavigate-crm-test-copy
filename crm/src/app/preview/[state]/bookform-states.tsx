@@ -35,6 +35,7 @@ const ACTIONS: BookingFormActions = {
   addReturnFlights: previewBookformReturnsAction,
   refreshFromBitrix: previewBookformRefreshAction,
 };
+export { ACTIONS as BOOKFORM_ACTIONS };
 
 const REFUSING: BookingFormActions = {
   ...ACTIONS,
@@ -132,7 +133,7 @@ function core(view: BookNowView, over: Partial<BookingFormVM> = {}): BookingForm
   });
 }
 
-const OWNER_TRAVELLERS = [
+export const OWNER_TRAVELLERS = [
   ...travellers(false, [[], [], []]).slice(0, 3).map((t, i) => ({ ...t, fullName: ['Sample Traveller A', 'Sample Traveller B', 'Sample Child C'][i]! })),
   { travellerId: 't4', seq: 4, fullName: 'Sample Infant D', type: 'infant' as const, ageYears: 1, specialNeeds: null, identityRequired: false, identity: null, idProofs: [] },
 ];
@@ -149,7 +150,7 @@ function ownerView(over: Partial<BookNowView> = {}): BookNowView {
   });
 }
 
-function ownerCore(view: BookNowView, over: Partial<BookingFormVM> = {}): BookingFormVM {
+export function ownerCore(view: BookNowView, over: Partial<BookingFormVM> = {}): BookingFormVM {
   return core(view, {
     party: { total: 4, children: 1, infants: 1 },
     customerType: 'individual',
@@ -215,7 +216,7 @@ const DEAL_FACTS = { destination: 'Himachal', start: '2026-10-25', end: '2026-10
  * Only the version and checklist differ from the owner example; the form shows the change type and
  * "Save fixed booking" in the submit card of step 3.
  */
-function revisionView(version: Partial<NonNullable<BookNowView['version']>>, checklist: BookNowView['checklist']): BookNowView {
+export function revisionView(version: Partial<NonNullable<BookNowView['version']>>, checklist: BookNowView['checklist']): BookNowView {
   const base = ownerView();
   return ownerView({ version: { ...base.version!, versionNo: 2, revisesVersionId: 'v-base', revisesVersionNo: 1, ...version }, checklist });
 }

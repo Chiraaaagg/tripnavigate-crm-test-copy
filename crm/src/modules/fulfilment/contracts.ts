@@ -506,6 +506,17 @@ export const BOOK_RELIABILITY_TEXT = {
   renameConfirm: 'Change name',
   /** W12 cancel button. */
   renameKeep: 'Keep the old name',
+  /** Batch 1 release 2: the same confirm while a fix or a change is open (the accepted booking keeps its files until then). */
+  renameRevisingTitle: "Change this passenger's name?",
+  renameInChange:
+    "Changing this name replaces this passenger's ID files when the change is approved. An ID you already attached in this change is removed now. Attach the new ID before you send it. If you withdraw the change, nothing changes.",
+  renameInFix:
+    "Changing this name replaces this passenger's ID files when you submit the fix. An ID you already attached in this fix is removed now. Attach the new ID before you submit. If you discard the fix, nothing changes.",
+  /** Batch 1 release 2: the remove confirm while a fix or a change is open. */
+  removeInChange:
+    'If this passenger is on the accepted booking, they stay on it until the change is approved. To undo this, withdraw the change. If you add the person again later, they get a new number, and their ID, passport details and visa papers must be entered again.',
+  removeInFix:
+    'If this passenger is on the accepted booking, they stay on it until you submit the fix. To undo this, discard the fix. If you add the person again later, they get a new number, and their ID, passport details and visa papers must be entered again.',
 } as const;
 
 /**
@@ -2697,6 +2708,12 @@ export const ID_PROOF_TEXT = {
   dealRemoved: 'This Deal was removed in Bitrix; files can’t be changed.',
   /** D3-3: after a passengers save, for a traveller whose name changed (the database detaches its proofs). {name} = the new name. */
   detachedOnRename: 'ID proof removed because the name changed — attach it again for {name}.',
+  /** Batch 1 release 2: the same note while a fix or a change is open. {name} = the new name. */
+  replacedWhenApproved:
+    'Any ID files of the accepted booking stay until this is approved or submitted. An ID attached before the name changed was removed. Attach the new ID for {name}.',
+  /** Batch 1 release 2: "Remove" on a file of the accepted booking while a fix or a change is open. */
+  acceptedFileKept:
+    'This ID file belongs to the accepted booking. It stays until this is approved or submitted. Attach the new ID here; you can remove the old one afterwards. Nothing was removed.',
   consentLabel: 'Customer agreed to share this ID for this booking',
   // BI-04
   consentRequired: 'Tick the customer’s agreement first. Nothing was uploaded.',

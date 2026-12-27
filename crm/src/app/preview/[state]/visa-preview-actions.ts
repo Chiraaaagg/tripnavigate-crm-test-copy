@@ -8,6 +8,7 @@
  */
 
 import { PAYMENTS_MADE_DONE_TEXT } from '@/modules/payments-made/contracts';
+import { VISA_TEXT } from '@/modules/visa/contracts';
 
 type Result = { ok: true; data?: unknown; message: string } | { ok: false; code: string; message: string; fields?: string[] };
 
@@ -30,6 +31,9 @@ export async function vsRowSaved(): Promise<Result> {
 }
 export async function vsRowRefused(): Promise<Result> {
   return no('invalid_input', 'Check the highlighted field.', ['passportNumber']);
+}
+export async function vsRowNameChange(): Promise<Result> {
+  return no('wrong_state', VISA_TEXT.passengerNameChange);
 }
 export async function vsDocAdded(): Promise<Result> {
   return ok('Synthetic preview: document added.', { documentId: 'c1000000-0000-4000-8000-000000009999', rowVersion: 4 });
