@@ -4,6 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { type TestDb, asOwner, claimsFor, createTestDb, expectDbError, resetActor } from '../helpers/db';
 import { SQL, TRIP } from './acc-support';
 import { ACC, DEAL, HOTEL_ITEM, MANAGER, OWNER, PURCHASE, REASON, SQLB, VISA_ITEM, rid } from './acc3-relb-support';
+import { SQL2 } from './acc2-support';
 import { auditHelpers } from './audit-support';
 
 /**
@@ -343,11 +344,10 @@ describe('a draft that stays open', () => {
       const d = await draftOf('fix');
       await edit(d);
       const before = await state();
-      await h.openCancellation(DEAL, MANAGER);
+      const c = await one<{ cancellationId: string; rowVersion: number }>(MANAGER, SQL2.cancelOpen, [DEAL, REASON, rid()]);
+      await one(MANAGER, SQL2.cancelDecide, [c.cancellationId, 'approve', null, c.rowVersion, rid()]);
       await resetActor(db);
-      await h.approveCancellation(DEAL, MANAGER);
-      await resetActor(db);
-      expect((await h.cancellationOf(DEAL))!.status).toBe('approved');
+      expect(await owner('select status from public.deal_cancellations where deal_id = $1', [DEAL])).toEqual([{ status: 'approved' }]);
       expect(await state()).toEqual(before);
       expect(await images()).toEqual(LIVE_IMAGES);
       expect((await versionOf(d.versionId)).status).toBe('draft');
