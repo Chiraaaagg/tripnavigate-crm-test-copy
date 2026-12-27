@@ -106,6 +106,8 @@ describe('schema, grants and defaults', () => {
       // list and download audit (as the CSV's), and the matching upload. All Accounts-only (section 14).
       'accounts_tally_file_create', 'accounts_tally_file_preview', 'accounts_tally_file_download_log', 'accounts_tally_export_left_out',
       'accounts_tally_match_stage', 'accounts_tally_match_apply', 'accounts_tally_match_cancel', 'accounts_tally_match_get',
+      // Issues batch 5 (QU5, 20261220000300): find a Deal or a reported payment by part of the Deal reference.
+      'accounts_deal_search', 'accounts_payment_claims_search',
     ].sort());
   });
 

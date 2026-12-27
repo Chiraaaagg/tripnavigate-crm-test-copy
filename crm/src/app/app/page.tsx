@@ -9,9 +9,10 @@ import { loadFlightHomeCounts } from '@/modules/flight/server/queries';
 import { loadVisaHomeCounts } from '@/modules/visa/server/queries';
 import { loadPurchaseHomeCounts } from '@/modules/procurement/server/booking-change-actions';
 import { loadSupplierPaymentCounts } from '@/modules/payment-approval/server/queries';
+import { loadNoticeCounts } from '@/modules/notices/server/queries';
 import { HomeView } from '@/views/home-view';
 import type { SectionsViewer } from './sections';
-import { accountsDeskLinks, homeWorkRoles, loadSupplierPaymentsFlag, readsSupplierPaymentCounts, shellPermissions } from './shell-permissions';
+import { accountsDeskLinks, homeWorkRoles, loadBillsFlag, loadSupplierPaymentsFlag, readsSupplierPaymentCounts, shellPermissions } from './shell-permissions';
 
 export const metadata: Metadata = { title: 'Home' };
 
@@ -30,7 +31,8 @@ export default async function HomePage() {
   const manager = staff.memberships.some((m) => m.roleCode === 'manager');
   // Declutter (DC5): the Manager's approvals count comes from the narrowed approvals read, the same number as the
   // Approvals page and menu. A refusal or failed read gives null, and Home falls back to the old count.
-  const [financeEntities, myWork, supplierMoney, flight, visa, purchaseChanges, workflow, approvals] = await Promise.all([
+  // Issues batch 5 (QU5, contract 4.2): the Notices row from notice_unread_count; a failed read gives null (no row).
+  const [financeEntities, myWork, supplierMoney, flight, visa, purchaseChanges, workflow, approvals, notices] = await Promise.all([
     financeEnabledEntityIds(staff),
     loadMyWorkCounts(staff).catch(() => null),
     loadSupplierMoneyHomeCounts(staff).catch(() => null),
@@ -40,17 +42,21 @@ export default async function HomePage() {
     staff.memberships.some((m) => m.roleCode === 'purchase') ? loadPurchaseHomeCounts().catch(() => null) : Promise.resolve(null),
     salesOrManager ? loadWorkflowSettings(staff).catch(() => null) : Promise.resolve(null),
     manager ? loadManagerApprovalCounts(staff).catch(() => null) : Promise.resolve(null),
+    loadNoticeCounts(staff).catch(() => null),
   ]);
   const allowed = shellPermissions(staff, financeEntities);
   // Payment approval (batch 3, contract 9.2): supplier_payment_counts for Accounts and Purchase (cached per request:
   // the frame read it for the menu); a failed read hides the rows.
-  const [supplierPayments, canSeeSupplierPayments] = await Promise.all([
+  const [supplierPayments, canSeeSupplierPayments, canSeeBills] = await Promise.all([
     readsSupplierPaymentCounts(staff, financeEntities) ? loadSupplierPaymentCounts(staff).catch(() => null) : Promise.resolve(null),
     loadSupplierPaymentsFlag(staff, financeEntities),
+    // Issues batch 6: the Bills link (public.bills_area_open, cached per request: the frame read it for the menu).
+    loadBillsFlag(staff, financeEntities),
   ]);
   // UX redesign R2: the same menu flags the frame uses (layout.tsx), so Home offers only addresses the menu offers
   // (sections.ts mayOpenAddress). Navigation convenience only; every page still decides access on its own.
-  const sections: SectionsViewer = { ...allowed, ...accountsDeskLinks(staff, financeEntities), canSeeSupplierPayments };
+  // QU5 (contract 4.3): the staff frame always has a notices config (the bell shows on every page), so Notices opens.
+  const sections: SectionsViewer = { ...allowed, ...accountsDeskLinks(staff, financeEntities), canSeeSupplierPayments, canSeeBills, canSeeNotices: true };
   return (
     <HomeView
       displayName={staff.displayName}
@@ -65,6 +71,7 @@ export default async function HomePage() {
       visa={visa}
       purchaseChanges={purchaseChanges}
       sections={sections}
+      noticesUnread={notices?.unreadCount ?? null}
       dealsWork={workflow ? { on: workflow.dealsWorkFilters === true, intakePrompt: workflow.intakePromptEnabled } : null}
       // Echo L10: with no work role (Super Admin) the one primary opens Settings work, not an empty Deals list.
       // Batch 4 (Echo-B L6): only a tab this person may open (the Bitrix connection page refuses Purchase holders).

@@ -1,5 +1,6 @@
+import { z } from 'zod';
 import type { KeptApprovalsRecord } from './commands';
-import type { KeptApprovalsCounts, KeptApprovalsView } from './contracts';
+import { DECIDED_KINDS, type DecidedApprovalRow, type DecidedApprovalsView, type KeptApprovalsCounts, type KeptApprovalsView } from './contracts';
 
 /** DTO allowlist: only the keys the page shows (the schema already strips unknown keys). */
 export function toKeptApprovalsView(r: KeptApprovalsRecord): KeptApprovalsView {
@@ -65,4 +66,64 @@ export function toKeptApprovalsView(r: KeptApprovalsRecord): KeptApprovalsView {
 export function toKeptApprovalsCounts(r: { counts: Omit<KeptApprovalsRecord['counts'], 'supplierPayments'> & { supplierPayments?: number } }): KeptApprovalsCounts {
   const { costs, fares, cancellations, changes, total } = r.counts;
   return { costs, fares, cancellations, changes, supplierPayments: r.counts.supplierPayments ?? 0, total };
+}
+
+/*
+ * QU5 (contract-batch5-queues.md 4.4): the Decided tab. The zod schema is an
+ * allowlist of exactly the keys of DecidedApprovalRow (unknown keys are
+ * stripped); a row of a kind this app does not know is dropped (a later
+ * database may add one). Any other malformed reply gives null, so the page
+ * says the list could not be loaded instead of showing a wrong one.
+ */
+const timestamp = z.string().min(1).refine((v) => !Number.isNaN(Date.parse(v)));
+
+const DecidedRowSchema = z.object({
+  kind: z.enum(DECIDED_KINDS),
+  id: z.uuid(),
+  dealId: z.uuid(),
+  dealReference: z.string().min(1),
+  title: z.string().min(1),
+  refNo: z.string().min(1).nullable(),
+  decision: z.enum(['approved', 'returned']),
+  decidedAt: timestamp,
+  decidedByName: z.string().nullable(),
+  decidedByYou: z.boolean(),
+  raisedByName: z.string().nullable(),
+  raisedByYou: z.boolean(),
+  taskId: z.uuid().nullable(),
+});
+
+const DecidedViewSchema = z.object({
+  days: z.number().int().min(1).max(90),
+  truncated: z.boolean(),
+  items: z.array(z.unknown()),
+});
+
+export function toDecidedApprovalsView(raw: unknown): DecidedApprovalsView | null {
+  const view = DecidedViewSchema.safeParse(raw);
+  if (!view.success) return null;
+  const items: DecidedApprovalRow[] = [];
+  for (const item of view.data.items) {
+    const kind = (item as { kind?: unknown } | null)?.kind;
+    if (typeof kind !== 'string' || !(DECIDED_KINDS as readonly string[]).includes(kind)) continue;
+    const row = DecidedRowSchema.safeParse(item);
+    if (!row.success) return null;
+    const r = row.data;
+    items.push({
+      kind: r.kind,
+      id: r.id,
+      dealId: r.dealId,
+      dealReference: r.dealReference,
+      title: r.title,
+      refNo: r.refNo,
+      decision: r.decision,
+      decidedAt: r.decidedAt,
+      decidedByName: r.decidedByName,
+      decidedByYou: r.decidedByYou,
+      raisedByName: r.raisedByName,
+      raisedByYou: r.raisedByYou,
+      taskId: r.taskId,
+    });
+  }
+  return { days: view.data.days, truncated: view.data.truncated, items };
 }

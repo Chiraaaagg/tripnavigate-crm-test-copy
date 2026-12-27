@@ -116,8 +116,8 @@ export const NOTICE_LINK_KINDS = [
 ] as const;
 export type NoticeLinkKind = (typeof NOTICE_LINK_KINDS)[number];
 
-/** The only params keys the database accepts (staff_notices.params allowlist). */
-export const NOTICE_PARAM_KEYS = ['dealReference', 'department', 'refNo', 'serviceType', 'versionNo', 'status'] as const;
+/** The only params keys the database accepts (staff_notices.params allowlist). QU5 (20261220000400): serviceName. */
+export const NOTICE_PARAM_KEYS = ['dealReference', 'department', 'refNo', 'serviceType', 'versionNo', 'status', 'serviceName'] as const;
 export type NoticeParamKey = (typeof NOTICE_PARAM_KEYS)[number];
 export interface NoticeParams {
   dealReference?: string;
@@ -133,7 +133,15 @@ export interface NoticeParams {
    * declutter: the number of hotels of the approved version on package_approved.
    */
   status?: string;
+  /**
+   * QU5 (20261220000400): a short non-personal name of the task's service (hotel name and city, activity name and
+   * city, visa country, flight routes), 1 to 80 characters, no control character. Only on new task notices.
+   */
+  serviceName?: string;
 }
+
+/** Longest serviceName the database accepts (authz.notice_params_ok). */
+export const NOTICE_SERVICE_NAME_MAX = 80;
 
 export const NOTICE_ACTIONS = ['read', 'done', 'open'] as const;
 export type NoticeMarkAction = (typeof NOTICE_ACTIONS)[number];
@@ -432,6 +440,80 @@ export function noticeText(item: Pick<NoticeItemDTO, 'kind' | 'params' | 'dealRe
     }
   }
 }
+
+// ---------------------------------------------------------------------------
+// QU5 (contract batch 5, 4.6): the second line of a task notice
+// ---------------------------------------------------------------------------
+
+/** Kinds whose notice may carry params.serviceName (the four task notices). */
+export const NOTICE_DETAIL_KINDS: readonly NoticeKind[] = ['task_new', 'task_assigned', 'supplier_confirmed', 'task_completed'];
+
+const SERVICE_TYPE_LABEL: Record<string, string> = {
+  hotel: 'Hotel',
+  transfer: 'Transfer',
+  activity: 'Activity',
+  flight: 'Flight',
+  visa: 'Visa',
+  passport: 'Passport',
+};
+
+/**
+ * Second line for a task notice: "Hotel · Taj Lake Palace · Udaipur". null when nothing to add. noticeText is not
+ * changed (push and pop-up bodies stay as they were). React renders the result as text.
+ */
+export function noticeDetail(item: Pick<NoticeItemDTO, 'kind' | 'params'>): string | null {
+  if (!NOTICE_DETAIL_KINDS.includes(item.kind)) return null;
+  const name = typeof item.params.serviceName === 'string' ? item.params.serviceName.trim() : '';
+  if (name === '') return null;
+  const type = typeof item.params.serviceType === 'string' ? item.params.serviceType : '';
+  const label = Object.hasOwn(SERVICE_TYPE_LABEL, type) ? SERVICE_TYPE_LABEL[type] : null;
+  return label ? `${label} · ${name}` : name;
+}
+
+// ---------------------------------------------------------------------------
+// QU5 (contract batch 5, 4.6 and 5.5): the Notices page
+// ---------------------------------------------------------------------------
+
+export const NOTICES_PAGE_PATH = '/app/notices';
+export const NOTICES_PAGE_VIEWS = ['unread', 'all'] as const;
+export type NoticesPageView = (typeof NOTICES_PAGE_VIEWS)[number];
+
+/** `?view=` of /app/notices: 'all', else Unread (anything else, a list or nothing). */
+export function parseNoticesPageView(value: string | string[] | undefined): NoticesPageView {
+  return value === 'all' ? 'all' : 'unread';
+}
+
+/** Address of a tab of the Notices page (Unread keeps the bare address). */
+export function noticesPageHref(view: NoticesPageView): string {
+  return view === 'all' ? `${NOTICES_PAGE_PATH}?view=all` : NOTICES_PAGE_PATH;
+}
+
+/** Every string of the Notices page (contract 5.5). */
+export const NOTICES_PAGE_TEXT = {
+  title: 'Notices',
+  description: 'What happened on your work, newest first. The bell keeps sound and alerts.',
+  tabsLabel: 'Notice views',
+  unread: 'Unread',
+  all: 'All',
+  unreadCount: (n: number) => `${n} unread`,
+  urgent: 'Urgent',
+  urgentHelp: 'Stays until you open it or press Done',
+  normal: 'New',
+  markAllRead: 'Mark all read',
+  markedAll: 'All normal notices marked read. Urgent ones stay until opened or Done.',
+  emptyTitle: 'No unread notices',
+  emptyText: 'New work and decisions show here. Your work lists on Home always show everything.',
+  allCaption: 'Last 30 days, newest first',
+  showOlder: 'Show older',
+  allEmpty: 'No notices in the last 30 days.',
+  loading: 'Loading notices',
+  failedTitle: 'Notices could not be loaded',
+  failedText: 'Nothing was changed. Reload the page.',
+  offTitle: 'Notices are switched off',
+  offText: 'Your work lists on Home show everything that needs you.',
+  goHome: 'Go to Home',
+  bellLink: 'Open the Notices page',
+} as const;
 
 /** The grouped line of normal notices of one Deal (section 9.4). */
 export function groupedText(count: number, dealReference: string): string {

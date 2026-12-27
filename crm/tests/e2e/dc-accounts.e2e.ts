@@ -58,8 +58,8 @@ test.describe('DC4 Packages to approve', () => {
     await expect(row).toContainText('Waiting for approval');
     await expect(row).toContainText('Approve or return the package');
     await expect(row.getByRole('link', { name: 'Open package SYN-DEL-001' })).toHaveAttribute('href', /\?tab=package$/);
-    // The search stays honest: an exact reference only.
-    await expect(main.getByRole('searchbox', { name: 'Find a deal by its exact reference' })).toHaveAttribute('placeholder', 'Exact deal reference');
+    // Issues batch 5 (QU5): the search finds part of a reference.
+    await expect(main.getByRole('searchbox', { name: 'Find a deal by its reference' })).toHaveAttribute('placeholder', 'Deal reference, for example 12345');
     for (const gone of ['Receipts to verify', 'second Accounts person', 'Why are the amounts separate?']) await expect(main, gone).not.toContainText(gone);
     await pillsHaveIconAndWord(page);
   });
@@ -265,7 +265,7 @@ test.describe('DC4 switches Off: the new action is disabled with one plain line'
 });
 
 test.describe('DC4 Customer payments', () => {
-  test('own page: filters, the six columns, a Check button, and the receipts left unchecked', async ({ page }) => {
+  test('own page: filters, the seven columns, a Check button, and the receipts left unchecked', async ({ page }) => {
     await open(page, 'dc-accounts-customer-payments');
     const main = page.getByRole('main');
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Customer payments');
@@ -274,7 +274,8 @@ test.describe('DC4 Customer payments', () => {
     await expect(filters.getByRole('link')).toHaveText([/^To check/, /^Checked/, /^Money not found/, /^All/]);
     await expect(filters.getByRole('link', { name: /^To check/ })).toHaveAttribute('aria-current', 'page');
     const table = main.getByRole('table');
-    await expect(table.getByRole('columnheader')).toHaveText(['Payment', 'Paid on', 'Amount', 'Status', 'Next step', 'Reported by']);
+    // QU5: a "Waiting on" column between Next step and Reported by.
+    await expect(table.getByRole('columnheader')).toHaveText(['Payment', 'Paid on', 'Amount', 'Status', 'Next step', 'Waiting on', 'Reported by']);
     await expect(table.getByRole('link', { name: 'Check the payment on SYN-DEL-001' })).toHaveAttribute('href', /\/app\/accounts\/deals\/.+\?tab=receipts#claim-cl1$/);
     await expect(table).toContainText('To check');
     const unchecked = page.getByRole('region', { name: 'Receipts left unchecked' });

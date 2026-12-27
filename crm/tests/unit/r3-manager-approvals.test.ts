@@ -79,12 +79,12 @@ describe('Manager · Approvals page', () => {
     expect(html).toContain('Trip cancellation charges could not be loaded');
     expect(html).toContain('Changes after confirmation could not be loaded');
     expect(html).toContain('Nothing was changed. Reload the page.');
-    expect(html).not.toContain('Nothing waiting for you');
+    expect(html).not.toContain('Nothing to approve');
   });
 
   it('shows the empty state when nothing waits anywhere', () => {
     const html = render();
-    expect(html).toContain('Nothing waiting for you');
+    expect(html).toContain('Nothing to approve');
     expect(html).toContain('Costs above budget, cancellation charges and changes after confirmation appear here.');
     expect(html).not.toContain('data-testid="approvals-total"');
   });
@@ -98,7 +98,8 @@ describe('Manager · Approvals page', () => {
   it('own request: the actions are shown disabled with the reason (the database refuses it anyway)', () => {
     const html = render({ costs: [cost({ canApprove: false })] });
     expect(html).toContain('You can’t approve your own price. Another Manager decides.');
-    expect(html).not.toMatch(/<form[^>]*>[^]*?Approve/);
+    // Issues batch 5 (QU5): the page now has a search form above the list, so look for Approve inside any one form.
+    expect(html).not.toMatch(/<form[^>]*>(?:(?!<\/form>)[^])*?Approve/);
     // Review P3-6: shown disabled but still focusable (aria-disabled, in no form), so keyboard users reach the reason.
     expect(html).toContain('aria-disabled="true"');
   });

@@ -143,7 +143,12 @@ export function toTallyExports(r: Out<typeof TallyExportsSchema>): TallyExportsV
 }
 
 export function toAdminAccountsSettings(r: Out<typeof AdminAccountsSettingsSchema>): AdminAccountsSettingsView {
-  return { ...r, candidates: r.candidates.map((c) => ({ ...c })) };
+  return {
+    ...r,
+    candidates: r.candidates.map((c) => ({ ...c })),
+    ...(r.billPilotBranchIds ? { billPilotBranchIds: [...r.billPilotBranchIds] } : {}),
+    ...(r.branches ? { branches: r.branches.map((b) => ({ ...b })) } : {}),
+  };
 }
 
 export function toTallyMapping(r: Out<typeof TallyMappingSchema>): TallyMappingView {

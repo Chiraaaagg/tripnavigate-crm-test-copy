@@ -6,7 +6,7 @@
     "'currentSlice' is the slice under way; the guard checks it when no --slice is given. Per slice, 'allow' lists frozen files the slice may add or edit, 'deletes' lists frozen files the slice may only delete (gone from the working tree; once the slice is on main the file is missing at the base too and the entry is history).",
     "Checked by scripts/ci/check-frozen-forms.mjs (CI, pull requests: base origin/main; the run prints the current slice's exceptions). The guard script and its unit test are frozen. Once this file exists at the base it may change in exactly two ways: 'currentSlice' may be set, and new slice entries may be added; every other key, and every slice entry that exists at the base, must stay as it is."
   ],
-  "currentSlice": "IS234",
+  "currentSlice": "B6",
   "frozen": [
     "src/views/booking-form/**",
     "src/views/b11/**",
@@ -369,6 +369,26 @@
         "src/views/b11/claim-proofs.tsx",
         "src/views/b11/accounts-claims.tsx",
         "src/components/ui/search-combobox.tsx"
+      ],
+      "deletes": []
+    },
+    "QU5": {
+      "note": "Issues batch 5, queues, Home and notices (owner's issues doc v2 of 16 December 2026, items 27, 23 and 22; plan docs implementation/crm-issues-2026-12-12/plan.md Batch 5 and contract-batch5-queues.md, approved by the owner on 16 December 2026 with all recommended answers). Accounts Customer payments gets a Deal reference search and a 'Waiting on' word (src/views/b11/accounts-claims.tsx). Every other field, step, validation, saved value and recovery behaviour stays.",
+      "allow": [
+        "src/views/b11/accounts-claims.tsx",
+        "tests/unit/check-frozen-forms.test.ts"
+      ],
+      "deletes": []
+    },
+    "B6": {
+      "note": "Issues batch 6, price per service, hotel voucher sent by Sales and bills at Completed (owner's issues doc v2 of 16 December 2026, items 09, 10, 19 and 25; plan docs implementation/crm-issues-2026-12-12/plan-batch6-billing.md and contract-batch6-billing.md, approved by the owner on 16 December 2026 with the answers recorded there: cost optional, a separate discount line on a service Sales picks, bookings already in the CRM left as they are, one release). Book now step 3 gets the 'Price per service' card (new src/views/booking-form/service-prices-card.tsx) in place of the Package price card for bookings started while the 'Price per service' switch is On; bookings on the Package price card keep it unchanged (package-price-card.tsx is not edited). The ready list gains the 'Price for each service' row for those bookings. Accounts review shows each service's price read only. Every switch is Off at release; with it Off every field, step, validation, saved value and recovery behaviour stays. src/views/b11/accounts-claims.tsx is batch 5's QU5 change (merged into this branch ahead of main); batch 6 does not edit it.",
+      "allow": [
+        "src/views/booking-form/service-prices-card.tsx",
+        "src/views/booking-form/booking-form-screen.tsx",
+        "src/views/booking-form/ready-list.tsx",
+        "src/views/b11/accounts-review.tsx",
+        "src/views/b11/accounts-claims.tsx",
+        "tests/unit/check-frozen-forms.test.ts"
       ],
       "deletes": []
     }

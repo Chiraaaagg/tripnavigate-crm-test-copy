@@ -306,7 +306,7 @@ export function TaskHistoryPanel({ history }: { history: TaskHistoryVM }) {
 }
 
 // ---------------------------------------------------------------------------
-// Lists: Not taken · Mine · All (counts from the rows already on the page)
+// Lists: New tasks · My tasks · Completed · All (QU5; counts from the rows already on the page)
 // ---------------------------------------------------------------------------
 
 export function QueueShowTabs({
@@ -333,7 +333,7 @@ export function QueueShowTabs({
   variant?: TabsVariant;
 }) {
   const items: TabItem[] = queueShowsFor(canTakeTasks).map((s) => ({
-    // QF desk counts: a taker's landing tab depends on their open work, so each taker tab names itself (queueShowParam).
+    // QF / QU5: the landing tab depends on the viewer's work, so every tab link names its tab (queueShowParam).
     href: queueAddress(basePath, { show: queueShowParam(s, canTakeTasks), q: keep?.q, sort: keep?.sort }),
     label: (
       <>
@@ -347,18 +347,19 @@ export function QueueShowTabs({
   return <Tabs label={label} className="mb-4" variant={variant} items={[...items, ...extra]} tour="queue-tabs" />;
 }
 
+/** QU5 (contract 5.1): the words of an empty tab of a non-empty list. All cannot be empty then; it reads as New tasks. */
+export const QUEUE_EMPTY_TEXT: Record<QueueShow, { title: string; description: string }> = {
+  not_taken: { title: 'No new tasks', description: 'Every task has been taken. Open All to see who has each one.' },
+  mine: { title: 'You have no open tasks', description: 'Open New tasks to take one.' },
+  completed: { title: 'Nothing completed yet', description: 'Finished tasks appear here.' },
+  all: { title: 'No new tasks', description: 'Every task has been taken. Open All to see who has each one.' },
+};
+
 /** Empty list (DA-273) or an empty tab of a non-empty list. */
 export function QueueEmpty({ icon, anyTasks, show, serviceWords }: { icon: LucideIcon; anyTasks: boolean; show: QueueShow; serviceWords: string }) {
   if (!anyTasks) {
     return <EmptyState icon={icon} headingLevel={2} title="No tasks here yet" description={`Tasks appear after Sales submits a booking with ${serviceWords}.`} />;
   }
-  return (
-    <EmptyState
-      icon={icon}
-      headingLevel={2}
-      /* QF desk counts: Mine holds open work only (finished tasks are under All). */
-      title={show === 'mine' ? 'No open tasks of yours' : 'Nothing waiting to be taken'}
-      description={show === 'mine' ? 'Finished tasks are under All. Open the Not taken tab to pick one up.' : 'Open the All tab to see who has each task.'}
-    />
-  );
+  const text = QUEUE_EMPTY_TEXT[show];
+  return <EmptyState icon={icon} headingLevel={2} title={text.title} description={text.description} />;
 }

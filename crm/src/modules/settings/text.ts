@@ -164,6 +164,19 @@ export const SWITCH_WORDS: Record<WorkflowSettingKey | BitrixSwitchKey, SwitchWo
     on: 'Purchase asks for each supplier payment, the branch Manager approves it, then Accounts pays and records it. Flight and Visa keep recording their own payments.',
     off: 'Each desk records its own payments. Payment requests already waiting or approved still finish.',
   },
+  // Issues batch 6 (contract 4 and 10.5): two company-wide switches, Off until the owner approves each. Both need a reason.
+  service_prices: {
+    title: 'Price per service',
+    detail: 'New bookings are priced service by service. Bookings already started keep the Package price card.',
+    on: 'New bookings started in Book now are priced service by service: each service gets a markup and, where known, its cost, and the Deal total is their sum less any discount. Bookings already started keep the Package price card.',
+    off: 'New bookings use the Package price card. Bookings already priced service by service keep their prices and their card.',
+  },
+  sales_sends_voucher: {
+    title: 'Sales sends hotel voucher',
+    detail: "Purchase makes the voucher available; the Deal's Sales person sends it when the Deal is fully paid.",
+    on: "Purchase uploads the hotel's voucher and marks it ready. The Deal's Sales person or the branch Manager sends it to the customer by e-mail and WhatsApp once the Deal is fully paid and every payment is checked.",
+    off: 'Marking a voucher ready sends it to the customer, as before. A voucher marked ready while this was on and not sent yet is sent from the Purchase task.',
+  },
   // Declutter (DC6): shorter wording, bookings only (quotations are hidden).
   prefill_auto_fill: {
     title: 'Fill new bookings from Bitrix',

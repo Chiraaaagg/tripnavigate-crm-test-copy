@@ -58,6 +58,11 @@ export interface NoticeRealtime {
 export interface NoticesConfig {
   api: NoticeApi;
   realtime: NoticeRealtime | null;
+  /**
+   * Issues batch 6: the frame's canSeeBills (public.bills_area_open). False: bill notices (customer_document,
+   * deal_documents links) show without "Open" while customer documents is Off. Left out: links as before.
+   */
+  billsOpen?: boolean;
   /** Preview gallery only: start from this inbox and never call the network. */
   preview?: {
     inbox: NoticeInboxDTO;

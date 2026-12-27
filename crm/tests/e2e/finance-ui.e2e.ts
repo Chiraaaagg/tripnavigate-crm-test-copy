@@ -394,7 +394,7 @@ test.describe('Phase 5A keyboard', () => {
     await open(page, 'finance-queue-lookup-found');
     const filters = page.getByRole('navigation', { name: 'Package filters' });
     await expect(filters.getByRole('link', { name: /^Waiting for approval/ })).toHaveAttribute('aria-current', 'page');
-    const input = page.getByRole('searchbox', { name: 'Find a deal by its exact reference' });
+    const input = page.getByRole('searchbox', { name: 'Find a deal by its reference' });
     await expect(input).toHaveValue('SYN-JDH-009');
     await input.focus();
     await page.keyboard.press('Tab');

@@ -379,6 +379,9 @@ export const AdminAccountsSettingsSchema = z.object({
   writeOffLimitPaise: paise.optional(),
   tallyXmlEnabled: z.boolean().optional(),
   tallyCompanyName: z.string().nullable().optional(),
+  // Issues batch 6 (20261221000410): the billing pilot branches and the company's branches (Settings › Bills).
+  billPilotBranchIds: z.array(z.uuid()).optional(),
+  branches: z.array(z.object({ branchId: z.uuid(), code: z.string().nullable(), name: z.string() })).optional(),
   rowVersion: z.number().int().nonnegative(),
   updatedAt: timestamp.nullable(),
   candidates: z.array(z.object({ userId: z.uuid(), name: z.string() })),

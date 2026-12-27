@@ -512,7 +512,7 @@ test.describe('real Accounts browser journey (Phase 5B Milestone A section 8, de
       await expect(row.getByRole('link', { name: `Open package ${deal1.ref}` })).toHaveAttribute('href', `/app/accounts/deals/${ids.d1}?tab=package`);
       await expect(a.getByRole('row').filter({ hasText: deal2.ref })).toHaveCount(0);
       const main = a.getByRole('main');
-      await main.getByRole('searchbox', { name: 'Find a deal by its exact reference' }).fill(deal2.ref);
+      await main.getByRole('searchbox', { name: 'Find a deal by its reference' }).fill(deal2.ref);
       await main.getByRole('button', { name: 'Search', exact: true }).click();
       const lookup = main.locator('[data-slot="accounts-lookup"]');
       await expect(lookup).toContainText(`${deal2.ref} · ${deal2.title}`);

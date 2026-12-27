@@ -80,6 +80,15 @@ import { renderAcc3TallyState } from './acc3-tally-states';
 import { renderAcc3AlertsState } from './acc3-alerts-states';
 import { renderAcc3RatesState } from './acc3-rates-states';
 import { renderAcc3ChangesState } from './acc3-changes-states';
+// Issues batch 5 (QU5): desk tabs and Home rows, Manager approvals, Notices page, Google review.
+import { renderQu5DesksState } from './qu5-desks-states';
+import { renderQu5ApprovalsState } from './qu5-approvals-states';
+import { renderQu5NoticesState } from './qu5-notices-states';
+import { renderQu5ReviewState } from './qu5-review-states';
+// Issues batch 6: Book now "Price per service" card, Deal "Hotel vouchers" card, Bills screens.
+import { renderB6BookformState } from './b6-bookform-states';
+import { renderB6VouchersState } from './b6-vouchers-states';
+import { renderB6BillsState } from './b6-bills-states';
 
 /**
  * LOCAL DESIGN-REVIEW GALLERY. Renders the real view components with synthetic
@@ -904,7 +913,8 @@ async function render(state: string): Promise<ReactNode> {
       // B1: intake, services, Flight queue, Home counts and workflow switches.
       // B1.1: Book now, claims, department forms, Visa & Passport desk.
       // Batch 4 of the owner's issues list (BN3): places, flights and cars, advance question and proof.
-      return renderBn3PlacesState(state) ?? renderBn3FlightCarState(state) ?? renderBn3AdvanceState(state) ?? renderPaAccountsState(state) ?? renderPaDeskState(state) ?? renderDcPurgeState(state) ?? renderDcAccountsState(state) ?? renderWalkthroughState(state) ?? renderPhoneSearchState(state) ?? renderDealsFiltersState(state) ?? renderAcc3MessagesState(state) ?? renderAcc3BillsState(state) ?? renderAcc3WriteoffState(state) ?? renderAcc3TallyState(state) ?? renderAcc3AlertsState(state) ?? renderAcc3RatesState(state) ?? renderAcc3ChangesState(state) ?? renderAcc2DocsState(state) ?? renderAcc2RefundState(state) ?? renderAcc2SupplierState(state) ?? renderAcc2SettingsState(state) ?? renderAcc2CancelState(state) ?? renderAccState(state) ?? renderVisaState(state) ?? renderFlightState(state) ?? renderPbState(state) ?? renderPurchaseMoneyState(state) ?? renderVnState(state) ?? renderBatch5SearchState(state) ?? renderBatch4SettingsState(state) ?? renderBatch4DeptState(state) ?? renderBatch4AccountsState(state) ?? renderBookformState(state) ?? renderDealWorkspaceState(state) ?? renderBatch3State(state) ?? renderB12QuoteState(state) ?? renderB12ItinState(state) ?? renderB11BookState(state) ?? renderB11WorkState(state) ?? renderB1State(state) ?? renderBookingState(state) ?? renderProcurementState(state) ?? renderIntakeState(state) ?? renderLeadIntakeState(state) ?? renderFinanceState(state);
+      // Issues batch 6 first: its book form states (bookform-sp-*--finish) must not reach renderBookformState.
+      return renderB6BookformState(state) ?? renderB6VouchersState(state) ?? renderB6BillsState(state) ?? renderQu5DesksState(state) ?? renderQu5ApprovalsState(state) ?? renderQu5NoticesState(state) ?? renderQu5ReviewState(state) ?? renderBn3PlacesState(state) ?? renderBn3FlightCarState(state) ?? renderBn3AdvanceState(state) ?? renderPaAccountsState(state) ?? renderPaDeskState(state) ?? renderDcPurgeState(state) ?? renderDcAccountsState(state) ?? renderWalkthroughState(state) ?? renderPhoneSearchState(state) ?? renderDealsFiltersState(state) ?? renderAcc3MessagesState(state) ?? renderAcc3BillsState(state) ?? renderAcc3WriteoffState(state) ?? renderAcc3TallyState(state) ?? renderAcc3AlertsState(state) ?? renderAcc3RatesState(state) ?? renderAcc3ChangesState(state) ?? renderAcc2DocsState(state) ?? renderAcc2RefundState(state) ?? renderAcc2SupplierState(state) ?? renderAcc2SettingsState(state) ?? renderAcc2CancelState(state) ?? renderAccState(state) ?? renderVisaState(state) ?? renderFlightState(state) ?? renderPbState(state) ?? renderPurchaseMoneyState(state) ?? renderVnState(state) ?? renderBatch5SearchState(state) ?? renderBatch4SettingsState(state) ?? renderBatch4DeptState(state) ?? renderBatch4AccountsState(state) ?? renderBookformState(state) ?? renderDealWorkspaceState(state) ?? renderBatch3State(state) ?? renderB12QuoteState(state) ?? renderB12ItinState(state) ?? renderB11BookState(state) ?? renderB11WorkState(state) ?? renderB1State(state) ?? renderBookingState(state) ?? renderProcurementState(state) ?? renderIntakeState(state) ?? renderLeadIntakeState(state) ?? renderFinanceState(state);
   }
 }
 

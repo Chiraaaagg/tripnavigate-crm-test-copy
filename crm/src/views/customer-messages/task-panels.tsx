@@ -10,7 +10,7 @@ import { BlockedButton, CommandButton, DialogAction } from '@/views/accounts-des
 import type { DeskResult } from '@/views/accounts-desk/desk-kit';
 import { whenText } from '@/views/accounts-desk/labels';
 import { CHANNEL_LABEL, SEND_STATE_WORD, boardingPassDue } from './labels';
-import { BOARDING_PASS_NOT_LINKED_TEXT } from '@/modules/customer-messages/contracts';
+import { BOARDING_PASS_NOT_LINKED_TEXT, VOUCHER_READY_TEXT } from '@/modules/customer-messages/contracts';
 import type { TaskCustomerFiles } from '@/modules/customer-messages/dto';
 import type { BoardingPassSlot, ChannelSendState, TaskCustomerMessageStatus, VoucherFile } from './types';
 
@@ -21,7 +21,47 @@ import type { BoardingPassSlot, ChannelSendState, TaskCustomerMessageStatus, Vou
  * flight, with the urgent "due" banner 24 hours before departure. The send
  * state is all the department sees (LD9): never the message, address or
  * any amount.
+ *
+ * Issues batch 6 (contract 10.4, switch `sales_sends_voucher`): with the
+ * switch On, "Ready for customer" only makes the file available to Sales,
+ * who sends it once the Deal is fully paid; the panel says so. With the
+ * switch Off it is today's panel, plus the drain rule of contract section 4:
+ * a file marked ready while the switch was On and never sent shows "Ready,
+ * not sent" with "Send to customer", which runs "Ready for customer" again
+ * (the database queues it once). Which files were marked while On comes from
+ * the database (`heldForSales`, public.task_vouchers_held_for_sales); without
+ * it no file gets the button, so the Off panel is exactly today's. No selling or payment word reaches this
+ * panel either way.
  */
+
+/** Panel words per state of the `sales_sends_voucher` switch (contract 10.4). */
+export const VOUCHER_PANEL_TEXT = {
+  off: {
+    description: 'The hotel voucher the customer receives by e-mail and WhatsApp. Upload it, check it, then press “Ready for customer”. The CRM sends it; you see only whether it went.',
+    fold: 'The file is private. It goes to the customer only after you press “Ready for customer”.',
+    okTitle: 'Queued for the customer',
+  },
+  on: {
+    description: 'The hotel voucher Sales sends to the customer once the Deal is fully paid. Upload it, check it, then press “Ready for customer”.',
+    fold: 'The file is private. Sales sends it to the customer after you press “Ready for customer”.',
+    /** The whole success line, exactly once (contract 10.4; review M2): no title, no server message. */
+    okText: VOUCHER_READY_TEXT.salesSends,
+  },
+  notSent: 'Ready, not sent',
+  sendNow: 'Send to customer',
+} as const;
+
+/**
+ * Switch Off drain (contract section 4): a ready file with no message row for
+ * its event key. The send-state read gives "not sent" on both channels only
+ * when no message exists (authz.cmsg_send_state with the message switch On).
+ */
+export function voucherReadyNotSent(file: Pick<VoucherFile, 'evidenceId' | 'readyAt'>, status: TaskCustomerMessageStatus | null | 'error'): boolean {
+  if (!file.readyAt || !status || status === 'error') return false;
+  const item = status.items.find((i) => i.evidenceId === file.evidenceId);
+  if (!item) return false;
+  return item.email.state === 'not_sent' && item.whatsapp.state === 'not_sent';
+}
 
 const FILE_ACCEPT = 'application/pdf,image/jpeg,image/png,image/webp';
 const FILE_HINT = 'PDF, JPEG, PNG or WebP, up to 4 MB.';
@@ -68,6 +108,8 @@ export function CustomerVoucherPanel({
   files,
   status,
   actions,
+  salesSends = false,
+  heldForSales = [],
   preview,
 }: {
   taskId: string;
@@ -77,8 +119,13 @@ export function CustomerVoucherPanel({
   files: VoucherFile[];
   status: TaskCustomerMessageStatus | null | 'error';
   actions: Partial<VoucherActions> | null;
+  /** Batch 6: the `sales_sends_voucher` switch (absent = Off, today's panel). */
+  salesSends?: boolean;
+  /** Batch 6 drain rule: evidence ids marked ready while the switch was On and never queued (absent = none). */
+  heldForSales?: readonly string[];
   preview?: { uploadOpen?: boolean; uploadState?: DeskResult | null; ready?: { evidenceId: string; state: DeskResult } };
 }) {
+  const words = salesSends ? VOUCHER_PANEL_TEXT.on : VOUCHER_PANEL_TEXT.off;
   const block = !supplierConfirmed ? 'Available once the supplier has confirmed this booking.' : !canWork ? 'Only the Purchase person on this task can add the voucher.' : null;
   const readyCount = files.filter((f) => f.readyAt).length;
   return (
@@ -88,7 +135,7 @@ export function CustomerVoucherPanel({
       icon={<Ticket aria-hidden="true" className="size-4 text-faint" />}
       description={files.length === 0 ? 'No voucher for the customer yet' : `${files.length} ${files.length === 1 ? 'file' : 'files'}, ${readyCount} ready for the customer`}
     >
-      <p className="m-0 text-copy">The hotel voucher the customer receives by e-mail and WhatsApp. Upload it, check it, then press “Ready for customer”. The CRM sends it; you see only whether it went.</p>
+      <p className="m-0 text-copy">{words.description}</p>
       {status === 'error' ? (
         <Notice tone="warning" role="status">
           <p>The send state could not be loaded just now. Reload the page.</p>
@@ -109,6 +156,23 @@ export function CustomerVoucherPanel({
                     Ready for customer — marked by {f.readyByName ?? 'a Purchase person'} on {whenText(f.readyAt)}
                   </p>
                   <SendState status={status === 'error' ? null : status} evidenceId={f.evidenceId} />
+                  {!salesSends && heldForSales.includes(f.evidenceId) && voucherReadyNotSent(f, status) ? (
+                    <div className="flex flex-col items-start gap-2" data-slot="voucher-not-sent">
+                      <p className="m-0 text-sm font-medium text-ink">{VOUCHER_PANEL_TEXT.notSent}</p>
+                      <CommandButton
+                        action={actions?.markReady}
+                        fields={{ taskId, evidenceId: f.evidenceId }}
+                        label={VOUCHER_PANEL_TEXT.sendNow}
+                        pendingLabel="Sending…"
+                        variant="primary"
+                        // The server's line alone: "Queued for the customer." (drained) or "already marked ready".
+                        okTitle=""
+                        blockedReason={block}
+                        initialState={preview?.ready?.evidenceId === f.evidenceId ? preview.ready.state : null}
+                        ariaLabel={`${VOUCHER_PANEL_TEXT.sendNow}: ${f.fileName}`}
+                      />
+                    </div>
+                  ) : null}
                 </>
               ) : (
                 <CommandButton
@@ -117,7 +181,8 @@ export function CustomerVoucherPanel({
                   label="Ready for customer"
                   pendingLabel="Marking…"
                   variant="primary"
-                  okTitle="Queued for the customer"
+                  okTitle={salesSends ? undefined : VOUCHER_PANEL_TEXT.off.okTitle}
+                  okText={salesSends ? VOUCHER_PANEL_TEXT.on.okText : undefined}
                   blockedReason={block}
                   initialState={preview?.ready?.evidenceId === f.evidenceId ? preview.ready.state : null}
                   ariaLabel={`Ready for customer: ${f.fileName}`}
@@ -132,7 +197,7 @@ export function CustomerVoucherPanel({
         buttonVariant={files.length === 0 ? 'primary' : 'secondary'}
         blockedReason={block}
         title="Upload the customer voucher"
-        description="The file is private. It goes to the customer only after you press “Ready for customer”."
+        description={words.fold}
         primaryLabel="Upload"
         pendingLabel="Uploading…"
         action={actions?.upload}

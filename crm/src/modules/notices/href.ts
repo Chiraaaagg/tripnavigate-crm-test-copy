@@ -24,7 +24,20 @@ function dealRef(item: { dealReference: string | null }): string {
 
 type NoticeHrefItem = Pick<NoticeItemDTO, 'link' | 'department' | 'dealReference'> & Partial<Pick<NoticeItemDTO, 'kind' | 'dealId'>>;
 
-export function noticeHref(item: NoticeHrefItem): string | null {
+/**
+ * What the caller knows about the viewer. `billsOpen` (issues batch 6, public.bills_area_open for the signed-in
+ * person, the staff frame's canSeeBills): false while customer documents is Off for every company where they read
+ * bills, so a bill notice shows its text without a link, like a notice of a closed area. Left out (push, older
+ * callers): the link is shown and the target page decides.
+ */
+export interface NoticeHrefOptions {
+  billsOpen?: boolean;
+}
+
+const BILL_LINKS: ReadonlySet<string> = new Set(['customer_document', 'deal_documents']);
+
+export function noticeHref(item: NoticeHrefItem, options: NoticeHrefOptions = {}): string | null {
+  if (options.billsOpen === false && item.link && BILL_LINKS.has(item.link.kind)) return null;
   const href = linkHref(item);
   return href !== null && isHiddenAddress(href) ? null : href;
 }
@@ -72,9 +85,10 @@ function linkHref(item: NoticeHrefItem): string | null {
     // Accounts phase 3 (8.6): 40 the Deal documents card (Documents tab since UX redesign R2), 43 / 44 the
     // Deal messages card (Messages tab since R2), 41 / 42 small balances, 46 Settings > Customer messages
     // (timer state). Declutter: while Customer documents is hidden the Deal page has no documents card, so a
-    // document notice shows without a link.
+    // document notice shows without a link. Issues batch 6 (contract section 9, 10.6): reopened as Bills; the
+    // Deal's bills card sits on its Documents tab, under the file list (contract 10.3).
     case 'deal_documents':
-      return isHiddenArea('customer_documents') ? null : `/app/deals/${id}?tab=documents#customer-documents`;
+      return isHiddenArea('customer_documents') ? null : `/app/deals/${id}?tab=documents`;
     case 'deal_messages':
       return `/app/deals/${id}?tab=messages#customer-messages`;
     case 'small_balances':

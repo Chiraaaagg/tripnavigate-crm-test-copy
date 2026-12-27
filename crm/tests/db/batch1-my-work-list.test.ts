@@ -86,6 +86,8 @@ describe('my_work_counts keeps its keys and adds draftsToContinue', () => {
         visaTasksWaiting: null, claimsToProcess: null, expensesToReview: null, draftsToContinue: 2,
         // Batch 3 (20261123000100, FP-081): two new keys, every earlier key unchanged.
         quotationDraftsToFinish: 0, acceptedQuotesToLink: 0,
+        // Issues batch 5 (20261220000100): four new keys, null without the Purchase or Visa role.
+        purchaseTasksNew: null, purchaseTasksMine: null, visaTasksNew: null, visaTasksMine: null,
       });
       expect((await counts(MANAGER)).draftsToContinue).toBe(3);
       for (const actor of [PURCHASE, DESK, ACCOUNTS, SUPER]) {

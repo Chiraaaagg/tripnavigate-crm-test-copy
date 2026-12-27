@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { SectionTabs } from '@/components/ui/section-tabs';
-import { ACCOUNTS_CLAIMS_FILTERS, type AccountsClaimsFilter } from '@/modules/finance/contracts';
-import { loadAccountsQueue, loadClaimsQueue } from '@/modules/finance/server/queries';
+import { ACCOUNTS_CLAIMS_FILTERS, isAccountsSearchText, type AccountsClaimsFilter } from '@/modules/finance/contracts';
+import { loadAccountsQueue, loadClaimsQueue, searchClaimsQueue } from '@/modules/finance/server/queries';
 import { requireStaff } from '@/modules/identity/server/session';
 import { B11NotInstalledView } from '@/views/b11/book-views';
 import { AccountsClaimsListView } from '@/views/b11/accounts-claims';
@@ -23,16 +23,27 @@ const first = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v
  * counts them (claimsToProcess + receiptsToVerify). That list is a second
  * read (accounts_queue, awaiting_verification); if it fails, the page shows
  * the reported payments alone.
+ *
+ * QU5 (contract 4.5, 5.4): `?ref=` (2 to 60 characters) narrows the list to
+ * Deal references containing the text (accounts_payment_claims_search). A
+ * search reads no "Receipts left unchecked" list and ignores `after` (the
+ * search has no pages); the filter tabs keep `ref`.
  */
-export default async function AccountsClaimsPage({ searchParams }: { searchParams: Promise<{ filter?: string | string[]; after?: string | string[] }> }) {
+export default async function AccountsClaimsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ filter?: string | string[]; after?: string | string[]; ref?: string | string[] }>;
+}) {
   const staff = await requireStaff();
   const sp = await searchParams;
   const raw = first(sp.filter);
   const filter: AccountsClaimsFilter = (ACCOUNTS_CLAIMS_FILTERS as readonly string[]).includes(raw ?? '') ? (raw as AccountsClaimsFilter) : 'reported';
-  const after = first(sp.after) ?? null;
-  const withUnchecked = filter === 'reported' && after === null;
+  const typed = (first(sp.ref) ?? '').trim().slice(0, 60);
+  const reference = isAccountsSearchText(typed) ? typed : '';
+  const after = reference ? null : (first(sp.after) ?? null);
+  const withUnchecked = !reference && filter === 'reported' && after === null;
   const [page, unchecked] = await Promise.all([
-    financeRead(() => loadClaimsQueue(staff, filter, after)),
+    financeRead(() => (reference ? searchClaimsQueue(staff, filter, reference) : loadClaimsQueue(staff, filter, after))),
     withUnchecked ? financeRead(() => loadAccountsQueue(staff, 'awaiting_verification', null)).catch(() => null) : Promise.resolve(null),
   ]);
   if (!page.ok) {
@@ -40,8 +51,9 @@ export default async function AccountsClaimsPage({ searchParams }: { searchParam
     return <FinanceUnavailableView code={page.code} title="Customer payments" />;
   }
   if (!page.value) return <B11NotInstalledView title="Customer payments" text="Customer payments are not available on this CRM yet." />;
-  const hrefs = Object.fromEntries(ACCOUNTS_CLAIMS_FILTERS.map((f) => [f, `/app/accounts/claims?filter=${f}`])) as Record<AccountsClaimsFilter, string>;
-  const moreHref = page.value.nextAfter ? `/app/accounts/claims?filter=${filter}&after=${encodeURIComponent(page.value.nextAfter)}` : null;
+  const refPart = reference ? `&ref=${encodeURIComponent(reference)}` : '';
+  const hrefs = Object.fromEntries(ACCOUNTS_CLAIMS_FILTERS.map((f) => [f, `/app/accounts/claims?filter=${f}${refPart}`])) as Record<AccountsClaimsFilter, string>;
+  const moreHref = !reference && page.value.nextAfter ? `/app/accounts/claims?filter=${filter}&after=${encodeURIComponent(page.value.nextAfter)}` : null;
   // Redesign R4 (D5): the section tab strip, with the menu's own flags (no new database read). It renders
   // nothing while the section has one tab. The view (src/views/b11/accounts-claims.tsx) is a frozen form file,
   // so the strip sits above its header.
@@ -54,6 +66,7 @@ export default async function AccountsClaimsPage({ searchParams }: { searchParam
         filter={filter}
         hrefs={hrefs}
         moreHref={moreHref}
+        search={{ value: reference, clearHref: `/app/accounts/claims?filter=${filter}` }}
         unchecked={unchecked?.ok ? <UncheckedReceiptsList items={unchecked.value.items} hasMore={unchecked.value.hasMore} /> : undefined}
       />
     </>

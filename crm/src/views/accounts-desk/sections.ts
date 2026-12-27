@@ -23,9 +23,17 @@ import type { ShellViewer } from '@/views/StaffShell';
  * "Supplier payments" (/app/accounts/supplier-payments), for Accounts while
  * the area is open (canSeeSupplierPayments); it leaves the retired Money out
  * list. tests/unit/pa-sections.test.ts proves it.
+ *
+ * Issues batch 6 (contract section 9; bl-brief item 8): the Customer
+ * documents address (/app/accounts/documents) is open again as "Bills", its
+ * own section with one tab, for Accounts and, read only, the branch Manager
+ * (the same rule as the old Customer documents link). It leaves the retired
+ * Money in list. The section shows only while customer documents (Settings ›
+ * Accounts) is On for a company where the person reads bills (canSeeBills,
+ * public.bills_area_open), so with the switch Off the menu is as before.
  */
 
-export type AccountsSectionKey = 'to-check' | 'customer-payments' | 'supplier-payments';
+export type AccountsSectionKey = 'to-check' | 'customer-payments' | 'supplier-payments' | 'bills';
 
 /** Sections removed by the declutter; hidden pages still name them. They have no tabs. */
 export type RetiredAccountsSectionKey = 'money-in' | 'money-out' | 'cash-bank' | 'records' | 'tally';
@@ -33,7 +41,7 @@ export type RetiredAccountsSectionKey = 'money-in' | 'money-out' | 'cash-bank' |
 /** The menu flags a tab depends on (the same names as ShellViewer). */
 export type AccountsSectionViewer = Pick<
   ShellViewer,
-  'canUseAccounts' | 'canCheckCustomers' | 'canSeeAccountsDesk' | 'canSeeBranchMoney' | 'canSeeOwnDues' | 'canSeeSupplierPayments'
+  'canUseAccounts' | 'canCheckCustomers' | 'canSeeAccountsDesk' | 'canSeeBranchMoney' | 'canSeeOwnDues' | 'canSeeSupplierPayments' | 'canSeeBills'
 >;
 
 export interface AccountsTab {
@@ -78,6 +86,13 @@ export const ACCOUNTS_SECTIONS: ReadonlyArray<AccountsSection & { key: AccountsS
       },
     ],
   },
+  // Issues batch 6 (contract section 9): Accounts › Bills; the branch Manager reads it (bills_by_deal decides again).
+  // Only while customer documents is On for their company (canSeeBills, public.bills_area_open).
+  {
+    key: 'bills',
+    label: 'Bills',
+    tabs: [{ href: '/app/accounts/documents', label: 'Bills', visible: (v) => deskOrBranch(v) && !!v.canSeeBills }],
+  },
 ];
 
 /**
@@ -90,7 +105,7 @@ export const RETIRED_ACCOUNTS_SECTIONS: ReadonlyArray<AccountsSection & { key: R
     label: 'Money in',
     tabs: [
       { href: '/app/accounts/dues', label: 'Dues', visible: (v) => deskOrBranch(v) || !!v.canSeeOwnDues },
-      { href: '/app/accounts/documents', label: 'Customer documents', visible: deskOrBranch },
+      // Issues batch 6: /app/accounts/documents moved to the open "Bills" section above.
       { href: '/app/accounts/refunds', label: 'Refunds', visible: desk },
       { href: '/app/accounts/small-balances', label: 'Small balances', visible: deskOrBranch },
     ],

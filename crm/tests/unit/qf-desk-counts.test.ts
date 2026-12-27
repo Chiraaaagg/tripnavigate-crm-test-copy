@@ -104,11 +104,12 @@ describe('tab links name their tab for a taker', () => {
     expect(deskToolbarKeep(true, { show: 'not_taken' })).toEqual({ show: 'not_taken' });
   });
 
-  it('the Manager keeps the bare address for All and ?show=not_taken for Not taken', () => {
-    expect(queueShowParam('all', false)).toBeNull();
-    expect(queueShowHref('/app/purchase', 'all', false)).toBe('/app/purchase');
+  it('QU5: the Manager\'s tab links name their tab too (All included); the bare address still opens All', () => {
+    expect(queueShowParam('all', false)).toBe('all');
+    expect(queueShowHref('/app/purchase', 'all', false)).toBe('/app/purchase?show=all');
     expect(queueShowHref('/app/purchase', 'not_taken', false)).toBe('/app/purchase?show=not_taken');
-    expect(deskToolbarKeep(false, { show: 'all' })).toBeUndefined();
+    expect(deskToolbarKeep(false, { show: 'all' })).toEqual({ show: 'all' });
+    expect(parseQueueShow(undefined, false)).toBe('all');
   });
 });
 
@@ -135,7 +136,11 @@ describe('badge rule: the menu badge equals the Home desk row on all three desks
     const hr = homeRolesOf(roles);
     const rows = withoutCoveredRows([...homeRows(w, hr), ...supplierMoneyRows(m, hr), ...flightRows(flight, null, hr)]);
     const desk = (r: (typeof rows)[number]) =>
-      (r.key === 'waitingForMe' && r.label !== HOME_ROW_LABEL.acrossRoles) || r.key === 'purchaseTasksNotTaken' || r.key === 'visaTasksWaiting' || r.key === 'flightDealsNotTaken';
+      (r.key === 'waitingForMe' && r.label !== HOME_ROW_LABEL.acrossRoles) || r.key === 'purchaseTasksNotTaken' || r.key === 'visaTasksWaiting';
+    // QU5: a desk with split counts has two rows, New tasks and My tasks; together they are the desk count.
+    const SPLIT = ['purchaseTasksNew', 'purchaseTasksMine', 'visaTasksNew', 'visaTasksMine', 'flightDealsNotTaken', 'flightDealsMine'];
+    const split = rows.filter((r) => r.href.split('?')[0] === href && SPLIT.includes(r.key));
+    if (split.length > 0) return split.reduce((a, r) => a + r.count, 0);
     const row = rows.find((r) => r.href.split('?')[0] === href && desk(r));
     return row?.count;
   }
@@ -199,6 +204,15 @@ describe('badge rule: the menu badge equals the Home desk row on all three desks
     const badge = menuCountsFrom({ myWork: w }, roles)['/app/visa'];
     expect(badge).toBe(2);
     expect(badge).toBe(homeDeskCount('/app/visa', w, money({}), null, roles));
+  });
+
+  it('QU5: with the split counts the Purchase badge is New tasks plus My tasks, whatever other roles share waitingForMe', () => {
+    for (const roles of [{ ...NONE, purchase: true }, { ...NONE, purchase: true, visa: true }, { ...NONE, purchase: true, accounts: true, bookings: true }]) {
+      const w = work({ waitingForMe: 12, draftsToContinue: 1, visaTasksWaiting: 2, purchaseTasksNew: 2, purchaseTasksMine: 1 });
+      const badge = menuCountsFrom({ myWork: w, supplierMoney: PURCHASE_MONEY }, roles)['/app/purchase'];
+      expect(badge).toBe(3);
+      expect(badge).toBe(homeDeskCount('/app/purchase', w, PURCHASE_MONEY, null, roles));
+    }
   });
 
   it('Home\'s "not taken yet" Purchase row opens the Not taken tab by name', () => {

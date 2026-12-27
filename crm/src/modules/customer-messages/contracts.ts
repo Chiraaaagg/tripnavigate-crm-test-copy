@@ -134,6 +134,8 @@ export const MESSAGE_ERROR_STATES = {
   already_confirmed: '55000',
   task_closed: '55000',
   already_recorded: '55000',
+  // Issues batch 6 (contract 6.8): deal_hotel_voucher_send while "Sales sends hotel voucher" is Off.
+  feature_off: '55000',
 } as const;
 export type MessageErrorCode = keyof typeof MESSAGE_ERROR_STATES;
 
@@ -149,6 +151,7 @@ export const MESSAGE_ERROR_TEXT: Readonly<Record<MessageErrorCode | 'session' | 
   already_confirmed: 'This booking is already confirmed with the supplier.',
   task_closed: 'This task is closed.',
   already_recorded: 'This file already belongs to another passenger or flight.',
+  feature_off: 'Sending hotel vouchers from the Deal is switched off. Nothing was sent.',
   upload_failed: 'The file could not be saved. Please try again.',
   session: 'Your session ended. Sign in again.',
 });
@@ -156,9 +159,28 @@ export const MESSAGE_ERROR_TEXT: Readonly<Record<MessageErrorCode | 'session' | 
 export const NOT_READY_HINT_TEXT: Readonly<Record<string, string>> = Object.freeze({
   file: 'Upload the voucher file first and wait until it is stored.',
   not_confirmed: 'The supplier has not confirmed this booking yet.',
+  // Issues batch 6 (contract 6.8 and 10.3): deal_hotel_voucher_send refuses not_ready with the gate code as hint.
+  not_approved: 'Accounts has not approved this package yet.',
+  cancelled: 'This booking is being cancelled.',
+  payment_to_check: 'A payment is waiting for Accounts to check.',
+  cheque_not_cleared: 'A cheque has not cleared yet.',
+  balance_due: 'Balance still due. The voucher can be sent when the Deal is fully paid.',
 });
 
 export const NOT_FOUND_DEAL_TEXT = 'No Deal with this reference in this company.';
+
+/**
+ * "Ready for customer" result lines (purchase_voucher_mark_ready outcome; issues batch 6, contract 10.4).
+ * `created` and `existing` are today's words (switch Off). `salesSends` is the frozen line with the
+ * `sales_sends_voucher` switch On, shown once and exactly (the panel passes it as the whole success line).
+ * `drained` answers "Send to customer" on a file held for Sales while the switch is Off (outcome `updated`).
+ */
+export const VOUCHER_READY_TEXT = Object.freeze({
+  created: 'Voucher marked ready for the customer.',
+  existing: 'This voucher is already marked ready.',
+  drained: 'Queued for the customer.',
+  salesSends: 'Voucher marked ready. Sales will send it.',
+} as const);
 
 /** Boarding pass stored (and queued) but the passenger / flight link was refused: no re-upload. */
 export const BOARDING_PASS_NOT_LINKED_TEXT = 'Saved and sent; not linked to this passenger.';
@@ -193,6 +215,8 @@ export const MESSAGE_FIELD = {
   file: 'file',
   sectorId: 'sectorId',
   passengerSeq: 'passengerSeq',
+  /** Issues batch 6: the vouchers sent by one "Send to customer" press (one value per evidence id). */
+  evidenceIds: 'evidenceIds',
 } as const;
 
 /** The Super Admin page of customer messages and the timer (track U). */
@@ -205,3 +229,69 @@ export type MessageActionResult<T = undefined> =
 /** Provider settings the owner saves in Vercel (names only; values never leave the server). */
 export const PROVIDER_KEYS = ['RESEND_API_KEY', 'RESEND_WEBHOOK_SECRET', 'INTERAKT_API_KEY', 'INTERAKT_WEBHOOK_SECRET', 'TIMER_SECRET'] as const;
 export type ProviderKey = (typeof PROVIDER_KEYS)[number];
+
+// ---------------------------------------------------------------------------
+// Hotel voucher sent by Sales (issues batch 6, item 25)
+// ---------------------------------------------------------------------------
+// Contract: Tripnavigate-docs implementation/crm-issues-2026-12-12/
+// contract-batch6-billing.md sections 6.8, 8.1 and 10.3 (frozen 16 December
+// 2026). Database: crm/supabase/migrations/20261221000300_hv_voucher.sql
+// (public.deal_hotel_vouchers, public.deal_hotel_voucher_send). No amount is
+// carried anywhere in these shapes.
+
+/** authz.hv_gate codes, in the order the gate checks them; null = the voucher may be sent. */
+export const HV_GATE_CODES = ['not_approved', 'cancelled', 'payment_to_check', 'cheque_not_cleared', 'balance_due'] as const;
+export type HvGateCode = (typeof HV_GATE_CODES)[number];
+
+/** One hotel task of the Deal and its voucher file. */
+export interface DealHotelVoucherRow {
+  taskId: string;
+  itemNo: number;
+  hotelName: string;
+  /** YYYY-MM-DD, or null when not known. */
+  checkIn: string | null;
+  checkOut: string | null;
+  taskStatus: 'not_started' | 'in_progress' | 'supplier_confirmed' | 'completed';
+  /** The file Purchase marked ready for the customer; null when none yet. */
+  voucher: { evidenceId: string; fileName: string; readyAt: string; readyByName: string | null } | null;
+  /** Send state per channel for the voucher's event key (authz.cmsg_send_state words); null when no voucher is ready. */
+  message: { email: SendState; whatsapp: SendState } | null;
+  /** Latest time the voucher's hotel_voucher message was sent (lead insert, 17 December 2026); null when never sent or no voucher yet. */
+  sentAt: string | null;
+}
+
+/** public.deal_hotel_vouchers: null for anyone who may not send or read it (Purchase, Flight and Visa included). */
+export interface DealHotelVouchers {
+  /** workflow_settings.sales_sends_voucher. Off: the card shows the files and their message state only, no button. */
+  switchOn: boolean;
+  /** The caller may press "Send to customer" (Deal's Sales owner or the branch Manager); false for Accounts (read only). */
+  canSend: boolean;
+  gate: HvGateCode | null;
+  hotels: DealHotelVoucherRow[];
+}
+
+/** public.deal_hotel_voucher_send result. */
+export interface DealHotelVoucherSendResult {
+  outcome: 'queued' | 'nothing_queued';
+  /** Messages really queued to go out. */
+  queued: number;
+  /** Rows written but not sent: no usable email or WhatsApp (skipped), or opted out (stopped). */
+  skipped: number;
+  stopped: number;
+  reason: 'message_off' | 'already_sent' | 'not_deliverable' | 'failed' | null;
+}
+
+/** Issues batch 6 (contract 10.3): result texts of "Send to customer" on the Deal's "Hotel vouchers" card. */
+export const VOUCHER_SEND_TEXT = {
+  queued: 'Sent to the customer.',
+  message_off: 'The hotel voucher message is switched Off in Settings. Nothing was sent.',
+  already_sent: 'These vouchers were already sent. Nothing new was sent.',
+  not_deliverable: 'Not sent: the customer has no usable email or WhatsApp, or has opted out.',
+  failed: 'Not sent: the message could not be queued. Try again.',
+} as const;
+
+/** The line shown after "Send to customer": "Sent to the customer." only when a message was really queued. */
+export function voucherSendMessage(result: Pick<DealHotelVoucherSendResult, 'queued' | 'reason'>): string {
+  if (result.queued > 0) return VOUCHER_SEND_TEXT.queued;
+  return VOUCHER_SEND_TEXT[result.reason ?? 'already_sent'];
+}

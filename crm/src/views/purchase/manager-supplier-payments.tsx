@@ -9,7 +9,7 @@ import { cn, focusRing } from '@/components/ui/cn';
 import { Notice } from '@/components/ui/notice';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { dayText } from '@/lib/format';
-import { APPROVAL_GROUP_TEXT } from '@/modules/approvals/contracts';
+import { APPROVAL_GROUP_TEXT, waitingOnText } from '@/modules/approvals/contracts';
 import { formatPaise } from '@/modules/deals/dto';
 import {
   PA_FIELD,
@@ -141,6 +141,10 @@ export function ManagerSupplierPaymentsGroup({
                       </span>
                     ) : null}
                     {r.note ? <span className="mt-1 block max-w-[24rem] text-sm whitespace-pre-wrap wrap-break-word text-copy">Note: {r.note}</span> : null}
+                    {/* QU5 (contract 5.2): who the request waits on, as on the other To approve groups. */}
+                    <span className="block text-sm text-quiet" data-slot="waiting-on">
+                      {waitingOnText(r.canDecide)}
+                    </span>
                   </TableCell>
                   <TableCell label={cDeal}>
                     <Link href={`/app/deals/${r.dealId}`} className={cn(linkClass, 'whitespace-nowrap')}>

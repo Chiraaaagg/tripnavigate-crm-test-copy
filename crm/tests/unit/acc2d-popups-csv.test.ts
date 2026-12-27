@@ -149,11 +149,12 @@ describe('8.3 / 8.6 new kinds: templates and links', () => {
     const dealId = 'd0000000-0000-4000-8000-000000000001';
     const href = (kind: NoticeItemDTO['kind'], link: NoticeItemDTO['link']) => noticeHref({ kind, link, dealId, department: null, dealReference: 'BX-1001' });
     expect(href('refund_to_approve', { kind: 'refund', id })).toBe('/app/approvals?tab=refunds');
-    // Declutter DC0: the Refunds and Customer documents pages are hidden areas, so their notices show no link.
+    // Declutter DC0: the Refunds page is a hidden area, so its notices show no link. Issues batch 6: Customer
+    // documents is open again as Accounts › Bills, so a document notice opens the Bills list for its Deal.
     expect(href('refund_payout_due', { kind: 'refund', id })).toBeNull();
     // Review 2 H6: the Deal's refund card is gone while Refunds is hidden, so this notice has no link either.
     expect(href('refund_paid', { kind: 'refund', id })).toBeNull();
-    expect(href('document_to_release', { kind: 'customer_document', id })).toBeNull();
+    expect(href('document_to_release', { kind: 'customer_document', id })).toBe('/app/accounts/documents?dealReference=BX-1001');
     expect(href('supplier_refund_due', { kind: 'supplier_refund', id })).toBeNull();
     expect(href('cancellation_to_approve', { kind: 'cancellation', id })).toBe('/app/approvals');
     expect(href('trip_cancelled', { kind: 'cancellation', id: dealId })).toBe(`/app/deals/${dealId}`);

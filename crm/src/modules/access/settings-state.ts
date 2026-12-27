@@ -37,6 +37,9 @@ export const WORKFLOW_SWITCH_KEYS = [
   'receipt_one_person',
   // Payment approval (issues batch 3; migration 20261218000100): also from dc_switch_states().
   'supplier_payment_approval',
+  // Issues batch 6 (migration 20261221000100): price per service and Sales sends hotel voucher, from dc_switch_states().
+  'service_prices',
+  'sales_sends_voucher',
 ] as const;
 export type WorkflowSwitchKey = (typeof WORKFLOW_SWITCH_KEYS)[number];
 
@@ -227,8 +230,14 @@ async function invoke(client: RpcClient, fn: string): Promise<unknown> {
   return result.data;
 }
 
-/** The three declutter change-over switches (build contract section 1) and supplier payment approval (issues batch 3). */
-export const DC_SWITCH_KEYS = ['package_single_approval', 'payments_tracking', 'receipt_one_person', 'supplier_payment_approval'] as const;
+/**
+ * The three declutter change-over switches (build contract section 1), supplier payment approval (issues batch 3)
+ * and the two issues batch 6 switches (migration 20261221000100): every key public.dc_switch_states() answers.
+ */
+export const DC_SWITCH_KEYS = [
+  'package_single_approval', 'payments_tracking', 'receipt_one_person', 'supplier_payment_approval',
+  'service_prices', 'sales_sends_voucher',
+] as const;
 export type DcSwitchKey = (typeof DC_SWITCH_KEYS)[number];
 
 const DcSectionSchema = z.object({

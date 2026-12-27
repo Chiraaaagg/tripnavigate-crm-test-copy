@@ -68,7 +68,8 @@ test.describe('DC5 Approvals: layout', () => {
   test('a group with nothing waiting is not shown; the empty state names the three kinds', async ({ page }) => {
     await openReady(page, 'dc-approvals-empty');
     const main = page.locator('main');
-    await expect(main).toContainText('Nothing waiting for you');
+    // Issues batch 5 (QU5): the empty state's title is "Nothing to approve".
+    await expect(main).toContainText('Nothing to approve');
     await expect(main).toContainText('Costs above budget, cancellation charges and changes after confirmation appear here.');
     await expect(main.getByRole('table')).toHaveCount(0);
   });
@@ -99,7 +100,8 @@ test.describe('DC5 Approvals: decisions', () => {
     const count = await approves.count();
     expect(count).toBeGreaterThan(0);
     for (let i = 0; i < count; i++) await expect(approves.nth(i)).toHaveAttribute('aria-disabled', 'true');
-    await expect(main.locator('form')).toHaveCount(0);
+    // QU5: the Deal reference search is a GET form; no decision form is on the page.
+    await expect(main.locator('form:not([role="search"])')).toHaveCount(0);
   });
 
   test('Details opens the drawer with the facts and a Note box; Escape closes it and focus returns', async ({ page }) => {

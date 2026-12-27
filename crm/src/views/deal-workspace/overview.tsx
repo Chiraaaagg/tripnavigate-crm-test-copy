@@ -5,6 +5,7 @@ import { cn, focusRing } from '@/components/ui/cn';
 import { NotEntered, SummaryList, SummaryRow } from '@/components/ui/summary-list';
 import type { DealOverviewVM } from '@/modules/deals/workspace-contract';
 import { BitrixName } from '../list-parts';
+import { GoogleReviewLine } from './google-review';
 
 /*
  * Overview tab (DE-02, FP-020, D-14, D-15, D-19; R2 one-screen summary,
@@ -15,6 +16,7 @@ import { BitrixName } from '../list-parts';
  * date, "why you can see this deal", sync times and the lock note are gone.
  * Money appears only when the route built `overview.money` (never for
  * Purchase, Flight or Visa). Team keeps kind words only (no staff names).
+ * Issues batch 5: a "Google review" row after Team when the route read it.
  */
 
 const LINK = cn('rounded-chip font-semibold text-brand-strong underline decoration-1 underline-offset-4 hover:text-brand-deep', focusRing);
@@ -97,6 +99,12 @@ export function DealOverviewTab({ overview }: { overview: DealOverviewVM }) {
                 </ul>
               )}
             </SummaryRow>
+            {/* QU5 (contract batch 5, 5.6): only when the route passed the read (confirmed booking, allowed reader). */}
+            {overview.googleReview ? (
+              <SummaryRow label="Google review">
+                <GoogleReviewLine review={overview.googleReview} />
+              </SummaryRow>
+            ) : null}
             {bitrix ? (
               <SummaryRow label="Bitrix">
                 <span className="wrap-anywhere" data-slot="overview-bitrix">

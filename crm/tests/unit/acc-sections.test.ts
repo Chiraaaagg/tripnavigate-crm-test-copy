@@ -32,10 +32,13 @@ import { legacyMenuHrefs } from './helpers/legacy-menu';
  * remain, Packages to approve and Customer payments. The five removed
  * sections keep their frozen tab lists in RETIRED_ACCOUNTS_SECTIONS for the
  * strips of the hidden pages only; every one of their tabs is a hidden area.
+ * Issues batch 6 (contract section 9): "Bills" (/app/accounts/documents) is
+ * open again as its own section, for Accounts and the branch Manager, only
+ * while customer documents is On for their company (canSeeBills).
  */
 
 const app = join(resolve(dirname(fileURLToPath(import.meta.url)), '../..'), 'src/app');
-const FLAGS = ['canUseAccounts', 'canCheckCustomers', 'canSeeAccountsDesk', 'canSeeBranchMoney', 'canSeeOwnDues', 'canSeeSupplierPayments'] as const;
+const FLAGS = ['canUseAccounts', 'canCheckCustomers', 'canSeeAccountsDesk', 'canSeeBranchMoney', 'canSeeOwnDues', 'canSeeSupplierPayments', 'canSeeBills'] as const;
 
 function combinations(): AccountsSectionViewer[] {
   const out: AccountsSectionViewer[] = [];
@@ -58,22 +61,25 @@ const shell = (v: AccountsSectionViewer, extra: Partial<ShellViewer> = {}): Shel
 /**
  * The menu before R1: its Accounts addresses (the Accounts group and the Sales "Dues" link) less the hidden areas.
  * Payment approval (batch 3): Supplier payments is open again, but only while canSeeSupplierPayments (counts.open).
+ * Issues batch 6: Bills (/app/accounts/documents) is open again, but only while canSeeBills (bills_area_open).
  */
 function menuAccountsHrefs(viewer: ShellViewer): string[] {
   return legacyMenuHrefs(viewer)
     .filter((href) => href.startsWith('/app/accounts') && !isHiddenAddress(href))
     .filter((href) => href !== '/app/accounts/supplier-payments' || !!viewer.canSeeSupplierPayments)
+    .filter((href) => href !== '/app/accounts/documents' || !!viewer.canSeeBills)
     .sort();
 }
 
 describe('Accounts sections', () => {
-  it('are the two declutter sections plus Supplier payments (batch 3), in order', () => {
+  it('are the two declutter sections plus Supplier payments (batch 3) and Bills (batch 6), in order', () => {
     expect(ACCOUNTS_SECTIONS.map((s) => [s.key, s.label, s.tabs.map((t) => [t.href, t.label])])).toEqual([
       ['to-check', 'Packages to approve', [['/app/accounts', 'Packages to approve']]],
       ['customer-payments', 'Customer payments', [['/app/accounts/claims', 'Customer payments']]],
       ['supplier-payments', 'Supplier payments', [['/app/accounts/supplier-payments', 'Supplier payments']]],
+      ['bills', 'Bills', [['/app/accounts/documents', 'Bills']]],
     ]);
-    expect(ACCOUNTS_SECTION_KEYS).toEqual(['to-check', 'customer-payments', 'supplier-payments']);
+    expect(ACCOUNTS_SECTION_KEYS).toEqual(['to-check', 'customer-payments', 'supplier-payments', 'bills']);
   });
 
   it('keep the removed sections only for the hidden pages, and every one of their tabs is a hidden area', () => {
@@ -103,9 +109,14 @@ describe('Accounts sections', () => {
     },
   );
 
-  it('give no section to a Sales person with own dues, a branch Manager or a Customers checker alone (all hidden)', () => {
+  it('give no section to a Sales person with own dues, a branch Manager or a Customers checker alone (all hidden); Bills only while it is open (batch 6)', () => {
     expect(accountsSectionsFor({ canSeeOwnDues: true })).toEqual([]);
+    // Issues batch 6: Bills shows only while customer documents is On for their company (canSeeBills).
     expect(accountsSectionsFor({ canSeeBranchMoney: true })).toEqual([]);
+    expect(accountsSectionsFor({ canSeeAccountsDesk: true })).toEqual([]);
+    expect(accountsSectionsFor({ canSeeBranchMoney: true, canSeeBills: true }).map((s) => s.key)).toEqual(['bills']);
+    expect(accountsSectionsFor({ canSeeAccountsDesk: true, canSeeBills: true }).map((s) => s.key)).toEqual(['bills']);
+    expect(accountsSectionsFor({ canSeeOwnDues: true, canSeeBills: true })).toEqual([]);
     expect(accountsSectionsFor({ canCheckCustomers: true })).toEqual([]);
     expect(accountsSectionsFor({ canUseAccounts: true }).map((s) => s.key)).toEqual(['to-check', 'customer-payments']);
     expect(accountsSectionsFor({ canSeeSupplierPayments: true })).toEqual([]);
@@ -120,6 +131,8 @@ describe('Accounts sections', () => {
     expect(accountsTabOf('/app/accounts')?.tab.label).toBe('Packages to approve');
     expect(accountsTabOf('/app/accounts?filter=all')?.tab.label).toBe('Packages to approve');
     expect(accountsTabOf('/app/accounts/claims?status=reported')?.tab.label).toBe('Customer payments');
+    // Issues batch 6: the Pilot check page sits under Bills.
+    expect(accountsTabOf('/app/accounts/documents/pilot')?.section.key).toBe('bills');
     expect(accountsTabOf('/app/accounts/small-balances/monthly', RETIRED_ACCOUNTS_SECTIONS)?.section.key).toBe('money-in');
     expect(accountsTabOf('/app/accounts/tally/exports/x/left-out', RETIRED_ACCOUNTS_SECTIONS)?.section.key).toBe('tally');
     // The Accounts view of a Deal has its own record tabs; it falls under Packages to approve by address only.
@@ -159,10 +172,11 @@ describe('<SectionTabs>', () => {
     expect(out).not.toMatch(/\sstyle="/);
   });
 
-  it('shows nothing for the two kept sections (one tab each)', () => {
+  it('shows nothing for the one-tab sections', () => {
     expect(html({ section: 'to-check', currentHref: '/app/accounts', viewer: accounts })).toBe('');
     expect(html({ section: 'customer-payments', currentHref: '/app/accounts/claims', viewer: accounts })).toBe('');
     expect(html({ section: 'supplier-payments', currentHref: '/app/accounts/supplier-payments', viewer: { ...accounts, canSeeSupplierPayments: true } })).toBe('');
+    expect(html({ section: 'bills', currentHref: '/app/accounts/documents', viewer: accounts })).toBe('');
   });
 
   it('shows only the tabs the viewer may open, and nothing for a one-tab section', () => {

@@ -31,11 +31,19 @@ const f = financeHelpers(() => db);
 const counts = async (actor = OWNER) => {
   // Batch 3 (20261123000100) adds quotationDraftsToFinish and acceptedQuotesToLink; their own tests are in
   // batch1-my-work-list.test.ts and batch3-referral.test.ts.
-  const { draftsToContinue, quotationDraftsToFinish, acceptedQuotesToLink, ...rest } = await one<MyWorkCounts & {
+  // Issues batch 5 (20261220000100) adds the four split desk keys; their own tests are in qu5-work-counts.test.ts.
+  const {
+    draftsToContinue, quotationDraftsToFinish, acceptedQuotesToLink,
+    purchaseTasksNew, purchaseTasksMine, visaTasksNew, visaTasksMine, ...rest
+  } = await one<MyWorkCounts & {
     draftsToContinue?: number | null; quotationDraftsToFinish?: number | null; acceptedQuotesToLink?: number | null }>(actor, COUNTS_SQL);
   void draftsToContinue;
   void quotationDraftsToFinish;
   void acceptedQuotesToLink;
+  void purchaseTasksNew;
+  void purchaseTasksMine;
+  void visaTasksNew;
+  void visaTasksMine;
   return rest;
 };
 // B1.1c (20261119000500): visaTasksWaiting, claimsToProcess, expensesToReview (null when not applicable).

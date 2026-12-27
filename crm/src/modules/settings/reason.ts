@@ -25,6 +25,8 @@ import { SWITCH_WORDS } from './text';
  * ("One approval per package", "Payments made tracking", "One-person payment
  * check") change who approves and checks money, so they join the finance
  * mode family: their reason is required.
+ * Issues batch 6 (contract 10.5, 16 December 2026): "Price per service" and
+ * "Sales sends hotel voucher" join the same family (reason required).
  * Those actions never call withOptionalReason. Everything else takes the
  * optional reason: the other Features switches, the Bitrix switches outside
  * the scope (Bitrix names, trip facts, trip details, and "Copy ID proofs to
@@ -57,6 +59,10 @@ export const MONEY_RULE_SWITCHES: readonly ChangeableSwitchKey[] = [
   'receipt_one_person',
   // Payment approval (issues batch 3, contract 8.7): listed with the money rule switches (reason required).
   'supplier_payment_approval',
+  // Issues batch 6 (contract 10.5, both need a reason): price per service decides how the selling price is made;
+  // the voucher is sent only once the Deal is fully paid and checked.
+  'service_prices',
+  'sales_sends_voucher',
 ];
 
 /** The family of a switch of the shared change action, or null when it is outside the four (optional reason). */

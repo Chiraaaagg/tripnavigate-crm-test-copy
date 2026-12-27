@@ -11,6 +11,7 @@ import { loadFlightHomeCounts } from '@/modules/flight/server/queries';
 import { loadMyWorkCounts } from '@/modules/fulfilment/server/counts';
 import type { SupplierPaymentCounts } from '@/modules/payment-approval/contracts';
 import { loadSupplierPaymentCounts } from '@/modules/payment-approval/server/queries';
+import { billsOpenFor } from '@/modules/customer-documents/server/bills-gate';
 import { loadSupplierMoneyHomeCounts } from '@/modules/supplier-money/server/queries';
 import { isHiddenAddress } from './hidden-areas';
 import { menuCountReads, menuCountsFrom, type MenuCountRoles, type MenuCounts } from './sections';
@@ -117,6 +118,18 @@ export async function loadSupplierPaymentsFlag(staff: StaffContext, financeEntit
   } catch {
     return true;
   }
+}
+
+/**
+ * Issues batch 6 (lead decision, 17 December 2026): the Accounts · Bills link. Only for Accounts or a branch
+ * Manager without a desk role (the same people accountsDeskLinks gives the Accounts desk), and only while
+ * public.bills_area_open() says customer documents is On for a company where they read bills (one cached read,
+ * shared with Home and the page gate). Any failed read hides the link. Navigation only.
+ */
+export async function loadBillsFlag(staff: StaffContext, financeEntities: string[]): Promise<boolean> {
+  const links = accountsDeskLinks(staff, financeEntities);
+  if (!links.canSeeAccountsDesk && !links.canSeeBranchMoney) return false;
+  return billsOpenFor(staff);
 }
 
 /**

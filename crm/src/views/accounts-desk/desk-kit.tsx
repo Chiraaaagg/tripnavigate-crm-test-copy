@@ -63,9 +63,18 @@ export function refusalMessage(state: DeskResult): string {
   return (f && HINT_TEXT[f]) || (state.ok ? '' : state.message);
 }
 
-/** Result line under a form or at the top of a list after a dialog closed. */
-export function DeskResultLine({ state, okTitle = 'Done', failTitle = 'Not saved', id, warnOkMessage }: { state: DeskResult | null; okTitle?: string; failTitle?: string; id?: string; /** A success with exactly this message is shown as a warning (saved, but something is left to check). */ warnOkMessage?: string }) {
+/**
+ * Result line under a form or at the top of a list after a dialog closed. A success reads "okTitle: message";
+ * an empty okTitle shows the message alone, and `okText` replaces the whole success line with exactly that text.
+ */
+export function DeskResultLine({ state, okTitle = 'Done', failTitle = 'Not saved', id, warnOkMessage, okText }: { state: DeskResult | null; okTitle?: string; failTitle?: string; id?: string; /** A success with exactly this message is shown as a warning (saved, but something is left to check). */ warnOkMessage?: string; /** The whole success line, exactly (frozen wording); the server message is not shown. */ okText?: string }) {
   if (!state) return <div id={id} role="status" aria-live="polite" className="contents" />;
+  if (state.ok && okText)
+    return (
+      <Notice tone="success" role="status" id={id}>
+        <p>{okText}</p>
+      </Notice>
+    );
   if (state.ok && warnOkMessage && state.message === warnOkMessage)
     return (
       <Notice tone="warning" role="status" id={id}>
@@ -78,7 +87,7 @@ export function DeskResultLine({ state, okTitle = 'Done', failTitle = 'Not saved
   return state.ok ? (
     <Notice tone="success" role="status" id={id}>
       <p>
-        <strong>{okTitle}: </strong>
+        {okTitle ? <strong>{okTitle}: </strong> : null}
         {state.message || 'Saved.'}
       </p>
     </Notice>

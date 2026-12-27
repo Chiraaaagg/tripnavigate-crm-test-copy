@@ -105,7 +105,7 @@ async function dealWithHistory(): Promise<string> {
 // ASSUMPTION: page headings are U's (section 15 names the screens, not the heading text).
 const PAGES: Array<{ name: string; who: UserKey; path: () => Promise<string>; heading: string | RegExp }> = [
   { name: 'Accounts › Small balances', who: 'accA', path: async () => ROUTES.smallBalances, heading: /Small balances/ },
-  { name: 'Accounts › Bills to check', who: 'accA', path: async () => ROUTES.billsToCheck, heading: /Bills to check|Customer documents/ },
+  { name: 'Accounts › Bills to check', who: 'accA', path: async () => ROUTES.billsToCheck, heading: /Bills/ }, // issues batch 6: Accounts › Bills
   // UX redesign R2: Messages to customer has its own Deal tab; History of changes stays on Services and tasks. Same Deal,
   // one measure per tab.
   { name: 'Deal page Messages tab (Messages to customer)', who: 'sales', path: async () => ROUTES.deal(await dealWithHistory(), 'messages'),

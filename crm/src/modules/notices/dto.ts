@@ -5,6 +5,7 @@ import {
   NOTICE_LINK_KINDS,
   NOTICE_PRIORITIES,
   NOTICE_RESOLVED_REASONS,
+  NOTICE_SERVICE_NAME_MAX,
   type NoticeCountsDTO,
   type NoticeHistoryDTO,
   type NoticeInboxDTO,
@@ -25,6 +26,8 @@ import {
 const ts = z.string().min(1);
 const uuid = z.uuid();
 const paramText = z.string().min(1).max(60).regex(/^[A-Za-z0-9 _./-]+$/);
+/** QU5 (20261220000400): 1 to 80 characters (counted as the database counts them), no control character (authz.notice_params_ok). */
+const serviceNameText = z.string().min(1).refine((v) => [...v].length <= NOTICE_SERVICE_NAME_MAX && !/\p{Cc}/u.test(v));
 
 export const NoticeParamsSchema = z.object({
   dealReference: paramText.optional(),
@@ -35,6 +38,8 @@ export const NoticeParamsSchema = z.object({
   // Declutter DC0 (20261214000110): package_approved stores the hotel count as a JSON number;
   // it is read as text like every other status.
   status: z.union([paramText, z.number().int().nonnegative().max(999).transform(String)]).optional(),
+  // QU5 (20261220000400): the service name of a task notice (contracts.noticeDetail).
+  serviceName: serviceNameText.optional(),
 });
 
 export const NoticeLinkSchema = z.object({

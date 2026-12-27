@@ -99,7 +99,8 @@ describe('search and sort helpers', () => {
     expect(deskQueueHref('/app/flight', true, { show: 'mine', only: 'ready' })).toBe('/app/flight?show=mine&only=ready');
     expect(deskQueueHref('/app/flight', true, { show: 'mine', only: 'booking_changed' })).toBe('/app/flight?show=mine&only=booking_changed');
     expect(deskQueueHref('/app/flight', true, { show: 'all', q: 'goa trip', sort: 'latest' })).toBe('/app/flight?show=all&q=goa+trip&sort=latest');
-    expect(deskQueueHref('/app/visa', false, { show: 'all', sort: 'soonest' })).toBe('/app/visa');
+    // QU5: every tab link names its tab, the Manager's All included.
+    expect(deskQueueHref('/app/visa', false, { show: 'all', sort: 'soonest' })).toBe('/app/visa?show=all');
     expect(deskToolbarKeep(true, { show: 'mine', only: 'ready', q: 'x' })).toEqual({ show: 'mine', only: 'ready' });
     expect(deskToolbarKeep(true, { show: 'not_taken' })).toEqual({ show: 'not_taken' });
   });
@@ -120,10 +121,12 @@ describe('Flight queue model', () => {
     expect(refs(flightQueueModel(GROUPS, { canTakeTasks: true, show: 'mine', only: 'payment' }).rows)).toEqual([]);
   });
 
-  it('a branch Manager has no tabs: every row, any ?show=', () => {
+  it('QU5: a branch Manager has New tasks, Completed and All; an old ?show=mine opens All', () => {
     const m = flightQueueModel(GROUPS, { canTakeTasks: false, show: 'mine' });
     expect(m.current).toBe('all');
     expect(m.rows).toHaveLength(GROUPS.length);
+    expect(refs(flightQueueModel(GROUPS, { canTakeTasks: false, show: 'not_taken' }).rows)).toEqual(['SYN-3']);
+    expect(flightQueueModel(GROUPS, { canTakeTasks: false, show: 'completed' }).current).toBe('completed');
   });
 
   it('tab, then search, then chip, then sort; counts per tab and per chip', () => {
@@ -134,7 +137,7 @@ describe('Flight queue model', () => {
     expect(refs(flightQueueModel(GROUPS, { canTakeTasks: true, show: 'not_taken', only: 'ready' }).rows)).toEqual(['SYN-3']);
     expect(refs(flightQueueModel(GROUPS, { canTakeTasks: true, show: 'mine', q: 'syn', only: 'booking_changed', sort: 'latest' }).rows)).toEqual(['SYN-5']);
     expect(m.tabRows).toHaveLength(5);
-    expect(m.counts).toEqual({ not_taken: 1, mine: 2, all: 5 });
+    expect(m.counts).toEqual({ not_taken: 1, mine: 2, completed: 1, all: 5 });
     expect(m.chipCounts).toEqual({ booking_changed: 1, payment: 1, change_decision: 0, ready: 1 });
     expect(refs(flightQueueModel(GROUPS, { canTakeTasks: true, show: 'all' }).rows)).toEqual(['SYN-4', 'SYN-5', 'SYN-1', 'SYN-3', 'SYN-2']);
     expect(refs(flightQueueModel(GROUPS, { canTakeTasks: true, show: 'all', q: 'colleague' }).rows)).toEqual(['SYN-2']);

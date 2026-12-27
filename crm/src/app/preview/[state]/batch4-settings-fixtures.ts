@@ -25,7 +25,9 @@ export function workflowSection(
     // Declutter change-over switches (build contract section 1).
     'package_single_approval', 'payments_tracking', 'receipt_one_person',
     // Payment approval (issues batch 3).
-    'supplier_payment_approval'];
+    'supplier_payment_approval',
+    // Issues batch 6: price per service, Sales sends hotel voucher.
+    'service_prices', 'sales_sends_voucher'];
   return {
     readable: opts.readable ?? true,
     canSwitch: opts.canSwitch ?? true,
@@ -39,7 +41,7 @@ export function workflowSection(
   };
 }
 
-export const FEATURES_ALL_KNOWN = { service_items_enabled: 'on', intake_prompt_enabled: 'on', visa_passport_tasks_enabled: 'off', prefill_auto_fill: 'off', referral_drafts: 'off', deals_work_filters: 'off', phone_search: 'off', staff_walkthrough: 'off', package_single_approval: 'off', payments_tracking: 'off', receipt_one_person: 'off', supplier_payment_approval: 'off' } as const;
+export const FEATURES_ALL_KNOWN = { service_items_enabled: 'on', intake_prompt_enabled: 'on', visa_passport_tasks_enabled: 'off', prefill_auto_fill: 'off', referral_drafts: 'off', deals_work_filters: 'off', phone_search: 'off', staff_walkthrough: 'off', package_single_approval: 'off', payments_tracking: 'off', receipt_one_person: 'off', supplier_payment_approval: 'off', service_prices: 'off', sales_sends_voucher: 'off' } as const;
 
 export const liveSection: LiveSection = {
   realBooking: { state: 'off', lastChange: null },

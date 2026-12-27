@@ -282,7 +282,7 @@ describe('Manager · Approvals page (DC5)', () => {
 
   it('the empty state', () => {
     const html = renderToStaticMarkup(createElement(ManagerApprovalsPage, { counts: NONE, costs: [], fares: [], cancellations: [], changes: [], actions }));
-    expect(html).toContain('Nothing waiting for you');
+    expect(html).toContain('Nothing to approve');
     expect(html).toContain('Costs above budget, cancellation charges and changes after confirmation appear here.');
     expect(html).not.toContain('<table');
   });

@@ -1,5 +1,5 @@
-import { DocumentsListLoading } from '@/views/customer-documents/list';
+import { BillsListLoading } from '@/views/customer-documents/bills-list';
 
 export default function Loading() {
-  return <DocumentsListLoading />;
+  return <BillsListLoading />;
 }

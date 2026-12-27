@@ -8,6 +8,11 @@
  * Privacy (Mercury money-privacy-copy.md part B): `prices` and item
  * estimates are set only when the viewer may read the deal's commercials;
  * price readiness texts are masked to one line for everyone else.
+ *
+ * Issues batch 6 (contract 8.3): a version priced per service (model 2) has no
+ * `prices` (no Package price card); `servicePrices` carries the "Price per
+ * service" card for commercial readers, and the price readiness texts name
+ * the services from that card.
  */
 
 import type { DealTripFactsView } from '@/views/booking-form/vn-types';
@@ -44,8 +49,10 @@ import {
   priceFieldId,
   staysOf,
   stayNights,
+  wordList,
   type ServiceItemFacts,
 } from './booking-form-model';
+import type { PricingModel, ServicePricesCard } from './service-prices';
 import {
   BOOK_VERSION_STATUS_LABEL,
   PRICE_ASK_OWNER_TEXT,
@@ -186,10 +193,55 @@ interface RouteContext {
   rowBySeq?: Map<number, number>;
   /** Book now v2: item number → "Hotel 2", "Flight 1" (numbered within each service type). */
   labelByNo?: Map<number, string>;
+  /** Issues batch 6: 2 = price per service; the texts below then come from servicePrices. */
+  pricingModel?: PricingModel;
+  servicePrices?: ServicePricesCard;
+  /** Issues batch 6: per-person services (flight, activity, visa, passport) without anyone chosen yet. */
+  noParticipantNos?: readonly number[];
+}
+
+/**
+ * Issues batch 6 (contract 8.3): the price readiness texts of a model 2
+ * version for commercial readers, by card state. Service words are the
+ * "Hotel 1", "Flight 2" labels of the services step.
+ */
+function servicePriceText(code: string, ctx: RouteContext): { text: string; fieldId: string | null } {
+  const card = ctx.servicePrices;
+  const label = (n: number) => ctx.labelByNo?.get(n) ?? `Item ${n}`;
+  const labels = (nos: Iterable<number>) => wordList([...new Set(nos)].sort((a, b) => a - b).map(label));
+  if (code === 'price_below_purchase') {
+    const nos = card?.belowCostItemNos ?? [];
+    return { text: nos.length > 0 ? `${labels(nos)} ${nos.length === 1 ? 'is' : 'are'} priced below ${nos.length === 1 ? 'its' : 'their'} cost` : 'A service is priced below its cost', fieldId: null };
+  }
+  if (code !== 'price_missing') return { text: 'Check the price per service.', fieldId: null };
+  if (!card) return { text: 'Add the price for every service', fieldId: null };
+  switch (card.state) {
+    case 'participants_missing': {
+      const nos = ctx.noParticipantNos ?? [];
+      return { text: `Choose who takes ${nos.length > 0 ? labels(nos) : 'each service'} in Trip & services first`, fieldId: null };
+    }
+    case 'missing': {
+      const nos = card.rows.filter((r) => !r.stored || r.sellingPaise === null).map((r) => r.itemNo);
+      return { text: `Add the price for ${nos.length > 0 ? labels(nos) : 'every service'}`, fieldId: null };
+    }
+    case 'out_of_date': {
+      const nos = [...card.rows.filter((r) => r.stale).map((r) => r.itemNo), ...card.staleRows.map((r) => r.itemNo)];
+      return { text: `Check the price again for ${nos.length > 0 ? labels(nos) : 'every service'}`, fieldId: null };
+    }
+    case 'discount_too_high': {
+      const nos = card.discounts.filter((d) => d.tooHigh).map((d) => d.itemNo);
+      return { text: `The discount on ${nos.length > 0 ? labels(nos) : 'a service'} is more than its price`, fieldId: null };
+    }
+    case 'no_services':
+      return { text: 'Add a service in Trip & services first', fieldId: null };
+    default:
+      return { text: 'Add the price for every service', fieldId: null };
+  }
 }
 
 function priceText(code: string, ctx: RouteContext): { text: string; fieldId: string | null } {
   if (!ctx.commercialAllowed || code === 'prices_ask_owner') return { text: PRICE_ASK_OWNER_TEXT, fieldId: null };
+  if (ctx.pricingModel === 2) return servicePriceText(code, ctx);
   const lines = ctx.prices?.lines ?? [];
   const withPeople = lines.filter((l) => l.quantity > 0);
   if (code === 'price_missing') {
@@ -441,6 +493,14 @@ export interface BookingFormVMInput {
   /** The step the address asked for; null = the first step that needs input. */
   step: BookingFormStep | null;
   ownerText: string | null;
+  /**
+   * Issues batch 6: public.booking_service_prices of the Deal for commercial
+   * readers (the model 2 card), else null or absent. Its model sets
+   * pricingModel; without it (no commercial right, model 1, older database)
+   * pricingModel is `pricingModel` below, else 1.
+   */
+  servicePrices?: ServicePricesCard | null;
+  pricingModel?: PricingModel;
 }
 
 export function toBookingFormVM(input: BookingFormVMInput): BookingFormVM {
@@ -489,8 +549,13 @@ export function toBookingFormVM(input: BookingFormVMInput): BookingFormVM {
   const coverage =
     stays.length === 0 ? null : form.coverage ? { nights: form.coverage.nights, covered: form.coverage.covered, missing: [...form.coverage.missing], outside: [...form.coverage.outside] } : hotelCoverage(view.trip.start, view.trip.end, stays);
 
+  // Issues batch 6 (contract 8.3): model 2 has no Package price card; the card goes to commercial readers only.
+  const servicePrices = commercialAllowed && input.servicePrices && input.servicePrices.model === 2 ? input.servicePrices : undefined;
+  const pricingModel: PricingModel = servicePrices ? 2 : input.pricingModel === 2 ? 2 : 1;
   const prices =
-    commercialAllowed && form.prices !== undefined
+    pricingModel === 2
+      ? undefined
+      : commercialAllowed && form.prices !== undefined
       ? packagePriceView({ record: form.prices, formRules, fromQuotation: view.quotationSource !== undefined, sellingTotalPaise: form.prices?.sellingTotalPaise ?? view.commercials?.sellingTotalPaise ?? null })
       : commercialAllowed && view.commercials !== undefined
         ? // Older database (no price lines yet): the typed total, no lines, nothing required.
@@ -505,6 +570,9 @@ export function toBookingFormVM(input: BookingFormVMInput): BookingFormVM {
     itemIdByNo: new Map(items.map((i) => [i.itemNo, i.itemId])),
     rowBySeq: new Map(view.travellers.map((t, i) => [t.seq, i + 1])),
     labelByNo: itemLabelsByNo(items),
+    pricingModel,
+    ...(servicePrices ? { servicePrices } : {}),
+    noParticipantNos: items.filter((i) => PER_PERSON_TYPES.has(i.serviceType) && (i.participants ?? []).length === 0).map((i) => i.itemNo),
   });
   const sectionStatus = formSectionStatus(checklist, started);
   const prefillMode: BookingFormPrefillMode = view.prefill?.autoFill?.enabled === true ? 'auto' : 'off';
@@ -518,9 +586,11 @@ export function toBookingFormVM(input: BookingFormVMInput): BookingFormVM {
     market: form.contacts?.market ?? null,
     prefillMode,
     formRules,
+    pricingModel,
     items,
     coverage,
     ...(prices ? { prices } : {}),
+    ...(servicePrices ? { servicePrices } : {}),
     // Book now v2: commercial readers only (the database sends it to them only).
     ...(commercialAllowed && form.flightFareTotals !== undefined
       ? { flightFareTotals: { adultPaise: form.flightFareTotals?.adultPaise ?? null, childPaise: form.flightFareTotals?.childPaise ?? null, infantPaise: form.flightFareTotals?.infantPaise ?? null } }
@@ -557,6 +627,14 @@ export function itemLabelsByNo(items: ReadonlyArray<Pick<BookingFormServiceItemV
     out.set(i.itemNo, `${TYPE_WORD[i.serviceType] ?? 'Item'} ${n}`);
   }
   return out;
+}
+
+/** Issues batch 6: services priced per traveller (the others are one row for the whole service). */
+const PER_PERSON_TYPES: ReadonlySet<string> = new Set(['flight', 'activity', 'visa', 'passport']);
+
+/** Issues batch 6 (contract 8.3): the label in front of sellingTotalText. */
+export function sellingTotalLabel(model: PricingModel): string {
+  return model === 2 ? 'Deal selling total' : 'Package selling total';
 }
 
 /** "Package selling total ₹24,000" or "Not worked out yet" (never ₹0 for missing amounts). */

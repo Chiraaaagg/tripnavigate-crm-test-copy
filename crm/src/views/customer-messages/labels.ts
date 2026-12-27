@@ -33,7 +33,7 @@ export const TYPE_LABEL: Record<MessageType, string> = {
 export const TYPE_WHEN: Record<MessageType, string> = {
   booking_confirmed: 'Once, when Accounts first approve the booking.',
   payment_received: 'When a payment is verified (a cheque: when it clears).',
-  hotel_voucher: 'When Purchase marks a hotel voucher ready for the customer.',
+  hotel_voucher: 'When the hotel voucher is sent to the customer.',
   e_ticket: 'When the e-ticket is stored and the tickets are confirmed.',
   boarding_pass: 'When Flight uploads a boarding pass.',
   visa_status: 'When the visa result is recorded.',

@@ -21,9 +21,11 @@ import { BillToCard } from './bill-to-card';
 import { countsOf, CustomerTripCard, customerInitial, customerIssues, travellersText, type CustomerValues } from './customer-trip-card';
 import { FormToastProvider } from './form-toast';
 import { PackagePriceCard, PriceLockedCard } from './package-price-card';
+import { PricePerServiceCard, SP_TEXT, type ServicePriceActions } from './service-prices-card';
+import type { BillFlightsChoice } from '@/modules/fulfilment/bill-groups';
 import { displayRows, PassengersCard, savedPassengerRows } from './passengers-card';
 import type { PassengerRow } from './passenger-drawer';
-import { ID_PROOF_NOT_NEEDED_TEXT, READY_FALLBACK_HEADING, READY_STEP, ReadyList, readyItems, readyNextLine, type ReadyItem } from './ready-list';
+import { ID_PROOF_NOT_NEEDED_TEXT, READY_FALLBACK_HEADING, READY_LABEL, READY_STEP, ReadyList, readyItems, readyNextLine, type ReadyItem } from './ready-list';
 import { SERVICE_CHIPS } from './service-labels';
 import { isScreenshotFlight, legsOf } from './service-model';
 import { ServicesStep } from './services-step';
@@ -57,7 +59,18 @@ const STEP_OF_KEY: Record<AutosaveKey, FormStep> = { customer: 'travellers', pas
  */
 const BOOK_SAVE_RULES: SaveRules = { serverRefreshes: BOOK_SAVE_REFRESH_MODE === 'server', offlineCheck: true };
 
-export function BookingFormScreen(props: BookingFormScreenProps & BookingFormHostExtras) {
+/**
+ * Issues batch 6 (contract-batch6-billing.md 10.1): what the page adds for a
+ * booking priced per service. `billFlights` is the flights tick read
+ * (loadBillFlightsChoice); the actions carry the card's two saves. Absent =
+ * the card reads only and shows no tick.
+ */
+export interface ServicePriceScreenExtras {
+  billFlights?: BillFlightsChoice | null;
+}
+type ScreenActions = BookingFormScreenProps['actions'] & ServicePriceActions;
+
+export function BookingFormScreen(props: BookingFormScreenProps & BookingFormHostExtras & ServicePriceScreenExtras) {
   const { vm, view, links, prefillUi = null, actions } = props;
   const editable = editableOf(view);
   const hrefs = links.steps as Record<FormStep, string>;
@@ -127,7 +140,7 @@ function AutoFillOnOpen({ view, prefillUi, actions }: BookingFormScreenProps) {
   return null;
 }
 
-function ScreenBody({ vm, view, actions, links, ownerText, vn, refreshFailed = false, onRefreshAgain, refreshing = false }: BookingFormScreenProps & BookingFormHostExtras) {
+function ScreenBody({ vm, view, actions, links, ownerText, vn, refreshFailed = false, onRefreshAgain, refreshing = false, billFlights = null }: BookingFormScreenProps & BookingFormHostExtras & ServicePriceScreenExtras) {
   const { step, go, focusField, hrefs, stepButtonReady } = useFormStep();
   // When "Refresh again" works the notice and its button go away: focus moves to the page heading.
   const keepFocus = useKeepFocus('book-heading');
@@ -141,7 +154,11 @@ function ScreenBody({ vm, view, actions, links, ownerText, vn, refreshFailed = f
   const onCustomer = useCallback((v: CustomerValues) => setCustomer(v), []);
   const [paxState, setPaxState] = useState<{ rows: PassengerRow[]; slots: number; firstBlank: number | null } | null>(null);
   const onRows = useCallback((rows: PassengerRow[], slots: number, firstBlank: number | null) => setPaxState({ rows, slots, firstBlank }), []);
-  const [liveTotal, setLiveTotal] = useState<{ paise: string | null; settled: boolean; gap: string | null }>({ paise: vm.prices?.sellingTotalPaise ?? null, settled: true, gap: null });
+  // Issues batch 6: a version priced per service shows "Price per service" in place of the Package price card.
+  const servicePrices = vm.pricingModel === 2 && vm.servicePrices?.model === 2 ? vm.servicePrices : null;
+  const perService = vm.pricingModel === 2;
+  const spActions = actions as ScreenActions;
+  const [liveTotal, setLiveTotal] = useState<{ paise: string | null; settled: boolean; gap: string | null }>({ paise: vm.prices?.sellingTotalPaise ?? servicePrices?.sellingTotalPaise ?? null, settled: true, gap: null });
   const onTotal = useCallback((paise: string | null, settled: boolean, gap: string | null) => setLiveTotal({ paise, settled, gap }), []);
   const [chosen, setChosen] = useState<ServiceType[]>(() => SERVICE_CHIPS.map((c) => c.type).filter((t) => vm.items.some((i) => i.serviceType === t)));
 
@@ -168,7 +185,7 @@ function ScreenBody({ vm, view, actions, links, ownerText, vn, refreshFailed = f
   // Prototype svcIssues: a chosen service with no rows counts, even when it is only a chip choice.
   const svcIssues = serviceStepIssues(chosen, items);
   const unnamedIndex = paxState ? paxState.firstBlank : savedBlankAt >= 0 ? savedBlankAt + 1 : null;
-  const rawTotal = liveTotal.paise ?? vm.prices?.sellingTotalPaise ?? view.commercials?.sellingTotalPaise ?? null;
+  const rawTotal = liveTotal.paise ?? vm.prices?.sellingTotalPaise ?? (liveTotal.settled ? servicePrices?.sellingTotalPaise : null) ?? view.commercials?.sellingTotalPaise ?? null;
   // Nobody priced yet is "Not worked out yet", never ₹0.
   const total = rawTotal && BigInt(rawTotal) > 0n ? rawTotal : null;
   const cards = queue.cards;
@@ -187,7 +204,16 @@ function ScreenBody({ vm, view, actions, links, ownerText, vn, refreshFailed = f
     // Accounts phase 0 (contract 11.6): flight-only bookings need no adult ID proof; shown done with the reason.
     'id-proofs': vm.idProofRequired ? { done: slots > 0, why: slots > 0 ? 'Attach ID proof on step 1' : 'Add the passengers first' } : { done: true, why: null, doneNote: ID_PROOF_NOT_NEEDED_TEXT },
     services: { done: svcIssues.length === 0, why: svcIssues[0] ?? null },
-    'package-price': { done: !vm.prices || (liveTotal.settled && total !== null && cards.price?.state !== 'fix'), why: liveTotal.gap ?? (!countsSaved ? 'Finish step 1 first' : 'Type the final sale per person') },
+    ...(perService
+      ? {
+          'service-prices': {
+            done: !servicePrices || (liveTotal.settled && total !== null && liveTotal.gap === null && cards.price?.state !== 'fix'),
+            why: liveTotal.gap ?? 'Add the price for each service',
+            // Review minor 9: without the price card the locked "Package price" card shows; the row uses its name.
+            ...(servicePrices ? {} : { label: READY_LABEL['package-price'] }),
+          },
+        }
+      : { 'package-price': { done: !vm.prices || (liveTotal.settled && total !== null && cards.price?.state !== 'fix'), why: liveTotal.gap ?? (!countsSaved ? 'Finish step 1 first' : 'Type the final sale per person') } }),
     'bill-to': { done: cards.billTo?.state !== 'fix' && cards.billTo?.state !== 'saving', why: cards.billTo?.reason ?? 'Choose who gets the bill' },
     'payment-plan': { done: cards.plan?.state !== 'fix' && cards.plan?.state !== 'saving', why: cards.plan?.reason ?? 'Instalments must add up to the total' },
     'customer-ok': { done: true, why: 'Upload the customer’s yes' },
@@ -215,6 +241,8 @@ function ScreenBody({ vm, view, actions, links, ownerText, vn, refreshFailed = f
 
   // Footer: what is not saved, in words, with a link to the first card to fix.
   const fixes = (Object.entries(cards) as Array<[AutosaveKey, { state: string }]>).filter(([, s]) => s.state === 'fix');
+  // The footer names the price card the page shows ("Price per service" on a booking priced per service).
+  const cardLabel = (k: AutosaveKey) => (k === 'price' && perService ? SP_TEXT.title : AUTOSAVE_LABEL[k]);
   const saving = queue.pending > 0 || Object.values(cards).some((s) => s?.state === 'saving');
   const goFix = (key: AutosaveKey) => {
     const target = AUTOSAVE_TARGET[key];
@@ -332,7 +360,17 @@ function ScreenBody({ vm, view, actions, links, ownerText, vn, refreshFailed = f
             'finish',
             <>
               <ReadyList items={ready} onGo={goReady} checklistMissing={checklistMissing} />
-              {vm.prices ? <PackagePriceCard prices={vm.prices} view={view} party={savedParty} countsSaved={countsSaved} action={actions.savePrices} onTotal={onTotal} onGoStep1={() => go('travellers')} /> : <PriceLockedCard />}
+              {perService ? (
+                servicePrices ? (
+                  <PricePerServiceCard card={servicePrices} items={items} view={view} action={spActions.saveServicePrices} flights={billFlights} flightsAction={spActions.saveFlightsSeparate} onTotal={onTotal} onGoServices={() => go('stay')} />
+                ) : (
+                  <PriceLockedCard />
+                )
+              ) : vm.prices ? (
+                <PackagePriceCard prices={vm.prices} view={view} party={savedParty} countsSaved={countsSaved} action={actions.savePrices} onTotal={onTotal} onGoStep1={() => go('travellers')} />
+              ) : (
+                <PriceLockedCard />
+              )}
               <BillToCard billTo={vm.billTo} view={view} action={actions.saveBillTo} contact={{ name: customer.contactName, phone: customer.mobile, email: customer.email }} parties={vn?.parties ?? null} />
               {view.commercials ? <PlanCard view={view} action={actions.savePlan} totalPaise={total} /> : null}
               <OkCard view={view} actions={actions} onRecord={!checklistMissing && ready.find((r) => r.key === 'customer-ok')!.done} />
@@ -349,6 +387,7 @@ function ScreenBody({ vm, view, actions, links, ownerText, vn, refreshFailed = f
           <SummaryItem icon={Users} label="Passengers" value={travellers ?? 'Not entered'} />
           {serviceCounts.length > 0 ? <SummaryItem icon={Compass} label="Services" value={serviceCounts.map((c) => `${c.n} ${SINGULAR[c.type]![c.n === 1 ? 0 : 1]}`).join(' · ')} /> : null}
           {step === 'finish' && vm.prices ? <SummaryItem icon={ReceiptText} label="Package selling total" value={total ? formatInr(total) : 'Not worked out yet'} /> : null}
+          {step === 'finish' && servicePrices ? <SummaryItem icon={ReceiptText} label={SP_TEXT.dealTotal} value={total ? formatInr(total) : SP_TEXT.notWorkedOut} /> : null}
         </aside>
       </div>
 
@@ -357,7 +396,7 @@ function ScreenBody({ vm, view, actions, links, ownerText, vn, refreshFailed = f
       <div data-slot="step-footer" className="fixed inset-x-0 bottom-0 z-40 flex items-center justify-between gap-4 border-t border-line bg-card/97 px-8 py-3 max-lg:px-5 max-sm:flex-col max-sm:items-stretch max-sm:gap-2 max-sm:px-3.5 max-sm:py-2.5 lg:left-64">
         {/* Only the save state is announced, when it changes (not every keystroke). */}
         <span className="sr-only" aria-live="polite">
-          {!editable ? '' : fixes.length > 0 ? `Not saved: ${fixes.map(([k]) => AUTOSAVE_LABEL[k]).join(', ')}` : saving ? '' : 'All changes saved'}
+          {!editable ? '' : fixes.length > 0 ? `Not saved: ${fixes.map(([k]) => cardLabel(k)).join(', ')}` : saving ? '' : 'All changes saved'}
         </span>
         <p className="m-0 min-w-0 text-sm text-quiet">
           Step {stepIndex + 1} of 3 ·{' '}
@@ -365,7 +404,7 @@ function ScreenBody({ vm, view, actions, links, ownerText, vn, refreshFailed = f
             'View only'
           ) : fixes.length > 0 ? (
             <>
-              Not saved: {fixes.map(([k]) => AUTOSAVE_LABEL[k]).join(', ')} ·{' '}
+              Not saved: {fixes.map(([k]) => cardLabel(k)).join(', ')} ·{' '}
               <button type="button" onClick={() => goFix(fixes[0]![0])} className={cn('cursor-pointer border-0 bg-transparent p-0 font-semibold text-brand-strong hover:underline', focusRing)}>
                 Go to fix
               </button>

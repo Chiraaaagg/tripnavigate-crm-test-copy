@@ -34,7 +34,8 @@ describe('automatic bill words', () => {
     expect(holdReasonWords('unknown_code')).toMatch(/check did not pass/);
   });
   it('names rules with track B words, unknown rules plainly', () => {
-    expect(crmHistoryLine('adv_on_receipt')).toBe('by the CRM, rule: Advance Invoice when a payment is verified');
+    // Billing (bl-brief change 3; ported by issues batch 6): one Accounts person records and checks a payment.
+    expect(crmHistoryLine('adv_on_receipt')).toBe('by the CRM, rule: Advance Invoice when a payment is recorded');
     expect(crmHistoryLine('x_rule')).toBe('by the CRM, rule: x_rule');
     expect(crmHistoryLine(null)).toBeNull();
     expect(madeByLine({ autoRule: 'cn_on_refund' })).toBe('Made by the CRM, rule: Credit Note when a refund is paid or settled');

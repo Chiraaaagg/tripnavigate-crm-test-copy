@@ -3,8 +3,8 @@ import { requireStaff } from '@/modules/identity/server/session';
 import { claimVisaTaskAction } from '@/modules/visa/server/actions';
 import { loadVisaQueue } from '@/modules/visa/server/queries';
 import type { DecisionAction } from '@/views/accounts/supplier-forms';
-import { parseQueueSearch, parseQueueShow, parseQueueSort } from '@/views/department/queue-show';
-import { isDeskViewer, parseVisaQueueOnly, VisaQueuePage } from '@/views/visa/queue';
+import { parseQueueSearch, parseQueueSort } from '@/views/department/queue-show';
+import { isDeskViewer, parseVisaQueueAddress, VISA_TAB_RULES, VisaQueuePage } from '@/views/visa/queue';
 import { VisaTaskNotAvailable } from '@/views/visa/workspace';
 
 export const metadata: Metadata = { title: 'Visa and passport tasks' };
@@ -33,12 +33,14 @@ export default async function VisaQueueRoute({
   if (!queue) return <VisaTaskNotAvailable />;
   const desk = isDeskViewer(queue);
   // QF: "holds open work" from the rows already read.
-  const holdsOpenWork = desk && queue.tasks.some((t) => t.assignedToYou && t.status.code !== 'completed');
+  const holdsOpenWork = desk && queue.tasks.some(VISA_TAB_RULES.isMine);
+  // Issues batch 5 (QU5): four tabs; an old `?only=completed` address opens Completed (the chip is now the tab).
+  const address = parseVisaQueueAddress({ show, only }, desk, holdsOpenWork);
   return (
     <VisaQueuePage
       queue={queue}
-      show={parseQueueShow(show, desk, holdsOpenWork)}
-      only={parseVisaQueueOnly(only)}
+      show={address.show}
+      only={address.only}
       q={parseQueueSearch(q)}
       sort={parseQueueSort(sort)}
       takeAction={desk ? (claimVisaTaskAction as unknown as DecisionAction) : undefined}

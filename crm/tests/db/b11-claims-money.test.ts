@@ -46,6 +46,9 @@ const CLAIM_READERS = new Set([
   // never an amount into money); see tests/db/bn3-claim-proof.test.ts. Finish (review fix) rechecks under lock
   // that the claim is still 'reported' before it stores a file; it reads the status only.
   'public.payment_claim_proof_begin', 'public.payment_claim_proof_finish', 'public.payment_claim_proof_remove',
+  // Issues batch 5 (QU5, 20261220000300): the Customer payments search is accounts_payment_claims narrowed to a Deal
+  // reference (same Accounts gate, same list item); see tests/db/qu5-accounts-search.test.ts.
+  'public.accounts_payment_claims_search',
 ]);
 
 /** Money, queue, count and department reads that must never read claims. */

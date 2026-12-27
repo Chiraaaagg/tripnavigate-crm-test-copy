@@ -72,6 +72,12 @@ test.describe('PA Manager approvals: Supplier payments', () => {
     await expect(own.locator('form')).toHaveCount(0);
   });
 
+  test('Issues batch 5 (QU5, contract 5.2): each row says who it waits on, as in the other groups', async ({ page }) => {
+    await openReady(page, 'pa-manager');
+    await expect(page.locator('tr', { hasText: 'SP-2026-900101' }).locator('[data-slot="waiting-on"]')).toHaveText('Waiting on: you');
+    await expect(page.locator('tr', { hasText: 'SP-2026-900103' }).locator('[data-slot="waiting-on"]')).toHaveText('Waiting on: another Manager');
+  });
+
   test('nothing waiting while approval is On: the empty state names supplier payments', async ({ page }) => {
     await openReady(page, 'pa-manager-empty');
     await expect(page.locator('main')).toContainText('Costs above budget, supplier payments, cancellation charges and changes after confirmation appear here.');

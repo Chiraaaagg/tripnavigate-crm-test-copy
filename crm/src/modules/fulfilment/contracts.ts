@@ -166,6 +166,8 @@ export type BookingErrorCode =
   | 'switch_dependency'
   // Booking form (20261124000110): booking_commercials_save while per-person price lines exist
   | 'priced_per_person'
+  // Issues batch 6 (20261221000210): booking_commercials_save on a model 2 (price per service) booking
+  | 'priced_per_service'
   // Booking form (20261124000110): five live files per item already
   | 'item_file_limit'
   // Book now v2: "Refresh from Bitrix now" refusals (booking-form-contract.ts)
@@ -589,6 +591,8 @@ export const ERROR_TEXT: Record<BookingErrorCode | 'upload_failed' | 'session', 
   switch_dependency: 'This switch depends on another one. Nothing was changed.',
   // Booking form (Mercury A.8)
   priced_per_person: 'This booking uses per-person prices. Change the amounts in the price table; the total follows from them. Nothing was saved.',
+  // Issues batch 6 (contract 6.2, 6.3)
+  priced_per_service: 'This booking is priced per service. Reload the page and use the Price per service card.',
   item_file_limit: 'A flight can have at most 5 screenshots. Remove one first. Nothing was uploaded.',
   // Book now v2: "Refresh from Bitrix now" (generic fallbacks; the action sends its own message)
   refresh_too_soon: 'This Deal was refreshed a moment ago. Try again shortly.',
@@ -934,7 +938,10 @@ export type WorkflowSettingKey =
   | 'payments_tracking'
   | 'receipt_one_person'
   // Payment approval (off; migration 20261218000100, issues batch 3 contract section 4).
-  | 'supplier_payment_approval';
+  | 'supplier_payment_approval'
+  // Issues batch 6 (off; migration 20261221000100, contract section 4).
+  | 'service_prices'
+  | 'sales_sends_voucher';
 export const WORKFLOW_SETTING_KEYS = [
   'intake_prompt_enabled',
   'service_items_enabled',
@@ -948,6 +955,8 @@ export const WORKFLOW_SETTING_KEYS = [
   'payments_tracking',
   'receipt_one_person',
   'supplier_payment_approval',
+  'service_prices',
+  'sales_sends_voucher',
 ] as const satisfies readonly WorkflowSettingKey[];
 export interface WorkflowSettingsView {
   intakePromptEnabled: boolean;
@@ -967,6 +976,10 @@ export interface WorkflowSettingsView {
   phoneSearch?: boolean;
   /** Staff walkthrough (migration 20261211000300): absent on an older database (Unknown on Settings). Screens read the switch through walkthrough_state(). */
   staffWalkthrough?: boolean;
+  /** Issues batch 6 (migration 20261221000100): absent on an older database (Unknown on Settings). */
+  servicePrices?: boolean;
+  /** Issues batch 6 (migration 20261221000100): absent on an older database (Unknown on Settings). */
+  salesSendsVoucher?: boolean;
   updatedAt: string | null;
 }
 export const WORKFLOW_SETTING_LABEL: Record<WorkflowSettingKey, { title: string; detail: string }> = {
@@ -1032,6 +1045,15 @@ export const WORKFLOW_SETTING_LABEL: Record<WorkflowSettingKey, { title: string;
     title: 'Supplier payment approval',
     detail:
       'Purchase asks for each supplier payment, the branch Manager approves it, then Accounts pays and records it. Flight and Visa keep recording their own payments. Off: each desk records its own payments.',
+  },
+  // Issues batch 6 (contract 4 and 10.5).
+  service_prices: {
+    title: 'Price per service',
+    detail: 'New bookings are priced service by service. Bookings already started keep the Package price card.',
+  },
+  sales_sends_voucher: {
+    title: 'Sales sends hotel voucher',
+    detail: "Purchase makes the voucher available; the Deal's Sales person sends it when the Deal is fully paid.",
   },
   // DA-171 / DA-172 (copy-catalogue §16.11). Declutter (3 Dec 2026): bookings only, title as on Settings (SWITCH_WORDS).
   prefill_auto_fill: {
@@ -1368,6 +1390,16 @@ export interface MyWorkCounts {
   quotationDraftsToFinish?: number | null;
   /** Batch 3 (FP-081): accepted quotations not converted and with no Deal to book into yet. Absent/null = not applicable or not installed. */
   acceptedQuotesToLink?: number | null;
+  /**
+   * Issues batch 5 (QU5, 20261220000100): the two halves of the Purchase desk count, readable
+   * Purchase tasks nobody has taken and the caller's own in-progress ones. Absent/null = not
+   * applicable or not installed (Home then shows the combined row, never zero).
+   */
+  purchaseTasksNew?: number | null;
+  purchaseTasksMine?: number | null;
+  /** QU5: the two halves of visaTasksWaiting (new + mine = visaTasksWaiting). */
+  visaTasksNew?: number | null;
+  visaTasksMine?: number | null;
 }
 export const MY_WORK_LABEL: Record<keyof MyWorkCounts, string> = {
   waitingForMe: 'Waiting for me',
@@ -1383,6 +1415,10 @@ export const MY_WORK_LABEL: Record<keyof MyWorkCounts, string> = {
   draftsToContinue: 'Booking drafts to continue',
   quotationDraftsToFinish: 'Quotation drafts to finish',
   acceptedQuotesToLink: 'Accepted quotations to link',
+  purchaseTasksNew: 'New Purchase tasks',
+  purchaseTasksMine: 'My Purchase tasks',
+  visaTasksNew: 'New Visa and passport tasks',
+  visaTasksMine: 'My Visa and passport tasks',
 };
 
 // ---------------------------------------------------------------------------
@@ -3286,3 +3322,6 @@ export const B12_SWITCH_ACTION_TEXT = {
   approvalNote: 'Switching this on in the live CRM needs the owner\'s approval first.',
   requeued: '{requeued} Leads were handed back to the sync; {notRequeued} more will be picked up by the next full Lead check.',
 } as const;
+
+// Issues batch 6 (contract 6.1): the pricing model of a booking (1 = package, 2 = price per service).
+export type { PricingModel } from './service-prices';

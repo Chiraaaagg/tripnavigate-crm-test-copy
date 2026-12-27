@@ -55,6 +55,7 @@ export function CommandButton({
   variant = 'secondary',
   blockedReason,
   okTitle = 'Done',
+  okText,
   initialState,
   ariaLabel,
 }: {
@@ -67,14 +68,17 @@ export function CommandButton({
   variant?: 'primary' | 'secondary';
   /** Set: the button is aria-disabled with this reason. */
   blockedReason?: string | null;
+  /** "okTitle: server message" on success; an empty okTitle shows the server message alone. */
   okTitle?: string;
+  /** The whole success line, exactly (frozen wording), in place of "okTitle: message". */
+  okText?: string;
   initialState?: DeskResult | null;
 }) {
   if (!action || blockedReason) return <BlockedButton label={label} reason={blockedReason ?? 'Not available to you.'} variant={variant} ariaLabel={ariaLabel} />;
-  return <LiveCommandButton action={action} fields={fields} label={label} pendingLabel={pendingLabel} variant={variant} okTitle={okTitle} initialState={initialState} ariaLabel={ariaLabel} />;
+  return <LiveCommandButton action={action} fields={fields} label={label} pendingLabel={pendingLabel} variant={variant} okTitle={okTitle} okText={okText} initialState={initialState} ariaLabel={ariaLabel} />;
 }
 
-function LiveCommandButton({ action, fields, label, pendingLabel, variant, okTitle, initialState, ariaLabel }: { action: DecisionAction; fields: Fields; label: string; pendingLabel: string; variant: 'primary' | 'secondary'; okTitle: string; initialState?: DeskResult | null; ariaLabel?: string }) {
+function LiveCommandButton({ action, fields, label, pendingLabel, variant, okTitle, okText, initialState, ariaLabel }: { action: DecisionAction; fields: Fields; label: string; pendingLabel: string; variant: 'primary' | 'secondary'; okTitle: string; okText?: string; initialState?: DeskResult | null; ariaLabel?: string }) {
   const cmd = useDeskCommand(action, initialState ?? null);
   return (
     <form noValidate onSubmit={(e) => cmd.submit(e)} className="flex max-w-full flex-col items-start gap-2">
@@ -92,7 +96,7 @@ function LiveCommandButton({ action, fields, label, pendingLabel, variant, okTit
       >
         {cmd.pending ? pendingLabel : label}
       </Button>
-      {cmd.state ? <DeskResultLine state={cmd.state} okTitle={okTitle} /> : <div role="status" aria-live="polite" className="contents" />}
+      {cmd.state ? <DeskResultLine state={cmd.state} okTitle={okTitle} okText={okText} /> : <div role="status" aria-live="polite" className="contents" />}
     </form>
   );
 }

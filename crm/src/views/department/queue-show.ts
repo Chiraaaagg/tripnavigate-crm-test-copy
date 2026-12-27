@@ -11,15 +11,22 @@
  * open. Because a taker's landing tab now depends on their rows, a bare
  * address (`/app/flight`) means "the landing tab" and every taker link names
  * its tab (`?show=not_taken`); old `?show=` addresses keep their meaning.
+ *
+ * Queues (issues batch 5, QU5, 16 December 2026): four tabs "New tasks · My
+ * tasks · Completed · All" (the branch Manager: New tasks · Completed · All).
+ * The address values stay `not_taken`, `mine`, `all`; `completed` is new.
+ * Every tab link names its tab (`?show=`), the Manager's All included; the
+ * bare address still opens the landing tab. Each desk passes its own tab
+ * rules (QueueTabRules) to filterQueueBy and queueTabCounts.
  */
 
-export type QueueShow = 'not_taken' | 'mine' | 'all';
+export type QueueShow = 'not_taken' | 'mine' | 'completed' | 'all';
 
-export const QUEUE_SHOW_LABEL: Record<QueueShow, string> = { not_taken: 'Not taken', mine: 'Mine', all: 'All' };
+export const QUEUE_SHOW_LABEL: Record<QueueShow, string> = { not_taken: 'New tasks', mine: 'My tasks', completed: 'Completed', all: 'All' };
 
-/** Takers (the department role) get Mine; a branch Manager only follows progress. */
+/** Takers (the department role) get My tasks; a branch Manager only follows progress (QU5: New tasks, Completed, All). */
 export function queueShowsFor(canTakeTasks: boolean): QueueShow[] {
-  return canTakeTasks ? ['not_taken', 'mine', 'all'] : ['not_taken', 'all'];
+  return canTakeTasks ? ['not_taken', 'mine', 'completed', 'all'] : ['not_taken', 'completed', 'all'];
 }
 
 /**
@@ -39,13 +46,13 @@ export function parseQueueShow(raw: string | string[] | undefined, canTakeTasks:
 }
 
 /**
- * The `?show=` value a link carries, or null for the bare address. QF: only
- * the branch Manager's All is left out (their landing tab never changes); a
- * taker's landing tab depends on their open work, so a taker link always
- * names its tab.
+ * The `?show=` value a link carries. QU5: every tab link names its tab, the
+ * branch Manager's All included (the landing tab depends on the viewer's work,
+ * so a bare tab link would not be stable). `canTakeTasks` is kept so older
+ * callers still compile; the bare address still opens the landing tab.
  */
-export function queueShowParam(show: QueueShow, canTakeTasks: boolean): QueueShow | null {
-  return !canTakeTasks && show === 'all' ? null : show;
+export function queueShowParam(show: QueueShow, _canTakeTasks?: boolean): QueueShow {
+  return show;
 }
 
 /** The address of a tab (queueShowParam decides whether `?show=` is written). */
@@ -68,6 +75,11 @@ export function isNotTaken(t: Takeable): boolean {
 /** Finished task statuses: Purchase and Flight 'supplier_confirmed', Visa 'completed'. */
 const DONE_TASK_STATUSES: readonly string[] = ['supplier_confirmed', 'completed'];
 
+/** QU5: a finished task (Completed tab) that no queue flag still marks as needing its holder. */
+export function isCompletedTask<T extends Takeable>(t: T, stillNeedsYou?: (t: T) => boolean): boolean {
+  return DONE_TASK_STATUSES.includes(t.status) && !stillNeedsYou?.(t);
+}
+
 /** QF: the viewer's own work that is not finished yet (the same tasks the Home and menu counts call "mine"). */
 export function isMineOpen(t: Takeable): boolean {
   return t.assignedToYou && !DONE_TASK_STATUSES.includes(t.status);
@@ -83,9 +95,59 @@ export function isMine<T extends Takeable>(t: T, stillNeedsYou?: (t: T) => boole
 }
 
 export function filterQueue<T extends Takeable>(tasks: T[], show: QueueShow, stillNeedsYou?: (t: T) => boolean): T[] {
-  if (show === 'mine') return tasks.filter((t) => isMine(t, stillNeedsYou));
-  if (show === 'not_taken') return tasks.filter(isNotTaken);
-  return tasks;
+  return filterQueueBy(tasks, show, takeableTabRules(stillNeedsYou));
+}
+
+/**
+ * QU5: what each tab holds, per desk (Purchase tasks, Flight Deal groups, Visa
+ * tasks). New = nobody holds it and it is not finished; Mine = the viewer's
+ * open work; Completed = finished with nothing left for its holder.
+ */
+export interface QueueTabRules<T> {
+  isNew(row: T): boolean;
+  isMine(row: T): boolean;
+  isCompleted(row: T): boolean;
+}
+
+/** The rows of one tab, in the order given. All = every row. */
+export function filterQueueBy<T>(rows: readonly T[], show: QueueShow, rules: QueueTabRules<T>): T[] {
+  if (show === 'not_taken') return rows.filter((r) => rules.isNew(r));
+  if (show === 'mine') return rows.filter((r) => rules.isMine(r));
+  if (show === 'completed') return rows.filter((r) => rules.isCompleted(r));
+  return [...rows];
+}
+
+/** The count on each tab, from the rows already loaded. */
+export function queueTabCounts<T>(rows: readonly T[], rules: QueueTabRules<T>): Record<QueueShow, number> {
+  return {
+    not_taken: rows.filter((r) => rules.isNew(r)).length,
+    mine: rows.filter((r) => rules.isMine(r)).length,
+    completed: rows.filter((r) => rules.isCompleted(r)).length,
+    all: rows.length,
+  };
+}
+
+/** The tab rules of a plain task row (status, assignee): the shared default. */
+export function takeableTabRules<T extends Takeable>(stillNeedsYou?: (t: T) => boolean): QueueTabRules<T> {
+  return {
+    isNew: (t) => isNotTaken(t),
+    isMine: (t) => isMine(t, stillNeedsYou),
+    isCompleted: (t) => isCompletedTask(t, stillNeedsYou),
+  };
+}
+
+/**
+ * QU5 old addresses: a list address whose retired chip meant "finished tasks"
+ * (Purchase `?chip=confirmed`, Visa `?only=completed`) opens the Completed tab
+ * when it named no tab, All or Mine; the chip itself is always dropped (it is
+ * no longer offered). Any other `?show=` keeps its tab.
+ */
+export function resolveCompletedChip(rawShow: unknown, chipMeansCompleted: boolean): { show: string | string[] | undefined; dropChip: boolean } {
+  const v = Array.isArray(rawShow) ? rawShow[0] : rawShow;
+  const show = typeof v === 'string' ? v : undefined;
+  if (!chipMeansCompleted) return { show, dropChip: false };
+  if (show === undefined || show === 'all' || show === 'mine') return { show: 'completed', dropChip: true };
+  return { show, dropChip: true };
 }
 
 // ---------------------------------------------------------------------------
@@ -218,7 +280,7 @@ export interface DeskQueueQuery {
   sort?: QueueSort;
 }
 
-/** The desk queue address for a tab, chip, search and sort; the default sort (and the Manager's All) are left out. */
+/** The desk queue address for a tab, chip, search and sort; the default sort is left out (QU5: the tab is always named). */
 export function deskQueueHref(basePath: string, canTakeTasks: boolean, query: DeskQueueQuery): string {
   return queueAddress(basePath, { show: queueShowParam(query.show, canTakeTasks), only: query.only, q: query.q, sort: query.sort });
 }

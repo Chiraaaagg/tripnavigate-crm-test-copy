@@ -326,7 +326,8 @@ test.describe('redesign parts gallery', () => {
     await expect(moneyOut.getByRole('link', { name: /^Supplier payments/ })).toHaveCount(0);
     await expect(moneyOut.locator('[aria-current="page"]')).toHaveCount(0);
     const moneyIn = page.getByRole('navigation', { name: 'Money in sections' });
-    await expect(moneyIn.getByRole('link')).toHaveCount(3);
+    // Issues batch 6: Customer documents left the retired Money in strip (Accounts › Bills is its own section now).
+    await expect(moneyIn.getByRole('link')).toHaveCount(2);
     await expect(moneyIn.getByRole('link', { name: /^Small balances/ })).toHaveAttribute('aria-current', 'page');
     await expect(page.getByRole('navigation', { name: 'Tally sections' })).toHaveCount(0);
 

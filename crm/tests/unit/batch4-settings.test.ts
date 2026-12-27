@@ -43,11 +43,12 @@ describe('last change lines (DA-254)', () => {
   });
 });
 
-describe('Features rows: always the eleven shown switches; Unknown is never Off and never offers a form', () => {
+describe('Features rows: always the thirteen shown switches; Unknown is never Off and never offers a form', () => {
   it('a known switch is changeable by a Super Admin; a missing one is Unknown with no form and no "never changed" line', () => {
     const model = featureRows(workflow([{ key: 'service_items_enabled', state: 'on', lastChange: change() }]));
     // Declutter DC0: the three change-over switches follow the staff walkthrough. DC6: Referral drafts has no row.
-    expect(model.rows.map((r) => r.key)).toEqual(['service_items_enabled', 'intake_prompt_enabled', 'visa_passport_tasks_enabled', 'prefill_auto_fill', 'deals_work_filters', 'phone_search', 'staff_walkthrough', 'package_single_approval', 'payments_tracking', 'receipt_one_person', 'supplier_payment_approval']);
+    // Issues batch 6: price per service and Sales sends hotel voucher come last.
+    expect(model.rows.map((r) => r.key)).toEqual(['service_items_enabled', 'intake_prompt_enabled', 'visa_passport_tasks_enabled', 'prefill_auto_fill', 'deals_work_filters', 'phone_search', 'staff_walkthrough', 'package_single_approval', 'payments_tracking', 'receipt_one_person', 'supplier_payment_approval', 'service_prices', 'sales_sends_voucher']);
     const [book, count] = model.rows;
     expect(book).toMatchObject({ title: 'Book now (service list)', state: 'on', control: { kind: 'switch', canChange: true }, unknownText: null });
     expect(book!.review).toMatchObject({ approvalLine: expect.stringContaining('owner’s APPROVE') });
@@ -297,14 +298,17 @@ describe('Batch 4 fix round', () => {
           { key: 'payments_tracking', state: 'off', lastChange: null },
           { key: 'receipt_one_person', state: 'off', lastChange: null },
           { key: 'supplier_payment_approval', state: 'off', lastChange: null },
+          { key: 'service_prices', state: 'off', lastChange: null },
+          { key: 'sales_sends_voucher', state: 'off', lastChange: null },
         ],
         { canSwitch: false },
       ),
     );
     expect(model.canSwitch).toBe(false);
     expect(model.sectionText).toBeNull();
-    // DC6: eleven switches read, ten rows (Referral drafts is not shown); issues batch 3 adds supplier payment approval.
-    expect(model.rows).toHaveLength(11);
+    // DC6: eleven switches read, ten rows (Referral drafts is not shown); issues batch 3 adds supplier payment approval;
+    // issues batch 6 adds price per service and Sales sends hotel voucher.
+    expect(model.rows).toHaveLength(13);
     for (const row of model.rows) {
       expect(row.state).not.toBe('unknown');
       expect(row.control).toEqual({ kind: 'switch', canChange: false, blockedText: 'Only a Super Admin can change this.' });

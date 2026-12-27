@@ -59,7 +59,7 @@ test.describe('Packages to approve (DA-274, R4, declutter DC4)', () => {
 
   test('the search, chips and row buttons are reachable by keyboard in order', async ({ page }) => {
     await open(page, 'b4-accounts-to-check');
-    const search = page.getByRole('searchbox', { name: 'Find a deal by its exact reference' });
+    const search = page.getByRole('searchbox', { name: 'Find a deal by its reference' });
     await search.focus();
     await page.keyboard.press('Tab');
     await expect(page.getByRole('search', { name: 'Find a deal' }).getByRole('button', { name: 'Search' })).toBeFocused();

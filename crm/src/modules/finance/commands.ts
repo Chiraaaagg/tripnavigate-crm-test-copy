@@ -3,6 +3,7 @@ import type { RpcClient, RpcError } from '@/modules/fulfilment/commands';
 import {
   type AccountsDealDetail,
   type AccountsDealLookup,
+  type AccountsDealSearch,
   type AccountsQueueFilter,
   type AccountsQueuePage,
   type CashOverview,
@@ -29,6 +30,8 @@ import {
 import {
   AccountsDealDetailSchema,
   AccountsDealLookupSchema,
+  AccountsDealSearchSchema,
+  AccountsClaimsSearchPageSchema,
   AccountsQueuePageSchema,
   CashOverviewSchema,
   CompanyDestinationsPageSchema,
@@ -145,6 +148,12 @@ export async function accountsQueue(
 export async function accountsDealLookup(client: RpcClient, reference: string): Promise<AccountsDealLookup | null> {
   const fn = 'accounts_deal_lookup';
   return parse(fn, AccountsDealLookupSchema.nullable(), await invoke(client, fn, { p_reference: reference }));
+}
+
+/** QU5: Deals whose reference contains `text` (2 to 60 characters), exact match first, at most 10; audited. */
+export async function accountsDealSearch(client: RpcClient, text: string): Promise<AccountsDealSearch> {
+  const fn = 'accounts_deal_search';
+  return parse(fn, AccountsDealSearchSchema, await invoke(client, fn, { p_text: text }));
 }
 
 export async function accountsDealDetail(client: RpcClient, dealId: string): Promise<AccountsDealDetail | null> {
@@ -555,6 +564,19 @@ export async function accountsPaymentClaims(
   const args: Record<string, unknown> = { p_filter: filter, p_after: after };
   if (limit !== undefined) args.p_limit = limit;
   return parse(fn, AccountsClaimsPageSchema, await invoke(client, fn, args));
+}
+
+/** QU5: the Customer payments list of one filter, narrowed to Deal references containing `reference`; no cursor. */
+export async function accountsPaymentClaimsSearch(
+  client: RpcClient,
+  filter: AccountsClaimsFilter,
+  reference: string,
+  limit?: number,
+): Promise<AccountsClaimsPage> {
+  const fn = 'accounts_payment_claims_search';
+  const args: Record<string, unknown> = { p_filter: filter, p_reference: reference };
+  if (limit !== undefined) args.p_limit = limit;
+  return parse(fn, AccountsClaimsSearchPageSchema, await invoke(client, fn, args));
 }
 
 export const expenseRecordAccept = (client: RpcClient, i: { entryId: string; expectedRowVersion: number; requestId: string }) =>

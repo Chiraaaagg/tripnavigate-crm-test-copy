@@ -32,7 +32,9 @@ const { one, owner, refused } = h;
 
 type Setting = { key: string; changed: boolean; before: boolean; after: boolean; updatedAt: string };
 type States = { readable: boolean; canSwitch: boolean; switches: Array<{ key: string; state: string; lastChange: unknown }> };
-const KEYS = ['package_single_approval', 'payments_tracking', 'receipt_one_person', 'supplier_payment_approval'];
+// Issues batch 6 (20261221000100) appends service_prices and sales_sends_voucher to the reads; both Off here.
+const KEYS = ['package_single_approval', 'payments_tracking', 'receipt_one_person', 'supplier_payment_approval', 'service_prices', 'sales_sends_voucher'];
+const B6_OFF = { servicePrices: false, salesSendsVoucher: false };
 
 const switchOn = async (key: string) => (await owner<{ on: boolean }>('select authz.dc_switch_on($1) as on', [key]))[0]!.on;
 const audits = async (key: string) => owner<{ actor_user_id: string; reason: string; details: { changes: Record<string, unknown> } }>(
@@ -48,7 +50,7 @@ describe('default', () => {
       expect(await h.effective()).toBe(false);
       for (const actor of [OWNER, MANAGER, ACC, PURCHASE, SUPER]) {
         expect(await one(actor, PA.switchesGet)).toEqual({
-          packageSingleApproval: false, paymentsTracking: false, receiptOnePerson: false, supplierPaymentApproval: false });
+          packageSingleApproval: false, paymentsTracking: false, receiptOnePerson: false, supplierPaymentApproval: false, ...B6_OFF });
       }
       const states = await one<States>(SUPER, PA.switchStates);
       expect(states).toMatchObject({ readable: true, canSwitch: true });
@@ -90,10 +92,11 @@ describe('the setter', () => {
       expect(rows.at(-1)).toMatchObject({ actor_user_id: U.adminJodhpur, reason: REASON,
         details: { changes: { supplier_payment_approval: { from: false, to: true } } } });
       expect(await one(OWNER, PA.switchesGet)).toEqual({
-        packageSingleApproval: true, paymentsTracking: true, receiptOnePerson: false, supplierPaymentApproval: true });
+        packageSingleApproval: true, paymentsTracking: true, receiptOnePerson: false, supplierPaymentApproval: true, ...B6_OFF });
       const states = await one<States>(SUPER, PA.switchStates);
       expect(states.switches.map((s) => [s.key, s.state])).toEqual([
-        ['package_single_approval', 'on'], ['payments_tracking', 'on'], ['receipt_one_person', 'off'], ['supplier_payment_approval', 'on']]);
+        ['package_single_approval', 'on'], ['payments_tracking', 'on'], ['receipt_one_person', 'off'], ['supplier_payment_approval', 'on'],
+        ['service_prices', 'off'], ['sales_sends_voucher', 'off']]);
       expect(states.switches[3]!.lastChange).not.toBeNull();
     });
   });

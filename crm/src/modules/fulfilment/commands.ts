@@ -139,6 +139,8 @@ export const BOOKING_ERROR_STATES: Record<BookingErrorCode, string | readonly st
   switch_dependency: '55000',
   // Booking form (20261124000110)
   priced_per_person: '55000',
+  // Issues batch 6 (20261221000210)
+  priced_per_service: '55000',
   item_file_limit: '55000',
   // Book now v2: "Refresh from Bitrix now" refusals. Set by the server action, not raised by a
   // database command today; the states are the ones such a refusal would use.
@@ -1016,6 +1018,11 @@ export const MyWorkCountsSchema = z.object({
   // Batch 3 (20261123000100, FP-081): absent on an older database (the DTO then reports null).
   quotationDraftsToFinish: optionalNull(count),
   acceptedQuotesToLink: optionalNull(count),
+  // Issues batch 5 (QU5, 20261220000100): absent on an older database (the DTO then reports null).
+  purchaseTasksNew: optionalNull(count),
+  purchaseTasksMine: optionalNull(count),
+  visaTasksNew: optionalNull(count),
+  visaTasksMine: optionalNull(count),
 }) satisfies z.ZodType<MyWorkCounts, unknown>;
 
 export const FlightSummarySchema = z.object({

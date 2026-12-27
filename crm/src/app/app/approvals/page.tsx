@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
-import { loadKeptApprovals } from '@/modules/approvals/server/queries';
+import { APPROVALS_SEARCH_MAX, parseApprovalsView, type DecidedApprovalsView } from '@/modules/approvals/contracts';
+import { loadDecidedApprovals, loadKeptApprovals } from '@/modules/approvals/server/queries';
 import { decideChangeAction } from '@/modules/booking-changes/server/actions';
 import type { ServiceRemovalCharges } from '@/modules/booking-changes/dto';
 import { loadChangeRequests, loadChangeReview, loadServiceRemovalCharges } from '@/modules/booking-changes/server/queries';
@@ -12,6 +13,7 @@ import { loadManagerCancellations } from '@/modules/procurement/server/queries';
 import type { DecisionAction } from '@/views/accounts/supplier-forms';
 import { changeRequestsPageView, changeReviewView, removalChargesView } from '@/views/booking-changes/adapt';
 import type { ChangeRequestListRow, ChangeReviewView, RemovalChargesView } from '@/views/booking-changes/types';
+import { parseQueueSearch } from '@/views/department/queue-show';
 import { ApprovalsNotForYouView, ManagerApprovalsPage } from '@/views/purchase/manager-approvals';
 
 export const metadata: Metadata = { title: 'Approvals' };
@@ -31,11 +33,43 @@ export const metadata: Metadata = { title: 'Approvals' };
  * payment requests come with the same read (kept.supplierPayments); the
  * switch state comes from supplier_payment_counts() so the group is named
  * only while approval is On. A failed counts read only hides the empty group.
+ *
+ * Issues batch 5 (QU5, contract 4.4): two tabs. `/app/approvals` = To approve
+ * (the reads above); `/app/approvals?view=decided` = Decided (only
+ * manager_approvals_decided; the To approve tab shows no count there). `?q=` searches
+ * the Deal reference on both (trimmed, at most 60 characters). An unknown
+ * `view` opens To approve; `?tab=` is ignored as before.
  */
-export default async function ApprovalsRoute() {
+export default async function ApprovalsRoute({ searchParams }: { searchParams: Promise<{ view?: string | string[]; q?: string | string[] }> }) {
   const staff = await requireStaff();
   if (!staff.memberships.some((m) => m.roleCode === 'manager')) {
     return <ApprovalsNotForYouView />;
+  }
+  const sp = await searchParams;
+  const view = parseApprovalsView(sp.view);
+  const q = parseQueueSearch(sp.q).slice(0, APPROVALS_SEARCH_MAX).trim();
+  if (view === 'decided') {
+    // Decided reads only its own list; the To approve tab then shows no count (never a guessed one).
+    const decided = await loadDecidedApprovals(staff).catch((): DecidedApprovalsView | 'error' => 'error');
+    return (
+      <ManagerApprovalsPage
+        view="decided"
+        q={q}
+        decided={decided}
+        counts={{ costs: 0, fares: 0, cancellations: 0, changes: 0, supplierPayments: 0, total: 0 }}
+        costs={[]}
+        fares={[]}
+        cancellations={[]}
+        changes={[]}
+        actions={{
+          approveCost: approveOverBudgetAction as unknown as DecisionAction,
+          decideFares: decideFlightFareApprovalAction as unknown as DecisionAction,
+          decideCancellation: decideCancellationAction as unknown as DecisionAction,
+          decideChange: decideChangeAction as unknown as DecisionAction,
+          decideSupplierPayment: decideSupplierPaymentAction as unknown as DecisionAction,
+        }}
+      />
+    );
   }
   const [kept, cancellations, changeRequests, paCounts] = await Promise.all([
     loadKeptApprovals(staff),
@@ -66,6 +100,8 @@ export default async function ApprovalsRoute() {
       removalCharges={removalCharges.views}
       supplierPayments={kept.supplierPayments}
       supplierPaymentsOn={paCounts?.approvalOn ?? false}
+      view="to_approve"
+      q={q}
       actions={{
         approveCost: approveOverBudgetAction as unknown as DecisionAction,
         decideFares: decideFlightFareApprovalAction as unknown as DecisionAction,

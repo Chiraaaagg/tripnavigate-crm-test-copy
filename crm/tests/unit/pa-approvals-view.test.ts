@@ -181,7 +181,7 @@ describe('Manager · Approvals: Supplier payments group', () => {
 
   it('approval On and nothing waiting: the closing line and the empty state name supplier payments', () => {
     const empty = render();
-    expect(empty).toContain('Nothing waiting for you');
+    expect(empty).toContain('Nothing to approve'); // QU5: the empty state's title
     expect(empty).toContain('Costs above budget, supplier payments, cancellation charges and changes after confirmation appear here.');
     const withCost = render({ counts: { ...NONE, costs: 1, total: 1 } });
     expect(withCost).toContain('Nothing waiting: supplier payments, cancellation charges, changes after confirmation.');

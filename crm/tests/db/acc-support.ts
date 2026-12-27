@@ -201,7 +201,7 @@ export const NOTICE_KINDS = [
   'bank_details_to_approve', 'go_ahead_to_approve', 'go_ahead_decided', 'cost_over_budget', 'fare_to_approve', 'fare_decided', 'expense_returned',
   'supplier_bill_returned', 'visa_result', 'tally_exception',
 ] as const;
-export const NOTICE_PARAM_KEYS = ['dealReference', 'department', 'refNo', 'serviceType', 'versionNo', 'status'];
+export const NOTICE_PARAM_KEYS = ['dealReference', 'department', 'refNo', 'serviceType', 'versionNo', 'status', 'serviceName'];
 export const CSV_COLUMNS = [
   'Export no', 'Line', 'Record type', 'Voucher type hint', 'Date', 'Reference', 'Deal', 'Bitrix Deal id', 'Branch', 'Party', 'Debit ledger hint',
   'Credit ledger hint', 'Amount (INR)', 'Mode', 'Bank reference', 'PAN', 'Mobile', 'GST included', 'Credit note for', 'Linked tasks',

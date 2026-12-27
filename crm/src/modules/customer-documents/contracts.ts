@@ -7,6 +7,15 @@
  * 6, 9 and Addenda L3, L5 (frozen 11 Nov 2026). Database:
  * crm/supabase/migrations/20261204000200..0230. Money is whole paise as
  * decimal strings; nothing here is a float.
+ *
+ * Billing (release 2): additions of the S0 setup, from
+ * implementation/billing-2026-11-19/build-contract.md section 3 (frozen
+ * 3 Dec 2026), ported by issues batch 6 (implementation/crm-issues-2026-12-12/
+ * contract-batch6-billing.md sections 7 and 8.1, frozen 16 Dec 2026).
+ * Database: crm/supabase/migrations/20261221000400..0430. Batch 6 changes
+ * against the billing branch: no "Services billed separately" switch (the
+ * company-wide workflow switch service_prices replaces it, D7) and no hold code
+ * prices_do_not_add_up (typed split dropped, D8; owner Q10).
  */
 import { CONFLICT_STATES } from '@/lib/sqlstate';
 
@@ -65,6 +74,15 @@ export const DOCUMENT_AUDIT_ACTIONS = [
   'accounts.customer_document.auto_drafted',
   'accounts.customer_document.auto_released',
   'accounts.customer_document.held',
+  // Billing (release 2, build contract 1.6): cost checks and flight splits (agent B), official numbers and pilot check (agent D)
+  'accounts.customer_document.cost_checked',
+  'accounts.bill_flight_split.saved',
+  'accounts.bill_official.linked',
+  'accounts.bill_official.none_marked',
+  'accounts.bill_official.withdrawn',
+  'accounts.bill_pilot.extra_added',
+  'accounts.bill_pilot.extra_withdrawn',
+  'accounts.bill_pilot.exported',
 ] as const;
 
 /** Accounts phase 3 (contract 6.2-6.4): automatic draft rules, release rule, states. */
@@ -74,7 +92,11 @@ export const AUTO_RELEASE_RULE = 'auto_release';
 export const AUTO_STATES = ['ready', 'held'] as const;
 export type AutoState = (typeof AUTO_STATES)[number];
 
-/** The ten automatic checks (6.3): a held bill carries one or more of these codes, in this order. */
+/**
+ * The automatic checks (6.3): a held bill carries one or more of these codes, in this order.
+ * Billing (build contract 1.6, as ported by issues batch 6) appends three bill group codes: 14 in
+ * all, the same list as the database check customer_documents_hold_reasons_check (20261221000430).
+ */
 export const HOLD_CODES = [
   'company_identity_missing',
   'billing_not_verified',
@@ -87,6 +109,10 @@ export const HOLD_CODES = [
   'refund_open',
   'duplicate_cover',
   'number_conflict',
+  // Billing (release 2; issues batch 6 drops prices_do_not_add_up, D8)
+  'service_price_missing',
+  'grouping_changed',
+  'flight_cost_split_needed',
 ] as const;
 export type HoldCode = (typeof HOLD_CODES)[number];
 
@@ -103,19 +129,40 @@ export const HOLD_REASON_TEXT: Readonly<Record<HoldCode, string>> = Object.freez
   refund_open: 'A refund request is waiting for a decision.',
   duplicate_cover: 'Another bill already covers the same money.',
   number_conflict: 'Another Deal already uses this document number. Tell the CRM team.',
+  // Billing (build contract section 3; wording to the owner with Q5). Issues batch 6: a service priced per service lost its price.
+  service_price_missing: 'A service on this bill has no selling price yet. The Sales owner prices it in Book now.',
+  grouping_changed: 'The services on this bill changed since the draft was made. Refresh the draft.',
+  flight_cost_split_needed: 'One ticket confirmation covers more than one flight bill. Accounts splits its cost between the bills.',
 });
 
 /** Deal history line of an automatic step (6.4): "by the CRM, rule: ...". */
 export const AUTO_RULE_TEXT: Readonly<Record<AutoDraftRule | typeof AUTO_RELEASE_RULE, string>> = Object.freeze({
-  adv_on_receipt: 'by the CRM, rule: Advance Invoice when a payment is verified',
+  // Billing (bl-brief change 3): a payment is recorded and checked by one Accounts person.
+  adv_on_receipt: 'by the CRM, rule: Advance Invoice when a payment is recorded',
   inv_on_approval: 'by the CRM, rule: Invoice when Accounts approves the booking',
   inv_replace_on_change: 'by the CRM, rule: replacement Invoice when the booking changed',
   cn_on_refund: 'by the CRM, rule: Credit Note when a refund is paid or settled',
   auto_release: 'by the CRM, rule: released automatically after every check passed',
 });
 
-/** Render template version the release command queues. */
+/** Render template version the release command queues for a Deal-level document. */
 export const CUSTOMER_TEMPLATE_VERSION = 'cdoc-1';
+/** Billing: render template version of a bill group document (content schema cdoc-2). */
+export const BILL_TEMPLATE_VERSION = 'cdoc-2';
+export const CUSTOMER_TEMPLATE_VERSIONS = [CUSTOMER_TEMPLATE_VERSION, BILL_TEMPLATE_VERSION] as const;
+export type CustomerTemplateVersion = (typeof CUSTOMER_TEMPLATE_VERSIONS)[number];
+
+/**
+ * Billing (build contract 1.2, D12): the service code of a bill group, as printed in a group
+ * number (<prefix>-<SVC>-INV-<n>). The source list: content.ts re-exports it and the Book now
+ * list BILL_SVC_CODES (fulfilment/bill-groups.ts) must stay equal to it.
+ */
+export const BILL_SERVICE_CODES = ['PKG', 'FLT', 'HTL', 'VIS', 'PPT', 'TRF', 'ACT'] as const;
+export type BillServiceCode = (typeof BILL_SERVICE_CODES)[number];
+
+/** Billing (build contract 1.3): cost of a bill as Accounts see it (staff screens only; never on the PDF). */
+export const BILL_COST_STATES = ['known', 'not_known', 'not_shown'] as const;
+export type BillCostState = (typeof BILL_COST_STATES)[number];
 
 // ---------------------------------------------------------------------------
 // Refusal tokens (section 9) and frozen messages
@@ -190,12 +237,22 @@ export const NOT_READY_REASON_TEXT: Readonly<Record<string, string>> = Object.fr
   replacesDocumentId: 'The document being replaced is not released.',
   creditsDocumentId: 'The credit now belongs to another document. Discard this draft and make a new one.',
   dealId: 'This Deal could not be read.',
+  // Billing (build contract 1.6; wording to the owner with Q5). Issues batch 6 (D8, D9): no typed split, so no pricesAddUp;
+  // servicePrice also covers a booking priced as one package that would need more than one bill.
+  billGroup: 'Bills on this Deal are made per service. Use the bill of the service.',
+  servicePrice: 'Each service on this bill needs its own selling price first. A booking priced as one package gets one bill only.',
+  dealTotal: 'The released bills would add up to more than the Deal total. Check the bills of this Deal first.',
+  pilotBranch: 'Bills are made only for branches in the billing pilot.',
+  flightSplit: 'Split the ticket cost between the flight bills first.',
 });
 
 /** wrong_state hints with their own words. */
 export const WRONG_STATE_REASON_TEXT: Readonly<Record<string, string>> = Object.freeze({
   replacement: 'A replacement draft is in progress. Release or discard it first.',
   replacesDocumentId: 'The document being replaced is no longer released.',
+  // Billing (build contract 1.6, D3)
+  cost: 'A package bill shows no cost.',
+  billGroup: "Use 'Add invoice number from billing tool' on this bill.",
 });
 
 /** number_conflict: "Another Deal (SYN-DEL-002) already uses this document number. …" (hint otherDealReference=<ref>). */
@@ -216,6 +273,8 @@ export const DOCUMENT_DONE_TEXT = Object.freeze({
   renderRetried: 'The PDF will be made again.',
   switched: 'Saved.',
   existing: 'Already done. Nothing changed.',
+  // Billing (agent B's "Mark cost as checked")
+  costChecked: 'Cost marked as checked. The bill total stays the same.',
 });
 
 // ---------------------------------------------------------------------------
@@ -239,6 +298,10 @@ export const DOCUMENT_FIELD = Object.freeze({
   /** Accounts phase 3 (B1): the two automatic bill switches ('true' | 'false'). */
   drafts: 'drafts',
   release: 'release',
+  /** Billing: the bill group of a group Invoice draft (DraftSource key). */
+  billGroupId: 'billGroupId',
+  /** Billing: the pilot branch list (one value per branch id; the S0 setter). */
+  branchIds: 'branchIds',
 } as const);
 
 /** Pages revalidated after a document command. */
@@ -285,6 +348,14 @@ export interface AutoBillsSwitchResult {
   autoBillReleaseEnabled: boolean;
   /** Addendum O3: first switch-on of automatic drafts (null = never on); earlier sources are never drafted automatically. */
   autoBillsSince: string | null;
+  rowVersion: number;
+  updatedAt: string | null;
+}
+
+/** Billing S0: public.admin_set_bill_pilot_branches result (build contract 1.1); the list is sorted. */
+export interface BillPilotBranchesResult {
+  changed: boolean;
+  billPilotBranchIds: string[];
   rowVersion: number;
   updatedAt: string | null;
 }

@@ -18,6 +18,7 @@ import {
   Landmark,
   ListChecks,
   Map as MapIcon,
+  Bell,
   Plane,
   ReceiptText,
   ScrollText,
@@ -35,6 +36,7 @@ import {
   type MenuGroupKey,
   type MenuLink,
   menuFromLinks,
+  NOTICES_HREF,
   type SectionIcon,
   type SectionKey,
   type SectionLink,
@@ -42,6 +44,8 @@ import {
 import { cn, focusRing } from '@/components/ui/cn';
 import { Collapsible } from '@/components/ui/collapsible';
 import { NavCount } from '@/components/ui/sidebar-nav';
+import { useNotices } from '@/views/notices/provider';
+import { noticeBadgeCount } from '@/views/notices/rows';
 
 /** One picture per link name (CQ-6: the name is chosen where the link is built, in sections.ts). */
 const ICONS: Record<SectionIcon, LucideIcon> = {
@@ -64,6 +68,7 @@ const ICONS: Record<SectionIcon, LucideIcon> = {
   landmark: Landmark,
   'folder-search': FolderSearch,
   'book-check': BookCheck,
+  bell: Bell,
   settings: Settings,
 };
 
@@ -272,7 +277,12 @@ export function NavLinks({
 }) {
   const pathname = usePathname();
   const path = currentPath ?? pathname;
-  const menu = menuFromLinks(links, useMenuCounts(counts));
+  // QU5 (contract 4.3): the Notices link shows the bell badge number, from the same store; no server count.
+  // No count until the inbox is loaded (and none while notices are switched off or the frame has no bell).
+  const notices = useNotices();
+  const serverCounts = useMenuCounts(counts);
+  const noticeCount = notices?.state.loaded && notices.state.inbox?.enabled ? noticeBadgeCount(notices) : null;
+  const menu = menuFromLinks(links, noticeCount === null ? serverCounts : { ...serverCounts, [NOTICES_HREF]: noticeCount });
   const current = currentMenuKey([...menu.groups.flatMap((g) => g.links), ...(menu.settings ? [menu.settings] : [])], path);
   const currentGroup = menu.groups.find((g) => g.label && g.links.some((l) => l.key === current))?.key;
   const folded = useFoldedGroups();

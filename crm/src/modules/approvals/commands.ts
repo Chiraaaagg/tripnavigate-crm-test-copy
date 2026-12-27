@@ -21,7 +21,7 @@ import type { RpcClient, RpcError } from '@/modules/fulfilment/commands';
 
 const SESSION_STATES = new Set(['PGRST301', 'PGRST302', 'PGRST303', '401']);
 
-export type ApprovalsReadErrorCode = 'not_authorized' | 'session';
+export type ApprovalsReadErrorCode = 'not_authorized' | 'invalid_input' | 'session';
 
 export class ApprovalsReadError extends Error {
   override name = 'ApprovalsReadError';
@@ -38,6 +38,7 @@ export function mapApprovalsError(error: RpcError): ApprovalsReadErrorCode | nul
   const state = error.code ?? '';
   if (SESSION_STATES.has(state)) return 'session';
   if (state === '42501' && (error.message ?? '').trim() === 'not_authorized') return 'not_authorized';
+  if (state === '22023' && (error.message ?? '').trim() === 'invalid_input') return 'invalid_input';
   return null;
 }
 
@@ -143,4 +144,25 @@ export async function managerApprovalsKept(client: RpcClient): Promise<KeptAppro
   const parsed = KeptApprovalsSchema.safeParse(result.data);
   if (!parsed.success) throw new ApprovalsReadError(fn, null, null);
   return parsed.data;
+}
+
+/**
+ * QU5 (contract-batch5-queues.md 4.4): public.manager_approvals_decided(p_days)
+ * (20261220000200). The raw reply is returned for the DTO (dto.ts
+ * toDecidedApprovalsView), which keeps exactly the allowlisted keys and drops
+ * rows of an unknown kind. A reply that is not an object with an items array
+ * throws ApprovalsReadError with code null (fail closed).
+ */
+export async function managerApprovalsDecided(client: RpcClient, days = 30): Promise<unknown> {
+  const fn = 'manager_approvals_decided';
+  let result: { data: unknown; error: RpcError | null };
+  try {
+    result = await client.rpc(fn, { p_days: days });
+  } catch {
+    throw new ApprovalsReadError(fn, null, null);
+  }
+  if (result.error) throw new ApprovalsReadError(fn, mapApprovalsError(result.error), result.error.code ?? null);
+  const data = result.data as { items?: unknown } | null;
+  if (!data || typeof data !== 'object' || !Array.isArray(data.items)) throw new ApprovalsReadError(fn, null, null);
+  return data;
 }

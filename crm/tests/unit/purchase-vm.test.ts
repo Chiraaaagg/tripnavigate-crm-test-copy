@@ -122,9 +122,10 @@ describe('Home rows from supplier_money_home_counts', () => {
     const none = Object.fromEntries(
       ['requestsToApprove', 'purchaseTasksNotTaken', 'purchaseWaitingForGoAhead', 'purchaseCostsWaitingForManager', 'paymentRequestsReturned', 'supplierInvoicesMissing', 'goAheadToApprove', 'supplierPaymentsToApprove', 'supplierPaymentsToRecord', 'supplierPaymentsToVerify', 'supplierDocumentsToReview', 'fundingToApprove', 'fundingToRecover', 'managerApprovals'].map((k) => [k, null]),
     ) as never;
-    // Declutter: payment requests are a hidden area, so their count is never pushed.
+    // Declutter: payment requests are a hidden area, so their count is never pushed. Issues batch 5 (QU5, contract 4.2):
+    // the go-ahead row opens My tasks with the go-ahead chip.
     const p = supplierMoneyRows({ ...(none as object), purchaseWaitingForGoAhead: 1, paymentRequestsReturned: 0 } as never, { ...NO_HOME_ROLES, purchase: true });
-    expect(p.map((r) => [r.key, r.count, r.href])).toEqual([['purchaseWaitingForGoAhead', 1, '/app/purchase?show=mine']]);
+    expect(p.map((r) => [r.key, r.count, r.href])).toEqual([['purchaseWaitingForGoAhead', 1, '/app/purchase?show=mine&chip=goahead']]);
     const m = supplierMoneyRows({ ...(none as object), requestsToApprove: 3 } as never, { ...NO_HOME_ROLES, branchManager: true });
     expect(m.map((r) => [r.label, r.count, r.href])).toEqual([['Approvals waiting for you', 3, '/app/approvals']]);
     // Go-ahead, supplier payments and funding are hidden areas: no row for Purchase or Accounts.

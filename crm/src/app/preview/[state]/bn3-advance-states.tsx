@@ -174,6 +174,7 @@ function bookVm(view: BookNowView): BookingFormVM {
     idProofCopyApplies: true,
     idProofRequired: true,
     formRules: 2,
+    pricingModel: 1, // Issues batch 6: every existing picture is a model 1 booking (Package price card)
     items: ITEMS,
     coverage: { nights: 3, covered: 3, missing: [], outside: [] },
     prices: PRICE_VIEW,

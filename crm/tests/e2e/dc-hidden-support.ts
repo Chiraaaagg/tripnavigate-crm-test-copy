@@ -31,7 +31,6 @@ export const CLOSED_PAGES = [
   '/app/accounts/cash',
   '/app/accounts/destinations',
   '/app/accounts/records',
-  '/app/accounts/documents',
   '/app/accounts/tally',
   `/app/accounts/tally/exports/${ID}/left-out`,
   `/app/accounts/tally/matches/${ID}`,
@@ -39,7 +38,6 @@ export const CLOSED_PAGES = [
   '/app/purchase/rate-contracts',
   `/app/purchase/rate-contracts/${ID}`,
   '/app/purchase/rate-contracts/import',
-  '/app/admin/accounts',
   '/app/admin/accounts/tally-mapping',
 ] as const;
 
@@ -53,7 +51,6 @@ export const CLOSED_FILES = [
   `/app/quotations/evidence/${ID}`,
   `/app/itineraries/rendered/${ID}`,
   `/app/itineraries/sources/${ID}`,
-  `/app/deals/${ID}/documents/${ID}/pdf`,
 ] as const;
 
 /**

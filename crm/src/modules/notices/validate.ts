@@ -4,6 +4,7 @@ import {
   NOTICE_LINK_KINDS,
   NOTICE_PRIORITIES,
   NOTICE_RESOLVED_REASONS,
+  NOTICE_SERVICE_NAME_MAX,
   type NoticeHistoryDTO,
   type NoticeInboxDTO,
   type NoticeItemDTO,
@@ -21,6 +22,7 @@ import {
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const PARAM_TEXT = /^[A-Za-z0-9 _./-]+$/;
+const CONTROL = /\p{Cc}/u;
 
 class Invalid extends Error {}
 const fail = (): never => {
@@ -48,6 +50,13 @@ function params(v: unknown): NoticeParams {
   if (o.versionNo !== undefined) out.versionNo = int(o.versionNo, 1);
   // Declutter DC0 (20261214000110): package_approved stores the hotel count as a JSON number; read it as text.
   if (o.status !== undefined) out.status = typeof o.status === 'number' && o.status <= 999 ? String(int(o.status, 0)) : ref(o.status);
+  // QU5 (20261220000400): the service name of a task notice, 1 to 80 characters, no control character.
+  if (o.serviceName !== undefined) {
+    out.serviceName =
+      typeof o.serviceName === 'string' && o.serviceName.length >= 1 && [...o.serviceName].length <= NOTICE_SERVICE_NAME_MAX && !CONTROL.test(o.serviceName)
+        ? o.serviceName
+        : fail();
+  }
   return out;
 }
 

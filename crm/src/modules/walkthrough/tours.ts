@@ -33,6 +33,10 @@ import type { TourKey, TourPlacement, TourStep, TourTarget } from './contracts';
  * button is Take), Flight 2 (flight.2 Take; flight.3 without "Payment
  * needed") and Visa 2 (visa.2 Take; visa.4 without the Accounts fee review).
  * The new words wait for the owner's approval with the release.
+ * Issues batch 5 (QU5, contract 5.1): purchase.1, flight.1 and visa.1 name the
+ * desk tabs by their new words (New tasks, My tasks, Completed, All). Wording
+ * only, so no version is raised (a new version would show the tour again to
+ * everyone who holds it).
  *
  * Pure data; safe for client and server.
  */
@@ -237,7 +241,7 @@ export const TOURS: Readonly<Record<TourKey, TourData>> = {
         n: 1,
         target: 'queue-tabs',
         title: 'Your task list',
-        text: 'Not taken shows tasks nobody has picked up yet. Mine shows yours. All shows who has each task.',
+        text: 'New tasks shows tasks nobody has picked up yet. My tasks shows yours that are still open. Completed shows finished ones. All shows who has each task.',
       },
       {
         n: 2,
@@ -271,7 +275,7 @@ export const TOURS: Readonly<Record<TourKey, TourData>> = {
         n: 1,
         target: 'queue-tabs',
         title: 'Your flight list',
-        text: 'Not taken shows flights nobody has picked up yet. Mine shows yours. All shows who has each one.',
+        text: 'New tasks shows flights nobody has picked up yet. My tasks shows yours that are still open. Completed shows finished ones. All shows who has each one.',
       },
       {
         n: 2,
@@ -311,7 +315,7 @@ export const TOURS: Readonly<Record<TourKey, TourData>> = {
         n: 1,
         target: 'queue-tabs',
         title: 'Your task list',
-        text: 'Not taken shows tasks nobody has picked up yet. Mine shows yours. All shows who has each task.',
+        text: 'New tasks shows tasks nobody has picked up yet. My tasks shows yours that are still open. Completed shows finished ones. All shows who has each task.',
       },
       {
         n: 2,

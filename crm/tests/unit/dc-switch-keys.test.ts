@@ -24,8 +24,10 @@ const dc = (states: Record<string, string>, over: Record<string, unknown> = {}) 
 
 describe('DC switch keys', () => {
   it('the three keys are workflow switches with the contract titles, changeable through the shared flow', () => {
-    // Issues batch 3 adds supplier_payment_approval as the fourth key (its words: tests/unit/pa-switch-keys.test.ts).
-    expect(DC_SWITCH_KEYS).toEqual(['package_single_approval', 'payments_tracking', 'receipt_one_person', 'supplier_payment_approval']);
+    // Issues batch 3 adds supplier_payment_approval as the fourth key (its words: tests/unit/pa-switch-keys.test.ts);
+    // issues batch 6 adds service_prices and sales_sends_voucher (tests/unit/b6-switch-keys.test.ts).
+    expect(DC_SWITCH_KEYS).toEqual(['package_single_approval', 'payments_tracking', 'receipt_one_person', 'supplier_payment_approval',
+      'service_prices', 'sales_sends_voucher']);
     for (const key of ['package_single_approval', 'payments_tracking', 'receipt_one_person'] as const) {
       expect(WORKFLOW_SWITCH_KEYS, key).toContain(key);
       expect(WORKFLOW_SETTING_KEYS, key).toContain(key);
@@ -41,7 +43,7 @@ describe('DC switch keys', () => {
     // Earlier positions are unchanged (deals filters sixth, phone search seventh).
     expect(WORKFLOW_SWITCH_KEYS.indexOf('deals_work_filters')).toBe(5);
     expect(WORKFLOW_SWITCH_KEYS.indexOf('phone_search')).toBe(6);
-    expect(WORKFLOW_SWITCH_KEYS.slice(-4)).toEqual([...DC_SWITCH_KEYS]);
+    expect(WORKFLOW_SWITCH_KEYS.slice(-6)).toEqual([...DC_SWITCH_KEYS]);
   });
 });
 

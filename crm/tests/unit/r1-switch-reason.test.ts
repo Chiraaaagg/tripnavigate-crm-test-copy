@@ -105,6 +105,9 @@ describe('the reason helper', () => {
       receipt_one_person: 'finance_mode',
       // Issues batch 3 (contract 8.7): listed with the money rule switches.
       supplier_payment_approval: 'finance_mode',
+      // Issues batch 6 (contract 10.5): both need a reason.
+      service_prices: 'finance_mode',
+      sales_sends_voucher: 'finance_mode',
     };
     // Owner decision, 18 Nov: the ID-proof copy to Bitrix takes the optional reason like the other switches.
     expect(switchReasonRule('bitrix_id_proof_copy')).toBe('optional');
@@ -145,6 +148,8 @@ describe('Features and Bitrix switches (changeSettingSwitchAction)', () => {
     ['payments_tracking', 'money rule (DC6)'],
     ['receipt_one_person', 'money rule (DC6)'],
     ['supplier_payment_approval', 'money rule (issues batch 3)'],
+    ['service_prices', 'money rule (issues batch 6)'],
+    ['sales_sends_voucher', 'money rule (issues batch 6)'],
   ])('%s (required, %s): an empty or blank reason is refused as today, with no database call', async (key) => {
     for (const reason of ['', '   ']) {
       const r = await post(key, reason);

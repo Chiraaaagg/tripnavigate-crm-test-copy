@@ -10,7 +10,7 @@ import {
   createTestDb,
   resetActor,
 } from '../helpers/db';
-import { HOTEL, HOTEL_ITEM, PAST_HOTEL_ITEM, PAST_TRIP, SELLING, dayFrom } from './acc-support';
+import { HOTEL, HOTEL_ITEM, PAST_HOTEL_ITEM, PAST_TRIP, SELLING, SQL, dayFrom, sha } from './acc-support';
 import { ACC, MANAGER, OWNER, PURCHASE, REASON, SQL3, SUPER, WORKER, acc3Helpers, asItems, rid, today } from './acc3-support';
 import { NEW_SELLING, SQLB, idOf, relbHelpers } from './acc3-relb-support';
 
@@ -546,6 +546,83 @@ describe.skipIf(!url)('Accounts phase 3: real concurrency on local Postgres (ski
         await q(`update public.staff_push_jobs set created_at = now() - interval '11 minutes'
           where is_test and created_at > now() - interval '10 minutes'`);
       });
+    }
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Issues batch 6, review M1 (review-batch6-db.md, 17 December 2026): "Deal
+// completed" when the last two tasks finish at the same time. Two Purchase
+// confirmations of the two hotel tasks of one Deal run in two transactions;
+// the second starts while the first is still open. With the Deal's completion
+// lock (20261221000670) exactly one deal_completions row and one
+// deal.completed audit row are written, whichever commits first; the bill run
+// sits in the same branch of the trigger, so it fires once too. A repeat
+// (both sessions touching the completed Deal again at the same time) writes
+// nothing more. Customer documents On (review M2: nothing is recorded Off).
+// ---------------------------------------------------------------------------
+
+/** Committed: a fresh Deal with two hotel tasks, each costed, go-ahead approved and its confirmation file stored (one call short of done). */
+async function twoHotelsReady(): Promise<{ deal: string; tasks: [string, string] }> {
+  return committed(async () => {
+    const deal = await freshDeal();
+    const b = await h.book([HOTEL_ITEM, HOTEL_ITEM], { deal });
+    await h.approveReal(b.versionId, deal);
+    const tasks = [h.taskOf(b, 'hotel', 0), h.taskOf(b, 'hotel', 1)] as [string, string];
+    const supplier = await h.purchaseSupplier();
+    for (const task of tasks) {
+      await h.purchaseCost(task, supplier);
+      await h.goAhead(task);
+      const ev = await h.one<{ evidenceId: string; objectPath: string }>(PURCHASE, 'select public.purchase_evidence_begin($1, $2, $3, $4, $5, $6) as r',
+        [task, 'supplier_confirmation', 'supplier.pdf', 'application/pdf', 2048, sha()]);
+      await h.owner(`insert into storage.objects (bucket_id, name, metadata) values ('purchase-evidence', $1, jsonb_build_object('size', 2048::bigint))`,
+        [ev.objectPath]);
+      await h.one(PURCHASE, 'select public.purchase_evidence_finish($1, true) as r', [ev.evidenceId]);
+    }
+    return { deal, tasks };
+  });
+}
+const confirmStep = (task: string, n: number): Step => ({ actor: PURCHASE, sql: SQL.supplierConfirm, params: [task, 1, `SYN-CONF-B6-${n}`] });
+const completionOf = async (deal: string) => ({
+  rows: await q<{ at: string | null }>('select completed_at::text as at from public.deal_completions where deal_id = $1', [deal]),
+  audits: (await q<{ n: number }>(`select count(*)::int as n from public.audit_events where action = 'deal.completed' and target_id = $1`, [deal]))[0]!.n,
+});
+/** Owner-level touch of `deal` through a session temp table whose insert trigger is authz.deal_completion_touch (test probe, dropped at commit). */
+async function touch(client: pg.Client, deal: string): Promise<void> {
+  await client.query('create temporary table b6_touch_probe (deal_id uuid) on commit drop');
+  await client.query('create trigger b6_touch_probe after insert on b6_touch_probe for each row execute function authz.deal_completion_touch()');
+  await client.query('insert into b6_touch_probe values ($1)', [deal]);
+}
+
+describe.skipIf(!url)('Issues batch 6: "Deal completed" under concurrency (review M1)', () => {
+  it(`(B6-1) last two tasks confirmed at once, both orders (${SLOW_RUNS} runs): completed once, one audit; a concurrent repeat writes nothing`, async () => {
+    await committed(() => h.docsOn());
+    for (let i = 0; i < SLOW_RUNS; i += 1) {
+      const { deal, tasks } = await twoHotelsReady();
+      const first = i % 2 === 0 ? 0 : 1;
+      const { a, b } = await race(confirmStep(tasks[first]!, 2 * i), confirmStep(tasks[1 - first]!, 2 * i + 1));
+      noDeadlock(a, b);
+      expect(a.error, 'first confirmation').toBeUndefined();
+      expect(b.error, 'second confirmation').toBeUndefined();
+      const [done] = await q<{ c: boolean }>('select authz.deal_completed($1) as c', [deal]);
+      expect(done!.c).toBe(true);
+      const after = await completionOf(deal);
+      expect(after.rows, `run ${i}: one completion row`).toHaveLength(1);
+      expect(after.rows[0]!.at, `run ${i}: completed_at set`).not.toBeNull();
+      expect(after.audits, `run ${i}: one deal.completed audit row`).toBe(1);
+
+      // Repeat: both sessions touch the completed Deal at the same time; the second waits on the lock.
+      await c1.query('begin');
+      await touch(c1, deal);
+      await c2.query('begin');
+      const pending = touch(c2, deal).then(() => undefined, (error: Error) => error);
+      await waitsOnLock();
+      await c1.query('commit');
+      expect(await pending).toBeUndefined();
+      await c2.query('commit');
+      const again = await completionOf(deal);
+      expect(again.rows).toEqual(after.rows);
+      expect(again.audits, `run ${i}: the repeat adds no audit row`).toBe(1);
     }
   });
 });

@@ -7,6 +7,8 @@ import {
   accountsCashOverview,
   accountsDealDetail,
   accountsDealLookup,
+  accountsDealSearch,
+  accountsPaymentClaimsSearch,
   accountsQueue,
   companyDestinationOptions,
   companyDestinationsList,
@@ -20,6 +22,7 @@ import {
 import type {
   AccountsDealDetail,
   AccountsDealLookup,
+  AccountsDealSearch,
   AccountsQueueFilter,
   AccountsQueuePage,
   CashOverview,
@@ -32,7 +35,7 @@ import type {
   AccountsExpenseFilter,
   AccountsExpenseRecordsPage,
 } from '../contracts';
-import { ACCOUNTS_CLAIMS_FILTERS, ACCOUNTS_EXPENSE_FILTERS } from '../contracts';
+import { ACCOUNTS_CLAIMS_FILTERS, ACCOUNTS_EXPENSE_FILTERS, isAccountsSearchText } from '../contracts';
 import { isAccountsQueueCursor, isB11ListCursor, isClaimsCursor } from '../dto';
 
 /**
@@ -95,6 +98,22 @@ export async function lookupAccountsDeal(staff: Staff, reference: string): Promi
   } catch (error) {
     if (error instanceof FinanceCommandError && (error.code === 'not_found' || error.code === 'invalid_input')) return null;
     rethrow(error, 'the deal lookup');
+  }
+}
+
+/**
+ * QU5: Packages to approve search (accounts_deal_search, audited by the
+ * database). Text shorter than 2 characters, or refused as invalid, gives no
+ * results without a read; other refusals throw as the other reads do.
+ */
+export async function searchAccountsDeals(staff: Staff, text: string): Promise<AccountsDealSearch> {
+  const value = (text ?? '').trim();
+  if (!isAccountsSearchText(value)) return { items: [], more: false };
+  try {
+    return await accountsDealSearch(asRpcClient(staff.supabase), value);
+  } catch (error) {
+    if (error instanceof FinanceCommandError && error.code === 'invalid_input') return { items: [], more: false };
+    rethrow(error, 'the deal search');
   }
 }
 
@@ -190,6 +209,23 @@ export async function loadClaimsQueue(staff: Staff, filter: AccountsClaimsFilter
   } catch (error) {
     if (isFinanceFunctionMissing(error)) return null;
     rethrow(error, 'the advance claims');
+  }
+}
+
+/**
+ * QU5: Customer payments narrowed to a Deal reference (2 to 60 characters;
+ * the route checks the text first). null = the database has no claims or no
+ * search read yet (the page then says payments are not available, as the list).
+ */
+export async function searchClaimsQueue(staff: Staff, filter: AccountsClaimsFilter, reference: string): Promise<AccountsClaimsPage | null> {
+  const safe: AccountsClaimsFilter = isAccountsClaimsFilter(filter) ? filter : 'reported';
+  const value = (reference ?? '').trim();
+  if (!isAccountsSearchText(value)) return { items: [], hasMore: false, nextAfter: null, totalCount: 0 };
+  try {
+    return await accountsPaymentClaimsSearch(asRpcClient(staff.supabase), safe, value);
+  } catch (error) {
+    if (isFinanceFunctionMissing(error)) return null;
+    rethrow(error, 'the payment search');
   }
 }
 

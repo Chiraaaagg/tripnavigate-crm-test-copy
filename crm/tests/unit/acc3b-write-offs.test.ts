@@ -40,7 +40,7 @@ describe('tokens and words', () => {
   });
   it('every block code and hold code has words', () => {
     for (const c of WRITE_OFF_BLOCK_CODES) expect(WRITE_OFF_BLOCK_TEXT[c]).toBeTruthy();
-    expect(HOLD_CODES).toHaveLength(11);
+    expect(HOLD_CODES).toHaveLength(14); // 11 of Accounts phase 3 + 3 bill group codes (issues batch 6; prices_do_not_add_up dropped, D8)
     for (const c of HOLD_CODES) expect(HOLD_REASON_TEXT[c]).toBeTruthy();
   });
 });

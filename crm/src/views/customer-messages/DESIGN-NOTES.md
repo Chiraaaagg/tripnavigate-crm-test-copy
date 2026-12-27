@@ -29,3 +29,27 @@ track A's TypeScript module did not exist yet.
 - Hindi template bodies are placeholders labelled "Hindi text from track A's templates.ts"; the footer line is the frozen Hindi STOP text. The view takes preview strings as props, so track A's list replaces them without a view change.
 - Checked in the preview gallery at 1280 px and 375 px: no page-level sideways scroll on any of the 39 states, keyboard path into and out of the preferences dialog (focus lands in the dialog, Escape returns it to the opener), no console errors.
 - Tailwind note: the running dev server had not picked up the new `@source '../views/customer-messages'` line, so only classes already generated elsewhere are used (e.g. `md:grid-cols-3` instead of an arbitrary grid template).
+
+## Issues batch 6 (17 December 2026): Hotel vouchers card and Purchase panel
+
+Contract 10.3 (Deal page, Documents tab, `deal-vouchers.tsx`) and 10.4
+(Purchase "Customer voucher" panel with the `sales_sends_voucher` switch,
+`task-panels.tsx`). Preview states: `/preview/b6-vouchers-*`.
+
+### 21st.dev calls (synthetic queries only, no customer data)
+
+| # | Query | What came back | Adopted? | Why |
+|---|---|---|---|---|
+| 9 | `send file` | File Upload (multi-file dropzone), File Drop, File Upload (two more), Upload image button | No | All upload dropzones with progress bars. The card sends files already uploaded by Purchase, so it keeps the CRM's file line (icon, "Voucher marked ready by Purchase on …", "Open") and one confirm dialog. |
+| 10 | `price table` | Pricing table, Pricing Section, Executive Pricing Plan, Pricing Table, Blueprint Tiers | No | Marketing plan cards, not a ledger. The per-service price table reuses the shared `Table` (stacks on mobile, sr-only caption, numbers right-aligned) and a totals list under it. |
+| 11 | `status badge` | Status Badge (two), Badge variants, Badge (ReUI), Styled Badges | Already in use | The existing StatusBadge (icon plus word, never colour alone) covers the per-channel send state and the "Completed" chip. No new component. |
+
+### Adaptations and rules applied
+
+- One action: "Send to customer" sends every voucher that is ready and not sent, after "Send 2 hotel vouchers to the customer by e-mail and WhatsApp?" with "Send" and "Not now".
+- Closed button stays visible (`aria-disabled`) with one reason from the database gate code: balance due, payment to check, cheque not cleared, not approved, being cancelled. A reader who cannot send sees the same with "Only the Deal’s Sales person or the branch Manager sends vouchers."
+- Switch Off: the card lists files and their message state only, no button. The Purchase panel keeps today's words, and a file marked ready while the switch was On and never sent shows "Ready, not sent" with "Send to customer" (runs "Ready for customer" again; the database queues it once).
+- Switch On: the Purchase panel says Sales sends the voucher once the Deal is fully paid; success reads "Voucher marked ready. Sales will send it".
+- After a send: queued (or "Queued. It goes out at 8:00 in the morning." between 21:00 and 08:00 India time), "switched Off in Settings. Nothing was sent.", or "already sent" pointing to "Send again" on the Messages to customer card. The result line takes focus and is announced politely.
+- No amount anywhere on the card or the Purchase panel.
+- The read carries per-channel state but no sent time, so each channel shows the status word (Waiting / Sent / Failed) rather than "Sent by e-mail on 19 Dec, 10:42".

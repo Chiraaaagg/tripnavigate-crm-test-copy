@@ -12,8 +12,9 @@ import {
  * disposable stack, synthetic data only.
  *
  * Small balances (write-offs) and Tally are hidden areas
- * (src/app/app/hidden-areas.ts: `small_balances`, `tally`, and
- * `accounts_settings` for the Settings Accounts area that held the mapping).
+ * (src/app/app/hidden-areas.ts: `small_balances` and `tally`, which also
+ * closes the mapping under Settings › Accounts; issues batch 6 reopened
+ * `accounts_settings` itself).
  * Before the change these journeys proposed, approved and undid a write-off
  * through Accounts › Small balances and Approvals, and made, downloaded and
  * matched a Tally file through Accounts › Tally. None of those screens can be
@@ -127,8 +128,9 @@ test('4. Tally: Accounts › Tally, its mapping, file, left-out and match pages 
   const menu = acc.page.locator('nav[aria-label="Main"]');
   await expect(menu.locator('a[href^="/app/accounts/tally"]'), 'no Tally menu link').toHaveCount(0);
   await expect(menu.getByRole('link', { name: 'Tally', exact: true })).toHaveCount(0);
+  // Issues batch 6 (contract section 9): Settings › Accounts (/app/admin/accounts) is open again; Tally mapping is not.
   for (const path of [ROUTES.tally, `/app/accounts/tally/exports/${file.exportId}/left-out`, `/app/accounts/tally/matches/${randomUUID()}`,
-    '/app/admin/accounts/tally-mapping', '/app/admin/accounts']) {
+    '/app/admin/accounts/tally-mapping']) {
     await expectNotFound(acc.page, path);
   }
   // The downloads answer 404 and nothing is downloaded or audited as downloaded.

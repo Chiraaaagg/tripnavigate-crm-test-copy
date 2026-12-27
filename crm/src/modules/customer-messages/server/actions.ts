@@ -16,6 +16,7 @@ import {
   pilotDealLookup,
   resendMessage,
   restartWhatsapp,
+  sendDealHotelVouchers,
   setDealMessagePrefs,
   setMessageSwitch,
   setPilotDeal,
@@ -38,7 +39,10 @@ import {
   NOT_FOUND_DEAL_TEXT,
   NOT_READY_HINT_TEXT,
   TEMPLATE_STATUSES,
+  VOUCHER_READY_TEXT,
+  voucherSendMessage,
   type Channel,
+  type DealHotelVoucherSendResult,
   type MessageActionResult,
   type MessageErrorCode,
   type MessageType,
@@ -176,7 +180,43 @@ export async function markVoucherReadyAction(_prev: Prev<undefined>, formData: F
     const result = await markVoucherReady(asRpcClient(staff.supabase), evidenceId, requestId);
     revalidatePath('/app/purchase', 'layout');
     scheduleCustomerMessageDispatch();
-    return { ok: true, message: result.outcome === 'existing' ? 'This voucher is already marked ready.' : 'Voucher marked ready for the customer.' };
+    // Issues batch 6 (review M2): 'updated' is the drain of a file held for Sales (switch Off, queued now). With the
+    // switch On the Purchase panel shows its own frozen line instead of this message (VOUCHER_READY_TEXT.salesSends).
+    const message = result.outcome === 'existing' ? VOUCHER_READY_TEXT.existing : result.outcome === 'updated' ? VOUCHER_READY_TEXT.drained : VOUCHER_READY_TEXT.created;
+    return { ok: true, message };
+  } catch (error) {
+    return failFrom(error);
+  }
+}
+
+/**
+ * Issues batch 6 (contract 6.8, 10.3): Sales sends the Deal's ready hotel
+ * vouchers. Fields: dealId, requestId, evidenceIds (one value per file, 1 to
+ * 20). The database decides who may send (Deal's Sales owner or the branch
+ * Manager; never Purchase, Flight or Visa), the switch, the payment gate and
+ * which files are ready; a refusal with the gate code reads the frozen text.
+ */
+export async function sendDealHotelVouchersAction(
+  _prev: Prev<DealHotelVoucherSendResult>,
+  formData: FormData,
+): Promise<MessageActionResult<DealHotelVoucherSendResult>> {
+  const staff = await requireStaff();
+  const dealId = readUuid(formData, F.dealId);
+  const requestId = readUuid(formData, F.requestId);
+  if (!dealId || !requestId) return fail('invalid_input');
+  const raw = formData.getAll(F.evidenceIds);
+  const evidenceIds = [...new Set(raw.map((v) => (typeof v === 'string' ? v.trim().toLowerCase() : '')))];
+  const uuidRe = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+  if (evidenceIds.length < 1 || evidenceIds.length > 20 || evidenceIds.length !== raw.length || !evidenceIds.every((id) => uuidRe.test(id))) {
+    return fail('invalid_input', F.evidenceIds);
+  }
+  try {
+    const result = await sendDealHotelVouchers(asRpcClient(staff.supabase), dealId, evidenceIds, requestId);
+    revalidateDeal(dealId);
+    if (result.queued > 0) scheduleCustomerMessageDispatch();
+    // Review follow-up: only really queued rows count; not_deliverable and failed say why nothing went out.
+    const message = voucherSendMessage(result);
+    return { ok: true, message, data: result };
   } catch (error) {
     return failFrom(error);
   }

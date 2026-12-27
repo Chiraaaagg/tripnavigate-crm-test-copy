@@ -197,6 +197,11 @@ describe('summaries, counts and switches', () => {
       // Batch 3 keys (FP-081): null on a database without migration 20261123000100.
       quotationDraftsToFinish: null,
       acceptedQuotesToLink: null,
+      // Issues batch 5 keys (QU5): null on a database without migration 20261220000100.
+      purchaseTasksNew: null,
+      purchaseTasksMine: null,
+      visaTasksNew: null,
+      visaTasksMine: null,
     });
     expect(toWorkflowSettingsView({ intakePromptEnabled: true, serviceItemsEnabled: false, updatedAt: null })).toEqual({
       intakePromptEnabled: true,

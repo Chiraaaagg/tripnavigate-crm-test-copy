@@ -1,4 +1,5 @@
 import {
+  Bell,
   Briefcase,
   CalendarCheck,
   ClipboardCheck,
@@ -43,6 +44,7 @@ import {
   homeRowButtonText,
   homeRowsFor,
   homeSummaryText,
+  noticesRow,
   supplierPaymentRows,
 } from './home-rows';
 
@@ -55,6 +57,8 @@ export {
   homeRowButtonText,
   homeRowsFor,
   homeSummaryText,
+  inHomeOrder,
+  noticesRow,
   supplierPaymentRows,
 } from './home-rows';
 
@@ -112,6 +116,12 @@ const ROLE_ORDER: QueueRole[] = ['bookings', 'purchase', 'flight', 'visa', 'acco
  * and Manager rows open the Deals list with the matching filter
  * (dealsWorkHref), so the list shows exactly the deals behind the number.
  * Without it (switch off, older callers) every row opens /app/deals as before.
+ *
+ * Issues batch 5 (QU5, contract 4.2): when the read carries the split counts
+ * (purchaseTasksNew and purchaseTasksMine; visaTasksNew and visaTasksMine) the
+ * desk's one row becomes two, "New … tasks" and "My … tasks", each opening
+ * its tab, and the desk no longer adds to the combined row. Without the keys
+ * (older database) today's rows show.
  */
 export function homeRows(counts: MyWorkCounts, roles: HomeRoles, dealsWork?: HomeDealsWork | null): HomeRow[] {
   const deals = (filter: HomeDealsWorkFilter) => dealsWorkHref(filter, dealsWork);
@@ -127,11 +137,17 @@ export function homeRows(counts: MyWorkCounts, roles: HomeRoles, dealsWork?: Hom
     const bookings = WAITING_BY_ROLE.bookings;
     rows.push({ key: 'draftsToContinue', label: bookings.label, count: counts.draftsToContinue as number, href: deals('drafts'), action: bookings.action, icon: bookings.icon });
   }
+  // QU5: the split desk counts (both halves known) take the desk out of the combined row.
+  const purchaseSplit = roles.purchase && num(counts.purchaseTasksNew) && num(counts.purchaseTasksMine);
+  const visaSplit = roles.visa && num(counts.visaTasksNew) && num(counts.visaTasksMine);
   const allContributors = ROLE_ORDER.filter((r) => roles[r] && !(draftsSeparate && r === 'bookings'));
   // Flight build (20261201000150): waitingForMe no longer counts flight tasks; Flight work has its own
   // rows (flight_home_counts), so flight never adds to the combined row.
-  const contributors = allContributors.filter((r) => r !== 'flight');
-  const queues = num(counts.waitingForMe) ? counts.waitingForMe - (draftsSeparate ? (counts.draftsToContinue as number) : 0) : null;
+  const contributors = allContributors.filter((r) => r !== 'flight' && !(purchaseSplit && r === 'purchase') && !(visaSplit && r === 'visa'));
+  const split =
+    (purchaseSplit ? (counts.purchaseTasksNew as number) + (counts.purchaseTasksMine as number) : 0) +
+    (visaSplit ? (counts.visaTasksNew as number) + (counts.visaTasksMine as number) : 0);
+  const queues = num(counts.waitingForMe) ? counts.waitingForMe - (draftsSeparate ? (counts.draftsToContinue as number) : 0) - split : null;
   const visaOnly = contributors.length === 1 && contributors[0] === 'visa' && num(counts.visaTasksWaiting);
   if (contributors.length > 0 && queues !== null && queues >= 0 && !visaOnly) {
     const one = contributors[0]!;
@@ -145,6 +161,12 @@ export function homeRows(counts: MyWorkCounts, roles: HomeRoles, dealsWork?: Hom
       icon: first.icon,
     });
   }
+  if (purchaseSplit) {
+    rows.push(
+      { key: 'purchaseTasksNew', label: HOME_ROW_LABEL.purchaseTasksNew, count: counts.purchaseTasksNew as number, href: '/app/purchase?show=not_taken', action: 'Open Purchase tasks', icon: ClipboardList },
+      { key: 'purchaseTasksMine', label: HOME_ROW_LABEL.purchaseTasksMine, count: counts.purchaseTasksMine as number, href: '/app/purchase?show=mine', action: 'Open my Purchase tasks', icon: ClipboardList },
+    );
+  }
   if (roles.bookings) {
     rows.push(
       { key: 'returnedToMe', label: HOME_ROW_LABEL.returnedToMe, count: counts.returnedToMe, href: deals('returned'), action: 'Open deals', icon: Undo2 },
@@ -157,7 +179,12 @@ export function homeRows(counts: MyWorkCounts, roles: HomeRoles, dealsWork?: Hom
   if (roles.accounts && num(counts.receiptsToVerify) && counts.receiptsToVerify > 0) {
     rows.push({ key: 'receiptsToVerify', label: HOME_ROW_LABEL.receiptsToVerify, count: counts.receiptsToVerify, href: '/app/accounts/claims', action: 'Open Customer payments', icon: Receipt });
   }
-  if (roles.visa && num(counts.visaTasksWaiting)) {
+  if (visaSplit) {
+    rows.push(
+      { key: 'visaTasksNew', label: HOME_ROW_LABEL.visaTasksNew, count: counts.visaTasksNew as number, href: '/app/visa?show=not_taken', action: 'Open Visa and passport tasks', icon: Stamp },
+      { key: 'visaTasksMine', label: HOME_ROW_LABEL.visaTasksMine, count: counts.visaTasksMine as number, href: '/app/visa?show=mine', action: 'Open my Visa and passport tasks', icon: Stamp },
+    );
+  } else if (roles.visa && num(counts.visaTasksWaiting)) {
     rows.push({ key: 'visaTasksWaiting', label: HOME_ROW_LABEL.visaQueue, count: counts.visaTasksWaiting, href: '/app/visa', action: 'Open Visa and passport tasks', icon: Stamp });
   }
   return rows.filter((r) => num(r.count));
@@ -183,9 +210,11 @@ export function supplierMoneyRows(counts: SupplierMoneyHomeCounts, roles: HomeRo
   };
   if (roles.purchase) {
     // QF: the bare queue address lands on Mine for someone holding open tasks, so the "not taken" row names its tab.
+    // QU5: left out by withoutCoveredRows when "New Purchase tasks" is there (the same number).
     add('purchaseTasksNotTaken', HOME_ROW_LABEL.purchaseNotTaken, '/app/purchase?show=not_taken', 'Open Purchase tasks', ClipboardList);
-    add('purchaseWaitingForGoAhead', HOME_ROW_LABEL.purchaseWaitingForGoAhead, '/app/purchase?show=mine', 'Open my Purchase tasks', Hourglass);
-    add('purchaseCostsWaitingForManager', HOME_ROW_LABEL.purchaseCostsWaitingForManager, '/app/purchase?show=mine', 'Open my Purchase tasks', Hourglass);
+    // QU5 (contract 4.2): both are parts of My tasks; each opens My tasks on its own chip.
+    add('purchaseWaitingForGoAhead', HOME_ROW_LABEL.purchaseWaitingForGoAhead, '/app/purchase?show=mine&chip=goahead', 'Open my Purchase tasks', Hourglass);
+    add('purchaseCostsWaitingForManager', HOME_ROW_LABEL.purchaseCostsWaitingForManager, '/app/purchase?show=mine&chip=budget', 'Open my Purchase tasks', Hourglass);
   }
   if (roles.branchManager) {
     const n = typeof approvalsTotal === 'number' ? approvalsTotal : (counts.managerApprovals ?? counts.requestsToApprove);
@@ -200,11 +229,13 @@ export function supplierMoneyRows(counts: SupplierMoneyHomeCounts, roles: HomeRo
  * database) is hidden, never 0. Each row opens the list that shows the same
  * items.
  *
- * Declutter (build contract section 4): "not taken" and "yours in progress"
- * are one row, "Flight tasks to take or finish" (the two counts never
- * overlap, so they are added); "Tickets to mark done"; the flight payment
- * rows are gone (Payments made has no Home row). `money` is kept so older
- * callers still compile and is not read.
+ * Declutter (build contract section 4): "Tickets to mark done"; the flight
+ * payment rows are gone (Payments made has no Home row). `money` is kept so
+ * older callers still compile and is not read.
+ *
+ * Issues batch 5 (QU5, contract 4.2): "New Flight tasks" (not taken) and "My
+ * Flight tasks" (yours in progress), each opening its tab, replace the one
+ * "Flight tasks to take or finish" row.
  */
 export function flightRows(counts: FlightHomeCounts | null | undefined, _money: SupplierMoneyHomeCounts | null | undefined, roles: HomeRoles): HomeRow[] {
   const rows: HomeRow[] = [];
@@ -212,9 +243,9 @@ export function flightRows(counts: FlightHomeCounts | null | undefined, _money: 
     if (typeof count === 'number') rows.push({ key, label, count, href, action, icon });
   };
   if (roles.flight && counts) {
-    const parts = [counts.flightDealsNotTaken, counts.flightDealsMine].filter((n): n is number => typeof n === 'number');
-    if (parts.length > 0) add('flightDealsNotTaken', parts.reduce((a, n) => a + n, 0), HOME_ROW_LABEL.flightQueue, '/app/flight', 'Open Flight tasks', Plane);
-    add('flightBookingChanged', counts.flightBookingChanged, 'Booking changed — review', '/app/flight?show=mine&only=booking_changed', 'Open flights with a booking change', RefreshCw);
+    add('flightDealsNotTaken', counts.flightDealsNotTaken, HOME_ROW_LABEL.flightTasksNew, '/app/flight?show=not_taken', 'Open Flight tasks', Plane);
+    add('flightDealsMine', counts.flightDealsMine, HOME_ROW_LABEL.flightTasksMine, '/app/flight?show=mine', 'Open my Flight tasks', Plane);
+    add('flightBookingChanged', counts.flightBookingChanged, HOME_ROW_LABEL.flightBookingChanged, '/app/flight?show=mine&only=booking_changed', 'Open flights with a booking change', RefreshCw);
     add('flightChangesDecided', counts.flightChangesDecided, 'Change decisions to see', '/app/flight?show=mine&only=change_decision', 'Open flights with a decision', ListChecks);
     if ((counts.flightTravellersNamed ?? 0) > 0) add('flightTravellersNamed', counts.flightTravellersNamed, 'Travellers Sales has named', '/app/flight?show=mine', 'Open my flights', UserPlus);
     add('flightReadyToFinish', counts.flightReadyToFinish, HOME_ROW_LABEL.flightReadyToFinish, '/app/flight?show=mine&only=ready', 'Open flights ready to mark done', ClipboardCheck);
@@ -352,7 +383,13 @@ export function HomeView({
   adminPrimary,
   sections,
   dealsWork,
+  noticesUnread,
 }: {
+  /**
+   * Issues batch 5 (QU5, contract 4.2): unread notices (notice_unread_count). null or absent = no Notices row.
+   * The row is always last, never the page's primary button, and not counted in the header line.
+   */
+  noticesUnread?: number | null;
   /** Payment approval (batch 3): supplier_payment_counts (null or absent = hidden, never zero). */
   supplierPayments?: SupplierPaymentCounts | null;
   /** Accounts phase: purchase_home_counts (null or absent = hidden, never zero). */
@@ -413,11 +450,13 @@ export function HomeView({
       ...visaRows(visa, roles),
       ...purchaseChangeRows(purchaseChanges, roles),
       ...supplierPaymentRows(supplierPayments, roles, { toPay: HandCoins, bank: ClipboardCheck, returned: Undo2 }),
+      ...noticesRow(noticesUnread, Bell),
     ],
     sections,
   );
   // The first waiting row's button is the page's one primary action (only when the counts were read).
-  const waitingRows = myWork ? rows.filter((r) => r.count > 0) : [];
+  // QU5: the Notices row is never the primary action.
+  const waitingRows = myWork ? rows.filter((r) => r.count > 0 && r.key !== 'noticesUnread') : [];
   const fallback = primaryAction(roles, adminPrimary, open);
   const summary = myWork === undefined || myWork === null ? undefined : homeSummary(rows, roles.branchManager);
 
@@ -450,6 +489,8 @@ export function HomeView({
 function WhatNeedsYou({ counts, rows }: { counts: MyWorkCounts | null; rows: HomeRow[] }) {
   const waiting = rows.filter((r) => r.count > 0);
   const quiet = rows.filter((r) => !(r.count > 0));
+  // QU5: the first work row is the primary; the Notices row (always last) never is.
+  const primaryKey = waiting.find((r) => r.key !== 'noticesUnread')?.key;
   return (
     <section aria-labelledby="needs-heading">
       <h2 id="needs-heading" className="sr-only">
@@ -474,7 +515,7 @@ function WhatNeedsYou({ counts, rows }: { counts: MyWorkCounts | null; rows: Hom
               </TableRow>
             </TableHeader>
             <TableBody>
-              {waiting.map((row, i) => (
+              {waiting.map((row) => (
                 <TableRow key={row.key}>
                   <TableCell>
                     <span className="flex items-center gap-2.5 font-medium text-ink">
@@ -490,8 +531,8 @@ function WhatNeedsYou({ counts, rows }: { counts: MyWorkCounts | null; rows: Hom
                   <TableCell label="Next step" className="text-right">
                     <Link
                       href={row.href}
-                      className={buttonVariants({ variant: i === 0 ? 'primary' : 'secondary', size: 'sm' })}
-                      data-slot={i === 0 ? 'home-primary' : undefined}
+                      className={buttonVariants({ variant: row.key === primaryKey ? 'primary' : 'secondary', size: 'sm' })}
+                      data-slot={row.key === primaryKey ? 'home-primary' : undefined}
                     >
                       {homeRowButtonText(row)}
                       <span className="sr-only">: {row.label}</span>

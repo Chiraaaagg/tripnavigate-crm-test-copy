@@ -541,6 +541,11 @@ export function toMyWorkCounts(record: MyWorkCounts): MyWorkCounts {
     // Batch 3 (FP-081): null when absent (older database) or not applicable.
     quotationDraftsToFinish: record.quotationDraftsToFinish ?? null,
     acceptedQuotesToLink: record.acceptedQuotesToLink ?? null,
+    // Issues batch 5 (QU5): null when absent (older database) or not applicable.
+    purchaseTasksNew: record.purchaseTasksNew ?? null,
+    purchaseTasksMine: record.purchaseTasksMine ?? null,
+    visaTasksNew: record.visaTasksNew ?? null,
+    visaTasksMine: record.visaTasksMine ?? null,
   };
 }
 

@@ -407,6 +407,9 @@ const R12_ALLOW: Record<string, (typeof R12_REASONS)[number]> = {
   'public.flight_workspace': 'history', 'public.purchase_booking_change': 'history', 'public.purchase_workspace': 'history',
   'public.task_customer_files': 'history', 'public.task_customer_message_status': 'history', 'public.task_reconfirmation_get': 'history',
   'public.traveller_id_proofs_for_task': 'history', 'public.visa_workspace': 'history',
+  // Issues batch 5 (QU5, 20261220000200): the Manager's Decided list names decisions already taken; a decided supplier
+  // payment on a task closed since still belongs to that history (it reads the task's department only).
+  'public.manager_approvals_decided': 'history',
   // core
   'authz.booking_create_item_tasks': 'core', 'authz.cmsg_hotel_params': 'core', 'authz.cmsg_on_department_evidence': 'core',
   'authz.cmsg_on_ticket_batch': 'core', 'authz.end_purchase_assignment': 'core', 'authz.flight_insert_booking_sector': 'core',
@@ -420,6 +423,9 @@ const R12_ALLOW: Record<string, (typeof R12_REASONS)[number]> = {
   'authz.notices_on_cost_version': 'notices', 'authz.notices_on_expense': 'notices', 'authz.notices_on_outbox': 'notices',
   'authz.notices_on_supplier_document': 'notices', 'authz.notices_on_supplier_payment': 'notices', 'authz.staff_notice_visible': 'notices',
   'public.notice_history': 'notices', 'public.notice_inbox': 'notices',
+  // Issues batch 5 (QU5, 20261220000400): the short service name of the one task a notice is about (its writers decide
+  // whether the notice is written at all).
+  'authz.notice_service_name': 'notices',
 };
 /** Must hide closed tasks (Addendum L9; after 20261205000750) and the boarding-pass fan-out (notice 45). */
 const R12_REQUIRED = ['public.flight_queue', 'public.flight_task_list', 'public.visa_queue', 'public.visa_task_list', 'public.my_work_counts',

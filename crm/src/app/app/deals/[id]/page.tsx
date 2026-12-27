@@ -1,7 +1,19 @@
 import type { Metadata } from 'next';
-import { resendCustomerMessageAction, restartWhatsappAction, setDealMessagePrefsAction } from '@/modules/customer-messages/server/actions';
-import { loadDealCustomerMessages } from '@/modules/customer-messages/server/queries';
+import { resendCustomerMessageAction, restartWhatsappAction, sendDealHotelVouchersAction, setDealMessagePrefsAction } from '@/modules/customer-messages/server/actions';
+import { loadDealCustomerMessages, loadDealHotelVouchers, loadSalesSendsVoucher } from '@/modules/customer-messages/server/queries';
+import { hotelVoucherFileHrefBase } from '@/modules/customer-messages/server/voucher-file';
 import { DealCustomerMessagesCard } from '@/views/customer-messages/deal-card';
+import { DealHotelVouchersCard } from '@/views/customer-messages/deal-vouchers';
+import { isHiddenArea } from '@/app/app/hidden-areas';
+import { loadDealBillSummary } from '@/modules/customer-documents/server/official-refs-bills';
+import { billsOpenFor } from '@/modules/customer-documents/server/bills-gate';
+import { loadDealDocuments as loadCustomerDocuments } from '@/modules/customer-documents/server/queries';
+import { customerDocumentsCard } from '@/app/app/accounts/acc2-cards';
+import { loadDealCompletion } from '@/modules/deals/server/completion';
+import { loadServicePricesCard } from '@/modules/fulfilment/server/service-prices-load';
+import { DealBillsCard } from '@/views/customer-documents/deal-bills-card';
+import type { DealBillSummary } from '@/views/customer-documents/bill-types';
+import { CompletedChip } from '@/views/deal-workspace/completed-chip';
 import { openChangeVersionAction, requestAddServiceAction, requestChangeAction, requestRemoveServiceAction, resubmitChangeAction, setBookingChangesAction, setServiceChangesAction, withdrawChangeAction } from '@/modules/booking-changes/server/actions';
 import { loadChangeHistory, loadDealChangeRequests } from '@/modules/booking-changes/server/queries';
 import { changeHistoryView, dealChangesView } from '@/views/booking-changes/adapt';
@@ -12,6 +24,7 @@ import { LiveDealsRefresh } from '@/components/LiveDealsRefresh';
 import { getAppConfig } from '@/lib/config';
 import { loadDealDocuments } from '@/modules/deals/server/documents';
 import { loadDealLeadLink } from '@/modules/deals/server/lead-link';
+import { loadDealGoogleReview } from '@/modules/deal-reviews/server/queries';
 import { getVisibleDeal, loadBitrixNameLookup } from '@/modules/deals/server/queries';
 import {
   buildDealWorkspace,
@@ -95,6 +108,18 @@ export default async function DealPage({
     (value) => ({ ok: true as const, value }),
     () => ({ ok: false as const }),
   );
+  // Issues batch 6 (contract 10.6): "Completed" beside the status, on every tab; started with the deal read like
+  // the others (no money in it; never asked for a desk-only viewer). null on any failure: no chip.
+  // The chip belongs to the Bills release: it shows only while customer documents (the bills switch) is On for the
+  // Deal's company, read from the Deal's own customer documents read (`enabled`, authz.cdoc_enabled; null for anyone
+  // who is not Accounts, the branch Manager or the Sales owner). That read is made only for a Deal that is completed,
+  // so with every batch 6 switch Off the page looks as it does today.
+  const completionRead =
+    deskOnly || isHiddenArea('customer_documents')
+      ? Promise.resolve(null)
+      : loadDealCompletion(staff, id)
+          .then(async (c) => (c?.completed && (await loadCustomerDocuments(staff, id))?.enabled === true ? c : null))
+          .catch(() => null);
   // Tab-only reads, started early only when the address names the tab (speed plan C4); otherwise started
   // below once the open tab is known. A tab named in the address that turns out to be refused only costs a read.
   const readSettings = () =>
@@ -108,11 +133,15 @@ export default async function DealPage({
   // and the Bitrix stage name (B1-1, switch Off by default; a failure shows the fallback wording).
   const readLeadLink = () => loadDealLeadLink(staff, id).catch(() => null);
   const readNames = () => loadBitrixNameLookup(staff).catch(() => ({ state: 'list_unreadable' as const }));
+  // QU5 (contract batch 5, 4.7): the Google review line, Overview only and never for a desk-only viewer
+  // (the database returns null to them anyway). null on any failure: the line is not shown.
+  const readGoogleReview = () => (deskOnly ? Promise.resolve(null) : loadDealGoogleReview(staff, id).catch(() => null));
   // Overview is the default tab for most viewers, so an address without a tab starts these early too.
   const overviewLikely = requestedTab === null || requestedTab === 'overview';
   const early = {
     leadLink: overviewLikely ? readLeadLink() : null,
     names: overviewLikely ? readNames() : null,
+    googleReview: overviewLikely ? readGoogleReview() : null,
     // Services tab only: the "Open intake" secondary link (navigation convenience; the intake route decides).
     settings: requestedTab === 'services' ? readSettings() : null,
     // Documents tab only (B1-2).
@@ -152,12 +181,13 @@ export default async function DealPage({
   };
   // The open tab decides the tab-only reads that were not started early (fewer reads per page).
   const opened = dealTabsFor(tabInput).current;
-  const [leadLink, names, receipts] = await Promise.all([
+  const [leadLink, names, receipts, googleReview] = await Promise.all([
     opened === 'overview' ? (early.leadLink ?? readLeadLink()) : Promise.resolve(null),
     opened === 'overview' ? (early.names ?? readNames()) : Promise.resolve(undefined),
     // Receipts are read only once the Money tab is known to be listed for this viewer (never started early:
     // a viewer without the price, such as a branch Manager through deal.read, must not cause the read).
     opened === 'money' && !deskOnly && tabInput.moneyListed ? loadDealCheckedReceipts(staff, deal.id) : Promise.resolve(undefined),
+    opened === 'overview' ? (early.googleReview ?? readGoogleReview()) : Promise.resolve(null),
   ]);
 
   // View models only: BookNowView and DealDetail stay on the server.
@@ -174,6 +204,8 @@ export default async function DealPage({
       : {}),
     ...(receipts !== undefined ? { receipts } : {}),
   });
+  // QU5: the key is left out when the read returned null (contract 4.7).
+  if (workspace.overview && googleReview) workspace.overview = { ...workspace.overview, googleReview };
   const current = workspace.current;
   // People who may read customer money on this Deal; a failed changes or messages read shows its error card
   // only to them (review item 16). Purchase, Flight and Visa see nothing about customer money.
@@ -373,6 +405,54 @@ export default async function DealPage({
       );
   }
 
+  const completion = await completionRead;
+  // Issues batch 6 (contract 10.2): the price per service table on the Money tab, for customer-money readers only
+  // (model 2 bookings; null for model 1, so nothing shows while service_prices was never used).
+  const servicePrices = current === 'money' && moneyReader && !deskOnly ? await loadServicePricesCard(staff, deal.id).catch(() => null) : null;
+  // Issues batch 6 (contract 10.3, 10.6): the Hotel vouchers and Bills cards under the Documents tab's file list,
+  // for customer-money readers only. With every batch 6 switch Off nothing here shows: the vouchers card hides while
+  // its switch is Off, the bills read is not made while the Bills area is hidden, and a Deal with no bill has no card.
+  // A failed read shows its error card only while the feature is On (the voucher switch; the Bills area for this
+  // person), so a passing failure with the switches Off draws nothing new (review minor 12).
+  let documentsExtra: ReactNode;
+  if (current === 'documents' && moneyReader && !deskOnly) {
+    const [vouchersRead, billsRead, customerDocs] = await Promise.all([
+      loadDealHotelVouchers(staff, deal.id).catch(() => 'error' as const),
+      isHiddenArea('customer_documents') ? Promise.resolve(null) : loadDealBillSummary(staff, deal.id).catch(() => 'error' as const),
+      // Review minor 17 (lead decision): the Customer documents card with "Release" (manual release, unchanged), beside
+      // the Bills card, only while the Bills area is open for this person (Accounts, branch Manager; never Sales) and
+      // customer documents is On for the Deal's company. Off: no read beyond the gate, nothing shown.
+      billsOpenFor(staff).then((open) =>
+        open
+          ? customerDocumentsCard(staff, deal.id, { moneyReader, numberPrefix: deal.source?.sourceDealId ?? deal.reference, onlyWhenEnabled: true }).catch(() => null)
+          : null,
+      ),
+    ]);
+    const [vouchers, bills] = await Promise.all([
+      vouchersRead === 'error' ? loadSalesSendsVoucher(staff).then((on) => (on ? vouchersRead : null)) : Promise.resolve(vouchersRead),
+      billsRead === 'error' ? billsOpenFor(staff).then((open) => (open ? billsRead : null)) : Promise.resolve(billsRead),
+    ]);
+    const billSummary = bills as DealBillSummary | 'error' | null;
+    const vouchersCard =
+      vouchers === null || (vouchers !== 'error' && !vouchers.switchOn) ? null : (
+        <DealHotelVouchersCard
+          dealId={deal.id}
+          data={vouchers}
+          action={sendDealHotelVouchersAction as unknown as DecisionAction}
+          fileHrefBase={hotelVoucherFileHrefBase(deal.id)}
+        />
+      );
+    const billsCard =
+      billSummary === null || (billSummary !== 'error' && billSummary.bills.length === 0) ? null : <DealBillsCard summary={billSummary} />;
+    documentsExtra = vouchersCard || billsCard || customerDocs ? (
+      <>
+        {vouchersCard}
+        {billsCard}
+        {customerDocs}
+      </>
+    ) : undefined;
+  }
+
   const view = (
     <DealWorkspaceView
       workspace={workspace}
@@ -380,6 +460,9 @@ export default async function DealPage({
       servicesTab={servicesTab}
       reportPayment={reportPayment}
       messagesTab={messagesTab}
+      completedChip={<CompletedChip completion={completion} />}
+      servicePrices={servicePrices}
+      documentsExtra={documentsExtra}
       live={<LiveDealsRefresh supabaseUrl={config.supabaseUrl} supabasePublishableKey={config.supabasePublishableKey} dealId={deal.id} />}
     />
   );

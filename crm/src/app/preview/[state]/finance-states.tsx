@@ -958,14 +958,15 @@ const states: Record<string, (tab?: string) => ReactNode> = {
         filter="needs_review"
         lookup={{
           reference: 'SYN-JDH-009',
-          result: { dealId: 'd5000000-0000-4000-8000-000000000009', dealReference: 'SYN-JDH-009', dealTitle: 'Synthetic package J (Jodhpur)', branchName: 'Jodhpur', hasConfirmedBooking: false },
+          results: [{ dealId: 'd5000000-0000-4000-8000-000000000009', dealReference: 'SYN-JDH-009', dealTitle: 'Synthetic package J (Jodhpur)', branchName: 'Jodhpur', hasConfirmedBooking: false }],
+          more: false,
         }}
       />
     </StaffShell>
   ),
   'finance-queue-lookup-missing': () => (
     <StaffShell viewer={accounts} currentPath="/app/accounts">
-      <AccountsQueueView sectionTabs={toCheckTabs} items={queueItems} filter="all" lookup={{ reference: 'SYN-XXX-404', result: null }} />
+      <AccountsQueueView sectionTabs={toCheckTabs} items={queueItems} filter="all" lookup={{ reference: 'SYN-XXX-404', results: [], more: false }} />
     </StaffShell>
   ),
   'finance-deal-detail': (tab?: string) => (

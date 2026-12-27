@@ -18,12 +18,17 @@ import {
   DEFAULT_QUEUE_SORT,
   deskQueueHref,
   deskToolbarKeep,
+  filterQueueBy,
   matchesSearch,
+  parseQueueShow,
   QUEUE_SORT_OPTIONS,
+  queueTabCounts,
+  resolveCompletedChip,
   sortQueue,
   type DeskQueueQuery,
   type QueueShow,
   type QueueSort,
+  type QueueTabRules,
   type RowNext,
 } from '../department/queue-show';
 import { InternalTaskLine, QueueEmpty, QueueShowTabs, takenByText } from '../department/task-frame';
@@ -47,17 +52,25 @@ import type { VisaQueueTask, VisaQueueView } from './types';
  * Declutter DC3 (owner, 3 December 2026): no page description, and a task
  * nobody holds gets a "Take" button in its row that takes the task (the same
  * action as the task header) and opens its Work tab; no words beside it.
+ *
+ * Queues (issues batch 5, QU5): tabs New tasks · My tasks · Completed · All
+ * (the branch Manager: New tasks · Completed · All). The "Completed" chip is
+ * now the tab; an old `?only=completed` address opens it.
  */
 
 export function isNotTakenTask(t: VisaQueueTask): boolean {
   return !t.assignedToYou && !t.assigneeName && t.status.code === 'not_taken';
 }
 
+/** QU5: the four Visa tabs. Mine is open work only (QF); Completed is a finished task. */
+export const VISA_TAB_RULES: QueueTabRules<VisaQueueTask> = {
+  isNew: isNotTakenTask,
+  isMine: (t) => t.assignedToYou && t.status.code !== 'completed',
+  isCompleted: (t) => t.status.code === 'completed',
+};
+
 export function filterVisaTasks(tasks: VisaQueueTask[], show: QueueShow): VisaQueueTask[] {
-  // QF desk counts: Mine is open work only (a completed task is in All).
-  if (show === 'mine') return tasks.filter((t) => t.assignedToYou && t.status.code !== 'completed');
-  if (show === 'not_taken') return tasks.filter(isNotTakenTask);
-  return tasks;
+  return filterQueueBy(tasks, show, VISA_TAB_RULES);
 }
 
 /**
@@ -79,9 +92,25 @@ export const VISA_ONLY_LABEL: Record<VisaQueueOnly, string> = {
   completed: 'Completed',
 };
 const VISA_ONLY_KEYS = Object.keys(VISA_ONLY_LABEL) as VisaQueueOnly[];
+/** QU5: the chips the toolbar offers ("Completed" is now a tab; its key still parses). */
+const VISA_CHIP_KEYS: VisaQueueOnly[] = VISA_ONLY_KEYS.filter((k) => k !== 'completed');
 
 export function parseVisaQueueOnly(raw: string | string[] | undefined): VisaQueueOnly | null {
   return parseTab<VisaQueueOnly | ''>(raw, VISA_ONLY_KEYS, '') || null;
+}
+
+/**
+ * QU5 old addresses (contract 4.1): `?only=completed` with no tab, All or Mine opens Completed and the
+ * chip is dropped; every other chip and tab keeps its meaning.
+ */
+export function parseVisaQueueAddress(
+  raw: { show?: string | string[]; only?: string | string[] },
+  canTakeTasks: boolean,
+  holdsOpenWork = false,
+): { show: QueueShow; only: VisaQueueOnly | null } {
+  const only = parseVisaQueueOnly(raw.only);
+  const legacy = resolveCompletedChip(raw.show, only === 'completed');
+  return { show: parseQueueShow(legacy.show, canTakeTasks, holdsOpenWork), only: legacy.dropChip ? null : only };
 }
 
 function onlyTest(only: VisaQueueOnly, t: VisaQueueTask): boolean {
@@ -123,7 +152,7 @@ export function visaQueueModel(
   const chipCounts = Object.fromEntries(VISA_ONLY_KEYS.map((k) => [k, searched.filter((t) => onlyTest(k, t)).length])) as Record<VisaQueueOnly, number>;
   const chipped = only ? searched.filter((t) => onlyTest(only, t)) : searched;
   const rows = sortQueue(chipped, sort, (t) => t.travelDate, (t) => t.dealReference);
-  const counts = { not_taken: all.filter(isNotTakenTask).length, mine: filterVisaTasks(all, 'mine').length, all: all.length };
+  const counts = queueTabCounts(all, VISA_TAB_RULES);
   return { canTake, current, only, q, sort, tabRows, rows, counts, chipCounts };
 }
 
@@ -165,7 +194,7 @@ export function VisaQueuePage({
   const all = queue.tasks;
   const base = '/app/visa';
   const query: DeskQueueQuery = { show: m.current, only: m.only, q: m.q, sort: m.sort };
-  const chips: QueueChip[] = VISA_ONLY_KEYS.map((k) => ({
+  const chips: QueueChip[] = VISA_CHIP_KEYS.map((k) => ({
     label: VISA_ONLY_LABEL[k],
     count: m.chipCounts[k],
     current: m.only === k,

@@ -138,6 +138,7 @@ function tripVm(view: BookNowView, items: BookingFormServiceItemView[]): Booking
     idProofCopyApplies: true,
     idProofRequired: true,
     formRules: 2,
+    pricingModel: 1, // Issues batch 6: every existing picture is a model 1 booking (Package price card)
     items,
     coverage: { nights: 6, covered: 6, missing: [], outside: [] },
     prices: PRICE_VIEW,

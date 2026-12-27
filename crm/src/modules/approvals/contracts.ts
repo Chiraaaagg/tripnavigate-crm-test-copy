@@ -72,3 +72,78 @@ export function groupCount(counts: KeptApprovalsCounts, key: ApprovalGroupKey): 
   if (key === 'supplier_payments') return counts.supplierPayments ?? 0;
   return key === 'cancellations' ? counts.cancellations : counts.changes;
 }
+
+/*
+ * Issues batch 5 (QU5, contract-batch5-queues.md 4.4): the page has two tabs,
+ * "To approve" (/app/approvals) and "Decided" (/app/approvals?view=decided),
+ * and a Deal reference search (?q=) on both. `view` is the parameter name
+ * because `?tab=refunds` is already used by old notice links; an unknown view
+ * opens To approve.
+ *
+ * Decided is public.manager_approvals_decided(p_days)
+ * (20261220000200_qu5_manager_approvals_decided.sql): decisions on the
+ * Manager's branches in the last 30 days, newest first, at most 200. No
+ * amounts, supplier names, reasons or bank details.
+ */
+
+export type ApprovalsView = 'to_approve' | 'decided';
+
+export type DecidedKind = 'cost' | 'fare' | 'cancellation' | 'change' | 'supplier_payment';
+
+export const DECIDED_KINDS = ['cost', 'fare', 'cancellation', 'change', 'supplier_payment'] as const satisfies readonly DecidedKind[];
+
+export interface DecidedApprovalRow {
+  kind: DecidedKind;
+  id: string;
+  dealId: string;
+  dealReference: string;
+  title: string;
+  refNo: string | null;
+  decision: 'approved' | 'returned';
+  decidedAt: string;
+  decidedByName: string | null;
+  decidedByYou: boolean;
+  raisedByName: string | null;
+  raisedByYou: boolean;
+  taskId: string | null;
+}
+
+export interface DecidedApprovalsView {
+  days: number;
+  truncated: boolean;
+  items: DecidedApprovalRow[];
+}
+
+export const DECIDED_KIND_LABEL: Record<DecidedKind, string> = {
+  cost: 'Cost above budget',
+  fare: 'Flight fares',
+  cancellation: 'Trip cancellation charges',
+  change: 'Change after confirmation',
+  supplier_payment: 'Supplier payment',
+};
+
+/** The longest Deal reference search kept from the address (characters). */
+export const APPROVALS_SEARCH_MAX = 60;
+
+/** `?view=`: 'decided' opens Decided; anything else (absent, unknown, a list) opens To approve. */
+export function parseApprovalsView(raw: unknown): ApprovalsView {
+  const v = Array.isArray(raw) ? raw[0] : raw;
+  return v === 'decided' ? 'decided' : 'to_approve';
+}
+
+/** The address of one tab, keeping the search. */
+export function approvalsHref(view: ApprovalsView, q = ''): string {
+  const params = new URLSearchParams();
+  if (view === 'decided') params.set('view', 'decided');
+  if (q) params.set('q', q);
+  const query = params.toString();
+  return query ? `/app/approvals?${query}` : '/app/approvals';
+}
+
+/** QU5 (contract 5.2): the "Waiting on" words under each To approve row's request, in every group. */
+export const WAITING_ON_TEXT = { you: 'Waiting on: you', other: 'Waiting on: another Manager' } as const;
+
+/** QU5: the "Waiting on" words of a To approve row (the viewer may decide it, or another Manager does). */
+export function waitingOnText(decidable: boolean): string {
+  return decidable ? WAITING_ON_TEXT.you : WAITING_ON_TEXT.other;
+}

@@ -25,7 +25,9 @@ export interface HomeRow {
     | keyof VisaHomeCounts
     | 'purchaseBookingChanged'
     | 'purchasePretourDue'
-    | SupplierPaymentHomeKey;
+    | SupplierPaymentHomeKey
+    /** Issues batch 5 (QU5): the Notices row (notice_unread_count). */
+    | 'noticesUnread';
   label: string;
   count: number;
   href: string;
@@ -75,16 +77,28 @@ export const HOME_ROW_LABEL = {
   drafts: 'Booking drafts to finish',
   intakeNeeded: 'Confirmed deals needing a booking',
   acrossRoles: 'Waiting for you across your roles',
+  /** Older database (no split counts): the one Purchase row. */
   purchaseQueue: 'Purchase tasks to take or finish',
   purchaseNotTaken: 'Purchase tasks not taken yet',
-  purchaseWaitingForGoAhead: 'Hotel tasks waiting for package approval',
-  purchaseCostsWaitingForManager: 'Costs above budget waiting for the Manager',
+  /** Issues batch 5 (QU5, contract 4.2): the desk rows split into New tasks and My tasks, each opening its tab. */
+  purchaseTasksNew: 'New Purchase tasks',
+  purchaseTasksMine: 'My Purchase tasks',
+  /** QU5: both are parts of My Purchase tasks, and "Your" says so. */
+  purchaseWaitingForGoAhead: 'Your hotel tasks waiting for package approval',
+  purchaseCostsWaitingForManager: 'Your costs waiting for the Manager',
   purchaseBookingChanged: 'Bookings changed on your tasks',
   /** Issues batch 2 (PU2, item 21): pre-tour checks due on the person's own Purchase tasks. */
   purchasePretourDue: 'Checks before travel due',
+  /** Kept for older callers; QU5 shows New Flight tasks and My Flight tasks instead. */
   flightQueue: 'Flight tasks to take or finish',
+  flightTasksNew: 'New Flight tasks',
+  flightTasksMine: 'My Flight tasks',
+  flightBookingChanged: 'Booking changed, review',
   flightReadyToFinish: 'Tickets to mark done',
+  /** Older database (no split counts): the one Visa row. */
   visaQueue: 'Visa and passport tasks to take or finish',
+  visaTasksNew: 'New Visa and passport tasks',
+  visaTasksMine: 'My Visa and passport tasks',
   packagesToApprove: 'Packages to approve',
   claimsToProcess: 'Customer payments to check',
   receiptsToVerify: 'Receipts left unchecked',
@@ -92,6 +106,8 @@ export const HOME_ROW_LABEL = {
   accountsToPay: PA_HOME_TEXT.accountsToPay,
   accountsBankToCheck: PA_HOME_TEXT.accountsBank,
   purchaseReturned: PA_HOME_TEXT.purchaseReturned,
+  /** QU5: always last, never the page's primary button, not counted in the header line. */
+  noticesUnread: 'Notices',
 } as const;
 
 /**
@@ -124,6 +140,13 @@ const ROW_BUTTON: Partial<Record<HomeRow['key'], readonly [string, string, strin
   salesVisaResultsToSee: ['See', 'result'],
   purchaseBookingChanged: ['Review', 'change'],
   purchasePretourDue: ['Open', 'task'],
+  // Issues batch 5 (QU5, contract 4.2): the split desk rows and the Notices row.
+  purchaseTasksNew: ['Open', 'task'],
+  purchaseTasksMine: ['Open', 'task'],
+  visaTasksNew: ['Open', 'task'],
+  visaTasksMine: ['Open', 'task'],
+  flightDealsMine: ['Open', 'task'],
+  noticesUnread: ['Open', 'notice'],
   // Payment approval (batch 3, contract 9.2): "Pay N payments", "Check N suppliers".
   accountsToPay: ['Pay', 'payment'],
   accountsBankToCheck: ['Check', 'supplier'],
@@ -159,7 +182,7 @@ export function homeRowButtonText(row: Pick<HomeRow, 'key' | 'count' | 'href' | 
  * gallery) every row shows, as before. Every page still decides access itself.
  */
 export function homeRowsFor(rows: HomeRow[], sections?: SectionsViewer): HomeRow[] {
-  const kept = withoutCoveredRows(rows);
+  const kept = inHomeOrder(withoutCoveredRows(rows));
   return sections ? kept.filter((r) => mayOpenAddress(sections, r.href)) : kept;
 }
 
@@ -167,11 +190,51 @@ export function homeRowsFor(rows: HomeRow[], sections?: SectionsViewer): HomeRow
  * Declutter: one row per list. When the person's own waiting row already is
  * the Purchase queue ("Purchase tasks to take or finish", tasks not taken plus
  * their own in progress), the separate "not taken yet" row would repeat part
- * of the same number, so it is left out.
+ * of the same number, so it is left out. QU5: so it is when "New Purchase
+ * tasks" is there (the same number, from the split count).
  */
 export function withoutCoveredRows(rows: HomeRow[]): HomeRow[] {
-  const purchaseQueue = rows.some((r) => r.key === 'waitingForMe' && r.label === HOME_ROW_LABEL.purchaseQueue);
+  const purchaseQueue = rows.some((r) => (r.key === 'waitingForMe' && r.label === HOME_ROW_LABEL.purchaseQueue) || r.key === 'purchaseTasksNew');
   return purchaseQueue ? rows.filter((r) => r.key !== 'purchaseTasksNotTaken') : rows;
+}
+
+/**
+ * QU5 (contract 4.2): the order of each desk's rows, which come from several
+ * reads. A desk's rows are put together, in this order, where its first row
+ * stands; every other row keeps its place. The Notices row is always last.
+ */
+const DESK_ROW_ORDER: ReadonlyArray<ReadonlyArray<HomeRow['key']>> = [
+  [
+    'purchaseTasksNew',
+    'purchaseTasksMine',
+    'purchasePretourDue',
+    'purchaseReturned',
+    'purchaseWaitingForGoAhead',
+    'purchaseCostsWaitingForManager',
+    'purchaseBookingChanged',
+  ],
+  ['flightDealsNotTaken', 'flightDealsMine', 'flightBookingChanged', 'flightChangesDecided', 'flightTravellersNamed', 'flightReadyToFinish'],
+  ['visaTasksNew', 'visaTasksMine', 'visaApplicantsWaitingResult', 'visaHandoverPending', 'visaTravellerChanged'],
+];
+
+export function inHomeOrder(rows: HomeRow[]): HomeRow[] {
+  let out = rows.filter((r) => r.key !== 'noticesUnread');
+  for (const order of DESK_ROW_ORDER) {
+    const first = out.findIndex((r) => order.includes(r.key));
+    if (first < 0) continue;
+    const group = out.filter((r) => order.includes(r.key)).sort((a, b) => order.indexOf(a.key) - order.indexOf(b.key));
+    const rest = out.filter((r) => !order.includes(r.key));
+    const before = out.slice(0, first).filter((r) => !order.includes(r.key)).length;
+    out = [...rest.slice(0, before), ...group, ...rest.slice(before)];
+  }
+  return [...out, ...rows.filter((r) => r.key === 'noticesUnread')];
+}
+
+/** QU5: the Notices row (contract 4.2), or none when the count is null or absent. */
+export function noticesRow(count: number | null | undefined, icon: LucideIcon): HomeRow[] {
+  return typeof count === 'number' && Number.isFinite(count) && count >= 0
+    ? [{ key: 'noticesUnread', label: HOME_ROW_LABEL.noticesUnread, count, href: '/app/notices', action: 'Open Notices', icon }]
+    : [];
 }
 
 /**
@@ -220,8 +283,9 @@ export function supplierPaymentRows(
  * waiting, never a total of their overlapping counts. A Manager's lists cover
  * the branch.
  */
-export function homeSummaryText(rows: Pick<HomeRow, 'count'>[], branchManager = false): string {
-  const waiting = rows.filter((r) => r.count > 0).length;
+export function homeSummaryText(rows: Array<Pick<HomeRow, 'count'> & { key?: HomeRow['key'] }>, branchManager = false): string {
+  // QU5: notices never count as a list of work (the bell text stays true: notices never replace the work lists).
+  const waiting = rows.filter((r) => r.count > 0 && r.key !== 'noticesUnread').length;
   if (waiting === 0) return 'Nothing needs you right now.';
   return `${plural(waiting, 'list has', 'lists have')} work waiting for you${branchManager ? ' in your branch' : ''}.`;
 }

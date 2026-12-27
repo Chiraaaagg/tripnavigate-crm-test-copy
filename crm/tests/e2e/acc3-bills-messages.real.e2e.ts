@@ -71,16 +71,18 @@ test('1. bills by themselves: released without a click, held with the reason, re
   await expect.poll(async () => (await documentsOf(dealA)).filter((d) => d.kind === 'invoice' && d.status === 'released').length, { timeout: 30_000 }).toBe(1);
   expect((await documentsOf(dealA)).find((d) => d.kind === 'invoice')).toMatchObject({ number: `${refA}-INV-1`, auto_rule: 'inv_on_approval' });
 
-  // Declutter (build contract section 2; DC4): customer documents are a closed area in release 1 (they return with the
-  // Billing release). The bills above are still made by the database rules, but no screen shows them: the Accounts deal
-  // page's Documents tab holds only the receipt proof files and the ID proofs. The old "Issued … by the CRM" card words
-  // stay covered by tests/db/acc3-b-auto-bills.test.ts and the customer-documents unit suites.
+  // Declutter (build contract section 2; DC4) closed customer documents in release 1; issues batch 6 (contract section 9)
+  // reopens them as Bills: the Accounts deal page's Documents tab holds the receipt proof files, the ID proofs and the
+  // Deal's "Bills" card. Lead decision (17 December 2026): while Bills is open and customer documents is On (this run),
+  // the tab also holds the Customer documents card for manual release. The old "Issued … by the CRM" card words stay
+  // covered by tests/db/acc3-b-auto-bills.test.ts and the customer-documents unit suites.
+  // D10 (contract 7.2) holds back only a group Invoice (bill_group_id set, billing pilot branches) until the Deal is
+  // completed; this Deal is not in the billing pilot, so its Deal-level Invoice is released on approval as before.
   const acc = await session(browser, 'accA', secrets);
   await acc.page.goto(ROUTES.accountsDeal(dealA));
   await expect(acc.page.getByRole('heading', { name: 'Receipt proof files' })).toBeVisible();
-  await expect(acc.page.getByRole('heading', { name: 'Customer documents' })).toHaveCount(0);
-  await expect(acc.page.locator('main')).not.toContainText(`${refA}-ADV-1`);
-  await expect(acc.page.locator('main')).not.toContainText(`${refA}-INV-1`);
+  await expect(acc.page.getByRole('heading', { name: 'Customer documents' })).toBeVisible();
+  await expect(acc.page.getByRole('heading', { name: 'Bills', exact: true })).toBeVisible();
 
   // B: billing never verified → the Advance Invoice is held with the reason and listed in Bills to check.
   const refB = `ACC3BL-${stamp}-2`;
@@ -91,11 +93,11 @@ test('1. bills by themselves: released without a click, held with the reason, re
   const held = (await documentsOf(dealB)).find((d) => d.kind === 'advance_invoice')!;
   expect(held.hold_reasons).toContain('billing_not_verified');
   expect(held.number).toBeNull();
-  // Declutter: "Bills to check" (Accounts › Customer documents) cannot be opened; the held bill waits in the database.
+  // Issues batch 6: "Bills to check" (the old preset) opens Accounts › Bills on its held view again.
   await acc.page.goto(ROUTES.billsToCheck);
-  await expect(acc.page.getByText('Page not found', { exact: true })).toBeVisible();
+  await expect(acc.page.getByText('Page not found', { exact: true })).toHaveCount(0);
   await expect(acc.page).not.toHaveURL(/\/sign-in/);
-  await expect(acc.page.getByRole('row', { name: new RegExp(refB) })).toHaveCount(0);
+  await expect(acc.page.getByRole('heading', { name: 'Bills', exact: true, level: 1 })).toBeVisible();
   // Notice 40 to Accounts (reference-only text).
   await expect.poll(async () => (await q<{ n: number }>(`select count(*)::int as n from public.staff_notices where kind = 'bill_held' and deal_id = $1`, [dealB]))[0]!.n)
     .toBeGreaterThan(0);

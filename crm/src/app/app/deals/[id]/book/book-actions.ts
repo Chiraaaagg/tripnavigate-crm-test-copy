@@ -46,11 +46,14 @@ import {
   uploadServiceFileAction,
 } from '@/modules/fulfilment/server/book-form-actions';
 import { addReturnFlightsAction, saveFlightFaresAction } from '@/modules/fulfilment/server/flight-fares-actions';
+import { saveBillFlightsSeparateAction } from '@/modules/fulfilment/server/bill-price-actions';
+import { saveServicePricesAction } from '@/modules/fulfilment/server/service-prices-actions';
 import { stepHrefs } from '@/views/b11/book-fields';
 import type { B11Action, BookActions } from '@/views/b11/shapes';
 import type { BookingFormVM } from '@/modules/fulfilment/booking-form-vm';
 import type { BookingFormActions } from '@/views/booking-form/types';
 import type { VoiceNoteProps } from '@/views/booking-form/vn-types';
+import type { ServicePriceActions } from '@/views/booking-form/service-prices-card';
 
 /**
  * The frozen server actions behind every Book now screen (B1.1 freeze note §5; B1.2 freeze note §2.1 split saves).
@@ -118,7 +121,7 @@ export const BOOKING_FORM_RELIABILITY_ACTIONS = {
  * form rules); the customer card saves contact, trip and party (billing moved
  * to Bill To in step 3).
  */
-export const BOOKING_FORM_ACTIONS: BookingFormActions = {
+export const BOOKING_FORM_ACTIONS: BookingFormActions & ServicePriceActions = {
   ...BOOK_ACTIONS,
   openDraft: startBookingFormAction,
   saveCustomer: saveBookingCustomerAction,
@@ -143,6 +146,10 @@ export const BOOKING_FORM_ACTIONS: BookingFormActions = {
   // Batch 4 (BN3): proof files on a reported payment ("Attach proof", "Remove")
   attachClaimProof: attachClaimProofBookAction,
   removeClaimProof: removeClaimProofBookAction,
+  // Issues batch 6 (contract 8.2, 10.1): the "Price per service" card's save and its flights tick.
+  // The card is drawn only for a version priced per service; the database refuses both on any other.
+  saveServicePrices: saveServicePricesAction as unknown as B11Action,
+  saveFlightsSeparate: saveBillFlightsSeparateAction,
 };
 
 /**

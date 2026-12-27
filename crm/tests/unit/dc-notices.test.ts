@@ -63,7 +63,6 @@ describe('closed areas: text stays, no link', () => {
   const closed = [
     { kind: 'go_ahead', notice: 'go_ahead_decided' },
     { kind: 'funding', notice: 'task_new' },
-    { kind: 'customer_document', notice: 'task_new' },
     { kind: 'small_balances', notice: 'task_new' },
     { kind: 'workspace_row', notice: 'task_new' },
     { kind: 'supplier_refund', notice: 'task_new' },
@@ -86,6 +85,24 @@ describe('closed areas: text stays, no link', () => {
     expect(noticeHref(item({ kind: 'review_returned', link: { kind: 'deal', id: ID } }))).toBe(`/app/deals/${ID}`);
     expect(noticeHref(item({ kind: 'task_new', link: { kind: 'approvals', id: ID } }))).toBe('/app/approvals');
     expect(noticeHref(item({ kind: 'task_new', link: { kind: 'timer', id: ID } }))).toBe('/app/admin/customer-messages?tab=setup');
+    // Issues batch 6 (contract section 9): Customer documents is open again as Accounts › Bills.
+    expect(noticeHref(item({ kind: 'task_new', link: { kind: 'customer_document', id: ID } }))).toBe('/app/accounts/documents?dealReference=SYN-JOD-201');
+  });
+
+  it('bill notices show no link while Bills is closed for the viewer (customer documents Off), and open once it is open', () => {
+    const doc = item({ kind: 'task_new', link: { kind: 'customer_document', id: ID } });
+    const held = item({ kind: 'bill_held', link: { kind: 'deal_documents', id: ID } });
+    for (const n of [doc, held]) {
+      expect(noticeHref(n, { billsOpen: false })).toBeNull();
+      expect(noticeText(n).length).toBeGreaterThan(5);
+    }
+    expect(noticeHref(doc, { billsOpen: true })).toBe('/app/accounts/documents?dealReference=SYN-JOD-201');
+    expect(noticeHref(held, { billsOpen: true })).toBe(`/app/deals/${ID}?tab=documents`);
+    // Other links never depend on it.
+    expect(noticeHref(item({ kind: 'review_returned', link: { kind: 'deal', id: ID } }), { billsOpen: false })).toBe(`/app/deals/${ID}`);
+    const urgent = item({ kind: 'bill_held', priority: 'urgent', link: { kind: 'deal_documents', id: ID } });
+    const popup = decidePopup({ popupsOn: true, permission: 'granted', supported: true, isLeader: true, tabVisibleAndFocused: false, items: [urgent], lastPoppedSeq: 0, billsOpen: false });
+    if (popup.show) expect(popup.popups.every((p) => p.href === null)).toBe(true);
   });
 
   it('a pop-up of a closed-area notice carries its text and no address', () => {
@@ -116,7 +133,9 @@ describe('one rule for every channel', () => {
   const read = (file: string) => readFileSync(join(root, file), 'utf8');
 
   it('the bell, pop-ups and push all take the address from noticeHref', () => {
-    expect(read('src/views/notices/bell.tsx')).toMatch(/from '@\/modules\/notices\/href'/);
+    // QU5 (contract batch 5, 4.6): the bell's rows moved to rows.tsx, shared with the Notices page.
+    expect(read('src/views/notices/rows.tsx')).toMatch(/from '@\/modules\/notices\/href'/);
+    expect(read('src/views/notices/bell.tsx')).toMatch(/from '\.\/rows'/);
     expect(read('src/modules/notices/popup-policy.ts')).toMatch(/noticeHref\(/);
     expect(read('src/modules/notices/server/push-dispatch.ts')).toMatch(/noticeHref\(/);
   });

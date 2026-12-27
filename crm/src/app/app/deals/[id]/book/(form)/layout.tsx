@@ -17,6 +17,8 @@ import { ChangeModeBanner } from '@/views/booking-changes/change-mode';
 import type { ChangeModeView } from '@/views/booking-changes/types';
 import type { BookingFormScreenProps } from '@/views/booking-form/types';
 import type { BookingFormLoad } from '@/modules/fulfilment/contracts';
+import { loadBillFlightsChoice } from '@/modules/fulfilment/bill-groups-load';
+import type { ServicePriceScreenExtras } from '@/views/booking-form/booking-form-screen';
 import { BOOKING_FORM_ACTIONS, bookLinks, voiceNoteProps } from '../book-actions';
 import { submitChangeBookAction } from '../book-session-actions';
 
@@ -65,10 +67,15 @@ export default async function BookingFormLayout({ children, params }: { children
   const editable = view.canEdit && !view.dealNotActive;
   // Switch off (live now): no Bitrix values anywhere and no buttons; switch on: passive "From Bitrix" markers.
   const prefillUi = view.prefill && vm.prefillMode === 'auto' ? toPrefillUi(view.prefill, { target: 'booking', editable }) : null;
-  const changeMode = view.version ? await changeModeFor(staff, id, view.version.versionId) : null;
+  // Issues batch 6 (contract 10.1): the flights tick read, only beside a card priced per service
+  // (null for every other booking and for readers without the commercial right; never throws for them).
+  const [changeMode, billFlights] = await Promise.all([
+    view.version ? changeModeFor(staff, id, view.version.versionId) : Promise.resolve(null),
+    vm.pricingModel === 2 && vm.servicePrices ? loadBillFlightsChoice(staff, id).catch(() => null) : Promise.resolve(null),
+  ]);
   // Declutter (owner answer Q17, 3 December 2026): the "Messages to the customer" card is no longer mounted
   // on the customer step (book-now-card.tsx and its action stay in place, unused here).
-  const screen: BookingFormScreenProps = {
+  const screen: BookingFormScreenProps & ServicePriceScreenExtras = {
     vm,
     view,
     actions: BOOKING_FORM_ACTIONS,
@@ -78,6 +85,7 @@ export default async function BookingFormLayout({ children, params }: { children
     ownerText,
     vn: voiceNoteProps(id, vm, editable),
     changeMode,
+    billFlights,
   };
   return (
     <BookingFormFrame

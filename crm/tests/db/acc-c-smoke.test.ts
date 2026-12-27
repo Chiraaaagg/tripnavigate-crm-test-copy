@@ -88,7 +88,10 @@ describe('switch and task notices (9.1 kinds 1, 2; AL13)', () => {
       const box = await inbox(PURCHASE);
       expect(box).toMatchObject({ enabled: true, unreadCount: 2, urgentCount: 0 });
       expect(box.items[0]).toMatchObject({ kind: 'task_new', department: 'purchase', dealReference: 'SYN-DEL-001', link: { kind: 'task' } });
-      expect(Object.keys(box.items[0]!.params).sort()).toEqual(['dealReference', 'department', 'serviceType']);
+      // Issues batch 5 (QU5, 20261220000400): a hotel task's notice also names the service (hotel and city); a transfer's has no name.
+      const params = box.items[0]!.params as Record<string, unknown>;
+      expect(Object.keys(params).filter((k) => k !== 'serviceName').sort()).toEqual(['dealReference', 'department', 'serviceType']);
+      if ('serviceName' in params) expect(params.serviceName).toBe('Synthetic Hotel (fixture) · Synthetic City');
 
       await one(PURCHASE, PURCHASE_CLAIM_SQL, [taskIds[0]]);
       // Claimed by the person themselves: no "now yours" notice, the new-task notice is taken.

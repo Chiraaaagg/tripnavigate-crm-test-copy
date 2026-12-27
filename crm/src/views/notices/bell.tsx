@@ -1,17 +1,16 @@
 'use client';
 
-import { Bell, BellOff, BellRing, ChevronRight, CircleCheck, CircleSlash, History, MonitorX, RefreshCw, Settings2, TriangleAlert, Volume2, VolumeX } from 'lucide-react';
+import { Bell, BellOff, BellRing, CircleCheck, CircleSlash, History, Inbox as InboxIcon, MonitorX, RefreshCw, Settings2, TriangleAlert, Volume2, VolumeX } from 'lucide-react';
 import Link from 'next/link';
 import { Popover as PopoverPrimitive } from 'radix-ui';
 import { useEffect, useId, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { cn, focusRing } from '@/components/ui/cn';
-import { groupedText, isShownUrgent, isUnread, NOTICE_ERROR_TEXT, NOTICE_TEXT, noticeText, pushEnabledOf } from '@/modules/notices/contracts';
-import type { NoticeEntry } from '@/modules/notices/group';
-import { noticeHref } from '@/modules/notices/href';
+import { isShownUrgent, isUnread, NOTICE_ERROR_TEXT, NOTICE_TEXT, NOTICES_PAGE_PATH, NOTICES_PAGE_TEXT, pushEnabledOf } from '@/modules/notices/contracts';
 import { DeviceAlertsSection } from './device-alerts';
 import { useNotices } from './provider';
-import type { NoticeHistory, NoticeItem } from './types';
+import { GroupRow, NoticeRow } from './rows';
+import type { NoticeHistory } from './types';
 
 /*
  * The notification bell (contract 9.4, 11.5): a button with the unread count
@@ -24,12 +23,6 @@ import type { NoticeHistory, NoticeItem } from './types';
  * Panel" (seen vs dealt with) and "NotificationInbox Popover" (header action,
  * footer link); built on the CRM kit (DESIGN-NOTES.md).
  */
-
-const TIME = new Intl.DateTimeFormat('en-IN', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Kolkata' });
-const timeText = (iso: string) => {
-  const t = Date.parse(iso);
-  return Number.isNaN(t) ? iso : TIME.format(t);
-};
 
 type View = 'inbox' | 'history' | 'settings';
 
@@ -214,7 +207,12 @@ function Inbox({ onHistory, close }: { onHistory: () => void; close: () => void 
         </p>
       ) : null}
       <div className="mt-[0.25rem] flex flex-col gap-1 border-t border-line px-4 py-3 text-sm text-quiet">
-        <button type="button" onClick={onHistory} className={cn('inline-flex w-fit cursor-pointer items-center gap-1.5 rounded-chip border-0 bg-transparent p-0 font-medium text-brand-strong underline underline-offset-4', focusRing)}>
+        {/* QU5 (contract batch 5, 5.5): the full Notices page; closes the panel. min-h-6: two stacked links keep a 24 px target (WCAG 2.5.8). */}
+        <Link href={NOTICES_PAGE_PATH} onClick={close} className={cn('inline-flex min-h-6 w-fit items-center gap-1.5 rounded-chip font-medium text-brand-strong underline underline-offset-4', focusRing)}>
+          <InboxIcon aria-hidden="true" className="size-4" />
+          {NOTICES_PAGE_TEXT.bellLink}
+        </Link>
+        <button type="button" onClick={onHistory} className={cn('inline-flex min-h-6 w-fit cursor-pointer items-center gap-1.5 rounded-chip border-0 bg-transparent p-0 font-medium text-brand-strong underline underline-offset-4', focusRing)}>
           <History aria-hidden="true" className="size-4" />
           History (last 30 days)
         </button>
@@ -223,106 +221,6 @@ function Inbox({ onHistory, close }: { onHistory: () => void; close: () => void 
     </div>
   );
 }
-
-function GroupRow({ line, close }: { line: Extract<NoticeEntry, { type: 'group' }>; close: () => void }) {
-  return (
-    <li className="m-0 border-b border-line last:border-b-0">
-      <details className="group/notice">
-        <summary className={cn('flex min-h-11 cursor-pointer list-none items-center gap-2 px-4 py-2.5 hover:bg-wash [&::-webkit-details-marker]:hidden', focusRing, 'focus-visible:outline-offset-[-2px]')}>
-          <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-quiet transition-transform group-open/notice:rotate-90 motion-reduce:transition-none" />
-          <span className="font-semibold text-ink">
-            {groupedText(line.items.length, line.dealReference)}
-          </span>
-          <span className="ml-auto text-xs text-quiet">{timeText(line.items[0]!.createdAt)}</span>
-        </summary>
-        <ul className="m-0 list-none border-t border-line bg-canvas p-0 pl-4">
-          {line.items.map((n) => (
-            <NoticeRow key={n.noticeId} n={n} close={close} nested />
-          ))}
-        </ul>
-      </details>
-    </li>
-  );
-}
-
-function NoticeRow({ n, urgent = false, close, nested = false, readOnly = false }: { n: NoticeItem; urgent?: boolean; close: () => void; nested?: boolean; readOnly?: boolean }) {
-  const ctx = useNotices()!;
-  const href = noticeHref(n);
-  const failed = ctx.state.saveFailed.has(n.noticeId);
-  const text = noticeText(n);
-  const open = isUnread(n);
-  return (
-    <li className={cn('m-0 flex flex-col gap-1.5 border-b border-line px-4 py-3 last:border-b-0', urgent && 'border-l-4 border-l-status-danger bg-status-danger-tint/40', nested && 'pl-2')}>
-      <div className="flex items-start gap-2">
-        {urgent ? (
-          <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-status-danger-line bg-status-danger-tint px-1.5 text-xs leading-5 font-semibold text-status-danger">
-            <TriangleAlert aria-hidden="true" className="size-3" />
-            Urgent
-          </span>
-        ) : null}
-        <p className={cn('m-0 min-w-0 flex-1 wrap-anywhere', open ? 'font-semibold text-ink' : 'text-copy')}>
-          {text}
-          {!open ? <span className="sr-only"> (read)</span> : null}
-          {n.escalated && n.priority !== 'urgent' ? <span className="block text-sm font-normal text-quiet">Waiting over one working day.</span> : null}
-        </p>
-      </div>
-      <p className="m-0 text-xs text-quiet">
-        {timeText(n.createdAt)}
-        {n.resolvedReason ? ` · ${RESOLVED_TEXT[n.resolvedReason] ?? 'Handled'}` : ''}
-      </p>
-      {!readOnly ? (
-        <div className="flex flex-wrap items-center gap-2">
-          {href ? (
-            <Link
-              href={href}
-              onClick={() => {
-                if (open) void ctx.mark(n, 'open');
-                close();
-              }}
-              className={cn('inline-flex min-h-9 items-center rounded-control border border-line-strong bg-card px-3 text-sm font-semibold text-ink no-underline hover:bg-wash', focusRing)}
-            >
-              Open<span className="sr-only">: {text}</span>
-            </Link>
-          ) : null}
-          {open ? (
-            <Button
-              variant={urgent ? 'secondary' : 'ghost'}
-              size="sm"
-              onClick={() =>
-                void ctx.mark(n, urgent ? 'done' : 'read').then((ok) => {
-                  // The pressed button leaves the list: keep focus inside the panel.
-                  if (ok) requestAnimationFrame(() => document.querySelector<HTMLElement>('[data-notice-heading]')?.focus());
-                })
-              }
-            >
-              {urgent ? 'Done' : 'Mark read'}
-              <span className="sr-only">: {text}</span>
-            </Button>
-          ) : null}
-          {failed ? (
-            <span role="alert" className="text-sm font-medium text-status-danger">
-              {NOTICE_TEXT.couldNotSave}.
-            </span>
-          ) : null}
-        </div>
-      ) : href ? (
-        <Link href={href} onClick={close} className={cn('w-fit rounded-chip text-sm font-medium text-brand-strong underline underline-offset-4', focusRing)}>
-          Open<span className="sr-only">: {text}</span>
-        </Link>
-      ) : null}
-    </li>
-  );
-}
-
-const RESOLVED_TEXT: Record<string, string> = {
-  acted: 'Done by you or a colleague',
-  taken: 'Taken by a colleague',
-  handled_by_other: 'Handled by a colleague',
-  reassigned: 'Work moved to a colleague',
-  revised: 'Booking sent again',
-  superseded: 'Replaced by a newer request',
-  area_closed: 'Closed: this area is no longer used',
-};
 
 function HistoryView({ close }: { close: () => void }) {
   const ctx = useNotices()!;

@@ -123,18 +123,21 @@ async function openDealBySearch(c: Counter, page: Page, reference: string) {
 
 // ---------------------------------------------------------------- R1 Menu and Settings
 
-test('R1 Super Admin: the Accounts settings area is closed (declutter; not counted)', async ({ browser }) => {
-  // Declutter (contract section 2, `accounts_settings`): Settings › Accounts (/app/admin/accounts) is closed in
-  // release 1, so the "switch one Accounts setting" journey has no screen. The Tally switch rule stays covered by
-  // tests/db/acc2d-tally-notices.test.ts and the Tally suites.
+test('R1 Super Admin: Settings › Accounts is open again, Tally mapping stays closed (issues batch 6; not counted)', async ({ browser }) => {
+  // Declutter (contract section 2, `accounts_settings`) closed Settings › Accounts in release 1; issues batch 6
+  // (contract section 9) reopens it with the Bills block. Tally mapping stays a closed area. The Tally switch rule
+  // stays covered by tests/db/acc2d-tally-notices.test.ts and the Tally suites.
   const page = await signedIn(browser, 'super');
   current = page;
   await page.goto('/app');
   await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Settings', exact: true }).click();
   const areas = page.getByRole('navigation', { name: 'Settings sections' });
   await expect(areas.getByRole('link', { name: 'Features', exact: true })).toBeVisible();
-  await expect(areas.getByRole('link', { name: 'Accounts', exact: true })).toHaveCount(0);
-  await expectClosed(page, ['/app/admin/accounts', '/app/admin/accounts/tally-mapping']);
+  await expect(areas.getByRole('link', { name: 'Accounts', exact: true })).toHaveAttribute('href', '/app/admin/accounts');
+  await page.goto('/app/admin/accounts');
+  await expect(page.getByText('Page not found', { exact: true })).toHaveCount(0);
+  await expect(page).not.toHaveURL(/\/sign-in/);
+  await expectClosed(page, ['/app/admin/accounts/tally-mapping']);
 });
 
 test('R1 Super Admin switches a customer message on', async ({ browser }) => {
@@ -322,7 +325,7 @@ test('R3 Purchase records a payment made', async ({ browser }) => {
   const { taskId } = await supplierConfirmedHotel(dealId, '300000');
   const page = await signedIn(browser, 'purchase');
   const c = await fromHome(page, 'Purchase records a payment made', 'R3');
-  await openTask(c, page, 'Purchase tasks', reference, /^Mine/);
+  await openTask(c, page, 'Purchase tasks', reference, /^My tasks/);
   await c.click(workTab(page), 'Task tab Work');
   await expect(page.getByRole('button', { name: /^Request (advance )?payment$/ })).toHaveCount(0);
   await c.click(page.getByRole('button', { name: 'Record a payment made' }).first(), 'Record a payment made');
@@ -343,7 +346,7 @@ test('R3 Flight attaches e-tickets', async ({ browser }) => {
   await ticketBatch(dealId, 5);
   const page = await signedIn(browser, 'flight');
   const c = await fromHome(page, 'Flight attaches e-tickets', 'R3');
-  await openTask(c, page, 'Flight tasks', reference, /^Mine/);
+  await openTask(c, page, 'Flight tasks', reference, /^My tasks/);
   await c.click(workTab(page), 'Task tab Work');
   await c.upload(page.getByLabel('Attach e-tickets'), PDF, 'Attach e-tickets');
   await c.click(page.getByRole('button', { name: 'Attach selected files' }), 'Attach selected files');
@@ -362,7 +365,7 @@ test('R3 Visa marks one passenger applied', async ({ browser }) => {
     JSON.stringify({ appointmentDate: istToday(), documents: first.documents.map((x) => ({ documentId: x.documentId, received: true })) }), randomUUID()]);
   const page = await signedIn(browser, 'visa');
   const c = await fromHome(page, 'Visa marks one passenger applied', 'R3');
-  await openTask(c, page, 'Visa and passport tasks', reference, /^Mine/);
+  await openTask(c, page, 'Visa and passport tasks', reference, /^My tasks/);
   await c.click(workTab(page), 'Task tab Work');
   await c.click(page.getByRole('button', { name: /^Mark as applied for / }).first(), 'Mark as applied');
   const dialog = page.getByRole('dialog', { name: 'Mark as applied' });
@@ -432,7 +435,7 @@ test('R4 Accounts records a receipt for a known Deal', async ({ browser }) => {
   await c.click(menu(page, 'Packages to approve'), 'menu Packages to approve');
   // R4: one search on Packages to approve, the exact-reference lookup; its result offers "Open <reference>".
   const main = page.getByRole('main');
-  await c.fill(main.getByRole('searchbox', { name: 'Find a deal by its exact reference' }), reference, 'Deal reference');
+  await c.fill(main.getByRole('searchbox', { name: 'Find a deal by its reference' }), reference, 'Deal reference');
   await c.click(main.getByRole('button', { name: 'Search', exact: true }), 'Search');
   await c.click(main.locator('[data-slot="accounts-lookup"]').getByRole('link', { name: `Open ${reference}` }), `open ${reference}`);
   // DC4: "Record receipt" sits at the top of every tab and opens the drawer; it records and checks in one step
@@ -456,14 +459,19 @@ test('R4 Accounts records a receipt for a known Deal', async ({ browser }) => {
   finish(c);
 });
 
-test('R4 Accounts releases a ready bill: Customer documents are closed (declutter; not counted)', async ({ browser }) => {
-  // Declutter (contract section 2, `customer_documents`): Accounts › Customer documents and the old document PDF are
-  // closed in release 1 (bills return with the Billing release). Old rules: the customer document suites in tests/db.
+test('R4 Accounts reaches Bills from the menu (issues batch 6; not counted)', async ({ browser }) => {
+  // Declutter (contract section 2, `customer_documents`) closed Accounts › Customer documents in release 1; issues
+  // batch 6 (contract section 9) reopens the address as Accounts › Bills. The bill switches stay Off, so the release
+  // journey is not counted here. Old rules: the customer document suites in tests/db.
   const page = await signedIn(browser, 'accA');
   current = page;
   await page.goto('/app');
   await expect(menu(page, 'Packages to approve')).toBeVisible();
-  await expectClosed(page, ['/app/accounts/documents'], ['Customer documents']);
+  await expect(menu(page, 'Customer documents')).toHaveCount(0);
+  await expect(menu(page, 'Bills')).toHaveAttribute('href', '/app/accounts/documents');
+  await page.goto('/app/accounts/documents');
+  await expect(page.getByText('Page not found', { exact: true })).toHaveCount(0);
+  await expect(page).not.toHaveURL(/\/sign-in/);
 });
 
 test('R4 Accounts makes the Tally file: Tally is closed (declutter; not counted)', async ({ browser }) => {

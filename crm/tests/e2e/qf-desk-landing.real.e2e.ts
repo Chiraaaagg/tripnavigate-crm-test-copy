@@ -12,9 +12,10 @@ import { isLoopbackDatabaseUrl, isLoopbackUrl } from '../helpers/test-env.mjs';
  * production build:
  *
  *   A Flight person holds one flight of a flight-only Deal. From Home, the
- *   "Flight tasks to take or finish" row opens the Flight queue on Mine (the
- *   tab is marked current), and the held Deal is the row shown. The old
- *   address `?show=not_taken` still opens Not taken.
+ *   "My Flight tasks" row (issues batch 5, QU5: was "Flight tasks to take or
+ *   finish") opens the Flight queue on My tasks (the tab is marked current),
+ *   and the held Deal is the row shown. The old address `?show=not_taken`
+ *   still opens New tasks.
  *
  * Run-tagged synthetic staff and Deal are created here (no shared fixture
  * user). Skips without a real stack; fails (never skips) when
@@ -182,7 +183,7 @@ async function seedFlightDeal(stamp: number): Promise<{ dealId: string; dealRef:
 test.describe('Desk counts (QF): a Flight person with one held task lands on it from Home', () => {
   test.skip(!configured, 'Real local Supabase stack not configured (TEST_DATABASE_URL, Supabase URL and keys).');
 
-  test('Home row opens the Flight queue on Mine with the held Deal; ?show=not_taken still opens Not taken', async ({ browser }) => {
+  test('Home row opens the Flight queue on My tasks with the held Deal; ?show=not_taken still opens New tasks', async ({ browser }) => {
     test.setTimeout(300_000);
     const secrets = await prepareUsers();
     const deal = await seedFlightDeal(Date.now());
@@ -203,18 +204,18 @@ test.describe('Desk counts (QF): a Flight person with one held task lands on it 
       await page.goto('/app');
 
       const needs = page.getByRole('region', { name: 'What needs you', exact: true });
-      const row = needs.locator('tbody tr', { hasText: 'Flight tasks to take or finish' });
+      const row = needs.locator('tbody tr', { hasText: 'My Flight tasks' });
       await expect(row).toHaveCount(1);
       await row.getByRole('link').click();
 
-      await expect(page).toHaveURL(/\/app\/flight(\?show=mine)?$/);
+      await expect(page).toHaveURL(/\/app\/flight\?show=mine$/);
       const tabs = page.getByRole('navigation', { name: 'Flight task filters' });
-      await expect(tabs.getByRole('link', { name: /^Mine/ })).toHaveAttribute('aria-current', 'page');
+      await expect(tabs.getByRole('link', { name: /^My tasks/ })).toHaveAttribute('aria-current', 'page');
       await expect(page.getByRole('row').filter({ hasText: deal.dealRef })).toHaveCount(1);
 
-      // Old address: Not taken by name; the held Deal is not on it.
+      // Old address: New tasks by name; the held Deal is not on it.
       await page.goto('/app/flight?show=not_taken');
-      await expect(tabs.getByRole('link', { name: /^Not taken/ })).toHaveAttribute('aria-current', 'page');
+      await expect(tabs.getByRole('link', { name: /^New tasks/ })).toHaveAttribute('aria-current', 'page');
       await expect(page.getByRole('row').filter({ hasText: deal.dealRef })).toHaveCount(0);
     } finally {
       await context.close();

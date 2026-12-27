@@ -4,8 +4,10 @@ import { StatusBadge } from '@/components/ui/badge';
 import { Card, CardBody, CardHeader, CardTitle } from '@/components/ui/card';
 import { NotEntered, SummaryList, SummaryRow } from '@/components/ui/summary-list';
 import type { DealCheckedReceiptVM, DealMoneyVM } from '@/modules/deals/workspace-contract';
+import type { ServicePricesCard } from '@/modules/fulfilment/service-prices';
 import { ClaimStatusPill } from '../b11/book-claims';
 import { dateText, RECEIPT_MODE_TEXT } from '../b11/book-fields';
+import { ServicePricesTable } from './service-prices-table';
 
 /*
  * Money tab (DE-02, FP-020, FP-026; money-privacy P6). Rendered only when the
@@ -17,6 +19,11 @@ import { dateText, RECEIPT_MODE_TEXT } from '../b11/book-fields';
  * number). Gone: deal value, selling total by booking version, customer dues,
  * Tally invoice references, refunds and the closing note. Never cheque
  * numbers, proof files, company accounts or Accounts names.
+ *
+ * Issues batch 6 (contract 10.2): a booking priced service by service shows
+ * the read-only "Price per service" table under Booking. The route passes
+ * public.booking_service_prices only to readers who already see the selling
+ * total here; the table draws nothing for a model 1 booking.
  */
 
 /** An amount is one unit: it never breaks across lines. */
@@ -74,7 +81,7 @@ function Receipts({ receipts }: { receipts: DealCheckedReceiptVM[] | 'error' }) 
   );
 }
 
-export function DealMoneyTab({ money, reportPayment }: { money: DealMoneyVM; reportPayment?: ReactNode }) {
+export function DealMoneyTab({ money, reportPayment, servicePrices }: { money: DealMoneyVM; reportPayment?: ReactNode; /** Batch 6: the price per service read (model 2 only; null or absent shows nothing). */ servicePrices?: ServicePricesCard | null }) {
   const { booking, claims, receipts } = money;
   const nothingYet = !booking && !claims && (receipts === undefined || (Array.isArray(receipts) && receipts.length === 0));
   return (
@@ -117,6 +124,8 @@ export function DealMoneyTab({ money, reportPayment }: { money: DealMoneyVM; rep
                   </SummaryList>
                 </section>
               ) : null}
+
+              <ServicePricesTable prices={servicePrices} id="money-service-prices" />
 
               {claims ? (
                 <section aria-labelledby="money-claims" className="flex flex-col gap-2">

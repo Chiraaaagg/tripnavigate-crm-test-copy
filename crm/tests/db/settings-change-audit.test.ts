@@ -160,12 +160,14 @@ describe('settings change audit: privileges', () => {
     // admin_set_accounts_exception_owner and admin_set_tally_export_enabled; Accounts phase 2
     // (contract 2026-11-11, B9 and C12) adds admin_set_customer_documents_enabled and admin_set_refunds_enabled.
     // Accounts phase 3 (contract 5.9 A7/A8/A10/A11, 6.1 B1/B2, 7.2 C2, 8.3 D5, 9.1 E1, 10.2 G1, 11.1 H1; 16.6 setup update by
-    // Track T) adds eleven Super Admin / policy setters: 17 + 11 = 28.
-    expect(rows).toHaveLength(28);
+    // Track T) adds eleven Super Admin / policy setters: 17 + 11 = 28. Issues batch 6 (20261221000410) adds
+    // admin_set_bill_pilot_branches: 29.
+    expect(rows).toHaveLength(29);
     expect(rows.filter((r) => r.anon || r.svc)).toEqual([]);
     expect(rows.filter((r) => r.auth).map((r) => r.name)).toEqual([
       'admin_set_accounts_exception_owner(uuid,uuid,text)',
       'admin_set_auto_bills(uuid,boolean,boolean,text)',
+      'admin_set_bill_pilot_branches(uuid,uuid[],text)',
       'admin_set_booking_changes_enabled(boolean,text)',
       'admin_set_booking_live(boolean,text)',
       'admin_set_customer_documents_enabled(uuid,boolean,text)',

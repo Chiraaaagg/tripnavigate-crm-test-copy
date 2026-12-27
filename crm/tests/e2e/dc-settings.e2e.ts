@@ -8,7 +8,7 @@ import { waitForHydration } from './hydration';
  * after the declutter, on the preview gallery. Money rules without deposit
  * days, daily count, disclaimer or company accounts link; the three
  * change-over switches on Features with their true state and a required
- * reason; the area list without Accounts; the one-line Overview; bills on
+ * reason; the area list (Accounts back since issues batch 6); the one-line Overview; bills on
  * Company and branches; the bell's new and reworded notices, and older notices
  * of closed areas shown without "Open". Synthetic props and stand-in actions
  * only: not evidence of a real journey.
@@ -30,7 +30,8 @@ const STATES = [
 accessibilitySuite('Declutter Settings and bell: accessibility', STATES);
 cspSuite('Declutter Settings and bell: production style policy', STATES);
 
-const AREAS = ['Overview', 'People and access', 'Company and branches', 'Money rules', 'Bitrix connection', 'Features', 'Customer messages', 'Imports', 'System health'];
+// Issues batch 6 (contract section 9): Settings › Accounts (with the Bills block) is open again.
+const AREAS = ['Overview', 'People and access', 'Company and branches', 'Money rules', 'Accounts', 'Bitrix connection', 'Features', 'Customer messages', 'Imports', 'System health'];
 const DC_ROWS = [
   ['package_single_approval', 'One approval per package'],
   ['payments_tracking', 'Payments made tracking'],
@@ -40,14 +41,17 @@ const DC_ROWS = [
 ] as const;
 
 test.describe('Settings frame', () => {
-  test('the area list has no Accounts; the Overview says one line', async ({ page }) => {
+  test('the area list has Accounts again (issues batch 6); the Overview says one line', async ({ page }) => {
     await open(page, 'settings-overview');
     const areas = page.getByRole('navigation', { name: 'Settings sections' }).getByRole('link');
     await expect(areas).toHaveText(AREAS);
-    await expect(page.getByRole('navigation', { name: 'Settings sections' }).getByRole('link', { name: 'Accounts', exact: true })).toHaveCount(0);
-    for (let i = 0; i < AREAS.length; i += 1) await expect(areas.nth(i)).not.toHaveAttribute('href', /\/app\/admin\/accounts|\/app\/accounts\//);
+    await expect(page.getByRole('navigation', { name: 'Settings sections' }).getByRole('link', { name: 'Accounts', exact: true })).toHaveAttribute('href', '/app/admin/accounts');
+    for (let i = 0; i < AREAS.length; i += 1) {
+      if (AREAS[i] !== 'Accounts') await expect(areas.nth(i)).not.toHaveAttribute('href', /\/app\/admin\/accounts|\/app\/accounts\//);
+    }
     await expect(page.locator('main')).toContainText('Changes here affect every branch.');
-    await expect(page.locator('main a[href^="/app/admin/accounts"]')).toHaveCount(0);
+    // Tally mapping stays closed: no link to it anywhere on the Overview.
+    await expect(page.locator('main a[href^="/app/admin/accounts/tally-mapping"]')).toHaveCount(0);
   });
 
   test('Company and branches: bill numbers and title; no quotations or "Not a tax invoice"', async ({ page }) => {

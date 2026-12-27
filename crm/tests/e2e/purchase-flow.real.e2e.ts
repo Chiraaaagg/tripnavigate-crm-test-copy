@@ -557,14 +557,15 @@ test.describe('Purchase department: real end-to-end flow (Purchase build, declut
         expect(review.filter((r) => r.status === 'approved'), 'the package is not approved yet').toEqual([]);
       });
 
-      await stepRun('2a · Purchase: queue shows the task under Not taken; Take from the row opens the Work tab', async () => {
+      await stepRun('2a · Purchase: queue shows the task under New tasks; Take from the row opens the Work tab', async () => {
         P = await signIn(browser, 'purchase', secrets.purchase);
         contexts.push(P.context);
         recordResponses(P.page, purchaseResponses);
         const page = P.page;
         await page.goto('/app/purchase?show=not_taken');
         await expect(page.getByRole('heading', { level: 1, name: 'Purchase tasks' })).toBeVisible();
-        const notTaken = page.getByRole('link', { name: /Not taken/ }).first();
+        // Issues batch 5 (QU5): the tab is named "New tasks" (was "Not taken"); the row status words are unchanged.
+        const notTaken = page.getByRole('navigation', { name: 'Purchase task filters' }).getByRole('link', { name: /^New tasks/ });
         await expect(notTaken).toHaveAttribute('aria-current', /page|true/);
         const row = page.getByRole('row').filter({ hasText: seeded.dealRef });
         await expect(row).toHaveCount(1);

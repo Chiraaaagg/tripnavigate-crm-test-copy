@@ -26,7 +26,8 @@ describe('9.1 frozen kinds and templates', () => {
     expect(NOTICE_KINDS).toHaveLength(55); // + Accounts phase 3: 40-46 (track D), 50-60 without 53 and 55 (track N); + declutter package_approved
     expect(NOTICE_KINDS).toContain('refund_shortfall');
     expect(NOTICE_KINDS).not.toContain('supplier_refund_to_verify');
-    expect([...NOTICE_PARAM_KEYS].sort()).toEqual(['dealReference', 'department', 'refNo', 'serviceType', 'status', 'versionNo']);
+    // Issues batch 5 (contract 3.4): task notices name the service (serviceName).
+    expect([...NOTICE_PARAM_KEYS].sort()).toEqual(['dealReference', 'department', 'refNo', 'serviceName', 'serviceType', 'status', 'versionNo']);
     for (const kind of NOTICE_KINDS) {
       const text = noticeText({ kind, params: { dealReference: 'BX-1001', refNo: 'SP-2026-000001', department: 'purchase', status: 'approved' },
         dealReference: 'BX-1001', department: 'purchase' } as never);

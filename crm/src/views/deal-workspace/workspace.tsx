@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { RecordTabs } from '@/components/ui/record-tabs';
 import type { DealWorkspaceVM } from '@/modules/deals/workspace-contract';
+import type { ServicePricesCard } from '@/modules/fulfilment/service-prices';
 import { DealDocumentsTab } from './documents';
 import { DealWorkspaceHeader } from './header';
 import { DealHistoryTab } from './history';
@@ -32,18 +33,33 @@ export interface DealWorkspaceViewProps {
   messagesTab?: ReactNode;
   /** Live-update indicator (DA-46). */
   live?: ReactNode;
+  /** Issues batch 6 (contract 10.5): the header "Completed" chip (CompletedChip; absent = nothing). */
+  completedChip?: ReactNode;
+  /** Issues batch 6 (contract 10.2): the price per service read for the Money card (model 2 only; null = nothing). */
+  servicePrices?: ServicePricesCard | null;
+  /** Issues batch 6 (contract 10.3 and 10.6): cards under the Documents tab's file list (Hotel vouchers, Bills). */
+  documentsExtra?: ReactNode;
 }
 
-type BodyProps = Pick<DealWorkspaceViewProps, 'workspace' | 'servicesTab' | 'reportPayment' | 'messagesTab'>;
+type BodyProps = Pick<DealWorkspaceViewProps, 'workspace' | 'servicesTab' | 'reportPayment' | 'messagesTab' | 'servicePrices' | 'documentsExtra'>;
 
-function TabBody({ workspace, servicesTab, reportPayment, messagesTab }: BodyProps) {
+function TabBody({ workspace, servicesTab, reportPayment, messagesTab, servicePrices, documentsExtra }: BodyProps) {
   switch (workspace.current) {
     case 'services':
       return servicesTab ? <div className="flex min-w-0 flex-col gap-5 [&>.work-panel]:m-0">{servicesTab}</div> : <TabUnavailable thing="Services and tasks" />;
     case 'money':
-      return workspace.money ? <DealMoneyTab money={workspace.money} reportPayment={reportPayment} /> : <TabUnavailable thing="Money" />;
-    case 'documents':
-      return workspace.documents ? <DealDocumentsTab documents={workspace.documents} /> : <TabUnavailable thing="Documents" />;
+      return workspace.money ? <DealMoneyTab money={workspace.money} reportPayment={reportPayment} servicePrices={servicePrices} /> : <TabUnavailable thing="Money" />;
+    case 'documents': {
+      const files = workspace.documents ? <DealDocumentsTab documents={workspace.documents} /> : <TabUnavailable thing="Documents" />;
+      return documentsExtra ? (
+        <div className="flex min-w-0 flex-col gap-5">
+          {files}
+          {documentsExtra}
+        </div>
+      ) : (
+        files
+      );
+    }
     case 'messages':
       return messagesTab ? <div className="flex min-w-0 flex-col gap-5">{messagesTab}</div> : <TabUnavailable thing="Messages" />;
     case 'history':
@@ -53,13 +69,13 @@ function TabBody({ workspace, servicesTab, reportPayment, messagesTab }: BodyPro
   }
 }
 
-export function DealWorkspaceView({ workspace, startBookingForm, servicesTab, reportPayment, messagesTab, live }: DealWorkspaceViewProps) {
+export function DealWorkspaceView({ workspace, startBookingForm, servicesTab, reportPayment, messagesTab, live, completedChip, servicePrices, documentsExtra }: DealWorkspaceViewProps) {
   return (
     <div className="font-sans text-base text-copy">
-      <DealWorkspaceHeader header={workspace.header} startBookingForm={startBookingForm} live={live} currentTab={workspace.current} />
+      <DealWorkspaceHeader header={workspace.header} startBookingForm={startBookingForm} live={live} currentTab={workspace.current} statusExtra={completedChip} />
       {/* C5 pill look; record tabs never carry a count (money-privacy P6), so none is passed. */}
       <RecordTabs tabs={workspace.tabs} label="Deal sections" variant="pill" className="mb-4" />
-      <TabBody workspace={workspace} servicesTab={servicesTab} reportPayment={reportPayment} messagesTab={messagesTab} />
+      <TabBody workspace={workspace} servicesTab={servicesTab} reportPayment={reportPayment} messagesTab={messagesTab} servicePrices={servicePrices} documentsExtra={documentsExtra} />
     </div>
   );
 }

@@ -48,8 +48,8 @@ export const HIDDEN_AREAS: readonly HiddenArea[] = [
   { key: 'dues', prefixes: ['/app/accounts/dues'] },
   { key: 'refunds', prefixes: ['/app/accounts/refunds'] },
   { key: 'small_balances', prefixes: ['/app/accounts/small-balances'] },
-  // BL S5 removes the PDF prefix when billing brings customer documents back.
-  { key: 'customer_documents', prefixes: ['/app/accounts/documents', '/app/deals/[id]/documents/[documentId]/pdf'] },
+  // Issues batch 6 (contract section 9): customer_documents reopened as Accounts › Bills (the bills stay behind
+  // the bill switches of Settings › Accounts, all Off at release).
   { key: 'accounts_customers', prefixes: ['/app/accounts/customers'] },
   { key: 'go_ahead', prefixes: ['/app/accounts/go-ahead'] },
   // Payment approval (batch 3, contract 7.4): /app/accounts/supplier-payments is no longer statically hidden;
@@ -63,8 +63,7 @@ export const HIDDEN_AREAS: readonly HiddenArea[] = [
   { key: 'company_accounts', prefixes: ['/app/accounts/destinations'] },
   { key: 'records', prefixes: ['/app/accounts/records'] },
   { key: 'tally', prefixes: ['/app/accounts/tally', '/app/admin/accounts/tally-mapping'] },
-  // Release 1 only; BL S5 reopens this address as "Bills".
-  { key: 'accounts_settings', prefixes: ['/app/admin/accounts'] },
+  // Issues batch 6 (contract section 9): accounts_settings reopened (Settings › Accounts with the Bills block).
 ];
 
 const HIDDEN_KEYS: ReadonlySet<HiddenAreaKey> = new Set(HIDDEN_AREAS.map((a) => a.key));

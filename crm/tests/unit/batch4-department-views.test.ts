@@ -71,10 +71,10 @@ function view(over: Partial<PurchaseTaskView> = {}): PurchaseTaskView {
 
 const tabsOf = (current: TaskTab, has = { work: true, files: true, history: true }) => ({ tabs: taskTabsFor(has), current });
 
-describe('department list tabs (Not taken · Mine · All)', () => {
-  it('takers default to Not taken, the branch Manager to All and has no Mine', () => {
-    expect(queueShowsFor(true)).toEqual(['not_taken', 'mine', 'all']);
-    expect(queueShowsFor(false)).toEqual(['not_taken', 'all']);
+describe('department list tabs (QU5: New tasks · My tasks · Completed · All)', () => {
+  it('takers default to New tasks, the branch Manager to All and has no My tasks', () => {
+    expect(queueShowsFor(true)).toEqual(['not_taken', 'mine', 'completed', 'all']);
+    expect(queueShowsFor(false)).toEqual(['not_taken', 'completed', 'all']);
     expect(parseQueueShow(undefined, true)).toBe('not_taken');
     expect(parseQueueShow(undefined, false)).toBe('all');
     expect(parseQueueShow('mine', false)).toBe('all');
@@ -83,7 +83,8 @@ describe('department list tabs (Not taken · Mine · All)', () => {
     // QF desk counts: a taker's tab links name their tab (the bare address is the landing tab, which depends on their work).
     expect(queueShowHref('/app/purchase', 'not_taken', true)).toBe('/app/purchase?show=not_taken');
     expect(queueShowHref('/app/purchase', 'all', true)).toBe('/app/purchase?show=all');
-    expect(queueShowHref('/app/purchase', 'all', false)).toBe('/app/purchase');
+    // QU5: the Manager's All link names its tab too.
+    expect(queueShowHref('/app/purchase', 'all', false)).toBe('/app/purchase?show=all');
   });
 
   it('filters only the rows already on the page', () => {
@@ -107,7 +108,7 @@ describe('department list tabs (Not taken · Mine · All)', () => {
 
   it('empty list and empty tab say why, honestly', () => {
     expect(render(PurchaseQueuePage, { queue: { tasks: [] }, canTakeTasks: true })).toContain('Tasks appear after Sales submits a booking with a hotel, transfer or activity.');
-    expect(render(PurchaseQueuePage, { queue: { tasks: [summary()] }, canTakeTasks: true, show: 'mine' })).toContain('No open tasks of yours');
+    expect(render(PurchaseQueuePage, { queue: { tasks: [summary()] }, canTakeTasks: true, show: 'mine' })).toContain('You have no open tasks');
   });
 });
 

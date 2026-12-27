@@ -123,6 +123,7 @@ function core(view: BookNowView, over: Partial<BookingFormVM> = {}): BookingForm
     idProofCopyApplies: true,
     idProofRequired: true,
     formRules: 2,
+    pricingModel: 1, // Issues batch 6: every existing picture is a model 1 booking (Package price card)
     items: [],
     coverage: null,
     prices: priceView(EMPTY_LINES, { sellingTotalPaise: null, purchaseTotalPaise: null, markupTotalPaise: null }),

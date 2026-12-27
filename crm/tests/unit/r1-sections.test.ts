@@ -120,14 +120,21 @@ function hasPage(dir: string, segments: string[]): boolean {
 describe('sectionsFor: the one list of sections a person may see', () => {
   it(`offers each of ${PEOPLE.length} role combinations exactly the addresses the menu offered before R1, less the hidden areas (no new link, no open one lost)`, () => {
     const wrong: string[] = [];
-    for (const { name, viewer } of PEOPLE) {
+    // Issues batch 6: each person also with Bills open (canSeeBills, public.bills_area_open).
+    for (const { name: base, viewer: plain } of PEOPLE) for (const canSeeBills of [false, true]) {
+      const viewer = { ...plain, canSeeBills };
+      const name = `${base}${canSeeBills ? ' (Bills open)' : ''}`;
       const now = [...reachableAddresses(viewer)].sort();
       // Payment approval (batch 3): Accounts · Supplier payments is no longer a hidden area; its link follows
-      // the runtime flag canSeeSupplierPayments (counts.open), which the legacy menu did not have.
+      // the runtime flag canSeeSupplierPayments (counts.open), which the legacy menu did not have. Issues batch 6:
+      // the same for Accounts · Bills (/app/accounts/documents) and the runtime flag canSeeBills.
       const before = [
         ...new Set(
           legacyMenuHrefs(viewer).filter(
-            (h) => !isHiddenAddress(h) && (h !== '/app/accounts/supplier-payments' || !!viewer.canSeeSupplierPayments),
+            (h) =>
+              !isHiddenAddress(h) &&
+              (h !== '/app/accounts/supplier-payments' || !!viewer.canSeeSupplierPayments) &&
+              (h !== '/app/accounts/documents' || !!viewer.canSeeBills),
           ),
         ),
       ].sort();
@@ -167,8 +174,8 @@ describe('sectionsFor: the one list of sections a person may see', () => {
   });
 
   it('declutter: the menu per role is the one in build contract section 3', () => {
-    const labels = (roles: string[], finance = [HC]) =>
-      menuFor(viewerOf(staff(roles.map((roleCode) => ({ roleCode }))), finance)).groups.map((g) => [g.label, g.links.map((l) => l.label)]);
+    const labels = (roles: string[], finance = [HC], extra: Partial<ShellViewer> = {}) =>
+      menuFor({ ...viewerOf(staff(roles.map((roleCode) => ({ roleCode }))), finance), ...extra }).groups.map((g) => [g.label, g.links.map((l) => l.label)]);
     expect(labels(['sales'])).toEqual([
       ['', ['Home']],
       ['Sales', ['Leads', 'Deals']],
@@ -198,13 +205,43 @@ describe('sectionsFor: the one list of sections a person may see', () => {
       ['Sales', ['Leads', 'Deals']],
       ['Desks', ['Purchase tasks', 'Flight tasks', 'Visa and passport tasks', 'Suppliers']],
     ]);
-    // No "Bills", "Notices", "Reports", Quotations, Dues, Payment requests or Rate contracts link for anyone.
+    // Issues batch 6 (contract section 9): while Bills is open (customer documents On, canSeeBills) Accounts gets
+    // it as a third link, and the branch Manager reads it (view only), alone in the Accounts group. Sales never.
+    expect(labels(['accounts'], [HC], { canSeeBills: true })).toEqual([
+      ['', ['Home']],
+      ['', ['Deals']],
+      ['Accounts', ['Packages to approve', 'Customer payments', 'Bills']],
+    ]);
+    expect(labels(['manager'], [HC], { canSeeBills: true })).toEqual([
+      ['', ['Home', 'Approvals']],
+      ['Sales', ['Leads', 'Deals']],
+      ['Desks', ['Purchase tasks', 'Flight tasks', 'Visa and passport tasks', 'Suppliers']],
+      ['', ['Bills']],
+    ]);
+    expect(labels(['sales'], [HC], { canSeeBills: true }).flatMap(([, l]) => l)).not.toContain('Bills');
+    // No "Bills" (while closed), "Reports", Quotations, Dues, Payment requests or Rate contracts link for anyone.
+    // QU5: Notices shows only where the frame has a notices config (canSeeNotices, tested below), never from the
+    // role flags.
     const every = new Set(PEOPLE.flatMap((p) => sectionsFor(p.viewer).map((l) => l.label)));
     for (const gone of ['Bills', 'Notices', 'Reports', 'Quotations', 'Itineraries', 'Dues', 'Payment requests', 'Rate contracts', 'To check', 'Money in', 'Money out', 'Cash and bank', 'Records', 'Tally']) {
       expect(every.has(gone), gone).toBe(false);
     }
     // No Purchase tasks for Sales.
     expect(labels(['sales']).flatMap(([, l]) => l)).not.toContain('Purchase tasks');
+  });
+
+  it('QU5: the frame with a notices config adds Notices right after Approvals, counted as "unread"; desks count "waiting"', () => {
+    for (const { name, viewer } of PEOPLE) {
+      const links = sectionsFor({ ...viewer, canSeeNotices: true });
+      const keys = links.map((l) => l.key);
+      const notices = links.find((l) => l.key === 'notices');
+      expect(notices, name).toMatchObject({ href: '/app/notices', label: 'Notices', group: 'top', icon: 'bell', countWord: 'unread' });
+      expect(keys.indexOf('notices'), name).toBe(keys.indexOf('approvals') >= 0 ? keys.indexOf('approvals') + 1 : keys.indexOf('home') + 1);
+      expect(mayOpenAddress({ ...viewer, canSeeNotices: true }, '/app/notices'), name).toBe(true);
+      expect(sectionsFor(viewer).some((l) => l.key === 'notices'), name).toBe(false);
+    }
+    const purchase = PEOPLE.flatMap((p) => sectionsFor(p.viewer)).find((l) => l.key === 'purchase');
+    expect(purchase?.countWord).toBe('waiting');
   });
 
   it('puts each link in its group, in order: top, Sales, Desks, Accounts, then Settings', () => {
@@ -217,19 +254,23 @@ describe('sectionsFor: the one list of sections a person may see', () => {
     }
   });
 
-  it('Accounts: two links, Packages to approve and Customer payments; hidden pages mark no link current', () => {
-    const v = viewerOf(staff([{ roleCode: 'accounts' }]), [HC]);
+  it('Accounts: Packages to approve, Customer payments and (issues batch 6, while open) Bills; hidden pages mark no link current', () => {
+    expect(sectionsFor(viewerOf(staff([{ roleCode: 'accounts' }]), [HC])).some((l) => l.key === 'accounts:bills')).toBe(false);
+    const v = { ...viewerOf(staff([{ roleCode: 'accounts' }]), [HC]), canSeeBills: true };
     const accounts = sectionsFor(v).filter((l) => l.group === 'accounts');
     expect(accounts.map((l) => [l.key, l.label, l.href])).toEqual([
       ['accounts:to-check', 'Packages to approve', '/app/accounts'],
       ['accounts:customer-payments', 'Customer payments', '/app/accounts/claims'],
+      ['accounts:bills', 'Bills', '/app/accounts/documents'],
     ]);
     const links = sectionsFor(v);
+    expect(currentMenuKey(links, '/app/accounts/documents?show=held')).toBe('accounts:bills');
+    expect(currentMenuKey(links, '/app/accounts/documents/pilot')).toBe('accounts:bills');
     expect(currentMenuKey(links, '/app/accounts')).toBe('accounts:to-check');
     expect(currentMenuKey(links, '/app/accounts/deals/BX-1')).toBe('accounts:to-check');
     expect(currentMenuKey(links, '/app/accounts/claims')).toBe('accounts:customer-payments');
     expect(currentMenuKey(links, '/app')).toBe('home');
-    for (const hidden of ['/app/accounts/customers/C-1', '/app/accounts/supplier-invoices', '/app/accounts/small-balances/monthly', '/app/accounts/destinations', '/app/purchase/rate-contracts/RC-1', '/app/admin/accounts']) {
+    for (const hidden of ['/app/accounts/customers/C-1', '/app/accounts/supplier-invoices', '/app/accounts/small-balances/monthly', '/app/accounts/destinations', '/app/purchase/rate-contracts/RC-1']) {
       expect(currentMenuKey(links, hidden), hidden).toBeUndefined();
     }
   });
@@ -249,9 +290,12 @@ describe('sectionsFor: the one list of sections a person may see', () => {
       ['sales', ''],
       ['desks', ''],
     ]);
-    // Declutter: the Manager's view-only Accounts tabs (dues, documents, small balances, records) are hidden.
+    // Declutter: the Manager's view-only Accounts tabs (dues, small balances, records) are hidden. Issues batch 6:
+    // while Bills is open it is the one link of the Manager's Accounts group, so that group has no heading.
     const manager = menuFor(viewerOf(staff([{ roleCode: 'manager' }]), [HC]));
     expect(manager.groups.map((g) => g.label)).toEqual(['', 'Sales', 'Desks']);
+    const managerBills = menuFor({ ...viewerOf(staff([{ roleCode: 'manager' }]), [HC]), canSeeBills: true });
+    expect(managerBills.groups.map((g) => g.label)).toEqual(['', 'Sales', 'Desks', '']);
   });
 
   it('maySeeSection and mayOpenAddress give the menu’s answer for Home and page gates', () => {
@@ -373,12 +417,14 @@ describe('menu counts from the existing reads', () => {
   });
 
   it('menuFor: each Accounts link shows its own count; a hidden address never gets one', () => {
-    const v = viewerOf(staff([{ roleCode: 'accounts' }]), [HC]);
+    const v = { ...viewerOf(staff([{ roleCode: 'accounts' }]), [HC]), canSeeBills: true };
     const counts: MenuCounts = { '/app/accounts': 3, '/app/accounts/go-ahead': 7, '/app/accounts/supplier-invoices': 4, '/app/accounts/claims': 'unknown' };
     const accounts = menuFor(v, counts).groups.find((g) => g.key === 'accounts')!;
     expect(accounts.links.map((l) => [l.key, l.href, l.count])).toEqual([
       ['accounts:to-check', '/app/accounts', 3],
       ['accounts:customer-payments', '/app/accounts/claims', 'unknown'],
+      // Issues batch 6: Bills has no count.
+      ['accounts:bills', '/app/accounts/documents', null],
     ]);
     // A folded group shows its total; "unknown" only when nothing in it is known.
     expect(groupCount(accounts)).toBe(3);

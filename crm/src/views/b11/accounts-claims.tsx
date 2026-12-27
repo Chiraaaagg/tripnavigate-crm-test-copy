@@ -343,17 +343,22 @@ export function AccountsClaimsListView({
   hrefs,
   moreHref,
   unchecked,
+  search,
 }: {
   page: AccountsClaimsPage;
   filter: AccountsClaimsFilter;
   hrefs: Record<AccountsClaimsFilter, string>;
   moreHref: string | null;
   unchecked?: ReactNode;
+  /** QU5: the Deal reference search (value '' = no search; the form shows whenever this is passed). */
+  search?: { value: string; clearHref: string };
 }) {
   const label = CUSTOMER_PAYMENTS_FILTER_LABEL[filter];
+  const searched = search?.value ?? '';
   return (
     <div className="font-sans text-base text-copy">
       <PageHeader eyebrow="Accounts" title="Customer payments" description="Payments Sales reported, for you to check." />
+      {search ? <ClaimsSearchForm filter={filter} search={search} /> : null}
       <Tabs
         label="Customer payment filters"
         items={(Object.keys(CUSTOMER_PAYMENTS_FILTER_LABEL) as AccountsClaimsFilter[]).map((f) => ({ href: hrefs[f], label: CUSTOMER_PAYMENTS_FILTER_LABEL[f], current: f === filter, count: f === filter ? page.totalCount : undefined }))}
@@ -361,18 +366,24 @@ export function AccountsClaimsListView({
       />
       {page.items.length === 0 ? (
         <div className="rounded-card border border-line bg-card shadow-card">
-          <EmptyState
-            icon={Inbox}
-            title={filter === 'reported' ? 'Nothing to check' : 'Nothing here'}
-            description={filter === 'reported' ? 'A payment appears here when Sales reports one.' : 'Nothing matches this filter.'}
-            headingLevel={2}
-          />
+          {searched ? (
+            <EmptyState icon={Inbox} title={CLAIMS_SEARCH_TEXT.noneTitle} description={CLAIMS_SEARCH_TEXT.noneText(searched)} headingLevel={2} />
+          ) : (
+            <EmptyState
+              icon={Inbox}
+              title={filter === 'reported' ? 'Nothing to check' : 'Nothing here'}
+              description={filter === 'reported' ? 'A payment appears here when Sales reports one.' : 'Nothing matches this filter.'}
+              headingLevel={2}
+            />
+          )}
         </div>
       ) : (
         <div className="table-scroll" role="region" aria-label={`Customer payments · ${label}`} tabIndex={0}>
           <table className="stack-table">
             <caption className="visually-hidden">
-              {page.items.length} {page.items.length === 1 ? 'payment' : 'payments'} · {label}, oldest first
+              {searched
+                ? CLAIMS_SEARCH_TEXT.caption(page.items.length, label, searched)
+                : `${page.items.length} ${page.items.length === 1 ? 'payment' : 'payments'} · ${label}, oldest first`}
             </caption>
             <thead>
               <tr>
@@ -381,6 +392,7 @@ export function AccountsClaimsListView({
                 <th scope="col">Amount</th>
                 <th scope="col">Status</th>
                 <th scope="col">Next step</th>
+                <th scope="col">Waiting on</th>
                 <th scope="col">Reported by</th>
               </tr>
             </thead>
@@ -418,6 +430,7 @@ export function AccountsClaimsListView({
                       <span className="text-sm text-quiet">Nothing waiting</span>
                     )}
                   </td>
+                  <td data-label="Waiting on">{CLAIM_WAITING_ON[c.status]}</td>
                   <td data-label="Reported by">
                     {c.reportedByName ?? 'Sales'}
                     <span className="block text-sm text-quiet">
@@ -439,5 +452,67 @@ export function AccountsClaimsListView({
       ) : null}
       {unchecked}
     </div>
+  );
+}
+
+/** QU5 (contract 5.4): who acts next on a reported payment, in words. */
+export const CLAIM_WAITING_ON: Record<AccountsClaimsPage['items'][number]['status'], string> = {
+  reported: 'Accounts',
+  linked: 'Nobody, checked',
+  not_received: 'Sales',
+  withdrawn: 'Nobody, withdrawn',
+};
+
+/** QU5 (contract 5.4): the words of the Deal reference search on Customer payments. */
+export const CLAIMS_SEARCH_TEXT = {
+  label: 'Find a payment by Deal reference',
+  placeholder: 'Deal reference, for example 12345',
+  button: 'Search',
+  clear: 'Clear search',
+  noneTitle: 'No payment found',
+  noneText: (text: string) => `No reported payment on a Deal reference containing “${text}” under this filter.`,
+  caption: (n: number, filterLabel: string, text: string) => `${n} ${n === 1 ? 'payment' : 'payments'} · ${filterLabel}, reference containing “${text}”`,
+} as const;
+
+/**
+ * QU5: a GET form to the page's own address (works without script); the open
+ * filter is kept. A plain form on purpose: this frozen file adds no import.
+ */
+function ClaimsSearchForm({ filter, search }: { filter: AccountsClaimsFilter; search: { value: string; clearHref: string } }) {
+  const T = CLAIMS_SEARCH_TEXT;
+  return (
+    <form method="get" action="/app/accounts/claims" role="search" aria-label={T.label} className="m-0 mb-4 flex flex-col gap-1.5 font-sans sm:max-w-md" data-slot="claims-search">
+      <input type="hidden" name="filter" value={filter} />
+      <label htmlFor="claims-search-ref" className="text-sm font-medium text-ink">
+        {T.label}
+      </label>
+      <div className="flex flex-wrap items-center gap-2">
+        <input
+          id="claims-search-ref"
+          type="search"
+          name="ref"
+          defaultValue={search.value}
+          placeholder={T.placeholder}
+          maxLength={60}
+          autoComplete="off"
+          enterKeyHint="search"
+          className={cn(
+            'block min-h-10 min-w-0 flex-1 rounded-control border border-control bg-card px-3 py-2 font-sans text-lg text-ink sm:text-base',
+            'placeholder:text-faint hover:border-quiet',
+            'outline-none focus:border-brand-strong focus:outline-2 focus:outline-offset-1 focus:outline-solid focus:outline-brand-strong',
+          )}
+        />
+        <Button type="submit" variant="secondary">
+          {T.button}
+        </Button>
+      </div>
+      {search.value ? (
+        <p className="m-0 text-sm text-quiet">
+          <Link href={search.clearHref} className={linkClass}>
+            {T.clear}
+          </Link>
+        </p>
+      ) : null}
+    </form>
   );
 }

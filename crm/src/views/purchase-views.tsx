@@ -23,17 +23,21 @@ import {
 import { tabHref, type DepartmentTaskTabsVM, type TaskHistoryVM, type TaskTab } from '@/modules/settings/contracts';
 import { formatIst } from './deal-labels';
 import {
-  filterQueue,
+  filterQueueBy,
   isMine,
   isNotTaken,
   matchesSearch,
+  parseQueueQuery,
   parseQueueShow,
   queueAddress,
   queueShowParam,
   QUEUE_SORT_OPTIONS,
+  queueTabCounts,
+  resolveCompletedChip,
   sortQueue,
   type QueueQuery,
   type QueueShow,
+  type QueueTabRules,
   type RowNext,
 } from './department/queue-show';
 import { QueueNothingMatches, QueueRowButton } from './department/queue-parts';
@@ -62,7 +66,7 @@ import { pretourChipMatches, pretourRowText } from './purchase/pretour-vm';
  * DA-270 to DA-273; R3 redesign C1, 18 Nov 2026). The DTOs have no selling
  * price, margin or proof field at all; these views add none and start no read.
  *
- * List (design plan 1.2, C2; declutter DC3): pill tabs Not taken · Mine · All
+ * List (design plan 1.2, C2; declutter DC3; QU5): pill tabs New tasks · My tasks · Completed · All
  * (no Payment requests tab: supplier payments are recorded on each task), one
  * toolbar row (search, status chips, sort "Soonest travel first"), one row per
  * task: What · Dates · Approved budget · Status (one badge + one plain fact) ·
@@ -106,6 +110,12 @@ export const PURCHASE_CHIP_LABEL: Record<PurchaseQueueChip, string> = {
   confirmed: 'Confirmed',
   cancelled: 'Trip cancelled',
 };
+
+/**
+ * QU5: the chips the toolbar offers. "Confirmed" is now the Completed tab; its key stays in
+ * PURCHASE_QUEUE_CHIPS so an old `?chip=confirmed` address still parses (and opens Completed).
+ */
+export const PURCHASE_OFFERED_CHIPS: readonly PurchaseQueueChip[] = PURCHASE_QUEUE_CHIPS.filter((c) => c !== 'confirmed');
 
 export const PURCHASE_SEARCH_PLACEHOLDER = 'Deal, hotel, supplier or place';
 
@@ -182,8 +192,42 @@ export function isPurchaseMine(t: PurchaseTaskSummary, flags: Flags): boolean {
   return isMine(t, (x) => purchaseStillNeedsYou(x, flags));
 }
 
+/**
+ * QU5 Completed: confirmed with the supplier and nothing left (no check before travel due, trip not
+ * cancelled). A confirmed task with a check due, or whose trip was cancelled, stays under My tasks.
+ */
+export function purchaseCompleted(t: PurchaseTaskSummary, flags: Flags): boolean {
+  return t.status === 'supplier_confirmed' && !purchaseStillNeedsYou(t, flags);
+}
+
+/** QU5: the four Purchase tabs over the rows already loaded. */
+export function purchaseTabRules(flags: Flags): QueueTabRules<PurchaseTaskSummary> {
+  return {
+    isNew: (t) => isNotTaken(t),
+    isMine: (t) => isPurchaseMine(t, flags),
+    isCompleted: (t) => purchaseCompleted(t, flags),
+  };
+}
+
+/**
+ * QU5 old addresses (contract 4.1): `?chip=confirmed` with no tab, All or Mine opens Completed and
+ * the chip is dropped (the chip is now the tab); every other chip and tab keeps its meaning.
+ */
+export function parsePurchaseQueueAddress(
+  raw: { show?: string | string[]; q?: string | string[]; chip?: string | string[]; sort?: string | string[] },
+  canTakeTasks: boolean,
+  holdsOpenWork = false,
+): { show: QueueShow; query: QueueQuery<PurchaseQueueChip> } {
+  const query = parseQueueQuery({ q: raw.q, chip: raw.chip, sort: raw.sort }, PURCHASE_QUEUE_CHIPS);
+  const legacy = resolveCompletedChip(raw.show, query.chip === 'confirmed');
+  return {
+    show: parseQueueShow(legacy.show, canTakeTasks, holdsOpenWork),
+    query: legacy.dropChip ? { ...query, chip: null } : query,
+  };
+}
+
 export function purchaseQueueModel(all: readonly PurchaseTaskSummary[], show: QueueShow, query: QueueQuery<PurchaseQueueChip>, flags: Flags = {}): PurchaseQueueModel {
-  const tabRows = filterQueue([...all], show, (t) => purchaseStillNeedsYou(t, flags));
+  const tabRows = filterQueueBy(all, show, purchaseTabRules(flags));
   const searched = tabRows.filter((t) => matchesSearch(query.q, purchaseSearchFields(t)));
   const chipCounts = Object.fromEntries(PURCHASE_QUEUE_CHIPS.map((c) => [c, searched.filter((t) => purchaseChipMatches(c, t, flags)).length])) as Record<PurchaseQueueChip, number>;
   const chosen = query.chip ? searched.filter((t) => purchaseChipMatches(query.chip!, t, flags)) : searched;
@@ -269,12 +313,13 @@ export function PurchaseQueuePage({
   const all = queue.tasks;
   const { tabRows, rows, chipCounts } = purchaseQueueModel(all, current, query, flags);
   // QF desk counts: Mine counts what Mine shows (open work, plus confirmed tasks whose trip was cancelled).
-  const counts = { not_taken: all.filter(isNotTaken).length, mine: all.filter((t) => isPurchaseMine(t, flags)).length, all: all.length };
+  // QU5: four tabs, each counted from the rows already loaded.
+  const counts = queueTabCounts(all, purchaseTabRules(flags));
   const allHotel = rows.every((t) => t.serviceType === 'hotel');
   const showParam = queueShowParam(current, canTakeTasks);
   const base = '/app/purchase';
   const filtered = !!query.q || !!query.chip;
-  const chips: QueueChip[] = PURCHASE_QUEUE_CHIPS.filter((c) => chipCounts[c] > 0 || query.chip === c).map((c) => ({
+  const chips: QueueChip[] = PURCHASE_OFFERED_CHIPS.filter((c) => chipCounts[c] > 0 || query.chip === c).map((c) => ({
     href: queueAddress(base, { show: showParam, q: query.q, chip: query.chip === c ? null : c, sort: query.sort }),
     label: PURCHASE_CHIP_LABEL[c],
     count: chipCounts[c],

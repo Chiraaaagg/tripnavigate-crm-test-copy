@@ -68,6 +68,9 @@ const { HotelBookingPanel, HotelBookingUnavailable } = await import('@/views/boo
 const { LiveDealsRefresh } = await import('@/components/LiveDealsRefresh');
 const { DealBookingUnavailable, DealBookNowCard } = await import('@/views/b11/book-views');
 const { StartBookNowForm } = await import('@/views/b11/book-entry-forms');
+const { DealCustomerDocumentsCard } = await import('@/views/customer-documents/deal-card');
+const { DealHotelVouchersCard } = await import('@/views/customer-messages/deal-vouchers');
+const { DealBillsCard } = await import('@/views/customer-documents/deal-bills-card');
 
 const DEAL_ID = '00000000-0000-4000-8000-000000000001';
 
@@ -125,8 +128,9 @@ describe('deal workspace page', () => {
 
   it('passes only view models and server-rendered slots to the view (never BookNowView or DealDetail)', async () => {
     const { view } = await render();
-    // Declutter DC1: Money and Documents come from the view models only (no route-placed cards).
-    expect(Object.keys(view.props).sort()).toEqual(['live', 'messagesTab', 'reportPayment', 'servicesTab', 'startBookingForm', 'workspace']);
+    // Declutter DC1: Money and Documents come from the view models only (no route-placed cards). Issues batch 6
+    // (contract 10.2, 10.3, 10.6): the "Completed" chip and the Money tab extras are server-rendered slots too.
+    expect(Object.keys(view.props).sort()).toEqual(['completedChip', 'documentsExtra', 'live', 'messagesTab', 'reportPayment', 'servicePrices', 'servicesTab', 'startBookingForm', 'workspace']);
     expect(view.props).not.toHaveProperty('deal');
     expect(view.props).not.toHaveProperty('booking');
   });
@@ -219,13 +223,91 @@ describe('deal workspace page', () => {
     const rpc = vi.fn(async () => ({ data: [{ id: 'r1', receiptNo: 'RCPT-1', amountPaise: '2500000', mode: 'upi', receivedOn: '2026-10-12', status: 'verified' }], error: null }));
     requireStaff.mockResolvedValue({ userId: 'u1', supabase: { rpc } });
     expect((await render()).workspace).not.toHaveProperty('money');
-    expect(rpc).not.toHaveBeenCalled();
+    // Issues batch 5 (QU5, contract 4.7): Overview reads the Google review row. Issues batch 6: Overview may ask for the
+    // "Completed" chip (deal_completion, no money). Never a money read off the Money tab.
+    const moneyReads = ['deal_checked_receipts', 'booking_service_prices', 'deal_hotel_vouchers', 'deal_bill_summary'];
+    const names = rpc.mock.calls.map((c) => (c as unknown[])[0] as string);
+    expect(names.filter((n) => moneyReads.includes(n))).toEqual([]);
+    expect(names).toContain('deal_google_review_get');
     const { workspace } = await render('money');
     expect(workspace.current).toBe('money');
     expect(rpc).toHaveBeenCalledWith('deal_checked_receipts', { p_deal_id: DEAL_ID });
     expect(workspace.money).not.toHaveProperty('dealValue');
     expect(workspace.money?.receipts).toEqual([{ id: 'r1', receiptNo: 'RCPT-1', amount: '₹25,000.00', mode: 'upi', receivedOn: '2026-10-12', status: 'verified' }]);
     expect(JSON.stringify(workspace.header)).not.toContain('₹');
+    // Issues batch 6 (contract 10.3): the Hotel vouchers and Bills cards sit on the Documents tab, never on Money.
+    const documentsReads = ['deal_hotel_vouchers', 'deal_bill_summary'];
+    expect((rpc.mock.calls as unknown as unknown[][]).filter((c) => documentsReads.includes(c[0] as string))).toEqual([]);
+    await render('documents');
+    expect(rpc).toHaveBeenCalledWith('deal_hotel_vouchers', { p_deal_id: DEAL_ID });
+  });
+
+  it('Issues batch 6 (review M1): "Completed" shows only while customer documents is On for the Deal’s company', async () => {
+    const done = { completed: true, completedAt: '2026-12-21T09:00:00Z', openServices: 0 };
+    const rpc = vi.fn(async (fn: string): Promise<{ data: unknown; error: null }> => (fn === 'deal_completion' ? { data: done, error: null } : { data: null, error: null }));
+    requireStaff.mockResolvedValue({ userId: 'u1', supabase: { rpc } });
+    const chip = async () => ((await render()).view.props.completedChip as ReactElement<{ completion: unknown }>).props.completion;
+    // Every batch 6 switch Off (customer documents Off): no chip, today's header.
+    loadCustomerDocuments.mockResolvedValue({ enabled: false });
+    expect(await chip()).toBeNull();
+    // Not a customer documents reader (the read returns null) or a failed read: no chip.
+    loadCustomerDocuments.mockResolvedValue(null);
+    expect(await chip()).toBeNull();
+    loadCustomerDocuments.mockRejectedValue(new Error('read failed'));
+    expect(await chip()).toBeNull();
+    // Bills On for the Deal's company: the chip.
+    loadCustomerDocuments.mockResolvedValue({ enabled: true });
+    expect(await chip()).toEqual(done);
+    // A Deal that is not completed never asks the customer documents read.
+    loadCustomerDocuments.mockClear();
+    rpc.mockImplementation(async (fn: string) => (fn === 'deal_completion' ? { data: { ...done, completed: false, completedAt: null, openServices: 2 }, error: null } : { data: null, error: null }));
+    expect(await chip()).toBeNull();
+    expect(loadCustomerDocuments).not.toHaveBeenCalled();
+  });
+
+  it('Issues batch 6 (review minor 17): Documents shows the Customer documents card (manual "Release") only while the Bills area is open', async () => {
+    const accountsDocs = { dealId: DEAL_ID, viewer: 'accounts', enabled: true, billing: { verified: true, missing: false }, candidates: { advances: [], invoice: null, creditNotes: [] }, documents: [] };
+    let billsOpen = false;
+    const rpc = vi.fn(async (fn: string): Promise<{ data: unknown; error: null }> => ({ data: fn === 'bills_area_open' ? billsOpen : null, error: null }));
+    requireStaff.mockResolvedValue({ userId: 'u1', memberships: [{ roleCode: 'accounts' }], supabase: { rpc } });
+    getVisibleDeal.mockResolvedValue({ ...salesDeal, relation: 'scope' });
+    loadCustomerDocuments.mockResolvedValue(accountsDocs);
+    const card = async () => find((await render('documents')).view.props.documentsExtra as ReactNode, DealCustomerDocumentsCard);
+    // Every batch 6 switch Off (the Bills area closed): no card and no customer documents read.
+    expect(await card()).toBeNull();
+    expect(loadCustomerDocuments).not.toHaveBeenCalled();
+    // Bills On, Accounts: the card with the Accounts actions, beside the Bills card.
+    billsOpen = true;
+    const on = await card();
+    expect(on).not.toBeNull();
+    expect(on?.props).toMatchObject({ dealId: DEAL_ID, numberPrefix: 'BX-9411' });
+    expect(on?.props.actions).toBeTruthy();
+    // Customer documents Off for this Deal's company: still nothing (no "not switched on yet" notice).
+    loadCustomerDocuments.mockResolvedValue({ ...accountsDocs, enabled: false });
+    expect(await card()).toBeNull();
+    // Not on the Documents tab: never read.
+    loadCustomerDocuments.mockClear();
+    await render('money');
+    expect(loadCustomerDocuments).not.toHaveBeenCalled();
+  });
+
+  it('Issues batch 6 (review minor 12, 22): with every switch Off a failed vouchers or bills read draws nothing on Documents', async () => {
+    let on = false;
+    const rpc = vi.fn(async (fn: string): Promise<{ data: unknown; error: { code: string } | null }> => {
+      if (fn === 'bills_area_open') return { data: on, error: null };
+      if (fn === 'dc_switches_get') return { data: { salesSendsVoucher: on }, error: null };
+      return { data: null, error: { code: 'XX000' } };
+    });
+    requireStaff.mockResolvedValue({ userId: 'u1', memberships: [{ roleCode: 'accounts' }], supabase: { rpc } });
+    getVisibleDeal.mockResolvedValue({ ...salesDeal, relation: 'scope' });
+    // Off: the failed reads show no card at all (the Deal page looks as before batch 6).
+    const off = await render('documents');
+    expect(off.view.props.documentsExtra).toBeUndefined();
+    // On: the same failures show their "could not be loaded" cards.
+    on = true;
+    const extra = (await render('documents')).view.props.documentsExtra as ReactNode;
+    expect(find(extra, DealHotelVouchersCard)?.props.data).toBe('error');
+    expect(find(extra, DealBillsCard)?.props.summary).toBe('error');
   });
 
   it('Money: a refused receipts read (42501) shows no receipts section; any other failure is "could not be loaded"', async () => {
@@ -455,6 +537,9 @@ describe('R2 Deal page: default tab, declutter DC1 reads and the money fence', (
         expect(JSON.stringify(workspace), `tab ${tab}`).not.toMatch(/receipt/i);
       }
       expect(receiptReads()).toBe(0);
+      // Issues batch 6: no completion, price per service, hotel voucher or bill read for a desk-only viewer.
+      const batch6Reads = ['deal_completion', 'booking_service_prices', 'deal_hotel_vouchers', 'deal_bill_summary'];
+      expect(rpc.mock.calls.filter(([fn]) => batch6Reads.includes(fn))).toEqual([]);
       expect(loadDealDues).not.toHaveBeenCalled();
       expect(loadDealRefunds).not.toHaveBeenCalled();
       expect(loadCustomerDocuments).not.toHaveBeenCalled();

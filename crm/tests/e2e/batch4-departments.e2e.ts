@@ -155,16 +155,17 @@ test.describe('Batch 4 department privacy (money-privacy-settings §10)', () => 
   });
 });
 
-test.describe('Batch 4 department lists: Not taken · Mine · All', () => {
+test.describe('Batch 4 department lists (QU5: New tasks · My tasks · Completed · All)', () => {
   test('tabs are links; the current one is marked in words and aria-current; counts from the rows shown', async ({ page }) => {
     await open(page, 'b4-purchase-queue');
     const filters = page.getByRole('navigation', { name: 'Purchase task filters' });
-    // Declutter DC3: no Payment requests tab (payments made are recorded on each task); three tabs.
-    await expect(filters.getByRole('link')).toHaveCount(3);
+    // Declutter DC3: no Payment requests tab (payments made are recorded on each task). QU5: four tabs.
+    await expect(filters.getByRole('link')).toHaveCount(4);
     await expect(filters.getByRole('link', { name: 'Payment requests' })).toHaveCount(0);
     await expect(filters.locator('a[href="/app/purchase/payments"]')).toHaveCount(0);
-    await expect(filters.getByRole('link', { name: /^Not taken/ })).toHaveAttribute('aria-current', 'page');
-    await expect(filters.getByRole('link', { name: /^Mine/ })).toHaveAttribute('href', '/app/purchase?show=mine');
+    await expect(filters.getByRole('link', { name: /^New tasks/ })).toHaveAttribute('aria-current', 'page');
+    await expect(filters.getByRole('link', { name: /^My tasks/ })).toHaveAttribute('href', '/app/purchase?show=mine');
+    await expect(filters.getByRole('link', { name: /^Completed/ })).toHaveAttribute('href', '/app/purchase?show=completed');
     await expect(filters.getByRole('link', { name: /^All/ })).toContainText('4');
     await expect(page.getByRole('table', { name: '2 tasks' })).toBeVisible();
     await open(page, 'b4-purchase-queue-all');
@@ -173,20 +174,21 @@ test.describe('Batch 4 department lists: Not taken · Mine · All', () => {
     await pillsHaveIconAndWord(page);
   });
 
-  test('the branch Manager gets Not taken and All only, starting on All', async ({ page }) => {
+  test('the branch Manager gets New tasks, Completed and All (no My tasks), starting on All', async ({ page }) => {
     await open(page, 'b4-purchase-queue-manager');
     const filters = page.getByRole('navigation', { name: 'Purchase task filters' });
-    await expect(filters.getByRole('link')).toHaveCount(2);
+    await expect(filters.getByRole('link')).toHaveCount(3);
+    await expect(filters.getByRole('link', { name: /^My tasks/ })).toHaveCount(0);
     await expect(filters.getByRole('link', { name: /^All/ })).toHaveAttribute('aria-current', 'page');
   });
 
   test('keyboard: the tab links are reachable in order and show a focus ring', async ({ page }) => {
     await open(page, 'b4-flight-queue');
     const filters = page.getByRole('navigation', { name: 'Flight task filters' });
-    await filters.getByRole('link', { name: /^Not taken/ }).focus();
+    await filters.getByRole('link', { name: /^New tasks/ }).focus();
     await page.keyboard.press('Tab');
-    await expect(filters.getByRole('link', { name: /^Mine/ })).toBeFocused();
-    const outline = await filters.getByRole('link', { name: /^Mine/ }).evaluate((el) => getComputedStyle(el).outlineStyle);
+    await expect(filters.getByRole('link', { name: /^My tasks/ })).toBeFocused();
+    const outline = await filters.getByRole('link', { name: /^My tasks/ }).evaluate((el) => getComputedStyle(el).outlineStyle);
     expect(outline).not.toBe('none');
   });
 
@@ -194,7 +196,7 @@ test.describe('Batch 4 department lists: Not taken · Mine · All', () => {
     await open(page, 'b4-purchase-queue-empty');
     await expect(page.locator('main').getByRole('status')).toContainText('Tasks appear after Sales submits a booking with a hotel, transfer or activity.');
     await open(page, 'b4-purchase-queue-mine-empty');
-    await expect(page.locator('main').getByRole('status')).toContainText('No open tasks of yours');
+    await expect(page.locator('main').getByRole('status')).toContainText('You have no open tasks');
   });
 
   test('Visa desk: Off says not started; Unknown says it could not be read and never "not started"', async ({ page }) => {

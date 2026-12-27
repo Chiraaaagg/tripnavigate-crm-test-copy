@@ -83,9 +83,9 @@ describe('8.6 Release A kinds: text, links, tone', () => {
   });
   it('links open the right page', () => {
     const h = (kind: NoticeKind, link: NoticeLinkKind) => noticeHref({ ...item(kind, {}, link) });
-    // UX redesign R2: the messages card has its own Deal tab. Review 2 H6: the Deal documents card is gone
-    // while Customer documents is hidden, so a document notice has no link.
-    expect(h('bill_held', 'deal_documents')).toBeNull();
+    // UX redesign R2: the messages card has its own Deal tab. Issues batch 6 (contract section 9): Customer
+    // documents is open again as Bills, and the Deal's bills card is on the Documents tab.
+    expect(h('bill_held', 'deal_documents')).toBe(`/app/deals/${DEAL}?tab=documents`);
     expect(h('message_failed', 'deal_messages')).toBe(`/app/deals/${DEAL}?tab=messages#customer-messages`);
     // Declutter DC0: Small balances is a hidden area, so its notices show no link.
     expect(h('write_off_to_approve', 'small_balances')).toBeNull();

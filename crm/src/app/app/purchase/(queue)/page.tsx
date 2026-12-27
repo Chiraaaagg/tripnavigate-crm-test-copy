@@ -4,8 +4,7 @@ import { loadPurchaseQueue } from '@/modules/fulfilment/server/queries';
 import { requireStaff } from '@/modules/identity/server/session';
 import { loadPurchaseQueueFlags } from '@/modules/procurement/server/queries';
 import type { DecisionAction } from '@/views/accounts/supplier-forms';
-import { parseQueueQuery, parseQueueShow } from '@/views/department/queue-show';
-import { isPurchaseMine, PURCHASE_QUEUE_CHIPS, PurchaseQueuePage } from '@/views/purchase-views';
+import { isPurchaseMine, parsePurchaseQueueAddress, PurchaseQueuePage } from '@/views/purchase-views';
 
 export const metadata: Metadata = { title: 'Purchase tasks' };
 
@@ -23,13 +22,15 @@ export default async function PurchaseQueueRoute({ searchParams }: { searchParam
   // Desk counts (issues batch 1, QF): with no `?show=` a Purchase person with a row under Mine (an open task, or
   // a confirmed one whose trip was cancelled) lands on Mine, anyone else on Not taken; Sales and the Manager on All.
   const holdsOpenWork = canTakeTasks && queue.tasks.some((t) => isPurchaseMine(t, flags));
+  // Issues batch 5 (QU5): four tabs; an old `?chip=confirmed` address opens Completed (the chip is now the tab).
+  const address = parsePurchaseQueueAddress({ show, q, chip, sort }, canTakeTasks, holdsOpenWork);
   return (
     <PurchaseQueuePage
       queue={queue}
       canTakeTasks={canTakeTasks}
-      show={parseQueueShow(show, canTakeTasks, holdsOpenWork)}
+      show={address.show}
       flags={flags}
-      query={parseQueueQuery({ q, chip, sort }, PURCHASE_QUEUE_CHIPS)}
+      query={address.query}
       // DC3: "Take" in a row takes the task with the same action as the task header (the database decides).
       takeAction={canTakeTasks ? (claimPurchaseTaskAction as unknown as DecisionAction) : undefined}
     />

@@ -26,8 +26,8 @@ const COUNTS: SupplierPaymentCounts = {
 };
 
 describe('Accounts sections', () => {
-  it('three sections; Supplier payments is the third, with one tab to the Accounts page', () => {
-    expect(ACCOUNTS_SECTION_KEYS).toEqual(['to-check', 'customer-payments', 'supplier-payments']);
+  it('Supplier payments is the third section (issues batch 6 adds Bills after it), with one tab to the Accounts page', () => {
+    expect(ACCOUNTS_SECTION_KEYS).toEqual(['to-check', 'customer-payments', 'supplier-payments', 'bills']);
     const section = accountsSection('supplier-payments');
     expect(section.label).toBe('Supplier payments');
     expect(section.tabs.map((t) => [t.href, t.label])).toEqual([[PA_ACCOUNTS_PATH, 'Supplier payments']]);

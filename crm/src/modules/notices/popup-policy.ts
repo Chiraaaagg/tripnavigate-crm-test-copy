@@ -45,6 +45,8 @@ export interface PopupInput {
   items: readonly NoticeItemDTO[];
   /** Highest seq already shown (or seen) by this tab; null on the first read after a page load. */
   lastPoppedSeq: number | null;
+  /** Issues batch 6: NoticesConfig.billsOpen (false = bill notices pop up without a link). */
+  billsOpen?: boolean;
 }
 
 export interface PopupSpec {
@@ -77,7 +79,7 @@ export function decidePopup(input: PopupInput): PopupDecision {
   }
   return {
     show: true,
-    popups: fresh.map((i) => ({ tag: POPUP_TAG_PREFIX + i.noticeId, body: noticeText(i), href: noticeHref(i) })),
+    popups: fresh.map((i) => ({ tag: POPUP_TAG_PREFIX + i.noticeId, body: noticeText(i), href: noticeHref(i, { billsOpen: input.billsOpen }) })),
     maxSeq,
   };
 }

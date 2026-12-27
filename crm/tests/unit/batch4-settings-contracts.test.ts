@@ -85,12 +85,11 @@ describe('settingsTabsFor: the Settings areas a person may open (R1 area list)',
 });
 
 describe('Declutter (DC6): the Settings areas shown in release 1', () => {
-  it('the frame leaves out hidden areas: Accounts is not shown; every other area keeps its address', () => {
+  it('the frame leaves out hidden areas; since issues batch 6 reopened Accounts (Bills) every area keeps its address', () => {
     const shown = settingsTabsFor({ ...ALL, canImport: true }).filter((t) => !isHiddenAddress(t.href));
-    expect(shown.map((t) => t.label)).toEqual(['Overview', 'People and access', 'Company and branches', 'Money rules', 'Bitrix connection', 'Features', 'Customer messages', 'Imports', 'System health']);
-    expect(shown.map((t) => t.href)).toEqual(['/app/admin', '/app/admin/staff', '/app/admin/company', '/app/admin/finance-policy', '/app/admin/integration', '/app/admin/workflow', '/app/admin/customer-messages', '/app/admin/imports', '/app/admin/bookings']);
-    expect(isHiddenAddress(SETTINGS_PATH.accounts)).toBe(true);
-    for (const [key, href] of Object.entries(SETTINGS_PATH)) if (key !== 'accounts') expect(isHiddenAddress(href), href).toBe(false);
+    expect(shown.map((t) => t.label)).toEqual(['Overview', 'People and access', 'Company and branches', 'Money rules', 'Accounts', 'Bitrix connection', 'Features', 'Customer messages', 'Imports', 'System health']);
+    expect(shown.map((t) => t.href)).toEqual(['/app/admin', '/app/admin/staff', '/app/admin/company', '/app/admin/finance-policy', '/app/admin/accounts', '/app/admin/integration', '/app/admin/workflow', '/app/admin/customer-messages', '/app/admin/imports', '/app/admin/bookings']);
+    for (const href of Object.values(SETTINGS_PATH)) expect(isHiddenAddress(href), href).toBe(false);
   });
 });
 

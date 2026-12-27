@@ -111,8 +111,8 @@ const PAGES: Array<{ name: string; who: UserKey; path: () => Promise<string> }> 
       where d.reference like 'SYN-PERF-%' order by d.reference limit 1`))[0]!.id}` },
 ];
 
-/** The pages measured before the declutter that are hidden areas now. */
-const CLOSED = ['/app/accounts/documents', '/app/accounts/refunds'] as const;
+/** The pages measured before the declutter that are hidden areas now (issues batch 6 reopened /app/accounts/documents as Bills). */
+const CLOSED = ['/app/accounts/refunds'] as const;
 
 test('pages measured before the declutter are closed (untimed)', async ({ browser }) => {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 860 } });

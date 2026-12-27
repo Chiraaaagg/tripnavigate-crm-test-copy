@@ -42,10 +42,11 @@ beforeEach(() => {
 });
 
 describe('the fourth key', () => {
-  it('is a workflow, DC and changeable switch, last in each list', () => {
-    expect(DC_SWITCH_KEYS.at(-1)).toBe(KEY);
-    expect(WORKFLOW_SWITCH_KEYS.at(-1)).toBe(KEY);
-    expect(WORKFLOW_SETTING_KEYS.at(-1)).toBe(KEY);
+  it('is a workflow, DC and changeable switch, just before the two issues batch 6 keys in each list', () => {
+    // Issues batch 6 (20261221000100) appends service_prices and sales_sends_voucher after it.
+    for (const list of [DC_SWITCH_KEYS, WORKFLOW_SWITCH_KEYS, WORKFLOW_SETTING_KEYS] as ReadonlyArray<readonly string[]>) {
+      expect(list.slice(-3)).toEqual([KEY, 'service_prices', 'sales_sends_voucher']);
+    }
     expect(CHANGEABLE_SWITCH_KEYS).toContain(KEY);
   });
 

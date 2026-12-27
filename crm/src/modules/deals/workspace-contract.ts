@@ -1,3 +1,4 @@
+import type { GoogleReviewDTO } from '@/modules/deal-reviews/contracts';
 import type { ViewerRelation } from '@/modules/deals/dto';
 import type { PaymentClaimDisplayStatus, ReceiptMode } from '@/modules/finance/contracts';
 import type { AccountsReviewStatus, ChangeClass, EvidenceKind } from '@/modules/fulfilment/contracts';
@@ -370,6 +371,8 @@ export interface DealOverviewVM {
   bitrix?: DealBitrixDetailsVM;
   /** "from lead {reference}" (D-05); only when the viewer may read the Lead (never Purchase). */
   leadLink?: LeadLinkVM;
+  /** QU5 (contract batch 5, 4.7): the Google review line; left out when the read returned null. */
+  googleReview?: GoogleReviewDTO;
 }
 
 export interface DealPlanInstalmentVM {

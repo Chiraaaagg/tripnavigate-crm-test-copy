@@ -83,6 +83,15 @@ describe('the kept row words (build contract section 4)', () => {
       intakeNeeded: 'Confirmed deals needing a booking',
       purchaseQueue: 'Purchase tasks to take or finish',
       flightQueue: 'Flight tasks to take or finish',
+      // QU5: the desk rows split into New tasks and My tasks.
+      purchaseTasksNew: 'New Purchase tasks',
+      purchaseTasksMine: 'My Purchase tasks',
+      flightTasksNew: 'New Flight tasks',
+      flightTasksMine: 'My Flight tasks',
+      visaTasksNew: 'New Visa and passport tasks',
+      visaTasksMine: 'My Visa and passport tasks',
+      flightBookingChanged: 'Booking changed, review',
+      noticesUnread: 'Notices',
       flightReadyToFinish: 'Tickets to mark done',
       visaQueue: 'Visa and passport tasks to take or finish',
       packagesToApprove: 'Packages to approve',
@@ -176,8 +185,9 @@ describe('supplierMoneyRows', () => {
     const rows = supplierMoneyRows({ ...NO_MONEY, purchaseTasksNotTaken: 2, purchaseWaitingForGoAhead: 1, purchaseCostsWaitingForManager: 0 }, { ...NO_HOME_ROLES, purchase: true });
     expect(shape(rows)).toEqual([
       ['purchaseTasksNotTaken', 'Purchase tasks not taken yet', 2, '/app/purchase?show=not_taken'],
-      ['purchaseWaitingForGoAhead', 'Hotel tasks waiting for package approval', 1, '/app/purchase?show=mine'],
-      ['purchaseCostsWaitingForManager', 'Costs above budget waiting for the Manager', 0, '/app/purchase?show=mine'],
+      // QU5: both are parts of My tasks; each opens My tasks on its own chip.
+      ['purchaseWaitingForGoAhead', 'Your hotel tasks waiting for package approval', 1, '/app/purchase?show=mine&chip=goahead'],
+      ['purchaseCostsWaitingForManager', 'Your costs waiting for the Manager', 0, '/app/purchase?show=mine&chip=budget'],
     ]);
   });
 
@@ -205,15 +215,16 @@ describe('flightRows and visaRows', () => {
     salesTravellersToName: null,
   };
 
-  it('one Flight queue row (not taken plus yours, which never overlap), Tickets to mark done; no flight payment rows', () => {
+  it('QU5: New Flight tasks and My Flight tasks, each opening its tab; Tickets to mark done; no flight payment rows', () => {
     const money = { ...NO_MONEY, flightPaymentsReturned: 4, flightPaymentsMissing: 5 };
     const rows = flightRows(flight, money, { ...NO_HOME_ROLES, flight: true });
     expect(shape(rows)).toEqual([
-      ['flightDealsNotTaken', 'Flight tasks to take or finish', 5, '/app/flight'],
+      ['flightDealsNotTaken', 'New Flight tasks', 2, '/app/flight?show=not_taken'],
+      ['flightDealsMine', 'My Flight tasks', 3, '/app/flight?show=mine'],
       ['flightReadyToFinish', 'Tickets to mark done', 1, '/app/flight?show=mine&only=ready'],
     ]);
-    expect(rows.map(homeRowButtonText)).toEqual(['Open 5 tasks', 'Finish 1 ticket']);
-    expect(flightRows({ ...flight, flightDealsMine: null }, null, { ...NO_HOME_ROLES, flight: true })[0]!.count).toBe(2);
+    expect(rows.map(homeRowButtonText)).toEqual(['Open 2 tasks', 'Open 3 tasks', 'Finish 1 ticket']);
+    expect(flightRows({ ...flight, flightDealsMine: null }, null, { ...NO_HOME_ROLES, flight: true }).map((r) => r.key)).toEqual(['flightDealsNotTaken', 'flightReadyToFinish']);
     expect(flightRows({ ...flight, flightDealsNotTaken: null, flightDealsMine: null }, null, { ...NO_HOME_ROLES, flight: true }).map((r) => r.key)).toEqual(['flightReadyToFinish']);
   });
 

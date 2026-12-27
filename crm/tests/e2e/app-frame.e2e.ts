@@ -141,7 +141,8 @@ test.describe('staff app frame: layout and behaviour', () => {
       '/app/admin/staff',
       '/app/admin/company',
       '/app/admin/finance-policy',
-      // Declutter (owner, 3 December 2026): the Accounts settings area (Tally export switch) is hidden.
+      // Issues batch 6 (contract section 9): the Accounts settings area is open again (it holds the Bills block).
+      '/app/admin/accounts',
       '/app/admin/integration',
       '/app/admin/workflow',
       '/app/admin/customer-messages',
@@ -536,7 +537,7 @@ test.describe('R1 menu: folds, current page and counts', () => {
     await expect(mainNav(page).getByRole('group', { name: 'Accounts' })).toHaveCount(0);
     // Declutter DC0: Payment requests and Rate contracts are hidden areas.
     await expect(mainNav(page).getByRole('link')).toHaveText(['Home', 'Deals', /^Purchase tasks/, 'Suppliers']);
-    await expect(mainNav(page).getByRole('link', { name: /^Purchase tasks\W+3 to take or finish$/ })).toHaveAttribute('aria-current', 'page');
+    await expect(mainNav(page).getByRole('link', { name: /^Purchase tasks\W+3 waiting$/ })).toHaveAttribute('aria-current', 'page');
   });
 
   test('Accounts list page: exactly one section tab strip, which marks the page; record pages have none', async ({ page }) => {

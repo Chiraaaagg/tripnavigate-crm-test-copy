@@ -12,6 +12,7 @@
  */
 
 import type { BookingTrip, BookStepStatus, ServiceType } from './contracts';
+import type { PricingModel, ServicePricesCard } from './service-prices';
 
 // ---------------------------------------------------------------------------
 // Steps (address keys unchanged: travellers / stay / finish)
@@ -427,8 +428,12 @@ export const BOOKING_FORM_ISSUE_CODES = [
 ] as const;
 export type BookingFormIssueCode = (typeof BOOKING_FORM_ISSUE_CODES)[number];
 
-/** Error code added for booking_commercials_save while per-person lines exist. */
-export type BookingFormErrorCode = 'priced_per_person';
+/**
+ * Error code added for booking_commercials_save while per-person lines exist.
+ * Issues batch 6 (contract 6.2, 6.3): 'priced_per_service' when an old total or
+ * package price command reaches a version priced per service (model 2).
+ */
+export type BookingFormErrorCode = 'priced_per_person' | 'priced_per_service';
 
 // ---------------------------------------------------------------------------
 // Prefill (unchanged precedence; switch prefill_auto_fill decides)
@@ -490,10 +495,14 @@ export interface BookingFormCore {
   market: CustomerMarket | null;
   prefillMode: BookingFormPrefillMode;
   formRules: 1 | 2;
+  /** Issues batch 6 (contract 8.1): 1 = Package price card (every booking made before the switch); 2 = price per service. */
+  pricingModel: PricingModel;
   items: BookingFormServiceItemView[];
   coverage: HotelCoverage | null;
-  /** Commercial readers only; absent otherwise (Purchase never receives it). */
+  /** Commercial readers only; absent otherwise (Purchase never receives it). Absent for a model 2 version (contract 8.3). */
   prices?: PackagePriceView;
+  /** Issues batch 6 (contract 8.1, 8.3): the "Price per service" card. Model 2 and commercial readers only; absent otherwise. */
+  servicePrices?: ServicePricesCard;
   /** Book now v2. Commercial readers and the Flight assignee only, like estimates. */
   flightFareTotals?: FlightFareTotals;
   /** Book now v2 (change 10, ruling D5): true when an ID proof uploaded now would also be copied to the Bitrix Deal (copy switch on and the Deal came from Bitrix). */

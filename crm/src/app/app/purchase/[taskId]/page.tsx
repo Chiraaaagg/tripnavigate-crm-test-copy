@@ -47,7 +47,7 @@ import { UploadPurchaseFileForm } from '@/views/procurement-forms';
 import { approveReconfirmOverBudgetAction, recordReconfirmAction, refuseReconfirmAction } from '@/modules/booking-changes/server/actions';
 import { loadTaskReconfirmation } from '@/modules/booking-changes/server/queries';
 import { markVoucherReadyAction, uploadCustomerVoucherAction } from '@/modules/customer-messages/server/actions';
-import { loadTaskCustomerFiles } from '@/modules/customer-messages/server/queries';
+import { loadSalesSendsVoucher, loadTaskCustomerFiles, loadVouchersHeldForSales } from '@/modules/customer-messages/server/queries';
 import { lookupRateContractAction } from '@/modules/rate-contracts/server/actions';
 import { loadRateContractsState } from '@/modules/rate-contracts/server/queries';
 import { taskReconfirmationView } from '@/views/booking-changes/adapt';
@@ -176,8 +176,16 @@ export default async function PurchaseTaskRoute({ params, searchParams }: { para
       : customerFiles && customerFiles.kind === 'customer_voucher'
         ? { taskId: customerFiles.taskId, items: customerFiles.files.filter((f) => f.readyAt).map((f) => ({ evidenceId: f.evidenceId, messageType: 'hotel_voucher' as const, email: f.email, whatsapp: f.whatsapp })) }
         : null;
+  const showVoucher = !(customerFiles === null || (customerFiles !== 'error' && customerFiles.kind !== 'customer_voucher'));
+  // Issues batch 6 (contract 10.4): the panel's words follow "Sales sends hotel voucher" (a failed read is Off, today's words).
+  const salesSends = showVoucher ? await loadSalesSendsVoucher(staff) : false;
+  // Drain rule (lead integration, 17 December 2026): only files marked ready while the switch was On get "Send to customer".
+  const heldForSales =
+    showVoucher && !salesSends && customerFiles !== 'error' && customerFiles !== null && customerFiles.can.markReady
+      ? await loadVouchersHeldForSales(staff, taskId)
+      : [];
   const voucherPanel =
-    customerFiles === null || (customerFiles !== 'error' && customerFiles.kind !== 'customer_voucher') ? null : (
+    !showVoucher || customerFiles === null ? null : (
       <CustomerVoucherPanel
         taskId={taskId}
         supplierConfirmed={customerFiles === 'error' ? false : customerFiles.taskConfirmed}
@@ -185,6 +193,8 @@ export default async function PurchaseTaskRoute({ params, searchParams }: { para
         files={voucherFiles}
         status={voucherStatus}
         actions={customerFiles === 'error' ? null : { upload: customerFiles.can.upload ? act(uploadCustomerVoucherAction) : undefined, markReady: customerFiles.can.markReady ? act(markVoucherReadyAction) : undefined }}
+        salesSends={salesSends}
+        heldForSales={heldForSales}
       />
     );
   // Echo-B L11 / Echo-A L5: a failed or not-installed read never gives a status-only viewer (Sales, Accounts) a tab bar.

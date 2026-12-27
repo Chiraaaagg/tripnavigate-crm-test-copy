@@ -24,19 +24,22 @@ const crm = join(import.meta.dirname, '..', '..');
 const appDir = join(crm, 'src', 'app');
 
 const ALL_KEYS: HiddenAreaKey[] = [
-  'quotations', 'itineraries', 'dues', 'refunds', 'small_balances', 'customer_documents', 'accounts_customers', 'go_ahead',
+  'quotations', 'itineraries', 'dues', 'refunds', 'small_balances', 'accounts_customers', 'go_ahead',
   'supplier_payments', 'supplier_invoices', 'funding', 'department_costs', 'rate_contracts', 'branch_cash', 'company_accounts',
-  'records', 'tally', 'accounts_settings',
+  'records', 'tally',
 ];
+// Issues batch 6 (contract section 9): customer_documents (Accounts › Bills) and accounts_settings reopened.
+const REOPENED_KEYS: HiddenAreaKey[] = ['customer_documents', 'accounts_settings'];
 
 describe('hidden-areas list (contract section 2)', () => {
-  it('lists the eighteen closed areas of release 1, each once, with /app/ prefixes', () => {
+  it('lists the sixteen closed areas (eighteen of release 1, less the two batch 6 reopened), each once, with /app/ prefixes', () => {
     expect(HIDDEN_AREAS.map((a) => a.key).sort()).toEqual([...ALL_KEYS].sort());
     for (const area of HIDDEN_AREAS) {
       expect(area.prefixes.length, area.key).toBeGreaterThan(0);
       for (const prefix of area.prefixes) expect(prefix, area.key).toMatch(/^\/app\/[a-z]/);
     }
     for (const key of ALL_KEYS) expect(isHiddenArea(key), key).toBe(true);
+    for (const key of REOPENED_KEYS) expect(isHiddenArea(key), key).toBe(false);
   });
 
   it.each([
@@ -48,8 +51,6 @@ describe('hidden-areas list (contract section 2)', () => {
     ['/app/accounts/dues?preset=overdue', 'dues'],
     ['/app/accounts/refunds#payout', 'refunds'],
     ['/app/accounts/small-balances/monthly', 'small_balances'],
-    ['/app/accounts/documents?dealReference=BX-1001', 'customer_documents'],
-    ['/app/deals/d1/documents/x9/pdf', 'customer_documents'],
     ['/app/accounts/customers/c1', 'accounts_customers'],
     ['/app/accounts/go-ahead', 'go_ahead'],
     ['/app/purchase/payments', 'supplier_payments'],
@@ -65,7 +66,6 @@ describe('hidden-areas list (contract section 2)', () => {
     ['/app/accounts/records?q=BX-1001', 'records'],
     ['/app/accounts/tally/exports/e1/left-out', 'tally'],
     ['/app/admin/accounts/tally-mapping', 'tally'],
-    ['/app/admin/accounts', 'accounts_settings'],
   ] as const)('%s is closed (%s)', (href, key) => {
     expect(hiddenAreaOf(href)).toBe(key);
     expect(isHiddenAddress(href)).toBe(true);
@@ -92,6 +92,11 @@ describe('hidden-areas list (contract section 2)', () => {
     '/app/visa/t1',
     '/app/admin',
     '/app/admin/customer-messages?tab=setup',
+    // Issues batch 6: reopened (Accounts › Bills, the bill PDF, Settings › Accounts).
+    '/app/accounts/documents?dealReference=BX-1001',
+    '/app/accounts/documents/pilot',
+    '/app/deals/d1/documents/x9/pdf',
+    '/app/admin/accounts',
     '/print/itinerary/j1',
     '/print/customer-document/j1',
     '',
@@ -139,8 +144,8 @@ const GATED_ROUTE_FILES = ROUTE_FILES.map((file) => ({ file, key: hiddenAreaOf(r
 );
 
 describe('every page, layout and route handler of a closed area calls the gate first', () => {
-  it('finds the closed route files (pages, layouts and handlers of all eighteen areas)', () => {
-    expect(GATED_ROUTE_FILES.length).toBeGreaterThanOrEqual(60);
+  it('finds the closed route files (pages, layouts and handlers of all sixteen closed areas)', () => {
+    expect(GATED_ROUTE_FILES.length).toBeGreaterThanOrEqual(50); // 55 after batch 6 reopened two areas
     expect(new Set(GATED_ROUTE_FILES.map((r) => r.key))).toEqual(new Set(ALL_KEYS));
   });
 
@@ -307,7 +312,8 @@ describe('notices (contract: notice kinds)', () => {
   it('links to closed addresses resolve to no link; open ones are unchanged', () => {
     expect(href('refund_payout_due', 'refund')).toBeNull();
     expect(href('supplier_refund_due', 'supplier_refund')).toBeNull();
-    expect(href('document_to_release', 'customer_document')).toBeNull();
+    // Issues batch 6 (contract section 9): Customer documents is open again as Accounts › Bills.
+    expect(href('document_to_release', 'customer_document')).toBe('/app/accounts/documents?dealReference=BX-1001');
     // Issues batch 3: Accounts > Supplier payments is a live page again (its page 404s while closed).
     expect(href('payment_to_approve', 'supplier_payment')).toBe('/app/accounts/supplier-payments');
     expect(href('funding_to_approve', 'funding')).toBeNull();

@@ -13,7 +13,7 @@ import {
   type FlightTaskView,
 } from '@/modules/fulfilment/contracts';
 import { tabHref, type DepartmentTaskTabsVM, type TaskHistoryVM } from '@/modules/settings/contracts';
-import { filterQueue, isNotTaken, parseQueueShow, type QueueShow } from './department/queue-show';
+import { filterQueue, parseQueueShow, queueTabCounts, takeableTabRules, type QueueShow } from './department/queue-show';
 import {
   budgetText,
   InternalTaskLine,
@@ -70,7 +70,8 @@ export function FlightQueuePage({
   const current = show ?? parseQueueShow(undefined, canTakeTasks);
   const all = queue.tasks;
   const tasks = filterQueue(all, current);
-  const counts = { not_taken: all.filter(isNotTaken).length, mine: all.filter((t) => t.assignedToYou).length, all: all.length };
+  // QU5: four tabs, counted from the rows already loaded.
+  const counts = queueTabCounts(all, takeableTabRules());
   return (
     <div className="font-sans text-base text-copy">
       <PageHeader eyebrow="Flight team" title="Flight tasks" description={FLIGHT_QUEUE_NOTE} />

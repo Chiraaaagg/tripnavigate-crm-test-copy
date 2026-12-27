@@ -1,19 +1,35 @@
-import { BadgeCheck, CircleCheck } from 'lucide-react';
+import { BadgeCheck, CircleCheck, History, SearchX } from 'lucide-react';
 import Link from 'next/link';
-import { CountBadge } from '@/components/ui/badge';
+import { CountBadge, StatusBadge } from '@/components/ui/badge';
 import { Card, CardHeader, CardTitle } from '@/components/ui/card';
 import { cn, focusRing } from '@/components/ui/cn';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Notice } from '@/components/ui/notice';
 import { PageHeader } from '@/components/ui/page-header';
+import { QueueToolbar } from '@/components/ui/queue-toolbar';
 import { SummaryList, SummaryRow } from '@/components/ui/summary-list';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { APPROVAL_GROUP_ORDER, APPROVAL_GROUP_TEXT, groupCount, type ApprovalGroupKey, type KeptApprovalsCounts } from '@/modules/approvals/contracts';
+import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { Tabs } from '@/components/ui/tabs';
+import {
+  APPROVAL_GROUP_ORDER,
+  APPROVAL_GROUP_TEXT,
+  DECIDED_KIND_LABEL,
+  approvalsHref,
+  groupCount,
+  type ApprovalGroupKey,
+  type ApprovalsView,
+  type DecidedApprovalRow,
+  type DecidedApprovalsView,
+  type KeptApprovalsCounts,
+  WAITING_ON_TEXT,
+  waitingOnText,
+} from '@/modules/approvals/contracts';
 import { PURCHASE_BUILD_TEXT, A1_TEXT, type ManagerCancellationRow } from '@/modules/procurement/contracts';
 import { PA_UNKNOWN_OUTCOME_TEXT, type ManagerSupplierPaymentRow } from '@/modules/payment-approval/contracts';
 import { PFIELD } from '@/modules/procurement/forms';
 import type { ManagerCostAboveBudgetRow } from '@/modules/supplier-money/contracts';
 import { dayText } from '../accounts-desk/labels';
+import { matchesSearch } from '../department/queue-show';
 import { CostContractNotice } from '../accounts/contract-compare';
 import type { DecisionAction } from '../accounts/supplier-forms';
 import { byText, inr, whenText } from '../accounts/supplier-kit';
@@ -66,6 +82,38 @@ const noSupplierPaymentAction: DecisionAction = async () => ({ ok: false, code: 
 
 const DESCRIPTION = 'Costs above budget, cancellation charges and changes after confirmation.';
 const DESCRIPTION_PA = 'Costs above budget, supplier payments, cancellation charges and changes after confirmation.';
+
+/** QU5: the page description (both tabs). */
+export const APPROVALS_PAGE_DESCRIPTION = 'Requests that need your decision, and what was decided in the last 30 days.';
+
+/** QU5 (contract 5.2): the words of the two tabs, the search and the Decided tab. */
+export const QU5_APPROVALS_TEXT = {
+  tabsLabel: 'Approvals views',
+  toApprove: 'To approve',
+  decided: 'Decided',
+  searchLabel: 'Search by Deal reference',
+  searchPlaceholder: 'Deal reference',
+  nothingTitle: 'Nothing to approve',
+  waitingYou: WAITING_ON_TEXT.you,
+  waitingOther: WAITING_ON_TEXT.other,
+  noMatch: (q: string) => `No request waiting for a Deal reference containing “${q}”.`,
+  decidedCaption: 'Decided in the last 30 days, newest first',
+  decidedTruncated: 'Showing the newest 200. Search by Deal reference to find an older one.',
+  decidedEmptyTitle: 'Nothing decided in the last 30 days',
+  decidedEmptyText: 'Approved and returned requests appear here for 30 days.',
+  decidedNoMatch: (q: string) => `No decision in the last 30 days for a Deal reference containing “${q}”.`,
+  decidedFailedTitle: 'Decided requests could not be loaded',
+  decidedFailedText: 'Nothing was changed. Reload the page.',
+  clearSearch: 'Clear search',
+} as const;
+
+/** QU5: the "Waiting on" words now live in modules/approvals/contracts.ts (the client supplier-payments group uses them too). */
+export { waitingOnText };
+
+/** QU5: rows whose Deal reference contains every search word (empty search keeps every row). */
+export function filterByDealReference<T extends { dealReference: string }>(rows: readonly T[], q: string): T[] {
+  return q ? rows.filter((r) => matchesSearch(q, [r.dealReference])) : [...rows];
+}
 
 export type ManagerCancellation = ManagerCancellationRow & ManagerCancellationKeys;
 
@@ -283,6 +331,9 @@ export function ManagerApprovalsPage({
   supplierPaymentsOn = false,
   actions,
   preview,
+  view = 'to_approve',
+  q = '',
+  decided,
 }: {
   /** manager_approvals_kept().counts: the menu badge, the Home row and this page show these. */
   counts: KeptApprovalsCounts;
@@ -303,24 +354,103 @@ export function ManagerApprovalsPage({
   actions: ManagerApprovalActions;
   /** Preview gallery only: one row's Details drawer open on first load. */
   preview?: { open: string } & ApprovalDrawerPreview;
+  /** QU5: the open tab (`?view=`). On Decided the counts are not read, so the To approve tab shows no count. */
+  view?: ApprovalsView;
+  /** QU5: the Deal reference search (`?q=`, trimmed, at most 60 characters); '' = no search. */
+  q?: string;
+  /** QU5: the Decided tab's read (only read when that tab is open); 'error' when it failed. */
+  decided?: DecidedApprovalsView | 'error';
 }) {
+  return (
+    <div className="font-sans text-base text-copy">
+      <PageHeader eyebrow="Branch Manager" title="Approvals" tour="approvals-heading" description={APPROVALS_PAGE_DESCRIPTION} />
+      <Tabs
+        label={QU5_APPROVALS_TEXT.tabsLabel}
+        className="mb-4"
+        items={[
+          { href: approvalsHref('to_approve', q), label: QU5_APPROVALS_TEXT.toApprove, current: view === 'to_approve', count: view === 'to_approve' ? counts.total : undefined },
+          { href: approvalsHref('decided', q), label: QU5_APPROVALS_TEXT.decided, current: view === 'decided' },
+        ]}
+      />
+      <QueueToolbar
+        action="/app/approvals"
+        label={QU5_APPROVALS_TEXT.searchLabel}
+        search={{ name: 'q', value: q, label: QU5_APPROVALS_TEXT.searchLabel, placeholder: QU5_APPROVALS_TEXT.searchPlaceholder }}
+        keep={view === 'decided' ? { view: 'decided' } : undefined}
+      />
+      {view === 'decided' ? (
+        <DecidedApprovals decided={decided ?? 'error'} q={q} />
+      ) : (
+        <ToApprove
+          counts={counts}
+          costs={costs}
+          fares={fares}
+          cancellations={cancellations}
+          changes={changes}
+          changeReviews={changeReviews}
+          removalCharges={removalCharges}
+          supplierPayments={supplierPayments}
+          supplierPaymentsOn={supplierPaymentsOn}
+          actions={actions}
+          preview={preview}
+          q={q}
+        />
+      )}
+    </div>
+  );
+}
+
+function ToApprove({
+  counts,
+  costs,
+  fares,
+  cancellations,
+  changes,
+  changeReviews,
+  removalCharges,
+  supplierPayments,
+  supplierPaymentsOn,
+  actions,
+  preview,
+  q,
+}: {
+  counts: KeptApprovalsCounts;
+  costs: ManagerCostAboveBudgetRow[];
+  fares: ManagerFlightFareRow[];
+  cancellations: ManagerCancellation[] | 'error';
+  changes: ChangeRequestListRow[] | 'error';
+  changeReviews: Record<string, ChangeReviewView | 'error'>;
+  removalCharges: Record<string, RemovalChargesView | 'error'>;
+  supplierPayments: ManagerSupplierPaymentRow[];
+  supplierPaymentsOn: boolean;
+  actions: ManagerApprovalActions;
+  preview?: { open: string } & ApprovalDrawerPreview;
+  q: string;
+}) {
+  const searching = q !== '';
+  // QU5: the search narrows the rows already read; the counts (tab badge, group badges) stay the unfiltered totals.
+  const shownCosts = filterByDealReference(costs, q);
+  const shownFares = filterByDealReference(fares, q);
+  const shownCancellations = cancellations === 'error' ? 'error' : filterByDealReference(cancellations, q);
+  const shownChanges = changes === 'error' ? 'error' : filterByDealReference(changes, q);
+  const shownPayments = filterByDealReference(supplierPayments, q);
   const groups: ApprovalGroupInput[] = [
     {
       key: 'costs',
       count: groupCount(counts, 'costs'),
-      rows: [...costs.map((c) => costApprovalRow(c, actions.approveCost)), ...fares.map((f) => fareApprovalRow(f, actions.decideFares))],
+      rows: [...shownCosts.map((c) => costApprovalRow(c, actions.approveCost)), ...shownFares.map((f) => fareApprovalRow(f, actions.decideFares))],
     },
     {
       key: 'cancellations',
       count: groupCount(counts, 'cancellations'),
-      failed: cancellations === 'error',
-      rows: cancellations === 'error' ? [] : cancellations.map((c) => cancellationApprovalRow(c, actions.decideCancellation)),
+      failed: shownCancellations === 'error',
+      rows: shownCancellations === 'error' ? [] : shownCancellations.map((c) => cancellationApprovalRow(c, actions.decideCancellation)),
     },
     {
       key: 'changes',
       count: groupCount(counts, 'changes'),
-      failed: changes === 'error',
-      rows: changes === 'error' ? [] : changes.map((r) => changeApprovalRow(r, actions.decideChange, changeReviews[r.id], removalCharges[r.id])),
+      failed: shownChanges === 'error',
+      rows: shownChanges === 'error' ? [] : shownChanges.map((r) => changeApprovalRow(r, actions.decideChange, changeReviews[r.id], removalCharges[r.id])),
     },
   ];
   const supplierCount = groupCount(counts, 'supplier_payments');
@@ -328,55 +458,185 @@ export function ManagerApprovalsPage({
   if (supplierPaymentsOn || supplierPayments.length > 0 || supplierCount > 0) {
     // Rows are drawn by ManagerSupplierPaymentsGroup; the plan only needs to know the group has work
     // (own requests are listed without buttons but are not counted as waiting for this Manager).
-    groups.splice(1, 0, { key: 'supplier_payments', count: Math.max(supplierCount, supplierPayments.length), rows: [] });
+    groups.splice(1, 0, {
+      key: 'supplier_payments',
+      count: searching ? shownPayments.length : Math.max(supplierCount, supplierPayments.length),
+      rows: [],
+    });
   }
   const supplierDecidable = supplierPayments.filter((r) => r.canDecide).length;
-  const plan = planApprovalGroups(groups);
-  const closing = nothingWaitingText(plan.empty);
+  // QU5: while searching, a group shows only when it has a matching row (or its read failed).
+  const plan = searching
+    ? planApprovalGroups(groups.map((g) => (g.key === 'supplier_payments' ? g : { ...g, count: g.failed ? g.count : g.rows.length })))
+    : planApprovalGroups(groups);
+  const closing = searching ? null : nothingWaitingText(plan.empty);
   const description = supplierPaymentsOn ? DESCRIPTION_PA : DESCRIPTION;
 
+  if (plan.shown.length === 0) {
+    if (searching) {
+      return (
+        <NoMatch text={QU5_APPROVALS_TEXT.noMatch(q)} clearHref={approvalsHref('to_approve')} />
+      );
+    }
+    return (
+      <Card role="status">
+        <EmptyState icon={CircleCheck} headingLevel={2} title={QU5_APPROVALS_TEXT.nothingTitle} description={`${description.slice(0, -1)} appear here.`} />
+      </Card>
+    );
+  }
   return (
-    <div className="font-sans text-base text-copy">
-      <PageHeader eyebrow="Branch Manager" title="Approvals" tour="approvals-heading" description={description} />
-      {plan.shown.length === 0 ? (
-        <Card role="status">
-          <EmptyState icon={CircleCheck} headingLevel={2} title="Nothing waiting for you" description={`${description.slice(0, -1)} appear here.`} />
-        </Card>
-      ) : (
-        <section aria-labelledby="ap-waiting" className="flex flex-col gap-5">
-          <h2 id="ap-waiting" className="m-0 flex items-center gap-2 text-lg font-semibold text-ink">
-            Waiting for you{' '}
-            <CountBadge aria-label={`${counts.total} waiting`} data-testid="approvals-total">
-              {countText(counts.total)}
-            </CountBadge>
-          </h2>
-          <div className="flex flex-col gap-5" data-tour="approvals-sections">
-            {plan.shown.map((g) =>
-              g.key === 'supplier_payments' ? (
-                <ManagerSupplierPaymentsGroup
-                  key={g.key}
-                  rows={supplierPayments}
-                  count={supplierCount}
-                  action={actions.decideSupplierPayment ?? noSupplierPaymentAction}
-                  top={supplierCount > supplierDecidable ? <ShowingLine shown={supplierDecidable} total={supplierCount} /> : null}
-                />
-              ) : (
-                <ApprovalGroup key={g.key} group={g} preview={preview} />
-              ),
-            )}
-          </div>
-          {closing ? (
-            <p className="m-0 text-sm text-quiet" data-testid="approvals-nothing-waiting">
-              {closing}
-            </p>
-          ) : null}
-        </section>
-      )}
-    </div>
+    <section aria-labelledby="ap-waiting" className="flex flex-col gap-5">
+      <h2 id="ap-waiting" className="m-0 flex items-center gap-2 text-lg font-semibold text-ink">
+        Waiting for you{' '}
+        <CountBadge aria-label={`${counts.total} waiting`} data-testid="approvals-total">
+          {countText(counts.total)}
+        </CountBadge>
+      </h2>
+      <div className="flex flex-col gap-5" data-tour="approvals-sections">
+        {plan.shown.map((g) =>
+          g.key === 'supplier_payments' ? (
+            <ManagerSupplierPaymentsGroup
+              key={g.key}
+              rows={shownPayments}
+              count={supplierCount}
+              action={actions.decideSupplierPayment ?? noSupplierPaymentAction}
+              top={!searching && supplierCount > supplierDecidable ? <ShowingLine shown={supplierDecidable} total={supplierCount} /> : null}
+            />
+          ) : (
+            <ApprovalGroup key={g.key} group={groups.find((x) => x.key === g.key)!} searching={searching} preview={preview} />
+          ),
+        )}
+      </div>
+      {closing ? (
+        <p className="m-0 text-sm text-quiet" data-testid="approvals-nothing-waiting">
+          {closing}
+        </p>
+      ) : null}
+    </section>
   );
 }
 
-function ApprovalGroup({ group, preview }: { group: ApprovalGroupInput; preview?: { open: string } & ApprovalDrawerPreview }) {
+/* ---------------------------------------------------------------------------
+ * QU5: the Decided tab (read only)
+ * ------------------------------------------------------------------------- */
+
+/** A search with no match: the sentence and "Clear search" (keeps the tab). */
+function NoMatch({ text, clearHref }: { text: string; clearHref: string }) {
+  return (
+    <Card role="status" data-slot="approvals-no-match">
+      <div className="flex flex-col items-start gap-2 px-4.5 py-5">
+        <p className="m-0 flex items-start gap-2 text-base text-copy">
+          <SearchX aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-quiet" />
+          <span className="wrap-anywhere">{text}</span>
+        </p>
+        <Link href={clearHref} className={linkClass}>
+          {QU5_APPROVALS_TEXT.clearSearch}
+        </Link>
+      </div>
+    </Card>
+  );
+}
+
+/** The Decided rows matching the search (the Deal reference). */
+export function filterDecided(rows: readonly DecidedApprovalRow[], q: string): DecidedApprovalRow[] {
+  return filterByDealReference(rows, q);
+}
+
+/** Request cell lines of one decided row: the kind, the title when it differs, the reference, who raised it. */
+export function decidedRequestLines(r: DecidedApprovalRow): { label: string; title: string | null; refNo: string | null; raised: string | null } {
+  const label = DECIDED_KIND_LABEL[r.kind];
+  const raised = r.raisedByYou ? 'Raised by you' : r.raisedByName ? `Raised by ${r.raisedByName}` : null;
+  return { label, title: r.title && r.title !== label ? r.title : null, refNo: r.refNo, raised };
+}
+
+/** "You" when the viewer decided it, else the name. */
+export function decidedByText(r: DecidedApprovalRow): string {
+  if (r.decidedByYou) return 'You';
+  return r.decidedByName ?? 'Another Manager';
+}
+
+function DecidedApprovals({ decided, q }: { decided: DecidedApprovalsView | 'error'; q: string }) {
+  const T = QU5_APPROVALS_TEXT;
+  if (decided === 'error') {
+    return (
+      <Notice tone="warning" role="alert" title={T.decidedFailedTitle}>
+        <p>{T.decidedFailedText}</p>
+      </Notice>
+    );
+  }
+  const rows = filterDecided(decided.items, q);
+  if (rows.length === 0) {
+    if (q) {
+      return (
+        <NoMatch text={T.decidedNoMatch(q)} clearHref={approvalsHref('decided')} />
+      );
+    }
+    return (
+      <Card role="status">
+        <EmptyState icon={History} headingLevel={2} title={T.decidedEmptyTitle} description={T.decidedEmptyText} />
+      </Card>
+    );
+  }
+  return (
+    <section aria-labelledby="ap-decided" className="flex flex-col gap-3" data-slot="approvals-decided">
+      <h2 id="ap-decided" className="sr-only">
+        {T.decided}
+      </h2>
+      <Card>
+        <Table label={T.decidedCaption} stackOnMobile wrapperClassName="rounded-card">
+          <TableCaption className="caption-top">{T.decidedCaption}</TableCaption>
+          <TableHeader>
+            <TableRow>
+              <TableHead>Request</TableHead>
+              <TableHead>Deal</TableHead>
+              <TableHead>Decision</TableHead>
+              <TableHead>Decided by</TableHead>
+              <TableHead>When</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {rows.map((r) => {
+              const lines = decidedRequestLines(r);
+              return (
+                <TableRow key={`${r.kind}-${r.id}`} data-row={`decided-${r.kind}-${r.id}`}>
+                  <TableCell label="Request">
+                    <span className="font-semibold text-ink">{lines.label}</span>
+                    {lines.title ? <span className="block text-sm wrap-anywhere text-copy">{lines.title}</span> : null}
+                    {lines.refNo ? <span className="block text-sm whitespace-nowrap text-copy">{lines.refNo}</span> : null}
+                    {lines.raised ? <span className="block text-sm text-quiet">{lines.raised}</span> : null}
+                  </TableCell>
+                  <TableCell label="Deal">
+                    <Link href={`/app/deals/${r.dealId}`} className={cn(linkClass, 'whitespace-nowrap')}>
+                      {r.dealReference}
+                    </Link>
+                  </TableCell>
+                  <TableCell label="Decision">
+                    {r.decision === 'approved' ? (
+                      <StatusBadge tone="success">Approved</StatusBadge>
+                    ) : (
+                      <StatusBadge tone="warning">Returned</StatusBadge>
+                    )}
+                  </TableCell>
+                  <TableCell label="Decided by">{decidedByText(r)}</TableCell>
+                  <TableCell label="When">
+                    <span className="whitespace-nowrap">{whenText(r.decidedAt)}</span>
+                  </TableCell>
+                </TableRow>
+              );
+            })}
+          </TableBody>
+        </Table>
+      </Card>
+      {decided.truncated ? (
+        <p className="m-0 text-sm text-quiet" data-testid="approvals-decided-truncated">
+          {T.decidedTruncated}
+        </p>
+      ) : null}
+    </section>
+  );
+}
+
+function ApprovalGroup({ group, searching = false, preview }: { group: ApprovalGroupInput; searching?: boolean; preview?: { open: string } & ApprovalDrawerPreview }) {
   const text = APPROVAL_GROUP_TEXT[group.key];
   const decidable = group.rows.filter((r) => r.decidable).length;
   return (
@@ -388,7 +648,7 @@ function ApprovalGroup({ group, preview }: { group: ApprovalGroupInput; preview?
             <CountBadge aria-label={`${group.count} waiting`}>{countText(group.count)}</CountBadge>
           </CardTitle>
         </CardHeader>
-        {group.failed || group.count > decidable ? (
+        {group.failed || (!searching && group.count > decidable) ? (
           <div className="flex flex-col gap-3 px-4.5 pt-4">
             {group.failed ? (
               <Notice tone="warning" role="status" title={`${text.title} could not be loaded`}>
@@ -442,6 +702,9 @@ function ApprovalTableRow({ row, preview }: { row: ApprovalRowInput; preview?: A
         )}
         {row.request.sub ? <span className="block text-sm wrap-anywhere text-copy">{row.request.sub}</span> : null}
         {raised ? <span className="block text-sm text-quiet">{raised}</span> : null}
+        <span className="block text-sm text-quiet" data-slot="waiting-on">
+          {waitingOnText(row.decidable)}
+        </span>
       </TableCell>
       <TableCell label="Deal">
         {row.deal.href ? (

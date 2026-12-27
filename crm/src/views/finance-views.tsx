@@ -2,6 +2,7 @@ import { CircleCheck, FileText, FlaskConical, ListEnd, Lock, ReceiptText, Search
 import Link from 'next/link';
 import { AccountsClaimsSection, type ClaimActions } from './b11/accounts-claims';
 import { AccountsPackageReview } from './b11/accounts-review';
+import type { ServicePricesCard } from '@/modules/fulfilment/service-prices';
 import type { ReactNode } from 'react';
 import { StatusBadge } from '@/components/ui/badge';
 import { buttonVariants } from '@/components/ui/button';
@@ -173,33 +174,58 @@ export function AccountsDealNotFoundView() {
 // Packages to approve (the Accounts queue)
 // ---------------------------------------------------------------------------
 
-export type LookupOutcome = { reference: string; result: AccountsDealLookup | null } | null;
+/**
+ * QU5 (contract 4.5, 5.3): the one search finds a Deal by part of its
+ * reference (accounts_deal_search): `results` (at most 10, exact match
+ * first) and `more` (more than 10 match). A text shorter than 2 characters
+ * is not searched.
+ */
+export type LookupOutcome = { reference: string; results: AccountsDealLookup[]; more: boolean } | null;
+
+/** QU5: the words of the Packages to approve search (contract 5.3). */
+export const ACCOUNTS_SEARCH_TEXT = {
+  label: 'Find a deal by its reference',
+  placeholder: 'Deal reference, for example 12345',
+  more: 'More than 10 deals match. Type more of the reference.',
+  tooShort: 'Type at least 2 characters of the reference.',
+  none: (text: string) => `No deal with a reference containing “${text}” in your companies. Check the reference and try again.`,
+} as const;
 
 /**
- * The result of the one search (R4): the queue's search box asks the server for
- * the exact reference (accounts_deal_lookup), so a deal that is not in the list
- * can still be opened, for example to record a receipt.
+ * The result of the one search (R4, QU5): the queue's search box asks the
+ * server for Deals whose reference contains the typed text, so a deal that
+ * is not in the list can still be opened, for example to record a receipt.
  */
 function LookupResult({ lookup }: { lookup: LookupOutcome }) {
   if (!lookup) return null;
+  const tooShort = lookup.reference.length < 2;
   return (
     <div className="mb-4 rounded-control border border-line bg-card px-3.5 py-3 font-sans" role="status" data-slot="accounts-lookup">
-      {lookup.result ? (
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-          <div className="min-w-0">
-            <p className="m-0 font-semibold text-ink wrap-anywhere">
-              {lookup.result.dealReference} · {lookup.result.dealTitle}
-            </p>
-            <p className="m-0 text-sm text-quiet">
-              {lookup.result.branchName} · {lookup.result.hasConfirmedBooking ? 'Package submitted' : 'No package submitted yet'}
-            </p>
-          </div>
-          <Link href={`/app/accounts/deals/${lookup.result.dealId}`} className={cn(buttonVariants({ variant: 'secondary', size: 'sm' }), 'shrink-0')}>
-            Open {lookup.result.dealReference}
-          </Link>
+      {tooShort ? (
+        <p className="m-0">{ACCOUNTS_SEARCH_TEXT.tooShort}</p>
+      ) : lookup.results.length > 0 ? (
+        <div className="flex flex-col gap-3">
+          <ul className="m-0 flex list-none flex-col gap-3 p-0">
+            {lookup.results.map((r) => (
+              <li key={r.dealId} className="m-0 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                <div className="min-w-0">
+                  <p className="m-0 font-semibold text-ink wrap-anywhere">
+                    {r.dealReference} · {r.dealTitle}
+                  </p>
+                  <p className="m-0 text-sm text-quiet">
+                    {r.branchName} · {r.hasConfirmedBooking ? 'Package submitted' : 'No package submitted yet'}
+                  </p>
+                </div>
+                <Link href={`/app/accounts/deals/${r.dealId}`} className={cn(buttonVariants({ variant: 'secondary', size: 'sm' }), 'shrink-0')}>
+                  Open {r.dealReference}
+                </Link>
+              </li>
+            ))}
+          </ul>
+          {lookup.more ? <p className="m-0 text-sm text-quiet">{ACCOUNTS_SEARCH_TEXT.more}</p> : null}
         </div>
       ) : (
-        <p className="m-0">No deal with the exact reference “{lookup.reference}” in your companies. Check the reference and try again.</p>
+        <p className="m-0">{ACCOUNTS_SEARCH_TEXT.none(lookup.reference)}</p>
       )}
     </div>
   );
@@ -217,8 +243,8 @@ export function accountsQueueHref(filter: AccountsQueueFilter, after: string | n
 /**
  * The filters are chips of one toolbar with the one search. The count shows
  * on the open filter only (lead ruling D7: accounts_queue counts the current
- * filter; no extra read for the others). The search is the exact-reference
- * lookup (`?ref=`), as before.
+ * filter; no extra read for the others). The search (`?ref=`) finds a Deal
+ * by part of its reference (QU5).
  */
 function QueueBar({ current, total, reference }: { current: AccountsQueueFilter; total: number; reference: string }) {
   return (
@@ -227,7 +253,7 @@ function QueueBar({ current, total, reference }: { current: AccountsQueueFilter;
       label="Find a deal"
       chipsLabel="Package filters"
       chipsTour="to-check-chips"
-      search={{ name: 'ref', value: reference, label: 'Find a deal by its exact reference', placeholder: 'Exact deal reference' }}
+      search={{ name: 'ref', value: reference, label: ACCOUNTS_SEARCH_TEXT.label, placeholder: ACCOUNTS_SEARCH_TEXT.placeholder }}
       keep={current === DEFAULT_QUEUE_FILTER ? undefined : { filter: current }}
       chips={QUEUE_FILTERS.filter((f) => f.tab || f.value === current).map((f) => ({
         href: accountsQueueHref(f.value),
@@ -469,7 +495,7 @@ export function FinanceLoadingView({ title = 'Accounts' }: { title?: string }) {
  * already shows the status. One "Approve package" covers every hotel and
  * marks the billing details as checked (owner answers 4 and 5).
  */
-function PackageSection({ d, actions, switchOn }: { d: AccountsDealDetail; actions: FinanceActions; switchOn: boolean }) {
+function PackageSection({ d, actions, switchOn, servicePrices }: { d: AccountsDealDetail; actions: FinanceActions; switchOn: boolean; servicePrices?: ServicePricesCard | null }) {
   const b = d.booking;
   if (!b) {
     return (
@@ -520,7 +546,8 @@ function PackageSection({ d, actions, switchOn }: { d: AccountsDealDetail; actio
           </>
         ) : null}
       </dl>
-      {b.serviceType === 'package' || b.paymentPlan || b.revision ? <AccountsPackageReview booking={b} /> : null}
+      {/* Issues batch 6 (contract 10.2): the read-only Price per service table, for bookings priced per service only. */}
+      {b.serviceType === 'package' || b.paymentPlan || b.revision || servicePrices?.model === 2 ? <AccountsPackageReview booking={b} servicePrices={servicePrices} /> : null}
       {b.reviewStatus === 'returned' && b.returnReason ? (
         <div className="note warn" role="note">
           <p>
@@ -622,8 +649,8 @@ function BillingSection({ d, actions }: { d: AccountsDealDetail; actions: Financ
 }
 
 /** Package tab: billing details first while they are not checked, the package first once they are. */
-function PackageTab({ d, actions, switchOn }: { d: AccountsDealDetail; actions: FinanceActions; switchOn: boolean }) {
-  const pkg = <PackageSection d={d} actions={actions} switchOn={switchOn} />;
+function PackageTab({ d, actions, switchOn, servicePrices }: { d: AccountsDealDetail; actions: FinanceActions; switchOn: boolean; servicePrices?: ServicePricesCard | null }) {
+  const pkg = <PackageSection d={d} actions={actions} switchOn={switchOn} servicePrices={servicePrices} />;
   const billing = <BillingSection d={d} actions={actions} />;
   return d.billing?.status === 'verified' ? (
     <>
@@ -962,6 +989,7 @@ export function AccountsDealView({
   documents,
   tabHref,
   recordOpen = false,
+  servicePrices,
 }: {
   detail: AccountsDealDetail;
   actions: FinanceActions;
@@ -993,6 +1021,8 @@ export function AccountsDealView({
   tabHref?: (tab: AccountsDealPageTab) => string;
   /** Preview gallery only: the receipt drawer starts open. */
   recordOpen?: boolean;
+  /** Issues batch 6 (contract 10.2): public.booking_service_prices of the Deal, read on the Package tab (model 2 only; null = nothing). */
+  servicePrices?: ServicePricesCard | null;
 }) {
   const d = detail;
   const { tab, fromAddress } = accountsDealTabOf(d, tabParam);
@@ -1056,7 +1086,7 @@ export function AccountsDealView({
 
       <div data-slot="accounts-deal-tab" data-tab={tab}>
         {tab === 'package' ? (
-          <PackageTab d={d} actions={actions} switchOn={switches.packageSingleApproval} />
+          <PackageTab d={d} actions={actions} switchOn={switches.packageSingleApproval} servicePrices={servicePrices} />
         ) : tab === 'receipts' ? (
           <ReceiptsTab
             d={d}

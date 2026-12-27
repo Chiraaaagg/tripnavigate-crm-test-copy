@@ -214,7 +214,11 @@ test.describe('R3 Purchase queue pattern', () => {
     await expect(toolbar.getByLabel('Sort by')).toHaveValue('soonest');
     await expect(main.getByRole('table', { name: /^1 hotel task of 5 on this tab/ })).toContainText('Example Lake Palace, Udaipur');
     const tabs = main.getByRole('navigation', { name: 'Purchase task filters' });
-    await expect(tabs.getByRole('link', { name: /^Mine/ })).toHaveAttribute('href', '/app/purchase?show=mine&q=Udaipur');
+    // Issues batch 5 (QU5): "Mine" is "My tasks"; every tab link keeps the search.
+    await expect(tabs.getByRole('link', { name: /^My tasks/ })).toHaveAttribute('href', '/app/purchase?show=mine&q=Udaipur');
+    await expect(tabs.getByRole('link', { name: /^New tasks/ })).toHaveAttribute('href', '/app/purchase?show=not_taken&q=Udaipur');
+    await expect(tabs.getByRole('link', { name: /^Completed/ })).toHaveAttribute('href', '/app/purchase?show=completed&q=Udaipur');
+    await expect(tabs.getByRole('link', { name: /^All/ })).toHaveAttribute('href', '/app/purchase?show=all&q=Udaipur');
     await expect(tabs.getByRole('link', { name: 'Payment requests' })).toHaveCount(0);
     await expect(tabs).toHaveAttribute('data-variant', 'pill');
   });
@@ -261,11 +265,12 @@ test.describe('R3 Purchase queue pattern', () => {
     for (const row of await table.getByRole('row').all()) expect(await row.locator('[data-kind]').count()).toBeLessThanOrEqual(1);
   });
 
-  test('the branch Manager follows progress: no Mine tab, no Payment requests tab, no row buttons, no page description', async ({ page }) => {
+  test('the branch Manager follows progress: no My tasks tab, no Payment requests tab, no row buttons, no page description', async ({ page }) => {
     await open(page, 'pb-queue-manager');
     const main = page.locator('main');
     await expect(main).not.toContainText('Purchase colleagues take these tasks. You can follow progress here.');
-    await expect(main.getByRole('navigation', { name: 'Purchase task filters' }).getByRole('link')).toHaveCount(2);
+    // Issues batch 5 (QU5, contract 4.1): the Manager's tabs are New tasks · Completed · All.
+    await expect(main.getByRole('navigation', { name: 'Purchase task filters' }).getByRole('link')).toHaveText([/^New tasks/, /^Completed/, /^All/]);
     await expect(main.getByRole('link', { name: /^(Take|Open to take|Continue)/ })).toHaveCount(0);
   });
 });

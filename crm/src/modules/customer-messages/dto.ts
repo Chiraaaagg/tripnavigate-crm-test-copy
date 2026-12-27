@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import {
   CHANNELS,
+  HV_GATE_CODES,
   LANGUAGES,
   MESSAGE_STATUSES,
   MESSAGE_TYPES,
@@ -9,6 +10,8 @@ import {
   SEND_STATES,
   SKIP_REASONS,
   TEMPLATE_STATUSES,
+  type DealHotelVoucherRow,
+  type DealHotelVouchers,
 } from './contracts';
 
 /**
@@ -184,3 +187,53 @@ export type TaskCustomerFiles = z.infer<typeof TaskCustomerFilesSchema>;
 
 export const EvidenceBegunSchema = z.object({ evidenceId: uuid, objectPath: z.string().min(1).max(300) });
 export const EvidenceFinishedSchema = z.object({ evidenceId: uuid, status: z.enum(['pending_upload', 'stored', 'failed', 'removed']) });
+
+// ---------------------------------------------------------------------------
+// Hotel voucher sent by Sales (issues batch 6, item 25; contract 6.8 and 8.1)
+// ---------------------------------------------------------------------------
+// Allowlists: every key is listed and unknown keys are dropped, so nothing the
+// database adds later (and never an amount) reaches the Deal page.
+
+const isoDay = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+
+/**
+ * One hotel row as the read returns it (DealHotelVoucherRow, which carries
+ * `sentAt` since the lead insert of 17 December 2026: the latest sent time
+ * of the voucher's hotel_voucher message, null when never sent or no voucher yet).
+ */
+export type DealHotelVoucherRowRead = DealHotelVoucherRow;
+export type DealHotelVouchersRead = Omit<DealHotelVouchers, 'hotels'> & { hotels: DealHotelVoucherRowRead[] };
+
+export const DealHotelVoucherRowSchema = z.object({
+  taskId: uuid,
+  itemNo: z.number().int().min(0),
+  hotelName: z.string().max(200),
+  checkIn: isoDay.nullable(),
+  checkOut: isoDay.nullable(),
+  taskStatus: z.enum(['not_started', 'in_progress', 'supplier_confirmed', 'completed']),
+  voucher: z.object({
+    evidenceId: uuid,
+    fileName: z.string().min(1).max(120),
+    readyAt: at,
+    readyByName: z.string().max(200).nullable(),
+  }).nullable(),
+  message: z.object({ email: z.enum(SEND_STATES), whatsapp: z.enum(SEND_STATES) }).nullable(),
+  sentAt: at.nullable().optional().transform((v) => v ?? null),
+});
+
+export const DealHotelVouchersSchema = z.object({
+  switchOn: z.boolean(),
+  canSend: z.boolean(),
+  gate: z.enum(HV_GATE_CODES).nullable(),
+  hotels: z.array(DealHotelVoucherRowSchema).max(50),
+});
+
+export const DealHotelVoucherSendResultSchema = z.object({
+  outcome: z.enum(['queued', 'nothing_queued']),
+  // Only rows really queued to go out (migration 20261221000300); skipped (no usable address) and stopped
+  // (opted out) are counted apart. Older databases send neither count: read as 0.
+  queued: z.number().int().min(0),
+  skipped: z.number().int().min(0).default(0),
+  stopped: z.number().int().min(0).default(0),
+  reason: z.enum(['message_off', 'already_sent', 'not_deliverable', 'failed']).nullable(),
+});

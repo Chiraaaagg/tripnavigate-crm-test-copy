@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { SectionTabs } from '@/components/ui/section-tabs';
 import { isAccountsQueueCursor } from '@/modules/finance/dto';
-import { lookupAccountsDeal, loadAccountsQueue } from '@/modules/finance/server/queries';
+import { loadAccountsQueue, searchAccountsDeals } from '@/modules/finance/server/queries';
 import { requireStaff } from '@/modules/identity/server/session';
 import { AccountsQueueView, FinanceNoAccessView, FinanceUnavailableView, type LookupOutcome, parseQueueFilter } from '@/views/finance-views';
 import { loadDcAccountsSwitches } from './deals/[id]/dc-switches';
@@ -9,7 +9,7 @@ import { financeRead } from './finance-page-support';
 import { accountsSectionViewer } from './section-viewer';
 
 // Declutter DC4: the queue is "Packages to approve" (default filter: waiting for approval; every ?filter= value kept).
-// R4: one search (?ref=, exact reference), the filters as chips, one row button per deal.
+// R4: one search (?ref=), the filters as chips, one row button per deal. QU5: the search finds part of a reference.
 export const metadata: Metadata = { title: 'Packages to approve' };
 
 export default async function AccountsQueuePage({ searchParams }: { searchParams: Promise<{ filter?: string | string[]; ref?: string | string[]; after?: string | string[] }> }) {
@@ -29,9 +29,10 @@ export default async function AccountsQueuePage({ searchParams }: { searchParams
 
   let lookup: LookupOutcome = null;
   if (reference) {
-    // Exact reference within the viewer's finance-enabled entities; the database audits the lookup.
-    const found = await financeRead(() => lookupAccountsDeal(staff, reference));
-    lookup = { reference, result: found.ok ? (found.value ?? null) : null };
+    // QU5: Deals whose reference contains the text, within the viewer's finance-enabled entities; the
+    // database audits the search (without the text). Under 2 characters nothing is read.
+    const found = await financeRead(() => searchAccountsDeals(staff, reference));
+    lookup = { reference, results: found.ok ? found.value.items : [], more: found.ok ? found.value.more : false };
   }
   // D5: the section tabs under the header; the same flags as the menu (the frame's cached read).
   const [viewer, switches] = await Promise.all([accountsSectionViewer(staff), loadDcAccountsSwitches(staff)]);

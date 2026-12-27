@@ -78,6 +78,8 @@ interface NoticesContextValue {
   preview?: NoticesConfig['preview'];
   /** Phase 3: "Alerts on this device" calls (track D), or null until they exist. */
   deviceAlerts: DeviceAlertsApi | null;
+  /** Issues batch 6: NoticesConfig.billsOpen, for the row links (noticeHref). */
+  billsOpen?: boolean;
 }
 
 /*
@@ -153,7 +155,9 @@ function NoticesHost({ config }: { config: NoticesConfig }) {
   // run one at a time, so a page's own action would wait behind it): it keys on stable values only.
   const apiRef = useRef(api);
   const rtRef = useRef(rt);
+  const billsOpenRef = useRef(config?.billsOpen);
   useEffect(() => {
+    billsOpenRef.current = config?.billsOpen;
     apiRef.current = api;
     rtRef.current = rt;
     routerRef.current = router;
@@ -188,6 +192,7 @@ function NoticesHost({ config }: { config: NoticesConfig }) {
       tabVisibleAndFocused: document.visibilityState === 'visible' && document.hasFocus(),
       items: inbox.items,
       lastPoppedSeq: popped,
+      billsOpen: billsOpenRef.current,
     });
     if (p.show) showPopups(p, (href) => routerRef.current.push(href));
     lastPopped.current = nextPoppedSeq(popped, inbox.latestSeq ?? null, p);
@@ -452,8 +457,9 @@ function NoticesHost({ config }: { config: NoticesConfig }) {
     () => explicitAlerts ?? (pushConfig ? createDeviceAlertsClient(pushConfig.actions, pushConfig.vapidPublicKey) : null),
     [explicitAlerts, pushConfig],
   );
-  const value = useMemo<NoticesContextValue>(() => ({ state, grouped, mark, markAllRead, setSound, setPopups, askPopups, testSound, loadHistory, preview, deviceAlerts }),
-    [state, grouped, mark, markAllRead, setSound, setPopups, askPopups, testSound, loadHistory, preview, deviceAlerts],
+  const billsOpen = config.billsOpen;
+  const value = useMemo<NoticesContextValue>(() => ({ state, grouped, mark, markAllRead, setSound, setPopups, askPopups, testSound, loadHistory, preview, deviceAlerts, billsOpen }),
+    [state, grouped, mark, markAllRead, setSound, setPopups, askPopups, testSound, loadHistory, preview, deviceAlerts, billsOpen],
   );
   // Published after commit (never during render); cleared when the shell unmounts.
   useEffect(() => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { homeWorkRoles, settingsAreasFor, shellPermissions } from '@/app/app/shell-permissions';
+import { accountsDeskLinks, homeWorkRoles, settingsAreasFor, shellPermissions } from '@/app/app/shell-permissions';
 import { currentHref } from '@/components/NavLinks';
 import { settingsTabsFor } from '@/modules/settings/contracts';
 import type { RolePermissionFact } from '@/modules/access/policy';
@@ -71,7 +71,8 @@ const menuOf = (s: StaffContext, financeEntities = FINANCE_ON) => {
   return [...menu.groups.flatMap((g) => g.links), ...(menu.settings ? [menu.settings] : [])].map((l) => `${l.group}: ${l.label}`);
 };
 
-// Declutter: Accounts keeps two links (the other sections are hidden areas).
+// Declutter: Accounts keeps two links (the other sections are hidden areas). Issues batch 6: Bills joins them only
+// while it is open (canSeeBills; tested below).
 const ACCOUNTS_GROUP = ['accounts: Packages to approve', 'accounts: Customer payments'];
 // Batch 4 (DA-250): one "Settings" item, pinned under the menu (R1); its areas (settingsTabsFor, settingsAreasFor) are tested below.
 const SETTINGS_GROUP = ['settings: Settings'];
@@ -92,6 +93,18 @@ describe('menuFor: grouped menu per role (UX redesign R1, declutter)', () => {
       'desks: Visa and passport tasks',
       'desks: Suppliers',
     ]);
+  });
+
+  it('Issues batch 6: Bills only while it is open (canSeeBills), for Accounts and the branch Manager (view only)', () => {
+    const withBills = (s: StaffContext) => {
+      // The layout adds accountsDeskLinks (the desk and branch flags the Bills tab needs) and canSeeBills.
+      const menu = menuFor({ ...viewerOf(s), ...accountsDeskLinks(s, FINANCE_ON), canSeeBills: true });
+      return [...menu.groups.flatMap((g) => g.links), ...(menu.settings ? [menu.settings] : [])].map((l) => `${l.group}: ${l.label}`);
+    };
+    expect(withBills(staff('accounts', [{ roleCode: 'accounts' }]))).toEqual(['top: Home', 'sales: Deals', ...ACCOUNTS_GROUP, 'accounts: Bills', ...SETTINGS_GROUP]);
+    expect(withBills(staff('manager', [{ roleCode: 'manager', branchId: 'del' }]))).toContain('accounts: Bills');
+    expect(withBills(staff('sales', [{ roleCode: 'sales' }]))).not.toContain('accounts: Bills');
+    expect(menuOf(staff('accounts', [{ roleCode: 'accounts' }]))).not.toContain('accounts: Bills');
   });
 
   it('Purchase: Home, Deals, Purchase tasks, Suppliers (never Leads; Payment requests and Rate contracts are hidden)', () => {
@@ -140,9 +153,9 @@ describe('menuFor: grouped menu per role (UX redesign R1, declutter)', () => {
       'System health',
     ];
     expect(settingsTabsFor(viewerOf(s)).map((t) => t.label)).toEqual(areas);
-    // The frame's own rule (admin layout and Overview page) gives the same list less the hidden
-    // Accounts settings area (declutter, release 1).
-    expect(settingsAreasFor(s, FINANCE_ON).map((t) => t.label)).toEqual(areas.filter((a) => a !== 'Accounts'));
+    // The frame's own rule (admin layout and Overview page) gives the same list: issues batch 6 reopened the
+    // Accounts settings area (hidden in declutter release 1).
+    expect(settingsAreasFor(s, FINANCE_ON).map((t) => t.label)).toEqual(areas);
     expect(settingsAreasFor(s, FINANCE_ON)[0]!.href).toBe(item.href);
   });
 
@@ -189,8 +202,8 @@ describe('menuFor: grouped menu per role (UX redesign R1, declutter)', () => {
     }
     expect(currentMenuKey(links, '/app/deals')).toBe('deals');
     expect(currentMenuKey(links, '/app/access')).toBeUndefined();
-    // Declutter: the hidden Accounts settings and Tally mapping pages mark nothing.
-    expect(currentMenuKey(links, '/app/admin/accounts')).toBeUndefined();
+    // Issues batch 6 (contract section 9): Accounts settings is open again and marks Settings; Tally mapping stays hidden.
+    expect(currentMenuKey(links, '/app/admin/accounts')).toBe('settings');
     expect(currentMenuKey(links, '/app/admin/accounts/tally-mapping')).toBeUndefined();
   });
 
@@ -337,12 +350,12 @@ describe('homeRows: "What needs you" shows only counts that apply (plan T4; decl
     // Flight build (migration 20261201000150, contract D12): waitingForMe no longer counts flight tasks, so a Flight-only
     // person gets no combined row; Flight's own rows come from flight_home_counts (flightRows).
     expect(homeRows(ZERO, { ...NO_HOME_ROLES, flight: true })).toEqual([]);
-    // Declutter: "not taken" and "yours in progress" are one row (the two counts never overlap, so they are added).
+    // Issues batch 5 (QU5): "New Flight tasks" and "My Flight tasks", each opening its tab.
     const queue = flightRows({ flightDealsNotTaken: 2, flightDealsMine: 1, flightBookingChanged: 0, flightChangesDecided: 0, flightReadyToFinish: 0,
       salesFlightChangesToDecide: null, salesTravellersToName: null } as unknown as Parameters<typeof flightRows>[0], null,
     { ...NO_HOME_ROLES, flight: true });
-    expect(queue[0]).toEqual(expect.objectContaining({ key: 'flightDealsNotTaken', label: 'Flight tasks to take or finish', count: 3, href: '/app/flight' }));
-    expect(queue.map((r) => r.key)).not.toContain('flightDealsMine');
+    expect(queue[0]).toEqual(expect.objectContaining({ key: 'flightDealsNotTaken', label: 'New Flight tasks', count: 2, href: '/app/flight?show=not_taken' }));
+    expect(queue[1]).toEqual(expect.objectContaining({ key: 'flightDealsMine', label: 'My Flight tasks', count: 1, href: '/app/flight?show=mine' }));
     // Flight build (lead UI review, 5 Nov 2026; migration 0180): precise links per row; Sales rows open the one Deal.
     const precise = flightRows({ flightDealsNotTaken: 0, flightDealsMine: 0, flightBookingChanged: 1, flightChangesDecided: 1, flightReadyToFinish: 1,
       salesFlightChangesToDecide: 1, salesFlightChangesToDecideDealId: 'd-one', salesTravellersToName: 2, salesTravellersToNameDealId: null,

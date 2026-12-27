@@ -15,6 +15,10 @@ import { SETTINGS_PATH } from '@/modules/settings/contracts';
 import type { ExistingSettingsAction } from '@/views/settings/setting-switch-form';
 import { AccountsSettingsView } from '@/views/accounts-desk/settings';
 import { accountsSettingsTabs } from '@/views/tally-mapping/labels';
+import { setBillPilotBranchesAction } from '@/modules/customer-documents/server/bill-settings-actions';
+import type { DecisionAction } from '@/views/accounts/supplier-forms';
+import { BillSettingsView } from '@/views/customer-documents/bill-settings-view';
+import type { BillSettingsEntity } from '@/views/customer-documents/bill-types';
 
 export const metadata: Metadata = { title: 'Accounts settings' };
 
@@ -58,8 +62,22 @@ export default async function AccountsSettingsRoute() {
     Promise.all(entityIds.map((id) => loadDocumentSettings(staff, id).catch(() => null))),
   ]);
   const phase2 = new Map(switches.filter((x): x is NonNullable<typeof x> => x !== null).map((x) => [x.entityId, x]));
+  // Issues batch 6 (contract 10.6, bl-brief item 8): Settings › Bills, the bill switches in words and the
+  // billing pilot branches (changed here with a reason). "Not known" never reads as Off.
+  const billEntities: BillSettingsEntity[] = entities
+    .filter((e): e is NonNullable<typeof e> => e !== null)
+    .map((e) => ({
+      entityId: e.entityId,
+      entityName: names.get(e.entityId) ?? 'Company',
+      customerDocumentsEnabled: phase2.get(e.entityId)?.customerDocumentsEnabled ?? e.customerDocumentsEnabled ?? null,
+      autoBillsEnabled: e.autoBillsEnabled ?? null,
+      autoBillReleaseEnabled: e.autoBillReleaseEnabled ?? null,
+      billPilotBranchIds: e.billPilotBranchIds ?? null,
+      branches: (e.branches ?? []).map((b) => ({ id: b.branchId, name: b.name })),
+    }));
   return (
-    // The Settings frame gives the one h1 (the area name "Accounts" and its line); no page heading here.
+    <>
+    {/* The Settings frame gives the one h1 (the area name "Accounts" and its line); no page heading here. */}
     <AccountsSettingsView
       tabs={accountsSettingsTabs({ switches: true, mapping: accountsIds.length > 0, current: 'switches' })}
       model={{
@@ -94,5 +112,9 @@ export default async function AccountsSettingsRoute() {
         setTallyXml: act(setTallyXmlAction),
       }}
     />
+    <section aria-label="Bills" className="mt-6">
+      <BillSettingsView entities={billEntities} action={setBillPilotBranchesAction as unknown as DecisionAction} />
+    </section>
+    </>
   );
 }

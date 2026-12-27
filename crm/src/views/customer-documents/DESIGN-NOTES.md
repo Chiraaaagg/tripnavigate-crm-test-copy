@@ -52,3 +52,29 @@ Screens: Deal page Customer documents card additions ("Made by the CRM", "Held �
 Checked in the preview (dev server 3295): all 27 `acc3-bills-*` states return 200; 12 checked at 375 px and 2 at 1280 px with no sideways scroll; refusal states focus and mark the named field (`limitRupees`, `companyName`); keyboard focus ring visible; no console errors. `acc2-docs-deal-accounts` and `acc2-docs-list` render without any phase 3 text (Phase 2 unchanged when the new keys are absent).
 
 Words: hold reasons and "by the CRM, rule: …" lines come from track B's frozen `HOLD_REASON_TEXT` / `AUTO_RULE_TEXT` (modules/customer-documents/contracts.ts). Repair links only where Accounts can act: billing not verified → billing details, newer version waiting → Accounts review.
+
+## Issues batch 6 — Bills screens (contract 10.6, 11.5, 13.4; 17 December 2026)
+
+Screens: Accounts › Bills at `/app/accounts/documents` (one row per bill, grouped by Deal; replaces the Customer documents list there; older `preset=toCheck`, `toCheck=1`, `toRelease=1`, `deal=` links still land), the bill side panel (`?doc=<id>&focus=official|cost|split|held`), Accounts › Bills › Pilot check (`/pilot`, CSV at `/pilot/export`), the Deal bills card and Settings › Bills. Files: `bill-types.ts`, `bill-labels.ts`, `bill-forms.tsx`, `bill-panel.tsx`, `bills-list.tsx`, `pilot-check.tsx`, `deal-bills-card.tsx`, `bill-settings-view.tsx`. Preview states `b6-bills-*` (31), synthetic only.
+
+21st.dev calls (component search, synthetic queries only, no customer data sent):
+
+| Query | What came back | Adopted? |
+|---|---|---|
+| `invoice list` | 25157 Invoice Line Items Table, 28473 and 22187 Invoice History Table, 22164 Invoice Table, 25094 Invoice Form | Idea only, no code copied: the bill number as the row title with a quiet second line, and the status as words in its own column. Built on the existing `Table` (`stackOnMobile`), `StatusBadge` and `Fold` (one fold per Deal). |
+| `reconciliation table` | 23604 and 50266 Records Table, 95 Origin UI Table, 22164 Invoice Table, 25160 Payments Table | Idea only, no code copied: the Pilot check table puts the CRM bill and the official numbers side by side with one Result column (word plus second line). Row selection, sorting and inline editing were not adopted (one bill, one decision, in the panel). |
+
+No third-party code, licence or asset came into the repo from these calls; nothing to attribute.
+
+Adaptations and rules kept:
+
+- "Ready to release" is a chip (read filter `ready: true`); "Bills to check" (held drafts) replaces the prototype's "Needs attention", which the read has no filter for. Chips are links with `aria-current="page"` and a hidden "Current view:" word.
+- "Deal completed on 21 Dec" / "Waiting for the trip work to finish" under each invoice row and on the Deal bills card; never guessed when the read does not send the key.
+- "Includes a discount of ₹2,000" under the total in the panel and on the Deal bills card for Accounts and the branch Manager only; never on the print view (the print template is untouched) and never for Sales.
+- The panel is a side `Drawer` driven by the address, so a reload or a shared link reopens the same bill; closing goes back to the list address. `focus` moves focus to the named block.
+- Official invoice: a differing total reveals a required "Why the totals differ"; the refusal names the field. "Split ticket cost" keeps a running "left to split" in words (BigInt paise, no floats).
+- Pilot check tiles with 0 are hidden; the add form sits in an "Add an official invoice" fold.
+- Settings › Bills shows the three bill switches in words ("Not known" never reads Off) and changes only the pilot branches, with a reason. The "Services billed separately" switch is not ported (D7).
+- The branch Manager reads everything here with no form and no command; Purchase, Flight and Visa get "Page not available" (the database returns null for them).
+
+Not checked by hand on this Mac (no dev server or test run allowed here): keyboard order, screen reader flow, 200% zoom and mobile layout. `tests/e2e/bill-screens.e2e.ts` covers axe at 1440 and 390, one h1, no sideways scroll at 390 and 640 × 400, and the production style policy for every state in CI.

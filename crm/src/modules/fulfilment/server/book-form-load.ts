@@ -3,6 +3,7 @@ import type { StaffContext } from '@/modules/identity/server/session';
 import { toBookingFormVM, maskViewChecklist, type BookingFormStep, type BookingFormVM } from '../booking-form-vm';
 import type { BookNowView } from '../contracts';
 import { BOOK_NOW_NOT_INSTALLED, loadBookNowWithRecord } from './book-now';
+import { loadServicePricesRead } from './service-prices-load';
 
 /**
  * The one read behind the booking form (/app/deals/[id]/book and
@@ -18,6 +19,11 @@ import { BOOK_NOW_NOT_INSTALLED, loadBookNowWithRecord } from './book-now';
  * Privacy: `vm.prices` and item estimates exist only for viewers who may read
  * the deal's commercials; the view's price readiness texts are masked for
  * everyone else (Mercury money-privacy-copy.md B4, B9).
+ *
+ * Issues batch 6 (contract 8.2): for commercial readers the "Price per
+ * service" read runs beside booking_form_get; it sets vm.pricingModel and,
+ * for a model 2 version, vm.servicePrices. It is never called for anyone
+ * else (and the database would return null for them anyway).
  */
 
 type Staff = Pick<StaffContext, 'supabase' | 'access'>;
@@ -41,6 +47,15 @@ export async function loadBookingForm(
   const loaded = await loadBookNowWithRecord(staff, dealId);
   if (loaded === null || loaded === BOOK_NOW_NOT_INSTALLED) return loaded;
   const view = maskViewChecklist(loaded.view, loaded.commercialAllowed);
-  const vm = toBookingFormVM({ view, form: loaded.form, commercialAllowed: loaded.commercialAllowed, step: opts.step, ownerText: opts.ownerText });
+  const servicePricesRead = loaded.commercialAllowed && view.version !== null ? await loadServicePricesRead(staff, dealId) : null;
+  const vm = toBookingFormVM({
+    view,
+    form: loaded.form,
+    commercialAllowed: loaded.commercialAllowed,
+    step: opts.step,
+    ownerText: opts.ownerText,
+    servicePrices: servicePricesRead && servicePricesRead.model === 2 ? servicePricesRead : null,
+    pricingModel: servicePricesRead?.model ?? 1,
+  });
   return { view, vm };
 }

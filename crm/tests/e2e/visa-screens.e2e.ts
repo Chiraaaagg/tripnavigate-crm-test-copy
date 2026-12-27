@@ -290,9 +290,10 @@ test.describe('Visa queue (R3 work-queue pattern)', () => {
     test.skip(!has('visa-queue-chip'), 'No visa-queue-chip state.');
     await open(page, 'visa-queue-mine');
     const tabs = page.getByRole('navigation', { name: 'Visa and passport task filters' });
-    await expect(tabs.getByRole('link', { name: /^Not taken/ })).toHaveAttribute('href', '/app/visa?show=not_taken');
-    await expect(tabs.getByRole('link', { name: /^Mine/ })).toHaveAttribute('href', '/app/visa?show=mine');
-    await expect(tabs.getByRole('link', { name: /^Mine/ })).toHaveAttribute('aria-current', 'page');
+    // QU5: the tabs are named New tasks, My tasks, Completed and All; the addresses are the old ones.
+    await expect(tabs.getByRole('link', { name: /^New tasks/ })).toHaveAttribute('href', '/app/visa?show=not_taken');
+    await expect(tabs.getByRole('link', { name: /^My tasks/ })).toHaveAttribute('href', '/app/visa?show=mine');
+    await expect(tabs.getByRole('link', { name: /^My tasks/ })).toHaveAttribute('aria-current', 'page');
     await open(page, 'visa-queue-chip');
     const chip = page.getByRole('navigation', { name: 'Show only' }).getByRole('link', { name: /^Waiting for decision/ });
     await expect(chip).toHaveAttribute('aria-current', 'page');

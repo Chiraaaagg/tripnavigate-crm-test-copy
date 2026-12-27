@@ -44,8 +44,8 @@ type Workflow = Exclude<SettingsSwitchStates['workflow'], null | 'unreadable'>;
 const workflow = (switches: Workflow['switches']): Workflow => ({ readable: true, canSwitch: true, switches });
 
 describe('area list and Overview', () => {
-  it('nine areas in release 1, Accounts not among them; no E-mails or Reminders area', () => {
-    expect(shownTabs().map((t) => t.label)).toEqual(['Overview', 'People and access', 'Company and branches', 'Money rules', 'Bitrix connection', 'Features', 'Customer messages', 'Imports', 'System health']);
+  it('ten areas since issues batch 6 reopened Accounts (Bills); no E-mails or Reminders area', () => {
+    expect(shownTabs().map((t) => t.label)).toEqual(['Overview', 'People and access', 'Company and branches', 'Money rules', 'Accounts', 'Bitrix connection', 'Features', 'Customer messages', 'Imports', 'System health']);
     for (const t of shownTabs()) expect(isHiddenAddress(t.href), t.href).toBe(false);
     expect(shownTabs().map((t) => t.label)).not.toEqual(expect.arrayContaining(['E-mails']));
     expect(shownTabs().map((t) => t.label)).not.toEqual(expect.arrayContaining(['Reminders']));
@@ -54,7 +54,7 @@ describe('area list and Overview', () => {
   it('the Overview line is one sentence; the Overview rows link only to shown areas', () => {
     expect(SETTINGS_AREA_LINE.overview).toBe('Changes here affect every branch.');
     const rows = settingsOverviewRows(shownTabs(), {});
-    expect(rows.map((r) => r.category)).toEqual(['people', 'company', 'money', 'bitrix', 'features', 'messages', 'imports', 'health']);
+    expect(rows.map((r) => r.category)).toEqual(['people', 'company', 'money', 'accounts', 'bitrix', 'features', 'messages', 'imports', 'health']);
     for (const r of rows) expect(isHiddenAddress(r.href), r.href).toBe(false);
   });
 
@@ -91,8 +91,8 @@ describe('Features rows', () => {
     expect(FEATURES_HIDDEN_SWITCHES).toEqual(['referral_drafts']);
     const rows = featureRows(workflow([{ key: 'referral_drafts', state: 'on', lastChange: null }])).rows;
     expect(rows.map((r) => r.key)).not.toContain('referral_drafts');
-    // Issues batch 3 adds Supplier payment approval (eleven rows).
-    expect(rows).toHaveLength(11);
+    // Issues batch 3 adds Supplier payment approval; issues batch 6 adds Price per service and Sales sends hotel voucher.
+    expect(rows).toHaveLength(13);
   });
 
   it('the three change-over rows have plain names and one line each on what changes for staff', () => {

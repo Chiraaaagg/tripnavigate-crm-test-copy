@@ -1,9 +1,9 @@
 import 'server-only';
 import { asRpcClient } from '@/modules/fulfilment/commands';
 import type { StaffContext } from '@/modules/identity/server/session';
-import { ApprovalsReadError, managerApprovalsKept } from '../commands';
-import type { KeptApprovalsCounts, KeptApprovalsView } from '../contracts';
-import { toKeptApprovalsCounts, toKeptApprovalsView } from '../dto';
+import { ApprovalsReadError, managerApprovalsDecided, managerApprovalsKept } from '../commands';
+import type { DecidedApprovalsView, KeptApprovalsCounts, KeptApprovalsView } from '../contracts';
+import { toDecidedApprovalsView, toKeptApprovalsCounts, toKeptApprovalsView } from '../dto';
 
 /**
  * Manager · Approvals reads (DC5), under the staff member's own session. The
@@ -44,4 +44,22 @@ export async function loadManagerApprovalCounts(staff: StaffContext): Promise<Ke
     if (isRefusal(error)) return null;
     throw new Error('Could not load approvals. Please retry.');
   }
+}
+
+/**
+ * QU5: the Decided tab (manager_approvals_decided, last 30 days). A refusal
+ * (not a Manager) reads as an empty list; any other failure throws, so the
+ * page says the list could not be loaded.
+ */
+export async function loadDecidedApprovals(staff: StaffContext): Promise<DecidedApprovalsView> {
+  let raw: unknown;
+  try {
+    raw = await managerApprovalsDecided(asRpcClient(staff.supabase), 30);
+  } catch (error) {
+    if (isRefusal(error)) return { days: 30, truncated: false, items: [] };
+    throw new Error('Could not load approvals. Please retry.');
+  }
+  const view = toDecidedApprovalsView(raw);
+  if (!view) throw new Error('Could not load approvals. Please retry.');
+  return view;
 }

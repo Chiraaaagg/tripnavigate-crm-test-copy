@@ -89,6 +89,17 @@ export interface ShellViewer {
    * Optional; defaults to hidden.
    */
   canSeeSupplierPayments?: boolean;
+  /**
+   * Issues batch 6: Accounts · Bills is open (public.bills_area_open(): customer documents is On for a company
+   * where this person reads bills, as Accounts or as a branch Manager without a desk role). Optional; defaults
+   * to hidden, so with the switch Off the menu is as it was before batch 6.
+   */
+  canSeeBills?: boolean;
+  /**
+   * Issues batch 5 (QU5): the menu link "Notices" (the frame has a notices config, the same condition under
+   * which the bell shows). StaffShell sets it from its `notices` prop; Home sets it for its row filter.
+   */
+  canSeeNotices?: boolean;
 }
 
 /** Two-letter initials for the avatar (decorative; the name is always given in text). */
@@ -268,7 +279,8 @@ export function StaffShell({
    */
   walkthrough?: WalkthroughConfig | null;
 }) {
-  const links = sectionsFor(viewer);
+  // QU5: the Notices link only where the bell is (a notices config is given).
+  const links = sectionsFor({ ...viewer, canSeeNotices: !!notices });
   const scopeLine = frameScopeLine(viewer);
   return (
     <NoticesProvider config={notices ?? null}>

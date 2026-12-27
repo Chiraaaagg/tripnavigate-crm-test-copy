@@ -3,6 +3,7 @@ import {
   ACCOUNTS_QUEUE_PAGE_MAX,
   type AccountsDealDetail,
   type AccountsDealLookup,
+  type AccountsDealSearch,
   type AccountsQueueItem,
   type AccountsQueuePage,
   type ActionBlock,
@@ -122,6 +123,12 @@ export const AccountsDealLookupSchema = z.object({
   branchName: text,
   hasConfirmedBooking: z.boolean(),
 }) satisfies z.ZodType<AccountsDealLookup>;
+
+/** QU5: accounts_deal_search (20261220000300). At most 10 items, each with exactly the lookup's keys. */
+export const AccountsDealSearchSchema = z.object({
+  items: z.array(AccountsDealLookupSchema).max(10),
+  more: z.boolean(),
+}) satisfies z.ZodType<AccountsDealSearch>;
 
 export const FinancePolicyViewSchema = z.object({
   versionNo: z.number().int().positive(),
@@ -491,6 +498,15 @@ export const AccountsClaimsPageSchema = z
     totalCount: z.number().int().nonnegative(),
   })
   .refine((p) => p.hasMore === (p.nextAfter !== null) && p.totalCount >= p.items.length) satisfies z.ZodType<AccountsClaimsPage>;
+
+/**
+ * QU5: accounts_payment_claims_search (20261220000300). The same items as the
+ * list page, but no cursor: nextAfter is always null and hasMore only says
+ * that more payments match (type more of the reference).
+ */
+export const AccountsClaimsSearchPageSchema = z
+  .object({ ...AccountsClaimsPageSchema.shape, nextAfter: z.null() })
+  .refine((p) => p.totalCount >= p.items.length) satisfies z.ZodType<AccountsClaimsPage>;
 
 const expenseBlock = z.enum(['own_submission', 'deal_conflict', 'wrong_state', 'receipt_required']).nullable();
 

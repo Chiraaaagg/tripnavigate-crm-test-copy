@@ -32,6 +32,11 @@ import { isHiddenAddress } from './hidden-areas';
  * the bottom. A group shows only when the person has a link in it; a group
  * with one link shows no heading.
  *
+ * Issues batch 5 (QU5, contract 4.3): a "Notices" link right after
+ * Approvals for everyone whose frame has the bell (canSeeNotices); its count
+ * is the bell badge, read in the browser (NavLinks), never a server count.
+ * The Purchase link's count word is "waiting", as the other desks.
+ *
  * Declutter (build contract section 3, owner 3 December 2026): Sales has
  * Leads and Deals; Desks has Purchase tasks, Flight tasks, Visa and passport
  * tasks and Suppliers; Accounts has Packages to approve and Customer
@@ -46,6 +51,9 @@ import { isHiddenAddress } from './hidden-areas';
  */
 
 export type MenuGroupKey = 'top' | 'sales' | 'desks' | 'accounts';
+
+/** QU5: the Notices page address (menu link, Home row). */
+export const NOTICES_HREF = '/app/notices';
 
 /** Group headings (the top group has none). */
 export const MENU_GROUP_LABEL: Record<MenuGroupKey, string> = { top: '', sales: 'Sales', desks: 'Desks', accounts: 'Accounts' };
@@ -73,11 +81,13 @@ export type SectionIcon =
   | 'landmark'
   | 'folder-search'
   | 'book-check'
+  | 'bell'
   | 'settings';
 
 export type SectionKey =
   | 'home'
   | 'approvals'
+  | 'notices'
   | 'leads'
   | 'deals'
   | 'purchase'
@@ -118,6 +128,8 @@ const ACCOUNTS_ICON: Record<AccountsSectionKey, SectionIcon> = {
   'to-check': 'clipboard-check',
   'customer-payments': 'receipt-text',
   'supplier-payments': 'arrow-up-from-line',
+  // Issues batch 6 (contract section 9).
+  bills: 'file-text',
 };
 
 /** The address of the pinned Settings link: the person's first open Settings area, as settingsHomeHref gives it (none: no Settings link). */
@@ -162,13 +174,15 @@ export function sectionsFor(v: SectionsViewer): SectionLink[] {
 
   add({ key: 'home', href: '/app', label: 'Home', group: 'top', icon: 'house' });
   if (v.canSeeApprovals) add({ key: 'approvals', href: '/app/approvals', label: 'Approvals', group: 'top', icon: 'list-checks', countWord: 'waiting for you' });
+  // QU5: the Notices page, for everyone with the bell. The count is the bell badge (NavLinks, NOTICES_HREF).
+  if (v.canSeeNotices) add({ key: 'notices', href: NOTICES_HREF, label: 'Notices', group: 'top', icon: 'bell', countWord: 'unread' });
 
   if (v.canSeeLeads) add({ key: 'leads', href: '/app/leads', label: 'Leads', group: 'sales', icon: 'inbox' });
   add({ key: 'deals', href: '/app/deals', label: 'Deals', group: 'sales', icon: 'briefcase' });
 
-  // QF desk counts: the badge is tasks not taken plus the person's own open tasks (or not taken only when
-  // several roles share the count), so it reads "to take or finish", as Home's Purchase row.
-  if (v.canSeePurchaseTasks) add({ key: 'purchase', href: '/app/purchase', label: 'Purchase tasks', group: 'desks', icon: 'clipboard-list', countWord: 'to take or finish' });
+  // QF desk counts: the badge is tasks not taken plus the person's own open tasks (QU5: always, from the
+  // split counts; on an older database not taken only when several roles share the count). QU5: "waiting".
+  if (v.canSeePurchaseTasks) add({ key: 'purchase', href: '/app/purchase', label: 'Purchase tasks', group: 'desks', icon: 'clipboard-list', countWord: 'waiting' });
   if (v.canSeeFlightTasks) add({ key: 'flight', href: '/app/flight', label: 'Flight tasks', group: 'desks', icon: 'plane', countWord: 'waiting' });
   if (v.canSeeVisaDesk) add({ key: 'visa', href: '/app/visa', label: 'Visa and passport tasks', group: 'desks', icon: 'stamp', countWord: 'waiting' });
   if (v.canSeePurchaseTasks) add({ key: 'suppliers', href: '/app/purchase/suppliers', label: 'Suppliers', group: 'desks', icon: 'building-2' });
@@ -369,8 +383,11 @@ export function menuCountsFrom(src: MenuCountSources, roles: MenuCountRoles): Me
     // QF desk counts: when Purchase is the one queue in waitingForMe (Home's "Purchase tasks to take or finish"
     // row), the badge is that row's count: tasks not taken plus the person's own open tasks. Otherwise (several
     // roles share waitingForMe) it stays the "not taken yet" count Home shows on its own row.
+    // QU5 (20261220000100): with the split counts the badge is always New tasks plus My tasks (Home's two rows).
+    const split = num(work?.purchaseTasksNew) && num(work?.purchaseTasksMine) ? [work!.purchaseTasksNew, work!.purchaseTasksMine] : null;
     const own = purchaseWaitingFromMyWork(work, roles);
-    if (src.myWork !== undefined && (workFailed || own !== null)) put('/app/purchase', workFailed, [own]);
+    if (split) put('/app/purchase', false, split);
+    else if (src.myWork !== undefined && (workFailed || own !== null)) put('/app/purchase', workFailed, [own]);
     else if (src.supplierMoney !== undefined) put('/app/purchase', moneyFailed, [money?.purchaseTasksNotTaken]);
   }
   if (roles.flight && src.flight !== undefined) put('/app/flight', flightFailed, [flight?.flightDealsNotTaken, flight?.flightDealsMine]);

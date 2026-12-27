@@ -1047,3 +1047,171 @@ export function billToFromCustomer(entry: CustomerListEntry, states: ReadonlyArr
   };
   return { billTo, outsideIndia };
 }
+
+// ---------------------------------------------------------------------------
+// Price per service (issues batch 6, items 09 and 10; contract 6.4, 8.2, 8.3)
+// ---------------------------------------------------------------------------
+// The same rules the database applies in booking_service_prices_save
+// (20261221000220), so the card can explain a row before saving. Owner Q1:
+// the cost is optional; below cost blocks only when a cost is typed. Owner Q2:
+// a discount is its own line on one service and lowers that service's bill.
+
+/** Why a typed price row cannot be saved; null = fine (an empty row is "not priced yet", not an error). */
+export type ServicePriceRowError = 'cost_invalid' | 'markup_invalid' | 'markup_needed' | 'selling_negative' | 'too_large';
+
+export interface ServicePriceRowMath {
+  /** null when not typed. undefined never leaves this function. */
+  costPaise: string | null;
+  markupPaise: string | null;
+  /** cost + markup, or the markup alone when no cost is typed; null when not priced (or refused). */
+  sellingPaise: string | null;
+  error: ServicePriceRowError | null;
+}
+
+/**
+ * One row from the typed rupees: cost empty + markup empty = not priced yet;
+ * cost empty + markup = the markup is the selling price (no cost kept);
+ * cost alone = refused (markup_needed); cost + markup = selling, never below zero.
+ */
+export function servicePriceRowMath(costRupees: string | null | undefined, markupRupees: string | null | undefined): ServicePriceRowMath {
+  const cost = rupeesToPaise(costRupees, { max: PRICE_AMOUNT_MAX_PAISE });
+  const markup = rupeesToPaise(markupRupees, { signed: true, max: PRICE_AMOUNT_MAX_PAISE });
+  if (cost === undefined) return { costPaise: null, markupPaise: markup ?? null, sellingPaise: null, error: 'cost_invalid' };
+  if (markup === undefined) return { costPaise: cost, markupPaise: null, sellingPaise: null, error: 'markup_invalid' };
+  if (cost === null && markup === null) return { costPaise: null, markupPaise: null, sellingPaise: null, error: null };
+  if (cost !== null && markup === null) return { costPaise: cost, markupPaise: null, sellingPaise: null, error: 'markup_needed' };
+  if (cost === null) {
+    return BigInt(markup!) < 0n
+      ? { costPaise: null, markupPaise: markup, sellingPaise: null, error: 'selling_negative' }
+      : { costPaise: null, markupPaise: markup, sellingPaise: markup, error: null };
+  }
+  const selling = BigInt(cost) + BigInt(markup!);
+  if (selling < 0n) return { costPaise: cost, markupPaise: markup, sellingPaise: null, error: 'selling_negative' };
+  if (selling > PRICE_AMOUNT_MAX_PAISE) return { costPaise: cost, markupPaise: markup, sellingPaise: null, error: 'too_large' };
+  return { costPaise: cost, markupPaise: markup, sellingPaise: selling.toString(), error: null };
+}
+
+/** Row text shown under a refused row (plain words; the field stays as typed). */
+export const SERVICE_PRICE_ROW_ERROR_TEXT: Readonly<Record<ServicePriceRowError, string>> = Object.freeze({
+  cost_invalid: 'Type the cost in rupees, for example 12000 or 12000.50.',
+  markup_invalid: 'Type the markup in rupees, for example 2000 or -500.',
+  markup_needed: 'Add the markup too. A cost alone does not price the service.',
+  selling_negative: 'The price cannot be below zero. Change the markup.',
+  too_large: 'This amount is too large.',
+});
+
+/** True when a cost is typed and the selling price is below it (blocks submit, owner Q1). */
+export function servicePriceBelowCost(row: Pick<ServicePriceRowMath, 'costPaise' | 'markupPaise'>): boolean {
+  return row.costPaise !== null && row.markupPaise !== null && BigInt(row.markupPaise) < 0n;
+}
+
+/** Selling price × quantity; null when not priced. */
+export function serviceLineTotalPaise(sellingPaise: string | null, quantity: number): string | null {
+  const s = toBig(sellingPaise);
+  if (s === null || !Number.isInteger(quantity) || quantity < 0) return null;
+  return (s * BigInt(quantity)).toString();
+}
+
+export type ServiceDiscountError = 'amount_invalid' | 'service_not_priced' | 'more_than_service' | 'duplicate_service' | 'unknown_service';
+
+export interface ServiceDiscountCheckRow { itemId: string; quantity: number; sellingPaise: string | null }
+export interface ServiceDiscountCheckLine { itemId: string; amountRupees: string | null | undefined }
+
+export interface ServiceDiscountCheck {
+  /** One entry per discount line, in the order given; null = fine. */
+  lines: Array<{ itemId: string; amountPaise: string | null; error: ServiceDiscountError | null }>;
+  /** Sum of the priced rows; null while any row is not priced. */
+  grossPaise: string | null;
+  discountPaise: string;
+  /** gross - discounts; null while any row is not priced. */
+  netPaise: string | null;
+  /** The Deal total after discounts is zero or less (refused once every row is priced). */
+  totalNotAboveZero: boolean;
+}
+
+/**
+ * The discount rules of booking_service_prices_save: amount of at least ₹0.01,
+ * at most one line per service, the service fully priced, not more than that
+ * service's rows total, and the Deal total after discounts above zero.
+ */
+export function serviceDiscountCheck(rows: readonly ServiceDiscountCheckRow[], discounts: readonly ServiceDiscountCheckLine[]): ServiceDiscountCheck {
+  const byItem = new Map<string, { priced: boolean; total: bigint }>();
+  let gross = 0n;
+  let allPriced = rows.length > 0;
+  for (const r of rows) {
+    const line = serviceLineTotalPaise(r.sellingPaise, r.quantity);
+    const cur = byItem.get(r.itemId) ?? { priced: true, total: 0n };
+    if (line === null) {
+      cur.priced = false;
+      allPriced = false;
+    } else {
+      cur.total += BigInt(line);
+      gross += BigInt(line);
+    }
+    byItem.set(r.itemId, cur);
+  }
+  const seen = new Set<string>();
+  let discount = 0n;
+  const lines = discounts.map((d) => {
+    const amount = rupeesToPaise(d.amountRupees, { max: PRICE_AMOUNT_MAX_PAISE });
+    const item = byItem.get(d.itemId);
+    let error: ServiceDiscountError | null = null;
+    if (!item) error = 'unknown_service';
+    else if (seen.has(d.itemId)) error = 'duplicate_service';
+    else if (amount === undefined || amount === null || BigInt(amount) < 1n) error = 'amount_invalid';
+    else if (!item.priced) error = 'service_not_priced';
+    else if (BigInt(amount) > item.total) error = 'more_than_service';
+    seen.add(d.itemId);
+    const amountPaise = amount === undefined ? null : amount;
+    if (amountPaise !== null && error !== 'amount_invalid' && error !== 'unknown_service' && error !== 'duplicate_service') discount += BigInt(amountPaise);
+    return { itemId: d.itemId, amountPaise, error };
+  });
+  const net = gross - discount;
+  return {
+    lines,
+    grossPaise: allPriced ? gross.toString() : null,
+    discountPaise: discount.toString(),
+    netPaise: allPriced ? net.toString() : null,
+    totalNotAboveZero: allPriced && discounts.length > 0 && net <= 0n,
+  };
+}
+
+export const SERVICE_DISCOUNT_ERROR_TEXT: Readonly<Record<ServiceDiscountError | 'total_not_above_zero', string>> = Object.freeze({
+  amount_invalid: 'Type the discount in rupees, more than zero.',
+  service_not_priced: 'Price this service first, then add its discount.',
+  more_than_service: 'The discount is more than this service’s price.',
+  duplicate_service: 'This service already has a discount line.',
+  unknown_service: 'Pick a service of this booking.',
+  total_not_above_zero: 'The discounts leave nothing to pay. Lower a discount.',
+});
+
+/** Card state in plain words (contract 6.3 states; shown beside the card title). */
+export const SERVICE_PRICE_STATE_TEXT: Readonly<Record<
+  'not_used' | 'no_services' | 'participants_missing' | 'missing' | 'out_of_date' | 'discount_too_high' | 'complete',
+  string
+>> = Object.freeze({
+  not_used: 'Priced as one package',
+  no_services: 'Add a service first',
+  participants_missing: 'Choose who takes each service first',
+  missing: 'Some prices missing',
+  out_of_date: 'Check the prices again',
+  discount_too_high: 'A discount is more than its service',
+  complete: 'All services priced',
+});
+
+export function servicePriceStateText(state: keyof typeof SERVICE_PRICE_STATE_TEXT): string {
+  return SERVICE_PRICE_STATE_TEXT[state];
+}
+
+/** "a", "a and b", "a, b and c". */
+export function wordList(words: readonly string[]): string {
+  const w = [...new Set(words)];
+  if (w.length <= 1) return w[0] ?? '';
+  return `${w.slice(0, -1).join(', ')} and ${w[w.length - 1]}`;
+}
+
+/** Form field names of the Price per service card (contract 8.2); the save action reads exactly these. */
+export const servicePriceCostField = (itemId: string, basis: 'service' | 'adult' | 'child' | 'infant'): string => `costRupees[${itemId}.${basis}]`;
+export const servicePriceMarkupField = (itemId: string, basis: 'service' | 'adult' | 'child' | 'infant'): string => `markupRupees[${itemId}.${basis}]`;
+export const serviceDiscountItemField = (n: number): string => `discountItemId[${n}]`;
+export const serviceDiscountAmountField = (n: number): string => `discountRupees[${n}]`;

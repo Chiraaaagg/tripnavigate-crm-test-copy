@@ -340,6 +340,25 @@ export interface AccountsDealLookup {
   hasConfirmedBooking: boolean;
 }
 
+/**
+ * QU5 (contract-batch5-queues.md 3.3, 4.5): accounts_deal_search(p_text) ->
+ * Deals whose reference contains the typed text, exact match first, at most
+ * 10 (`more` = there are more). Items have exactly the lookup's keys.
+ */
+export interface AccountsDealSearch {
+  items: AccountsDealLookup[];
+  more: boolean;
+}
+
+/** QU5: the typed reference text for both Accounts searches: 2 to 60 characters, no control character. */
+export const ACCOUNTS_SEARCH_MIN = 2;
+export const ACCOUNTS_SEARCH_MAX = 60;
+
+/** QU5: true when the text may be sent to accounts_deal_search / accounts_payment_claims_search. */
+export function isAccountsSearchText(text: string): boolean {
+  return text.length >= ACCOUNTS_SEARCH_MIN && text.length <= ACCOUNTS_SEARCH_MAX && !/[\u0000-\u001f\u007f]/.test(text);
+}
+
 export interface BillingProfileView {
   billingName: string;
   addressLine1: string;

@@ -1,12 +1,13 @@
 import 'server-only';
 import { asRpcClient } from '@/modules/fulfilment/commands';
 import type { StaffContext } from '@/modules/identity/server/session';
-import { MessageCommandError, adminCustomerMessages, dealCustomerMessages, dealMessagePrefs, taskCustomerFiles, taskCustomerMessageStatus } from '../commands';
+import { MessageCommandError, adminCustomerMessages, dealCustomerMessages, dealHotelVouchers, dealMessagePrefs, taskCustomerFiles, taskCustomerMessageStatus } from '../commands';
 import { LANGUAGES, MESSAGE_TYPES, PROVIDER_KEYS } from '../contracts';
 import {
   AdminCustomerMessagesSchema,
   type AdminCustomerMessages,
   type DealCustomerMessages,
+  type DealHotelVouchersRead,
   type DealMessagePrefs,
   type TaskCustomerFiles,
   type TaskCustomerMessageStatus,
@@ -93,5 +94,55 @@ export async function loadTaskCustomerFiles(staff: Staff, taskId: string): Promi
   } catch (error) {
     if (quiet(error)) return null;
     throw new Error('Could not load the customer files. Please retry.');
+  }
+}
+
+/**
+ * Issues batch 6 (contract 6.8, 10.3): the Deal's "Hotel vouchers" card.
+ * Null hides the card (Purchase, Flight, Visa, other Sales, a database
+ * without the function). Each hotel row carries `sentAt` (latest sent time,
+ * null when never sent).
+ */
+export async function loadDealHotelVouchers(staff: Staff, dealId: string): Promise<DealHotelVouchersRead | null> {
+  try {
+    return await dealHotelVouchers(asRpcClient(staff.supabase), dealId);
+  } catch (error) {
+    if (quiet(error)) return null;
+    throw new Error('Could not load the hotel vouchers. Please retry.');
+  }
+}
+
+/**
+ * Issues batch 6 (contract 4 and 10.4): whether "Sales sends hotel voucher"
+ * is On, for the Purchase customer voucher panel's words. Read with
+ * public.dc_switches_get() under the staff member's own session (any
+ * signed-in staff member). A failed or unexpected answer reads as Off, which
+ * is today's panel; display only, the database decides what mark-ready does.
+ */
+export async function loadSalesSendsVoucher(staff: Staff): Promise<boolean> {
+  try {
+    const { data, error } = await asRpcClient(staff.supabase).rpc('dc_switches_get', {});
+    if (error || data === null || typeof data !== 'object' || Array.isArray(data)) return false;
+    return (data as Record<string, unknown>).salesSendsVoucher === true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Issues batch 6 (contract section 4, drain rule; lead integration of 17
+ * December 2026): the evidence ids of the task's vouchers that were marked
+ * "Ready for customer" while "Sales sends hotel voucher" was On and never
+ * queued (public.task_vouchers_held_for_sales). Only these get "Send to
+ * customer" on the Purchase panel with the switch Off; every other file shows
+ * today's panel. A failed read is [] (today's panel).
+ */
+export async function loadVouchersHeldForSales(staff: Staff, taskId: string): Promise<string[]> {
+  try {
+    const { data, error } = await asRpcClient(staff.supabase).rpc('task_vouchers_held_for_sales', { p_task_id: taskId });
+    if (error || !Array.isArray(data)) return [];
+    return data.filter((x): x is string => typeof x === 'string');
+  } catch {
+    return [];
   }
 }

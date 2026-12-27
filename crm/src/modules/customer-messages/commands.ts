@@ -1,9 +1,11 @@
 import type { z } from 'zod';
 import type { RpcClient, RpcError } from '@/modules/fulfilment/commands';
-import { MESSAGE_ERROR_STATES, type Channel, type MessageErrorCode, type MessageType, type TemplateStatus } from './contracts';
+import { MESSAGE_ERROR_STATES, type Channel, type DealHotelVoucherSendResult, type MessageErrorCode, type MessageType, type TemplateStatus } from './contracts';
 import {
   AdminCustomerMessagesDbSchema,
   DealCustomerMessagesSchema,
+  DealHotelVoucherSendResultSchema,
+  DealHotelVouchersSchema,
   DealMessagePrefsSchema,
   EvidenceBegunSchema,
   EvidenceFinishedSchema,
@@ -16,6 +18,7 @@ import {
   TaskCustomerMessageStatusSchema,
   type AdminCustomerMessagesDb,
   type DealCustomerMessages,
+  type DealHotelVouchersRead,
   type DealMessagePrefs,
   type PilotDealLookup,
   type TaskCustomerFiles,
@@ -197,4 +200,17 @@ export async function boardingPassFinish(client: RpcClient, evidenceId: string, 
 export async function boardingPassSlotLink(client: RpcClient, evidenceId: string, sectorId: string, passengerSeq: number) {
   const fn = 'boarding_pass_slot_link';
   return parse(fn, OutcomeResultSchema, await invoke(client, fn, { p_evidence_id: evidenceId, p_sector_id: sectorId, p_traveller_seq: passengerSeq }));
+}
+
+// ------------------------------------------- hotel voucher sent by Sales (B6)
+/** Issues batch 6 (contract 6.8): the Deal's hotel vouchers; null for anyone who may neither send nor read them. */
+export const dealHotelVouchers = (client: RpcClient, dealId: string): Promise<DealHotelVouchersRead | null> =>
+  read(client, 'deal_hotel_vouchers', { p_deal_id: dealId }, DealHotelVouchersSchema);
+
+/** Issues batch 6 (contract 6.8): queues the hotel_voucher message of each ready voucher (all or nothing). */
+export async function sendDealHotelVouchers(client: RpcClient, dealId: string, evidenceIds: string[], requestId: string): Promise<DealHotelVoucherSendResult> {
+  const fn = 'deal_hotel_voucher_send';
+  return parse(fn, DealHotelVoucherSendResultSchema, await invoke(client, fn, {
+    p_deal_id: dealId, p_evidence_ids: evidenceIds, p_request_id: requestId,
+  }));
 }

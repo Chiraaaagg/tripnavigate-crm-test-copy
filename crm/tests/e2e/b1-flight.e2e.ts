@@ -99,11 +99,11 @@ test.describe('B1 Flight queue', () => {
       await expect(pill.locator('svg')).toHaveCount(1);
     }
     await expect(page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Flight tasks' })).toHaveAttribute('aria-current', 'page');
-    // Batch 4: Not taken · Mine · All link tabs over the same rows (counts from the rows on the page).
+    // Batch 4: link tabs over the same rows (counts from the rows on the page). QU5: New tasks · My tasks · Completed · All.
     const filters = page.getByRole('navigation', { name: 'Flight task filters' });
     // Flight build: the new fixture has two Deals not taken; the queue opens on Not taken (as Purchase and the prototype do).
-    await expect(filters.getByRole('link', { name: /^Not taken/ })).toContainText('2');
-    await expect(filters.getByRole('link', { name: /^Not taken/ })).toHaveAttribute('aria-current', 'page');
+    await expect(filters.getByRole('link', { name: /^New tasks/ })).toContainText('2');
+    await expect(filters.getByRole('link', { name: /^New tasks/ })).toHaveAttribute('aria-current', 'page');
   });
 
   test('empty queue says the right thing', async ({ page }) => {
@@ -222,8 +222,9 @@ test.describe('B1 admin workflow switches (Batch 4: Settings · Features)', () =
     const rows = page.locator('#feature-switches [data-slot="setting-row"]');
     // Deals work filters (20261211000100), phone search (20261211000200) and staff walkthrough (20261211000300) follow the earlier
     // switches, then the three declutter change-over switches (20261214000100). Declutter (DC6): Referral drafts has no row and
-    // the prefill switch is "Fill new bookings from Bitrix". Issues batch 3 (20261218000100): Supplier payment approval is last.
-    await expect(rows).toHaveText([/Book now \(service list\)/, /Count of won deals with no booking \(on Home\)/, /Visa and passport tasks/, /Fill new bookings from Bitrix/, /Work filters on the Deals list/, /Search by mobile number/, /Staff walkthrough/, /One approval per package/, /Payments made tracking/, /One-person payment check/, /Supplier payment approval/]);
+    // the prefill switch is "Fill new bookings from Bitrix". Issues batch 3 (20261218000100): Supplier payment approval.
+    // Issues batch 6 (contract 10.5, 20261221000100): Price per service and Sales sends hotel voucher are last.
+    await expect(rows).toHaveText([/Book now \(service list\)/, /Count of won deals with no booking \(on Home\)/, /Visa and passport tasks/, /Fill new bookings from Bitrix/, /Work filters on the Deals list/, /Search by mobile number/, /Staff walkthrough/, /One approval per package/, /Payments made tracking/, /One-person payment check/, /Supplier payment approval/, /Price per service/, /Sales sends hotel voucher/]);
     for (const key of ['service_items_enabled', 'intake_prompt_enabled']) {
       const row = page.locator(`[data-slot="setting-row"][data-key="${key}"]`);
       await expect(row).toContainText('State: Off');

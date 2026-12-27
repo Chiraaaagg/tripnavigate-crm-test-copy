@@ -13,12 +13,15 @@ import {
   DEFAULT_QUEUE_SORT,
   deskQueueHref,
   deskToolbarKeep,
+  filterQueueBy,
   matchesSearch,
   QUEUE_SORT_OPTIONS,
+  queueTabCounts,
   sortQueue,
   type DeskQueueQuery,
   type QueueShow,
   type QueueSort,
+  type QueueTabRules,
   type RowNext,
 } from '../department/queue-show';
 import { QueueTakeButton } from '../department/queue-take';
@@ -49,6 +52,10 @@ import type { FlightQueueGroup, FlightQueueView } from './types';
  * payment" next step, since the fare is paid outside the CRM and recorded
  * under "Payments made". `?only=payment` still parses (Home links to it) and
  * still narrows Mine, but no chip offers it.
+ *
+ * Queues (issues batch 5, QU5): tabs New tasks · My tasks · Completed · All;
+ * the branch Manager gets tabs for the first time (New tasks · Completed ·
+ * All, landing on All) and still no row button.
  */
 
 /* ---------- Flight ---------- */
@@ -84,11 +91,18 @@ const ONLY_TEST: Record<QueueOnly, (g: FlightQueueGroup) => boolean> = {
   ready: (g) => !!g.readyToFinish,
 };
 
-/** Mine = your flights still to finish (Done groups stay under All), so it matches Home's "Your flights in progress". */
+/**
+ * QU5: the four Flight tabs. Mine = your flights still to finish, so it matches Home's "My Flight tasks";
+ * Completed = Done groups.
+ */
+export const FLIGHT_TAB_RULES: QueueTabRules<FlightQueueGroup> = {
+  isNew: isNotTakenGroup,
+  isMine: (g) => g.assignedToYou && g.status.code !== 'done',
+  isCompleted: (g) => g.status.code === 'done',
+};
+
 export function filterGroups(groups: FlightQueueGroup[], show: QueueShow): FlightQueueGroup[] {
-  if (show === 'mine') return groups.filter((g) => g.assignedToYou && g.status.code !== 'done');
-  if (show === 'not_taken') return groups.filter(isNotTakenGroup);
-  return groups;
+  return filterQueueBy(groups, show, FLIGHT_TAB_RULES);
 }
 
 function routeOf(g: FlightQueueGroup): string {
@@ -125,8 +139,8 @@ export function flightQueueModel(
   groups: FlightQueueGroup[],
   { canTakeTasks, show, only = null, q = '', sort = DEFAULT_QUEUE_SORT }: { canTakeTasks: boolean; show: QueueShow; only?: QueueOnly | null; q?: string; sort?: QueueSort },
 ): FlightQueueModel {
-  // A branch Manager has no tabs and sees every row (unchanged).
-  const current: QueueShow = canTakeTasks ? show : 'all';
+  // QU5: a branch Manager has New tasks, Completed and All (no My tasks); an old `?show=mine` opens All.
+  const current: QueueShow = !canTakeTasks && show === 'mine' ? 'all' : show;
   const tabRows = filterGroups(groups, current);
   const searched = tabRows.filter((g) => matchesSearch(q, flightSearchText(g)));
   const chipCounts = Object.fromEntries(QUEUE_ONLY_KEYS.map((k) => [k, searched.filter(ONLY_TEST[k]).length])) as Record<QueueOnly, number>;
@@ -134,7 +148,7 @@ export function flightQueueModel(
   const narrowed = canTakeTasks && current === 'mine' ? only : null;
   const chipped = narrowed ? searched.filter(ONLY_TEST[narrowed]) : searched;
   const rows = sortQueue(chipped, sort, (g) => flightDates(g).from, (g) => g.dealReference);
-  const counts = { not_taken: groups.filter(isNotTakenGroup).length, mine: filterGroups(groups, 'mine').length, all: groups.length };
+  const counts = queueTabCounts(groups, FLIGHT_TAB_RULES);
   return { current, only: narrowed, q, sort, tabRows, rows, counts, chipCounts };
 }
 
@@ -193,9 +207,7 @@ export function FlightQueuePage({
   return (
     <div className="font-sans text-base text-copy">
       <PageHeader eyebrow="Flight team" title="Flight tasks" />
-      {canTakeTasks ? (
-        <QueueShowTabs basePath={base} show={m.current} canTakeTasks counts={m.counts} label="Flight task filters" keep={{ q: m.q, sort: m.sort }} variant="pill" />
-      ) : null}
+      <QueueShowTabs basePath={base} show={m.current} canTakeTasks={canTakeTasks} counts={m.counts} label="Flight task filters" keep={{ q: m.q, sort: m.sort }} variant="pill" />
       <QueueToolbar
         action={base}
         label="Search, filter and sort flight tasks"

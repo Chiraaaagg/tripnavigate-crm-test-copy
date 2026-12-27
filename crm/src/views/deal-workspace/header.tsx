@@ -99,11 +99,14 @@ export function DealWorkspaceHeader({
   startBookingForm,
   live,
   currentTab,
+  statusExtra,
 }: {
   header: DealHeaderVM;
   startBookingForm?: ReactNode;
   live?: ReactNode;
   currentTab?: DealTab;
+  /** Issues batch 6 (contract 10.5): the "Completed" chip, after the status badge (absent = nothing). */
+  statusExtra?: ReactNode;
 }) {
   const primary = header.primary;
   const action =
@@ -120,6 +123,7 @@ export function DealWorkspaceHeader({
         status={
           <>
             {header.status ? <DealStatusBadge word={header.status.word} /> : null}
+            {statusExtra ?? null}
             {header.servicesProgressText ? (
               <span className="inline-flex items-center gap-1.5 text-copy">
                 <ListChecks aria-hidden="true" className="size-4 shrink-0 text-faint" />

@@ -35,7 +35,7 @@ import type { FormStep } from './types';
  */
 
 /** Row keys (contract section 7). The customer details and the passenger names share the "passengers" row. */
-export type ReadyKey = 'passengers' | 'id-proofs' | 'services' | 'package-price' | 'separate-prices' | 'bill-to' | 'payment-plan' | 'customer-ok';
+export type ReadyKey = 'passengers' | 'id-proofs' | 'services' | 'package-price' | 'service-prices' | 'separate-prices' | 'bill-to' | 'payment-plan' | 'customer-ok';
 
 /** Focus ids the rows move the cursor to (contract section 7). "contact" and "flight-times" are reached from the passengers row and the step 2 mark. */
 export const READY_FOCUS_ID = {
@@ -45,6 +45,7 @@ export const READY_FOCUS_ID = {
   services: 'bf-focus-add-service',
   'flight-times': 'bf-focus-flight-times',
   'package-price': 'bf-focus-package-price',
+  'service-prices': 'bf-focus-service-prices',
   'separate-prices': 'bf-focus-separate-prices',
   'bill-to': 'bf-focus-bill-to',
   'payment-plan': 'bf-focus-payment-plan',
@@ -57,6 +58,7 @@ export const READY_STEP: Record<ReadyKey, FormStep> = {
   'id-proofs': 'travellers',
   services: 'stay',
   'package-price': 'finish',
+  'service-prices': 'finish',
   'separate-prices': 'finish',
   'bill-to': 'finish',
   'payment-plan': 'finish',
@@ -69,6 +71,7 @@ export const READY_FALLBACK_HEADING: Record<ReadyKey, string> = {
   'id-proofs': 'passengers-heading',
   services: 'bf-services-label',
   'package-price': 'price-heading',
+  'service-prices': 'price-heading',
   'separate-prices': 'price-heading',
   'bill-to': 'billTo-heading',
   'payment-plan': 'plan-heading',
@@ -96,6 +99,7 @@ export const READY_LABEL: Record<ReadyKey, string> = {
   'id-proofs': 'ID proof for adults',
   services: 'Trip & services',
   'package-price': 'Package price',
+  'service-prices': 'Price for each service',
   'separate-prices': 'Separately billed prices',
   'bill-to': 'Bill To',
   'payment-plan': 'Payment plan',
@@ -107,6 +111,7 @@ const READY_ICON: Record<ReadyKey, LucideIcon> = {
   'id-proofs': Paperclip,
   services: Compass,
   'package-price': ReceiptText,
+  'service-prices': ReceiptText,
   'separate-prices': ReceiptText,
   'bill-to': Landmark,
   'payment-plan': CalendarDays,
@@ -118,21 +123,26 @@ export const DEFAULT_WHY: Record<ReadyKey, string> = {
   'id-proofs': 'Attach ID proof on step 1',
   services: 'Finish step 2',
   'package-price': 'Type the final sale per person',
+  'service-prices': 'Add the price for each service',
   'separate-prices': 'Type the price of each separately billed service',
   'bill-to': 'Choose who gets the bill',
   'payment-plan': 'Instalments must add up to the total',
   'customer-ok': 'Upload the customer’s yes',
 };
 
-/** Order of the rows; "separate-prices" shows only when the screen passes it. */
-const ORDER: readonly ReadyKey[] = ['passengers', 'id-proofs', 'services', 'package-price', 'separate-prices', 'bill-to', 'payment-plan', 'customer-ok'];
+/**
+ * Order of the rows; "separate-prices" shows only when the screen passes it.
+ * Issues batch 6: a booking priced per service passes "service-prices"
+ * ("Price for each service") in place of "package-price".
+ */
+const ORDER: readonly ReadyKey[] = ['passengers', 'id-proofs', 'services', 'package-price', 'service-prices', 'separate-prices', 'bill-to', 'payment-plan', 'customer-ok'];
 
-/** The row of one server readiness row. */
-export function readyBucket(r: Pick<BookingFormChecklistItem, 'code' | 'section'>): ReadyKey {
+/** The row of one server readiness row; price rows go to "Price for each service" on a booking priced per service. */
+export function readyBucket(r: Pick<BookingFormChecklistItem, 'code' | 'section'>, perService = false): ReadyKey {
   if (r.code === 'id_proof_missing') return 'id-proofs';
   if (r.section === 'customer' || r.section === 'passengers') return 'passengers';
   if (r.section === 'services') return 'services';
-  if (r.section === 'price') return 'package-price';
+  if (r.section === 'price') return perService ? 'service-prices' : 'package-price';
   if (r.section === 'billTo') return 'bill-to';
   if (r.code.startsWith('plan_')) return 'payment-plan';
   return 'customer-ok';
@@ -144,25 +154,34 @@ export interface ReadyClientState {
   doneNote?: string;
   /** A focus id other than the row's own (the passengers row uses "bf-focus-contact" while the customer details need a fix). */
   focusId?: string;
+  /** A label other than the row's own (a reader without the price right sees "Package price", the locked card's title). */
+  label?: string;
 }
 
-type CoreKey = Exclude<ReadyKey, 'separate-prices'>;
+type CoreKey = Exclude<ReadyKey, 'separate-prices' | 'package-price' | 'service-prices'>;
+type PriceKey = 'package-price' | 'service-prices';
 
 /**
  * The rows: the screen's own state (`client`: done and reason as the
  * prototype works them out) merged with the server's blocking rows. A
  * "separate-prices" entry adds that row (billing release); without it the
- * list has the seven rows of today.
+ * list has the seven rows of today. The price row is "package-price" (the
+ * Package price card) or, for a booking priced per service, "service-prices";
+ * the server's price rows land on whichever one the screen passes.
  */
-export function readyItems(checklist: readonly BookingFormChecklistItem[], client: Record<CoreKey, ReadyClientState> & Partial<Record<'separate-prices', ReadyClientState>>): ReadyItem[] {
+export function readyItems(
+  checklist: readonly BookingFormChecklistItem[],
+  client: Record<CoreKey, ReadyClientState> & Partial<Record<PriceKey | 'separate-prices', ReadyClientState>>,
+): ReadyItem[] {
   const blocking = checklist.filter((r) => r.blocking);
+  const perService = client['service-prices'] !== undefined && client['package-price'] === undefined;
   return ORDER.filter((key) => client[key] !== undefined).map((key) => {
-    const server = blocking.filter((r) => readyBucket(r) === key);
+    const server = blocking.filter((r) => readyBucket(r, perService) === key);
     const c = client[key]!;
     const done = c.done && server.length === 0;
     return {
       key,
-      label: READY_LABEL[key],
+      label: c.label ?? READY_LABEL[key],
       done,
       why: (!c.done ? c.why : null) ?? server[0]?.text ?? DEFAULT_WHY[key],
       focusId: c.focusId ?? READY_FOCUS_ID[key],

@@ -575,6 +575,10 @@ export interface AdminAccountsSettingsView {
   writeOffLimitPaise?: Paise;
   tallyXmlEnabled?: boolean;
   tallyCompanyName?: string | null;
+  /** Issues batch 6 (20261221000410): the billing pilot branches; absent = not known (never read as empty). */
+  billPilotBranchIds?: string[];
+  /** Issues batch 6: the company's branches the pilot list is picked from. */
+  branches?: Array<{ branchId: string; code: string | null; name: string }>;
   rowVersion: number;
   updatedAt: string | null;
   candidates: Array<{ userId: string; name: string }>;

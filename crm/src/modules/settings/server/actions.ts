@@ -32,6 +32,17 @@ function revalidateSettings(): void {
   revalidatePath('/app/deals');
 }
 
+/**
+ * Issues batch 6 (contract section 4): price per service decides the card new Book now drafts get, and Sales sends
+ * hotel voucher changes the Deal's voucher card and the Purchase task's customer files panel.
+ */
+const B6_SWITCHES: readonly ChangeableSwitchKey[] = ['service_prices', 'sales_sends_voucher'];
+function revalidateB6Switch(key: ChangeableSwitchKey): void {
+  if (!B6_SWITCHES.includes(key)) return;
+  revalidatePath('/app/deals/[id]', 'page');
+  if (key === 'sales_sends_voucher') revalidatePath('/app/purchase/[taskId]', 'page');
+}
+
 const SWITCH_MESSAGE: Record<SwitchErrorCode, string> = {
   invalid_input: SETTINGS_TEXT.refusedReason,
   review_required: SETTINGS_TEXT.refusedReview,
@@ -96,6 +107,7 @@ export async function changeSettingSwitchAction(_prev: SwitchActionResult | null
   try {
     if (isWorkflowKey(key)) {
       const result = await adminSetWorkflowSetting(rpc, { key, value: on, reason });
+      revalidateB6Switch(key);
       if (key === 'visa_passport_tasks_enabled' && result.after && result.tasksCreated !== undefined) {
         // DA-258 / lead ruling D5: the actual count, and the review count when it differs.
         const counted = visaResultText(result.tasksCreated, reviewedCount);
