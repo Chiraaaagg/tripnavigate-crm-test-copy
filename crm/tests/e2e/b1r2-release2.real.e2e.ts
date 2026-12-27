@@ -4,7 +4,7 @@ import { expect, type Locator, type Page, test } from '@playwright/test';
 import { BOOK_RELIABILITY_TEXT, ID_PROOF_TEXT, REVISION_CONFIRM_DIALOG_TEXT } from '../../src/modules/fulfilment/contracts';
 import { VISA_TEXT } from '../../src/modules/visa/contracts';
 import {
-  HOTEL, ROUTES, USERS, type UserKey, VISA, allLiveOff, approveBooking, asUser, bookingWithTrip, configured, dayFromToday, freshDeal, prepareUsers, q,
+  HOTEL, ROUTES, USERS, type UserKey, VISA, allLiveOff, approveBooking, asUser, bookingWithTrip, configured, dayFromToday, freshDeal, prepareUsers, purchaseFile, q,
   restoreSwitches3, saveSwitches3, session, stamp, supplierConfirmedHotel, switchesOn3,
 } from './acc3-real-support';
 
@@ -480,6 +480,7 @@ test('a fix with a new name and a removal is submitted: every page shows the new
   page.on('dialog', (d) => void d.accept());
 
   await openPassengers(page, dealId);
+  await firstClick(page, '11-fix-submit-passengers');
   await rename(page, dealId, '11-fix-submit-rename', T.renameInFix);
   await attachDraftFile(page, dealId, OTHER);
   // One adult less, then passenger 1 is removed.
@@ -524,11 +525,13 @@ test('a fix with a new name and a removal is submitted: every page shows the new
 test('a change with a new name is approved by the Manager and applied: every page shows the new list only', async ({ browser }) => {
   const { dealId, v, passports, visaTaskId } = await hotelAndVisa('B1R2CA', 115);
   await approveBooking(dealId, v.versionId);
+  const hotel = await supplierConfirmedHotel(dealId);
   await asUser(USERS.visa.id, 'select public.visa_task_claim($1) as r', [visaTaskId]);
   const change = await openChange(dealId, [v.itemIds[0]!], v);
   const { ctx, page } = await session(browser, 'sales', secrets);
 
   await openPassengers(page, dealId);
+  await firstClick(page, '12-change-apply-passengers');
   await rename(page, dealId, '12-change-apply-rename', T.renameInChange);
   await attachDraftFile(page, dealId, OTHER);
   await newPassport(dealId);
@@ -559,8 +562,16 @@ test('a change with a new name is approved by the Manager and applied: every pag
   await shots(mgr.page, '12-change-apply-manager', item, false);
   await item.getByRole('button', { name: /^Approve this version/ }).click();
   await dialog(mgr.page).getByRole('button', { name: /^Approve this version/ }).click();
-  await expect.poll(async () => (await request()).status, { timeout: 60_000 }).toBe('applied');
+  await expect.poll(async () => (await request()).status, { timeout: 60_000 }).toBe('approved');
   await mgr.ctx.close();
+  // Approved, waiting for the supplier: the accepted booking and its files still stand.
+  expect(await storedFiles(dealId)).toEqual([DRAFT_FILE, 'id-1.pdf', 'id-2.pdf']);
+  expect((await q<{ s: string }>('select status as s from public.booking_versions where id = $1', [v.versionId]))[0]!.s).toBe('confirmed');
+  // SYNTHETIC FIXTURE STEP: Purchase records the supplier's answer, within the budget, and the change is applied.
+  const [recon] = await q<{ id: string; row_version: number }>('select id, row_version from public.task_reconfirmations where change_request_id = $1', [change.id]);
+  await asUser(USERS.purchase.id, 'select public.task_reconfirm_record($1, $2, $3::jsonb, $4) as r', [recon!.id, recon!.row_version, JSON.stringify({
+    newRatePaise: '300000', supplierFeePaise: '0', newReference: `SYN-B1R2-${stamp}`, evidenceId: await purchaseFile(hotel.taskId, 'supplier_confirmation'), note: null }), randomUUID()]);
+  await expect.poll(async () => (await request()).status, { timeout: 60_000 }).toBe('applied');
   expect((await q<{ s: string }>('select status as s from public.booking_versions where id = $1', [change.versionId]))[0]!.s).toBe('confirmed');
 
   await newListEverywhere(browser, dealId, visaTaskId, '12-after-the-change', {
