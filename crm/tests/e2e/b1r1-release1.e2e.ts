@@ -57,7 +57,7 @@ async function zoom200(page: Page) {
 
 /**
  * The Flight workspace is measured as flight-screens.e2e.ts measures it: 200 % zoom of a 1280 px window is 640 px.
- * 320 px is 400 % zoom. (Doubling only the root font keeps the wide layout of the shared record header.)
+ * 320 px is 400 % zoom. With doubled text on top of 640 px, the new button stays inside the window and adds no width.
  */
 async function flightZoom(page: Page) {
   for (const width of [320, 640]) {
@@ -66,6 +66,18 @@ async function flightZoom(page: Page) {
     const box = await page.getByRole('button', { name: 'Move finished flights' }).boundingBox();
     expect(box!.x + box!.width, `the new button stays inside ${width} px`).toBeLessThanOrEqual(width);
   }
+  const widths = await page.evaluate(() => {
+    document.documentElement.style.fontSize = '200%';
+    const button = [...document.querySelectorAll<HTMLElement>('main button')].find((b) => b.textContent === 'Move finished flights')!;
+    const right = button.getBoundingClientRect().right;
+    const wide = document.documentElement.scrollWidth;
+    button.style.display = 'none';
+    const without = document.documentElement.scrollWidth;
+    button.style.display = '';
+    return { right, wide, without };
+  });
+  expect(widths.right, 'the new button stays inside the window with doubled text').toBeLessThanOrEqual(640);
+  expect(widths.wide, 'the new button adds no width with doubled text').toBeLessThanOrEqual(widths.without);
 }
 
 /** Wait for a drawer's slide-in to finish. */

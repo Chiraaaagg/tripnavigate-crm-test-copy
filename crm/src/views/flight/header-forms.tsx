@@ -76,7 +76,9 @@ export function ReassignGroupDrawer({
   return (
     <Drawer open={open} onOpenChange={setOpen}>
       <DrawerTrigger asChild>
-        <Button variant="secondary">{finished ? 'Move finished flights' : 'Move to another colleague'}</Button>
+        <Button variant="secondary" className={finished ? 'h-auto min-h-10 max-w-full whitespace-normal' : undefined}>
+          {finished ? 'Move finished flights' : 'Move to another colleague'}
+        </Button>
       </DrawerTrigger>
       <DrawerContent aria-describedby={`${base}-desc`}>
         <DrawerHeader>

@@ -319,7 +319,7 @@ test('4, 5 and 6. a hotel waits for an approved change, needs a new booking requ
   const form = mgr.page.getByRole('form', { name: 'Move this booked work' });
   await expect(form).toBeVisible();
   await shots(mgr.page, '4-move-a-empty', form);
-  const [colleague] = await q<{ id: string; name: string }>('select id, display_name as name from public.staff_profiles where id = $1', ['a0000000-0000-4000-8000-000000000003']);
+  const [colleague] = await q<{ id: string; name: string }>('select user_id as id, display_name as name from public.staff_profiles where user_id = $1', ['a0000000-0000-4000-8000-000000000003']);
   await form.getByLabel('Move to').selectOption(colleague!.id);
   await form.getByLabel('Why are you moving this work?').fill('Too short');
   await form.getByRole('button', { name: 'Move this booked work' }).click();
