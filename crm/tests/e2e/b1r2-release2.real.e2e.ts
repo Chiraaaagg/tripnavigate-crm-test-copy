@@ -133,20 +133,20 @@ async function openPassengers(page: Page, dealId: string) {
   await expect(nameBox(page, 1)).toBeVisible();
   await expect(nameBox(page, 2)).toBeVisible();
 }
-/** Passenger 2 gets another name: the question, "Change name", the note and the saved name. */
-async function rename(page: Page, dealId: string, key: string, sentence: string) {
-  await nameBox(page, 2).fill(OTHER);
-  await nameBox(page, 2).blur();
+/** One passenger (the second one, unless told) gets another name: the question, "Change name", the note and the saved name. */
+async function rename(page: Page, dealId: string, key: string, sentence: string, n: 1 | 2 = 2) {
+  await nameBox(page, n).fill(OTHER);
+  await nameBox(page, n).blur();
   await expect(dialog(page)).toContainText(T.renameRevisingTitle);
   await expect(dialog(page)).toContainText(sentence);
-  await expect(dialog(page)).toContainText(`${TWO} → ${OTHER}`);
+  await expect(dialog(page)).toContainText(`${n === 2 ? TWO : ONE} → ${OTHER}`);
   await shots(page, `${key}-a-question`, dialog(page));
   await dialog(page).getByRole('button', { name: T.renameConfirm }).click();
-  await expect.poll(() => travellers(dealId), { timeout: 30_000 }).toEqual([`1:${ONE}`, `2:${OTHER}`]);
+  await expect.poll(() => travellers(dealId), { timeout: 30_000 }).toEqual(n === 2 ? [`1:${ONE}`, `2:${OTHER}`] : [`1:${OTHER}`, `2:${TWO}`]);
   const note = card(page).getByText(ID_PROOF_TEXT.replacedWhenApproved.replace('{name}', OTHER));
   await expect(note).toBeVisible();
-  await expect(row(page, 1)).toContainText('ID proof attached');
-  await expect(row(page, 2)).toContainText('ID proof needed');
+  await expect(row(page, n === 2 ? 1 : 2)).toContainText('ID proof attached');
+  await expect(row(page, n)).toContainText('ID proof needed');
   await shots(page, `${key}-b-note`, note);
 }
 /** One adult less, then passenger 2 is removed: the question and the card after it. */
@@ -413,10 +413,10 @@ test('the previous holder reads in the bell which work moved: booked work, and w
 
 // ---------------------------------------------------------------- after a fix is submitted or a change is applied
 /** The passport details of the new passenger, saved by Sales in the draft. */
-async function newPassport(dealId: string) {
-  const [row2] = await q<{ v: number }>(`select i.row_version as v from public.traveller_identities i join public.deal_travellers t on t.id = i.traveller_id
-    where t.deal_id = $1 and t.seq = 2`, [dealId]);
-  await asUser(USERS.sales.id, 'select public.traveller_identity_save($1, $2, $3, $4::jsonb) as r', [dealId, 2, row2?.v ?? 0, JSON.stringify({ dateOfBirth: '1988-03-09',
+async function newPassport(dealId: string, seq: 1 | 2) {
+  const [saved] = await q<{ v: number }>(`select i.row_version as v from public.traveller_identities i join public.deal_travellers t on t.id = i.traveller_id
+    where t.deal_id = $1 and t.seq = $2`, [dealId, seq]);
+  await asUser(USERS.sales.id, 'select public.traveller_identity_save($1, $2, $3, $4::jsonb) as r', [dealId, seq, saved?.v ?? 0, JSON.stringify({ dateOfBirth: '1988-03-09',
     nationality: 'Indian', passportNumber: NEW_PASSPORT, passportExpiry: '2031-06-30' })]);
 }
 const issuesOf = async (versionId: string) => (await asUser<{ issues: string[] }>(USERS.sales.id, 'select public.booking_readiness($1) as r', [versionId])).issues;
@@ -481,15 +481,15 @@ test('a fix with a new name and a removal is submitted: every page shows the new
 
   await openPassengers(page, dealId);
   await firstClick(page, '11-fix-submit-passengers');
-  await rename(page, dealId, '11-fix-submit-rename', T.renameInFix);
+  await rename(page, dealId, '11-fix-submit-rename', T.renameInFix, 1);
   await attachDraftFile(page, dealId, OTHER);
-  // One adult less, then passenger 1 is removed.
+  // One adult less, then the passenger past the count is removed.
   await adults(page).fill('1');
   await adults(page).blur();
-  await card(page).getByRole('button', { name: `Remove ${ONE}` }).click();
-  await expect(dialog(page)).toContainText(`Remove ${ONE} from this booking?`);
+  await card(page).getByRole('button', { name: `Remove ${TWO}` }).click();
+  await expect(dialog(page)).toContainText(`Remove ${TWO} from this booking?`);
   await dialog(page).getByRole('button', { name: 'Remove passenger' }).click();
-  await expect.poll(() => travellers(dealId), { timeout: 30_000 }).toEqual([`2:${OTHER}`]);
+  await expect.poll(() => travellers(dealId), { timeout: 30_000 }).toEqual([`1:${OTHER}`]);
   // The count is typed again on the loaded page, where one passenger is named.
   await page.goto(`/app/deals/${dealId}/book/travellers`);
   await expect(nameBox(page, 1)).toHaveValue(OTHER);
@@ -497,7 +497,7 @@ test('a fix with a new name and a removal is submitted: every page shows the new
   await adults(page).fill('1');
   await adults(page).blur();
   await expect.poll(async () => (await q<{ n: number | null }>('select adults_count as n from public.booking_versions where id = $1', [fixId]))[0]!.n, { timeout: 30_000 }).toBe(1);
-  await newPassport(dealId);
+  await newPassport(dealId, 1);
 
   await page.goto(`/app/deals/${dealId}/book/finish`);
   facts['11 issues before the acceptance and the change type'] = await issuesOf(fixId);
@@ -534,7 +534,7 @@ test('a change with a new name is approved by the Manager and applied: every pag
   await firstClick(page, '12-change-apply-passengers');
   await rename(page, dealId, '12-change-apply-rename', T.renameInChange);
   await attachDraftFile(page, dealId, OTHER);
-  await newPassport(dealId);
+  await newPassport(dealId, 2);
   await page.goto(`/app/deals/${dealId}/book/finish`);
   const mode = page.locator('#change-mode');
   facts['12 Send change after the new name only'] = await mode.innerText();
@@ -555,12 +555,19 @@ test('a change with a new name is approved by the Manager and applied: every pag
 
   const mgr = await session(browser, 'manager', secrets);
   await mgr.page.goto(ROUTES.approvals);
-  const item = mgr.page.getByRole('article').filter({ hasText: (await request()).ref_no });
+  const item = mgr.page.getByRole('row').filter({ hasText: (await request()).ref_no });
   await expect(item).toBeVisible();
   facts['12 what the Manager reads'] = await item.innerText();
   await firstClick(mgr.page, '12-change-apply-manager');
   await shots(mgr.page, '12-change-apply-manager', item, false);
-  await item.getByRole('button', { name: /^Approve this version/ }).click();
+  await item.getByRole('button', { name: /^Details of/ }).click();
+  const details = dialog(mgr.page);
+  await expect(details).toContainText((await request()).ref_no);
+  facts['12 what the Manager reads in the details'] = await details.innerText();
+  await shots(mgr.page, '12-change-apply-manager-details', details, false);
+  await mgr.page.keyboard.press('Escape');
+  await expect(details).toHaveCount(0);
+  await item.getByRole('button', { name: /^Approve/ }).click();
   await dialog(mgr.page).getByRole('button', { name: /^Approve this version/ }).click();
   await expect.poll(async () => (await request()).status, { timeout: 60_000 }).toBe('approved');
   await mgr.ctx.close();
