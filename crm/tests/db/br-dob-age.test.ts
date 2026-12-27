@@ -335,7 +335,9 @@ function lineDiff(a: string, b: string): { removed: string[]; added: string[] } 
  * later: migrations after 20261210000100 that restate the function again. Each must keep every B2-1 line
  * (checked below), so B2-1 is never lost; a new restatement must be added here on purpose.
  */
-const RESTATED: Array<{ name: string; from: string; lang: string; volatility: string; removed: string[]; added: string[]; later?: string[] }> = [
+const RESTATED: Array<{ name: string; from: string; lang: string; volatility: string; removed: string[]; added: string[]; later?: string[];
+  /** A later file that moved the body to another function: where the lines live now, and a line whose ending changed. */
+  moved?: Record<string, { to: string; line: [string, string] }> }> = [
   {
     name: 'public.traveller_identity_save',
     from: '20261128000110_vn_booking_trip_rules.sql',
@@ -371,6 +373,18 @@ const RESTATED: Array<{ name: string; from: string; lang: string; volatility: st
       "                   'draftRowVersion', jsonb_build_object('from', v_draft_from, 'to', v_draft.row_version))",
       "            else '{}'::jsonb end;",
     ],
+    // Batch 1 release 2: the command calls authz.traveller_identity_write, which holds the body and every B2-1 line;
+    // two more audit keys follow the ageDerived line.
+    later: ['20261228000400_b1r2_passport_routing.sql'],
+    moved: {
+      '20261228000400_b1r2_passport_routing.sql': {
+        to: 'authz.traveller_identity_write',
+        line: [
+          "    || case when v_draft_from is not null then jsonb_build_object('ageDerived', true) else '{}'::jsonb end);  -- B2-1",
+          "    || case when v_draft_from is not null then jsonb_build_object('ageDerived', true) else '{}'::jsonb end  -- B2-1",
+        ],
+      },
+    },
   },
   {
     name: 'authz.booking_issues',
@@ -387,7 +401,8 @@ const RESTATED: Array<{ name: string; from: string; lang: string; volatility: st
       "    case when authz.child_age_missing(d.id) then 'child_age_missing' end,",
     ],
     // DC (contact tick removed from readiness) restates it, keeping B2-1. Billing S1 adds its own file on its branch.
-    later: ['20261214000200_dc_contact_tick_readiness.sql'],
+    // Batch 1 release 2 restates it from that body, keeping B2-1.
+    later: ['20261214000200_dc_contact_tick_readiness.sql', '20261228000500_b1r2_id_files.sql'],
   },
   {
     name: 'public.intake_checklist',
@@ -403,7 +418,8 @@ const RESTATED: Array<{ name: string; from: string; lang: string; volatility: st
       '  v_seqs := authz.child_age_missing_seqs(p_deal_id);',
     ],
     // DC (contact tick removed from readiness) restates it, keeping B2-1. Billing S1 adds its own file on its branch.
-    later: ['20261214000200_dc_contact_tick_readiness.sql'],
+    // Batch 1 release 2 restates it from that body, keeping B2-1.
+    later: ['20261214000200_dc_contact_tick_readiness.sql', '20261228000500_b1r2_id_files.sql'],
   },
 ];
 
@@ -421,8 +437,13 @@ describe('definition diff of the restated functions', () => {
       const later = readdirSync(MIGRATIONS).filter((f) => f.endsWith('.sql') && f > AGE_MIGRATION && definitionIn(f, r.name)).sort();
       expect(later).toEqual(r.later ?? []);
       for (const f of later) {
-        const body = definitionIn(f, r.name)!.split('\n');
-        for (const line of r.added) expect(body, `${f} keeps: ${line}`).toContain(line);
+        const moved = r.moved?.[f];
+        const body = definitionIn(f, moved?.to ?? r.name)!.split('\n');
+        if (moved) expect(definitionIn(f, r.name)).toContain(`${moved.to}(`);
+        for (const line of r.added) {
+          const kept = moved && line === moved.line[0] ? moved.line[1] : line;
+          expect(body, `${f} keeps: ${kept}`).toContain(kept);
+        }
       }
       await resetActor(db);
       const [schema, fn] = r.name.split('.');
