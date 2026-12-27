@@ -50,9 +50,10 @@ describe('prune source', () => {
 
   // Phone search (20261211000200) restates the function: the newest body still deletes from exactly
   // the three machine logs and also calls the phone search count log prune once (contract 4.1 row 12).
+  // Batch 1 release 2 (20261228000300) restates it again from that body, adding only its own nightly step.
   it('the newest definition keeps the three DELETE targets and adds one call of authz.prune_phone_search_log', () => {
     const newest = migrationFiles().filter((f) => /create (or replace )?function authz\.prune_machine_logs\(/.test(readFileSync(f, 'utf8'))).at(-1)!;
-    expect(basename(newest)).toBe('20261211000200_phone_search.sql');
+    expect(basename(newest)).toBe('20261228000300_b1r2_passenger_settle.sql');
     const code = stripComments(readFileSync(newest, 'utf8'));
     const start = code.indexOf('create or replace function authz.prune_machine_logs(');
     const body = code.slice(start, code.indexOf('\n$$;', start) + 4);
