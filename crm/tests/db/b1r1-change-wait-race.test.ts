@@ -284,6 +284,19 @@ describe.skipIf(!url)('a supplier confirmation and the approval of a change, two
     }
   }, TIMEOUT);
 
+  it(`an approval that applies at once first (${RUNS} runs): the confirmation waits and needs a new booking request`, async () => {
+    for (let i = 0; i < RUNS; i += 1) {
+      const s = await sentChange('second');
+      const { a, b, secondWaited } = await race(s.approve, s.confirm);
+      noDeadlock(a, b);
+      expect(a.ok, a.error).toBe(true);
+      expect(a.result).toMatchObject({ applied: true, reconfirmations: 0 });
+      expect(secondWaited).toBe(true);
+      expect(b).toMatchObject({ ok: false, error: 'booking_request_not_sent', code: '55000' });
+      expect(await after(s)).toEqual({ change: 'applied', second: 'in_progress', asked: [] });
+    }
+  }, TIMEOUT);
+
   it('both started at once, unordered: exactly one of the two results, never a deadlock', async () => {
     const seen: string[] = [];
     for (let i = 0; i < RUNS * 4; i += 1) {
