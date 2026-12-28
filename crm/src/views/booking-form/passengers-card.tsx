@@ -211,17 +211,25 @@ export function PassengersCard({
    * form holds for the passenger, so the database can refuse them when the
    * number holds someone else by then.
    */
-  const namedActions = useMemo<PassengerActions>(() => {
-    const naming =
-      (action: B11Action, seqField: string): B11Action =>
-      (prev, formData) => {
-        const seq = Number(formData.get(seqField));
-        const name = fRef.current.values.travellers.find((t) => t.seq === seq)?.name.trim();
-        if (name) formData.set(SHOWN_NAME_FIELD, name);
-        return action(prev, formData);
-      };
-    return { ...actions, saveIdentity: naming(actions.saveIdentity, 'seq'), uploadIdProof: naming(actions.uploadIdProof, ID_PROOF_FIELD.travellerSeq) };
-  }, [actions]);
+  const nameShown = useCallback((formData: FormData, seqField: string) => {
+    const seq = Number(formData.get(seqField));
+    const name = fRef.current.values.travellers.find((t) => t.seq === seq)?.name.trim();
+    if (name) formData.set(SHOWN_NAME_FIELD, name);
+  }, []);
+  const namedActions = useMemo<PassengerActions>(
+    () => ({
+      ...actions,
+      saveIdentity: (prev, formData) => {
+        nameShown(formData, 'seq');
+        return actions.saveIdentity(prev, formData);
+      },
+      uploadIdProof: (prev, formData) => {
+        nameShown(formData, ID_PROOF_FIELD.travellerSeq);
+        return actions.uploadIdProof(prev, formData);
+      },
+    }),
+    [actions, nameShown],
+  );
 
   /**
    * B1-4 (c): a save whose answer was lost. One read (never a send) tells
