@@ -14,6 +14,14 @@
 --
 -- The first statement stops the file, with nothing changed, while an image of an accepted
 -- passenger exists or an ID file attached in an open draft is still there.
+-- The guard reads once. A passenger save that is already running can still commit an image after it.
+-- Run this script in a quiet minute, and run release query 13 again afterwards: any image it then
+-- shows is settled by hand with the owner's approval: authz.draft_passengers_settle with 'deal_removed'
+-- while the draft is still open, with 'given_up' only once the draft is discarded.
+-- A removed Deal keeps its images: such a draft is settled the same way first.
+-- After this script, put authz.traveller_id_proofs_detach of 20261228000100 back before that settle and
+-- this file's body of it afterwards: only the release 2 body keeps the accepted ID files of a passenger
+-- who is put back.
 --
 -- Restored (same signature, attributes, owner and grants; body copied from file:lines):
 --   authz.traveller_id_proofs_detach: 20261120000100:217-242
@@ -21,7 +29,6 @@
 --   authz.booking_version_freeze: 20261205000630:64-109
 --   public.booking_discard_draft: 20261119000300:1158-1188
 --   authz.cr_discard_version: 20261205000620:193-215
---   authz.remove_bitrix_deals: 20261119000400:111-151
 --   authz.prune_machine_logs: 20261211000200:326-419
 --   public.traveller_identity_save: 20261210000100:190-352
 --   public.visa_application_set_row: 20261202000140:585-780
@@ -44,9 +51,14 @@
 --   public.deal_travellers_save: 20261227000300:33-194
 --   public.deal_traveller_name_fill: 20261206000200:3215-3353
 --
+-- Rebuilt on the bodies above, so an app that names the passenger it shows keeps working:
+--   public.traveller_id_proof_begin with nine arguments: the body from before release 2, with the test
+--     of the name the form showed.
+--   public.traveller_identity_save with five arguments: the four-argument command, with the same test.
+--
 -- Stays as release 2 left it:
 --   authz.booking_draft_passenger_images with its guard, public.traveller_id_proofs.draft_version_id
---     with its key and index, and the nine new functions: kept, unused after this file.
+--     with its key and index, and the nine new functions of authz: kept, unused after this file.
 --   authz.notice_kinds, authz.notice_link and authz.notice_row_visible: notices of the kind
 --     task_moved_away may exist and stay readable; the two reassign commands write no new one.
 --   Every row: this file writes no data, no grant, no trigger and no switch.
@@ -219,49 +231,6 @@ begin
   perform authz.write_audit('booking.draft_discarded', v_ver.legal_entity_id, v_ver.branch_id, 'booking_version', v_ver.id,
     null, jsonb_build_object('dealId', v_ver.deal_id, 'versionNo', v_ver.version_no, 'baseVersionId', v_ver.revises_version_id,
       'changeRequestId', v_ver.change_request_id));
-end;
-$$;
-
--- From 20261119000400_b11_won_only_intake.sql:111-151.
-create or replace function authz.remove_bitrix_deals(p_ids uuid[], p_reason text) returns integer
-language plpgsql volatile security definer set search_path = '' as $$
-declare
-  v_ids uuid[];
-  v_entity uuid;
-begin
-  if p_reason is null or p_reason not in ('before_sync_date', 'pipeline_not_eligible', 'stage_not_eligible',
-                                         -- B1.1d
-                                         'outside_entry_stage') then
-    raise exception 'invalid removal reason' using errcode = '22023';
-  end if;
-  -- Lock the Deals in id order before reading their owner and assignees.
-  select array_agg(x.id order by x.id), min(x.legal_entity_id::text)::uuid into v_ids, v_entity
-  from (
-    select d.id, d.legal_entity_id from public.deals d
-    where d.id = any (p_ids) and d.removed_at is null and not d.is_synthetic
-    order by d.id
-    for update
-  ) x;
-  if v_ids is null then
-    return 0;
-  end if;
-  insert into public.deal_removal_participants
-    (deal_id, legal_entity_id, user_id, participation, removed_at, removed_reason)
-  select d.id, d.legal_entity_id, d.owner_user_id, 'owner', now(), p_reason
-  from public.deals d
-  where d.id = any (v_ids) and d.owner_user_id is not null
-  union
-  select a.deal_id, a.legal_entity_id, a.user_id, a.assignment_kind, now(), p_reason
-  from public.deal_assignments a
-  where a.deal_id = any (v_ids) and a.ended_at is null
-  on conflict do nothing;
-  update public.deals d
-  set removed_at = now(), removed_reason = p_reason, owner_user_id = null
-  where d.id = any (v_ids);
-  update public.deal_assignments a set ended_at = now()
-  where a.deal_id = any (v_ids) and a.ended_at is null;
-  perform authz.touch_deal_list(v_entity, cardinality(v_ids), 0);
-  return cardinality(v_ids);
 end;
 $$;
 
@@ -527,6 +496,26 @@ begin
             then jsonb_build_object('ageYears', v_age_after,
                    'draftRowVersion', jsonb_build_object('from', v_draft_from, 'to', v_draft.row_version))
             else '{}'::jsonb end;
+end;
+$$;
+
+-- The signature of release 2, on the restored command. The command checks the caller's right, holds the
+-- passenger row and writes; another name than the stored one then takes everything back.
+create or replace function public.traveller_identity_save(p_deal_id uuid, p_seq integer, p_expected_row_version integer, p_fields jsonb,
+  p_shown_name text)
+returns jsonb
+language plpgsql volatile security definer set search_path = '' as $$
+declare
+  v_result jsonb;
+begin
+  v_result := public.traveller_identity_save(p_deal_id, p_seq, p_expected_row_version, p_fields);
+  if p_shown_name is not null
+     and authz.traveller_name_key(p_shown_name) is distinct from
+         (select authz.traveller_name_key(t.full_name) from public.deal_travellers t
+          where t.deal_id = p_deal_id and t.seq = p_seq) then
+    raise exception 'not_found' using errcode = 'P0002';
+  end if;
+  return v_result;
 end;
 $$;
 
@@ -924,6 +913,100 @@ begin
   -- as saved (a deleted row is not_found).
   select * into v_traveller from public.deal_travellers t where t.deal_id = p_deal_id and t.seq = p_seq for share;
   if v_traveller.id is null then
+    raise exception 'not_found' using errcode = 'P0002';
+  end if;
+
+  select * into v_existing from public.traveller_id_proofs f
+  where f.deal_id = p_deal_id and f.request_id = p_request_id;
+  if v_existing.id is not null then
+    if v_existing.uploaded_by is distinct from (select auth.uid()) or v_existing.traveller_id is distinct from v_traveller.id
+       or v_existing.file_name is distinct from v_name or v_existing.mime is distinct from p_mime
+       or v_existing.size_bytes is distinct from p_size_bytes or v_existing.sha256 is distinct from v_sha then
+      raise exception 'request_conflict' using errcode = 'PT409';
+    end if;
+    -- Review D1-3: no upload path for a row that no longer waits for one.
+    return jsonb_build_object('fileId', v_existing.id, 'outcome', 'existing', 'status', v_existing.status,
+      'rowVersion', v_existing.row_version,
+      'objectPath', case when v_existing.status = 'pending_upload' then v_existing.object_path end);
+  end if;
+
+  if v_name = '' or v_name ~ '^[. ]+$'
+     or p_mime is null or p_mime not in ('application/pdf', 'image/jpeg', 'image/png', 'image/webp')
+     or p_size_bytes is null or p_size_bytes < 1 or p_size_bytes > authz.id_proof_max_bytes()
+     or v_sha !~ '^[0-9a-f]{64}$' then
+    raise exception 'evidence_rejected' using errcode = '22023';
+  end if;
+  -- Review D1-5/D1-6: failed and removed rows do not count; own token.
+  if (select count(*) from public.traveller_id_proofs f
+      where f.traveller_id = v_traveller.id and f.status in ('pending_upload', 'stored')) >= 4 then
+    raise exception 'id_proof_limit' using errcode = '55000';
+  end if;
+
+  v_path := v_deal.legal_entity_id::text || '/' || v_deal.id::text || '/' || v_traveller.id::text || '/' || v_id::text;
+  insert into public.traveller_id_proofs
+    (id, deal_id, legal_entity_id, traveller_id, traveller_seq, booking_version_id, request_id, consent_by, consent_at,
+     object_path, file_name, mime, size_bytes, sha256, uploaded_by)
+  values (v_id, v_deal.id, v_deal.legal_entity_id, v_traveller.id, v_traveller.seq,
+    (authz.deal_current_version(p_deal_id)).id, p_request_id, (select auth.uid()), now(), v_path, v_name, p_mime,
+    p_size_bytes, v_sha, (select auth.uid()));
+
+  -- No file name in the audit record (it may carry a person's name).
+  perform authz.write_audit('booking.id_proof_started', v_deal.legal_entity_id, v_deal.branch_id,
+    'traveller_id_proof', v_id, null,
+    jsonb_build_object('dealId', v_deal.id, 'fileId', v_id, 'travellerSeq', v_traveller.seq,
+      'mime', p_mime, 'sizeBytes', p_size_bytes));
+  return jsonb_build_object('fileId', v_id, 'outcome', 'created', 'status', 'pending_upload', 'rowVersion', 1,
+    'objectPath', v_path);
+end;
+$$;
+
+-- The signature of release 2: the body above, with the test of the name the form showed.
+create or replace function public.traveller_id_proof_begin(
+  p_deal_id uuid, p_seq integer, p_request_id uuid, p_consent boolean, p_file_name text, p_mime text,
+  p_size_bytes integer, p_sha256 text, p_shown_name text
+) returns jsonb
+language plpgsql volatile security definer set search_path = '' as $$
+declare
+  v_deal public.deals%rowtype;
+  v_traveller public.deal_travellers%rowtype;
+  v_existing public.traveller_id_proofs%rowtype;
+  v_name text := btrim(left(btrim(regexp_replace(coalesce(p_file_name, ''), '[^A-Za-z0-9._ -]', '_', 'g')), 120));
+  v_sha text := lower(btrim(coalesce(p_sha256, '')));
+  v_id uuid := gen_random_uuid();
+  v_path text;
+begin
+  perform authz.refuse_removed_deal(p_deal_id);
+  select * into v_deal from public.deals d where d.id = p_deal_id for no key update;
+  if v_deal.id is null or not authz.can_edit_booking_draft(p_deal_id) then
+    raise exception 'not_authorized' using errcode = '42501';
+  end if;
+  if not authz.service_items_enabled() then
+    raise exception 'service_items_disabled' using errcode = '55000';
+  end if;
+  if authz.deal_not_active(p_deal_id) then
+    raise exception 'deal_not_active' using errcode = '55000';
+  end if;
+  if p_request_id is null then
+    raise exception 'invalid_input' using errcode = '22023', hint = 'requestId';
+  end if;
+  if p_seq is null then
+    raise exception 'invalid_input' using errcode = '22023', hint = 'seq';
+  end if;
+  -- DEC-39: the customer's consent to share this ID for this booking.
+  if p_consent is distinct from true then
+    raise exception 'consent_required' using errcode = '22023';
+  end if;
+  -- Review D3-1: FOR SHARE conflicts with the row lock of a rename or delete
+  -- (deal_travellers_save): a save waits for this upload's commit, so its
+  -- detach sees the new proof; a begin that waited for a save reads the row
+  -- as saved (a deleted row is not_found).
+  select * into v_traveller from public.deal_travellers t where t.deal_id = p_deal_id and t.seq = p_seq for share;
+  if v_traveller.id is null then
+    raise exception 'not_found' using errcode = 'P0002';
+  end if;
+  -- The form names the passenger it showed.
+  if p_shown_name is not null
+     and authz.traveller_name_key(p_shown_name) is distinct from authz.traveller_name_key(v_traveller.full_name) then
     raise exception 'not_found' using errcode = 'P0002';
   end if;
 

@@ -32,6 +32,8 @@ const REPLACED = named(releaseSql, /^create or replace function ([a-z0-9_.]+)\(/
 const ADDED = named(releaseSql, /^create function ([a-z0-9_.]+)\(/gm);
 /** Contract section 9: notices of the kind may exist, so the kind, its link and its reading rule stay. */
 const KEPT = ['authz.notice_kinds', 'authz.notice_link', 'authz.notice_row_visible'];
+/** Two of the added functions are second signatures of commands the script restores; it rebuilds them, so the release 2 app keeps working. */
+const REBUILT = ['public.traveller_id_proof_begin', 'public.traveller_identity_save'];
 const RESTORED = named(script, /^create or replace function ([a-z0-9_.]+)\(/gm);
 
 describe('the file', () => {
@@ -40,10 +42,11 @@ describe('the file', () => {
     expect(release.map(versionOf)).toEqual(['20261228000100', '20261228000300', '20261228000400', '20261228000500', '20261228000600', '20261228000700']);
   });
 
-  it('restores every function release 2 replaces, except the three of the notice kind', () => {
-    expect(REPLACED).toHaveLength(30);
-    expect(ADDED).toHaveLength(9);
-    expect(RESTORED).toEqual(REPLACED.filter((f) => !KEPT.includes(f)));
+  it('restores every function release 2 replaces, except the three of the notice kind, and rebuilds the two second signatures', () => {
+    expect(REPLACED).toHaveLength(29);
+    expect(ADDED).toHaveLength(11);
+    expect(ADDED.filter((f) => f.startsWith('public.'))).toEqual(REBUILT);
+    expect(RESTORED).toEqual([...REPLACED.filter((f) => !KEPT.includes(f)), ...REBUILT].sort());
   });
 
   it('holds the guard first and function bodies after it, and no other statement', () => {
@@ -140,7 +143,7 @@ describe('the catalogue', () => {
     await pg?.close();
   });
 
-  it('release 2 changes the thirty functions and adds nine; the comparison sees each of them', () => {
+  it('release 2 changes the twenty-nine functions and adds eleven; the comparison sees each of them', () => {
     const names = changed(before.functions, applied.functions).map((n) => n.slice(0, n.indexOf('(')));
     expect(names).toEqual([...REPLACED, ...ADDED].sort());
     expect(before.settings.length).toBeGreaterThan(5);
@@ -174,10 +177,15 @@ describe('the catalogue', () => {
     const after = await catalogue(query);
 
     // Each restored function, whole entry by whole entry.
-    const restored = (c: Catalogue) => c.functions.filter((f) => RESTORED.includes(functionName(f))
+    const known = new Set(before.functions.map((f) => f.name));
+    const restored = (c: Catalogue) => c.functions.filter((f) => RESTORED.includes(functionName(f)) && known.has(f.name)
       && !(functionName(f) === 'public.purchase_task_reassign' && f.name.endsWith('(uuid, uuid, uuid)')));
-    expect(restored(after)).toHaveLength(27);
+    expect(restored(after)).toHaveLength(26);
     expect(restored(after)).toEqual(restored(before));
+    // The two second signatures stay, with the owner, grants and settings release 2 gave them.
+    const rebuilt = (c: Catalogue) => c.functions.filter((f) => REBUILT.includes(functionName(f)) && !known.has(f.name)).map((f) => ({ ...f, definition: '' }));
+    expect(rebuilt(after)).toHaveLength(2);
+    expect(rebuilt(after)).toEqual(rebuilt(applied));
     // Nothing else differs from before release 2 but what the script keeps.
     expect(changed(before.functions, after.functions).map((n) => n.slice(0, n.indexOf('(')))).toEqual([...ADDED, ...KEPT].sort());
     expect(changed(applied.functions, after.functions).map((n) => n.slice(0, n.indexOf('(')))).toEqual(RESTORED);
@@ -287,6 +295,32 @@ describe('the commands', () => {
       expect(await files()).toEqual(['1:removed:traveller_changed', '2:stored', '3:stored', '4:stored']);
       await h.storeIdProof(OWNER, DEAL, 1);
       expect(await files()).toEqual(['1:removed:traveller_changed', '1:stored', '2:stored', '3:stored', '4:stored']);
+    });
+  });
+
+  it('the commands that name the passenger still work: the name on record saves, another name is not_found and writes nothing', async () => {
+    await asOwner(db, async () => {
+      await accepted();
+      await roll();
+      const BEGIN = 'select public.traveller_id_proof_begin($1, $2, $3, true, $4, $5, $6, $7, $8) as r';
+      const PASSPORT = 'select public.traveller_identity_save($1, $2, $3, $4::jsonb, $5) as r';
+      const begin = (name: string | null) => h.attempt(OWNER, BEGIN, [DEAL, 1, rid(), 'id-file.jpg', 'image/jpeg', 2048, 'e'.repeat(64), name]);
+      const held = async () => (await rows(`select x.row_version::text as v from public.traveller_identities x
+        join public.deal_travellers t on t.id = x.traveller_id where t.deal_id = $1 and t.seq = 1`))[0]!;
+      const passport = async (name: string | null) => h.attempt(OWNER, PASSPORT, [DEAL, 1, Number(await held()),
+        JSON.stringify({ dateOfBirth: '1990-05-17', nationality: 'Nepali', passportNumber: 'SYNPASS1', passportExpiry: '2030-01-31' }), name]);
+      const all = () => rows(`select to_jsonb(x)::text as v from public.traveller_identities x where x.deal_id = $1
+        union all select to_jsonb(f)::text from public.traveller_id_proofs f where f.deal_id = $1
+        union all select to_jsonb(v)::text from public.booking_versions v where v.deal_id = $1 order by 1`);
+      const before = await all();
+      const refused = { ok: false, error: 'not_found', code: 'P0002' };
+      expect(await begin(RENAMED.fullName)).toMatchObject(refused);
+      expect(await passport(RENAMED.fullName)).toMatchObject(refused);
+      expect(await all()).toEqual(before);
+      for (const name of [ONE!.fullName, null]) {
+        expect(await begin(name)).toMatchObject({ ok: true });
+        expect(await passport(name)).toMatchObject({ ok: true });
+      }
     });
   });
 

@@ -172,11 +172,9 @@ async function freshDeal(): Promise<string> {
 }
 
 type Outcome = { ok: boolean; result?: unknown; error?: string; code?: string; hint?: string; where?: string };
-/** `actor` null: a step of the sync, which runs as the table owner. */
-type Step = { actor: Actor | null; sql: string; params: unknown[] };
-async function begin(client: pg.Client, actor: Actor | null): Promise<void> {
+type Step = { actor: Actor; sql: string; params: unknown[] };
+async function begin(client: pg.Client, actor: Actor): Promise<void> {
   await client.query('begin');
-  if (!actor) return;
   await client.query(`select set_config('request.jwt.claims', $1, true)`, [JSON.stringify(claimsFor(actor))]);
   await client.query('set local role authenticated');
 }
@@ -230,7 +228,9 @@ const BEGIN = 'select public.traveller_id_proof_begin($1, $2, $3, true, $4, $5, 
 const FINISH = 'select public.traveller_id_proof_finish($1, $2) as r';
 const SAVE = 'select public.deal_travellers_save($1, $2, $3::jsonb) as r';
 const DISCARD = 'select public.booking_discard_draft($1, $2) as r';
-const REMOVE_DEAL = `select authz.remove_bitrix_deals(array[$1]::uuid[], 'pipeline_not_eligible') as r`;
+/** The same two commands with the name the form showed. */
+const BEGIN_SHOWN = 'select public.traveller_id_proof_begin($1, $2, $3, true, $4, $5, $6, $7, $8) as r';
+const PASSPORT_SHOWN = 'select public.traveller_identity_save($1, $2, $3, $4::jsonb, $5) as r';
 const RENAMED = 'Synthetic Person Renamed';
 const DESK_NUMBER = 'SYNPASS77';
 const SMALL_STAY = { adults: 2, children: 0 };
@@ -344,8 +344,9 @@ async function goesThroughStep(d: Draft): Promise<Step> {
 // ---------------------------------------------------------------------------
 // A pair of commands: each first, then both at once
 // ---------------------------------------------------------------------------
-type Pair = { d: Draft; left: Step; right: Step; file?: string; during?: Row[] };
-function pair(what: string, names: [string, string], make: () => Promise<Pair>, end: (p: Pair, left: Outcome, right: Outcome, atOnce: boolean) => Promise<void>): void {
+type Pair = { d: Draft; left: Step; right: Step; file?: string };
+type First = 'left' | 'right' | 'both';
+function pair(what: string, names: [string, string], make: () => Promise<Pair>, end: (p: Pair, left: Outcome, right: Outcome, first: First) => Promise<void>): void {
   describe(what, () => {
     it.each([[names[0], 'left'], [names[1], 'right']])(`%s first (${RUNS} runs): the other waits, then ends as the rule says`, async (_name, first) => {
       for (let i = 0; i < RUNS; i += 1) {
@@ -354,7 +355,7 @@ function pair(what: string, names: [string, string], make: () => Promise<Pair>, 
         noDeadlock(a, b);
         expect(a.ok, a.error).toBe(true);
         expect(secondWaited).toBe(true);
-        await (first === 'left' ? end(p, a, b, false) : end(p, b, a, false));
+        await (first === 'left' ? end(p, a, b, 'left') : end(p, b, a, 'right'));
       }
     }, TIMEOUT);
 
@@ -363,7 +364,7 @@ function pair(what: string, names: [string, string], make: () => Promise<Pair>, 
         const p = await committed(make);
         const [left, right] = await together(p.left, p.right);
         noDeadlock(left, right);
-        await end(p, left, right, true);
+        await end(p, left, right, 'both');
       }
     }, TIMEOUT);
   });
@@ -439,6 +440,40 @@ describe.skipIf(!url)('passengers of a revising draft, two sessions (skipped on 
       expect((await fileOf(file!))!.status).toBe('removed');
       expect(await stored(d.deal)).toEqual(d.before);
     });
+
+    /** Passenger 1 has another name in the draft; the form that saves still shows that name. */
+    const NOT_THE_PERSON = { ok: false, error: 'not_found', code: 'P0002' };
+    const newFiles = (deal: string) => q<{ status: string }>(
+      'select status from public.traveller_id_proofs where deal_id = $1 and traveller_seq = 1 and size_bytes = 2049', [deal]);
+
+    pair(`${kind}: ${ending} and the start of an ID upload for the name of the draft`, [ending, 'the upload'], async () => {
+      const d = await edited(kind);
+      return { d, left: await giveUpStep(d), right: { actor: OWNER, sql: BEGIN_SHOWN,
+        params: [d.deal, 1, rid(), 'id-file.jpg', 'image/jpeg', 2049, sha(), RENAMED] } };
+    }, async ({ d }, gone, upload, first) => {
+      expect(gone.ok, gone.error).toBe(true);
+      if (first === 'left') expect(upload.ok).toBe(false);
+      if (!upload.ok) expect(upload).toMatchObject(NOT_THE_PERSON);
+      // Begun in the draft: removed with it. Refused: no file at all.
+      expect(await newFiles(d.deal)).toEqual(upload.ok ? [{ status: 'removed' }] : []);
+      expect(await images(d.deal)).toEqual([]);
+      expect(await stored(d.deal)).toEqual(d.before);
+    });
+
+    pair(`${kind}: ${ending} and a passport save for the name of the draft`, [ending, 'the passport save'], async () => {
+      const d = await edited(kind);
+      const [held] = await q<{ v: number }>(`select x.row_version as v from public.traveller_identities x
+        join public.deal_travellers t on t.id = x.traveller_id where t.deal_id = $1 and t.seq = 1`, [d.deal]);
+      return { d, left: await giveUpStep(d), right: { actor: OWNER, sql: PASSPORT_SHOWN, params: [d.deal, 1, held!.v,
+        JSON.stringify({ dateOfBirth: '1985-02-03', nationality: 'Indian', passportNumber: 'SYNPASS88', passportExpiry: '2030-01-31' }), RENAMED] } };
+    }, async ({ d }, gone, saved, first) => {
+      expect(gone.ok, gone.error).toBe(true);
+      if (first === 'left') expect(saved.ok).toBe(false);
+      if (!saved.ok) expect(saved).toMatchObject(NOT_THE_PERSON);
+      // Whichever came first, the accepted passport is the one on record.
+      expect(await images(d.deal)).toEqual([]);
+      expect(await stored(d.deal)).toEqual(d.before);
+    });
   }
 
   for (const [what, seqNo, edits] of [['removes', 3, { 3: null }], ['renames', 2, { 2: { fullName: RENAMED } }]] as
@@ -465,70 +500,4 @@ describe.skipIf(!url)('passengers of a revising draft, two sessions (skipped on 
     // A file of the accepted passenger: it stays until the fix is submitted.
     expect(await fileOf(file!)).toEqual({ status: 'stored', draft: null });
   });
-
-  /** The nightly step finds this one draft of a removed Deal and settles it. */
-  async function nightly(): Promise<void> {
-    const [night] = await committed(() => h.owner<{ r: Row }>('select authz.draft_passenger_images_sweep() as r'));
-    expect(night!.r).toMatchObject({ restored: 1, failed: 0 });
-  }
-  /** The removal left the draft alone: its passengers and file are as they were, and no failure is recorded. */
-  async function leftForTheNight(d: Draft, file: string, during: Row[]): Promise<void> {
-    expect(await images(d.deal)).toEqual([1, 2]);
-    expect(await stored(d.deal)).toEqual(during);
-    expect(await fileOf(file)).toEqual({ status: 'stored', draft: d.versionId });
-    expect(await q(`select 1 from public.audit_events where action = 'booking.passenger_restore_failed' and target_id = $1`, [d.versionId])).toEqual([]);
-  }
-
-  /** An edited fix with a file of its own, on a Deal that came from Bitrix (only such a Deal is removed by the sync). */
-  async function imported(): Promise<Draft & { file: string; during: Row[] }> {
-    const d = await edited('fix');
-    const file = await attach(d.deal, 2);
-    await h.liveDeal(d.deal);
-    return { ...d, file, during: await stored(d.deal) };
-  }
-
-  pair('the removal of the Deal by the sync and a discard', ['the removal', 'the discard'], async () => {
-    const d = await imported();
-    return { d, left: { actor: null, sql: REMOVE_DEAL, params: [d.deal] }, right: await giveUpStep(d), file: d.file, during: d.during };
-  }, async ({ d, file, during }, removal, discard, atOnce) => {
-    expect(removal.ok, removal.error).toBe(true);
-    expect(removal.result).toBe(1);
-    if (!discard.ok) expect(discard).toMatchObject({ error: 'deal_removed', code: '55000' });
-    expect(await statusOf(d.versionId)).toBe(discard.ok ? 'discarded' : 'draft');
-    if (atOnce && !discard.ok && (await images(d.deal)).length > 0) {
-      // The discard held the draft when the removal came, so the removal passed it by; the discard then found the Deal
-      // removed and was refused. The draft is whole, and the nightly step settles it.
-      await leftForTheNight(d, file!, during!);
-      await nightly();
-    }
-    expect(await images(d.deal)).toEqual([]);
-    expect((await fileOf(file!))!.status).toBe('removed');
-    expect(await stored(d.deal)).toEqual(d.before);
-  });
-
-  it(`a Deal removed while another session holds its draft (${RUNS} runs): the removal does not wait, and the nightly step restores the passengers`, async () => {
-    for (let i = 0; i < RUNS; i += 1) {
-      const d = await committed(imported);
-      let removal: Outcome | undefined;
-      await c1.query('begin');
-      try {
-        await c1.query('select 1 from public.booking_versions where id = $1 for update', [d.versionId]);
-        await c2.query('begin');
-        // A wait for the held draft shows here as 55P03.
-        await c2.query(`set local lock_timeout = '2s'`);
-        removal = await attempt(c2, { actor: null, sql: REMOVE_DEAL, params: [d.deal] });
-        await c2.query(removal.ok ? 'commit' : 'rollback');
-      } finally {
-        await c1.query('rollback');
-      }
-      expect(removal).toEqual({ ok: true, result: 1 });
-      expect(await q('select removed_at is not null as removed from public.deals where id = $1', [d.deal])).toEqual([{ removed: true }]);
-      await leftForTheNight(d, d.file, d.during);
-      await nightly();
-      expect(await images(d.deal)).toEqual([]);
-      expect(await stored(d.deal)).toEqual(d.before);
-      expect((await fileOf(d.file))!.status).toBe('removed');
-      expect(await statusOf(d.versionId)).toBe('draft');
-    }
-  }, TIMEOUT);
 });

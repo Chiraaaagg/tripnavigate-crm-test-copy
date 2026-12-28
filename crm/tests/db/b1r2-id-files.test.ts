@@ -31,6 +31,8 @@ const h = auditHelpers(() => db);
 const { one, owner } = h;
 
 const BEGIN = 'select public.traveller_id_proof_begin($1, $2, $3, true, $4, $5, $6, $7) as r';
+/** The same command with the name the form showed. */
+const BEGIN_SHOWN = 'select public.traveller_id_proof_begin($1, $2, $3, true, $4, $5, $6, $7, $8) as r';
 const REMOVE = 'select public.traveller_id_proof_remove($1, $2) as r';
 const DOWNLOAD = 'select public.traveller_id_proof_authorize_download($1) as r';
 const FOR_TASK = 'select public.traveller_id_proofs_for_task($1) as r';
@@ -201,6 +203,45 @@ describe('attaching a file', () => {
   });
 });
 
+describe('the name the form showed', () => {
+  const files = async () => {
+    await resetActor(db);
+    return owner('select id, status, row_version from public.traveller_id_proofs where deal_id = $1 order by id', [DEAL]);
+  };
+  const tryBegin = (seq: number, name: string | null) => h.attempt<Begun>(OWNER, BEGIN_SHOWN, [...beginParams(seq), name]);
+  const REFUSED = { ok: false, error: 'not_found', code: 'P0002' };
+
+  it('the same name, with other capitals or spaces, begins the upload; another name is not_found and leaves no file row', async () => {
+    await asOwner(db, async () => {
+      await accepted();
+      const name = TRAVELLERS[0]!.fullName;
+      for (const shown of [name, `  ${name.toUpperCase().replace(/ /g, '  ')} `]) {
+        expect(await tryBegin(1, shown)).toMatchObject({ ok: true, value: { outcome: 'created' } });
+      }
+      const before = await files();
+      for (const shown of [RENAMED, TRAVELLERS[1]!.fullName, '']) expect(await tryBegin(1, shown)).toMatchObject(REFUSED);
+      // A person without a right to the booking form learns nothing about the name.
+      for (const shown of [name, RENAMED]) await h.refused(ACC, BEGIN_SHOWN, [...beginParams(1), shown], 'not_authorized', '42501');
+      expect(await files()).toEqual(before);
+      expect(await tryBegin(1, null)).toMatchObject({ ok: true, value: { outcome: 'created' } });
+      expect(await begin(2)).toMatchObject({ outcome: 'created' });
+    });
+  });
+
+  it.each(KINDS)('in a %s a renamed passenger takes files under the name of the draft only', async (kind) => {
+    await asOwner(db, async () => {
+      const d = await openDraftOf(kind);
+      await renamed(d, 1);
+      const before = await files();
+      expect(await tryBegin(1, TRAVELLERS[0]!.fullName)).toMatchObject(REFUSED);
+      expect(await files()).toEqual(before);
+      const begun = await tryBegin(1, RENAMED);
+      expect(begun).toMatchObject({ ok: true, value: { outcome: 'created' } });
+      if (begun.ok) expect((await fileRow(begun.value.fileId)).draft_version_id).toBe(d.versionId);
+    });
+  });
+});
+
 describe('readiness and the list of the booking form', () => {
   it.each(KINDS)('in a %s a passenger under another name needs an ID file attached in this draft; the others keep theirs', async (kind) => {
     await asOwner(db, async () => {
@@ -349,14 +390,14 @@ describe('the copy to Bitrix', () => {
       `select status, last_error_code, id_proof_id as proof from public.bitrix_id_proof_copy_jobs where deal_id = $1 order by created_at, id`, [deal]);
   };
   /** An imported Deal with one stored file, which is then made a file of its open draft (SYNTHETIC FIXTURE STEP). */
-  async function draftFile(): Promise<{ deal: string; file: string }> {
+  async function draftFile(): Promise<{ deal: string; file: string; versionId: string }> {
     await resetActor(db);
     await owner('update public.integration_intake_config set bitrix_id_proof_copy = true where id = $1', [CONFIG]);
     const deal = await h.insertRealDeal('C7:NEW', 7, 991501);
     const { versionId } = await h.draftWithTravellers(OWNER, deal);
     const file = await h.storeIdProof(OWNER, deal, 1);
     await owner('update public.traveller_id_proofs set draft_version_id = $2 where id = $1', [file, versionId]);
-    return { deal, file };
+    return { deal, file, versionId };
   }
 
   it('the job of a stored draft file waits and holds up no other file of the Deal; it is handed out once the file is ordinary', async () => {
@@ -376,12 +417,66 @@ describe('the copy to Bitrix', () => {
     });
   });
 
-  it('the job of a removed draft file is cancelled', async () => {
+  /** SYNTHETIC FIXTURE STEPS: a file goes with a changed name; a file is one of the draft, or an ordinary one. */
+  const takeOff = async (file: string) => {
+    await resetActor(db);
+    await owner(`update public.traveller_id_proofs set status = 'removed', removed_reason = 'traveller_changed', removed_at = now() where id = $1`, [file]);
+  };
+  const ofDraft = async (file: string, versionId: string | null) => {
+    await resetActor(db);
+    await owner('update public.traveller_id_proofs set draft_version_id = $2 where id = $1', [file, versionId]);
+  };
+  // h.storeIdProof stores the same content each time, so every file of passenger 1 below is the same scan.
+
+  it('the job of a removed draft file is cancelled; the same scan stored later is copied after all', async () => {
     await asOwner(db, async () => {
       const { deal, file } = await draftFile();
-      await owner(`update public.traveller_id_proofs set status = 'removed', removed_reason = 'traveller_changed', removed_at = now() where id = $1`, [file]);
+      await takeOff(file);
       expect(await claim()).toEqual([]);
       expect(await jobs(deal)).toEqual([{ status: 'cancelled', last_error_code: 'proof_removed', proof: file }]);
+      const again = await h.storeIdProof(OWNER, deal, 1);
+      expect(await jobs(deal)).toEqual([{ status: 'pending', last_error_code: null, proof: again }]);
+      expect((await claim()).map((j) => j.travellerSeq)).toEqual([1]);
+    });
+  });
+
+  it('the same scan attached again in the draft takes the job over; it is handed out once the file is ordinary', async () => {
+    await asOwner(db, async () => {
+      const { deal, file, versionId } = await draftFile();
+      await takeOff(file);
+      const again = await h.storeIdProof(OWNER, deal, 1);
+      await ofDraft(again, versionId);
+      expect(await claim()).toEqual([]);
+      expect(await jobs(deal)).toEqual([{ status: 'pending', last_error_code: null, proof: again }]);
+      expect(await claim()).toEqual([]);
+      await ofDraft(again, null);
+      expect((await claim()).map((j) => j.travellerSeq)).toEqual([1]);
+      expect(await jobs(deal)).toEqual([{ status: 'pending', last_error_code: null, proof: again }]);
+    });
+  });
+
+  it('two files with the same scan have one job; when its file goes it follows the other one, an ordinary file first, and is handed out once', async () => {
+    await asOwner(db, async () => {
+      const { deal, file, versionId } = await draftFile();
+      const inDraft = await h.storeIdProof(OWNER, deal, 1);
+      await ofDraft(inDraft, versionId);
+      const ordinary = await h.storeIdProof(OWNER, deal, 1);
+      expect(await jobs(deal)).toEqual([{ status: 'pending', last_error_code: null, proof: file }]);
+      await takeOff(file);
+      expect(await claim()).toEqual([]);
+      expect(await jobs(deal)).toEqual([{ status: 'pending', last_error_code: null, proof: ordinary }]);
+      expect((await claim()).map((j) => j.travellerSeq)).toEqual([1]);
+      expect(await claim()).toEqual([]);
+    });
+  });
+
+  it('the same scan of another passenger is not taken over', async () => {
+    await asOwner(db, async () => {
+      const { deal, file } = await draftFile();
+      const other = await h.storeIdProof(OWNER, deal, 2);
+      await takeOff(file);
+      expect((await claim()).map((j) => j.travellerSeq)).toEqual([2]);
+      expect((await jobs(deal)).map((j) => [j.proof, j.status]).sort()).toEqual([[file, 'cancelled'], [other, 'pending']].sort());
     });
   });
 });
@@ -395,7 +490,8 @@ describe('access', () => {
       for (const s of ['authz.draft_view_allowed(uuid)', 'authz.id_proof_counts_in_draft(public.traveller_id_proofs)', 'authz.accepted_passengers(uuid)']) {
         expect(await rights(s), s).toEqual({ anon: false, staff: false, service: false });
       }
-      for (const s of ['traveller_id_proof_begin(uuid, integer, uuid, boolean, text, text, integer, text)', 'traveller_id_proof_remove(uuid, integer)',
+      for (const s of ['traveller_id_proof_begin(uuid, integer, uuid, boolean, text, text, integer, text)',
+        'traveller_id_proof_begin(uuid, integer, uuid, boolean, text, text, integer, text, text)', 'traveller_id_proof_remove(uuid, integer)',
         'intake_checklist(uuid)', 'traveller_id_proofs_for_task(uuid)', 'traveller_id_proofs_for_deal(uuid)', 'deal_documents_list(uuid)',
         'traveller_id_proof_authorize_download(uuid)']) {
         expect(await rights(`public.${s}`), s).toEqual({ anon: false, staff: true, service: false });

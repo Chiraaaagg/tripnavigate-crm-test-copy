@@ -34,10 +34,15 @@ const NEW_FUNCTIONS = [
   'authz.draft_passengers_settle(uuid, text)',
   'authz.draft_passenger_images_sweep()',
   'authz.traveller_identity_current(uuid, integer)',
-  'authz.traveller_identity_write(uuid, integer, integer, jsonb, text)',
+  'authz.traveller_identity_write(uuid, integer, integer, jsonb, text, text)',
   'authz.draft_view_allowed(uuid)',
   'authz.id_proof_counts_in_draft(public.traveller_id_proofs)',
   'authz.accepted_passengers(uuid)',
+];
+/** The two commands that also take the name the form showed: signed-in staff only, as the ones without it. */
+const NEW_COMMANDS = [
+  'public.traveller_id_proof_begin(uuid, integer, uuid, boolean, text, text, integer, text, text)',
+  'public.traveller_identity_save(uuid, integer, integer, jsonb, text)',
 ];
 const WRITERS = [
   'authz.draft_passengers_settle', 'authz.traveller_age_sync', 'authz.traveller_id_proofs_detach', 'authz.traveller_identity_write',
@@ -154,6 +159,15 @@ describe('the stored accepted passengers', () => {
       where has_function_privilege(r.role, f::regprocedure, 'EXECUTE')`, [API_ROLES, NEW_FUNCTIONS])).toEqual([]);
   });
 
+  it('are reached through two new commands, which signed-in staff alone may run', async () => {
+    expect(await sql(`select f, r.role from unnest($1::text[]) f cross join unnest($2::text[]) r(role)
+      where has_function_privilege(r.role, f::regprocedure, 'EXECUTE') order by 1`, [NEW_COMMANDS, API_ROLES]))
+      .toEqual(NEW_COMMANDS.map((f) => ({ f, role: 'authenticated' })));
+    expect(await sql(`select p.oid::regprocedure::text as f from pg_proc p
+      where p.oid = any($1::regprocedure[]::oid[]) and (not p.prosecdef or p.pronargdefaults > 0 or p.proconfig is distinct from array['search_path=""'])`,
+    [NEW_COMMANDS])).toEqual([]);
+  });
+
   it('cannot be read by a desk while a draft holds them', async () => {
     await asOwner(db, async () => {
       await editedDraft('fix', [SMALL_HOTEL, VISA_ITEM]);
@@ -214,6 +228,34 @@ describe.each(KINDS)('what the desks read during an open %s', (kind) => {
   }, TIMEOUT);
 });
 
+describe('a refused passport save of a desk', () => {
+  it('says which field, and nothing of the row the draft holds', async () => {
+    await asOwner(db, async () => {
+      await editedDraft('fix', [SMALL_HOTEL, VISA_ITEM]);
+      // Sales gives passenger 2 a marriage date and an e-mail address in the draft; the desk then corrects the date of birth.
+      await one(OWNER, VSQL.identity, [DEAL, 2, 2, JSON.stringify({ dateOfBirth: '1990-05-17', nationality: 'Indian', passportNumber: DRAFT_NUMBER,
+        passportExpiry: '2030-01-31', dateOfMarriage: '2015-02-14', email: 'draft@example.test' })]);
+      const rows = () => sql<{ j: string }>(`select to_jsonb(x)::text as j from public.traveller_identities x where x.deal_id = $1
+        union all select to_jsonb(m)::text from ${TABLE} m where m.deal_id = $1 order by 1`, [DEAL]);
+      const before = await rows();
+      await db.exec('savepoint refused_save');
+      let refused: { code?: string; message?: string; hint?: string; detail?: string; where?: string } | null = null;
+      try {
+        await one(VISA_DESK, VSQL.identity, [DEAL, 2, 2, JSON.stringify({ dateOfBirth: '2016-03-01', nationality: 'Indian',
+          passportNumber: DESK_NUMBER, passportExpiry: '2030-01-31' })]);
+      } catch (e) {
+        refused = e as NonNullable<typeof refused>;
+      }
+      await db.exec('rollback to savepoint refused_save');
+      expect(refused).toMatchObject({ code: '22023', message: 'invalid_input', hint: 'dateOfMarriage' });
+      expect(refused!.detail ?? '').toBe('');
+      const said = [refused!.message, refused!.hint, refused!.detail].join(' ');
+      for (const needle of [DRAFT_NUMBER, 'draft@example.test', '2015-02-14', '1990-05-17', '2030-01-31']) expect(said.includes(needle), needle).toBe(false);
+      expect(await rows()).toEqual(before);
+    });
+  }, TIMEOUT);
+});
+
 describe('the history rows of this release', () => {
   /** The keys each history row may hold: ids, numbers, counts, field names and outcomes. */
   const ALLOWED: Record<string, string[]> = {
@@ -223,7 +265,6 @@ describe('the history rows of this release', () => {
     'booking.id_proof_detached': ['dealId', 'fileId', 'reason'],
     'booking.passenger_images_settled': ['dealId', 'versionNo', 'outcome', 'touched', 'added', 'nameChanged', 'acceptedFilesRemoved', 'draftFilesKept'],
     'booking.passengers_restored': ['dealId', 'versionNo', 'outcome', 'restored', 'addedRemoved', 'draftFilesRemoved'],
-    'booking.passenger_restore_failed': ['source', 'sqlState'],
     'booking.passenger_images_old': ['dealId', 'versionNo', 'images', 'oldestDays'],
   };
   async function checkRows(expected: string[]): Promise<void> {
@@ -254,19 +295,17 @@ describe('the history rows of this release', () => {
     });
   }, TIMEOUT);
 
-  it('hold ids, numbers and field names only, for a draft that stays open long and a restore that is not possible', async () => {
+  it('hold ids, numbers and field names only, for a draft that stays open long on a removed Deal', async () => {
     await asOwner(db, async () => {
       const d = await editedDraft('fix', [SMALL_HOTEL, VISA_ITEM]);
-      // SYNTHETIC FIXTURE STEP: images of 31 days ago, and another person at the number of the removed passenger.
+      // SYNTHETIC FIXTURE STEP: images of 31 days ago.
       await db.exec('set local session_replication_role = replica');
       await sql(`update ${TABLE} set created_at = now() - interval '31 days' where booking_version_id = $1`, [d.versionId]);
-      await sql(`insert into public.deal_travellers (deal_id, legal_entity_id, seq, full_name, traveller_type)
-        select id, legal_entity_id, 3, $2, 'adult' from public.deals where id = $1`, [DEAL, ADDED]);
       await db.exec('set local session_replication_role = origin');
       await h.liveDeal(DEAL);
       await sql(`select authz.remove_bitrix_deals(array[$1]::uuid[], 'pipeline_not_eligible')`, [DEAL]);
       await sql('select authz.draft_passenger_images_sweep()');
-      await checkRows(['booking.passenger_restore_failed', 'booking.passenger_images_old']);
+      await checkRows(['booking.passenger_images_old']);
     });
   }, TIMEOUT);
 });

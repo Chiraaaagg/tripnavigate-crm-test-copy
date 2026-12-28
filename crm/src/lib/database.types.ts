@@ -9262,6 +9262,8 @@ isOneToOne: false
                            },
 "traveller_id_proof_begin":
 { Args: { "p_consent": boolean,"p_deal_id": string,"p_file_name": string,"p_mime": string,"p_request_id": string,"p_seq": number,"p_sha256": string,"p_size_bytes": number }; Returns: Json
+                           } |
+{ Args: { "p_consent": boolean,"p_deal_id": string,"p_file_name": string,"p_mime": string,"p_request_id": string,"p_seq": number,"p_sha256": string,"p_shown_name": string,"p_size_bytes": number }; Returns: Json
                            },
 "traveller_id_proof_finish":
 { Args: { "p_file_id": string,"p_ok": boolean }; Returns: Json
@@ -9277,6 +9279,8 @@ isOneToOne: false
                            },
 "traveller_identity_save":
 { Args: { "p_deal_id": string,"p_expected_row_version": number,"p_fields": Json,"p_seq": number }; Returns: Json
+                           } |
+{ Args: { "p_deal_id": string,"p_expected_row_version": number,"p_fields": Json,"p_seq": number,"p_shown_name": string }; Returns: Json
                            },
 "visa_application_cancellation_choice":
 { Args: { "p_application_id": string,"p_choice": string,"p_expected_row_version": number,"p_reason": string,"p_request_id": string }; Returns: Json

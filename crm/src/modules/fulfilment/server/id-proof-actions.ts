@@ -67,7 +67,7 @@ export async function uploadTravellerIdProofAction(
   if (staff === SESSION_ENDED) return fail('session');
   const parsed = parseIdProofUploadForm(formData);
   if (!parsed.ok) return fail('invalid_input', parsed.fields);
-  const { dealId, travellerSeq, requestId, consent } = parsed.value;
+  const { dealId, travellerSeq, requestId, consent, shownName } = parsed.value;
   if (!consent) return fail('consent_required', [ID_PROOF_FIELD.consent]);
   const file = formData.get(FIELD.file);
   if (!(file instanceof Blob) || file.size === 0 || file.size > ID_PROOF_MAX_BYTES) {
@@ -89,6 +89,7 @@ export async function uploadTravellerIdProofAction(
       mime: check.mime,
       sizeBytes: check.sizeBytes,
       sha256: check.sha256,
+      shownName,
     });
   } catch (error) {
     const refusal = failFrom(error, { requestId: FIELD.requestId, seq: ID_PROOF_FIELD.travellerSeq, consent: ID_PROOF_FIELD.consent, file: FIELD.file });

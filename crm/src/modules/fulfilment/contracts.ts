@@ -509,9 +509,12 @@ export const BOOK_RELIABILITY_TEXT = {
   /** Batch 1 release 2: the same confirm while a fix or a change is open (the accepted booking keeps its files until then). */
   renameRevisingTitle: "Change this passenger's name?",
   renameInChange:
-    "Changing this name replaces this passenger's ID files when the change is approved. An ID you already attached in this change is removed now. Attach the new ID before you send it. If you withdraw the change, nothing changes.",
+    "Changing this name replaces this passenger's ID files when the change is approved. An ID you already attached in this change is removed now. Attach the new ID before you send it. If this is a different person, change their passport details too. If you withdraw the change, nothing changes.",
   renameInFix:
-    "Changing this name replaces this passenger's ID files when you submit the fix. An ID you already attached in this fix is removed now. Attach the new ID before you submit. If you discard the fix, nothing changes.",
+    "Changing this name replaces this passenger's ID files when you submit the fix. An ID you already attached in this fix is removed now. Attach the new ID before you submit. If this is a different person, change their passport details too. If you discard the fix, nothing changes.",
+  /** Batch 1 release 2: a passenger Details save whose passenger is no longer the one the form showed. */
+  passengerChanged:
+    'This passenger was changed or removed after the page loaded. Nothing was saved. Reload the page and check the passenger before you save again.',
   /** Batch 1 release 2: the remove confirm while a fix or a change is open. */
   removeInChange:
     'If this passenger is on the accepted booking, they stay on it until the change is approved. To undo this, withdraw the change. If you add the person again later, they get a new number, and their ID, passport details and visa papers must be entered again.',

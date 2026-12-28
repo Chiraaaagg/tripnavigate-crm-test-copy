@@ -14,7 +14,7 @@ import { SQL as VSQL } from './visa-e-support';
  * confirmed) holds its own passengers; the accepted ones stay for the desks
  * until the draft is submitted or applied, and come back when it is given up.
  *
- * The cases carry the numbers J1 to J15 of the release contract. Every case
+ * The cases carry the numbers J1 to J17 of the release contract. Every case
  * runs in its own rolled-back transaction; synthetic data only.
  */
 
@@ -30,6 +30,9 @@ const h = auditHelpers(() => db);
 const { one } = h;
 
 const BEGIN = 'select public.traveller_id_proof_begin($1, $2, $3, true, $4, $5, $6, $7) as r';
+/** The same two commands with the name the form showed. */
+const BEGIN_SHOWN = 'select public.traveller_id_proof_begin($1, $2, $3, true, $4, $5, $6, $7, $8) as r';
+const PASSPORT_SHOWN = 'select public.traveller_identity_save($1, $2, $3, $4::jsonb, $5) as r';
 const FINISH = 'select public.traveller_id_proof_finish($1, $2) as r';
 const DOWNLOAD = 'select public.traveller_id_proof_authorize_download($1) as r';
 const FOR_TASK = 'select public.traveller_id_proofs_for_task($1) as r';
@@ -140,11 +143,11 @@ async function giveUp(d: Draft, by: Actor = OWNER): Promise<void> {
 // ---------------------------------------------------------------------------
 // ID files
 // ---------------------------------------------------------------------------
-const begin = (seq: number) => one<Begun>(OWNER, BEGIN, [DEAL, seq, rid(), 'id-file.jpg', 'image/jpeg', 2048, sha()]);
+const begin = (seq: number, content = sha()) => one<Begun>(OWNER, BEGIN, [DEAL, seq, rid(), 'id-file.jpg', 'image/jpeg', 2048, content]);
 const uploaded = (file: Begun) => sql(
   `insert into storage.objects (bucket_id, name, metadata) values ('traveller-id-proofs', $1, jsonb_build_object('size', 2048::bigint))`, [file.objectPath]);
-async function attach(seq: number): Promise<string> {
-  const file = await begin(seq);
+async function attach(seq: number, content?: string): Promise<string> {
+  const file = await begin(seq, content);
   await uploaded(file);
   expect(await one(OWNER, FINISH, [file.fileId, true])).toMatchObject({ status: 'stored' });
   return file.fileId;
@@ -536,6 +539,29 @@ describe.each(KINDS)('the copy of an ID file to Bitrix, in a %s', (kind) => {
     });
   }, TIMEOUT);
 
+  it('J13: a scan attached, the spelling of the name corrected and the same scan attached again: it is copied once after the submit', async () => {
+    await asOwner(db, async () => {
+      const b = await accepted();
+      const origin = await originOf();
+      await origin.off();
+      const d = await open(kind, b);
+      await origin.on();
+      const scan = sha();
+      await save(d, { 1: { fullName: RENAMED } });
+      const first = await attach(1, scan);
+      await save(d, { 1: { fullName: RENAMED_AGAIN } });
+      expect(await file(first)).toMatchObject({ status: 'removed', reason: 'traveller_changed' });
+      const again = await attach(1, scan);
+      expect(await claimed()).toEqual([]);
+      expect(await jobs()).toEqual([{ proof: again, status: 'pending', code: null }]);
+      await origin.off();
+      await submit(d);
+      await origin.on();
+      expect(await claimed()).toEqual([again]);
+      expect(await claimed()).toEqual([]);
+    });
+  }, TIMEOUT);
+
   it('J13: the job of a draft file is cancelled after the draft is given up, and the accepted file is still copied', async () => {
     await asOwner(db, async () => {
       const b = await accepted();
@@ -569,6 +595,37 @@ describe.each(KINDS)('the copy of an ID file to Bitrix, in a %s', (kind) => {
       await origin.on();
       expect(await claimed()).toEqual([]);
       for (const id of [acceptedFile, own]) expect(await jobOf(id)).toMatchObject({ status: 'cancelled', code: 'proof_removed' });
+    });
+  }, TIMEOUT);
+});
+
+describe.each(KINDS)('a form that still shows the name of a draft that was given up, after a %s', (kind) => {
+  it('J16: an ID upload for the replacement is refused, and there is no file row', async () => {
+    await asOwner(db, async () => {
+      const d = await openDraft(kind);
+      await save(d, { 1: { fullName: RENAMED } });
+      await giveUp(d);
+      const before = await everything();
+      await h.refused(OWNER, BEGIN_SHOWN, [DEAL, 1, rid(), 'id-file.jpg', 'image/jpeg', 2048, sha(), RENAMED], 'not_found', 'P0002');
+      expect(await everything()).toEqual(before);
+      expect(await one(OWNER, BEGIN_SHOWN, [DEAL, 1, rid(), 'id-file.jpg', 'image/jpeg', 2048, sha(), TRAVELLERS[0]!.fullName]))
+        .toMatchObject({ outcome: 'created' });
+    });
+  }, TIMEOUT);
+
+  it('J17: a passport save for the replacement is refused, and the accepted passport is unchanged', async () => {
+    await asOwner(db, async () => {
+      const d = await openDraft(kind);
+      await save(d, { 1: { fullName: RENAMED } });
+      await giveUp(d);
+      const before = await everything();
+      const held = (await passport(1))!;
+      const params = (name: string) => [DEAL, 1, held.row_version, JSON.stringify(details(1, { passportNumber: DRAFT_NUMBER })), name];
+      expect(await h.attempt(OWNER, PASSPORT_SHOWN, params(RENAMED))).toMatchObject({ ok: false, error: 'not_found', code: 'P0002' });
+      expect(await passport(1)).toEqual(held);
+      expect(await everything()).toEqual(before);
+      expect(await h.attempt(OWNER, PASSPORT_SHOWN, params(TRAVELLERS[0]!.fullName))).toMatchObject({ ok: true });
+      expect(await passport(1)).toMatchObject({ passport_number: DRAFT_NUMBER });
     });
   }, TIMEOUT);
 });

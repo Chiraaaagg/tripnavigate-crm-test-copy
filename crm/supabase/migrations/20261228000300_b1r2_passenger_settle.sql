@@ -8,8 +8,8 @@
 --     accepted one (the accepted files of a renamed or removed passenger go, the files
 --     attached in the draft stay); 'given_up' and 'deal_removed' put the passenger rows and
 --     passport rows back from the images and remove the files attached in the draft.
---   authz.draft_passenger_images_sweep(): nightly; settles drafts of removed Deals and
---     writes one history row for a draft that has held images for more than 30 days.
+--   authz.draft_passenger_images_sweep(): nightly; writes one history row for a draft that
+--     has held images for more than 30 days.
 --
 -- Replaced (same signature, attributes and grants; changed lines marked
 -- "B1R2 (20261228000300)"):
@@ -19,18 +19,21 @@
 --     20261119000300_b11_revision.sql:1158-1188.
 --   authz.cr_discard_version(uuid): body copied from
 --     20261205000620_change_request_commands.sql:193-215.
---   authz.remove_bitrix_deals(uuid[], text): body copied from
---     20261119000400_b11_won_only_intake.sql:111-151. Never waits for a draft and never
---     stops because of a restore.
 --   authz.prune_machine_logs(integer, integer): body copied from
 --     20261211000200_phone_search.sql:326-419. Both answers stay as they are.
+--
+-- A Deal removed by the sync keeps its draft whole: the draft, its images and its files stay
+-- as they are, so a Deal that returns goes on where it was.
+--
+-- A later migration that tightens a check on deal_travellers or traveller_identities must first
+-- check the open images; a failed restore would name the restored row in its error.
 --
 -- A first draft never enters the settle. No refusal token is added. New hint of
 -- not_ready (55000): 'passenger_restore' (another passenger row stands at the number of an
 -- image; nothing is written). Lock order: draft, passenger rows in number order, passport
 -- rows, file rows, image rows.
 --
--- Rollback (forward-only): a NEW migration restoring the five bodies from the lines above,
+-- Rollback (forward-only): a NEW migration restoring the four bodies from the lines above,
 -- once no image row and no open draft file exists.
 -- Apply history: run on no database yet (tests run in CI only, on the public test copy).
 
@@ -43,6 +46,8 @@ set local lock_timeout = '15s';
 
 -- The caller holds the version's row lock; for 'deal_removed' the function takes it, without
 -- waiting. 'applied' is called while the version is a draft, 'given_up' after it has left draft.
+-- No code calls 'deal_removed'. It is run by hand, as an approved step on the database, for a
+-- removed Deal that will not return and before a rollback of this release.
 create function authz.draft_passengers_settle(p_version uuid, p_outcome text) returns jsonb
 language plpgsql volatile security definer set search_path = '' as $$
 declare
@@ -184,33 +189,15 @@ revoke all on function authz.draft_passengers_settle(uuid, text) from public, an
 -- 2. The nightly step (contract 4.7)
 -- ===========================================================================
 
--- Nothing is deleted because of its age: the history row asks a person to settle the draft.
+-- Nothing is restored or deleted here. A history row asks a person to look at a draft whose images
+-- are older than 30 days, a removed or cancelled Deal included.
 create function authz.draft_passenger_images_sweep() returns jsonb
 language plpgsql volatile security definer set search_path = '' as $$
 declare
   v_row record;
-  v_restored integer := 0;
-  v_failed integer := 0;
   v_reported integer := 0;
   v_open integer;
 begin
-  for v_row in
-    select v.id, v.legal_entity_id, v.branch_id
-    from public.booking_versions v join public.deals d on d.id = v.deal_id
-    where d.removed_at is not null
-      and exists (select 1 from authz.booking_draft_passenger_images m where m.booking_version_id = v.id)
-    order by v.id
-  loop
-    begin
-      if (authz.draft_passengers_settle(v_row.id, 'deal_removed') ->> 'settled')::boolean then
-        v_restored := v_restored + 1;
-      end if;
-    exception when others then
-      v_failed := v_failed + 1;
-      perform authz.write_audit('booking.passenger_restore_failed', v_row.legal_entity_id, v_row.branch_id, 'booking_version',
-        v_row.id, null, jsonb_build_object('source', 'nightly', 'sqlState', sqlstate));
-    end;
-  end loop;
   for v_row in
     select v.id, v.legal_entity_id, v.branch_id, v.deal_id, v.version_no, g.images, g.oldest
     from (select m.booking_version_id, count(*)::integer as images, min(m.created_at) as oldest
@@ -228,7 +215,7 @@ begin
         'oldestDays', floor(extract(epoch from now() - v_row.oldest) / 86400)::integer));
   end loop;
   select count(distinct m.booking_version_id) into v_open from authz.booking_draft_passenger_images m;
-  return jsonb_build_object('restored', v_restored, 'failed', v_failed, 'reported', v_reported, 'openVersions', v_open);
+  return jsonb_build_object('reported', v_reported, 'openVersions', v_open);
 end;
 $$;
 revoke all on function authz.draft_passenger_images_sweep() from public, anon, authenticated, service_role;
@@ -361,69 +348,7 @@ end;
 $$;
 
 -- ===========================================================================
--- 6. Deal removed by the sync (contract 4.6)
--- ===========================================================================
-
--- Replaces 20261119000400_b11_won_only_intake.sql:111 (latest body; changed lines marked).
-create or replace function authz.remove_bitrix_deals(p_ids uuid[], p_reason text) returns integer
-language plpgsql volatile security definer set search_path = '' as $$
-declare
-  v_ids uuid[];
-  v_entity uuid;
-  v_ver uuid;  -- B1R2 (20261228000300)
-begin
-  if p_reason is null or p_reason not in ('before_sync_date', 'pipeline_not_eligible', 'stage_not_eligible',
-                                         -- B1.1d
-                                         'outside_entry_stage') then
-    raise exception 'invalid removal reason' using errcode = '22023';
-  end if;
-  -- Lock the Deals in id order before reading their owner and assignees.
-  select array_agg(x.id order by x.id), min(x.legal_entity_id::text)::uuid into v_ids, v_entity
-  from (
-    select d.id, d.legal_entity_id from public.deals d
-    where d.id = any (p_ids) and d.removed_at is null and not d.is_synthetic
-    order by d.id
-    for update
-  ) x;
-  if v_ids is null then
-    return 0;
-  end if;
-  insert into public.deal_removal_participants
-    (deal_id, legal_entity_id, user_id, participation, removed_at, removed_reason)
-  select d.id, d.legal_entity_id, d.owner_user_id, 'owner', now(), p_reason
-  from public.deals d
-  where d.id = any (v_ids) and d.owner_user_id is not null
-  union
-  select a.deal_id, a.legal_entity_id, a.user_id, a.assignment_kind, now(), p_reason
-  from public.deal_assignments a
-  where a.deal_id = any (v_ids) and a.ended_at is null
-  on conflict do nothing;
-  update public.deals d
-  set removed_at = now(), removed_reason = p_reason, owner_user_id = null
-  where d.id = any (v_ids);
-  update public.deal_assignments a set ended_at = now()
-  where a.deal_id = any (v_ids) and a.ended_at is null;
-  -- B1R2 (20261228000300): passengers held by an open draft of a removed Deal go back to the
-  -- accepted record. A draft that is busy, or a restore that fails, is left for the nightly step.
-  for v_ver in
-    select v.id from public.booking_versions v
-    where v.deal_id = any (v_ids) and v.status = 'draft' and v.service_type = 'package' and v.revises_version_id is not null
-    order by v.id
-  loop
-    begin
-      perform authz.draft_passengers_settle(v_ver, 'deal_removed');
-    exception when others then
-      perform authz.write_audit('booking.passenger_restore_failed', v_entity, null, 'booking_version', v_ver, null,
-        jsonb_build_object('source', 'deal_removed', 'sqlState', sqlstate));
-    end;
-  end loop;
-  perform authz.touch_deal_list(v_entity, cardinality(v_ids), 0);
-  return cardinality(v_ids);
-end;
-$$;
-
--- ===========================================================================
--- 7. Nightly prune (contract 4.7)
+-- 6. Nightly prune (contract 4.7)
 -- ===========================================================================
 
 -- Replaces 20261211000200_phone_search.sql:326 (latest body; changed lines marked).
@@ -448,7 +373,7 @@ begin
   -- schedule's retention), so it is pruned before the policy is read, even without a schedule row.
   v_phone := authz.prune_phone_search_log(v_batch);
 
-  -- B1R2 (20261228000300): passenger images of removed Deals and of long-open drafts. Never stops the prune.
+  -- B1R2 (20261228000300): one history row for a draft that holds images for long. Never stops the prune.
   begin
     perform authz.draft_passenger_images_sweep();
   exception when others then

@@ -345,6 +345,17 @@ export interface TravellerIdentityForm {
   /** Identity row version; 0 when no row exists yet. */
   expectedRowVersion: number;
   fields: TravellerIdentityFields & IdentityExtraKeys;
+  /** The passenger the form showed (absent when the form sent no usable name). */
+  shownName?: string;
+}
+
+/** Batch 1 release 2: the name of the passenger the form showed, set by the passengers card. */
+export const SHOWN_NAME_FIELD = 'shownName';
+
+/** Trimmed, at most 120 characters. No name or a longer one: nothing is sent, and it is never a field error. */
+function readShownName(formData: FormData): { shownName?: string } {
+  const name = value(formData, SHOWN_NAME_FIELD).trim();
+  return name !== '' && name.length <= 120 ? { shownName: name } : {};
 }
 
 /** Booking form passenger extras in the Details drawer (absent from the post = unchanged). */
@@ -409,6 +420,7 @@ export function parseTravellerIdentityForm(formData: FormData, today: string = n
         passportExpiry: passportExpiry ?? null,
         ...extras,
       },
+      ...readShownName(formData),
     },
   };
 }
@@ -805,6 +817,8 @@ export interface IdProofUploadForm {
   requestId: string;
   /** DEC-39: true only when the consent box was ticked; the action refuses (consent_required) before any call otherwise. */
   consent: boolean;
+  /** The passenger the form showed (absent when the form sent no usable name). */
+  shownName?: string;
 }
 
 /** dealId, travellerSeq, requestId and the consent tick; the file itself is checked by checkEvidenceFile in the action. */
@@ -815,7 +829,7 @@ export function parseIdProofUploadForm(formData: FormData): ParsedForm<IdProofUp
   const travellerSeq = /^[1-9][0-9]{0,2}$/.test(raw) && Number(raw) <= MAX_TRAVELLERS ? Number(raw) : null;
   if (travellerSeq === null) fields.push(ID_PROOF_FIELD.travellerSeq);
   if (fields.length > 0) return { ok: false, fields: [...new Set(fields)] };
-  return { ok: true, value: { dealId: dealId!, travellerSeq: travellerSeq!, requestId: requestId!, consent: checkbox(formData, ID_PROOF_FIELD.consent) } };
+  return { ok: true, value: { dealId: dealId!, travellerSeq: travellerSeq!, requestId: requestId!, consent: checkbox(formData, ID_PROOF_FIELD.consent), ...readShownName(formData) } };
 }
 
 export interface IdProofRemoveForm {
