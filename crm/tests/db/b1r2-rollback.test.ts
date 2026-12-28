@@ -317,7 +317,7 @@ describe('the commands', () => {
       expect(await begin(RENAMED.fullName)).toMatchObject(refused);
       expect(await passport(RENAMED.fullName)).toMatchObject(refused);
       expect(await all()).toEqual(before);
-      for (const name of [ONE.fullName, null]) {
+      for (const name of [ONE!.fullName, null]) {
         expect(await begin(name)).toMatchObject({ ok: true });
         expect(await passport(name)).toMatchObject({ ok: true });
       }
