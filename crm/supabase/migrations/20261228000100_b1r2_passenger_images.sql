@@ -24,6 +24,8 @@
 --
 -- The first statement stops this file while a draft that follows a confirmed version is
 -- open. No refusal token and no hint is added for the app.
+-- The guard reads once. A draft opened after it is covered by the later files of this release:
+-- apply all six in one go.
 --
 -- Rollback (forward-only): a NEW migration restoring the two bodies from the lines
 -- above, once no image row and no open draft file exists. The table and the column stay.

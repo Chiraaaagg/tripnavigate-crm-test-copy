@@ -29,6 +29,9 @@
 -- New: authz.draft_view_allowed(uuid),
 --   authz.id_proof_counts_in_draft(public.traveller_id_proofs),
 --   authz.accepted_passengers(uuid). No grant to any API role.
+--   public.traveller_id_proof_begin with a ninth argument, the passenger's name as the form
+--   showed it (authenticated only, as the eight-argument one, which calls it without a name).
+--   Another name than the stored one answers not_found and nothing is written.
 --
 -- No new token. New hint of traveller_identity_locked (55000): 'accepted_file'
 -- (public.traveller_id_proof_remove). Its check is the one block between the
@@ -86,10 +89,12 @@ revoke all on function authz.accepted_passengers(uuid) from public, anon, authen
 -- 2. Commands
 -- ===========================================================================
 
--- public.traveller_id_proof_begin(uuid, integer, uuid, boolean, text, text, integer, text): from 20261206000200_conflict_code_all.sql:7517-7603
-create or replace function public.traveller_id_proof_begin(
+-- public.traveller_id_proof_begin with the name the form showed (new signature): body from
+-- 20261206000200_conflict_code_all.sql:7517-7603. No argument has a default, so a call by name with the
+-- eight older arguments reaches the function below and never this one.
+create function public.traveller_id_proof_begin(
   p_deal_id uuid, p_seq integer, p_request_id uuid, p_consent boolean, p_file_name text, p_mime text,
-  p_size_bytes integer, p_sha256 text
+  p_size_bytes integer, p_sha256 text, p_shown_name text
 ) returns jsonb
 language plpgsql volatile security definer set search_path = '' as $$
 declare
@@ -139,6 +144,12 @@ begin
   if v_traveller.id is null then
     raise exception 'not_found' using errcode = 'P0002';
   end if;
+  -- B1R2 (20261228000500): the form names the passenger it showed. Read after the Deal, the draft
+  -- and the passenger row are held, so a discard or withdraw that ran first is seen.
+  if p_shown_name is not null
+     and authz.traveller_name_key(p_shown_name) is distinct from authz.traveller_name_key(v_traveller.full_name) then
+    raise exception 'not_found' using errcode = 'P0002';
+  end if;
 
   select * into v_existing from public.traveller_id_proofs f
   where f.deal_id = p_deal_id and f.request_id = p_request_id;
@@ -184,6 +195,24 @@ begin
       'mime', p_mime, 'sizeBytes', p_size_bytes));
   return jsonb_build_object('fileId', v_id, 'outcome', 'created', 'status', 'pending_upload', 'rowVersion', 1,
     'objectPath', v_path);
+end;
+$$;
+revoke all on function public.traveller_id_proof_begin(uuid, integer, uuid, boolean, text, text, integer, text, text)
+  from public, anon, authenticated, service_role;
+grant execute on function public.traveller_id_proof_begin(uuid, integer, uuid, boolean, text, text, integer, text, text)
+  to authenticated;
+
+-- public.traveller_id_proof_begin(uuid, integer, uuid, boolean, text, text, integer, text): replaces
+-- 20261206000200_conflict_code_all.sql:7517-7603
+create or replace function public.traveller_id_proof_begin(
+  p_deal_id uuid, p_seq integer, p_request_id uuid, p_consent boolean, p_file_name text, p_mime text,
+  p_size_bytes integer, p_sha256 text
+) returns jsonb
+language plpgsql volatile security definer set search_path = '' as $$
+begin
+  -- B1R2 (20261228000500): one body; a caller that does not name the passenger gets no name test.
+  return public.traveller_id_proof_begin(p_deal_id, p_seq, p_request_id, p_consent, p_file_name, p_mime,
+    p_size_bytes, p_sha256, null);
 end;
 $$;
 
@@ -856,6 +885,7 @@ declare
   v_out jsonb := '[]'::jsonb;
   v_token uuid;
   v_deals uuid[] := '{}';
+  v_other uuid;  -- B1R2 (20261228000500)
   r record;
 begin
   if p_limit is null or p_limit not between 1 and 20 or p_lease_seconds is null or p_lease_seconds not between 30 and 900 then
@@ -863,7 +893,8 @@ begin
   end if;
   perform pg_advisory_xact_lock(hashtextextended('bitrix_id_proof_copy_claim', 0));
   for r in
-    select j.id, j.deal_id, j.status, p.status as proof_status, d.removed_at, c.id as cfg_id
+    select j.id, j.deal_id, j.status, p.status as proof_status, d.removed_at, c.id as cfg_id,
+      j.traveller_id, j.file_sha256  -- B1R2 (20261228000500)
     from public.bitrix_id_proof_copy_jobs j
     join public.traveller_id_proofs p on p.id = j.id_proof_id
     join public.deals d on d.id = j.deal_id
@@ -872,7 +903,7 @@ begin
     where j.status in ('pending', 'unknown') and j.next_attempt_at <= now()
       and (j.locked_until is null or j.locked_until < now())
       -- B1R2 (20261228000500): a file of an open draft waits; it is copied after the draft is
-      -- submitted or applied, and its job is cancelled below once the file is removed.
+      -- submitted or applied. Once the file is removed, its job is settled below.
       and (p.draft_version_id is null or p.status <> 'stored')
       -- No other job of the same Deal in flight.
       and not exists (
@@ -893,10 +924,27 @@ begin
     end if;
     if r.proof_status <> 'stored' or r.removed_at is not null then
       if r.status = 'pending' then
-        update public.bitrix_id_proof_copy_jobs j
-        set status = 'cancelled', last_error_code = case when r.removed_at is not null then 'deal_removed' else 'proof_removed' end,
-            updated_at = now()
-        where j.id = r.id;
+        -- B1R2 (20261228000500): the same scan attached again for the same passenger takes the job
+        -- over (a job is unique per Deal, passenger and content). A file outside a draft first.
+        v_other := null;
+        if r.removed_at is null then
+          select p2.id into v_other
+          from public.traveller_id_proofs p2
+          where p2.deal_id = r.deal_id and p2.traveller_id = r.traveller_id and p2.sha256 = r.file_sha256
+            and p2.status = 'stored'
+          order by (p2.draft_version_id is not null), p2.stored_at, p2.id
+          limit 1;
+        end if;
+        if v_other is not null then
+          update public.bitrix_id_proof_copy_jobs j
+          set id_proof_id = v_other, updated_at = now()
+          where j.id = r.id;
+        else
+          update public.bitrix_id_proof_copy_jobs j
+          set status = 'cancelled', last_error_code = case when r.removed_at is not null then 'deal_removed' else 'proof_removed' end,
+              updated_at = now()
+          where j.id = r.id;
+        end if;
         continue;
       end if;
     end if;

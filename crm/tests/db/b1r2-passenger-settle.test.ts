@@ -10,8 +10,9 @@ import { auditHelpers } from './audit-support';
 /**
  * Batch 1 release 2 (20261228000300): the accepted passengers when a draft that
  * follows a confirmed version ends. Submitted or applied: the draft's list is
- * the accepted one. Discarded, withdrawn, not possible or the Deal removed:
- * every passenger, passport and ID file is as before. The draft an ID file was
+ * the accepted one. Discarded, withdrawn or not possible: every passenger,
+ * passport and ID file is as before. A Deal removed by the sync keeps its draft
+ * whole, and a Deal that returns goes on with it. The draft an ID file was
  * attached in is set as table owner. Every case runs in its own rolled-back
  * transaction; synthetic data only.
  */
@@ -353,58 +354,117 @@ async function removeDeal(): Promise<void> {
   expect(await owner(`select authz.remove_bitrix_deals(array[$1]::uuid[], 'pipeline_not_eligible') as n`, [DEAL])).toEqual([{ n: 1 }]);
   expect(await owner('select removed_at is not null as removed from public.deals where id = $1', [DEAL])).toEqual([{ removed: true }]);
 }
+/** SYNTHETIC FIXTURE STEP: what every way back does to the Deal; it is synthetic again, as the booking commands of the tests expect. */
+async function returnDeal(): Promise<void> {
+  await resetActor(db);
+  await owner('update public.deals set removed_at = null, removed_reason = null where id = $1', [DEAL]);
+  await owner('select authz.set_deal_owner($1, $2)', [DEAL, OWNER.userId]);
+  await owner(`update public.deals set is_synthetic = true, source_system = null, source_portal = null, source_deal_id = null,
+    source_assigned_by_id = null where id = $1`, [DEAL]);
+}
 const sweep = async () => {
   await resetActor(db);
   return (await owner<{ r: Record<string, number> }>('select authz.draft_passenger_images_sweep() as r'))[0]!.r;
 };
+/** SYNTHETIC FIXTURE STEP: the first image was taken 31 days ago (its time is guarded, so the guard is off here). */
+async function ageFirstImage(): Promise<void> {
+  await resetActor(db);
+  await db.exec('set local session_replication_role = replica');
+  await owner(`update authz.booking_draft_passenger_images set created_at = now() - interval '31 days' where deal_id = $1 and seq = 1`, [DEAL]);
+  await db.exec('set local session_replication_role = origin');
+}
+const HISTORY = ['booking.passengers_restored', 'booking.passenger_images_settled', 'booking.passenger_images_old'];
 
 describe('a Deal removed by the sync', () => {
-  it.each<{ kind: Kind; sent: boolean }>([{ kind: 'fix', sent: false }, { kind: 'change', sent: false }, { kind: 'change', sent: true }])(
-    'the accepted passengers come back and the draft stays a draft ($kind, sent to the Manager: $sent)', async ({ kind, sent }) => {
-      await asOwner(db, async () => {
-        const d = await draftOf(kind);
-        const before = await state();
-        await edit(d);
-        await attach(d);
-        if (sent) {
-          await complete(d);
-          await send(d);
-        }
-        await removeDeal();
-        const now = await state();
-        expect(now.passengers).toEqual(before.passengers);
-        expect(now.passports).toEqual(before.passports);
-        expect(filesOf(now, idsOf(before))).toEqual(before.files);
-        expect(await images()).toEqual([]);
-        expect((await fileList()).filter((f) => f.endsWith(':draft'))).toEqual(['1:removed:traveller_changed:draft', '5:removed:traveller_removed:draft']);
-        const v = await versionOf(d.versionId);
-        expect(v.status).toBe('draft');
-        expect((await audits('booking.passengers_restored')).map((r) => r.details)).toEqual([{ dealId: DEAL, versionNo: v.version_no,
-          outcome: 'deal_removed', restored: 3, addedRemoved: 1, draftFilesRemoved: 2 }]);
-        expect(await owner(`select coalesce(current_setting('tripnavigate.change_apply', true), '') as a,
-          coalesce(current_setting('authz.passenger_draft', true), '') as f`)).toEqual([{ a: '', f: '' }]);
-      });
-    });
+  const DRAFTS: Array<{ kind: Kind; sent: boolean }> = [{ kind: 'fix', sent: false }, { kind: 'change', sent: false }, { kind: 'change', sent: true }];
+  /** A draft with every kind of edit and its own files; a change may be with the Manager. */
+  async function openDraft(kind: Kind, sent: boolean): Promise<Draft> {
+    const d = await draftOf(kind);
+    await edit(d);
+    await attach(d);
+    if (sent) {
+      await complete(d);
+      await send(d);
+    }
+    return d;
+  }
 
-  it('a restore that fails is written to the history and the removal finishes; the nightly step tries again', async () => {
+  it.each(DRAFTS)('its draft, passengers, images and files stay as they are ($kind, sent to the Manager: $sent)', async ({ kind, sent }) => {
     await asOwner(db, async () => {
-      const d = await draftOf('fix');
+      const d = await openDraft(kind, sent);
+      const before = await state();
+      await removeDeal();
+      expect(await state()).toEqual(before);
+      expect(await images()).toEqual(LIVE_IMAGES);
+      expect((await versionOf(d.versionId)).status).toBe('draft');
+      for (const action of HISTORY) expect(await audits(action), action).toEqual([]);
+    });
+  });
+
+  it.each<Kind>(['fix', 'change'])('that returns goes on with its %s: the draft\'s list becomes the accepted one', async (kind) => {
+    await asOwner(db, async () => {
+      const d = await openDraft(kind, kind === 'change');
+      if (kind === 'fix') await complete(d);
+      const asked = kind === 'change' ? await approve(d) : null;
+      await removeDeal();
+      await returnDeal();
+      expect(await images()).toEqual(LIVE_IMAGES);
+      if (asked) {
+        await h.recordReconfirm(asked.id, d.hotelTask, { newRatePaise: '10000000' });
+        expect(await statusOf(d)).toBe('applied');
+      } else {
+        await submitFix(d);
+      }
+      expect((await versionOf(d.versionId)).status).toBe('confirmed');
+      expect(await images()).toEqual([]);
+      expect((await h.passengers(d.versionId)).accepted).toEqual([`1:${RENAMED}`, '3:Synthetic Traveller Three', '4:Synthetic Traveller Four',
+        '5:Synthetic Traveller Five']);
+      expect((await h.passengers(d.versionId)).live).toEqual((await h.passengers(d.versionId)).accepted);
+      expect(await fileList()).toEqual(['1:removed:traveller_changed', '1:stored', '2:removed:traveller_removed', '3:stored', '4:stored', '5:stored']);
+    });
+  });
+
+  it('is named once by the nightly step when its images are older than 30 days; nothing is restored', async () => {
+    await asOwner(db, async () => {
+      const d = await openDraft('fix', false);
+      await removeDeal();
+      expect(await sweep()).toEqual({ reported: 0, openVersions: 1 });
+      await ageFirstImage();
+      const before = await state();
+      expect(await sweep()).toEqual({ reported: 1, openVersions: 1 });
+      expect(await sweep()).toEqual({ reported: 0, openVersions: 1 });
+      const v = await versionOf(d.versionId);
+      expect(await audits('booking.passenger_images_old')).toEqual([{ target_type: 'booking_version', target_id: d.versionId,
+        details: { dealId: DEAL, versionNo: v.version_no, images: 4, oldestDays: 31 } }]);
+      expect(await state()).toEqual(before);
+      expect(await images()).toEqual(LIVE_IMAGES);
+    });
+  });
+
+  it.each(DRAFTS)('settled by hand: the accepted passengers come back and the draft stays a draft ($kind, sent to the Manager: $sent)', async ({ kind, sent }) => {
+    await asOwner(db, async () => {
+      const d = await draftOf(kind);
       const before = await state();
       await edit(d);
-      await replaceFirst();
-      const held = await state();
+      await attach(d);
+      if (sent) {
+        await complete(d);
+        await send(d);
+      }
       await removeDeal();
-      expect(await state()).toEqual(held);
-      expect(await images()).toEqual(LIVE_IMAGES);
-      const failed = { target_type: 'booking_version', target_id: d.versionId };
-      expect(await audits('booking.passenger_restore_failed')).toEqual([{ ...failed, details: { source: 'deal_removed', sqlState: '55000' } }]);
-      expect(await sweep()).toEqual({ restored: 0, failed: 1, reported: 0, openVersions: 1 });
-      expect((await audits('booking.passenger_restore_failed'))[1]).toEqual({ ...failed, details: { source: 'nightly', sqlState: '55000' } });
-      await owner('delete from public.deal_travellers where deal_id = $1 and seq = 1', [DEAL]);
-      expect(await sweep()).toEqual({ restored: 1, failed: 0, reported: 0, openVersions: 0 });
+      await owner(`select authz.draft_passengers_settle($1, 'deal_removed')`, [d.versionId]);
       const now = await state();
-      expect([now.passengers, now.passports, now.files]).toEqual([before.passengers, before.passports, before.files]);
-      expect((await versionOf(d.versionId)).status).toBe('draft');
+      expect(now.passengers).toEqual(before.passengers);
+      expect(now.passports).toEqual(before.passports);
+      expect(filesOf(now, idsOf(before))).toEqual(before.files);
+      expect(await images()).toEqual([]);
+      expect((await fileList()).filter((f) => f.endsWith(':draft'))).toEqual(['1:removed:traveller_changed:draft', '5:removed:traveller_removed:draft']);
+      const v = await versionOf(d.versionId);
+      expect(v.status).toBe('draft');
+      expect((await audits('booking.passengers_restored')).map((r) => r.details)).toEqual([{ dealId: DEAL, versionNo: v.version_no,
+        outcome: 'deal_removed', restored: 3, addedRemoved: 1, draftFilesRemoved: 2 }]);
+      expect(await owner(`select coalesce(current_setting('tripnavigate.change_apply', true), '') as a,
+        coalesce(current_setting('authz.passenger_draft', true), '') as f`)).toEqual([{ a: '', f: '' }]);
     });
   });
 });
@@ -421,10 +481,7 @@ describe('the nightly step', () => {
       const KEYS = ['cronRuns', 'cutoff', 'dispatches', 'more', 'phoneSearches', 'retentionDays', 'status', 'workerRuns'];
       expect(Object.keys(await prune()).sort()).toEqual(KEYS);
       expect(await audits('booking.passenger_images_old')).toEqual([]);
-      // SYNTHETIC FIXTURE STEP: the first image was taken 31 days ago (its time is guarded, so the guard is off here).
-      await db.exec('set local session_replication_role = replica');
-      await owner(`update authz.booking_draft_passenger_images set created_at = now() - interval '31 days' where deal_id = $1 and seq = 1`, [DEAL]);
-      await db.exec('set local session_replication_role = origin');
+      await ageFirstImage();
       const before = await state();
       expect(Object.keys(await prune()).sort()).toEqual(KEYS);
       await owner('delete from public.integration_sync_schedule');

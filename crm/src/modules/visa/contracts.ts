@@ -393,7 +393,7 @@ export const VISA_TEXT = {
   reapplyConfirm: 'Start a new application for {name}? The rejected one stays in History.',
   /** Batch 1 release 2: a row Save while the open booking draft renames or removes this passenger. */
   passengerNameChange:
-    "Sales is changing this passenger's name or has taken them off the booking. The passport number was not saved. Save it again after the change is settled.",
+    "Sales is changing this passenger's name or has taken them off the booking. Nothing on this row was saved. Put the earlier passport number back and save the rest. Save the new number after Sales has finished.",
 } as const;
 
 /** Home rows (section 8). */

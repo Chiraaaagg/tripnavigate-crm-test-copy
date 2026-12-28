@@ -220,6 +220,7 @@ test('a change: a new name, what the desks see meanwhile, a withdraw, a passenge
 
   // 1. Rename, and a file attached for the new person.
   await openPassengers(page, dealId);
+  await firstClick(page, '1-change-rename');
   await rename(page, dealId, '1-change-rename', T.renameInChange);
   expect(await storedFiles(dealId)).toEqual(['id-1.pdf', 'id-2.pdf']);
   await attachDraftFile(page, dealId, OTHER);
@@ -230,12 +231,14 @@ test('a change: a new name, what the desks see meanwhile, a withdraw, a passenge
   const people = visa.page.getByRole('region', { name: /Passengers and documents/ }).first();
   for (const text of [ONE, TWO, ...passports]) await expect(people).toContainText(text);
   await expect(visa.page.locator('main')).not.toContainText(OTHER);
+  await firstClick(visa.page, '7-visa-a-work');
   await shots(visa.page, '7-visa-a-work', people);
   await visa.page.goto(`/app/visa/${visaTask!.id}?tab=details`);
   const visaMain = visa.page.locator('main');
   for (const text of ['id-1.pdf', 'id-2.pdf', TWO]) await expect(visaMain).toContainText(text);
   await expect(visaMain).not.toContainText(DRAFT_FILE);
   await expect(visaMain).not.toContainText(OTHER);
+  await firstClick(visa.page, '7-visa-b-id-files');
   await shots(visa.page, '7-visa-b-id-files', visaMain.getByText('id-2.pdf').first());
 
   // 10. A passport number typed for the passenger Sales is renaming.
@@ -422,11 +425,14 @@ async function newPassport(dealId: string, seq: 1 | 2) {
 const issuesOf = async (versionId: string) => (await asUser<{ issues: string[] }>(USERS.sales.id, 'select public.booking_readiness($1) as r', [versionId])).issues;
 const fileIds = async (dealId: string) => q<{ id: string; file_name: string; status: string; removed_reason: string | null }>(
   'select id, file_name, status, removed_reason from public.traveller_id_proofs where deal_id = $1 order by file_name', [dealId]);
-/** `visaTells`: the sentences in which the Visa page names the earlier passenger on purpose (its own "what changed" record). */
-type Outcome = { visaTells: string[]; names: string[]; oldNames: string[]; files: string[]; oldFiles: string[]; passports: string[]; oldPassports: string[] };
+const times = (text: string, part: string) => text.split(part).length - 1;
+/** `visaTells`: the sentences in which the Visa page names the earlier passenger on purpose (its own "what changed" record); `removed`: the passenger taken off the booking. */
+type Outcome = { visaTells: string[]; removed: string | null; names: string[]; oldNames: string[]; files: string[]; oldFiles: string[]; passports: string[]; oldPassports: string[] };
 /**
  * The Deal page, the booking page, the Visa page and the Accounts page show the new list; no old name, passport or file is left on them.
- * The Visa page alone names the earlier passenger, in the sentences of `visaTells` and in the row it keeps, marked removed.
+ * The Visa page alone names the earlier passenger: in the sentences of `visaTells`, in the row it keeps, marked removed, and,
+ * for a removed passenger, in the "Applicants" value and in the "Visa costs per traveller" row. An earlier name anywhere
+ * else counts as left, and an earlier passport number or file name counts as left everywhere, in these places too.
  */
 async function newListEverywhere(browser: Parameters<typeof session>[0], dealId: string, visaTaskId: string, key: string, want: Outcome) {
   const sales = await session(browser, 'sales', secrets);
@@ -437,14 +443,28 @@ async function newListEverywhere(browser: Parameters<typeof session>[0], dealId:
     await page.goto(url);
     const main = page.locator('main');
     for (const text of present) await expect.soft(main, `${where} shows ${text}`).toContainText(text);
-    let words = await main.innerText();
+    const words = await main.innerText();
+    for (const old of [...want.oldFiles, ...want.oldPassports]) if (words.includes(old)) left.push(`${where}: ${old}`);
     if (where.startsWith('visa')) {
-      const kept = main.getByRole('row').filter({ hasText: VISA_APPLICANT_WORD.removed });
-      const told = [...want.visaTells.filter((t) => words.includes(t)), ...(await kept.allInnerTexts())];
+      const all = (await main.textContent()) ?? '';
+      const told = [
+        ...want.visaTells.flatMap((t) => Array<string>(times(all, t)).fill(t)),
+        ...(await main.getByRole('row').filter({ hasText: VISA_APPLICANT_WORD.removed }).allTextContents()),
+      ];
+      if (want.removed) {
+        // The "Applicants" value and the costs row of a removed passenger: both screens are unchanged by this release.
+        const applicants = main.locator('dl > div').filter({ has: page.locator('dt', { hasText: /^Applicants$/ }) }).locator('dd');
+        const costs = main.getByRole('region', { name: 'Visa costs per traveller', exact: true }).getByRole('row').filter({ hasText: want.removed });
+        const place = where === 'visa-details' ? applicants : costs;
+        await expect.soft(place, `${where}: one place names the removed passenger`).toHaveCount(1);
+        if (where === 'visa-details') await expect.soft(applicants).toHaveText([...want.names, want.removed].join(', '));
+        told.push(...(await place.allTextContents()));
+      }
       facts[`${key}: ${where} names the earlier passenger in`] = told;
-      for (const t of told) words = words.replaceAll(t, '');
+      for (const old of want.oldNames) if (times(all, old) !== told.reduce((n, t) => n + times(t, old), 0)) left.push(`${where}: ${old}`);
+    } else {
+      for (const old of want.oldNames) if (words.includes(old)) left.push(`${where}: ${old}`);
     }
-    for (const old of [...want.oldNames, ...want.oldFiles, ...want.oldPassports]) if (words.includes(old)) left.push(`${where}: ${old}`);
     await firstClick(page, `${key}-${where}`);
     const at = main.getByText(present[0]!).filter({ visible: true }).first();
     await shots(page, `${key}-${where}`, (await at.count()) > 0 ? at : main, false);
@@ -546,7 +566,7 @@ test('a fix with a new name and a removal is submitted: every page shows the new
   await ctx.close();
 
   await newListEverywhere(browser, dealId, visaTaskId, '11-after-the-fix', {
-    visaTells: [`Renamed: ${ONE} → ${OTHER}.`, `The booking changed this traveller: ${ONE} → ${OTHER}.`, `Removed from the booking: ${TWO}.`],
+    visaTells: [`Renamed: ${ONE} → ${OTHER}.`, `The booking changed this traveller: ${ONE} → ${OTHER}.`, `Removed from the booking: ${TWO}.`], removed: TWO,
     names: [OTHER], oldNames: [ONE, TWO], files: [DRAFT_FILE], oldFiles: ['id-1.pdf', 'id-2.pdf'], passports: [NEW_PASSPORT], oldPassports: passports });
 });
 
@@ -612,6 +632,84 @@ test('a change with a new name is approved by the Manager and applied: every pag
   expect((await q<{ s: string }>('select status as s from public.booking_versions where id = $1', [change.versionId]))[0]!.s).toBe('confirmed');
 
   await newListEverywhere(browser, dealId, visaTaskId, '12-after-the-change', {
-    visaTells: [`Renamed: ${TWO} → ${OTHER}.`, `The booking changed this traveller: ${TWO} → ${OTHER}.`],
+    visaTells: [`Renamed: ${TWO} → ${OTHER}.`, `The booking changed this traveller: ${TWO} → ${OTHER}.`], removed: null,
     names: [ONE, OTHER], oldNames: [TWO], files: [DRAFT_FILE, 'id-1.pdf'], oldFiles: ['id-2.pdf'], passports: [passports[0]!, NEW_PASSPORT], oldPassports: [passports[1]!] });
+});
+
+// ---------------------------------------------------------------- two tabs
+/** Every moment `sentence` appears on or leaves the page, also when the page moves on right after it. */
+async function watchFor(page: Page, sentence: string) {
+  const seen: { shown: boolean; at: number }[] = [];
+  await page.exposeFunction('b1r2Seen', (shown: boolean) => void seen.push({ shown, at: Date.now() }));
+  await page.evaluate((s) => {
+    let was = false;
+    new MutationObserver(() => {
+      const now = document.body.innerText.includes(s);
+      if (now !== was) (window as unknown as { b1r2Seen: (shown: boolean) => void }).b1r2Seen(now);
+      was = now;
+    }).observe(document.body, { subtree: true, childList: true, characterData: true });
+  }, sentence);
+  return seen;
+}
+/** The passport rows and every ID file record of the Deal, whatever their state. */
+const written = async (dealId: string) => ({
+  identities: await q('select to_jsonb(i) as row from public.traveller_identities i join public.deal_travellers t on t.id = i.traveller_id where t.deal_id = $1 order by t.seq', [dealId]),
+  files: await q('select to_jsonb(f) as row from public.traveller_id_proofs f where f.deal_id = $1 order by f.id', [dealId]),
+});
+
+test('two tabs: a fix is discarded in the second, and the first still shows the new name: its ID file and its passport details are refused', async ({ browser }) => {
+  const dealId = await freshDeal(`B1R2TT-${stamp}`);
+  const v = await bookingWithTrip(dealId, 40, 43, 116);
+  await asUser(USERS.accA.id, 'select public.accounts_review_return($1, $2, $3) as r', [v.versionId, 'Synthetic: check the passenger names', randomUUID()]);
+  const { ctx, page: second } = await session(browser, 'sales', secrets);
+  second.on('dialog', (d) => void d.accept());
+
+  const attach = async (first: Page) => {
+    await openIdFiles(first, OTHER);
+    await dialog(first).locator('#idp-file').setInputFiles({ name: DRAFT_FILE, mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n') });
+    await dialog(first).getByRole('button', { name: `Attach ID proof for ${OTHER}` }).click();
+  };
+  const savePassport = async (first: Page) => {
+    await first.locator('#passengers-2-details').click();
+    await dialog(first).locator('#pax-dob').fill('1988-03-09');
+    await dialog(first).getByRole('button', { name: 'Save passenger' }).click();
+  };
+  for (const [key, act, sentence, nextFix] of [
+    ['13-two-tabs-attach', attach, ID_PROOF_TEXT.travellerChanged, false],
+    ['13-two-tabs-save', savePassport, T.passengerChanged, false],
+    ['13-two-tabs-save-next-fix', savePassport, T.passengerChanged, true],
+  ] as const) {
+    await openFix(v.versionId, v);
+    const first = await ctx.newPage();
+    first.on('dialog', (d) => void d.accept());
+    await openPassengers(first, dealId);
+    await firstClick(first, key);
+    await nameBox(first, 2).fill(OTHER);
+    await nameBox(first, 2).blur();
+    await dialog(first).getByRole('button', { name: T.renameConfirm }).click();
+    await expect.poll(() => travellers(dealId), { timeout: 30_000 }).toEqual([`1:${ONE}`, `2:${OTHER}`]);
+    await expect(row(first, 2)).toContainText('ID proof needed');
+
+    await second.goto(`/app/deals/${dealId}/book/finish`);
+    await second.getByRole('button', { name: 'Discard this fix' }).click();
+    await second.getByRole('button', { name: 'Yes, discard my changes' }).click();
+    await expect.poll(() => travellers(dealId), { timeout: 30_000 }).toEqual([`1:${ONE}`, `2:${TWO}`]);
+    if (nextFix) await openFix(v.versionId, v);
+    const before = await written(dealId);
+
+    // The first tab was not told: it still shows the new name.
+    await expect(nameBox(first, 2)).toHaveValue(OTHER);
+    const seen = await watchFor(first, sentence);
+    await act(first);
+    await expect.poll(() => seen.length, { message: `${key}: the first tab says why`, timeout: 30_000 }).toBeGreaterThan(0);
+    await first.waitForTimeout(6_000);
+    const gone = seen.find((s) => !s.shown);
+    facts[`${key}: the sentence`] = { still: await first.locator('body').innerText().then((t) => t.includes(sentence)), shownForMs: gone ? gone.at - seen[0]!.at : null, page: new URL(first.url()).pathname.replace(dealId, '<deal>') };
+    await first.screenshot({ path: `${SHOTS}/${key}-after-1280.png` });
+    expect(await written(dealId), `${key}: nothing is written`).toEqual(before);
+    expect(await travellers(dealId)).toEqual([`1:${ONE}`, `2:${TWO}`]);
+    expect(await storedFiles(dealId)).toEqual(['id-1.pdf', 'id-2.pdf']);
+    await first.close();
+  }
+  await ctx.close();
 });

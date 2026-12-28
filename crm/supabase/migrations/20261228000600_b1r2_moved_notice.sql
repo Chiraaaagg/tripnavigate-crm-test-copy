@@ -1,4 +1,4 @@
--- TripNavigate CRM - Batch 1 release 2 (B1R2), file 6 of 6: the notice to the
+-- TripNavigate CRM - Batch 1 release 2 (B1R2), file 5 of 6: the notice to the
 -- person whose work the branch Manager moves to somebody else.
 --
 -- Contract: batch 1 release 2 (contract-release2.md), section 2.11.

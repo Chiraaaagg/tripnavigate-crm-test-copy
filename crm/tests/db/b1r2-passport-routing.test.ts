@@ -162,7 +162,7 @@ async function internal<T>(actor: Actor, sql: string, params: unknown[]): Promis
     return { ok: false, error: err.message, code: err.code, hint: err.hint };
   }
 }
-const WRITE = 'select authz.traveller_identity_write($1, $2, $3, $4::jsonb, $5) as r';
+const WRITE = 'select authz.traveller_identity_write($1, $2, $3, $4::jsonb, $5, null) as r';
 
 // ---------------------------------------------------------------------------
 describe('without a draft that follows a confirmed version (W1)', () => {
@@ -331,13 +331,14 @@ describe('a desk in a fix, the passenger unchanged or edited under the same name
     });
   });
 
-  it('W5: a date of birth after a marriage date held by the draft is refused by the table and nothing is written', async () => {
+  it('W5: a date of birth after a marriage date held by the draft is refused in the function\'s own words and nothing is written', async () => {
     await asOwner(db, async () => {
       const s = await fix();
       await setImage(s.draftId, 2);
       await corrected(2, `date_of_marriage = '2015-02-14'`);
       const before = await stored();
-      expect(await tryDrawer(VISA_A, 2, 1, details(2, { dateOfBirth: '2016-03-01' }))).toMatchObject({ ok: false, code: '23514' });
+      expect(await tryDrawer(VISA_A, 2, 1, details(2, { dateOfBirth: '2016-03-01' })))
+        .toMatchObject({ ok: false, error: 'invalid_input', code: '22023', hint: 'dateOfMarriage' });
       expect(await stored()).toEqual(before);
     });
   });
@@ -501,6 +502,47 @@ describe('a change after confirmation', () => {
   });
 });
 
+describe('the name the form showed', () => {
+  const SHOWN = 'select public.traveller_identity_save($1, $2, $3, $4::jsonb, $5) as r';
+  const save = (actor: Actor, seq: number, expected: number, fields: Row, name: string | null) =>
+    attempt<IdentityAnswer>(actor, SHOWN, [DEAL, seq, expected, JSON.stringify(fields), name]);
+  const respelled = (name: string) => `  ${name.toUpperCase().replace(/ /g, '  ')} `;
+
+  it('without a draft: the same name saves, also with other capitals and spaces; another name is not_found and writes nothing', async () => {
+    await asOwner(db, async () => {
+      await h.stickerTask();
+      const name = (await passenger(1))!.full_name as string;
+      expect(await save(OWNER, 1, 1, details(1, { nationality: 'Nepali' }), name)).toMatchObject({ ok: true, value: { seq: 1, rowVersion: 2 } });
+      expect(await save(VISA_A, 1, 2, details(1, { nationality: 'Bhutanese' }), respelled(name))).toMatchObject({ ok: true, value: { seq: 1, rowVersion: 3 } });
+      const before = await stored();
+      for (const actor of [OWNER, VISA_A]) {
+        for (const other of [DRAFT_NAME, '']) {
+          expect(await save(actor, 1, 3, details(1, { passportNumber: NEW_NUMBER }), other)).toMatchObject({ ok: false, error: 'not_found', code: 'P0002' });
+        }
+      }
+      // A person without a right to the Deal learns nothing about the name.
+      for (const other of [name, DRAFT_NAME]) expect(await save(ACC, 1, 3, details(1), other)).toMatchObject({ ok: false, error: 'not_authorized', code: '42501' });
+      expect(await stored()).toEqual(before);
+      expect(await save(OWNER, 1, 3, details(1), null)).toMatchObject({ ok: true, value: { seq: 1, rowVersion: 4 } });
+      expect(await drawer(OWNER, 1, 4, details(1, { nationality: 'Nepali' }))).toEqual({ seq: 1, rowVersion: 5 });
+    });
+  });
+
+  it('in a fix: the name of the draft saves for a renamed passenger, the accepted name does not', async () => {
+    await asOwner(db, async () => {
+      const s = await fix();
+      const name = (await passenger(2))!.full_name as string;
+      await renamed(s.draftId, 2);
+      const before = await stored();
+      expect(await save(OWNER, 2, 1, details(2, { passportNumber: NEW_NUMBER }), name)).toMatchObject({ ok: false, error: 'not_found', code: 'P0002' });
+      expect(await stored()).toEqual(before);
+      expect(await save(OWNER, 2, 1, details(2, { passportNumber: NEW_NUMBER }), DRAFT_NAME)).toMatchObject({ ok: true, value: { seq: 2, rowVersion: 2 } });
+      expect(await live(2)).toMatchObject({ passport_number: NEW_NUMBER });
+      expect((await stored()).images).toEqual(before.images);
+    });
+  });
+});
+
 describe('access', () => {
   it('the route is one of two words', async () => {
     await asOwner(db, async () => {
@@ -514,7 +556,7 @@ describe('access', () => {
   it('no API role may call the two new functions; the replaced commands keep their callers', async () => {
     await asOwner(db, async () => {
       const calls = [
-        `select authz.traveller_identity_write('${DEAL}'::uuid, 1, 1, '{}'::jsonb, 'desk')`,
+        `select authz.traveller_identity_write('${DEAL}'::uuid, 1, 1, '{}'::jsonb, 'desk', null)`,
         `select * from authz.traveller_identity_current('${DEAL}'::uuid, 1)`,
       ];
       for (const actor of [VISA_A, OWNER, MANAGER, ACC, ANON, { userId: null, role: 'service_role' as const }]) {
@@ -524,11 +566,13 @@ describe('access', () => {
           await resetActor(db);
         }
       }
-      expect(await owner(`select p.proname as name, has_function_privilege('anon', p.oid, 'execute') as anon,
+      expect(await owner(`select p.oid::regprocedure::text as name, has_function_privilege('anon', p.oid, 'execute') as anon,
           has_function_privilege('authenticated', p.oid, 'execute') as staff
         from pg_proc p join pg_namespace n on n.oid = p.pronamespace
         where n.nspname = 'public' and p.proname in ('traveller_identity_save', 'visa_application_set_row') order by 1`)).toEqual([
-        { name: 'traveller_identity_save', anon: false, staff: true }, { name: 'visa_application_set_row', anon: false, staff: true }]);
+        { name: 'traveller_identity_save(uuid,integer,integer,jsonb)', anon: false, staff: true },
+        { name: 'traveller_identity_save(uuid,integer,integer,jsonb,text)', anon: false, staff: true },
+        { name: 'visa_application_set_row(uuid,integer,jsonb,uuid)', anon: false, staff: true }]);
     });
   });
 });

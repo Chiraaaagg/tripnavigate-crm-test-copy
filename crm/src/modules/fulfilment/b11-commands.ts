@@ -5,6 +5,7 @@ import {
   callRpc,
   flag,
   IdentitySchema,
+  isFunctionMissing,
   mapBookingError,
   parseReply,
   type RpcClient,
@@ -717,17 +718,33 @@ const IdentitySaveSchema = z.object({
   draftRowVersion: z.object({ from: z.number().int().nonnegative(), to: z.number().int().positive() }).nullable().optional(),
 }) satisfies z.ZodType<TravellerIdentitySaveResult, unknown>;
 
+/**
+ * Batch 1 release 2: a command that takes the name of the passenger the form
+ * showed, and refuses not_found when that number now holds someone else. A
+ * database without the longer signature gets one more call without the name.
+ */
+async function callNamingPassenger(client: RpcClient, fn: string, args: Record<string, unknown>, shownName: string | null | undefined): Promise<unknown> {
+  if (shownName == null) return callRpc(client, fn, args);
+  try {
+    return await callRpc(client, fn, { ...args, p_shown_name: shownName });
+  } catch (error) {
+    if (!isFunctionMissing(error)) throw error;
+    return callRpc(client, fn, args);
+  }
+}
+
 export async function travellerIdentitySave(
   client: RpcClient,
-  input: { dealId: string; seq: number; expectedRowVersion: number; fields: TravellerIdentityFields & IdentityExtraKeys & { extraPhones?: string[] } },
+  input: { dealId: string; seq: number; expectedRowVersion: number; fields: TravellerIdentityFields & IdentityExtraKeys & { extraPhones?: string[] }; shownName?: string | null },
 ): Promise<TravellerIdentitySaveResult> {
   const fn = 'traveller_identity_save';
-  const data = await callRpc(client, fn, {
+  const args = {
     p_deal_id: input.dealId,
     p_seq: input.seq,
     p_expected_row_version: input.expectedRowVersion,
     p_fields: input.fields,
-  });
+  };
+  const data = await callNamingPassenger(client, fn, args, input.shownName);
   return parseReply(fn, IdentitySaveSchema, data);
 }
 
@@ -1194,10 +1211,10 @@ export type IdProofBeginRecord = z.output<typeof IdProofBeginSchema>;
 
 export async function travellerIdProofBegin(
   client: RpcClient,
-  input: { dealId: string; travellerSeq: number; requestId: string; consent: true; fileName: string; mime: EvidenceMime; sizeBytes: number; sha256: string },
+  input: { dealId: string; travellerSeq: number; requestId: string; consent: true; fileName: string; mime: EvidenceMime; sizeBytes: number; sha256: string; shownName?: string | null },
 ): Promise<IdProofBeginRecord> {
   const fn = 'traveller_id_proof_begin';
-  const data = await callRpc(client, fn, {
+  const args = {
     p_deal_id: input.dealId,
     p_seq: input.travellerSeq,
     p_request_id: input.requestId,
@@ -1207,7 +1224,8 @@ export async function travellerIdProofBegin(
     p_mime: input.mime,
     p_size_bytes: input.sizeBytes,
     p_sha256: input.sha256,
-  });
+  };
+  const data = await callNamingPassenger(client, fn, args, input.shownName);
   return parseReply(fn, IdProofBeginSchema, data);
 }
 

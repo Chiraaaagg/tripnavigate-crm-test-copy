@@ -45,6 +45,7 @@ import { asRpcClient, BookingCommandError, FUNCTION_MISSING_STATES } from '../co
 import {
   type BillingProposeResult,
   BOOK_BATCH2_TEXT,
+  BOOK_RELIABILITY_TEXT,
   type BookingActionResult,
   type BookingTravellersSaveResult,
   BOOKING_FORM_NOT_INSTALLED_TEXT,
@@ -779,6 +780,11 @@ export async function saveBookingIdentityAction(_prev: Prev<TravellerIdentitySav
     return { ok: true, data: result, message: deferred ? `${message} Some new details (extra phones or marriage date) save after the database update.` : message };
   } catch (error) {
     if (isCode(error, 'version_changed')) revalidateBook(v.dealId, 'draft_save');
+    // The number now holds another passenger, or none (a discard, a withdraw or a colleague's rename since the page loaded).
+    if (isCode(error, 'not_found')) {
+      revalidateBook(v.dealId, 'draft_save');
+      return fail('not_found', undefined, BOOK_RELIABILITY_TEXT.passengerChanged);
+    }
     return failFrom(error, { identity: FIELD.dateOfBirth, dateOfMarriage: IDENTITY_EXTRA_FIELD.dateOfMarriage, phone: IDENTITY_EXTRA_FIELD.phone, email: IDENTITY_EXTRA_FIELD.email, extraPhones: EXTRA_PHONE_FIELD });
   }
 }

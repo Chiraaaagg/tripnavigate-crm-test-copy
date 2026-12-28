@@ -2,7 +2,7 @@
 
 import { CircleAlert, CircleCheck, Clock, MoreHorizontal, Paperclip, Trash2, TriangleAlert, Users } from 'lucide-react';
 import { useRouter } from 'next/navigation';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/components/ui/cn';
 import { Input } from '@/components/ui/input';
@@ -12,7 +12,7 @@ import { SaveStatus } from '@/components/ui/save-status';
 import { BOOK_RELIABILITY_TEXT, ERROR_TEXT, ID_PROOF_TEXT, type BookTravellerView, type SavedTravellersRead, type TravellerType } from '@/modules/fulfilment/contracts';
 import { adoptSavedNumbers, checkLostTravellersSave, renamesThatDetachProofs, travellerNameKey, travellersRetryStep, type TravellerAnswerRow } from '@/modules/fulfilment/passenger-slots';
 import { PartNotLoadedNotice } from '../b11/book-views';
-import { TRAVELLER_SEQ_FIELD, TRAVELLER_SEQ_MAX_FIELD } from '@/modules/fulfilment/b11-forms';
+import { ID_PROOF_FIELD, SHOWN_NAME_FIELD, TRAVELLER_SEQ_FIELD, TRAVELLER_SEQ_MAX_FIELD } from '@/modules/fulfilment/b11-forms';
 import { guard } from '../booking-forms';
 import { idProofsDetachedByRename, travellerSeqHighWater } from '../b11/book-fields';
 import { useSectionForm } from '../b11/draft-sync';
@@ -205,6 +205,23 @@ export function PassengersCard({
   useEffect(() => {
     fRef.current = f;
   });
+
+  /**
+   * Batch 1 release 2: a Details save and an ID upload carry the name this
+   * form holds for the passenger, so the database can refuse them when the
+   * number holds someone else by then.
+   */
+  const namedActions = useMemo<PassengerActions>(() => {
+    const naming =
+      (action: B11Action, seqField: string): B11Action =>
+      (prev, formData) => {
+        const seq = Number(formData.get(seqField));
+        const name = fRef.current.values.travellers.find((t) => t.seq === seq)?.name.trim();
+        if (name) formData.set(SHOWN_NAME_FIELD, name);
+        return action(prev, formData);
+      };
+    return { ...actions, saveIdentity: naming(actions.saveIdentity, 'seq'), uploadIdProof: naming(actions.uploadIdProof, ID_PROOF_FIELD.travellerSeq) };
+  }, [actions]);
 
   /**
    * B1-4 (c): a save whose answer was lost. One read (never a send) tells
@@ -569,7 +586,7 @@ export function PassengersCard({
           row={openRow.row ?? { seq: null, name: '', type: openRow.type, age: '', needs: '', requests: [] }}
           traveller={openRow.row && openRow.row.seq !== null ? (saved.get(openRow.row.seq) ?? null) : null}
           editable={editable}
-          actions={actions}
+          actions={namedActions}
           passengersResult={f.state}
           passengerRefs={refs}
           onSave={(row) => {
@@ -587,7 +604,7 @@ export function PassengersCard({
         <IdProofDialog
           view={view}
           traveller={proofTraveller}
-          actions={actions}
+          actions={namedActions}
           copiesToBitrix={copyApplies}
           onClose={() => {
             const at = shown.findIndex((d) => d.row?.seq === proofTraveller.seq);
