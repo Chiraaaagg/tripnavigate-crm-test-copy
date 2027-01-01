@@ -26,24 +26,37 @@
 --
 -- What a repeat of an old Bitrix event does after its row is gone: the unique key no longer matches, so
 -- one new row is queued and the worker reads the record LIVE from Bitrix once. The event holds only an
--- id and a time, never content, so nothing old can be written: an unchanged record ends stale_ignored
--- with no audit row. Duplicate detection inside the retention period is unchanged.
+-- id and a time, never content, so no old content comes back with it. The live record is then judged by
+-- the rules of today, like any new event: unchanged and still allowed = stale_ignored, no audit row;
+-- changed in Bitrix = the normal update; turned down = ignored again; its owner no longer linked, or the
+-- record moved out of scope = a new needs_review row with its audit row, which staff see. Duplicate
+-- detection is unchanged for every row that is still there.
 --
 -- What changes:
 --   1. integration_sync_schedule.inbox_retention_days (null = Off, else 30 to 365).
 --   2. authz.inbox_prune_rows(days): every old processed or ignored row with the reason it stays, or
 --      null when it may go. Both the preview and the delete read it, so their numbers match.
 --   3. authz.inbox_prune_preview(days default 30): read only, exact counts per status.
---   4. authz.prune_integration_inbox(batch, rounds): deletes in bounded rounds and writes one audit row
---      integration.inbox_pruned, counts only, when it deleted something.
---   5. authz.set_inbox_prune(days or null, reason): the only way to switch it; audited.
---   6. authz.prune_machine_logs calls 4 while the setting is On. Off: same answer as before.
+--   4. authz.prune_integration_inbox(batch, rounds, seconds): deletes in bounded rounds, starts no new
+--      round after about 30 seconds, and writes one audit row integration.inbox_pruned, counts only, every
+--      night it ran (also with 0), so the last good night can always be found.
+--   5. authz.set_inbox_prune(days or null, approved count, reason): the only way to switch it; audited.
+--      It refuses when the count is no longer the one the owner approved.
+--   6. authz.prune_machine_logs calls 4 while the setting is On. Off: same answer as before. A failure
+--      leaves one audit row integration.inbox_prune_failed with the error code only.
+--
+-- The rounds are not separate transactions: one nightly run is one transaction. They bound the work of a
+-- single statement and the run time; the rows are released together when the run ends. What the time
+-- budget leaves over goes the next night.
+--
 -- Every function here is for the database owner only: no API role may call them.
 --
 -- To use (each live step needs the owner's approval):
 --   select authz.inbox_prune_preview(30);
---   select authz.set_inbox_prune(30, '<who approved, when, how many rows>');
--- To undo: select authz.set_inbox_prune(null, '<reason>'); the next night deletes nothing. Rows already
+--   select authz.set_inbox_prune(30, <the approved wouldDelete>, '<who approved, and when>');
+-- The approved number is the first night's. Later nights delete more rows by the same rule, as they pass
+-- the kept time.
+-- To undo: select authz.set_inbox_prune(null, null, '<reason>'); the next night deletes nothing. Rows already
 -- deleted come back only from a Supabase backup (kept 7 days). The column and functions can stay.
 --
 -- Generated types: integration_sync_schedule gains one nullable column (the lead regenerates them).
@@ -152,11 +165,15 @@ revoke all on function authz.inbox_prune_preview(integer) from public, anon, aut
 -- ===========================================================================
 
 -- Called by authz.prune_machine_logs. Off, or no configuration to record against: deletes nothing.
-create function authz.prune_integration_inbox(p_batch integer default 5000, p_rounds integer default 10) returns jsonb
+-- p_seconds: no new round starts after this time. more: rows that may go are still there (round limit,
+-- time budget, or rows another session held).
+create function authz.prune_integration_inbox(p_batch integer default 5000, p_rounds integer default 10,
+  p_seconds integer default 30) returns jsonb
 language plpgsql volatile security definer set search_path = '' as $$
 declare
   v_batch integer := least(greatest(coalesce(p_batch, 5000), 100), 10000);
   v_rounds integer := least(greatest(coalesce(p_rounds, 10), 1), 10);
+  v_stop_at timestamptz := clock_timestamp() + make_interval(secs => least(greatest(coalesce(p_seconds, 30), 0), 60));
   v_days integer;
   v_config uuid;
   v_entity uuid;
@@ -165,7 +182,7 @@ declare
   v_i integer;
   v_processed integer := 0;
   v_ignored integer := 0;
-  v_more boolean := false;
+  v_more boolean;
 begin
   perform set_config('lock_timeout', '5s', true);
 
@@ -199,30 +216,27 @@ begin
     v_processed := v_processed + v_p;
     v_ignored := v_ignored + v_i;
     v_round := v_round + 1;
-    exit when v_p + v_i < v_batch;
-    if v_round >= v_rounds then
-      v_more := true;
-      exit;
-    end if;
+    exit when v_p + v_i < v_batch or v_round >= v_rounds or clock_timestamp() >= v_stop_at;
   end loop;
+  -- Asked again instead of guessed: a short last round also happens when another session held rows.
+  v_more := exists (select 1 from authz.inbox_prune_rows(v_days) r where r.keep_reason is null);
 
-  if v_processed + v_ignored > 0 then
-    perform authz.write_audit('integration.inbox_pruned', v_entity, null, 'integration_intake_config', v_config, null,
-      jsonb_build_object('days', v_days, 'processed', v_processed, 'ignored', v_ignored, 'more', v_more));
-  end if;
+  perform authz.write_audit('integration.inbox_pruned', v_entity, null, 'integration_intake_config', v_config, null,
+    jsonb_build_object('days', v_days, 'processed', v_processed, 'ignored', v_ignored, 'more', v_more));
   return jsonb_build_object('status', 'ok', 'days', v_days, 'processed', v_processed, 'ignored', v_ignored, 'more', v_more);
 end;
 $$;
 
-revoke all on function authz.prune_integration_inbox(integer, integer) from public, anon, authenticated, service_role;
+revoke all on function authz.prune_integration_inbox(integer, integer, integer) from public, anon, authenticated, service_role;
 
 -- ===========================================================================
 -- 5. The switch (pattern: authz.set_bitrix_sync_kick, 20261208000110)
 -- ===========================================================================
 
--- p_days null = Off. Deletes nothing itself: the next nightly run does. The audit row keeps the
--- number of rows the preview gave at that moment.
-create function authz.set_inbox_prune(p_days integer, p_reason text) returns jsonb
+-- p_days null = Off (p_expected is then not used). Deletes nothing itself: the next nightly run does.
+-- p_expected is wouldDelete of the preview the owner approved; any other count now is refused, and the
+-- new number goes back to the owner.
+create function authz.set_inbox_prune(p_days integer, p_expected integer, p_reason text) returns jsonb
 language plpgsql volatile security definer set search_path = '' as $$
 declare
   v_from integer;
@@ -232,6 +246,9 @@ declare
 begin
   if p_days is not null and p_days not between 30 and 365 then
     raise exception 'days must be 30 to 365, or null for Off' using errcode = '22023';
+  end if;
+  if p_days is not null and p_expected is null then
+    raise exception 'the approved number of rows is required' using errcode = '22023';
   end if;
   if p_reason is null or length(btrim(p_reason)) not between 10 and 500 then
     raise exception 'reason must be 10 to 500 characters' using errcode = '22023';
@@ -248,15 +265,21 @@ begin
 
   if p_days is not null then
     v_would := (authz.inbox_prune_preview(p_days) ->> 'wouldDelete')::integer;
+    if v_would <> p_expected then
+      raise exception 'the count is now %, not the approved %: show the owner the new preview', v_would, p_expected
+        using errcode = '55000';
+    end if;
   end if;
   update public.integration_sync_schedule s set inbox_retention_days = p_days, updated_at = now() where s.id;
   perform authz.write_audit('integration.inbox_prune_changed', v_entity, null, 'integration_intake_config', v_config,
     p_reason, jsonb_build_object('fromDays', v_from, 'toDays', p_days, 'wouldDelete', v_would));
-  return jsonb_build_object('inboxRetentionDays', p_days, 'wouldDelete', v_would);
+  return jsonb_build_object('inboxRetentionDays', p_days, 'wouldDelete', v_would,
+    'note', case when p_days is null then 'Off. The nightly run deletes no inbox rows.'
+      else 'On. The next nightly run deletes these rows. Later nights delete more rows by the same rule, as they pass the kept time.' end);
 end;
 $$;
 
-revoke all on function authz.set_inbox_prune(integer, text) from public, anon, authenticated, service_role;
+revoke all on function authz.set_inbox_prune(integer, integer, text) from public, anon, authenticated, service_role;
 
 -- ===========================================================================
 -- 6. Nightly prune
@@ -367,14 +390,26 @@ begin
     'phoneSearches', v_phone);  -- Phone search
 
   -- Inbox clean-up (20270101000300): only while its own setting is On; Off leaves the answer as it was.
-  -- A failure here keeps the three prunes above, and is reported in the answer and the database log.
+  -- A failure here keeps the three prunes above and leaves one audit row with the code only.
+  -- query_canceled is named because "others" leaves it out: a statement timeout would otherwise undo the
+  -- whole night. Catching it is safe here: the timer fires once per statement and this is the last step, so
+  -- only the audit row and the answer run without a limit. The time budget inside the step is the normal
+  -- stop; this is for one round that hangs.
   select s.inbox_retention_days into v_inbox_days from public.integration_sync_schedule s where s.id;
   if v_inbox_days is not null then
     begin
       v_inbox := authz.prune_integration_inbox(v_batch, v_rounds);
-    exception when others then
-      raise warning 'inbox clean-up failed with %', sqlstate;
+    exception when query_canceled or others then
       v_inbox := jsonb_build_object('status', 'failed', 'code', sqlstate);
+      raise warning 'inbox clean-up failed with %', sqlstate;
+      begin
+        perform authz.write_audit('integration.inbox_prune_failed', c.pilot_legal_entity_id, null, 'integration_intake_config', c.id,
+          null, jsonb_build_object('code', v_inbox ->> 'code'))
+        from (select x.id, x.pilot_legal_entity_id from public.integration_intake_config x
+              order by x.enabled desc, x.updated_at desc, x.id limit 1) c;
+      exception when others then
+        raise warning 'the failed inbox clean-up could not be recorded: %', sqlstate;
+      end;
     end;
     v_answer := v_answer || jsonb_build_object('inbox', v_inbox);
   end if;

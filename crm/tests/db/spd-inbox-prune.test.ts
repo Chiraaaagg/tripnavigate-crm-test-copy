@@ -51,8 +51,11 @@ async function one<T>(actor: Actor, sql: string, params: unknown[] = []): Promis
   return rows[0]!.r;
 }
 
-const switchTo = (days: number | null, reason: string | null = REASON) =>
-  owner<{ inboxRetentionDays: number | null; wouldDelete: number | null }>('select authz.set_inbox_prune($1::integer, $2) as r', [days, reason]);
+type Switched = { inboxRetentionDays: number | null; wouldDelete: number | null; note: string };
+const setPrune = (days: number | null, expected: number | null, reason: string | null = REASON) =>
+  owner<Switched>('select authz.set_inbox_prune($1::integer, $2::integer, $3) as r', [days, expected, reason]);
+/** Switches it with the number of the preview of this moment, as an approved switch-on does. */
+const switchTo = async (days: number | null) => setPrune(days, days === null ? null : (await preview(days)).wouldDelete);
 const preview = (days = 30) => owner<Preview>('select authz.inbox_prune_preview($1::integer) as r', [days]);
 const nightly = () => owner<Nightly>('select authz.prune_machine_logs() as r');
 const audits = (action: string) =>
@@ -63,7 +66,7 @@ const countOf = (table: 'audit_events' | 'integration_inbox' | 'deals' | 'crm_le
 /** One inbox row, received (and, when finished, processed and last changed) `days` ago. */
 async function row(
   sourceId: number, days: number, status: string,
-  o: { reason?: string; object?: SourceObject; changedDays?: number } = {},
+  o: { reason?: string; object?: SourceObject; changedDays?: number; portal?: string } = {},
 ): Promise<string> {
   const object = o.object ?? 'deal';
   const done = ['processed', 'ignored', 'needs_review'].includes(status);
@@ -76,7 +79,7 @@ async function row(
        case when $10::boolean then null else now() end,
        case when $6 = 'processing' then gen_random_uuid() end, case when $6 = 'processing' then now() + interval '1 minute' end)
      returning id as r`,
-    [MEMBER, object, object === 'deal' ? 'ONCRMDEALUPDATE' : 'ONCRMLEADUPDATE', sourceId, `spd-inbox-${randomUUID()}`, status, o.reason ?? null,
+    [o.portal ?? MEMBER, object, object === 'deal' ? 'ONCRMDEALUPDATE' : 'ONCRMLEADUPDATE', sourceId, `spd-inbox-${randomUUID()}`, status, o.reason ?? null,
       days, o.changedDays ?? days, done],
   );
 }
@@ -109,8 +112,8 @@ describe('after the migration', () => {
   });
 
   it('no API role may call the functions, and staff cannot read the setting', async () => {
-    const functions = ['inbox_prune_rows(integer)', 'inbox_prune_preview(integer)', 'prune_integration_inbox(integer, integer)',
-      'set_inbox_prune(integer, text)', 'prune_machine_logs(integer, integer)'];
+    const functions = ['inbox_prune_rows(integer)', 'inbox_prune_preview(integer)', 'prune_integration_inbox(integer, integer, integer)',
+      'set_inbox_prune(integer, integer, text)', 'prune_machine_logs(integer, integer)'];
     for (const role of ['anon', 'authenticated', 'service_role']) {
       for (const f of functions) {
         expect(await owner('select has_function_privilege($1, $2, $3) as r', [role, `authz.${f}`, 'execute']), `${role} ${f}`).toBe(false);
@@ -144,6 +147,11 @@ describe('which rows may go', () => {
         recent: await row(41105, 29, 'processed'),
         // A Lead and a Deal with the same Bitrix id are two records.
         sameIdLead: await row(41101, 90, 'processed', { object: 'lead' }),
+        // And the same Bitrix id on another portal is another record.
+        sameIdOtherPortal: await row(41101, 90, 'processed', { portal: 'SYNTHETIC_MEMBER_0002' }),
+        // Record 41106: two rows received at the same moment; neither is later than the other.
+        tieA: await row(41106, 70, 'processed'),
+        tieB: await row(41106, 70, 'processed'),
       };
       await row(41102, 10, 'processed');
       await row(41104, 1, 'processed');
@@ -153,6 +161,7 @@ describe('which rows may go', () => {
         downOld: null, downNewest: 'newest_of_reason', downOther: 'newest_of_reason',
         listOld: 'refused_by_list', listNewest: 'refused_by_list',
         requeued: 'changed_since', recent: 'not looked at', sameIdLead: 'newest_of_record',
+        sameIdOtherPortal: 'newest_of_record', tieA: 'newest_of_record', tieB: 'newest_of_record',
       });
     });
   });
@@ -171,6 +180,18 @@ describe('which rows may go', () => {
       await switchTo(30);
       expect((await nightly()).inbox).toMatchObject({ status: 'ok' });
       expect(await left(ids)).toEqual([...ids].sort());
+    });
+  });
+
+  it('the kept time is the one that was set: at 60 days a 45-day-old row stays', async () => {
+    await asOwner(db, async () => {
+      await syncRuns();
+      const [old, middle] = [await row(41107, 70, 'processed'), await row(41107, 45, 'processed')];
+      await row(41107, 10, 'processed');
+      expect(await keepReasons({ old, middle })).toEqual({ old: null, middle: null }); // at 30 days both may go
+      await switchTo(60);
+      expect((await nightly()).inbox).toMatchObject({ status: 'ok', days: 60 });
+      expect(await left([old, middle])).toEqual([middle]);
     });
   });
 
@@ -209,7 +230,7 @@ describe('preview and clean-up', () => {
       expect(p.byStatus.processed!.old + p.byStatus.ignored!.old).toBe(p.wouldDelete + kept);
       expect(await countOf('integration_inbox')).toBe(total);
 
-      expect(await switchTo(30)).toEqual({ inboxRetentionDays: 30, wouldDelete: p.wouldDelete });
+      expect(await switchTo(30)).toEqual({ inboxRetentionDays: 30, wouldDelete: p.wouldDelete, note: expect.stringMatching(/^On\. .*Later nights delete more rows/) });
       expect(await countOf('integration_inbox')).toBe(total); // the switch itself deletes nothing
       const answer = { days: 30, processed: p.byStatus.processed!.wouldDelete, ignored: p.byStatus.ignored!.wouldDelete, more: false };
       expect((await nightly()).inbox).toEqual({ status: 'ok', ...answer });
@@ -218,10 +239,12 @@ describe('preview and clean-up', () => {
       expect(await left(stays)).toEqual([...stays].sort());
       expect(await audits('integration.inbox_pruned')).toEqual([{ reason: null, target_id: CONFIG, details: answer }]);
 
-      // The next night finds nothing and records nothing.
+      // The next night finds nothing, and still records that it ran well.
       expect(await preview()).toMatchObject({ currentSetting: 30, wouldDelete: 0 });
       expect((await nightly()).inbox).toMatchObject({ processed: 0, ignored: 0 });
-      expect(await audits('integration.inbox_pruned')).toHaveLength(1);
+      const nights = await audits('integration.inbox_pruned');
+      expect(nights).toHaveLength(2);
+      expect(nights.map((a) => a.details)).toContainEqual({ days: 30, processed: 0, ignored: 0, more: false });
     });
   });
 
@@ -234,31 +257,54 @@ describe('preview and clean-up', () => {
          select $1, 'ONCRMDEALUPDATE', 41501, g, encode(sha256(convert_to('spd-inbox-round-' || g, 'UTF8')), 'hex'), 'processed', t, t, t, null
          from generate_series(1, 251) g, lateral (select now() - interval '900 days' + make_interval(mins => g) as t) x`, [MEMBER]);
       await switchTo(30);
-      const prune = (batch: number, rounds: number) => owner<Inbox>('select authz.prune_integration_inbox($1, $2) as r', [batch, rounds]);
+      const prune = (batch: number, rounds: number, seconds = 30) =>
+        owner<Inbox>('select authz.prune_integration_inbox($1, $2, $3) as r', [batch, rounds, seconds]);
       expect(await prune(100, 1)).toMatchObject({ processed: 100, more: true });
       expect(await owner('select min(source_ts)::int as r from public.integration_inbox where source_deal_id = 41501')).toBe(101);
-      expect(await prune(100, 1)).toMatchObject({ processed: 100, more: true });
-      await prune(100, 10);
+      // The time budget is used up after the first round: no second one, although ten are allowed.
+      expect(await prune(100, 10, 0)).toMatchObject({ processed: 100, more: true });
+      expect(await prune(100, 10)).toMatchObject({ more: false });
       // The newest row of the record stays.
       expect(await db.query('select source_ts::int as ts from public.integration_inbox where source_deal_id = 41501')).toEqual([{ ts: 251 }]);
     });
   });
 
-  it('a failure in this step keeps the other clean-ups and is reported', async () => {
+  // 57014 is what a statement timeout raises; "others" alone would not catch it. The timer itself is proved in
+  // tests/db/spd-inbox-prune-real.test.ts.
+  it.each([['a refused delete', '23503'], ['a statement timeout', '57014']])('%s in this step keeps the other clean-ups and is recorded', async (_name, code) => {
     await asOwner(db, async () => {
       await syncRuns();
       const old = await row(41601, 70, 'processed');
       await row(41601, 1, 'processed');
-      await db.exec('create table public.spd_synthetic_reference (id uuid references public.integration_inbox (id))');
-      await db.query('insert into public.spd_synthetic_reference values ($1)', [old]);
+      await db.exec(`create function public.spd_synthetic_refusal() returns trigger language plpgsql as $$
+        begin raise exception 'synthetic' using errcode = '${code}'; end; $$;
+        create trigger spd_synthetic_refusal before delete on public.integration_inbox for each row execute function public.spd_synthetic_refusal();`);
       await db.query(`insert into public.integration_worker_runs (kind, started_at, finished_at, outcome)
         values ('worker', now() - interval '40 days', now() - interval '40 days', 'ok')`);
       await switchTo(30);
       const r = await nightly();
-      expect(r).toMatchObject({ status: 'ok', inbox: { status: 'failed', code: '23503' } });
+      expect(r).toMatchObject({ status: 'ok', inbox: { status: 'failed', code } });
       expect(r.workerRuns).toBeGreaterThanOrEqual(1);
+      expect(await owner(`select count(*)::int as r from public.integration_worker_runs where finished_at < now() - interval '39 days'`)).toBe(0);
       expect(await left([old])).toEqual([old]);
       expect(await audits('integration.inbox_pruned')).toEqual([]);
+      expect(await audits('integration.inbox_prune_failed')).toEqual([{ reason: null, target_id: CONFIG, details: { code } }]);
+    });
+  });
+
+  it('without an intake configuration to record against, it deletes nothing and the switch refuses', async () => {
+    await asOwner(db, async () => {
+      await syncRuns();
+      const old = await row(41602, 70, 'processed');
+      await row(41602, 1, 'processed');
+      await switchTo(30);
+      await db.exec(`set local session_replication_role = replica;
+        delete from public.integration_intake_config;
+        set local session_replication_role = origin;`);
+      const r = await nightly();
+      expect(r).toMatchObject({ status: 'ok', inbox: { status: 'no_config' } });
+      expect(await left([old])).toEqual([old]);
+      await expectDbError(db, () => setPrune(null, null), { code: '55000' });
     });
   });
 });
@@ -267,15 +313,16 @@ describe('the switch', () => {
   it('needs a reason and 30 to 365 days; On and Off are both recorded', async () => {
     await asOwner(db, async () => {
       for (const days of [0, 29, 366]) {
-        await expectDbError(db, () => switchTo(days), { code: '22023' });
+        await expectDbError(db, () => setPrune(days, 0), { code: '22023' });
         await expectDbError(db, () => preview(days), { code: '22023' });
       }
-      for (const reason of [null, 'too short']) await expectDbError(db, () => switchTo(30, reason), { code: '22023' });
+      const { wouldDelete } = await preview();
+      for (const reason of [null, 'too short']) await expectDbError(db, () => setPrune(30, wouldDelete, reason), { code: '22023' });
       expect(await audits('integration.inbox_prune_changed')).toEqual([]);
 
       const on = await switchTo(30);
       expect(on.inboxRetentionDays).toBe(30);
-      expect(await switchTo(null)).toEqual({ inboxRetentionDays: null, wouldDelete: null });
+      expect(await switchTo(null)).toEqual({ inboxRetentionDays: null, wouldDelete: null, note: expect.stringMatching(/^Off\./) });
       const rows = await audits('integration.inbox_prune_changed');
       expect(rows).toHaveLength(2);
       expect(rows.map((a) => a.details)).toEqual(expect.arrayContaining([
@@ -284,6 +331,22 @@ describe('the switch', () => {
       ]));
       expect(rows.every((a) => a.reason === REASON && a.target_id === CONFIG)).toBe(true);
       expect(await nightly()).not.toHaveProperty('inbox');
+    });
+  });
+
+  it('refuses when the count is no longer the approved one, or none is given', async () => {
+    await asOwner(db, async () => {
+      await syncRuns();
+      await row(41603, 70, 'processed');
+      await row(41603, 1, 'processed');
+      const approved = (await preview()).wouldDelete;
+      await expectDbError(db, () => setPrune(30, null), { code: '22023' });
+      await row(41604, 70, 'processed');
+      await row(41604, 1, 'processed');
+      await expectDbError(db, () => setPrune(30, approved), { code: '55000', message: new RegExp(`now ${approved + 1}, not the approved ${approved}`) });
+      expect(await owner('select inbox_retention_days as r from public.integration_sync_schedule')).toBeNull();
+      expect(await audits('integration.inbox_prune_changed')).toEqual([]);
+      expect(await setPrune(30, approved + 1)).toMatchObject({ inboxRetentionDays: 30, wouldDelete: approved + 1 });
     });
   });
 });
@@ -362,6 +425,50 @@ describe('an old Bitrix event that comes again after its row is gone', () => {
     });
   });
 
+  it.each([['deal', 41704], ['lead', 41705]] as const)('a stored %s keeps the older row it points at, though a later one exists', async (object, id) => {
+    await asOwner(db, async () => {
+      await scopeMode();
+      await syncRuns();
+      const live = source(object, id, 10);
+      const first = await record(object, id, 1_831_000_021);
+      expect(await applyRow(object, first.inboxId, live)).toMatchObject({ outcome: 'created' });
+      const second = await record(object, id, 1_831_000_022);
+      expect(await applyRow(object, second.inboxId, live)).toMatchObject({ outcome: 'stale_ignored' });
+      const third = await record(object, id, 1_831_000_023);
+      expect(await applyRow(object, third.inboxId, live)).toMatchObject({ outcome: 'stale_ignored' });
+      for (const [r, days] of [[first, 60], [second, 50], [third, 40]] as const) await age(r.inboxId, days);
+      expect(await keepReasons({ first: first.inboxId, second: second.inboxId, third: third.inboxId }))
+        .toEqual({ first: `used_by_${object}`, second: null, third: 'newest_of_record' });
+      await switchTo(30);
+      expect((await nightly()).inbox).toMatchObject({ status: 'ok' });
+      expect(await left([first.inboxId, second.inboxId, third.inboxId])).toEqual([first.inboxId, third.inboxId].sort());
+      expect(await stored(object, id)).toHaveLength(1);
+    });
+  });
+
+  it('a stored Deal whose Bitrix owner is no longer linked goes to review once, and the Deal stays as it was', async () => {
+    await asOwner(db, async () => {
+      await scopeMode();
+      await syncRuns();
+      const first = await record('deal', 41706, 1_831_000_031);
+      await applyRow('deal', first.inboxId, source('deal', 41706, 10));
+      const second = await record('deal', 41706, 1_831_000_032);
+      const live = source('deal', 41706, 11);
+      await applyRow('deal', second.inboxId, live);
+      await age(first.inboxId, 60);
+      await age(second.inboxId, 50);
+      await switchTo(30);
+      await nightly();
+      expect(await left([first.inboxId])).toEqual([]);
+      await db.query('update public.bitrix_user_mappings set active = false where portal_member_id = $1 and bitrix_user_id = 101', [MEMBER]);
+      const before = await stored('deal', 41706);
+      const again = await record('deal', 41706, 1_831_000_031);
+      expect(await applyRow('deal', again.inboxId, live)).toMatchObject({ outcome: 'needs_review', reasonCode: 'unmapped_owner' });
+      expect(await stored('deal', 41706)).toEqual(before);
+      expect((await audits('integration.deal_needs_review')).filter((a) => a.target_id === again.inboxId)).toHaveLength(1);
+    });
+  });
+
   it('a Deal that was turned down is judged by the rules of today, and stays out', async () => {
     await asOwner(db, async () => {
       await scopeMode();
@@ -387,6 +494,85 @@ describe('an old Bitrix event that comes again after its row is gone', () => {
   });
 });
 
+describe('the checks that look for missed records, after a clean-up', () => {
+  type Reconciled = { inboxId: string | null; duplicate: boolean; upToDate: boolean };
+  const reconcile = (object: SourceObject, id: number, modified: number) =>
+    one<Reconciled>(SVC, `select public.integration_enqueue_reconcile${object === 'lead' ? '_lead' : ''}($1, $2, $3) as r`, [MEMBER, id, modified]);
+  const seconds = (s: Record<string, unknown>) => Math.floor(Date.parse(String(s.dateModify)) / 1000);
+
+  it.each([['deal', 41711], ['lead', 41712]] as const)('a stored, current %s is up to date: nothing is queued', async (object, id) => {
+    await asOwner(db, async () => {
+      await scopeMode();
+      await syncRuns();
+      const live = source(object, id, 11);
+      const first = await reconcile(object, id, seconds(source(object, id, 10)));
+      await applyRow(object, first.inboxId!, source(object, id, 10));
+      const second = await reconcile(object, id, seconds(live));
+      expect(await applyRow(object, second.inboxId!, live)).toMatchObject({ outcome: 'updated' });
+      await age(first.inboxId!, 60);
+      await age(second.inboxId!, 50);
+      await switchTo(30);
+      await nightly();
+      expect(await left([first.inboxId!, second.inboxId!])).toEqual([second.inboxId]);
+      const total = await countOf('integration_inbox');
+      for (const at of [seconds(live), seconds(source(object, id, 10))]) {
+        expect(await reconcile(object, id, at)).toMatchObject({ inboxId: null, upToDate: true });
+      }
+      expect(await countOf('integration_inbox')).toBe(total);
+    });
+  });
+
+  it.each([['deal', 41713, 'not_eligible_stage'], ['lead', 41714, 'owner_not_eligible']] as const)(
+    'a turned-down %s is read once more at most, then the check is quiet again', async (object, id, reason) => {
+      await asOwner(db, async () => {
+        await scopeMode();
+        await syncRuns();
+        const down = source(object, id, 10, object === 'deal' ? { stageId: 'C7:WON' } : { assignedById: '555' });
+        const first = await reconcile(object, id, seconds(down));
+        expect(await applyRow(object, first.inboxId!, down)).toMatchObject({ outcome: 'ignored', reasonCode: reason });
+        const second = await record(object, id, 1_831_000_041);
+        expect(await applyRow(object, second.inboxId, down)).toMatchObject({ outcome: 'ignored', reasonCode: reason });
+        await age(first.inboxId!, 60);
+        await age(second.inboxId, 50);
+        await switchTo(30);
+        await nightly();
+        expect(await left([first.inboxId!, second.inboxId])).toEqual([second.inboxId]);
+        const again = await reconcile(object, id, seconds(down));
+        expect(again).toMatchObject({ duplicate: false, upToDate: false });
+        expect(await applyRow(object, again.inboxId!, down)).toMatchObject({ outcome: 'ignored', reasonCode: reason });
+        // Its new row is now the newest of the record, so the next checks find it.
+        expect(await reconcile(object, id, seconds(down))).toMatchObject({ inboxId: again.inboxId, duplicate: true });
+      });
+    });
+
+  it('a full check still repairs the Lead link of a stored Deal', async () => {
+    await asOwner(db, async () => {
+      await scopeMode();
+      await syncRuns();
+      const live = source('deal', 41715, 10);
+      const ids: string[] = [];
+      for (const ts of [1_831_000_051, 1_831_000_052, 1_831_000_053]) {
+        const r = await record('deal', 41715, ts);
+        await applyRow('deal', r.inboxId, live);
+        ids.push(r.inboxId);
+      }
+      await age(ids[0]!, 60);
+      await age(ids[1]!, 50);
+      await age(ids[2]!, 40);
+      await switchTo(30);
+      await nightly();
+      expect(await left(ids)).toEqual([ids[0], ids[2]].sort());
+      await one(SVC, 'select public.integration_queue_resync($1) as r', [MEMBER]);
+      const job = await one<{ jobId: string; lockToken: string }>(SVC, 'select public.integration_resync_next($1, 60) as r', [MEMBER]);
+      const page = await one(SVC, 'select public.integration_resync_page($1, $2, $3::jsonb, 1, true) as r',
+        [job.jobId, job.lockToken, JSON.stringify([{ id: 41715, modified: seconds(live), leadId: '41799' }])]);
+      expect(page).toMatchObject({ leadLinkRequeued: 1 });
+      expect(await applyRow('deal', ids[2]!, { ...live, leadId: '41799' })).toMatchObject({ outcome: 'updated' });
+      expect((await stored('deal', 41715))[0]!.r).toMatchObject({ source_lead_id: 41799 });
+    });
+  });
+});
+
 describe('what staff see and what a settings change hands back', () => {
   it('the sync settings preview counts the same records, and saving still hands a turned-down Deal back', async () => {
     await asOwner(db, async () => {
@@ -406,6 +592,37 @@ describe('what staff see and what a settings change hands back', () => {
       expect(after.recheck).toBe(before.recheck);
       await one(ADMIN, 'select public.integration_apply_sync_settings($1, $2) as r', [after.previewId, REASON]);
       expect(await db.query('select status, reason_code from public.integration_inbox where id = $1', [newest])).toEqual([{ status: 'pending', reason_code: null }]);
+    });
+  });
+
+  it('the entry stages switch still hands a turned-down Deal back', async () => {
+    await asOwner(db, async () => {
+      await scopeMode();
+      await syncRuns();
+      const ids = [await row(41804, 70, 'ignored', { reason: 'not_eligible_stage' }), await row(41804, 60, 'ignored', { reason: 'not_eligible_stage' })];
+      await switchTo(30);
+      await nightly();
+      expect(await left(ids)).toEqual([ids[1]]);
+      const r = await one<{ changed: boolean; requeued: number }>(ADMIN, 'select public.integration_set_deal_entry_stages($1::text[], $2) as r', [['C7:WON'], REASON]);
+      expect(r.changed).toBe(true);
+      expect(r.requeued).toBeGreaterThanOrEqual(1);
+      expect(await db.query('select status, origin from public.integration_inbox where id = $1', [ids[1]])).toEqual([{ status: 'pending', origin: 'manual_retry' }]);
+    });
+  });
+
+  it('the "Leads without an owner" switch still hands a turned-down Lead back', async () => {
+    await asOwner(db, async () => {
+      await scopeMode();
+      await syncRuns();
+      const o = { reason: 'owner_not_eligible', object: 'lead' } as const;
+      const ids = [await row(41805, 70, 'ignored', o), await row(41805, 60, 'ignored', o)];
+      await switchTo(30);
+      await nightly();
+      expect(await left(ids)).toEqual([ids[1]]);
+      const r = await one<{ changed: boolean; requeued: number }>(ADMIN, 'select public.integration_set_bitrix_read_switches($1, $2, $3) as r', [null, true, REASON]);
+      expect(r.changed).toBe(true);
+      expect(r.requeued).toBeGreaterThanOrEqual(1);
+      expect(await db.query('select status, origin from public.integration_inbox where id = $1', [ids[1]])).toEqual([{ status: 'pending', origin: 'manual_retry' }]);
     });
   });
 
