@@ -419,7 +419,7 @@ const RESTATED: Array<{ name: string; from: string; lang: string; volatility: st
     ],
     // DC (contact tick removed from readiness) restates it, keeping B2-1. Billing S1 adds its own file on its branch.
     // Batch 1 release 2 restates it from that body, keeping B2-1.
-    later: ['20261214000200_dc_contact_tick_readiness.sql', '20261228000500_b1r2_id_files.sql'],
+    later: ['20261214000200_dc_contact_tick_readiness.sql', '20261228000500_b1r2_id_files.sql', '20270101000220_speed_intake_checklist.sql'],
   },
 ];
 

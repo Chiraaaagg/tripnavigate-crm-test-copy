@@ -25,7 +25,11 @@ import { READERS, installPreviousReaders } from '../db/speed-book-readers-suppor
  *                new connection pays (that one also loads the catalogue)
  *
  * Times are reported, never asserted: a CI machine is too uneven for a limit.
- * Asserted: equal answers, and fewer session checks inside each reader.
+ * Asserted: equal answers; fewer session checks inside booking_form_get and
+ * booking_panel. intake_checklist asked each permission once before too, so its
+ * session checks may only stay the same; there authz.revision_changed_fields
+ * must run fewer times. Calls are counted only if the role may set
+ * track_functions; otherwise a note says so.
  * Output: a printed table, a CI notice and test-results/speed-book-readers.json.
  */
 
@@ -135,7 +139,6 @@ async function lookInside(state: string, actor: Actor): Promise<void> {
   if (!(await trackFunctions())) return;
   const times = 10;
   for (const reader of READERS) {
-    const sessionChecks: number[] = [];
     for (const [body, suffix] of [['earlier', '_previous'], ['now', '']] as const) {
       await setActor(db, actor);
       await db.query(callSql(reader + suffix), [DEAL]);
@@ -151,9 +154,20 @@ async function lookInside(state: string, actor: Actor): Promise<void> {
         if (calls <= 0) continue;
         inside.push({ state, reader, body, fn, calls, totalMs: round((s.total - (b?.total ?? 0)) / times), selfMs: round((s.self - (b?.self ?? 0)) / times) });
       }
-      sessionChecks.push(inside.find((x) => x.state === state && x.reader === reader && x.body === body && x.fn === 'authz.session_ok')?.calls ?? 0);
     }
-    expect(sessionChecks[1], `${reader}: session checks per call, now against earlier (${state})`).toBeLessThan(sessionChecks[0]!);
+    const calls = (body: string, fn: string) =>
+      inside.find((x) => x.state === state && x.reader === reader && x.body === body && x.fn === fn)?.calls ?? 0;
+    const label = (fn: string) => `${reader}: ${fn} per call, now against earlier (${state})`;
+    const [session, changed] = ['authz.session_ok', 'authz.revision_changed_fields'];
+    expect(calls('now', session), `${reader} checks the session`).toBeGreaterThan(0);
+    if (reader === 'public.intake_checklist') {
+      // It asked each permission once before too: only the work on a revision's changes drops.
+      expect(calls('now', session), label(session)).toBeLessThanOrEqual(calls('earlier', session));
+      expect(calls('now', changed), label(changed)).toBeGreaterThan(0);
+      expect(calls('now', changed), label(changed)).toBeLessThan(calls('earlier', changed));
+    } else {
+      expect(calls('now', session), label(session)).toBeLessThan(calls('earlier', session));
+    }
   }
 }
 
@@ -205,17 +219,19 @@ async function timeWithKeptPlans(state: string): Promise<void> {
   }
 }
 
-/** The measured Deal (still empty), and 300 other Deals of several Sales people, each with a booking of two services and two travellers. */
+/** The measured Deal (still empty), and 300 other Deals of two Sales people in two branches, each with a booking of two services and two travellers. */
 async function makeDeals(): Promise<void> {
   const insertDeal = `insert into public.deals (legal_entity_id, branch_id, reference, title, owner_user_id)
     select b.legal_entity_id, b.id, 'SYN-SPDM-0001', 'Synthetic speed booking, measured', $1
     from public.branches b join public.legal_entities e on e.id = b.legal_entity_id
     where e.code = 'HOLIDAY_CHACHA' and b.code = 'DEL' returning id`;
   DEAL = (await owner<{ id: string }>(insertDeal, [OWNER.userId]))[0]!.id;
-  const people = [U.salesDelhiA, U.salesDelhiB, U.salesAhmedabad];
+  // Not Sales Ahmedabad: session-recovery.real.test.ts (T10) deactivates that person for the rest of the run,
+  // and a Deal owner needs a membership that is active. An owner may sit in another branch than the Deal.
+  const people = [U.salesDelhiA, U.salesDelhiB];
   await owner(
     `insert into public.deals (legal_entity_id, branch_id, reference, title, owner_user_id)
-     select b.legal_entity_id, b.id, 'SYN-SPDR-' || lpad(g::text, 4, '0'), 'Synthetic speed booking ' || g, ($2::uuid[])[1 + g % 3]
+     select b.legal_entity_id, b.id, 'SYN-SPDR-' || lpad(g::text, 4, '0'), 'Synthetic speed booking ' || g, ($2::uuid[])[1 + g % 2]
      from generate_series(1, $1::integer) g
      join public.branches b on b.code = case when g % 3 = 2 then 'AMD' else 'DEL' end
      join public.legal_entities e on e.id = b.legal_entity_id and e.code = 'HOLIDAY_CHACHA'`, [OTHER_DEALS, people]);
@@ -267,7 +283,7 @@ describe.skipIf(!url)('Book now readers: time now and with the earlier bodies (s
 
       const p = await h.readyPackage(OWNER, DEAL);
       for (const seq of [1, 2, 3, 4]) {
-        await h.saveIdentity(OWNER, DEAL, seq, 0, { ...IDENTITY, dateOfBirth: seq === 4 ? '2017-05-17' : IDENTITY.dateOfBirth, passportNumber: `Z${1_000_000 + seq}` });
+        await h.saveIdentity(OWNER, DEAL, seq, 0, { ...IDENTITY, dateOfBirth: seq === 4 ? '2017-05-17' : IDENTITY.dateOfBirth, passportNumber: `SYNPASS${seq}` });
       }
       await owner(`analyze public.deals, public.booking_versions, public.service_items, public.service_item_facts, public.deal_travellers,
         public.service_item_travellers, public.traveller_identities, public.traveller_id_proofs, public.booking_evidence`);
@@ -285,8 +301,10 @@ describe.skipIf(!url)('Book now readers: time now and with the earlier bodies (s
       await fin.record(ACCOUNTS, DEAL, await fin.bankFields({ amountPaise: '1500000' }));
       await one(ACCOUNTS, 'select public.accounts_review_return($1, $2, $3) as r', [p.versionId, 'Synthetic return: the check-out date is wrong', rid()]);
       const revision = await one<{ versionId: string; rowVersion: number }>(OWNER, 'select public.booking_open_revision($1) as r', [p.versionId]);
-      await one(OWNER, 'select public.service_item_save($1, $2, $3, $4::jsonb, $5::bigint) as r',
+      const saved = await one<{ rowVersion: number }>(OWNER, 'select public.service_item_save($1, $2, $3, $4::jsonb, $5::bigint) as r',
         [p.items.hotel!.itemId, revision.versionId, revision.rowVersion, JSON.stringify({ ...HOTEL, checkOut: '2026-12-14' }), '4600000']);
+      // Classified, as before sending: only then does the checklist compare the changes with the stored ones and the allowed classes.
+      await one(OWNER, 'select public.booking_classify_revision($1, $2, $3) as r', [revision.versionId, saved.rowVersion, 'customer_material']);
       await h.storeEvidence(OWNER, revision.versionId, 'acceptance_message', 'd'.repeat(64));
       for (const [person, actor] of [['Sales owner', OWNER], ['Manager', MANAGER]] as const) {
         await expectSame(actor);

@@ -88,9 +88,19 @@ function difference(now: string, before: string): string {
   }
 }
 
-/** Compares all readers on `deal` for `people`; returns the answers of the public readers by person. */
-async function same(state: string, deal: string | null = DEAL, people: Person[] = PEOPLE): Promise<Record<string, string[]>> {
-  const seen: Record<string, string[]> = {};
+type Seen = Record<string, string[]>;
+/** Places in the answers of one person: READERS in order, then the services reader. */
+const [FORM, PANEL, CHECKLIST, SERVICES] = [0, 1, 2, 3] as const;
+const PUBLIC_ANSWERS = READERS.length;
+
+/**
+ * Compares all readers on `deal` for `people`; returns the answers by person.
+ * The Sales owner must get a real answer from every reader, so that two empty
+ * answers never count as equal; `noAnswer` is for no Deal, an unknown Deal and
+ * a removed Deal, where nobody gets one.
+ */
+async function same(state: string, deal: string | null = DEAL, { people = PEOPLE, noAnswer = false }: { people?: Person[]; noAnswer?: boolean } = {}): Promise<Seen> {
+  const seen: Seen = {};
   const check = async (person: string, fn: string) => {
     const now = await answer(fn, deal);
     const before = await answer(`${fn}_previous`, deal);
@@ -104,15 +114,27 @@ async function same(state: string, deal: string | null = DEAL, people: Person[] 
     await resetActor(db);
     // No API role may call the services reader: as the database owner, with this person's claims.
     await db.query(`select set_config('request.jwt.claims', $1, true)`, [JSON.stringify(claimsFor(actor))]);
-    await check(person, SERVICES_READER);
+    answers.push(await check(person, SERVICES_READER));
     await resetActor(db);
-    const checklist = answers[2]!;
+    const checklist = answers[CHECKLIST]!;
     if (checklist.startsWith('{')) for (const i of (JSON.parse(checklist) as { items: Array<{ code: string }> }).items) codesSeen.add(i.code);
     seen[person] = answers;
   }
   expect(mismatches, state).toEqual([]);
+  const owners = seen['Sales owner'];
+  if (owners && !noAnswer) {
+    expect([...READERS, SERVICES_READER].filter((_, i) => !owners[i]!.startsWith('{')), `${state}: readers without an answer for the Sales owner`).toEqual([]);
+  }
   return seen;
 }
+
+/** One answer as an object. */
+const read = <T = Record<string, unknown>>(seen: Seen, reader: number, person = 'Sales owner') => JSON.parse(seen[person]![reader]!) as T;
+type Code = { code: string; blocking: boolean; travellerSeqs?: number[] };
+const codeOf = (seen: Seen, code: string) => read<{ items: Code[] }>(seen, CHECKLIST).items.find((i) => i.code === code);
+/** The service types in a person's services answer, in item order. */
+const servicesOf = (seen: Seen, person: string) =>
+  read<{ items: Array<{ serviceType: string }> }>(seen, SERVICES, person).items.map((i) => i.serviceType);
 
 /** Runs `fn` with an extra change that is undone afterwards. */
 async function withChange(change: () => Promise<unknown>, fn: () => Promise<unknown>): Promise<void> {
@@ -145,7 +167,7 @@ const assign = (deal: string, user: string, kind: string) =>
 
 /** The same state seen by people whose rights come from an assignment, a grant or a mix of roles. */
 async function sameForSpecialRights(state: string, deal: string = DEAL): Promise<void> {
-  const sees = (name: string, actor: Actor) => () => same(`${state}, ${name}`, deal, [[name, actor]]);
+  const sees = (name: string, actor: Actor) => () => same(`${state}, ${name}`, deal, { people: [[name, actor]] });
   await withChange(() => assign(deal, U.salesDelhiB, 'sales'), sees('assigned Sales', SALES_B));
   await withChange(() => assign(deal, U.movedStaff, 'flight'), sees('assigned Flight', FLIGHT));
   await withChange(() => assign(deal, U.visaJodhpur, 'visa'), sees('assigned Visa', VISA_DESK));
@@ -172,6 +194,14 @@ const scenario = (fn: () => Promise<void>) =>
     await fn();
   });
 
+/** Passenger extras: a fictional UK number range and a reserved mail domain. */
+const EXTRAS = { dateOfMarriage: '2015-02-14', phone: '+44 7700 900123', email: 'traveller1@example.test', extraPhones: ['+44 7700 900456'] };
+/** A hotel of the catalogue (owner SQL, synthetic). */
+const catalogueHotel = async (name: string) =>
+  (await owner<{ id: string }>(
+    `insert into public.hotel_catalogue (legal_entity_id, name, city, source_ref, created_by, updated_by)
+     select e.id, $1, 'Synthetic City', null, $2, $2 from public.legal_entities e where e.code = 'HOLIDAY_CHACHA' returning id`,
+    [name, U.adminJodhpur]))[0]!.id;
 const rowVersion = async (versionId: string) =>
   (await owner<{ row_version: number }>('select row_version from public.booking_versions where id = $1', [versionId]))[0]!.row_version;
 const visaTasksOn = () => owner('update public.workflow_settings set visa_passport_tasks_enabled = true where id');
@@ -180,13 +210,11 @@ describe('Book now readers answer exactly as before (speed part E)', () => {
   it('no Deal, a Deal without a booking, and the one-hotel booking from before packages', async () => {
     await scenario(async () => {
       await h.setSwitch('service_items_enabled', false);
-      await same('no Deal id', null);
-      await same('unknown Deal', crypto.randomUUID());
+      await same('no Deal id', null, { noAnswer: true });
+      await same('unknown Deal', crypto.randomUUID(), { noAnswer: true });
       const seen = await same('no booking, packages off');
-      // The comparison is not between empty answers.
-      expect(seen['Sales owner']!.every((a) => a.startsWith('{'))).toBe(true);
-      expect(seen['signed out']!.every((a) => a.startsWith('refused 42501'))).toBe(true);
-      expect(seen.Purchase!.slice(0, 2)).toEqual(['SQL null', 'SQL null']);
+      expect(seen['signed out']!.slice(0, PUBLIC_ANSWERS).every((a) => a.startsWith('refused 42501'))).toBe(true);
+      expect([seen.Purchase![FORM], seen.Purchase![PANEL]]).toEqual(['SQL null', 'SQL null']);
       await sameForSpecialRights('no booking');
 
       const hotel = await h.readyHotel();
@@ -248,7 +276,7 @@ describe('Book now readers answer exactly as before (speed part E)', () => {
       await sameForSpecialRights('many gaps');
 
       // Passport: ends before the trip (1), not typed (2), no identity row at all (3), complete (4).
-      await h.saveIdentity(OWNER, DEAL, 1, 0, { ...IDENTITY, passportExpiry: '2026-12-01' });
+      await h.saveIdentity(OWNER, DEAL, 1, 0, { ...IDENTITY, passportExpiry: '2026-12-01', ...EXTRAS });
       await h.saveIdentity(OWNER, DEAL, 2, 0, { dateOfBirth: '1990-01-01', nationality: 'Indian', passportNumber: null, passportExpiry: null });
       await h.saveIdentity(OWNER, DEAL, 4, 0, { ...IDENTITY, dateOfBirth: '2017-05-17', passportNumber: 'SYNPASS4' });
       await h.storeIdProof(OWNER, DEAL, 1);
@@ -256,12 +284,72 @@ describe('Book now readers answer exactly as before (speed part E)', () => {
       rv = (await h.saveCommercials(OWNER, v, rv, null, null, '5000000')).rowVersion;
       await h.savePlan(OWNER, v, rv, [{ seq: 1, label: 'Full', amountPaise: '4000000', dueDate: '2026-11-01' }]);
       await h.storeEvidence(OWNER, v);
-      await same('identities, prices that do not add up, evidence');
+      const all = await same('identities, prices that do not add up, evidence');
+      expect(read<{ travellers: Array<{ identity: unknown }> }>(all, FORM).travellers[0]!.identity)
+        .toMatchObject({ dateOfMarriage: '2015-02-14', phone: '+447700900123', email: 'traveller1@example.test', extraPhones: ['+447700900456'] });
+      // Each desk's answer holds its own services, so the comparison of the scoped answers is not one of empty lists.
+      expect(servicesOf(all, 'Purchase')).toEqual(['hotel', 'transfer', 'activity']);
+      expect(servicesOf(all, 'Flight')).toEqual(['flight']);
+      expect(servicesOf(all, 'Visa')).toEqual(['visa', 'passport']);
       await sameForSpecialRights('identities');
       await withChange(visaTasksOn, () => same('visa tasks switched on'));
       await withChange(() => owner(`update public.deal_travellers set full_name = ' ' where deal_id = $1 and seq = 2`, [DEAL]),
         () => same('a traveller without a name'));
       await withChange(() => h.setSwitch('service_items_enabled', false), () => same('package draft, packages switched off'));
+    });
+  }, LONG);
+
+  it('passport warnings: no trip end date, then the trip dates, then the confirmed version', async () => {
+    await scenario(async () => {
+      const d = await h.draftWithTravellers();
+      const visa = await h.addItem(OWNER, d.versionId, d.rowVersion, 'visa', VISA, '500000');
+      await h.saveParticipation(OWNER, visa.itemId, d.versionId, visa.rowVersion, [1, 2]);
+      await h.saveIdentity(OWNER, DEAL, 1, 0, { ...IDENTITY, passportExpiry: '2026-12-01' });
+      await h.saveIdentity(OWNER, DEAL, 2, 0, { ...IDENTITY, passportNumber: null, passportExpiry: null });
+      const noTrip = await same('visa draft without trip dates');
+      expect(codeOf(noTrip, 'trip_missing')).toBeDefined();
+      expect(codeOf(noTrip, 'passport_details_later')).toMatchObject({ travellerSeqs: [2] });
+      expect(codeOf(noTrip, 'passport_expiry_before_trip_end')).toBeUndefined();
+      await h.saveTrip(OWNER, d.versionId, await rowVersion(d.versionId));
+      const trip = await same('visa draft with trip dates');
+      expect(codeOf(trip, 'passport_expiry_before_trip_end')).toMatchObject({ travellerSeqs: [1] });
+    });
+    await scenario(async () => {
+      const d = await h.readyDraft(OWNER, DEAL, [['hotel', HOTEL], ['flight', FLIGHT_FACTS], ['visa', VISA]]);
+      await h.saveIdentity(OWNER, DEAL, 1, 0, { ...IDENTITY, passportExpiry: '2026-12-01' });
+      await h.saveIdentity(OWNER, DEAL, 2, 0, { ...IDENTITY, passportNumber: null, passportExpiry: null });
+      await h.saveIdentity(OWNER, DEAL, 3, 0, { ...IDENTITY, passportNumber: 'SYNPASS3' });
+      await h.saveIdentity(OWNER, DEAL, 4, 0, { ...IDENTITY, dateOfBirth: '2017-05-17', passportNumber: 'SYNPASS4' });
+      const ready = await h.readiness(OWNER, d.versionId);
+      expect(ready.issues).toEqual([]);
+      await h.confirm(OWNER, d.versionId, ready.contentHash);
+      const confirmed = await same('visa booking, confirmed');
+      expect(read<{ version: unknown }>(confirmed, FORM).version).toMatchObject({ versionId: d.versionId, status: 'confirmed' });
+      expect(codeOf(confirmed, 'passport_details_later')).toMatchObject({ travellerSeqs: [2] });
+      expect(codeOf(confirmed, 'passport_expiry_before_trip_end')).toMatchObject({ travellerSeqs: [1] });
+      expect(servicesOf(confirmed, 'Purchase')).toEqual(['hotel']);
+      expect(servicesOf(confirmed, 'Flight')).toEqual(['flight']);
+      expect(servicesOf(confirmed, 'Visa')).toEqual(['visa']);
+    });
+  }, LONG);
+
+  it('the catalogue hotel of a service is the one of the version shown: A when accepted, B in the revision', async () => {
+    await scenario(async () => {
+      const [a, b] = [await catalogueHotel('Synthetic Catalogue Hotel A'), await catalogueHotel('Synthetic Catalogue Hotel B')];
+      const d = await h.readyDraft(OWNER, DEAL, [['hotel', { ...HOTEL, catalogueHotelId: a }]]);
+      expect(d.issues).toEqual([]);
+      await h.confirm(OWNER, d.versionId, d.hash);
+      const hotelIds = (seen: Seen) => read<{ items: Array<{ catalogueHotelId: string | null }> }>(seen, FORM).items.map((i) => i.catalogueHotelId);
+      expect(hotelIds(await same('catalogue hotel A, confirmed'))).toEqual([a]);
+      await one(ACCOUNTS, 'select public.accounts_review_return($1, $2, $3) as r', [d.versionId, 'Synthetic return: another hotel was sold', rid()]);
+      const revision = await one<{ versionId: string; rowVersion: number }>(OWNER, 'select public.booking_open_revision($1) as r', [d.versionId]);
+      await one(OWNER, 'select public.service_item_save($1, $2, $3, $4::jsonb, $5::bigint) as r',
+        [d.itemIds[0], revision.versionId, revision.rowVersion, JSON.stringify({ ...HOTEL, catalogueHotelId: b }), '4500000']);
+      const stored = await owner<{ hotel: string }>(
+        `select f.catalogue_hotel_id as hotel from public.service_item_facts f join public.booking_versions v on v.id = f.booking_version_id
+         where f.service_item_id = $1 order by v.version_no`, [d.itemIds[0]]);
+      expect(stored.map((f) => f.hotel), 'A on the accepted version, B on the revision').toEqual([a, b]);
+      expect(hotelIds(await same('catalogue hotel B in the revision'))).toEqual([b]);
     });
   }, LONG);
 
@@ -297,7 +385,7 @@ describe('Book now readers answer exactly as before (speed part E)', () => {
       await same('package, confirmed');
       await one(ACCOUNTS, 'select public.accounts_review_return($1, $2, $3) as r', [p.versionId, 'Synthetic return: the check-out date is wrong', rid()]);
       const returned = await same('package, returned by Accounts');
-      expect(JSON.parse(returned['Sales owner']![1]!)).toMatchObject({ canRevise: true, accountsReview: { status: 'returned' } });
+      expect(read(returned, PANEL)).toMatchObject({ canRevise: true, accountsReview: { status: 'returned' } });
       await sameForSpecialRights('package, returned');
       await withChange(() => owner('update public.accounts_booking_reviews set reason_shared_with_sales = false where booking_version_id = $1', [p.versionId]),
         () => same('package, returned, reason hidden from Sales'));
@@ -317,7 +405,7 @@ describe('Book now readers answer exactly as before (speed part E)', () => {
       await same('revision, date changed, class out of date');
       await classify('customer_material');
       const open = await same('revision, customer change without an acceptance');
-      expect(JSON.parse(open['Sales owner']![1]!)).toMatchObject({ revision: { versionId: revision.versionId, changeClass: 'customer_material' } });
+      expect(read(open, PANEL)).toMatchObject({ revision: { versionId: revision.versionId, changeClass: 'customer_material' } });
       await sameForSpecialRights('open revision');
       await h.storeEvidence(OWNER, revision.versionId, 'acceptance_message', 'd'.repeat(64));
       const ready = await h.readiness(OWNER, revision.versionId);
@@ -328,10 +416,39 @@ describe('Book now readers answer exactly as before (speed part E)', () => {
     });
   }, LONG);
 
+  it('"Fix this booking" is not offered when the Deal is lost or service items are off', async () => {
+    await scenario(async () => {
+      const deal = await h.insertRealDeal('UC_AD0SLH');
+      const p = await h.readyPackage(OWNER, deal, ['hotel']);
+      await h.confirm(OWNER, p.versionId, p.hash);
+      await one(ACCOUNTS, 'select public.accounts_review_return($1, $2, $3) as r', [p.versionId, 'Synthetic return: the room type is wrong', rid()]);
+      expect(read(await same('imported Deal, returned', deal), PANEL)).toMatchObject({ canRevise: true, dealNotActive: false, serviceItemsEnabled: true });
+      await withChange(() => owner(`update public.deals set source_stage_id = 'LOSE' where id = $1`, [deal]), async () => {
+        expect(read(await same('imported Deal, returned, then lost', deal), PANEL)).toMatchObject({ canRevise: false, dealNotActive: true, serviceItemsEnabled: true });
+      });
+      await withChange(() => h.setSwitch('service_items_enabled', false), async () => {
+        expect(read(await same('imported Deal, returned, service items off', deal), PANEL))
+          .toMatchObject({ canRevise: false, dealNotActive: false, serviceItemsEnabled: false });
+      });
+    });
+  }, LONG);
+
   it('a booking made from an accepted quotation, then changed', async () => {
     await scenario(async () => {
       const v = await bookingFromQuotation();
       await same('from a quotation');
+      // Another meal plan: a detail, not a change the customer must accept again.
+      await withChange(async () => {
+        const [hotel] = await owner<{ id: string; facts: Record<string, unknown> }>(
+          `select i.id, f.facts from public.service_items i join public.service_item_facts f on f.service_item_id = i.id
+           where f.booking_version_id = $1 and i.service_type = 'hotel'`, [v]);
+        await one(OWNER, 'select public.service_item_save($1, $2, $3, $4::jsonb, $5::bigint) as r',
+          [hotel!.id, v, await rowVersion(v), JSON.stringify({ ...hotel!.facts, mealPlan: 'All meals' }), '0']);
+      }, async () => {
+        const details = await same('from a quotation, another meal plan');
+        expect(codeOf(details, 'quote_details_changed')).toMatchObject({ blocking: false });
+        expect(codeOf(details, 'quote_acceptance_stale')).toBeUndefined();
+      });
       // 2 x 15,500 + 9,000 rupees: not the accepted 39,000.
       await h.savePrices(OWNER, v, await rowVersion(v), [line('adult', 2, '1200000', '350000', '1550000'),
         line('child_bed', 1, '700000', '200000', '900000'), line('child_no_bed', 0), line('infant', 1, '0', '0', '0')]);
@@ -351,20 +468,20 @@ describe('Book now readers answer exactly as before (speed part E)', () => {
       await h.saveTravellers(OWNER, deal, d.rowVersion, TRAVELLERS.slice(0, 2));
       await h.storeIdProof(OWNER, deal, 1);
       const seen = await same('imported Deal, won', deal);
-      expect(JSON.parse(seen['Sales owner']![0]!)).toMatchObject({
+      expect(read(seen, FORM)).toMatchObject({
         bitrixDealHref: 'https://synthetic-portal.example.test/crm/deal/details/990001/', idProofCopyApplies: false });
       await sameForSpecialRights('imported Deal', deal);
       const stage = (id: string) => () => owner('update public.deals set source_stage_id = $2 where id = $1', [deal, id]);
       await withChange(stage('C7:NEW'), () => same('imported Deal, stage before won', deal));
       await withChange(stage('LOSE'), () => same('imported Deal, lost', deal));
       const removed = () => owner(`update public.deals set removed_at = now(), removed_reason = 'stage_not_eligible' where id = $1`, [deal]);
-      await withChange(removed, () => same('imported Deal, removed', deal));
+      await withChange(removed, () => same('imported Deal, removed', deal, { noAnswer: true }));
       const copyOn = () => owner(`update public.integration_intake_config set bitrix_id_proof_copy = true where portal_member_id = 'SYNTHETIC_MEMBER_0001'`);
       await withChange(copyOn, async () => {
         const on = await same('imported Deal, ID copy on', deal);
-        expect(JSON.parse(on['Sales owner']![0]!)).toMatchObject({ idProofCopyApplies: true });
+        expect(read(on, FORM)).toMatchObject({ idProofCopyApplies: true });
         await removed();
-        await same('imported Deal, ID copy on, removed', deal);
+        await same('imported Deal, ID copy on, removed', deal, { noAnswer: true });
       });
     });
   }, LONG);
@@ -373,7 +490,7 @@ describe('Book now readers answer exactly as before (speed part E)', () => {
     expect([
       'stage_not_confirmed', 'no_services', 'contact_missing', 'billing_missing', 'trip_missing', 'acceptance_missing', 'no_changes',
       'revision_class_missing', 'traveller_missing', 'traveller_name_incomplete', 'child_age_missing', 'id_proof_missing', 'id_proof_missing_child',
-      'prefill_unchecked', 'quote_acceptance_stale', 'participation_missing', 'identity_missing', 'selling_total_missing', 'plan_missing',
+      'prefill_unchecked', 'quote_acceptance_stale', 'quote_details_changed', 'participation_missing', 'identity_missing', 'selling_total_missing', 'plan_missing',
       'plan_total_mismatch', 'flight_screenshot_missing', 'dates_outside_trip', 'budget_missing', 'participation_count_mismatch',
       'passport_details_later', 'passport_expiry_before_trip_end', 'visa_waiting_for_launch', 'billing_unverified', 'visa_mentioned',
     ].filter((code) => !codesSeen.has(code))).toEqual([]);
