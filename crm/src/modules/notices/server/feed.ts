@@ -1,7 +1,8 @@
 import 'server-only';
 import { asRpcClient, type RpcClient } from '@/modules/fulfilment/commands';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
-import { getMySessionStatus } from '@/modules/identity/server/session';
+import { getMySession } from '@/modules/identity/server/session';
+import { NOTICE_PERSON_HEADER } from '../feed-client';
 import { NoticeCommandError, noticeHistory, noticeInbox, noticeUnreadCount } from '../commands';
 
 /**
@@ -20,12 +21,22 @@ import { NoticeCommandError, noticeHistory, noticeInbox, noticeUnreadCount } fro
  * membership); anything but 'ok' is 401 (never a redirect, so the bell's fetch
  * fails quietly). The read then runs under the same cookie session; the
  * database again requires a valid staff session and returns only the caller's
- * rows that pass the access re-check. No user id, entity or role is ever read
- * from the request. /api/notices is outside /app, so the proxy refreshes the
+ * rows that pass the access re-check. No entity or role is ever read from the
+ * request, and no user id that chooses whose rows are read.
+ *
+ * One user id is read to refuse: NOTICE_PERSON_HEADER carries the person the
+ * page was made for. When somebody else is signed in now (a second person in
+ * another tab of the same browser), the answer is the session 401 with
+ * reason 'other_person', before any notice is read; the rows always come from
+ * the verified session alone. Without the header the read goes on: a page that
+ * was open before the release does not send it, gets what it got before, and
+ * must not tell a signed-in person that their session has ended.
+ *
+ * /api/notices is outside /app, so the proxy refreshes the
  * session cookie but never redirects; route handlers are not cached and every
  * answer says Cache-Control: no-store.
  * Responses: 200 JSON (the same shapes as the reads, zod-validated), 401
- * {error:'session'}, 400 {error:'invalid_input'}, 503 {error:'failed'};
+ * {error:'session'} (plus reason:'other_person'), 400 {error:'invalid_input'}, 503 {error:'failed'};
  * always Cache-Control: no-store.
  */
 
@@ -86,11 +97,17 @@ export async function noticeFeedResponse(url: URL, deps: NoticeFeedDeps): Promis
 /** Route entry: the app's session decision, then the pure handler with the cookie-bound client. */
 export async function noticeFeed(request: Request): Promise<Response> {
   let sessionState: string;
+  let userId: string | null;
   try {
-    sessionState = (await getMySessionStatus()).state;
+    const session = await getMySession();
+    sessionState = session.status.state;
+    userId = session.userId;
   } catch {
     return json(503, { error: 'failed' });
   }
+  if (sessionState !== 'ok' || !userId) return json(401, { error: 'session' });
+  const pagePerson = request.headers.get(NOTICE_PERSON_HEADER);
+  if (pagePerson !== null && pagePerson !== userId) return json(401, { error: 'session', reason: 'other_person' });
   const supabase = await createSupabaseServerClient();
   return noticeFeedResponse(new URL(request.url), { sessionState, client: asRpcClient(supabase) });
 }

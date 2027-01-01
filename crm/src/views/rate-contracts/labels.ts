@@ -22,7 +22,7 @@ export function mealPlanText(code: MealPlanCode): string {
 
 export const STATUS_LOOK: Record<RateContractStatus, { word: string; tone: StatusTone }> = {
   draft: { word: 'Draft', tone: 'neutral' },
-  pending_approval: { word: 'Waiting for Manager approval', tone: 'warning' },
+  pending_approval: { word: 'Waiting for Manager', tone: 'warning' },
   active: { word: 'Active', tone: 'success' },
   returned: { word: 'Returned for changes', tone: 'danger' },
   ended: { word: 'Ended', tone: 'neutral' },
@@ -32,13 +32,13 @@ export const STATUS_LOOK: Record<RateContractStatus, { word: string; tone: Statu
 export function nextStepText(status: RateContractStatus, viewer: 'purchase' | 'manager' | 'accounts'): string {
   switch (status) {
     case 'draft':
-      return viewer === 'purchase' ? 'Next: add the rate lines, then send it to a Manager for approval.' : 'Purchase is still entering this contract.';
+      return viewer === 'purchase' ? 'Next: add the rate lines, then send to Manager for approval.' : 'Purchase is still adding this contract.';
     case 'returned':
       return viewer === 'purchase' ? 'Next: fix what the Manager asked for, then send it again.' : 'Waiting for Purchase to fix it and send it again.';
     case 'pending_approval':
-      return viewer === 'manager' ? 'Next: check the rates and dates, then approve or return it. You cannot approve a contract you entered.' : 'Waiting for a Manager who did not enter it to approve it.';
+      return viewer === 'manager' ? 'Next: check rates and dates, then approve or return it. You cannot approve a contract you added.' : 'Waiting for a Manager who did not add it to approve it.';
     case 'active':
-      return 'Offers for this hotel and supplier show the contract rate for the stay dates.';
+      return 'Offers for this hotel and supplier show the contract rate.';
     case 'ended':
       return 'No longer used for offers. A new sheet makes a new version.';
   }
@@ -65,27 +65,27 @@ export const SHEET_REASON_WORD: Record<RateSheetReason, string> = {
 };
 
 export const SHEET_WARNING_WORD: Record<RateSheetWarning, string> = {
-  new_room_type: 'New room type: it will be added to the hotel',
-  overlaps_active_contract: 'Overlaps an active contract: approving the draft ends the older one for those dates',
+  new_room_type: 'New room type will be added',
+  overlaps_active_contract: 'Overlaps an active contract. Approving ends the older one for those dates.',
 };
 
 /** Rate-sheet columns, in file order (9.4), with what each needs. */
 export const RATE_SHEET_COLUMNS: ReadonlyArray<{ name: string; need: string }> = [
-  { name: 'supplierRef', need: 'Supplier ID, or the exact supplier name' },
-  { name: 'hotelRef', need: 'Hotel ID, or the exact hotel name' },
+  { name: 'supplierRef', need: 'Supplier ID or name' },
+  { name: 'hotelRef', need: 'Hotel ID or name' },
   { name: 'city', need: 'Hotel city (needed when the hotel is given by name)' },
   { name: 'validFrom', need: 'Contract start date (YYYY-MM-DD)' },
   { name: 'validTo', need: 'Contract end date' },
-  { name: 'seasonFrom', need: 'Season start date, inside the contract dates' },
+  { name: 'seasonFrom', need: 'Season start date' },
   { name: 'seasonTo', need: 'Season end date' },
   { name: 'roomType', need: 'Room type name (a new name is added to the hotel)' },
   { name: 'mealPlan', need: 'EP, CP, MAP, AP or AI, or its words' },
-  { name: 'rate', need: 'Rupees per room per night' },
-  { name: 'weekendRate', need: 'Friday and Saturday nights (optional)' },
+  { name: 'rate', need: 'Room rate (₹)' },
+  { name: 'weekendRate', need: 'Weekend rate (optional)' },
   { name: 'extraAdult', need: 'Optional' },
   { name: 'childWithBed', need: 'Optional' },
   { name: 'childWithoutBed', need: 'Optional' },
-  { name: 'blackoutDates', need: 'Optional, like 2026-12-24..2026-12-31; 2027-01-01..2027-01-01' },
+  { name: 'blackoutDates', need: 'Blackout dates (optional)' },
   { name: 'cancellationTerms', need: 'Optional text' },
 ];
 

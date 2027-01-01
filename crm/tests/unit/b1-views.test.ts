@@ -93,7 +93,7 @@ describe('service labels', () => {
     // Visa build (contract section 8, VISA_TASK_STATUS_LABEL): a not-started visa task reads "Not taken" (was "Waiting to be taken").
     expect(serviceStateInfo(visa('not_started')).label).toBe('Not taken');
     expect(serviceStateInfo(visa('in_progress')).label).toBe('In progress');
-    expect(serviceStateInfo(visa('completed'))).toMatchObject({ label: 'Completed', tone: 'success' });
+    expect(serviceStateInfo(visa('completed'))).toMatchObject({ label: 'Done', tone: 'success' });
     for (const status of ['not_started', 'in_progress', 'completed'] as const) expect(serviceStateInfo(visa(status)).label).not.toMatch(/hotel|ticket/);
   });
 
@@ -103,18 +103,18 @@ describe('service labels', () => {
     expect(serviceOwnerText(mine)).toBe('You');
     expect(serviceOwnerText({ ...mine, task: { ...mine.task!, assignedToYou: false } })).toBe('Purchase · not taken yet');
     expect(serviceNextHref(item(), 'd1')).toBe('/app/deals/d1/intake');
-    expect(serviceNextLinkText(item())).toBe('Open intake');
+    expect(serviceNextLinkText(item())).toBe('Open booking details');
     expect(serviceNextHref(mine, 'd1')).toBe('/app/purchase/f1');
     const flightTask = { ...mine, department: 'flight' as const };
     // Flight build (11.1/11.2, fixes the prototype's dead "Open Flight task" link): the Deal's Flight workspace only for
     // viewers who can open it (Flight, branch Manager); everyone else goes to the Deal page's flight card.
     expect(serviceNextHref(flightTask, 'd1')).toBe('/app/deals/d1?tab=services#deal-flights');
-    expect(serviceNextLinkText(flightTask)).toBe('See the flight details');
+    expect(serviceNextLinkText(flightTask)).toBe('Open flight details');
     expect(serviceNextHref(flightTask, 'd1', { canOpenFlightWorkspace: true })).toBe('/app/flight/deals/d1?flight=f1');
-    expect(serviceNextLinkText(flightTask, { canOpenFlightWorkspace: true })).toBe('Open the flights');
+    expect(serviceNextLinkText(flightTask, { canOpenFlightWorkspace: true })).toBe('Open flights');
     expect(serviceNextLinkText(flightTask)).not.toBe('Open Flight task');
     // Flight build: the next step says what Flight is doing, not the hotel supplier steps.
-    expect(serviceNextStepText({ nextStep: 'take_task', department: 'flight' })).toBe('Waiting for Flight to take it');
+    expect(serviceNextStepText({ nextStep: 'take_task', department: 'flight' })).toBe('Not taken by Flight');
     expect(serviceNextStepText({ nextStep: 'supplier_confirmation', department: 'flight' })).toBe('Flight is confirming the tickets');
   });
 
@@ -122,7 +122,7 @@ describe('service labels', () => {
     expect(factsSummary(hotel)).toBe('Havelock · 14 Nov → 18 Nov · 1 room');
     expect(factsSummary(flight)).toBe('DEL → IXZ · 14 Nov, IXZ → DEL · 20 Nov · 2 passengers');
     expect(factsSummary(transfer)).toBe('14 Nov · Sedan · 3 passengers');
-    expect(factsSummary(activity)).toBe('Havelock · 16 Nov · 4 participants');
+    expect(factsSummary(activity)).toBe('Havelock · 16 Nov · 4 passengers');
     for (const facts of [hotel, flight, transfer, activity]) {
       const text = factsLines(facts).flat().join(' ');
       expect(text).not.toMatch(/₹|selling/i);
@@ -130,7 +130,7 @@ describe('service labels', () => {
     expect(factsLines(hotel).map(([label]) => label)).toEqual([
       'Hotel', 'City', 'Check-in', 'Check-out', 'Rooms', 'Room type', 'Meal plan', 'Adults', 'Children', 'Inclusions', 'Special requests',
     ]);
-    expect(factsLines(flight)[0]).toEqual(['Segments', 'DEL → IXZ · 14 Nov; IXZ → DEL · 20 Nov']);
+    expect(factsLines(flight)[0]).toEqual(['Sectors', 'DEL → IXZ · 14 Nov; IXZ → DEL · 20 Nov']);
   });
 
   it('the type pill carries an icon and the frozen label; the progress pill uses the frozen words', () => {
@@ -189,8 +189,8 @@ describe('intake field helpers', () => {
     expect(plannedTaskCount([item(), item({ state: 'active', task: { taskId: 't', status: 'not_started', assigneeName: null, assignedToYou: false, supplierConfirmedAt: null } })])).toBe(1);
     const lines = confirmDialogLines(2, 1);
     expect(lines[0]).toContain('version 2');
-    expect(lines[1]).toContain('creates 1 internal task:');
-    expect(confirmDialogLines(1, 4)[1]).toContain('creates 4 internal tasks:');
+    expect(lines[1]).toContain('creates 1 task, 1 per sold service');
+    expect(confirmDialogLines(1, 4)[1]).toContain('creates 4 tasks, 1 per sold service');
     expect(confirmSuccessText(3)).toBe('Accepted version saved and 3 internal tasks created. Nothing is booked or paid yet.');
   });
 
@@ -226,7 +226,7 @@ describe('Deal page services card', () => {
     const html = renderToStaticMarkup(createElement(DealServicesCard, { services, intakeHref: '/app/deals/d0000000-0000-4000-8000-000000000001/intake' }));
     expect(html.match(/<li /g)).toHaveLength(2);
     expect(html).toContain('Synthetic Reef Resort, Havelock');
-    expect(html).toContain('Flight team · after the booking is submitted');
+    expect(html).toContain('Flight · after the booking is submitted');
     expect(html).toContain('Purchase · after the booking is submitted');
     expect(html).not.toContain('Next step');
     expect(html).not.toContain('Package approval');
@@ -241,16 +241,16 @@ describe('Deal page services card', () => {
     const empty = renderToStaticMarkup(createElement(DealServicesCard, { services: { ...services, items: [], progress: { ...services.progress, total: 0, byState: { planned: 0, notStarted: 0, inProgress: 0, supplierConfirmed: 0 }, needs: [] } } }));
     expect(empty).toContain('No services yet');
     const failed = renderToStaticMarkup(createElement(DealServicesUnavailable));
-    expect(failed).toContain('Could not load the services');
+    expect(failed).toContain('Services did not load');
     expect(failed).not.toContain('No services yet');
   });
 });
 
 describe('intake leaf views', () => {
   it('disabled, not-available and loading states keep one h1 and honest words', () => {
-    expect(renderToStaticMarkup(createElement(IntakeDisabledView, { dealId: 'd1' }))).toContain('Service items are switched off for this CRM');
+    expect(renderToStaticMarkup(createElement(IntakeDisabledView, { dealId: 'd1' }))).toContain('Service items are off for this CRM');
     const missing = renderToStaticMarkup(createElement(IntakeNotAvailableView));
-    expect(missing).toContain('This deal does not exist, or it is not visible to you.');
+    expect(missing).toContain('This Deal does not exist, or it is not visible to you.');
     const loading = renderToStaticMarkup(createElement(IntakeLoading));
     expect(loading.match(/<h1[\s>]/g)).toHaveLength(1);
     expect(loading.match(/role="status"/g)).toHaveLength(1);

@@ -126,8 +126,8 @@ export function SupplierRegisterView({
   const moreOpen = active.some(([k]) => k === 'kind' || k === 'serviceType' || k === 'city');
   const addButton = canAdd ? (
     <AddDrawer
-      buttonLabel="Add a supplier"
-      title="Add a supplier"
+      buttonLabel="Add supplier"
+      title="Add supplier"
       description={SUPPLIER_ADD_DESCRIPTION}
       initialOpen={createOpen ?? !!createInitialState}
     >
@@ -147,7 +147,7 @@ export function SupplierRegisterView({
               <>
                 {canImport ? (
                   <Link href={SUPPLIER_IMPORT_PATH} className={buttonVariants({ variant: 'secondary' })}>
-                    Import from a CSV file
+                    Import CSV
                   </Link>
                 ) : null}
                 {addButton}
@@ -161,8 +161,8 @@ export function SupplierRegisterView({
         <QueueToolbar
           action={basePath}
           label="Search and filter suppliers"
-          chipsLabel="Supplier state"
-          search={{ name: 'q', value: filter.q ?? '', placeholder: 'Name, GSTIN or PAN', label: 'Search suppliers by the start of the name, or an exact GSTIN or PAN' }}
+          chipsLabel="Supplier status"
+          search={{ name: 'q', value: filter.q ?? '', placeholder: 'Name, GSTIN or PAN', label: 'Search suppliers' }}
           chips={supplierStateChips(basePath, filter)}
           keep={supplierSearchKeep(filter)}
           className="mb-[0]"
@@ -219,13 +219,13 @@ export function SupplierRegisterView({
                 <Link href={filterHref(basePath, filter, k)} className={cn('inline-flex min-h-8 items-center gap-1.5 rounded-full border border-line bg-wash px-3 text-sm text-ink no-underline hover:border-brand-strong', focusRing)}>
                   {chipText(k, v, hotelName)}
                   <X aria-hidden="true" className="size-3.5" />
-                  <span className="sr-only">(remove this filter)</span>
+                  <span className="sr-only">(remove filter)</span>
                 </Link>
               </li>
             ))}
             <li>
               <Link href={basePath} className={cn('rounded-chip text-sm font-medium text-brand-strong underline underline-offset-4', focusRing)}>
-                Clear all
+                Clear filters
               </Link>
             </li>
           </ul>
@@ -235,8 +235,8 @@ export function SupplierRegisterView({
       <Card>
         {page === 'error' ? (
           <CardBody>
-            <Notice tone="warning" role="status" title="The suppliers could not be loaded">
-              <p>Nothing was changed. Reload the page. If it keeps happening, tell your admin.</p>
+            <Notice tone="warning" role="status" title="Suppliers did not load">
+              <p>Nothing was changed. Reload the page.</p>
             </Notice>
           </CardBody>
         ) : page.items.length === 0 ? (
@@ -248,12 +248,12 @@ export function SupplierRegisterView({
               description="Check the spelling, search by the start of the name, or remove a filter."
               action={
                 <Link href={basePath} className={buttonVariants({ variant: 'secondary' })}>
-                  Clear all filters
+                  Clear filters
                 </Link>
               }
             />
           ) : (
-            <EmptyState icon={Building2} headingLevel={2} title="No suppliers yet" description={canAdd ? 'Use “Add a supplier” at the top to add the first one.' : 'Purchase and Flight add suppliers here.'} />
+            <EmptyState icon={Building2} headingLevel={2} title="No suppliers yet" description={canAdd ? 'Use “Add supplier” to add the first.' : 'Purchase and Flight add suppliers here.'} />
           )
         ) : (
           <RegisterTable rows={page.items} basePath={basePath} states={states} />
@@ -352,8 +352,8 @@ export function SupplierRegisterNoAccess() {
   return (
     <div className="font-sans text-base text-copy">
       <PageHeader title="Suppliers" />
-      <Notice tone="locked" role="status" title="Not available to you">
-        <p>The supplier list is for Purchase, Flight, Accounts and branch Managers. Ask your admin if you need it.</p>
+      <Notice tone="locked" role="status" title="No access">
+        <p>The supplier list is for Purchase, Flight, Accounts and Managers. Ask your Super Admin if you need it.</p>
       </Notice>
     </div>
   );

@@ -579,11 +579,11 @@ export interface SupplierMoneyHomeCounts {
 export const SUPPLIER_MONEY_HOME_LABEL: Record<keyof SupplierMoneyHomeCounts, string> = {
   requestsToApprove: 'Requests to approve',
   purchaseTasksNotTaken: 'Purchase tasks not taken',
-  purchaseWaitingForGoAhead: 'Hotel tasks waiting for Accounts go-ahead',
-  purchaseCostsWaitingForManager: 'Costs above budget waiting for the Manager',
+  purchaseWaitingForGoAhead: 'Hotel tasks waiting for package approval',
+  purchaseCostsWaitingForManager: 'Costs above budget waiting for Manager',
   paymentRequestsReturned: 'Payment requests returned to you',
   supplierInvoicesMissing: 'Supplier invoices missing after the trip',
-  goAheadToApprove: 'Hotel go-ahead requests to check',
+  goAheadToApprove: 'Packages to approve',
   supplierPaymentsToApprove: 'Supplier payments to approve',
   supplierPaymentsToRecord: 'Supplier payments to pay and record',
   supplierPaymentsToVerify: 'Supplier payments to verify',
@@ -761,15 +761,15 @@ export const PAYMENT_MODE_LABEL: Record<SupplierPaymentMode, string> = {
 
 export const ROUTE_LABEL: Record<ApprovalRoute, string> = {
   accounts: 'Accounts approves',
-  manager: 'Branch Manager approves',
+  manager: 'Manager approves',
 };
 
 /** Live notice in the payment drawer. */
 export const ROUTE_NOTICE: Record<ApprovalRoute, string> = {
   accounts:
-    'Accounts approves this request: the total for this supplier on this Deal, including this request, is ₹50,000 or less.',
+    'Accounts approves. This supplier\'s total on this Deal is ₹50,000 or less.',
   manager:
-    'The branch Manager approves this request: the total for this supplier on this Deal, including this request, is above ₹50,000. Splitting a payment does not change who approves.',
+    'Manager approves. This supplier\'s total on this Deal is above ₹50,000. Splitting a payment does not change who approves.',
 };
 
 export const PAYMENT_STATUS_LABEL: Record<SupplierPaymentStatus, string> = {
@@ -782,19 +782,19 @@ export const PAYMENT_STATUS_LABEL: Record<SupplierPaymentStatus, string> = {
 };
 
 export const PAYMENT_STATUS_HELP: Record<SupplierPaymentStatus, string> = {
-  pending: 'Accounts or the branch Manager will approve or return it. Nothing is paid yet.',
-  approved: 'Approved to pay. Accounts pays the supplier and records the payment. Approval is not payment.',
-  returned: 'Sent back with a reason. Change it and send it again, or leave it.',
+  pending: 'Accounts or the Manager approves or returns it. Nothing is paid yet.',
+  approved: 'Approved to pay. Accounts still pays the supplier and records it.',
+  returned: 'Returned with a reason. Change and resend it, or leave it.',
   cancelled: 'Cancelled by Purchase before a decision. Nothing was paid.',
-  paid: 'Accounts recorded the payment. Another Accounts person checks it.',
+  paid: 'Accounts recorded the payment, and another Accounts person verifies it.',
   verified: 'Payment recorded and checked by a second Accounts person.',
 };
 
 export const HOLD_REASON_TEXT: Record<PaymentHoldReason, string> = {
   bank_details_on_hold:
-    'On hold until the Manager approves the supplier’s latest bank details. Do not pay the old or the new account meanwhile.',
+    'On hold until the Manager approves the supplier’s latest bank details. Do not pay the old or the new account.',
   funding_pending: 'On hold until the company funding for this payment is approved.',
-  funding_returned: 'On hold: the company funding for this payment was returned. Return this payment request or ask again.',
+  funding_returned: 'On hold because company funding for this payment was returned. Return this request or ask again.',
 };
 
 export const FUNDING_STATUS_LABEL: Record<FundingStatus, string> = {
@@ -827,85 +827,85 @@ export { GO_AHEAD_STATE_LABEL } from '@/modules/procurement/contracts';
 
 /** Optional field in every payment drawer (review F1): no customer money signal is shown to Purchase. */
 export const NOTE_FOR_ACCOUNTS = {
-  label: 'Note for Accounts (optional)',
-  hint: 'Why the supplier must be paid by this date (a deadline or a hold). 10 to 500 characters. Do not mention customer amounts.',
+  label: 'Remarks for Accounts (optional)',
+  hint: 'Say why the supplier must be paid by this date, in 10 to 500 characters. Do not mention customer amounts.',
 } as const;
 
 /** @deprecated Review F1: Purchase never sees a customer money signal. Use NOTE_FOR_ACCOUNTS. */
 export const CUSTOMER_MONEY_SHORT_NOTICE = {
-  title: 'Customer money has not arrived yet',
-  body: 'You can ask the company to pay this supplier first. Tell Accounts why the supplier cannot wait (a deadline or a hold). Do not mention customer amounts.',
-  checkboxLabel: 'Ask for company funding for this payment',
+  title: 'Customer money not received',
+  body: 'Tell Accounts why this supplier cannot wait. Do not mention customer amounts.',
+  checkboxLabel: 'Ask for company funding',
   reasonLabel: 'Why must the supplier be paid now?',
-  reasonHint: '10 to 500 characters. Accounts or the branch Manager reads it.',
+  reasonHint: '10 to 500 characters, read by Accounts or the Manager.',
 } as const;
 
-export const INVOICE_MISSING_TEXT = 'Original invoice missing: the trip has ended and no supplier invoice is uploaded.';
+export const INVOICE_MISSING_TEXT = 'Original invoice missing. The trip has ended and no supplier invoice is uploaded.';
 
 export const SUPPLIER_MONEY_FILE_HINT =
-  'PDF, JPG, PNG or WebP, up to 4 MB. Save an e-mail as PDF or take a screenshot; .eml files aren’t accepted.';
+  'PDF, JPG, PNG or WebP up to 4 MB, not .eml.';
 
 export const SUPPLIER_MONEY_ERROR_TEXT: Record<SupplierMoneyErrorCode | 'upload_failed' | 'session', string> = {
   not_authorized:
-    'You can’t do this. Only the Purchase colleague who took the task asks for payment, Accounts or the branch Manager approves, and Accounts pays and checks.',
+    'You cannot do this. The Purchase colleague on the task asks, Accounts or the Manager approves, and Accounts pays.',
   not_found: 'We couldn’t find this. It may have been removed, or you may not have access.',
-  version_changed: 'Someone changed this after you opened it. Nothing was saved. Review the latest details and try again.',
+  version_changed: 'Someone changed this after you opened it. Nothing was saved. Check the latest details and try again.',
   task_conflict: 'This was already handled differently by someone else. Reload to see the latest state.',
   not_ready:
-    'This can’t be done yet. A balance or full payment needs the supplier’s confirmation first; a deposit needs an agreed cost.',
-  over_budget: 'The agreed cost is above the approved budget. The branch Manager must approve this cost first.',
+    'Not possible yet. A balance or full payment needs the supplier’s confirmation, and a deposit needs an agreed cost.',
+  over_budget: 'The agreed cost is above the approved budget. The Manager must approve this cost first.',
   already_confirmed: 'The supplier already confirmed this service. This can’t change any more.',
   invalid_input: 'Some details aren’t valid. Check the fields and try again.',
   evidence_rejected:
-    'This file can’t be used. Upload a PDF, JPG, PNG or WebP up to 4 MB that belongs to this task. Save e-mails as PDF or a screenshot.',
-  go_ahead_missing: 'Waiting for Accounts go-ahead. Accounts approves every hotel commitment.',
+    'This file cannot be used. Upload a PDF, JPG, PNG or WebP up to 4 MB.',
+  go_ahead_missing: 'Waiting for Accounts package approval. Accounts approves every hotel commitment.',
   booking_request_not_sent: 'Send the booking request to the supplier first.',
   booking_not_approved: 'Accounts has not approved this booking yet. Approve the booking review first.',
   trip_cancelled: 'This trip is being cancelled. No new commitments or payment requests can be made.',
   payment_in_progress:
-    'A payment request is open on this cost. Cancel it, or wait until it is returned, before changing the cost.',
+    'A payment request is open on this cost. Cancel it or wait until it is returned.',
   over_agreed_cost: 'The payment requests on this service would be more than the agreed supplier cost.',
   // Accounts/Manager only (approval re-check); never returned to Purchase.
   customer_money_short:
-    'Customer money on this Deal no longer covers the customer part of this payment. Return it, or approve company funding first.',
+    'Customer money no longer covers the customer part. Return it, or approve company funding first.',
   bank_details_on_hold:
-    'The supplier’s latest bank details are not approved yet. The branch Manager must approve them before this payment is recorded.',
+    'The Manager must approve the supplier’s new bank details first.',
   funding_pending: 'The company funding for this payment is not approved yet. Nothing was recorded.',
   not_self_approval: 'You can’t approve your own request. Someone else must decide.',
   not_self_verification: 'You recorded this payment, so another Accounts person must verify it.',
   already_decided: 'Someone already decided this. Reload to see the latest state.',
   duplicate_request: 'This was already sent with different details. Reload the page and try again.',
-  environment_unset: 'This CRM environment is not set up yet. Ask an admin.',
-  not_configured: 'Supplier payments are not switched on for this company yet. Ask an admin.',
+  environment_unset: 'This CRM environment is not set up yet. Ask a Super Admin.',
+  not_configured: 'Supplier payments are not switched on for this company yet. Ask a Super Admin.',
   procurement_disabled:
-    'Purchase work is turned off for real bookings until the owner approves the Purchase rules. Your work is saved.',
+    'Purchase work is off for real bookings until the owner approves. Your work is saved.',
   deal_removed:
-    'This deal was removed from the CRM by the Bitrix sync. New work is paused; recorded money and history stay.',
+    'Bitrix update removed this Deal from the CRM. New work is paused, and recorded money and history stay.',
   // Accounts phase (contract 7.7, frozen wording).
   duplicate_supplier_document:
-    'This supplier bill is already recorded (same supplier, number and financial year). Link it to this task instead.',
+    'This supplier invoice is already saved. Link it to this task instead.',
   link_not_allowed:
-    'This bill cannot be linked to that task: the supplier is different or the task has no work with this supplier.',
+    'This invoice cannot be linked to that task. The supplier is different, or the task has no work with this supplier.',
   already_recorded: 'This is already recorded.',
   wrong_state: 'This step is already done. Reload the page.',
   // Accounts phase 3 (contract 13, frozen wording).
-  change_in_progress: 'A change to this service is waiting for the supplier. No new payment until it is settled.',
+  change_in_progress: 'No new payment until the supplier settles a change to this service.',
   upload_failed: 'The file was not accepted and does not count. Upload it again.',
-  session: 'You were signed out. Sign in again; what you typed is still on this page.',
+  session: 'You were signed out. Sign in again. What you typed is still here.',
 };
 
 export const SUPPLIER_MONEY_UNKNOWN_OUTCOME_TEXT =
-  'We could not confirm this was saved. Reload the page to check before you try again. Your typed details are still here.';
+  'Save not confirmed. Reload the page to check before you try again.';
 
 /** Success wording for each action. */
 export const SUPPLIER_MONEY_DONE_TEXT = {
   fileUploaded: 'File uploaded.',
   requestCreatedAccounts: 'Payment request sent to Accounts. Nothing is paid yet.',
-  requestCreatedManager: 'Payment request sent to the branch Manager. Nothing is paid yet.',
+  requestCreatedManager: 'Payment request sent to Manager. Nothing is paid yet.',
   requestFundingAsked: 'Company funding was asked with it.',
-  requestExisting: 'This payment request was already sent. Nothing changed.',
+  requestExisting: 'Already sent. Nothing changed.',
   requestCancelled: 'Payment request cancelled. Nothing was paid.',
-  paymentApproved: 'Payment approved. Accounts pays the supplier and records it; approval is not payment.',
+  paymentApproved: 'Payment request approved. Accounts still pays the supplier.',
   paymentReturned: 'Payment request returned with your reason.',
   paymentRecorded: 'Payment recorded. Another Accounts person verifies it.',
   paymentVerified: 'Payment verified.',
@@ -926,7 +926,7 @@ export const RECORD_PAYMENT_DIALOG_TEXT = {
   title: 'Record that this supplier was paid?',
   body: [
     'Record this only after the money has left the company’s bank account.',
-    'Attach the payment proof. Another Accounts person verifies it.',
+    'Upload the payment proof for another Accounts person to verify.',
     'The CRM does not send any money.',
   ],
   confirmLabel: 'Record payment',

@@ -29,17 +29,22 @@ export default async function HomePage() {
   // rows can open the filtered Deals list; a failed read keeps today's links (switch treated as off).
   const salesOrManager = staff.memberships.some((m) => m.roleCode === 'sales' || m.roleCode === 'manager');
   const manager = staff.memberships.some((m) => m.roleCode === 'manager');
+  // Speed work (1 January 2027): Home reads only the desk counts it can show this person (the same role rules as
+  // home-view.tsx supplierMoneyRows, flightRows and visaRows, over all the roles they hold). my_work_counts is read
+  // for everyone, because its failure shows "counts unavailable" to everyone. The counts the menu also needs are
+  // request-cached, so the frame and Home share one read.
+  const holds = (code: string) => staff.memberships.some((m) => m.roleCode === code);
   // Declutter (DC5): the Manager's approvals count comes from the narrowed approvals read, the same number as the
   // Approvals page and menu. A refusal or failed read gives null, and Home falls back to the old count.
   // Issues batch 5 (QU5, contract 4.2): the Notices row from notice_unread_count; a failed read gives null (no row).
   const [financeEntities, myWork, supplierMoney, flight, visa, purchaseChanges, workflow, approvals, notices] = await Promise.all([
     financeEnabledEntityIds(staff),
     loadMyWorkCounts(staff).catch(() => null),
-    loadSupplierMoneyHomeCounts(staff).catch(() => null),
-    loadFlightHomeCounts(staff).catch(() => null),
-    loadVisaHomeCounts(staff).catch(() => null),
+    holds('purchase') || manager ? loadSupplierMoneyHomeCounts(staff).catch(() => null) : Promise.resolve(null),
+    holds('flight') || salesOrManager ? loadFlightHomeCounts(staff).catch(() => null) : Promise.resolve(null),
+    holds('visa') || salesOrManager ? loadVisaHomeCounts(staff).catch(() => null) : Promise.resolve(null),
     // Accounts phase (contract 8.5, 11.8): "Bookings changed on your tasks" (Purchase only; null hides it).
-    staff.memberships.some((m) => m.roleCode === 'purchase') ? loadPurchaseHomeCounts().catch(() => null) : Promise.resolve(null),
+    holds('purchase') ? loadPurchaseHomeCounts().catch(() => null) : Promise.resolve(null),
     salesOrManager ? loadWorkflowSettings(staff).catch(() => null) : Promise.resolve(null),
     manager ? loadManagerApprovalCounts(staff).catch(() => null) : Promise.resolve(null),
     loadNoticeCounts(staff).catch(() => null),

@@ -149,7 +149,7 @@ export function BillingForm({ dealId, billing, action }: { dealId: string; billi
         ) : null}
       </div>
       <p id="billing-save-help" className="hint">
-        Saved details are not checked yet. Saving after an approval puts the package back to waiting.
+        Saved details are not checked yet. Saving after approval needs Package approval again.
       </p>
       <SubmitButton pendingLabel="Saving…" variant="secondary" describedBy="billing-save-help">
         Save billing details
@@ -231,7 +231,7 @@ export function ApproveReviewForm({
             <input type="hidden" name={FIN_FIELD.expectedRowVersion} value={booking.reviewRowVersion} />
             <div className="dialog-actions">
               {cancel}
-              <SubmitButton pendingLabel="Approving…">Yes, approve package</SubmitButton>
+              <SubmitButton pendingLabel="Approving…">Approve package</SubmitButton>
             </div>
           </form>
         )}
@@ -253,7 +253,7 @@ export function ReturnReviewForm({ dealId, booking, action }: { dealId: string; 
         <RequestId id={f.requestId} />
         <input type="hidden" name={FIN_FIELD.dealId} value={dealId} />
         <input type="hidden" name={FIN_FIELD.bookingVersionId} value={booking.bookingVersionId} />
-        <Field label="Reason" hint="Sales sees it in Book now. Say what to fix (10 to 500 characters)." error={f.err(FIN_FIELD.reason)} wide>
+        <Field label="Reason" hint="Say what to fix in 10 to 500 characters. Sales sees it in Book now." error={f.err(FIN_FIELD.reason)} wide>
           {(p) => <textarea {...p} name={FIN_FIELD.reason} defaultValue={f.v(FIN_FIELD.reason)} minLength={10} maxLength={500} rows={3} required />}
         </Field>
         <SubmitButton pendingLabel="Returning…" variant="secondary">
@@ -271,7 +271,7 @@ export function ReturnReviewForm({ dealId, booking, action }: { dealId: string; 
 function modeBlocked(detail: AccountsDealDetail, mode: ReceiptMode): string | null {
   if (!detail.modesAllowed[mode]) return ACTION_BLOCK_TEXT.mode_not_live;
   if (mode === 'cash' && (isZero(detail.policy.cashPayerDayCapPaise) || isZero(detail.policy.cashTripCapPaise))) {
-    return 'Cash is switched off by company policy (the cash limit is ₹0). Ask for a bank transfer, UPI or cheque instead.';
+    return 'Cash is switched off in Money rules. Ask for bank transfer, UPI or cheque.';
   }
   return null;
 }
@@ -336,7 +336,7 @@ export function RecordReceiptForm({
   const checked = onePerson && !correcting;
   // Review 3 R3-01/R3-06: while receipt_one_person is On, cash (a correction too) always needs proof.
   const cashProof = onePerson && current === 'cash';
-  const submitLabel = correcting ? 'Record correction' : checked ? 'Record receipt' : fromClaim ? 'Record receipt from this claim' : `Record ${RECEIPT_MODE_LABEL[current].toLowerCase().replace('upi', 'UPI')} receipt`;
+  const submitLabel = correcting ? 'Add correction' : checked ? 'Record receipt' : fromClaim ? 'Record receipt from report' : `Record ${RECEIPT_MODE_LABEL[current].toLowerCase().replace('upi', 'UPI')} receipt`;
   // A correction uses the old record step (it is checked afterwards with Verify), except cash. While
   // receipt_one_person is On nobody second is needed, so its line names Verify, not another person.
   const submitHelp = checked || cashProof
@@ -344,14 +344,14 @@ export function RecordReceiptForm({
       ? 'It counts as money when the bank clears the cheque.'
       : null
     : onePerson
-      ? `It counts as money once someone presses Verify${current === 'cheque' ? ' and the bank clears the cheque' : ''}.`
-      : `Another Accounts person must check it before it counts as money${current === 'cheque' ? ', and the bank must clear the cheque' : ''}.`;
+      ? `It counts as money once someone presses Verify${current === 'cheque' ? ' and the cheque clears' : ''}.`
+      : `Another Accounts person must check it before it counts as money${current === 'cheque' ? ', after the cheque clears' : ''}.`;
   return (
     <form
       key={f.formKey}
       action={f.formAction}
       noValidate
-      aria-label={correcting ? `Record a correction of ${correcting.receiptNo}` : checked ? (fromClaim ? 'Record receipt for this payment' : 'Record receipt') : fromClaim ? 'Record receipt from this claim' : 'Record a receipt'}
+      aria-label={correcting ? `Add correction to ${correcting.receiptNo}` : checked ? (fromClaim ? 'Record receipt for this payment' : 'Record receipt') : fromClaim ? 'Record receipt' : 'Record receipt'}
     >
       <ReceiptResult state={f.state} />
       <RequestId id={f.requestId} />
@@ -371,7 +371,7 @@ export function RecordReceiptForm({
           <legend id={legendId}>How did the customer pay?</legend>
           {checked ? null : (
             <span id={`${idPrefix}-mode-help`} className="hint">
-              Payment modes are switched on by the CRM team with the owner’s approval, after the CA confirms the rules.
+              The CRM team switches on payment modes with the owner&apos;s approval. The CA confirms the rules first.
             </span>
           )}
           <div className="fin-segment">
@@ -398,7 +398,7 @@ export function RecordReceiptForm({
         {current === 'cash' ? (
           <>
             <li>
-              Cash from one payer on one day, across all branches: at most <strong>{formatInr(policy.cashPayerDayCapPaise)}</strong>.
+              Cash from 1 payer in 1 day, all branches, at most <strong>{formatInr(policy.cashPayerDayCapPaise)}</strong>.
             </li>
             <li>
               Cash for this trip in total: at most <strong>{formatInr(policy.cashTripCapPaise)}</strong>.
@@ -432,7 +432,7 @@ export function RecordReceiptForm({
           )}
         </Field>
         {current === 'cash' ? (
-          <Field label="Who collected the cash" error={f.err(FIN_FIELD.collectorUserId)}>
+          <Field label="Cash collected by" error={f.err(FIN_FIELD.collectorUserId)}>
             {(p) => (
               <select {...p} name={FIN_FIELD.collectorUserId} defaultValue={f.v(FIN_FIELD.collectorUserId)} required>
                 <option value="">Choose a person</option>
@@ -465,8 +465,8 @@ export function RecordReceiptForm({
 
       {current === 'bank_transfer' || current === 'upi' ? (
         <Field
-          label={current === 'upi' ? 'UPI transaction reference' : 'Bank reference (UTR)'}
-          hint="6 to 40 letters, digits, / or -. The same reference cannot be recorded twice."
+          label={current === 'upi' ? 'UPI transaction reference' : 'Reference or UTR'}
+          hint="6 to 40 letters, digits, / or -, never used before."
           error={f.err(FIN_FIELD.reference)}
         >
           {(p) => <input {...p} name={FIN_FIELD.reference} defaultValue={f.v(FIN_FIELD.reference, correcting?.reference ?? claimDefault(fromClaim?.reference))} maxLength={40} spellCheck={false} autoComplete="off" required />}
@@ -503,7 +503,7 @@ export function RecordReceiptForm({
           {onePerson ? null : (
             <>
               <label className="choice">
-                <input type="checkbox" name={FIN_FIELD.accountPayee} value="true" defaultChecked={f.v(FIN_FIELD.accountPayee) === 'true'} required /> The cheque is crossed “Account payee”
+                <input type="checkbox" name={FIN_FIELD.accountPayee} value="true" defaultChecked={f.v(FIN_FIELD.accountPayee) === 'true'} required /> Cheque crossed “Account payee”
               </label>
               {f.err(FIN_FIELD.accountPayee) ? <span className="field-issue">{f.err(FIN_FIELD.accountPayee)}</span> : null}
             </>
@@ -549,14 +549,14 @@ export function RecordReceiptForm({
         </Field>
       ) : null}
 
-      <Field label="Note (optional)" error={f.err(FIN_FIELD.note)} wide>
+      <Field label="Remarks (optional)" error={f.err(FIN_FIELD.note)} wide>
         {(p) => <textarea {...p} name={FIN_FIELD.note} defaultValue={f.v(FIN_FIELD.note)} maxLength={500} rows={2} />}
       </Field>
 
       {fromClaim ? (
         <Field
-          label="Reason for any difference from the claim (optional)"
-          hint="Needed only when the amount, mode, reference or cheque number differs from what Sales reported: 10 to 500 characters."
+          label="Reason for difference (optional)"
+          hint="Needed only if details differ from what Sales reported. 10 to 500 characters."
           error={f.err('mismatchReason')}
           wide
         >
@@ -570,7 +570,7 @@ export function RecordReceiptForm({
         </p>
       ) : null}
       {blocked ? (
-        <UnavailableButton label={correcting ? 'Record correction' : checked || !fromClaim ? 'Record receipt' : 'Record receipt from this claim'} reason={blocked} />
+        <UnavailableButton label={correcting ? 'Add correction' : checked || !fromClaim ? 'Record receipt' : 'Record receipt from report'} reason={blocked} />
       ) : (
         <SubmitButton pendingLabel="Recording…" describedBy={submitHelp ? `${idPrefix}-submit-help` : undefined}>
           {submitLabel}
@@ -588,7 +588,7 @@ export function RecordReceiptForm({
 function ReceiptResult({ state }: { state: FinanceActionState }) {
   if (state.status === 'ok' && state.code === 'upload_failed') {
     return (
-      <Notice tone="warning" role="status" className="mb-3" title="Recorded, not checked yet">
+      <Notice tone="warning" role="status" className="mb-3" title="Recorded, not verified">
         <p>{state.message}</p>
       </Notice>
     );
@@ -597,9 +597,9 @@ function ReceiptResult({ state }: { state: FinanceActionState }) {
 }
 
 // DC4 (owner answer 7): Company accounts is a closed page and no second-person rule is described.
-const NO_DESTINATION_TEXT = 'No company bank account or UPI ID is set up for this payment yet. Ask the owner.';
+const NO_DESTINATION_TEXT = 'No company account or UPI ID is set up for this payment. Ask the owner.';
 
-const DESTINATIONS_UNAVAILABLE_TEXT = 'Company accounts could not be loaded, so bank transfer and UPI receipts cannot be recorded right now. Reload the page.';
+const DESTINATIONS_UNAVAILABLE_TEXT = 'Company accounts did not load, so bank and UPI receipts cannot be recorded. Reload the page.';
 
 /**
  * Required choice of the company account the money was paid into (bank
@@ -646,12 +646,12 @@ function DestinationSelect({
   }
   const preselect = options.length === 1 && !mustChooseAgain;
   const hint = mustChooseAgain
-    ? `The account chosen before was replaced or retired. Choose the company ${what} again; the list is up to date.`
+    ? `The earlier one was replaced or closed. Choose the company ${what} again.`
     : preselect
-      ? `Only one company ${what} is in use, so it is selected. Check it matches the payment proof.`
+      ? `Only one company ${what} is in use, so it is chosen. Check it matches the payment proof.`
       : `Choose the company ${what} shown on the payment proof.`;
   return (
-    <Field label="Company account the money was paid into" hint={hint} error={error} wide>
+    <Field label="Company account" hint={hint} error={error} wide>
       {(p) => (
         <select {...p} name={FIN_FIELD.destinationVersionId} defaultValue={preselect ? options[0]!.versionId : value} required>
           {preselect ? null : <option value="">Choose a company {what}</option>}
@@ -673,11 +673,11 @@ function DestinationSelect({
 export const RECEIPT_ACTION_LABEL: Record<ReceiptAction, string> = {
   verify: 'Verify receipt',
   reject: 'Reject receipt',
-  cheque_clear: 'Record cheque cleared',
-  cheque_mark: 'Record cheque not honoured',
+  cheque_clear: 'Mark cheque cleared',
+  cheque_mark: 'Mark cheque bounced',
   cheque_represent: 'Re-present cheque',
   reverse: 'Reverse receipt',
-  correct: 'Record a correction',
+  correct: 'Add correction',
 };
 
 const CHEQUE_ONLY: ReceiptAction[] = ['cheque_clear', 'cheque_mark', 'cheque_represent'];
@@ -719,7 +719,7 @@ function VerifyReceipt({ dealId, receipt, action, row = false }: { dealId: strin
       <HiddenIds dealId={dealId} receiptId={receipt.receiptId} requestId={f.requestId} />
       <p id={helpId} className={row ? 'visually-hidden' : 'hint mb-0'}>
         {receipt.mode === 'cheque'
-          ? 'Confirms the cheque details and image. The cheque then waits for bank clearance; nothing is available yet.'
+          ? 'Confirms the cheque details and image. Nothing counts as money until the bank clears the cheque.'
           : 'Confirms the money arrived, matching the proof. It then counts as customer money.'}
       </p>
       {row ? (
@@ -826,16 +826,16 @@ function ClearCheque({ dealId, receipt, action }: { dealId: string; receipt: Rec
           <span className="visually-hidden"> for {receipt.receiptNo}</span>
         </span>
       </summary>
-      <form key={f.formKey} action={f.formAction} noValidate aria-label={`Record cheque cleared ${receipt.receiptNo}`}>
+      <form key={f.formKey} action={f.formAction} noValidate aria-label={`Mark cheque cleared ${receipt.receiptNo}`}>
         <FinanceResult state={f.state} />
         <HiddenIds dealId={dealId} receiptId={receipt.receiptId} requestId={f.requestId} />
         <p className="hint">
           Needs bank proof. Then the amount counts as money.
         </p>
-        <Field label="Date the bank cleared it" error={f.err(FIN_FIELD.outcomeDate)}>
+        <Field label="Cleared on" error={f.err(FIN_FIELD.outcomeDate)}>
           {(p) => <input {...p} name={FIN_FIELD.outcomeDate} type="date" defaultValue={f.v(FIN_FIELD.outcomeDate)} required />}
         </Field>
-        <SubmitButton pendingLabel="Recording…">Record cheque cleared</SubmitButton>
+        <SubmitButton pendingLabel="Recording…">Mark cheque cleared</SubmitButton>
       </form>
     </details>
   );
@@ -848,7 +848,7 @@ function RepresentCheque({ dealId, receipt, action, row = false }: { dealId: str
     <form key={f.formKey} action={f.formAction} noValidate className="fin-inline-form" aria-label={`Re-present ${receipt.receiptNo}`}>
       <HiddenIds dealId={dealId} receiptId={receipt.receiptId} requestId={f.requestId} />
       <p id={helpId} className={row ? 'visually-hidden' : 'hint mb-0'}>
-        Upload a new cheque image or bank proof first. The same receipt and amount go back to “awaiting bank clearance”; nothing is counted twice.
+        Upload a new cheque image or bank proof first. The receipt goes back to “Cheque not cleared”, and nothing counts twice.
       </p>
       {row ? (
         <RowSubmit pendingLabel="Re-presenting…" variant="secondary" describedBy={helpId}>
@@ -945,15 +945,15 @@ export function ReceiptActionsPanel({
                 action={actions.rejectReceiptAction}
                 kinds={
                   receipt.correctsReceiptNo
-                    ? [{ value: 'data_error', label: 'Details entered wrongly' }]
+                    ? [{ value: 'data_error', label: 'Details typed wrongly' }]
                     : [
                         { value: 'not_received', label: 'Money not received' },
-                        { value: 'data_error', label: 'Details entered wrongly' },
+                        { value: 'data_error', label: 'Details typed wrongly' },
                       ]
                 }
                 submitLabel="Reject receipt"
                 pendingLabel="Rejecting…"
-                help="Nothing was posted for this receipt. A receipt rejected as “details entered wrongly” can be corrected with a new receipt."
+                help="Nothing was counted for this receipt. If details were typed wrongly, record a new receipt."
               />
             );
           case 'cheque_clear':
@@ -971,11 +971,11 @@ export function ReceiptActionsPanel({
                   { value: 'stopped', label: 'Payment stopped' },
                   { value: 'cancelled', label: 'Cancelled' },
                 ]}
-                dateLabel="Date of the outcome"
+                dateLabel="Outcome date"
                 noteLabel="Note (needed for a cancelled cheque)"
-                submitLabel="Record outcome"
+                submitLabel="Save outcome"
                 pendingLabel="Recording…"
-                help="Bounced or stopped needs bank proof uploaded first. Nothing is posted. A bounced cheque can be re-presented."
+                help="Bounced or stopped needs bank proof uploaded first. Nothing is counted."
               />
             );
           case 'cheque_represent':
@@ -990,16 +990,16 @@ export function ReceiptActionsPanel({
                 action={actions.reverseReceiptAction}
                 kinds={
                   receipt.correctsReceiptNo
-                    ? [{ value: 'data_error', label: 'Details entered wrongly' }]
+                    ? [{ value: 'data_error', label: 'Details typed wrongly' }]
                     : [
                         ...(receipt.mode === 'cash' ? [] : [{ value: 'bank_return', label: 'Returned by the bank' }]),
                         { value: 'not_received', label: 'Money not received' },
-                        { value: 'data_error', label: 'Details entered wrongly' },
+                        { value: 'data_error', label: 'Details typed wrongly' },
                       ]
                 }
                 submitLabel="Reverse receipt"
                 pendingLabel="Reversing…"
-                help="Reverses this receipt. The original stays in history. This is not a refund."
+                help="Reverses this receipt, and the original stays in History. This is not a refund."
               />
             );
           case 'correct':
@@ -1085,7 +1085,7 @@ export function RecordReceiptDrawer({
           Record receipt
         </Button>
       </DrawerTrigger>
-      <DrawerContent className="w-[min(44rem,calc(100vw-1rem))]" closeLabel="Close the receipt form">
+      <DrawerContent className="w-[min(44rem,calc(100vw-1rem))]" closeLabel="Close receipt form">
         <DrawerHeader>
           <DrawerTitle className="m-0 text-xl font-semibold text-ink">Record receipt</DrawerTitle>
           <DrawerDescription className="m-0 text-sm text-quiet">
@@ -1123,7 +1123,7 @@ export function EvidenceUploadForm({
   const f = useFinanceForm(action ?? (async () => ({ status: 'error', message: 'File upload is not available yet.' })));
   const kinds: FinanceEvidenceKind[] = receipt.mode === 'cheque' ? ['cheque_image', 'bank_proof'] : ['bank_proof'];
   if (receipt.mode === 'cash') return null;
-  if (!action) return <BlockedReason>File upload is not available yet. Proof cannot be attached from this screen.</BlockedReason>;
+  if (!action) return <BlockedReason>File upload is not ready yet. Proof cannot be uploaded from this screen.</BlockedReason>;
   return (
     <details className="form-section work-form fin-action-form" open={f.state.status === 'error' || undefined}>
       <summary>

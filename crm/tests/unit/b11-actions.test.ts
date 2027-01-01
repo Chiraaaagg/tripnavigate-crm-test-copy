@@ -229,7 +229,7 @@ describe('saveBookTripAction', () => {
     await expect(book.saveBookTripAction(null, form(trip))).resolves.toEqual({
       ok: false,
       code: 'traveller_identity_locked',
-      message: `Trip details saved. The travellers were not saved: ${ERROR_TEXT.traveller_identity_locked}`,
+      message: `Trip details saved. The passengers were not saved: ${ERROR_TEXT.traveller_identity_locked}`,
     });
     rpcReplies({ booking_trip_save: { error: { code: '22023', message: 'invalid_input', hint: 'start,end' } } });
     await expect(book.saveBookTripAction(null, form(trip))).resolves.toMatchObject({ fields: ['tripStart', 'tripEnd'] });
@@ -261,7 +261,7 @@ describe('price, plan and submit', () => {
     rpcReplies({ booking_confirm: { data: { outcome: 'created', taskId: null, versionId: VERSION, taskIds: [] } } });
     const zero = await book.submitBookingAction(null, form({ dealId: DEAL, versionId: VERSION, contentHash: HASH }));
     expect(zero).toMatchObject({ ok: true, data: { taskId: null, taskIds: [] } });
-    expect(zero.message).toMatch(/No task was created yet/);
+    expect(zero.message).toMatch(/No visa or passport task yet/);
     rpcReplies({ booking_confirm: { error: { code: '55000', message: 'not_ready' } }, booking_readiness: { data: { ready: false, issues: ['plan_total_mismatch'], contentHash: HASH } } });
     await expect(book.submitBookingAction(null, form({ dealId: DEAL, versionId: VERSION, contentHash: HASH }))).resolves.toEqual({
       ok: false,
@@ -272,7 +272,7 @@ describe('price, plan and submit', () => {
     rpcReplies({ booking_confirm: { data: { outcome: 'revised', taskId: TASK, versionId: VERSION, taskIds: [TASK], supersededVersionId: APP } } });
     const revised = await book.submitBookingAction(null, form({ dealId: DEAL, versionId: VERSION, contentHash: HASH }));
     expect(revised).toMatchObject({ ok: true, data: { outcome: 'revised', supersededVersionId: APP } });
-    expect(revised.message).toMatch(/No new task was created/);
+    expect(revised.message).toMatch(/Booking replaced\. Accounts will check it/);
   });
 
   it('the B1 intake confirm tolerates no task (visa only, desk off) and says so', async () => {
@@ -371,7 +371,7 @@ describe('Visa & Passport desk', () => {
     });
     const partial = await visaActions.recordVisaSubmissionAction(null, form({ taskId: TASK, applicationId: APP, rowVersion: '2', reference: 'VFS-123' }));
     expect(partial).toMatchObject({ ok: false, code: 'documents_not_checked' });
-    expect(partial.ok ? '' : partial.message).toMatch(/^The reference and appointment were saved/);
+    expect(partial.ok ? '' : partial.message).toMatch(/^Reference and appointment saved/);
   });
 
   it('queue and task are empty / not available on a database without the desk', async () => {
@@ -430,17 +430,17 @@ describe('finance claims and expense records', () => {
     rpcReplies({ payment_claim_mark_not_received: { error: { code: '55000', message: 'wrong_state' } } });
     await expect(
       claimActions.markClaimNotReceivedAction(null, form({ claimId: CLAIM, requestId: REQUEST, reason: 'No such credit on the statement' })),
-    ).resolves.toEqual({ status: 'error', code: 'wrong_state', message: 'This claim was already handled. Reload the page.' });
+    ).resolves.toEqual({ status: 'error', code: 'wrong_state', message: 'This reported payment was already handled. Reload the page.' });
     rpcReplies({ payment_claim_link_receipt: { error: { code: '42501', message: 'not_self_approval' } } });
     await expect(claimActions.linkClaimReceiptAction(null, form({ claimId: CLAIM, receiptId: ENTRY, requestId: REQUEST }))).resolves.toMatchObject({
-      message: 'You reported this payment or you sell this deal, so another Accounts person must handle it.',
+      message: 'You reported this payment or you sell this Deal, so another Accounts person must handle it.',
     });
   });
 
   // Declutter DC4: department costs is a closed area (hidden-areas.ts), so both
   // expense actions refuse right after the session gate, before any database call.
   it('expense review: closed area refuses after the session gate and before any database call', async () => {
-    const hidden = { status: 'error', code: 'not_authorized', message: 'This part of the CRM is not available.' };
+    const hidden = { status: 'error', code: 'not_authorized', message: 'This part is not available.' };
     await expect(expenseActions.acceptExpenseRecordAction(null, form({ entryId: ENTRY, rowVersion: '2', requestId: REQUEST }))).resolves.toEqual(hidden);
     await expect(
       expenseActions.returnExpenseRecordAction(null, form({ entryId: ENTRY, rowVersion: '2', requestId: REQUEST, reason: 'Receipt is for another trip' })),
@@ -453,10 +453,10 @@ describe('finance claims and expense records', () => {
     const self = new FinanceCommandError('expense_record_accept', mapFinanceError({ code: '42501', message: 'not_self_approval' }), '42501');
     expect(b11Results.refused(self, 'expense')).toMatchObject({
       code: 'not_self_approval',
-      message: 'You recorded or sent this cost, or you sell this deal, so another Accounts person must review it.',
+      message: 'You recorded or sent this cost, or sell this Deal. Another Accounts person must review it.',
     });
     const boom = new FinanceCommandError('expense_record_return', mapFinanceError({ code: 'XX000', message: 'boom' }), 'XX000');
-    expect(() => b11Results.refused(boom, 'expense')).toThrow(/could not confirm/);
+    expect(() => b11Results.refused(boom, 'expense')).toThrow(/Save not confirmed/);
   });
 
   it('version_superseded (0300) maps in both token maps with plain wording', async () => {
@@ -488,10 +488,10 @@ describe('finance claims and expense records', () => {
     await expect(claimActions.recordReceiptFromClaimAction(null, form(receipt))).resolves.toEqual({
       status: 'error',
       code: 'cash_cap_exceeded',
-      message: 'This cash amount is over the company cash limit for this trip. Ask for a bank transfer, UPI or cheque instead.',
+      message: 'Cash is over the company limit for this trip. Ask for a bank transfer, UPI or cheque.',
     });
     rpcReplies({ receipt_record_from_claim: { error: { code: '55000', message: 'cash_cap_exceeded', details: 'payer_day' } } });
-    await expect(claimActions.recordReceiptFromClaimAction(null, form(receipt))).resolves.toMatchObject({ message: expect.stringMatching(/for this payer today/) });
+    await expect(claimActions.recordReceiptFromClaimAction(null, form(receipt))).resolves.toMatchObject({ message: expect.stringMatching(/for today, across all branches/) });
     rpcReplies({ receipt_record_from_claim: { error: { code: '55000', message: 'cash_cap_exceeded' } } });
     await expect(claimActions.recordReceiptFromClaimAction(null, form(receipt))).resolves.toMatchObject({ message: FINANCE_ERROR_TEXT.cash_cap_exceeded });
   });

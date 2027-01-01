@@ -225,7 +225,7 @@ export default async function PurchaseTaskRoute({ params, searchParams }: { para
   const pretourPanel =
     pretour === 'error' ? (
       <Notice tone="warning" role="status">
-        <p>The check before travel could not be loaded just now. Reload the page to try again.</p>
+        <p>The check before travel did not load, so reload the page.</p>
       </Notice>
     ) : pretour ? (
       <PretourCard taskId={taskId} check={pretour} actions={PRETOUR_ACTIONS} viewerIsHolder={!!workspace?.task.assignedToYou} />

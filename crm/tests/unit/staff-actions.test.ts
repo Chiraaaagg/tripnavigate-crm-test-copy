@@ -96,7 +96,7 @@ describe('inviteStaffAction', () => {
     const result = await inviteStaffAction(idle, form(valid));
     expect(result).toEqual({
       status: 'error',
-      message: 'You do not have permission to do that for this staff member or branch.',
+      message: 'You do not have permission to do that for this person or branch.',
     });
     expect(adminFactory).not.toHaveBeenCalled();
   });
@@ -137,7 +137,7 @@ describe('inviteStaffAction', () => {
     });
     expect(admin.rpc).toHaveBeenCalledWith('link_invitation_user', { p_invitation_id: 'inv-1', p_user_id: TARGET });
     expect(result.status).toBe('success');
-    expect(result.message).toMatch(/handed to the mail service/);
+    expect(result.message).toMatch(/Invitation sent\. Delivery not confirmed/);
     expect(result.message).not.toMatch(/\bdelivered\b/i);
   });
 
@@ -168,9 +168,9 @@ describe('inviteStaffAction', () => {
       p_error_code: 'email_exists:422',
     });
     expect(result.status).toBe('error');
-    expect(result.message).toMatch(/did not accept/);
+    expect(result.message).toMatch(/the email was not sent/);
     // A provider refusal is usually configuration, not a transient error: point at SMTP, not "retry in a minute".
-    expect(result.message).toMatch(/check the email \(SMTP\) settings, then resend\.$/);
+    expect(result.message).toMatch(/Resend it, or ask your Super Admin\.$/);
   });
 
   it('a thrown provider call is an unknown outcome, never "did not accept" (U03)', async () => {
@@ -187,8 +187,8 @@ describe('inviteStaffAction', () => {
       p_delivery_id: 'del-1', p_ok: false, p_error_code: 'provider_outcome_unknown',
     });
     expect(result.status).toBe('error');
-    expect(result.message).toMatch(/could not confirm whether the mail service accepted/);
-    expect(result.message).not.toMatch(/did not accept/);
+    expect(result.message).toMatch(/the email is not confirmed/);
+    expect(result.message).not.toMatch(/the email was not sent/);
   });
 
   it('a failed result write is reported, not hidden behind a success message (U03)', async () => {
@@ -202,7 +202,7 @@ describe('inviteStaffAction', () => {
       name === 'record_staff_email_result' ? { error: { code: '08006' } } : { error: null });
     const result = await inviteStaffAction(idle, form(valid));
     expect(result.status).toBe('success');
-    expect(result.message).toMatch(/delivery status could not be recorded/);
+    expect(result.message).toMatch(/Delivery was not recorded/);
   });
 
   it('a failed account lookup after a refusal says it is unknown, never "did not accept" (U03)', async () => {
@@ -215,8 +215,8 @@ describe('inviteStaffAction', () => {
     admin.auth.admin.listUsers.mockResolvedValue({ data: null, error: { status: 500 } });
     admin.rpc.mockResolvedValue({ error: null });
     const result = await inviteStaffAction(idle, form(valid));
-    expect(result.message).toMatch(/could not confirm/);
-    expect(result.message).not.toMatch(/did not accept/);
+    expect(result.message).toMatch(/is not confirmed/);
+    expect(result.message).not.toMatch(/the email was not sent/);
   });
 
   it('rejects unknown roles before calling the database', async () => {

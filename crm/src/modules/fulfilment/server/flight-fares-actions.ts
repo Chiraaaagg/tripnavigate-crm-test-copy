@@ -21,10 +21,14 @@ import { type BookRefreshKind, fail, failWithConflict, isCode, refreshAfterDraft
 
 type Prev<T> = BookingActionResult<T> | null;
 
-/** Re-render after an action (booking reliability B1-6): both actions are draft saves and follow the refresh mode. */
+/**
+ * Re-render after an action (booking reliability B1-6): both actions are draft
+ * saves and follow the refresh mode. Both commands refuse a booking that is no
+ * longer a draft, so a stored save moves no menu count (speed work, 1 January 2027).
+ */
 function revalidateBook(dealId: string, kind: BookRefreshKind): void {
-  if (kind === 'draft_save') {
-    refreshAfterDraftSave();
+  if (kind !== 'status_change') {
+    refreshAfterDraftSave(kind === 'draft_save' ? 'keep_menu_counts' : 'read_menu_counts');
     return;
   }
   revalidatePath(`/app/deals/${dealId}`);
@@ -38,12 +42,12 @@ function isMissing(error: unknown): boolean {
 
 const TEXT = {
   faresSaved: 'Total fare saved.',
-  faresNotAllowed: 'You can’t change the fares on this deal. Ask the deal owner.',
+  faresNotAllowed: 'You cannot change fares on this Deal. Ask the Sales owner.',
   returnsAdded: (n: number) => `${n} return ${n === 1 ? 'flight' : 'flights'} added. Add the flight number and times.`,
   returnsAlready: 'Return flights are already added.',
   returnsNone: 'No typed flight to reverse. Add the return flight from a screenshot.',
-  returnsNoTripEnd: 'Set the return date of the trip in step 1 first. Nothing was added.',
-  returnsItemsFixed: 'This is a change to an accepted booking, so no flight can be added here. Nothing was added.',
+  returnsNoTripEnd: 'Set the trip return date in step 1 first. Nothing was added.',
+  returnsItemsFixed: 'This changes an accepted booking, so no flight can be added here.',
 } as const;
 
 /**
@@ -66,7 +70,7 @@ export async function saveFlightFaresAction(_prev: Prev<FlightFaresSaveResult>, 
     return { ok: true, data: result, message: TEXT.faresSaved };
   } catch (error) {
     if (isMissing(error)) return fail('wrong_state', undefined, BOOKING_FORM_NOT_INSTALLED_TEXT);
-    if (isCode(error, 'version_changed')) revalidateBook(v.dealId, 'draft_save');
+    if (isCode(error, 'version_changed')) revalidateBook(v.dealId, 'draft_refused');
     if (isCode(error, 'not_authorized')) return fail('not_authorized', undefined, TEXT.faresNotAllowed);
     if (error instanceof BookingCommandError && error.code === 'invalid_input' && error.hintKeys.length > 0) {
       return fail('invalid_input', [...new Set(error.hintKeys.map(faresHintField))]);
@@ -98,7 +102,7 @@ export async function addReturnFlightsAction(_prev: Prev<FlightReturnsAddResult>
     return { ok: true, data: result, message };
   } catch (error) {
     if (isMissing(error)) return fail('wrong_state', undefined, BOOKING_FORM_NOT_INSTALLED_TEXT);
-    if (isCode(error, 'version_changed')) revalidateBook(v.dealId, 'draft_save');
+    if (isCode(error, 'version_changed')) revalidateBook(v.dealId, 'draft_refused');
     if (isCode(error, 'revision_items_fixed')) return fail('revision_items_fixed', undefined, TEXT.returnsItemsFixed);
     if (error instanceof BookingCommandError && error.code === 'invalid_input' && error.hintKeys.includes('tripEnd')) {
       return fail('invalid_input', ['tripEnd'], TEXT.returnsNoTripEnd);

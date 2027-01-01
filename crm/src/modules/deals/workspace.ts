@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { type DealDetail, formatPaise, type ViewerRelation } from '@/modules/deals/dto';
 import { parseTab } from '@/lib/parse-tab';
 import { BITRIX_NAMES_OFF, type BitrixNameLookup, bitrixName, dealRowOwner, dealStageEntity } from '@/modules/deals/list-model';
+import { bookingFormChecklist, firstOpenFormStep, formSectionStatus } from '@/modules/fulfilment/booking-form-vm';
 import type { BookNowView, DealServicesView, ServiceDepartment } from '@/modules/fulfilment/contracts';
 import type { DealFlightHistoryDTO } from '@/modules/flight/contracts';
 import type { DealVisaHistoryDTO } from '@/modules/visa/contracts';
@@ -239,9 +240,9 @@ const TASK_RANK = { not_started: 0, in_progress: 1, supplier_confirmed: 2, compl
 /** DA-44 word of one task. */
 function taskWord(item: ReadableItem): DealStatusWord {
   const status = item.task!.status;
-  if (status === 'not_started') return 'Waiting to be taken';
+  if (status === 'not_started') return 'Not taken';
   if (status === 'in_progress') return 'In progress';
-  if (status === 'completed') return 'Completed';
+  if (status === 'completed') return 'Done';
   // DA-318: Flight too (the CRM records a supplier confirmation, never an issued ticket).
   return 'Confirmed by supplier';
 }
@@ -325,7 +326,7 @@ export function dealStatus(input: DealBookingInput, state: DealBookingState | nu
 const DEPARTMENT_WORD: Record<ServiceDepartment, string> = {
   purchase: 'Purchase',
   flight: 'Flight',
-  visa: 'the Visa and passport desk',
+  visa: 'Visa',
 };
 
 /** "Purchase and Flight" etc. from the services still open (DA-27); "the teams" when none is open. */
@@ -342,8 +343,33 @@ function arrangingDepartments(view: BookNowView | null, services: DealServicesVi
   return words.length === 1 ? words[0]! : `${words.slice(0, -1).join(', ')} and ${words[words.length - 1]}`;
 }
 
+/**
+ * Where an open booking goes (speed work, 1 January 2027). For a draft: the
+ * step the overview page (/app/deals/[id]/book) would redirect to, worked out
+ * with the same functions as the form's own view model (vm.initialStep), so
+ * the form loads once instead of twice. Everything else: the overview page,
+ * which still works for every case and every old link. The step needs only
+ * each checklist item's code, section and blocking mark, none of which depend
+ * on prices or on who is looking; the context below only affects texts, which
+ * are not used here.
+ */
+export function bookingEntryHref(dealId: string, view: Pick<BookNowView, 'version' | 'checklist' | 'partsNotLoaded'> | null): string {
+  const overview = `/app/deals/${dealId}/book`;
+  if (view?.version?.status !== 'draft') return overview;
+  // The checklist did not load here: the overview reads it again and decides.
+  if (view.partsNotLoaded?.includes('checklist')) return overview;
+  const checklist = bookingFormChecklist(view.checklist, {
+    commercialAllowed: false,
+    coverage: null,
+    prices: undefined,
+    party: { total: null, children: null, infants: null },
+    itemIdByNo: new Map(),
+  });
+  return `${overview}/${firstOpenFormStep(formSectionStatus(checklist, true))}`;
+}
+
 /** Next line for viewers whose reads prove no booking step (lead ruling, 19 October; DA-112 lower case). */
-export const SEE_SERVICES = 'see Services and tasks';
+export const SEE_SERVICES = 'open Services and tasks';
 
 export interface DealActionResult {
   primary: DealPrimaryAction | null;
@@ -363,7 +389,7 @@ export function dealPrimaryAction(state: DealBookingInput & { bookingState?: Dea
   const bookHref = `/app/deals/${state.dealId}/book`;
   const canEdit = view?.canEdit ?? false;
   const teamTasks: DealPrimaryAction | null = hasReadableTask(services)
-    ? { kind: 'see_team_tasks', label: 'See team tasks', href: dealHref(state.dealId, 'services') }
+    ? { kind: 'see_team_tasks', label: 'Open team tasks', href: dealHref(state.dealId, 'services') }
     : null;
   if (bookingState === null) return { primary: teamTasks, next: { text: SEE_SERVICES } };
   switch (bookingState) {
@@ -371,16 +397,16 @@ export function dealPrimaryAction(state: DealBookingInput & { bookingState?: Dea
     case 'submitted':
       return { primary: teamTasks, next: { text: SEE_SERVICES } };
     case 'could_not_load':
-      return { primary: null, next: { text: 'Booking did not load. Nothing was changed. Reload the page.' } };
+      return { primary: null, next: { text: 'Booking did not load. Reload the page.' } };
     case 'not_started':
       return canEdit
         ? { primary: { kind: 'start_booking', label: 'Start booking' }, next: { text: 'start the booking' } }
-        : { primary: null, next: { text: 'Sales on this deal or the branch Manager starts the booking' } };
+        : { primary: null, next: { text: 'the Sales owner or Manager starts the booking' } };
     case 'in_progress': {
       const n = view ? blockingCount(view) : 0;
       const things = n === 1 ? '1 thing' : `${n} things`;
-      if (canEdit) return { primary: { kind: 'continue_booking', label: 'Continue booking', href: bookHref }, next: { text: `finish ${things}` } };
-      return { primary: null, next: { text: 'Sales on this deal or the branch Manager finishes the booking' } };
+      if (canEdit) return { primary: { kind: 'continue_booking', label: 'Continue booking', href: bookingEntryHref(state.dealId, view) }, next: { text: `finish ${things}` } };
+      return { primary: null, next: { text: 'the Sales owner or Manager finishes the booking' } };
     }
     case 'ready_to_submit':
       if (canEdit) {
@@ -390,38 +416,38 @@ export function dealPrimaryAction(state: DealBookingInput & { bookingState?: Dea
           next: { text: 'review and submit (step 3)' },
         };
       }
-      return { primary: null, next: { text: 'the deal owner or branch Manager reviews and submits the booking' } };
+      return { primary: null, next: { text: 'the Sales owner or Manager reviews and submits the booking' } };
     case 'waiting_for_accounts':
-      return { primary: view ? { kind: 'view_booking', label: 'View booking', href: bookHref } : null, next: { text: 'Accounts checks the booking' } };
+      return { primary: view ? { kind: 'view_booking', label: 'Open booking', href: bookHref } : null, next: { text: 'Accounts checks the booking' } };
     case 'returned':
       if (view?.canOpenRevision) {
         return {
-          primary: { kind: 'fix_and_send_again', label: 'Fix and send again', href: bookHref },
+          primary: { kind: 'fix_and_send_again', label: 'Fix and resend', href: bookHref },
           next: { text: 'fix what Accounts asked for' },
         };
       }
       return {
-        primary: view ? { kind: 'view_booking', label: 'View booking', href: bookHref } : null,
+        primary: view ? { kind: 'view_booking', label: 'Open booking', href: bookHref } : null,
         // Opening a fix uses can_edit_booking_draft (assigned Sales too); lead ruling 19 October.
-        next: { text: 'Sales on this deal or the branch Manager fixes what Accounts asked for' },
+        next: { text: 'the Sales owner or Manager fixes what Accounts asked for' },
       };
     case 'being_arranged':
       return {
-        primary: { kind: 'see_team_tasks', label: 'See team tasks', href: dealHref(state.dealId, 'services') },
+        primary: { kind: 'see_team_tasks', label: 'Open team tasks', href: dealHref(state.dealId, 'services') },
         next: { text: `waiting for ${arrangingDepartments(view, services)} to arrange the services` },
       };
     case 'all_confirmed':
-      return { primary: view ? { kind: 'view_booking', label: 'View booking', href: bookHref } : null, next: { text: 'Nothing waiting.' } };
+      return { primary: view ? { kind: 'view_booking', label: 'Open booking', href: bookHref } : null, next: { text: 'Nothing waiting.' } };
     case 'lost':
       return view?.version
-        ? { primary: { kind: 'view_booking', label: 'View booking', href: bookHref }, next: { text: 'nothing while the deal is lost or rejected in Bitrix' } }
-        : { primary: null, next: { text: 'nothing while the deal is lost or rejected in Bitrix' } };
+        ? { primary: { kind: 'view_booking', label: 'Open booking', href: bookHref }, next: { text: 'nothing while the Deal is lost or rejected in Bitrix' } }
+        : { primary: null, next: { text: 'nothing while the Deal is lost or rejected in Bitrix' } };
     case 'hotel_legacy':
       return {
         primary: state.legacyBooking.ok && state.legacyBooking.exists
           ? { kind: 'open_hotel_booking', label: 'Open hotel booking', href: `${dealHref(state.dealId, 'services')}#hotel-booking` }
           : null,
-        next: { text: 'see the hotel booking under Services and tasks' },
+        next: { text: 'open the hotel booking in Services and tasks' },
       };
   }
 }
@@ -442,7 +468,7 @@ function servicesProgressText(view: BookNowView | null, services: DealServicesVi
   const progress = view?.progress ?? services?.progress;
   if (!progress || progress.total === 0) return undefined;
   const done = progress.byState.supplierConfirmed + (progress.byState.completed ?? 0);
-  return `Services: ${done} of ${progress.total} confirmed`;
+  return `${done} of ${progress.total} confirmed`;
 }
 
 export interface DealHeaderInput extends DealBookingInput {
@@ -490,7 +516,7 @@ const ASSIGNMENT_KIND_LABEL: Record<string, string> = {
   sales: 'Sales',
   purchase: 'Purchase',
   flight: 'Flight',
-  visa: 'Visa and passport desk',
+  visa: 'Visa',
 };
 
 const DAY = new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
@@ -518,7 +544,7 @@ function overviewService(item: ReadableItem): DealOverviewServiceVM {
     itemNo: item.itemNo,
     title: item.title,
     departmentLabel: ASSIGNMENT_KIND_LABEL[item.department] ?? item.department,
-    statusWord: item.task ? taskWord(item) : item.waitingForLaunch ? 'Waiting for the Visa desk to start' : 'No task yet',
+    statusWord: item.task ? taskWord(item) : item.waitingForLaunch ? 'Waiting for Visa' : 'No task yet',
     done: status === 'supplier_confirmed' || status === 'completed',
   };
 }
@@ -566,7 +592,7 @@ export function buildDealOverview(
     })),
     tripText: tripText(services?.trip),
     // Absent for Purchase and Flight (the services DTO omits travellers for them).
-    travellersText: travellers && travellers.length > 0 ? (travellers.length === 1 ? '1 traveller' : `${travellers.length} travellers`) : null,
+    travellersText: travellers && travellers.length > 0 ? (travellers.length === 1 ? '1 passenger' : `${travellers.length} passengers`) : null,
     services: items.filter((i) => i.state !== 'cancelled').sort((a, b) => a.itemNo - b.itemNo).map(overviewService),
     ...(progressText ? { servicesProgressText: progressText } : {}),
     ...(money ? { money } : {}),
@@ -649,7 +675,7 @@ export function buildDealMoney(deal: DealDetail, view: BookNowView | null, recei
 // History (money-free)
 // ---------------------------------------------------------------------------
 
-const BOOKING_VERSION_WORD = { draft: 'Draft', confirmed: 'Submitted', superseded: 'Replaced', discarded: 'Discarded' } as const;
+const BOOKING_VERSION_WORD = { draft: 'Draft', confirmed: 'Submitted', superseded: 'Old version', discarded: 'Removed' } as const;
 
 export interface DealHistoryInput {
   book: DealBookingInput['book'];
@@ -745,17 +771,17 @@ export type DealHistoryGroupKey = 'booking' | 'payments' | 'flight' | 'visa';
 
 /** One heading per History group (lead ruling 5: grouped History, each group headed). No Quotations group (DC1). */
 export const DEAL_HISTORY_GROUP_HEADING: Record<DealHistoryGroupKey, string> = {
-  booking: 'Booking versions and Accounts reviews',
+  booking: 'Booking versions',
   payments: 'Reported payments',
   flight: 'Flight',
   visa: 'Visa and passport',
 };
 
 /** Flight build: the one line shown in the Flight group when only the flight read failed. */
-export const DEAL_HISTORY_FLIGHT_UNAVAILABLE_TEXT = 'Flight history could not be loaded. Nothing was changed. Reload the page to try again.';
+export const DEAL_HISTORY_FLIGHT_UNAVAILABLE_TEXT = 'Flight history did not load. Reload the page.';
 
 /** Visa build: the one line shown in the "Visa and passport" group when only the visa read failed. */
-export const DEAL_HISTORY_VISA_UNAVAILABLE_TEXT = 'Visa and passport history could not be loaded. Nothing was changed. Reload the page to try again.';
+export const DEAL_HISTORY_VISA_UNAVAILABLE_TEXT = 'Visa and passport history did not load. Reload the page.';
 
 export interface DealHistoryGroup {
   key: DealHistoryGroupKey;

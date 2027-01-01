@@ -33,7 +33,7 @@ export function QuotationSourceNote({ source, stale = false }: { source: Booking
       {stale ? (
         <p className="m-0 font-semibold text-ink">
           <TriangleAlert aria-hidden="true" className="mr-1 inline size-4 align-[-3px] text-status-warning" />
-          This booking differs from the quotation the customer accepted. Upload their new written OK.
+          This differs from the quotation the customer accepted. Upload their new written OK.
         </p>
       ) : null}
     </div>

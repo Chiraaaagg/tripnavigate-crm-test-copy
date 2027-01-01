@@ -42,7 +42,7 @@ export function PaymentStatusBadge({ r }: { r: Pick<PurchasePaymentRequestView, 
     );
   }
   const look = PAYMENT_LOOK[r.status];
-  const label = r.status === 'pending' ? (r.route === 'manager' ? 'Waiting for the branch Manager' : 'Waiting for Accounts') : PAYMENT_STATUS_LABEL[r.status];
+  const label = r.status === 'pending' ? (r.route === 'manager' ? 'Waiting for Manager' : 'Waiting for Accounts') : PAYMENT_STATUS_LABEL[r.status];
   return (
     <StatusBadge tone={look.tone} icon={look.icon} wrap>
       <span className="sr-only">Payment request: </span>
@@ -107,20 +107,20 @@ export function paymentsRows(rows: PurchasePaymentRequestView[], query: Payments
 /** What happens next on one request, in plain words, and the row's one button. */
 export function paymentNext(r: PurchasePaymentRequestView): { text: string; button: { label: string; href: string } } {
   const href = `/app/purchase/${r.taskId}?tab=work`;
-  const open = { label: 'Open the task', href };
-  if (r.status === 'returned' && r.canResubmit) return { text: 'Change it and send it again, or leave it.', button: { label: 'Change and send again', href } };
+  const open = { label: 'Open task', href };
+  if (r.status === 'returned' && r.canResubmit) return { text: 'Change it and send it again, or leave it.', button: { label: 'Fix and resend', href } };
   if (r.status === 'returned') return { text: r.resubmittedAs ? `Sent again as ${r.resubmittedAs}.` : 'Nothing more to do.', button: open };
-  if (r.status === 'pending') return { text: r.route === 'manager' ? 'The branch Manager approves or returns it.' : 'Accounts approves or returns it.', button: open };
+  if (r.status === 'pending') return { text: r.route === 'manager' ? 'The Manager approves or returns it.' : 'Accounts approves or returns it.', button: open };
   if (r.status === 'approved') return { text: r.onHold ? 'On hold until the Manager approves the supplier’s latest bank details.' : 'Accounts pays the supplier.', button: open };
-  if (r.status === 'paid') return { text: 'Another Accounts person checks the payment.', button: open };
+  if (r.status === 'paid') return { text: 'Someone else in Accounts checks the payment.', button: open };
   return { text: 'Nothing waiting.', button: open };
 }
 
 const EMPTY: Record<PaymentsShow, string> = {
-  open: 'No payment request is waiting. Ask for one from a task’s Work tab.',
+  open: 'Nothing waiting. Ask from a task’s Work tab.',
   returned: 'Nothing was returned to you.',
   paid: 'No payment is recorded yet.',
-  all: 'You have not asked for a supplier payment yet. Ask for one from a task’s Work tab.',
+  all: 'No requests yet. Use a task’s Work tab.',
 };
 
 const BASE = '/app/purchase/payments';
@@ -163,21 +163,21 @@ export function PurchasePaymentsPage({
       <PageHeader
         eyebrow="Purchase"
         title="Payment requests"
-        description="Your supplier payment requests. Accounts approves up to ₹50,000 for a supplier on a Deal; above that, the branch Manager. Approval is not payment: Accounts pays and records it."
+        description="Accounts approves up to ₹50,000 per supplier per Deal, and the Manager above that. Approval is not payment, as Accounts pays and records it."
       />
       {/* DM-19: the same tab strip as Purchase tasks, with Payment requests open. This page reads no tasks, so no tab carries a count. */}
       <QueueShowTabs basePath="/app/purchase" show={null} canTakeTasks label="Purchase task filters" variant="pill" extra={[{ href: BASE, label: 'Payment requests', current: true }]} />
       {failed ? (
-        <StateBlock kind="error" title="Payment requests could not be loaded just now" text="Reload the page to try again. Nothing was changed." />
+        <StateBlock kind="error" title="Payment requests did not load" text="Reload the page to try again. Nothing was changed." />
       ) : (
         <>
           {rows.length > 0 ? (
             <QueueToolbar
               action={BASE}
               label="Search and filter payment requests"
-              chipsLabel="Filter by state"
+              chipsLabel="Filter by status"
               keep={showParam ? { show: showParam } : undefined}
-              search={{ name: 'q', value: query.q, placeholder: 'Request, supplier, service or Deal', label: 'Search payment requests' }}
+              search={{ name: 'q', value: query.q, placeholder: 'Request, supplier, service, Deal', label: 'Search payment requests' }}
               chips={SHOWS.map((s) => ({
                 href: paymentsHref({ show: s === 'open' ? null : s, q: query.q || null, sort: sortParam }),
                 label: PAYMENTS_SHOW_LABEL[s],
@@ -194,7 +194,7 @@ export function PurchasePaymentsPage({
                 icon={SearchX}
                 headingLevel={2}
                 title="Nothing matches"
-                text="No payment request here matches the search. Clear it to see them all."
+                text="No payment request matches. Clear the search."
                 action={
                   <Link href={paymentsHref({ show: showParam })} className={buttonVariants({ variant: 'secondary' })}>
                     Clear search
@@ -235,7 +235,7 @@ export function PurchasePaymentsPage({
                           <span className="flex flex-col items-start gap-0.5 max-sm:items-end">
                             <Link href={`/app/purchase/${r.taskId}?tab=work`} className={rowLink}>
                               <span className="whitespace-nowrap">{r.refNo}</span>
-                              <span className="sr-only"> — open the task</span>
+                              <span className="sr-only"> : open task</span>
                             </Link>
                             <span className="text-sm text-copy">{r.supplierName}</span>
                             <span className="text-sm text-quiet">

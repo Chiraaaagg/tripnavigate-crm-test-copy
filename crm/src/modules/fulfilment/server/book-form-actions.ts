@@ -45,6 +45,7 @@ import { asRpcClient, BookingCommandError, FUNCTION_MISSING_STATES } from '../co
 import {
   type BillingProposeResult,
   BOOK_BATCH2_TEXT,
+  BOOK_RELIABILITY_TEXT,
   type BookingActionResult,
   type BookingTravellersSaveResult,
   BOOKING_FORM_NOT_INSTALLED_TEXT,
@@ -90,8 +91,8 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** Re-render after an action (booking reliability B1-6): draft saves follow the refresh mode; status changes revalidate as before. */
 function revalidateBook(dealId: string, kind: BookRefreshKind): void {
-  if (kind === 'draft_save') {
-    refreshAfterDraftSave();
+  if (kind !== 'status_change') {
+    refreshAfterDraftSave(kind === 'draft_save' ? 'keep_menu_counts' : 'read_menu_counts');
     return;
   }
   revalidatePath(`/app/deals/${dealId}`);
@@ -174,9 +175,9 @@ const TRIP_HINTS = {
 
 /** Voice-note batch: the count words of the database refusals (the hint keys tell them apart; never database text). */
 const COUNT_TEXT = {
-  mismatch: 'Adults, children and infants must add up to the total passengers. Nothing on this card was saved.',
+  mismatch: 'Adults, children and infants must add up to total passengers. Nothing on this card was saved.',
   exceeded:
-    'More passengers are already named than these counts allow. Nobody was removed. Remove a passenger on the passengers card first, or keep the counts. Nothing on this card was saved.',
+    'More passengers are named than the counts allow. Remove a passenger first, or keep the counts. Nothing on this card was saved.',
 } as const;
 
 /**
@@ -184,7 +185,7 @@ const COUNT_TEXT = {
  * Bitrix, or removing a passenger here; "change the counts" would be advice staff cannot follow.
  */
 const COUNTS_FROM_BITRIX_TEXT =
-  'More passengers are already named than the counts allow. These counts come from the Bitrix deal: correct them in Bitrix, or remove a passenger here. Nobody was removed.';
+  'More passengers are named than the Bitrix counts allow. Correct the counts in Bitrix, or remove a passenger here.';
 
 type CountSourced = { tripFacts?: { enabled: boolean; fields: Record<'adults' | 'children' | 'infants', { source: string }> } | null };
 
@@ -256,7 +257,7 @@ export async function saveBookingCustomerAction(_prev: Prev<DraftSaveResult>, fo
     });
     rowVersion = r.rowVersion;
   } catch (error) {
-    if (isCode(error, 'version_changed')) revalidateBook(customer.dealId, 'draft_save');
+    if (isCode(error, 'version_changed')) revalidateBook(customer.dealId, 'draft_refused');
     return failWithConflict(error, rpc, customer.dealId, CUSTOMER_HINTS);
   }
   try {
@@ -268,7 +269,7 @@ export async function saveBookingCustomerAction(_prev: Prev<DraftSaveResult>, fo
       message: legacyDatabase ? 'Customer details saved. Passenger counts, customer type and market save after the database update.' : 'Customer details saved.',
     };
   } catch (error) {
-    revalidateBook(customer.dealId, 'draft_save');
+    revalidateBook(customer.dealId, 'draft_refused');
     const refusal = failFrom(error, TRIP_HINTS);
     if (refusal.ok) return refusal;
     const hints = error instanceof BookingCommandError ? error.hintKeys : [];
@@ -280,7 +281,7 @@ export async function saveBookingCustomerAction(_prev: Prev<DraftSaveResult>, fo
 }
 
 /** Older database only: a hotel without adults takes the booking's adults (saved count, else total − children − infants, else named adults). */
-const HOTEL_ADULTS_TEXT = 'Enter the passenger counts on step 1 first. The hotel takes its adults from them. Nothing was saved.';
+const HOTEL_ADULTS_TEXT = 'Type the passenger counts on step 1 first. The hotel takes its adults from them.';
 
 function bookingAdults(form: { party?: { total?: number | null; children?: number | null; infants?: number | null; adults?: number | null } | null; travellers: ReadonlyArray<{ type: string }> }): number | null {
   const p = form.party;
@@ -336,10 +337,10 @@ export async function saveBookingServiceAction(_prev: Prev<ServiceSaveResult>, f
     // revalidates them); revalidating them here emptied the client router cache on every save (gate M0).
     revalidateBook(v.dealId, 'draft_save');
     const saved = SERVICE_SAVED[v.serviceType] ?? 'Service saved.';
-    return { ok: true, data: result, message: v.thenAttach && v.serviceType === 'flight' ? 'Flight saved. Now attach the ticket screenshot.' : saved };
+    return { ok: true, data: result, message: v.thenAttach && v.serviceType === 'flight' ? 'Flight saved. Now upload the ticket screenshot.' : saved };
   } catch (error) {
     if (isMissing(error)) return notInstalled();
-    if (isCode(error, 'version_changed')) revalidateBook(v.dealId, 'draft_save');
+    if (isCode(error, 'version_changed')) revalidateBook(v.dealId, 'draft_refused');
     // A hotel with no counts and no adult passengers yet (the database never stores a hotel without adults).
     if (error instanceof BookingCommandError && error.code === 'invalid_input' && error.hintKeys.includes('paxTotal')) {
       return fail('invalid_input', [BOOKING_FORM_FIELD.paxTotal], HOTEL_ADULTS_TEXT);
@@ -382,7 +383,7 @@ export async function addPassportServicesAction(_prev: Prev<PassportBatchResult>
     return { ok: true, data: result, message: BOOK_BATCH2_TEXT.passportsAdded(result.items.length) };
   } catch (error) {
     if (isMissing(error)) return notInstalled();
-    if (isCode(error, 'version_changed')) revalidateBook(v.dealId, 'draft_save');
+    if (isCode(error, 'version_changed')) revalidateBook(v.dealId, 'draft_refused');
     if (error instanceof BookingCommandError && error.code === 'too_many_items') {
       return fail('too_many_items', [FIELD.participantSeq], BOOK_BATCH2_TEXT.passportLimit);
     }
@@ -398,13 +399,13 @@ export async function addPassportServicesAction(_prev: Prev<PassportBatchResult>
 // ---------------------------------------------------------------------------
 
 const FILE_TEXT = {
-  uploaded: 'Screenshot attached.',
+  uploaded: 'Screenshot uploaded.',
   tooBig: 'This file is over 4 MB. Nothing was uploaded.',
   badType: 'Use a PDF, JPG, PNG or WebP file. Nothing was uploaded.',
   removed: 'Screenshot removed.',
-  removeSwitchedOff: 'Service items are switched off for this CRM, so the screenshot was not removed. An admin can switch them on.',
-  removeDealNotActive: 'This deal is lost or rejected in Bitrix, so the booking cannot change. The screenshot was not removed.',
-  stillUploading: 'This screenshot is still uploading. Reload the page in a moment.',
+  removeSwitchedOff: 'Service items are off, so the screenshot was not removed. A Super Admin can switch them on.',
+  removeDealNotActive: 'This Deal is lost or rejected in Bitrix. The screenshot was not removed.',
+  stillUploading: 'This screenshot is still uploading. Reload the page soon.',
 } as const;
 
 function fileName(file: Blob): string {
@@ -443,7 +444,7 @@ export async function uploadServiceFileAction(_prev: Prev<{ fileId: string }>, f
     return refusal;
   }
   if (begun.outcome === 'existing') {
-    revalidateBook(v.dealId, 'draft_save');
+    revalidateBook(v.dealId, begun.status === 'stored' ? 'draft_save' : 'draft_refused');
     if (begun.status === 'stored') return { ok: true, data: { fileId: begun.fileId }, message: FILE_TEXT.uploaded };
     if (begun.status === 'pending_upload') return fail('upload_failed', undefined, FILE_TEXT.stillUploading);
     return fail('upload_failed');
@@ -465,7 +466,7 @@ export async function uploadServiceFileAction(_prev: Prev<{ fileId: string }>, f
     // The finish may have committed; never claim an outcome we did not see.
     status = null;
   }
-  revalidateBook(v.dealId, 'draft_save');
+  revalidateBook(v.dealId, status === 'stored' ? 'draft_save' : 'draft_refused');
   if (status === 'stored') return { ok: true, data: { fileId: begun.fileId }, message: FILE_TEXT.uploaded };
   if (status === 'failed') return fail('upload_failed');
   return fail('upload_failed', undefined, UNKNOWN_OUTCOME_TEXT);
@@ -486,7 +487,7 @@ export async function removeServiceFileAction(_prev: Prev<{ fileId: string }>, f
     return { ok: true, data: { fileId: result.fileId }, message: FILE_TEXT.removed };
   } catch (error) {
     if (isMissing(error)) return notInstalled();
-    if (isCode(error, 'version_changed')) revalidateBook(v.dealId, 'draft_save');
+    if (isCode(error, 'version_changed')) revalidateBook(v.dealId, 'draft_refused');
     // Echo review A L7: removal is refused like an upload while service items are off or the Deal is lost.
     if (isCode(error, 'service_items_disabled')) return fail('service_items_disabled', undefined, FILE_TEXT.removeSwitchedOff);
     if (isCode(error, 'deal_not_active')) return fail('deal_not_active', undefined, FILE_TEXT.removeDealNotActive);
@@ -524,8 +525,8 @@ export async function saveBookingPricesAction(_prev: Prev<PricesSaveResult>, for
     return { ok: true, data: result, message };
   } catch (error) {
     if (isMissing(error)) return notInstalled();
-    if (isCode(error, 'version_changed')) revalidateBook(v.dealId, 'draft_save');
-    if (isCode(error, 'not_authorized')) return fail('not_authorized', undefined, 'You can’t change the prices on this deal. Ask the deal owner.');
+    if (isCode(error, 'version_changed')) revalidateBook(v.dealId, 'draft_refused');
+    if (isCode(error, 'not_authorized')) return fail('not_authorized', undefined, 'You cannot change prices on this Deal. Ask the Sales owner.');
     if (error instanceof BookingCommandError && error.code === 'invalid_input' && error.hintKeys.length > 0) {
       return fail('invalid_input', [...new Set(error.hintKeys.map(priceHintField))]);
     }
@@ -569,7 +570,7 @@ export async function saveBillToAction(_prev: Prev<BillingProposeResult>, formDa
         });
         billingRowVersion = picked.billing.rowVersion;
       } catch (error) {
-        if (isVnCode(error, 'billing_verified') || isVnCode(error, 'version_changed')) revalidateBook(v.dealId, 'draft_save');
+        if (isVnCode(error, 'billing_verified') || isVnCode(error, 'version_changed')) revalidateBook(v.dealId, 'draft_refused');
         return vnFailFrom(error, BILL_TO_HINTS);
       }
     }
@@ -577,9 +578,9 @@ export async function saveBillToAction(_prev: Prev<BillingProposeResult>, formDa
     revalidateBook(v.dealId, 'draft_save');
     return { ok: true, data: result, message: 'Bill To saved. Accounts checks it before use.' };
   } catch (error) {
-    if (isCode(error, 'version_changed') || isCode(error, 'billing_verified')) revalidateBook(v.dealId, 'draft_save');
+    if (isCode(error, 'version_changed') || isCode(error, 'billing_verified')) revalidateBook(v.dealId, 'draft_refused');
     if (isCode(error, 'billing_verified')) {
-      return fail('billing_verified', undefined, 'Accounts has already checked these Bill To details, so they can’t be changed here. Ask Accounts. Nothing on this step was saved.');
+      return fail('billing_verified', undefined, 'Accounts already checked these Bill To details. Ask Accounts to change them.');
     }
     if (error instanceof BookingCommandError && error.code === 'invalid_input') return fail('invalid_input', fieldsFromHint(error.hintKeys, BILL_TO_HINTS));
     return failWithConflict(error, rpc, v.dealId, BILL_TO_HINTS);
@@ -593,7 +594,7 @@ export async function saveBillToAction(_prev: Prev<BillingProposeResult>, formDa
 
 const PASSENGER_TEXT = {
   saved: 'Passengers saved.',
-  exceeded: 'More passengers are named than the adult, child and infant counts allow. Change the counts on the customer card first, or remove a passenger. Nothing was saved.',
+  exceeded: 'More passengers are named than the counts allow. Change the counts on the customer card, or remove a passenger.',
   badRequest: 'Choose special requests from the list. Nothing was saved.',
 } as const;
 
@@ -664,7 +665,7 @@ export async function saveBookingTravellersAction(
     fromBitrix = countsFromBitrix(form);
     const plan = planTravellerSave({ stored: form.travellers.map((t) => ({ seq: t.seq, fullName: t.fullName, type: t.type })), posted: v.travellers, removeSeqs });
     if (!plan.ok) {
-      revalidateBook(v.dealId, 'draft_save');
+      revalidateBook(v.dealId, 'draft_refused');
       const fields = plan.code === 'duplicate_passenger' ? v.travellers.flatMap((t, i) => (plan.seqs.includes(t.seq) ? [`${FIELD.travellerName}[${i}]`] : [])) : [FIELD.travellerName];
       return fail('invalid_input', fields, plan.text);
     }
@@ -685,7 +686,7 @@ export async function saveBookingTravellersAction(
   } catch (error) {
     const stop = passengerStopFailure(error);
     if (stop) return stop;
-    if (isCode(error, 'version_changed')) revalidateBook(v.dealId, 'draft_save');
+    if (isCode(error, 'version_changed')) revalidateBook(v.dealId, 'draft_refused');
     if (error instanceof BookingCommandError && error.code === 'invalid_input' && error.hintKeys.some((k) => k === 'adult' || k === 'child' || k === 'infant')) {
       return fail('invalid_input', [FIELD.travellerName], fromBitrix ? `${COUNTS_FROM_BITRIX_TEXT} Nothing was saved.` : PASSENGER_TEXT.exceeded);
     }
@@ -778,7 +779,12 @@ export async function saveBookingIdentityAction(_prev: Prev<TravellerIdentitySav
     const message = 'Passenger details saved. They are visible only to the people who need them.';
     return { ok: true, data: result, message: deferred ? `${message} Some new details (extra phones or marriage date) save after the database update.` : message };
   } catch (error) {
-    if (isCode(error, 'version_changed')) revalidateBook(v.dealId, 'draft_save');
+    if (isCode(error, 'version_changed')) revalidateBook(v.dealId, 'draft_refused');
+    // The number now holds another passenger, or none (a discard, a withdraw or a colleague's rename since the page loaded).
+    if (isCode(error, 'not_found')) {
+      revalidateBook(v.dealId, 'draft_refused');
+      return fail('not_found', undefined, BOOK_RELIABILITY_TEXT.passengerChanged);
+    }
     return failFrom(error, { identity: FIELD.dateOfBirth, dateOfMarriage: IDENTITY_EXTRA_FIELD.dateOfMarriage, phone: IDENTITY_EXTRA_FIELD.phone, email: IDENTITY_EXTRA_FIELD.email, extraPhones: EXTRA_PHONE_FIELD });
   }
 }

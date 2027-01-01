@@ -83,7 +83,7 @@ test.describe('Flight build preview states', () => {
       expect(text, 'airline code printed twice').not.toMatch(/\b([A-Z][A-Z0-9]|[0-9][A-Z]) \1 ?\d{1,4}\b/);
       // D10: DEC-59 wording superseded; D7: F-04 retired; done dialog makes no "costs are locked" claim.
       expect(text).not.toContain('Confirmed by supplier');
-      expect(text).not.toContain('Traveller names are not shown to the Flight team');
+      expect(text).not.toContain('Passenger names are not shown to the Flight team');
       expect(text).not.toMatch(/costs are locked/i);
       // Sales has no dead "Open Flight task" link (singular, to one task; Home's "Open Flight tasks" queue links are fine).
       expect(await page.getByRole('link', { name: /^Open Flight task\b(?!s)/i }).count()).toBe(0);
@@ -129,7 +129,7 @@ test.describe('Flight build preview states', () => {
     const dialog = page.getByRole('dialog');
     await expect(dialog).toBeVisible();
     await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeFocused();
-    await expect(dialog).toContainText('Sales and Accounts see that the tickets are issued. Ticket details stay correctable with a reason.');
+    await expect(dialog).toContainText('Sales and Accounts see that the tickets are issued.');
     await expect(dialog).not.toContainText(/costs are locked/i);
     await expect(dialog).not.toContainText(/\bSector \d+\b/);
     await page.keyboard.press('Escape');
@@ -164,7 +164,7 @@ test.describe('Flight build preview states', () => {
   test('one money rule (D4): a fare typed as "₹100" is refused, the typed text stays, and the refusal names the box', async ({ page }) => {
     test.skip(!STATES.includes('flight-ws-popup-within'), 'No flight-ws-popup-within preview state.');
     await open(page, 'flight-ws-popup-within');
-    await page.getByRole('checkbox', { name: /^Select .* for Confirm tickets$/ }).first().check();
+    await page.getByRole('checkbox', { name: /^Choose .* for Confirm tickets$/ }).first().check();
     await page.locator('main').getByRole('button', { name: /^Confirm tickets/ }).first().click();
     const popup = page.getByRole('dialog');
     await expect(popup).toBeVisible();
@@ -180,7 +180,7 @@ test.describe('Flight build preview states', () => {
 /**
  * UX redesign R3 (C2): the Flight queue in the shared work-queue pattern
  * (design plan 1.2). Pill tabs with counts, one toolbar row (search, filter
- * chips, sort), rows What · Dates · Approved budget · Status · Next step ·
+ * chips, sort), rows What · Dates · Budget · Status · Next step ·
  * Who · Deal with one row button, and every old address (`?show=`, Home's
  * `?show=mine&only=…`) still giving the same rows.
  */
@@ -191,14 +191,14 @@ test.describe('Flight queue (R3 work-queue pattern)', () => {
   test('columns, one row button where the viewer can act, and the money fence', async ({ page }) => {
     await open(page, 'flight-queue-all');
     const table = page.getByRole('region', { name: 'Flight tasks table' });
-    await expect(table.getByRole('columnheader')).toHaveText(['What', 'Dates', 'Approved budget', 'Status', 'Next step', 'Who', 'Deal']);
+    await expect(table.getByRole('columnheader')).toHaveText(['What', 'Dates', 'Budget', 'Status', 'Next step', 'Who', 'Deal']);
     // Your own flights: "Continue" opens the Work tab of the Deal's flights.
     const mine = table.getByRole('row').filter({ hasText: 'SYN-JOD-901' });
     await expect(mine.getByRole('link', { name: /^Continue/ })).toHaveAttribute('href', /\/app\/flight\/deals\/[^?]+\?tab=work$/);
     // Not taken and takeable (declutter DC3, fixes-desks Flight queue): one "Take" press takes the Deal's flights
     // and opens their Work tab; the button names the Deal for screen readers.
     const open902 = table.getByRole('row').filter({ hasText: 'SYN-JOD-902' });
-    await expect(open902.getByRole('button', { name: 'Take flights of SYN-JOD-902' })).toHaveCount(1);
+    await expect(open902.getByRole('button', { name: 'Take task flights of SYN-JOD-902' })).toHaveCount(1);
     await expect(open902.getByRole('link', { name: /^Review and take/ })).toHaveCount(0);
     // A colleague's flights: who works on them, no row button.
     const colleague = table.getByRole('row').filter({ hasText: 'SYN-JOD-904' });
@@ -218,7 +218,7 @@ test.describe('Flight queue (R3 work-queue pattern)', () => {
     // QU5: the tabs are named New tasks, My tasks, Completed and All; the addresses are the old ones.
     await expect(tabs.getByRole('link', { name: /^New tasks/ })).toHaveAttribute('href', '/app/flight?show=not_taken');
     await expect(tabs.getByRole('link', { name: /^My tasks/ })).toHaveAttribute('href', '/app/flight?show=mine');
-    await expect(tabs.getByRole('link', { name: /^Completed/ })).toHaveAttribute('href', '/app/flight?show=completed');
+    await expect(tabs.getByRole('link', { name: /^Done/ })).toHaveAttribute('href', '/app/flight?show=completed');
     await expect(tabs.getByRole('link', { name: /^All/ })).toHaveAttribute('href', '/app/flight?show=all');
     const chips = page.getByRole('navigation', { name: 'Show only' });
     await expect(chips.getByRole('link', { name: /^Ready to mark done/ })).toHaveAttribute('href', '/app/flight?show=mine&only=ready');
@@ -237,7 +237,7 @@ test.describe('Flight queue (R3 work-queue pattern)', () => {
     await open(page, 'flight-queue-search');
     expect(await dealsInOrder(page)).toEqual(['SYN-JOD-901']);
     await expect(page.getByRole('region', { name: 'Flight tasks table' })).toContainText('(of 4 on this tab)');
-    await expect(page.getByRole('search', { name: /flight tasks/ }).getByLabel('Search flight tasks')).toHaveValue('goi');
+    await expect(page.getByRole('search', { name: /Flight tasks/ }).getByLabel('Search Flight tasks')).toHaveValue('goi');
     // A chip narrows the Mine tab (as before R3, review P3-5).
     await open(page, 'flight-queue-chip');
     expect(await dealsInOrder(page)).toEqual(['SYN-JOD-901']);
@@ -252,14 +252,14 @@ test.describe('Flight queue (R3 work-queue pattern)', () => {
     await open(page, 'flight-queue-no-match');
     const status = page.locator('main').getByRole('status').filter({ hasText: 'Nothing matches' });
     await expect(status).toBeVisible();
-    await expect(status.getByRole('link', { name: 'Clear search and filter' })).toHaveAttribute('href', '/app/flight?show=all');
+    await expect(status.getByRole('link', { name: 'Clear filters' })).toHaveAttribute('href', '/app/flight?show=all');
   });
 
-  test('branch Manager: New tasks · Completed · All keeping the search, no row buttons, search still works', async ({ page }) => {
+  test('branch Manager: New tasks · Done · All keeping the search, no row buttons, search still works', async ({ page }) => {
     await open(page, 'flight-queue-manager-search');
     // Issues batch 5 (QU5, contract 4.1): the branch Manager gets tabs for the first time, without My tasks; each keeps the search.
     const tabs = page.getByRole('navigation', { name: 'Flight task filters' });
-    await expect(tabs.getByRole('link')).toHaveText([/^New tasks/, /^Completed/, /^All/]);
+    await expect(tabs.getByRole('link')).toHaveText([/^New tasks/, /^Done/, /^All/]);
     for (const link of await tabs.getByRole('link').all()) await expect(link).toHaveAttribute('href', /[?&]q=/);
     expect(await dealsInOrder(page)).toEqual(['SYN-JOD-904']);
     await open(page, 'flight-queue-manager');

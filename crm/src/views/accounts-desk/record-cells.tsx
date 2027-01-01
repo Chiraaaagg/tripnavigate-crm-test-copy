@@ -54,15 +54,15 @@ export function fileHref(kind: 'finance' | 'supplier_money' | 'department', evid
 const STATUS_WORDS: Record<string, string> = {
   recorded: 'Recorded, not verified',
   verified: 'Verified',
-  pending_clearance: 'Cheque waiting to clear',
+  pending_clearance: 'Cheque not cleared',
   cleared: 'Cheque cleared',
   bounced: 'Cheque bounced',
   stopped: 'Cheque stopped',
   cancelled: 'Cancelled',
   rejected: 'Rejected',
   reversed: 'Reversed',
-  reported: 'Reported — not money',
-  linked: 'Linked to a receipt',
+  reported: 'Reported: not money',
+  linked: 'Linked to receipt',
   not_received: 'Not received',
   withdrawn: 'Withdrawn',
   pending: 'Waiting for approval',
@@ -78,7 +78,7 @@ const STATUS_WORDS: Record<string, string> = {
   active: 'Recorded',
   stale: 'Count out of date',
   counted: 'Counted',
-  posted: 'Posted',
+  posted: 'Entered in Tally',
   expected: 'Expected',
   missing: 'Missing',
 };
@@ -185,7 +185,7 @@ export function StatusLine({ row, showVoucher }: { row: RecordRow; showVoucher: 
           <span className="sr-only">Tally: </span>
           {TALLY_LABEL[t.status]}
         </StatusBadge>
-        {t.changedSinceExport ? <StatusBadge tone="warning">Changed since export</StatusBadge> : null}
+        {t.changedSinceExport ? <StatusBadge tone="warning">Changed after export</StatusBadge> : null}
       </span>
       {facts.length > 0 ? <span className="text-sm wrap-anywhere text-quiet">{facts.join(' · ')}</span> : null}
       {showVoucher && t.exceptionReason ? <span className="text-sm wrap-anywhere text-status-danger">{t.exceptionReason}</span> : null}

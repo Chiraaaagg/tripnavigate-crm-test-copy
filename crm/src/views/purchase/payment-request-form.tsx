@@ -23,6 +23,7 @@ import { Notice } from '@/components/ui/notice';
 import { Select } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import { rupeesToPaise } from '@/lib/money';
+import { refusalTitle } from '@/lib/unknown-outcome';
 import { formatPaise } from '@/modules/deals/dto';
 import { paiseToRupeesInput } from '@/modules/fulfilment/forms';
 import {
@@ -61,11 +62,11 @@ export const PA_FORM_TEXT = {
   closeWithout: 'Close without sending',
   leftHint: (amount: string) => `Left to ask for: ${amount}.`,
   partMissing: 'Choose the part.',
-  amountMissing: 'Enter the amount in rupees, above zero.',
-  dueInvalid: 'Enter a real date, or leave it empty.',
+  amountMissing: 'Type the amount in rupees, above zero.',
+  dueInvalid: 'Type a real date, or leave it empty.',
   noteTooLong: `Shorten the note to ${PA_NOTE_MAX} characters or fewer.`,
   fileTooBig: PA_ERROR_TEXT.evidence_rejected,
-  billUploaded: 'The bill is uploaded. Press “Send to the branch Manager” again to finish.',
+  billUploaded: 'Bill uploaded. Press “Send to Manager” again to finish.',
   cancelling: 'Cancelling…',
 } as const;
 
@@ -375,7 +376,7 @@ export function CancelRequestButton({
             <AlertDialogBody>
               {state && !state.ok ? (
                 <div ref={refusalRef} tabIndex={-1} className="outline-none">
-                  <Notice tone="danger" role="alert" title="Not changed">
+                  <Notice tone="danger" role="alert" title={refusalTitle(state, 'Not changed')}>
                     <p>{state.message}</p>
                   </Notice>
                 </div>

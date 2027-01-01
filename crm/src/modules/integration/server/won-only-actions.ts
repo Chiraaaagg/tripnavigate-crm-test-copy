@@ -3,6 +3,7 @@
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 import { type FormState, fieldValue } from '@/lib/forms';
+import { UNKNOWN_RESULT_TEXT } from '@/lib/unknown-outcome';
 import { requireStaff } from '@/modules/identity/server/session';
 import { asRpcClient } from '../commands';
 import {
@@ -51,7 +52,7 @@ const StageId = z.string().regex(/^[A-Za-z0-9_:.-]{1,50}$/);
 function refusalMessage(error: unknown): string {
   return error instanceof WonOnlyCommandError
     ? wonOnlyRefusalText(error.refusal)
-    : 'The request could not be completed. Nothing was changed. Please retry.';
+    : UNKNOWN_RESULT_TEXT;
 }
 
 const dealsText = (n: number) => `${n} Deal${n === 1 ? '' : 's'}`;
@@ -83,16 +84,16 @@ export async function setDealEntryStagesAction(_prev: WonOnlyFormState, formData
     revalidatePath(SYNC_PATH);
     revalidatePath(WORKFLOW_PATH);
     if (!r.changed) {
-      return { status: 'success', message: 'Nothing changed: the setting was already like this.', values: { reason: '', stageIds: stageIds ?? [] } };
+      return { status: 'success', message: 'Nothing changed. The setting was already like this.', values: { reason: '', stageIds: stageIds ?? [] } };
     }
     const parts = [
       stageIds
-        ? 'Saved. New Deals now enter the CRM only at the chosen stage. Deals already in the CRM stay and keep updating.'
-        : 'Saved. Won-only intake is off: new Deals enter at the ticked stages again.',
+        ? 'Saved. New Deals now come in only at the chosen stage. Deals already here stay and keep updating.'
+        : 'Saved. New Deals come in at the ticked stages again.',
     ];
     if (r.restored > 0) parts.push(`${dealsText(r.restored)} removed earlier came back.`);
     if (r.requeued > 0) parts.push(`${r.requeued} skipped Bitrix update${r.requeued === 1 ? ' is' : 's are'} checked again.`);
-    if (r.resyncQueued) parts.push('A full check with Bitrix has started; its progress is shown on the Bitrix sync page.');
+    if (r.resyncQueued) parts.push('A full Bitrix check started, and the Bitrix update page shows progress.');
     return { status: 'success', message: parts.join(' '), values: { reason: '', stageIds: stageIds ?? [] } };
   } catch (error) {
     return { status: 'error', message: refusalMessage(error), values };
@@ -110,7 +111,7 @@ export async function pruneDryRunAction(_prev: PruneFormState, formData: FormDat
     const result = await pruneDealsOutsideEntryStages(asRpcClient(staff.supabase), { reason: reason.data, dryRun: true });
     return {
       status: 'success',
-      message: `Dry run: no Deal changed (one record of this check was written). ${dealsText(result.pruned.count)} would be removed, ${dealsText(result.keptWithWork.count)} kept because they have CRM work, ${dealsText(result.keptSyncPending.count)} kept while a sync is waiting.`,
+      message: `Test only. No Deal changed. ${dealsText(result.pruned.count)} would be removed, ${dealsText(result.keptWithWork.count)} kept for CRM work, ${dealsText(result.keptSyncPending.count)} kept while an update waits.`,
       values,
       result,
     };

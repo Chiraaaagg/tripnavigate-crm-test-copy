@@ -20,7 +20,7 @@ const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 const DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
 
 /** Shown under the arrival time and returned for a refused save. */
-export const ARRIVAL_TIME_PROBLEM = 'Arrival time is the same as the departure time. Change the time, or add the arrival date if the flight lands on another day.';
+export const ARRIVAL_TIME_PROBLEM = 'Arrival time equals departure time. Change the time, or add the arrival date.';
 /** Shown when the form moved the arrival to the next day. */
 export const ARRIVAL_NEXT_DAY_NOTE = 'Arrival set to the next day.';
 /** Read out when the form removes a next-day date it had set. */

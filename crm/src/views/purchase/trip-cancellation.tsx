@@ -74,7 +74,7 @@ export function TripCancellationCard({ dealId, summary, action }: { dealId: stri
             >
               <ResultLine state={state} />
               <Hidden fields={{ dealId, requestId }} />
-              <Field htmlFor={`${base}-reason`} label="Why is the trip cancelled?" hint="10 to 500 characters. Purchase and Accounts read it. No customer amounts." error={problem}>
+              <Field htmlFor={`${base}-reason`} label="Reason for cancelling" hint="10 to 500 characters, read by Purchase and Accounts. No customer amounts." error={problem}>
                 <Textarea
                   id={`${base}-reason`}
                   name="reason"

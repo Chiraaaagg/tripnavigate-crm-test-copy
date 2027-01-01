@@ -23,7 +23,7 @@ export function CostContractNotice({ row }: { row: ContractCompareRow }) {
     return (
       <Notice tone="warning" title="Differs from contract">
         <p className="m-0">
-          {total ? `The rate contract total for this stay is ${inr(total)}; this final rate is ${inr(row.amountPaise)}.` : 'This final rate is not the rate contract price.'}
+          {total ? `Rate contract total is ${inr(total)}. This final rate is ${inr(row.amountPaise)}.` : 'This final rate is not the rate contract price.'}
         </p>
         <p className="m-0 mt-1.5">Purchase’s reason: {row.contractDeviationReason?.trim() ? row.contractDeviationReason : 'Not recorded'}</p>
       </Notice>
@@ -32,7 +32,7 @@ export function CostContractNotice({ row }: { row: ContractCompareRow }) {
   if (row.contractState === 'ended') {
     return (
       <Notice tone="info" title="Rate contract ended">
-        <p className="m-0">The rate contract for this stay has ended, so this price was not checked against it.</p>
+        <p className="m-0">The rate contract has ended, so this price was not checked.</p>
       </Notice>
     );
   }

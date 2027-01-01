@@ -61,7 +61,7 @@ export function ReconfirmPanel({
     return (
       <PanelShell status="Could not load">
         <Notice tone="warning" role="status">
-          <p>The reconfirmation could not be loaded just now. Nothing was changed. Reload the page.</p>
+          <p>Reconfirmation did not load. Nothing was changed. Reload the page.</p>
         </Notice>
       </PanelShell>
     );
@@ -73,18 +73,18 @@ export function ReconfirmPanel({
   const next =
     rc.status === 'pending'
       ? viewer === 'purchase'
-        ? 'Ask the supplier to change the booking, upload their confirmation, then record their answer.'
-        : 'Purchase asks the supplier and records the answer.'
+        ? 'Ask the supplier, upload their confirmation, then save their answer.'
+        : 'Purchase asks the supplier and saves the answer.'
       : rc.status === 'recorded' && rc.overBudget
         ? viewer === 'manager'
-          ? 'The new cost is above budget. Approve it so the change can be applied.'
-          : 'The new cost is above budget. The branch Manager approves it before the change is applied.'
+          ? 'New cost is above budget, so approve it to apply the change.'
+          : 'New cost is above budget, so the Manager must approve first.'
         : rc.status === 'recorded'
-          ? 'Waiting for the other suppliers in this change. It is applied when every supplier agreed.'
+          ? 'Waiting for other suppliers. The change applies when all agree.'
           : rc.status === 'refused'
-            ? 'The change is off. The earlier booking stays with the supplier.'
+            ? 'Change is off, so the earlier booking stays with the supplier.'
             : rc.status === 'void'
-              ? 'The change was called off. Tell the supplier to keep the earlier booking.'
+              ? 'The change is off, so tell the supplier to keep the earlier booking.'
               : null;
   return (
     <PanelShell status={`Change ${v.changeRequest.refNo} · ${STATUS_WORD[v.changeRequest.status]}`}>
@@ -94,23 +94,23 @@ export function ReconfirmPanel({
       </div>
       {next ? <p className="m-0 font-medium text-ink">Next: {next}</p> : null}
       {rc.status === 'refused' && voided.length > 0 ? (
-        <Notice tone="warning" title="Other suppliers in this change">
-          <p>The change is off for every service in it. You also handle these; each supplier must keep the earlier booking:</p>
+        <Notice tone="warning" title="Other suppliers">
+          <p>The change is off for every service in it. Each of these suppliers must also keep the earlier booking:</p>
           <ul className="m-0 flex list-disc flex-col gap-1 pl-5">
             {voided.map((x) => (
               <li key={x.taskId}>
                 <a href={x.href} className="font-semibold text-brand-strong underline-offset-4 hover:underline">
                   {x.serviceTitle}
                 </a>
-                : tell this supplier the change is off.
+                : tell supplier the change is off
               </li>
             ))}
           </ul>
         </Notice>
       ) : null}
       {rc.status === 'void' ? (
-        <Notice tone="warning" title="Tell the supplier to keep the earlier booking">
-          <p>The Sales owner withdrew the change, or another supplier in it refused. What you recorded is kept for the record only.</p>
+        <Notice tone="warning" title="Keep earlier booking">
+          <p>The change was withdrawn or a supplier refused. What you recorded is kept for the record only.</p>
         </Notice>
       ) : null}
 
@@ -130,10 +130,10 @@ export function ReconfirmPanel({
       {rc.status === 'pending' && v.can.uploadProof && proofUpload ? (
         <section aria-labelledby={`rc-proof-${rc.id}`} className="flex flex-col gap-2 rounded-control border border-line p-3">
           <h3 id={`rc-proof-${rc.id}`} className="m-0 text-base font-semibold text-ink">
-            Upload the supplier&apos;s new confirmation
+            Upload new confirmation
           </h3>
           <p className="m-0 text-sm text-copy">
-            {proofs.length === 0 ? 'Upload it first; it then appears in the list when you record the answer.' : `${proofs.length} ${proofs.length === 1 ? 'file' : 'files'} uploaded for this change. Upload another if the supplier sent a newer one.`}
+            {proofs.length === 0 ? 'Upload it first. It then shows in the list when you save the answer.' : `${proofs.length} ${proofs.length === 1 ? 'file' : 'files'} uploaded for this change. Upload another if the supplier sent a newer one.`}
           </p>
           {proofUpload}
         </section>
@@ -143,7 +143,7 @@ export function ReconfirmPanel({
         <dl className="m-0 grid grid-cols-2 gap-x-4 gap-y-2 rounded-control border border-line bg-canvas p-3 sm:grid-cols-4">
           <Fig label="New rate" value={inr(rc.newRatePaise)} />
           <Fig label="Change fee" value={inr(rc.supplierFeePaise)} />
-          <Fig label="Budget for this service" value={inr(rc.budgetPaise)} />
+          <Fig label="Service budget" value={inr(rc.budgetPaise)} />
           <Fig label="New reference" value={rc.newReference ?? '—'} />
         </dl>
       ) : null}
@@ -152,7 +152,7 @@ export function ReconfirmPanel({
         {rc.status === 'pending' ? (
           <>
             <DialogAction
-              buttonLabel="Record the supplier's answer"
+              buttonLabel="Save supplier answer"
               buttonVariant="primary"
               blockedReason={
                 v.can.record
@@ -162,12 +162,12 @@ export function ReconfirmPanel({
                       : 'Upload the supplier\u2019s new confirmation first.'
                     : null
                   : viewer === 'manager'
-                    ? 'Purchase records the answer.'
-                    : 'Only the task assignee records it.'
+                    ? 'Purchase saves the answer.'
+                    : 'Only the colleague who took the task saves it.'
               }
-              title="Supplier agreed to the change"
-              description="The new rate, fee, reference and proof wait on this change. The task keeps its earlier confirmation until the whole change is applied."
-              primaryLabel="Save the supplier's answer"
+              title="Supplier agreed"
+              description="The task keeps its earlier confirmation until the whole change is applied."
+              primaryLabel="Save supplier answer"
               pendingLabel="Saving…"
               action={actions?.record}
               fields={ids}
@@ -179,20 +179,20 @@ export function ReconfirmPanel({
             </DialogAction>
             <DialogAction
               buttonLabel="Supplier refused"
-              blockedReason={v.can.refuse ? null : viewer === 'manager' ? 'Purchase records the answer.' : 'Only the task assignee records it.'}
-              title="The supplier cannot make the change"
-              description="The whole change is called off: other suppliers' answers are voided and the earlier booking stands. The Sales owner is told at once. Nothing else changes."
-              primaryLabel="Call off the change"
+              blockedReason={v.can.refuse ? null : viewer === 'manager' ? 'Purchase saves the answer.' : 'Only the colleague who took the task saves it.'}
+              title="Supplier refused"
+              description="The whole change is off and the earlier booking stands. The Sales owner is told at once."
+              primaryLabel="Cancel change"
               pendingLabel="Saving…"
               action={actions?.refuse}
               fields={ids}
               danger
               cancelLabel="Keep waiting"
-              okTitle="Called off"
+              okTitle="Cancelled"
               initialOpen={preview?.open === 'refuse'}
               initialState={preview?.open === 'refuse' ? preview.state : undefined}
             >
-              <ReasonField id={`rc-refuse-${rc.id}`} label="What the supplier said" />
+              <ReasonField id={`rc-refuse-${rc.id}`} label="Supplier’s reply" />
             </DialogAction>
           </>
         ) : null}
@@ -200,7 +200,7 @@ export function ReconfirmPanel({
           <CommandButton
             action={actions?.approveOverBudget}
             fields={ids}
-            label="Approve the cost above budget"
+            label="Approve extra cost"
             pendingLabel="Approving…"
             variant="primary"
             okTitle="Approved"

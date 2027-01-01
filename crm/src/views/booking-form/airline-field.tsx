@@ -23,10 +23,10 @@ import { findAirline, flightNoFor, searchAirlines, splitFlightNo, type Airline }
  */
 
 export const AIRLINE_TEXT = {
-  placeholder: 'Type the airline or its code',
+  placeholder: 'IndiGo or 6E',
   noMatch: 'Not in the list. Keep typing the airline name.',
   codeHint: (code: string) => `Code ${code} comes from the airline. Type 1 to 4 digits.`,
-  kept: 'Saved earlier in another format. It stays as it is unless you change it.',
+  kept: 'Saved earlier in another format, and stays unless you change it.',
 } as const;
 
 export function AirlineField({ id, value, onChange, disabled }: { id: string; value: string; onChange: (text: string) => void; disabled?: boolean }) {

@@ -40,7 +40,7 @@ describe('auto sync status (admin page)', () => {
 
   it('stopped with a cron reason when the job is missing or inactive; never-run counts as stopped', () => {
     expect(autoSyncState(view({ cronInstalled: false }), NOW)).toMatchObject({ kind: 'stopped', reason: expect.stringMatching(/missing/) });
-    expect(autoSyncState(view({ jobActive: false }), NOW)).toMatchObject({ kind: 'stopped', reason: expect.stringMatching(/switched off/) });
+    expect(autoSyncState(view({ jobActive: false }), NOW)).toMatchObject({ kind: 'stopped', reason: expect.stringMatching(/timer is off/) });
     expect(autoSyncState(view({ lastSuccessAt: null, lastCalls: [] }), NOW)).toMatchObject({ kind: 'stopped', since: null });
   });
 

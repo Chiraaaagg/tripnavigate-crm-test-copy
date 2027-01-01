@@ -51,18 +51,18 @@ test.describe('B1.1 Book now: Deal page card', () => {
     await expect(page.getByRole('link', { name: 'Continue booking' })).toBeVisible();
     await expect(page.getByRole('region', { name: 'Booking' })).toContainText('Booking draft · 4 things to finish');
     await open(page, 'b11-deal-submitted');
-    await expect(page.getByRole('link', { name: 'View booking' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Open booking' })).toBeVisible();
     await open(page, 'b11-deal-returned');
-    await expect(page.getByRole('link', { name: 'Fix and send again' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Fix and resend' })).toBeVisible();
     await open(page, 'b11-deal-lost');
     await expect(page.getByRole('region', { name: 'Booking' }).getByRole('button')).toHaveCount(0);
-    await expect(page.getByRole('region', { name: 'Booking' })).toContainText('a booking cannot be started');
+    await expect(page.getByRole('region', { name: 'Booking' })).toContainText('no booking can start');
     await open(page, 'b11-deal-lost-after-submit');
-    await expect(page.getByRole('region', { name: 'Booking' })).toContainText('This deal is lost or rejected in Bitrix. You can read the booking; you cannot change it.');
+    await expect(page.getByRole('region', { name: 'Booking' })).toContainText('Lost or rejected in Bitrix, so the booking is read only.');
     await open(page, 'b11-deal-read-only');
     await expect(page.getByRole('region', { name: 'Booking' }).getByRole('button')).toHaveCount(0);
     await open(page, 'b11-deal-booking-unavailable');
-    await expect(page.getByRole('region', { name: 'Booking', exact: true }).getByRole('alert')).toHaveText('The booking did not load. Nothing was changed. Reload the page. If it keeps happening, tell your admin.');
+    await expect(page.getByRole('region', { name: 'Booking', exact: true }).getByRole('alert')).toHaveText('Booking did not load and nothing changed. Reload the page.');
     await expect(page.locator('main')).not.toContainText('Hotel booking');
     await open(page, 'b11-deal-switch-off');
     await expect(page.getByRole('region', { name: 'Booking', exact: true })).toHaveCount(0);
@@ -80,11 +80,11 @@ test.describe('B1.1 Book now: page states', () => {
 
   test('not available and unavailable say so honestly', async ({ page }) => {
     await open(page, 'b11-book-not-visible');
-    await expect(page.locator('main')).toContainText('This booking is not available to you. It may not exist, or you may not have access.');
+    await expect(page.locator('main')).toContainText('No access to this booking, or it does not exist.');
     await open(page, 'b11-book-unavailable');
     // Booking reliability B1-3 (W4): the page no longer claims "Nothing was changed"; a save may have gone through.
     const alert = page.locator('main').getByRole('alert');
-    await expect(alert).toHaveText('The booking did not load. Reload the page. If you had just saved something, check it after reloading. If it keeps happening, tell your admin.');
-    await expect(alert).not.toContainText('Nothing was changed');
+    await expect(alert).toHaveText('Booking did not load. Reload the page and check your last save. If it happens again, tell your Super Admin.');
+    await expect(alert).not.toContainText(/[Nn]othing (was )?changed/);
   });
 });

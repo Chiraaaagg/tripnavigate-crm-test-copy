@@ -127,7 +127,7 @@ describe('customer card: count rule (owner item 2)', () => {
     rpcReplies({ booking_form_get: formGet() });
     const r = await actions.saveBookingCustomerAction(null, form({ ...customer, children: '3' }));
     expect(r).toMatchObject({ ok: false, code: 'invalid_input', fields: ['adults'] });
-    expect(r.ok ? '' : r.message).toMatch(/add up to 6, but the trip has 5 passengers.*use Correct.*Nothing on this card was saved/);
+    expect(r.ok ? '' : r.message).toMatch(/add up to 6, but the trip has 5 passengers\. Counts must add up to 5\. If the Deal total is wrong, correct it in Bitrix\. Nothing on this card was saved\./);
     expect(rpc.mock.calls.map((c) => c[0])).toEqual(['booking_form_get']);
     rpcReplies({ booking_form_get: formGet() });
     expect(await actions.saveBookingCustomerAction(null, form({ ...customer, adults: '1' }))).toMatchObject({ ok: false, fields: ['adults'] });
@@ -149,7 +149,7 @@ describe('customer card: count rule (owner item 2)', () => {
     rpcReplies({ booking_form_get: formGet(), booking_customer_save: saved, booking_trip_save: { error: { code: '22023', message: 'traveller_count_exceeded', hint: 'adult' } } });
     const r = await actions.saveBookingCustomerAction(null, form(customer));
     expect(r).toMatchObject({ ok: false, savedRowVersion: 6, fields: ['adults'] });
-    expect(r.ok ? '' : r.message).toMatch(/Nobody was removed/);
+    expect(r.ok ? '' : r.message).toMatch(/More passengers are named than the Bitrix counts allow/);
   });
 });
 
@@ -185,7 +185,7 @@ describe('passengers: slots, no duplicates, explicit removal (owner item 2)', ()
     const r = await actions.saveBookingTravellersAction(null, rows(['Asha Example', 'Ravi Example', 'asha  example'], ['1', '2', '']));
     expect(r).toMatchObject({ ok: false, fields: ['travellerName[2]'] });
     // Echo-A L8: real namesakes are told how to tell them apart.
-    expect(r.ok ? '' : r.message).toMatch(/add a middle name or an initial/);
+    expect(r.ok ? '' : r.message).toMatch(/Add a middle name or initial/);
   });
   it('unknown request codes are refused; an older database never gets the key', async () => {
     expect(await actions.saveBookingTravellersAction(null, rows(['Asha Example', 'Ravi Example'], ['1', '2'], { travellerRequests: ['spa_day', ''] }))).toMatchObject({ ok: false, fields: ['travellerRequests[0]'] });
@@ -196,17 +196,17 @@ describe('passengers: slots, no duplicates, explicit removal (owner item 2)', ()
   it('rows above the counts are refused by the database in plain words', async () => {
     rpcReplies({ booking_form_get: formGet({ vn: false, travellers: stored }), deal_travellers_save: { error: { code: '22023', message: 'traveller_count_exceeded', hint: 'adult' } } });
     const r = await actions.saveBookingTravellersAction(null, rows(['Asha Example', 'Ravi Example', 'Neha Example'], ['1', '2', '']));
-    expect(r.ok ? '' : r.message).toMatch(/More passengers are named than the adult, child and infant counts allow/);
+    expect(r.ok ? '' : r.message).toMatch(/More passengers are named than the counts allow/);
   });
   it('Echo-A M2: when the counts come from the Bitrix deal, the words send staff to Bitrix (or remove a passenger)', async () => {
     rpcReplies({ booking_form_get: formGet({ travellers: stored }), deal_travellers_save: { error: { code: '22023', message: 'traveller_count_exceeded', hint: 'adult' } } });
     const r = await actions.saveBookingTravellersAction(null, rows(['Asha Example', 'Ravi Example', 'Neha Example'], ['1', '2', '']));
-    expect(r.ok ? '' : r.message).toBe('More passengers are already named than the counts allow. These counts come from the Bitrix deal: correct them in Bitrix, or remove a passenger here. Nobody was removed. Nothing was saved.');
+    expect(r.ok ? '' : r.message).toBe('More passengers are named than the Bitrix counts allow. Correct the counts in Bitrix, or remove a passenger here. Nothing was saved.');
     rpcReplies({ booking_form_get: formGet(), booking_customer_save: saved, booking_trip_save: { error: { code: '22023', message: 'traveller_count_exceeded', hint: 'adult' } } });
     const c = await actions.saveBookingCustomerAction(null, form(customer));
     expect(c).toMatchObject({ ok: false, savedRowVersion: 6 });
-    expect(c.ok ? '' : c.message).toMatch(/These counts come from the Bitrix deal: correct them in Bitrix, or remove a passenger here/);
-    expect(c.ok ? '' : c.message).not.toMatch(/Remove a passenger on the passengers card first, or keep the counts/);
+    expect(c.ok ? '' : c.message).toMatch(/More passengers are named than the Bitrix counts allow\. Correct the counts in Bitrix, or remove a passenger here/);
+    expect(c.ok ? '' : c.message).not.toMatch(/Remove a passenger first, or keep the counts/);
   });
 });
 
@@ -244,12 +244,12 @@ describe('services (owner items 4, 7, 8)', () => {
     await actions.saveBookingServiceAction(null, form(hotel));
     expect((sent('booking_service_save')!.p_facts as Record<string, unknown>).adults).toBe(3);
     rpcReplies({ booking_form_get: formGet({ vn: false, party: { total: null, children: null, infants: null } }) });
-    expect(await actions.saveBookingServiceAction(null, form(hotel))).toMatchObject({ ok: false, message: expect.stringMatching(/Enter the passenger counts on step 1 first/) });
+    expect(await actions.saveBookingServiceAction(null, form(hotel))).toMatchObject({ ok: false, message: expect.stringMatching(/Type the passenger counts on step 1 first/) });
   });
   it('hotel with no counts and no adult passengers yet: the database refusal says to enter the counts first', async () => {
     rpcReplies({ booking_form_get: formGet(), booking_service_save: { error: { code: '22023', message: 'invalid_input', hint: 'paxTotal' } } });
     const r = await actions.saveBookingServiceAction(null, form(hotel));
-    expect(r).toMatchObject({ ok: false, fields: [BOOKING_FORM_FIELD.paxTotal], message: expect.stringMatching(/Enter the passenger counts on step 1 first/) });
+    expect(r).toMatchObject({ ok: false, fields: [BOOKING_FORM_FIELD.paxTotal], message: expect.stringMatching(/Type the passenger counts on step 1 first/) });
   });
   it('an existing hotel keeps its typed adults (posted as hidden)', async () => {
     rpcReplies({ booking_service_save: itemSaved });
@@ -260,7 +260,7 @@ describe('services (owner items 4, 7, 8)', () => {
   it('flight passengers follow the passengers chosen; "save and attach" says what comes next', async () => {
     rpcReplies({ booking_service_save: itemSaved });
     const r = await actions.saveBookingServiceAction(null, form({ ...draft, serviceType: 'flight', segmentFrom: ['Jodhpur'], segmentTo: ['Goa'], segmentDate: ['2026-12-10'], passengers: '5', participantSeq: ['1', '3'], thenAttach: '1' }));
-    expect(r).toMatchObject({ ok: true, data: { itemId: ITEM }, message: 'Flight saved. Now attach the ticket screenshot.' });
+    expect(r).toMatchObject({ ok: true, data: { itemId: ITEM }, message: 'Flight saved. Now upload the ticket screenshot.' });
     const args = sent('booking_service_save')!;
     expect((args.p_facts as Record<string, unknown>).passengers).toBe(2);
     expect(args.p_participants).toEqual([1, 3]);

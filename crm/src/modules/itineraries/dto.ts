@@ -24,7 +24,7 @@ const WORDS: Record<string, string> = {
   destination: 'Destination',
   startDate: 'Start date',
   endDate: 'End date',
-  party: 'Travellers',
+  party: 'Passengers',
   adults: 'adults',
   children: 'children',
   childAges: 'child ages',

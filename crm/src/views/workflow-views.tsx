@@ -53,17 +53,17 @@ export function NoticesSwitchRow({ notices, preview }: { notices: FeaturesNotice
         id={NOTICES_ID}
         className="border-b-0"
         name={NOTICES_TITLE}
-        effect="The bell and its notices for every staff member. Work lists and Home counts never depend on it."
-        more={<p className="m-0">Affects: every staff member. While off, nothing is written and the bell is hidden for everyone.</p>}
+        effect="Bell and notices for all staff, not needed for work lists."
+        more={<p className="m-0">While off, all staff lose the bell and no notices are saved.</p>}
         state={state}
         disabledReason={notices.enabled === null ? SETTINGS_TEXT.unknownOne : undefined}
         change={
           notices.enabled === null ? null : (
             <ExistingActionChange
               title={NOTICES_TITLE}
-              confirmLabel={`Turn ${NOTICES_TITLE} ${target}`}
-              effect={target === 'off' ? 'Nothing more is written and the bell is hidden for everyone. Work lists and Home counts stay as they are.' : 'Staff see the bell again and get a notice when work arrives for them.'}
-              affected="Every staff member."
+              confirmLabel={`Switch ${NOTICES_TITLE} ${target}`}
+              effect={target === 'off' ? 'Hides the bell for everyone, and no notices are saved. Work lists and Home counts stay.' : 'Staff see the bell again and get notices for new work.'}
+              affected="All staff."
               tone={target === 'off' ? 'danger' : 'primary'}
               action={notices.action}
               hiddenFields={{ enabled: String(target === 'on') }}
@@ -110,7 +110,7 @@ export function FeaturesSettingsView({
 }) {
   const links = [
     moneyRulesHref ? { href: moneyRulesHref, text: 'Open Money rules', what: 'payment modes' } : null,
-    bitrixHref ? { href: bitrixHref, text: 'Open Bitrix connection', what: 'the Bitrix switches, ID-proof copies and “Bring in deals only when won”' } : null,
+    bitrixHref ? { href: bitrixHref, text: 'Open Bitrix connection', what: 'the Bitrix switches, ID-proof copies and “Won Deals only”' } : null,
     customerMessagesHref ? { href: customerMessagesHref, text: 'Open Customer messages', what: 'the booking messages to customers' } : null,
   ].filter((l): l is { href: string; text: string; what: string } => l !== null);
   return (
@@ -118,13 +118,13 @@ export function FeaturesSettingsView({
       <SettingsSectionHeading id="features-heading">Features</SettingsSectionHeading>
       <SettingsSectionView
         id="feature-switches"
-        title="Switches for every branch"
+        title="All-branch switches"
         section={model.features}
         actions={actions}
         preview={preview}
         extraRows={notices ? <NoticesSwitchRow notices={notices} preview={noticesPreview} /> : undefined}
       />
-      <SettingsSectionView id="feature-read-only" title="Big switches" description="Set by the CRM team with the owner’s approval. Shown here so you can see them; they cannot be changed on this page." section={model.live} />
+      <SettingsSectionView id="feature-read-only" title="Big switches" description="Set by the CRM team with the owner’s approval. They cannot be changed here." section={model.live} />
       {links.length > 0 ? (
         <p className="m-0 flex flex-wrap items-start gap-x-2 gap-y-1 text-sm text-copy" data-slot="features-elsewhere">
           <Link2 aria-hidden="true" className="mt-0.5 size-3.5 shrink-0 text-faint" />
@@ -146,7 +146,7 @@ export function FeaturesSettingsView({
       {!model.features.canSwitch && model.features.rows.length > 0 && !model.features.sectionText ? (
         <p className="m-0 flex gap-2 text-sm text-quiet">
           <Lock aria-hidden="true" className="mt-0.5 size-3.5 shrink-0 text-faint" />
-          <span>You can view these switches. Only a Super Admin can change them.</span>
+          <span>Only a Super Admin can change these switches.</span>
         </p>
       ) : null}
     </>
@@ -154,7 +154,7 @@ export function FeaturesSettingsView({
 }
 
 /** N1 (Batch 5): words for someone who manages the Bitrix connection but also works in Purchase (and is not a Super Admin). */
-export const FEATURES_PURCHASE_REFUSAL = 'Features is not available to staff who also work in Purchase. Ask a Super Admin to change these switches.';
+export const FEATURES_PURCHASE_REFUSAL = 'No access to Features for Purchase staff. Ask a Super Admin to change switches.';
 
 /**
  * Features refused. `reason`: 'role' (default) for staff with neither role;
@@ -171,7 +171,7 @@ export function WorkflowNoPermissionView({ reason = 'role' }: { reason?: 'role' 
             <Info className="size-4.5" />
           </span>
           <p className="m-0 self-center text-copy">
-            {reason === 'purchase' ? FEATURES_PURCHASE_REFUSAL : 'Only a Super Admin or staff who manage the Bitrix connection can open Features.'}
+            {reason === 'purchase' ? FEATURES_PURCHASE_REFUSAL : 'Only Super Admins or Bitrix connection staff can open Features.'}
           </p>
         </div>
       </Card>
@@ -215,7 +215,7 @@ export function IdProofCopyAlertsCard({ alerts, retryAction }: { alerts: IdProof
         <CardHeader>
           <div className="min-w-0">
             <CardTitle id="copy-alerts-heading">{ID_PROOF_COPY_TEXT.alertsTitle}</CardTitle>
-            <CardDescription>ID proofs are copied to the Bitrix deal only while the Super Admin has copying switched on.</CardDescription>
+            <CardDescription>ID proofs are copied to Bitrix only while copying is switched on.</CardDescription>
           </div>
           {alerts === 'error' ? null : open.length + checks.length > 0 ? (
             <StatusBadge tone="danger" icon={ShieldAlert}>
@@ -230,7 +230,7 @@ export function IdProofCopyAlertsCard({ alerts, retryAction }: { alerts: IdProof
         <CardBody className="flex flex-col gap-4">
           {alerts === 'error' ? (
             <p className="m-0 text-copy" role="status">
-              The copy alerts could not be read. Nothing is assumed. Reload the page.
+              Copy alerts did not load. Reload the page.
             </p>
           ) : (
             <>
@@ -245,7 +245,7 @@ export function IdProofCopyAlertsCard({ alerts, retryAction }: { alerts: IdProof
                       {[...open, ...closed].map((a) => (
                         <li key={a.stopId} className={a.open ? 'm-0 flex flex-col gap-0.5 rounded-control border border-status-danger-line bg-status-danger-tint px-3.5 py-2.5' : 'm-0 flex flex-col gap-0.5 rounded-control border border-line bg-canvas px-3.5 py-2.5'}>
                           <span className="font-semibold text-ink">
-                            {a.open ? 'Open' : 'Closed'} · Bitrix deal {a.bitrixDealId}
+                            {a.open ? 'Open' : 'Closed'} · Bitrix Deal {a.bitrixDealId}
                           </span>
                           <span className="text-sm text-copy">{a.reasonText}</span>
                           <span className="text-sm text-quiet">
@@ -269,7 +269,7 @@ export function IdProofCopyAlertsCard({ alerts, retryAction }: { alerts: IdProof
                       {checks.map((c) => (
                         <li key={c.jobId} className="m-0 flex flex-wrap items-center gap-3 rounded-control border border-status-warning-line bg-status-warning-tint px-3.5 py-2.5">
                           <span className="min-w-48 flex-1">
-                            <span className="block font-semibold text-ink">Bitrix deal {c.bitrixDealId}</span>
+                            <span className="block font-semibold text-ink">Bitrix Deal {c.bitrixDealId}</span>
                             <span className="block text-sm text-copy">
                               {c.statusText}
                               {c.reasonText ? ` ${c.reasonText}` : ''}
@@ -278,7 +278,7 @@ export function IdProofCopyAlertsCard({ alerts, retryAction }: { alerts: IdProof
                               Last checked {formatIst(c.updatedAt)} · read back {c.readBackAttempts} {c.readBackAttempts === 1 ? 'time' : 'times'}
                             </span>
                           </span>
-                          {retryAction ? <CopyRetryForm dealId={null} jobId={c.jobId} fileName={`the file for Bitrix deal ${c.bitrixDealId}`} action={retryAction} /> : null}
+                          {retryAction ? <CopyRetryForm dealId={null} jobId={c.jobId} fileName={`the file for Bitrix Deal ${c.bitrixDealId}`} action={retryAction} /> : null}
                         </li>
                       ))}
                     </ul>

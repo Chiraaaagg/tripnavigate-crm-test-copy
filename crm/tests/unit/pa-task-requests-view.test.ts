@@ -65,16 +65,16 @@ const render = (d: PaTaskRequests | 'error') =>
 describe('paRequestState: badge and line per status (8.1)', () => {
   it('pending: waiting for the branch Manager, asked by name on day', () => {
     const s = paRequestState(req());
-    expect(s.badge).toBe('Waiting for the branch Manager');
+    expect(s.badge).toBe('Waiting for Manager');
     expect(s.line).toBe('Asked by Synthetic Purchase on 14 Dec 2026.');
   });
   it('approved: Accounts will pay; with bank details to check, the hold line', () => {
     expect(paRequestState(req({ status: 'approved', decidedByName: 'M', decidedAt: '2026-12-14T09:00:00Z' }))).toMatchObject({
-      badge: 'Approved, Accounts will pay',
+      badge: 'Approved · Accounts will pay',
       line: 'Approved by M on 14 Dec 2026.',
     });
     expect(paRequestState(req({ status: 'approved', bankToCheck: true }))).toMatchObject({
-      badge: 'Approved, bank details to check',
+      badge: 'Approved · bank details to check',
       line: 'Accounts cannot pay until the supplier’s bank details are checked.',
     });
   });
@@ -94,7 +94,7 @@ describe('paAskBlockedText', () => {
     for (const reason of ['no_final_rate', 'task_closed', 'trip_cancelled', 'nothing_left'] as const) {
       expect(paAskBlockedText(data({ canAsk: false, cannotAskReason: reason }))).toBe(PA_CANNOT_ASK_TEXT[reason]);
     }
-    expect(paAskBlockedText(data({ approvalOn: false, canAsk: false }))).toBe('New payment requests are switched off. The requests below still finish.');
+    expect(paAskBlockedText(data({ approvalOn: false, canAsk: false }))).toBe('New payment requests are off. The requests below still finish.');
     // Not the holder: no button and no line.
     expect(paAskBlockedText(data({ canAsk: false }))).toBeNull();
   });
@@ -140,29 +140,29 @@ describe('PaymentRequestsCard', () => {
     expect(paRequestLine('SP-2026-000123', 'deposit', '₹25,000.00', '18 Dec 2026')).toBe('SP-2026-000123 · Deposit · ₹25,000.00 · pay by 18 Dec 2026');
     const html = render(data({ requests: [req()] }));
     expect(html).toContain('SP-2026-000123 · Deposit · ₹25,000.00 · pay by 18 Dec 2026');
-    expect(html).toContain('Waiting for the branch Manager');
+    expect(html).toContain('Waiting for Manager');
     expect(html).toContain('Asked by Synthetic Purchase on 14 Dec 2026.');
   });
 
   it('Cancel request only on a pending request the read lets this person cancel', () => {
-    expect(render(data({ requests: [req({ canCancel: true })] }))).toContain('Cancel request');
-    expect(render(data({ requests: [req({ canCancel: false })] }))).not.toContain('Cancel request');
-    expect(render(data({ requests: [req({ status: 'approved', canCancel: true })] }))).not.toContain('Cancel request');
+    expect(render(data({ requests: [req({ canCancel: true })] }))).toContain('Withdraw request');
+    expect(render(data({ requests: [req({ canCancel: false })] }))).not.toContain('Withdraw request');
+    expect(render(data({ requests: [req({ status: 'approved', canCancel: true })] }))).not.toContain('Withdraw request');
   });
 
   it('returned: the reason and "Change and send again"; once sent again, "Sent again as <ref>." and no button', () => {
     const html = render(data({ requests: [req({ status: 'returned', returnReason: 'Ask after the supplier confirms.', canResubmit: true })] }));
     expect(html).toContain('Reason: Ask after the supplier confirms.');
-    expect(html).toContain('Change and send again');
+    expect(html).toContain('Change and resend');
     const resent = render(data({ requests: [req({ status: 'returned', returnReason: 'x', canResubmit: false, resubmittedAs: 'SP-2026-000124' })] }));
     expect(resent).toContain('Sent again as SP-2026-000124.');
-    expect(resent).not.toContain('Change and send again');
+    expect(resent).not.toContain('Change and resend');
   });
 
   it('approved with bank details to check links to the supplier bank details', () => {
     const html = render(data({ requests: [req({ status: 'approved', bankToCheck: true })] }));
     expect(html).toContain(`href="/app/purchase/suppliers/${uuid(2)}?tab=details#bank-details"`);
-    expect(html).toContain('Open the supplier');
+    expect(html).toContain('Open supplier');
   });
 
   it('status is never by colour alone: every badge carries an icon and words', () => {
@@ -171,7 +171,7 @@ describe('PaymentRequestsCard', () => {
   });
 
   it('a failed read says so; no money figure of the customer is ever shown', () => {
-    expect(render('error')).toContain('Payment requests could not be loaded.');
+    expect(render('error')).toContain('Payment requests did not load.');
     const html = render(data({ requests: [req()] }));
     expect(html).not.toMatch(/selling|margin|customer paid|received from/i);
   });
@@ -217,7 +217,7 @@ describe('Payments made card while approval is On (8.1, frozen file PA slice)', 
   it('approval On: one line in place of the record button', () => {
     const out = html(pm());
     expect(out).toContain('Accounts records these payments after the Manager approves a request.');
-    expect(out).not.toContain('Record a payment made');
+    expect(out).not.toContain('Record payment');
     expect(out).toContain(`>${PAYMENTS_MADE_CARD_TEXT.title}</h2>`);
   });
 
@@ -225,6 +225,6 @@ describe('Payments made card while approval is On (8.1, frozen file PA slice)', 
     const out = html(pm({ approvalOn: false, canRecord: true, payments: [row()] }));
     expect(out).not.toContain('· request');
     expect(out).not.toContain('Accounts records these payments');
-    expect(out).toContain('Record a payment made');
+    expect(out).toContain('Record payment made');
   });
 });

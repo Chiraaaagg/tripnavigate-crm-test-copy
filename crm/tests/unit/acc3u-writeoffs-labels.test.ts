@@ -38,7 +38,7 @@ describe('dues line', () => {
   it('reads as the contract sentence', () => expect(duesWriteOffLine(w)).toBe('Written off ₹300.00 by Synthetic Manager on 10 Nov 2026 — Bank charges.'));
   it('words an excess and a proposal', () => {
     expect(duesWriteOffLine({ ...w, direction: 'excess' })).toMatch(/^Overpayment kept ₹300.00/);
-    expect(duesWriteOffLine({ ...w, status: 'proposed', decidedByName: null, decidedAt: null })).toMatch(/proposed by A — waiting for the Manager/);
+    expect(duesWriteOffLine({ ...w, status: 'proposed', decidedByName: null, decidedAt: null })).toMatch(/proposed by A · waiting for Manager/);
   });
 });
 

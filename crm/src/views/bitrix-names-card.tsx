@@ -26,9 +26,9 @@ import { formatIst } from './deal-labels';
 
 export type NameReadAction = (prev: NameReadSwitchActionResult | null, formData: FormData) => Promise<NameReadSwitchActionResult>;
 
-export const NAMES_CARD_LINE = 'Shows Bitrix stage, status and source names. Read-only; nothing is written to Bitrix.';
+export const NAMES_CARD_LINE = 'Shows Bitrix stage, status and source names and writes nothing to Bitrix.';
 /** DA-139: both directions, in the confirm dialog. */
-export const NAMES_APPROVAL_LINE = 'Changing this in the live CRM needs the owner’s approval first. Write the approval in the reason.';
+export const NAMES_APPROVAL_LINE = 'Changing this in the live CRM needs the owner\'s approval first. Write it in the reason.';
 
 type Step = 'closed' | 'choose' | 'review';
 
@@ -60,29 +60,29 @@ export const NAMES_COPY: ReadSwitchCopy = {
   line: NAMES_CARD_LINE,
   stateLabel: 'Bitrix names: ',
   onNoConnection: 'On, but the Bitrix connection is off: codes are shown.',
-  trigger: 'Change Bitrix names setting',
-  legend: 'Turn Bitrix names',
-  onChoice: "Lists, Lead and Deal pages show Bitrix's own names after the next daily read.",
-  offChoice: 'Screens show the codes again with “not recognised (code in details)”. Stored names are kept.',
-  reviewOn: 'Lists, Lead and Deal pages will show Bitrix stage, status and source names after the next daily read.',
-  reviewOff: 'Screens will show codes again; stored names are kept.',
-  turn: 'Turn Bitrix names',
+  trigger: 'Change Bitrix names',
+  legend: 'Switch Bitrix names',
+  onChoice: "Lists, Lead and Deal pages show Bitrix names after the daily read.",
+  offChoice: 'Screens show codes again, and saved names are kept.',
+  reviewOn: 'Lists, Lead and Deal pages show Bitrix stage, status and source names after the daily read.',
+  reviewOff: 'Screens will show codes again, and stored names are kept.',
+  turn: 'Switch Bitrix names',
   slot: 'names',
 };
 
 /** Voice-note batch (owner answer 3): Bitrix trip details, starts Off. */
 export const TRIP_DETAILS_COPY: ReadSwitchCopy = {
   title: 'Bitrix trip details',
-  line: 'Read trip details from Bitrix (destination, adults, children, infants). Read-only; nothing is written to Bitrix.',
+  line: 'Reads destination, adults, children and infants from Bitrix. Nothing is written to Bitrix.',
   stateLabel: 'Bitrix trip details: ',
   onNoConnection: 'On, but the Bitrix connection is off: nothing new is read.',
-  trigger: 'Change Bitrix trip details setting',
-  legend: 'Turn Bitrix trip details',
-  onChoice: 'Bookings show the destination and the adult, child and infant counts from the Deal after the next Bitrix update. Missing values are still asked on the booking.',
-  offChoice: 'Bookings ask for these values again. Values already saved on bookings are kept.',
-  reviewOn: 'Bookings will take the destination and the adult, child and infant counts from the Bitrix Deal after the next Bitrix update.',
+  trigger: 'Change Bitrix trip details',
+  legend: 'Switch Bitrix trip details',
+  onChoice: 'Bookings show Deal destination and passenger counts after the next Bitrix update.',
+  offChoice: 'Bookings ask for these values again. Values already saved are kept.',
+  reviewOn: 'Bookings will take destination and passenger counts after the next Bitrix update.',
   reviewOff: 'Bookings will ask staff for these values again; saved bookings keep theirs.',
-  turn: 'Turn Bitrix trip details',
+  turn: 'Switch Bitrix trip details',
   slot: 'trip-details',
 };
 
@@ -91,14 +91,14 @@ const LOOK: Record<'on' | 'on_no_connection' | 'off' | 'unknown', { word: string
   // Atlas Echo-A L1: the switch is on but the Bitrix connection is off, so screens still show codes.
   on_no_connection: { word: 'On, but the Bitrix connection is off', tone: 'warning', icon: TriangleAlert },
   off: { word: 'Off', tone: 'neutral', icon: CircleOff },
-  unknown: { word: 'Unknown', tone: 'warning', icon: CircleHelp },
+  unknown: { word: 'Not known', tone: 'warning', icon: CircleHelp },
 };
 
 const UNKNOWN_TEXT: Record<Extract<NameReadStateView, { state: 'unknown' }>['reason'], string> = {
-  not_authorized: 'This setting could not be read for your role.',
-  not_configured: 'The Bitrix connection is not set up, so this setting cannot be read.',
+  not_authorized: 'This setting did not load for your role.',
+  not_configured: 'Bitrix connection is not set up, so this setting cannot be read.',
   not_installed: 'This setting is not available on this database yet.',
-  failed: 'This setting could not be read. Reload the page. Nothing was changed.',
+  failed: 'This setting did not load, and nothing changed. Reload the page.',
 };
 
 function SwitchWord({ value, label }: { value: 'on' | 'on_no_connection' | 'off' | 'unknown'; label: string }) {
@@ -151,7 +151,7 @@ export function BitrixNamesCard({
           ) : null}
           {state.state === 'unknown' ? (
             <Notice tone="warning" icon={CircleHelp}>
-              <p>{UNKNOWN_TEXT[state.reason]} The setting is shown as Unknown, not as Off.</p>
+              <p>{UNKNOWN_TEXT[state.reason]} The setting is shown as Not known, not as Off.</p>
             </Notice>
           ) : state.lastChange ? (
             <div className="text-sm text-copy" data-slot={`${copy.slot}-last-change`}>
@@ -174,12 +174,12 @@ export function BitrixNamesCard({
               <ConfirmChange<NameReadSwitchActionResult>
                 title={`${copy.turn} ${target}?`}
                 effect={target === 'on' ? copy.reviewOn : copy.reviewOff}
-                affected="Every branch. Nothing is written to Bitrix."
+                affected="Every branch, and nothing is written to Bitrix."
                 confirmLabel={`${copy.turn} ${target}`}
                 tone={target === 'off' ? 'danger' : 'primary'}
                 reason="optional"
                 reasonName="reason"
-                reasonLabel="Why are you changing it?"
+                reasonLabel="Reason for change"
                 reasonHint={SETTINGS_TEXT.reasonOptionalHint}
                 formAction={action}
                 hiddenFields={{ state: target, confirm: 'yes' }}

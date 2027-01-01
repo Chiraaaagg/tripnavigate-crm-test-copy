@@ -99,7 +99,7 @@ test.describe('Phase 4 wording and boundaries', () => {
     for (const state of states.filter((s) => s.startsWith('procurement'))) {
       await open(page, state);
       const text = (await page.getByRole('main').innerText()).toLowerCase();
-      for (const word of ['selling', 'margin', 'customer accept', 'booking total agreed']) expect(text, `${state}: ${word}`).not.toContain(word);
+      for (const word of ['selling', 'margin', 'customer accept', 'booking total agreed', 'agreed booking total', 'customer’s acceptance', 'acceptance proof']) expect(text, `${state}: ${word}`).not.toContain(word);
     }
   });
 
@@ -116,9 +116,9 @@ test.describe('Phase 4 wording and boundaries', () => {
 
   test('missing items are listed under the confirmation and the failed file has a repair path', async ({ page }) => {
     await open(page, 'procurement-in-progress');
-    const missing = page.getByRole('list', { name: 'Still needed before the confirmation' });
+    const missing = page.getByRole('list', { name: 'Needed before confirmation' });
     await expect(missing).toContainText('Upload the supplier’s confirmation email, saved as a PDF or a screenshot (JPG, PNG or WebP).');
-    await expect(page.getByText('Upload failed — does not count. Remove it and upload again.')).toBeVisible();
+    await expect(page.getByText('Upload failed and does not count, so remove it and upload again.')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Remove synthetic-confirmation.pdf' })).toBeVisible();
   });
 
@@ -128,38 +128,38 @@ test.describe('Phase 4 wording and boundaries', () => {
     await expect(page.getByRole('list', { name: 'Rates from suppliers' })).toContainText('Final rate · confirmed');
     await expect(main).toContainText('SYN-CONF-0001');
     await expect(main).toContainText('The confirmation locked the final rate.');
-    for (const name of ['Use as final rate', 'Add rate', 'Send booking request', 'Ask for rates', 'Record supplier confirmation']) {
+    for (const name of ['Set final rate', 'Add rate', 'Send booking request', 'Ask for rates', 'Add supplier confirmation']) {
       await expect(page.getByRole('button', { name }), name).toHaveCount(0);
     }
   });
 
   test('over budget and gate-off states explain why confirmation cannot happen', async ({ page }) => {
     await open(page, 'procurement-over-budget');
-    await expect(page.getByRole('main')).toContainText('The branch Manager must approve this final rate before the booking request.');
+    await expect(page.getByRole('main')).toContainText('The Manager must approve this final rate before the booking request.');
     // The unavailable action stays visible and focusable, with one short reason.
     const send = page.getByRole('button', { name: 'Send booking request' });
     await expect(send).toHaveAttribute('aria-disabled', 'true');
-    await expect(send).toHaveAccessibleDescription('Waiting for the branch Manager to approve this rate above budget.');
+    await expect(send).toHaveAccessibleDescription('Waiting for Manager to approve this rate above budget.');
     await open(page, 'procurement-gate-off');
-    await expect(page.getByRole('note').filter({ hasText: 'Supplier confirmation is turned off for real bookings' })).toBeVisible();
+    await expect(page.getByRole('note').filter({ hasText: 'Supplier confirmation is off until the owner approves the Purchase rules' })).toBeVisible();
   });
 
   test('a colleague can read but gets no work controls', async ({ page }) => {
     await open(page, 'procurement-colleague-view');
     await expect(page.getByRole('main')).toContainText('Synthetic Purchase Colleague is working on this. You can read it.');
-    await expect(page.getByRole('button', { name: 'Record supplier confirmation' })).toHaveCount(0);
-    await expect(page.getByText('Add a supplier offer')).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Add supplier confirmation' })).toHaveCount(0);
+    await expect(page.getByText('Add supplier offer')).toHaveCount(0);
   });
 
   test('the confirm dialog is keyboard reachable, starts on cancel and lists what will not happen', async ({ page }) => {
     await open(page, 'procurement-ready');
-    const trigger = page.getByRole('button', { name: 'Record supplier confirmation' });
+    const trigger = page.getByRole('button', { name: 'Add supplier confirmation' });
     await trigger.focus();
     await page.keyboard.press('Enter');
     const dialog = page.getByRole('dialog', { name: 'Record that the supplier confirmed this hotel?' });
     await expect(dialog).toBeVisible();
     await expect(dialog.getByRole('button', { name: 'Go back' })).toBeFocused();
-    await expect(dialog).toContainText('It does not pay the supplier, create a bill or invoice, or message the customer.');
+    await expect(dialog).toContainText('It does not pay the supplier, make a bill or message the customer.');
     await expect(dialog.getByLabel('Supplier confirmation reference')).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(dialog).toBeHidden();
@@ -174,11 +174,11 @@ test.describe('Phase 4 wording and boundaries', () => {
 
   test('bank details show only the last 4 digits; unapproved latest details hold supplier payments', async ({ page }) => {
     await open(page, 'supplier-detail');
-    const list = page.getByRole('list', { name: 'Bank detail revisions, newest first' });
+    const list = page.getByRole('list', { name: 'Bank detail versions, newest first' });
     await expect(list.getByRole('listitem')).toHaveCount(2);
     await expect(list).toContainText('account ending 0042');
     await expect(list).toContainText('not approved');
-    await expect(page.getByRole('note').filter({ hasText: 'Payments to this supplier are on hold' })).toContainText('On hold until the Manager approves the supplier’s latest bank details.');
+    await expect(page.getByRole('note').filter({ hasText: 'Supplier payments on hold' })).toContainText('On hold until the Manager approves the supplier’s latest bank details.');
   });
 
   test('suppliers nav marks only Suppliers as the current page', async ({ page }) => {
@@ -225,14 +225,14 @@ test.describe('Phase 4 at 200% zoom (1280 px window = 640 CSS px) and 390 px', (
   test('390 px: the supplier confirmation dialog fits and its actions are reachable', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await open(page, 'procurement-ready');
-    await page.getByRole('button', { name: 'Record supplier confirmation' }).click();
+    await page.getByRole('button', { name: 'Add supplier confirmation' }).click();
     const dialog = page.getByRole('dialog', { name: 'Record that the supplier confirmed this hotel?' });
     await expect(dialog).toBeVisible();
     const box = await dialog.boundingBox();
     expect(box).not.toBeNull();
     expect(box!.x).toBeGreaterThanOrEqual(0);
     expect(box!.x + box!.width).toBeLessThanOrEqual(390);
-    for (const name of ['Go back', 'Record supplier confirmation']) {
+    for (const name of ['Go back', 'Add supplier confirmation']) {
       const button = dialog.getByRole('button', { name });
       await button.scrollIntoViewIfNeeded();
       await expect(button).toBeInViewport();
@@ -245,11 +245,11 @@ test.describe('Amendment A1: manager decisions, release and reassignment (previe
   test('the branch manager reads the work read-only and sees approve and reassign controls only', async ({ page }) => {
     await open(page, 'procurement-manager-view');
     const main = page.getByRole('main');
-    await expect(main).toContainText('The branch Manager must approve this final rate before the booking request.');
-    await expect(page.getByRole('button', { name: /Approve this cost above budget/ })).toBeVisible();
-    await expect(main).toContainText('Approves only this cost version.');
-    await expect(page.getByRole('form', { name: 'Reassign task' }).getByLabel('Move to')).toHaveValue(/.+/);
-    for (const name of ['Record supplier confirmation', 'Hand the task back', 'Add rate', 'Upload file', 'Send booking request', 'Use as final rate']) {
+    await expect(main).toContainText('The Manager must approve this final rate before the booking request.');
+    await expect(page.getByRole('button', { name: /Approve extra cost/ })).toBeVisible();
+    await expect(main).toContainText('Approves only this cost version, and nothing is paid.');
+    await expect(page.getByRole('form', { name: 'Move to colleague' }).getByLabel('Move to')).toHaveValue(/.+/);
+    for (const name of ['Add supplier confirmation', 'Give task back', 'Add rate', 'Upload file', 'Send booking request', 'Set final rate']) {
       await expect(page.getByRole('button', { name })).toHaveCount(0);
     }
     await expect(main).not.toContainText(/selling|margin/i);
@@ -258,31 +258,31 @@ test.describe('Amendment A1: manager decisions, release and reassignment (previe
   test('an approved over-budget version says who approved it and is ready to confirm', async ({ page }) => {
     await open(page, 'procurement-over-budget-approved');
     await expect(page.getByRole('list', { name: 'Rates from suppliers' })).toContainText('Approved above budget by Synthetic Manager Delhi');
-    await expect(page.getByRole('button', { name: 'Record supplier confirmation' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Add supplier confirmation' })).toBeVisible();
   });
 
   test('the assignee can hand the task back; after release the kept work stays and anyone can take it', async ({ page }) => {
     await open(page, 'procurement-ready');
-    await expect(page.getByRole('button', { name: 'Hand the task back' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Give task back' })).toBeVisible();
     await expect(page.getByRole('main')).toContainText('Offers, costs and files stay for the next person.');
     await open(page, 'procurement-released');
-    await expect(page.getByRole('button', { name: 'Take this task' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Take task' })).toBeVisible();
     await expect(page.getByRole('list', { name: 'Rates from suppliers' })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Hand the task back' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Give task back' })).toHaveCount(0);
   });
 
   test('a colleague who did not take the task cannot hand it back', async ({ page }) => {
     await open(page, 'procurement-colleague-view');
-    await expect(page.getByRole('button', { name: 'Hand the task back' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Give task back' })).toHaveCount(0);
   });
 
   test('a manager verifies a supplier and approves the latest bank details but cannot edit them', async ({ page }) => {
     await open(page, 'supplier-detail-manager');
     await expect(page.getByRole('button', { name: 'Mark supplier verified' })).toBeVisible();
-    const list = page.getByRole('list', { name: 'Bank detail revisions, newest first' });
-    await expect(list.getByRole('button', { name: /Approve these bank details/ })).toHaveCount(1);
+    const list = page.getByRole('list', { name: 'Bank detail versions, newest first' });
+    await expect(list.getByRole('button', { name: /Approve bank details/ })).toHaveCount(1);
     await expect(page.getByRole('button', { name: 'Save supplier' })).toHaveCount(0);
-    await expect(page.getByText('Record new bank details')).toHaveCount(0);
+    await expect(page.getByText('Add bank details')).toHaveCount(0);
     await expect(page.getByRole('main')).toContainText('desk@example.test');
   });
 
@@ -290,8 +290,8 @@ test.describe('Amendment A1: manager decisions, release and reassignment (previe
     await open(page, 'supplier-detail-verified');
     const main = page.getByRole('main');
     await expect(main).toContainText('Verified by Synthetic Manager Delhi');
-    await expect(main).toContainText('A change of details by Purchase marks it not verified again.');
-    await expect(page.getByRole('list', { name: 'Bank detail revisions, newest first' })).toContainText('approved by a manager');
+    await expect(main).toContainText('If Purchase changes the details, it goes back to not verified.');
+    await expect(page.getByRole('list', { name: 'Bank detail versions, newest first' })).toContainText('approved by Manager');
     await expect(page.getByRole('button', { name: /Approve|Mark supplier verified/ })).toHaveCount(0);
   });
 
@@ -357,7 +357,7 @@ test.describe('R3 Suppliers register (queue pattern, add in a drawer; declutter 
     await expect(page.getByRole('navigation', { name: 'Suppliers area' })).toHaveCount(0);
     await expect(page.getByRole('main')).not.toContainText('Not verified');
     await expect(page.getByRole('search', { name: 'Search and filter suppliers' })).toBeVisible();
-    const chips = page.getByRole('navigation', { name: 'Supplier state' });
+    const chips = page.getByRole('navigation', { name: 'Supplier status' });
     await expect(chips.getByRole('link')).toHaveCount(2);
     await expect(chips.getByRole('link', { name: /^All suppliers/ })).toHaveAttribute('aria-current', 'page');
     await expect(chips.getByRole('link', { name: /^Archived/ })).toHaveAttribute('href', '/app/purchase/suppliers?status=archived');
@@ -373,27 +373,30 @@ test.describe('R3 Suppliers register (queue pattern, add in a drawer; declutter 
     await expect(table).toContainText('Active');
     await expect(table).not.toContainText('Payments on hold');
     // The add form is not on the page until the button opens it.
-    await expect(page.getByRole('form', { name: 'Add a supplier' })).toHaveCount(0);
+    await expect(page.getByRole('form', { name: 'Add supplier' })).toHaveCount(0);
   });
 
   test('the "Archived" address marks its chip and the row reads Archived', async ({ page }) => {
     await open(page, 'acc2-supplier-register-state-chip');
-    await expect(page.getByRole('navigation', { name: 'Supplier state' }).getByRole('link', { name: /^Archived/ })).toHaveAttribute('aria-current', 'page');
+    await expect(page.getByRole('navigation', { name: 'Supplier status' }).getByRole('link', { name: /^Archived/ })).toHaveAttribute('aria-current', 'page');
     // "Suppliers table" names the scrolling region around the table; the table itself is named by its caption.
     await expect(page.getByRole('region', { name: 'Suppliers table' }).getByRole('table')).toContainText('Archived');
   });
 
   test('"Add a supplier" opens the same form in a drawer with the one-line description; Escape closes it and focus returns', async ({ page }) => {
     await open(page, 'acc2-supplier-register');
-    const button = page.getByRole('button', { name: 'Add a supplier' });
+    const button = page.getByRole('button', { name: 'Add supplier' });
     await button.click();
-    const drawer = page.getByRole('dialog', { name: 'Add a supplier' });
+    const drawer = page.getByRole('dialog', { name: 'Add supplier' });
     await expect(drawer).toBeVisible();
     await expect(drawer).toContainText('Contact details and payment terms for your records.');
-    const form = drawer.getByRole('form', { name: 'Add a supplier' });
+    const form = drawer.getByRole('form', { name: 'Add supplier' });
     // Same field names as before (Addendum L3).
     for (const name of ['name', 'supplierKind', 'city', 'stateCode', 'gstin', 'pan']) await expect(form.locator(`[name="${name}"]`).first()).toBeAttached();
-    await expect(drawer.getByRole('button', { name: 'Add supplier' })).toBeVisible();
+    // One button adds; the drawer's X says what it closes, so the two names never read the same.
+    await expect(drawer.getByRole('button', { name: 'Add supplier', exact: true })).toHaveCount(1);
+    await expect(drawer.getByRole('button', { name: 'Add supplier', exact: true })).toBeVisible();
+    await expect(drawer.getByRole('button', { name: 'Close: Add supplier', exact: true })).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(drawer).toHaveCount(0);
     await expect(button).toBeFocused();
@@ -401,7 +404,7 @@ test.describe('R3 Suppliers register (queue pattern, add in a drawer; declutter 
 
   test('a refused add opens the drawer with the refusal and the field marked', async ({ page }) => {
     await open(page, 'acc2-supplier-register-add-refused');
-    const drawer = page.getByRole('dialog', { name: 'Add a supplier' });
+    const drawer = page.getByRole('dialog', { name: 'Add supplier' });
     await expect(drawer).toBeVisible();
     await expect(drawer).toContainText('A supplier with exactly this name already exists in this company.');
   });
@@ -418,7 +421,7 @@ test.describe('Supplier page (declutter DC3: no verify or bank parts; Payments m
     const tabs = page.getByRole('navigation', { name: 'Supplier sections' });
     // R3 integration (lead): the counts come back from the record already loaded; the other tabs carry none.
     await expect(tabs.getByRole('link')).toHaveText([/^Details$/, /^Contacts, ?\d+$/, /^Hotels sold, ?\d+$/, /^History$/]);
-    await expect(page.getByRole('list', { name: 'Bank detail revisions, newest first' })).toHaveCount(0);
+    await expect(page.getByRole('list', { name: 'Bank detail versions, newest first' })).toHaveCount(0);
   });
 
   test('the header shows Active, with no details check, bank badge, "Next:" line or verify button', async ({ page }) => {
@@ -435,7 +438,7 @@ test.describe('Supplier page (declutter DC3: no verify or bank parts; Payments m
     await open(page, 'acc2-supplier-page');
     const card = page.getByRole('region', { name: 'Payments made' });
     await expect(card).toContainText('Recorded on tasks.');
-    const list = card.getByRole('list', { name: 'Payments made to this supplier' });
+    const list = card.getByRole('list', { name: 'Payments to this supplier' });
     await expect(list.getByRole('listitem')).toHaveCount(2);
     await expect(list.getByRole('listitem').first()).toContainText('UPI');
     await expect(list.getByRole('listitem').first()).toContainText('SYN-JOD-547');
@@ -506,7 +509,7 @@ test.describe('R3 rate contracts (queue pattern, drawer, lines table, upload ins
 
   test('rate-sheet upload inside the area: back link, no Settings frame, plain column titles beside the names', async ({ page }) => {
     await open(page, 'acc3-rates-import-area');
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Upload a rate sheet');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Upload rate sheet');
     await expect(page.getByRole('link', { name: 'Back to rate contracts' })).toHaveAttribute('href', '/app/purchase/rate-contracts');
     await expect(page.getByRole('main')).not.toContainText('Changes here affect every branch');
     const cols = page.getByRole('table', { name: 'Rate sheet columns' });

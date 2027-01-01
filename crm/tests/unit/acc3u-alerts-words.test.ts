@@ -10,7 +10,7 @@ describe('alerts on this device words (contract 15.8)', () => {
     for (const s of STATES) expect(deviceStateLine(s).length).toBeGreaterThan(10);
     expect(deviceStateLine('needs_home_screen')).toMatch(/Home Screen/);
     expect(deviceStateLine('blocked')).toMatch(/Blocked by this browser/);
-    expect(deviceStateLine('unsupported')).toMatch(/Not supported/);
+    expect(deviceStateLine('unsupported')).toMatch(/cannot show alerts/);
   });
 
   it('heading word follows the switch first', () => {
@@ -20,7 +20,7 @@ describe('alerts on this device words (contract 15.8)', () => {
   });
 
   it('turn on is blocked with one reason', () => {
-    expect(turnOnBlockedReason('off', false, [])).toBe('Alerts on devices are not switched on yet.');
+    expect(turnOnBlockedReason('off', false, [])).toBe('Device alerts are not on yet.');
     expect(turnOnBlockedReason('unsupported', true, [])).toMatch(/does not support/);
     expect(turnOnBlockedReason('needs_home_screen', true, [])).toMatch(/Home Screen/);
     expect(turnOnBlockedReason('blocked', true, [])).toMatch(/browser settings/);
@@ -29,7 +29,7 @@ describe('alerts on this device words (contract 15.8)', () => {
 
   it('ten devices block a new one, not this device again', () => {
     const ten = Array.from({ length: MAX_PUSH_DEVICES }, (_, i) => row(i));
-    expect(turnOnBlockedReason('off', true, ten)).toBe('You already have 10 devices. Remove one first.');
+    expect(turnOnBlockedReason('off', true, ten)).toBe('10 devices already. Remove one first.');
     expect(turnOnBlockedReason('off', true, [...ten.slice(1), row(99, true)])).toBeNull();
     expect(turnOnBlockedReason('off', true, ten.slice(1))).toBeNull();
   });

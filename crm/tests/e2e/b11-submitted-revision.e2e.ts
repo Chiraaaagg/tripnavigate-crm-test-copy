@@ -47,7 +47,7 @@ test.describe('B1.1 submitted booking', () => {
     await expect(main).toContainText('Accounts review: Waiting for Accounts');
     await expect(main).toContainText('Submitted details are locked.');
     await expect(page.getByRole('region', { name: 'Services and tasks' })).toContainText('Booked only when the supplier or authority confirms.');
-    await expect(page.getByRole('region', { name: 'Money' })).toContainText('Final selling total');
+    await expect(page.getByRole('region', { name: 'Money' })).toContainText('Final selling price');
     await pillsHaveIconAndWord(page);
     const text = (await main.innerText()).replace(/nothing (?:is|counts as) booked[^.]*\.|not booked yet/gi, '');
     expect(text).not.toMatch(/\bis booked\b/i);
@@ -60,21 +60,21 @@ test.describe('B1.1 submitted booking', () => {
 
   test('a visa service waits for the desk launch and still counts as outstanding', async ({ page }) => {
     await open(page, 'b11-submitted-visa-waiting');
-    await expect(page.getByRole('region', { name: 'Services and tasks' })).toContainText('Waiting for the Visa & Passport desk launch · still outstanding');
+    await expect(page.getByRole('region', { name: 'Services and tasks' })).toContainText('Waiting for Visa');
   });
 
   test('reported payments show their derived status, never as money', async ({ page }) => {
     const cases: Array<[string, string]> = [
-      ['b11-submitted-claim-reported', 'Reported, not checked yet'],
-      ['b11-submitted-claim-verified', 'Checked by Accounts'],
-      ['b11-submitted-cheque-pending', 'Cheque waiting for bank clearance (not counted yet)'],
+      ['b11-submitted-claim-reported', 'Reported · not verified'],
+      ['b11-submitted-claim-verified', 'Verified by Accounts'],
+      ['b11-submitted-cheque-pending', 'Cheque not cleared · not counted yet'],
       ['b11-submitted-cheque-bounced', 'Cheque not paid'],
-      ['b11-submitted-claim-not-found', 'Accounts did not find this money'],
+      ['b11-submitted-claim-not-found', 'Money not found'],
     ];
     for (const [state, words] of cases) {
       await open(page, state);
       await expect(page.locator('main'), state).toContainText(words);
-      await expect(page.locator('main'), state).toContainText('Reported, not checked (not money)');
+      await expect(page.locator('main'), state).toContainText('Reported, not verified (not money)');
     }
     await open(page, 'b11-submitted-claim-not-found');
     await expect(page.locator('main')).toContainText('No credit with this reference');
@@ -90,9 +90,9 @@ test.describe('B1.1 submitted booking', () => {
   test('returned: the reason Accounts shared and one "Fix and send again" action', async ({ page }) => {
     await open(page, 'b11-submitted-returned');
     // Declutter (fixes-booknow.md "Returned"): plain title.
-    const card = page.getByRole('region', { name: 'Accounts sent this back' });
+    const card = page.getByRole('region', { name: 'Returned by Accounts' });
     await expect(card).toContainText('The check-out date in the acceptance is 24 November');
-    await expect(card.getByRole('button', { name: 'Fix and send again' })).toHaveCount(1);
+    await expect(card.getByRole('button', { name: 'Fix and resend' })).toHaveCount(1);
     await expect(page.locator('main')).toContainText('Accounts review: Returned by Accounts');
   });
 });
@@ -108,7 +108,7 @@ test.describe('B1.1 revision (fix a returned booking)', () => {
     await expect(page.locator('main').getByRole('button', { name: /^Remove / }).first()).toBeVisible();
     await open(page, 'bookform-revision--stay');
     const main = page.locator('main');
-    await expect(main).toContainText('While fixing a returned booking you can change services but not add or remove them.');
+    await expect(main).toContainText('In a returned booking you can change services but not add or remove them.');
     await expect(main.getByRole('button', { name: /^Remove / })).toHaveCount(0);
     await expect(main.getByRole('group', { name: 'Choose services' }).locator('button[aria-pressed="false"]:not([disabled])')).toHaveCount(0);
   });
@@ -116,19 +116,19 @@ test.describe('B1.1 revision (fix a returned booking)', () => {
   test('the change type is chosen with the rule beside each choice', async ({ page }) => {
     await open(page, 'bookform-revision--finish');
     const section = page.getByRole('region', { name: 'What kind of change is this?' });
-    for (const label of ['Spelling or layout only', /Change the customer will notice/, /Internal budget only/]) {
+    for (const label of ['Spelling or layout', /Change the customer will notice/, /Internal budget only/]) {
       await expect(section.getByRole('radio', { name: label })).toHaveCount(1);
     }
     await expect(section.getByRole('radio', { name: /Change the customer will notice/ })).toHaveAccessibleDescription(/Upload the customer’s acceptance of the changed booking/);
-    await expect(section).toContainText('Changed since version 1: 2 fields.');
+    await expect(section).toContainText('Changed since version 1: 2 fields, each marked “Was:”.');
   });
 
   test('a weaker change type than the changes allow is refused in words', async ({ page }) => {
     await open(page, 'bookform-revision-refused--finish');
     const section = page.getByRole('region', { name: 'What kind of change is this?' });
-    await section.getByRole('radio', { name: 'Spelling or layout only' }).check();
-    await section.getByRole('button', { name: 'Save the change type' }).click();
-    await expect(page.getByRole('region', { name: 'What kind of change is this?' }).locator('[data-slot="error-summary"]')).toContainText('cannot be marked as a spelling or format fix');
+    await section.getByRole('radio', { name: 'Spelling or layout' }).check();
+    await section.getByRole('button', { name: 'Save change type' }).click();
+    await expect(page.getByRole('region', { name: 'What kind of change is this?' }).locator('[data-slot="error-summary"]')).toContainText('This is more than a spelling or format fix.');
   });
 
   test('blockers of a fix: fresh acceptance, no changes, base already decided', async ({ page }) => {
@@ -147,7 +147,7 @@ test.describe('B1.1 revision (fix a returned booking)', () => {
     await expect(dialog).toContainText('Replaces version 1 (kept in history).');
     await expect(dialog).toContainText('Accounts checks it again.');
     await expect(dialog).toContainText('No new tasks are created.');
-    await expect(page.locator('main').getByRole('button', { name: 'Discard this fix' })).toHaveCount(0); // hidden behind the modal
+    await expect(page.locator('main').getByRole('button', { name: 'Discard fix' })).toHaveCount(0); // hidden behind the modal
   });
 });
 
@@ -155,7 +155,7 @@ test.describe('B1.1 revision (fixed booking)', () => {
   test('after the fix: the history shows the replaced version and the price difference', async ({ page }) => {
     await open(page, 'b11-revision-confirmed');
     const versions = page.getByRole('region', { name: 'Versions' });
-    await expect(versions).toContainText('Version 1 · replaced by a fixed version');
+    await expect(versions).toContainText('Version 1 · replaced by fixed version');
     await expect(versions).toContainText('Version 2 · accepted');
     await expect(versions).toContainText('price difference ₹5,000.00 more');
   });

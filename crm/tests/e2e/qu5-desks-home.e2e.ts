@@ -50,13 +50,13 @@ test.describe('QU5 desk lists: four tabs', () => {
       await open(page, state);
       const tabs = filters(page, desk);
       await expect(tabs.getByRole('link')).toHaveCount(4);
-      await expect(tabs.getByRole('link')).toHaveText([/^New tasks/, /^My tasks/, /^Completed/, /^All/]);
+      await expect(tabs.getByRole('link')).toHaveText([/^New tasks/, /^My tasks/, /^Done/, /^All/]);
       await expect(tabs.getByRole('link', { name: /^New tasks/ })).toHaveAttribute('href', `${base}?show=not_taken`);
       await expect(tabs.getByRole('link', { name: /^My tasks/ })).toHaveAttribute('href', `${base}?show=mine`);
-      await expect(tabs.getByRole('link', { name: /^Completed/ })).toHaveAttribute('href', `${base}?show=completed`);
+      await expect(tabs.getByRole('link', { name: /^Done/ })).toHaveAttribute('href', `${base}?show=completed`);
       await expect(tabs.getByRole('link', { name: /^All/ })).toHaveAttribute('href', `${base}?show=all`);
-      await expect(tabs.getByRole('link', { name: /^Completed/ })).toHaveAttribute('aria-current', 'page');
-      await expect(tabs.getByRole('link', { name: /^Completed/ })).toContainText('1');
+      await expect(tabs.getByRole('link', { name: /^Done/ })).toHaveAttribute('aria-current', 'page');
+      await expect(tabs.getByRole('link', { name: /^Done/ })).toContainText('1');
       await expect(page.locator('main')).not.toContainText(/\bNot taken ·|· Mine ·/);
     });
   }
@@ -75,7 +75,7 @@ test.describe('QU5 desk lists: four tabs', () => {
     await open(page, 'qu5-flight-queue-completed');
     const tabs = filters(page, 'Flight');
     await tabs.getByRole('link', { name: /^New tasks/ }).focus();
-    for (const name of [/^My tasks/, /^Completed/, /^All/]) {
+    for (const name of [/^My tasks/, /^Done/, /^All/]) {
       await page.keyboard.press('Tab');
       await expect(tabs.getByRole('link', { name })).toBeFocused();
     }
@@ -91,7 +91,7 @@ test.describe('QU5 desk lists: the branch Manager', () => {
     test(`${desk}: New tasks · Completed · All, starting on All; no My tasks and no Take`, async ({ page }) => {
       await open(page, state);
       const tabs = filters(page, desk);
-      await expect(tabs.getByRole('link')).toHaveText([/^New tasks/, /^Completed/, /^All/]);
+      await expect(tabs.getByRole('link')).toHaveText([/^New tasks/, /^Done/, /^All/]);
       await expect(tabs.getByRole('link', { name: /^All/ })).toHaveAttribute('aria-current', 'page');
       await expect(tabs.getByRole('link', { name: /^All/ })).toHaveAttribute('href', `${base}?show=all`);
       await expect(tabs.getByRole('link', { name: /^My tasks/ })).toHaveCount(0);
@@ -122,15 +122,15 @@ test.describe('QU5 Home rows', () => {
       'New Purchase tasks',
       'My Purchase tasks',
       'Your hotel tasks waiting for package approval',
-      'Your costs waiting for the Manager',
+      'Your costs waiting for Manager',
       'Notices',
     ]);
     await expect(region.getByRole('link', { name: /^Open 2 tasks\W+New Purchase tasks$/ })).toHaveAttribute('href', '/app/purchase?show=not_taken');
     await expect(region.getByRole('link', { name: /^Open 3 tasks\W+My Purchase tasks$/ })).toHaveAttribute('href', '/app/purchase?show=mine');
     await expect(region.getByRole('link', { name: /Your hotel tasks waiting for package approval$/ })).toHaveAttribute('href', '/app/purchase?show=mine&chip=goahead');
-    await expect(region.getByRole('link', { name: /Your costs waiting for the Manager$/ })).toHaveAttribute('href', '/app/purchase?show=mine&chip=budget');
+    await expect(region.getByRole('link', { name: /Your costs waiting for Manager$/ })).toHaveAttribute('href', '/app/purchase?show=mine&chip=budget');
     // "Purchase tasks not taken yet" would repeat New Purchase tasks: not shown.
-    await expect(region).not.toContainText('not taken yet');
+    await expect(region).not.toContainText('not taken');
     await expect(region).not.toContainText('to take or finish');
     // The Notices row: last, "Open 3 notices", never the page's primary button.
     await expect(region.locator('tbody tr').last()).toContainText('Notices');

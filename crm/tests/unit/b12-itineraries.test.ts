@@ -137,7 +137,7 @@ describe('payload, refusals, labels, editor view', () => {
   it('difference labels are words from the path (never values)', () => {
     expect(differenceLabel('stays[1].hotelName')).toBe('Stay 2 · hotel');
     expect(differenceLabel('activities[0]')).toBe('Activity 1');
-    expect(differenceLabel('party.adults')).toBe('Travellers · adults');
+    expect(differenceLabel('party.adults')).toBe('Passengers · adults');
     expect(differenceLabel('startDate')).toBe('Start date');
   });
 
@@ -179,10 +179,10 @@ describe('payload, refusals, labels, editor view', () => {
     // LD1 (one company GSTIN): Delhi has no GSTIN mark; only a missing branch does.
     const del = made('DEL', 3);
     expect(del.rendered[0]!.qaNote).toBe('3 missing facts in brackets');
-    expect(del.jobs[0]!.errorText).not.toMatch(/company GSTIN/);
+    expect(del.jobs[0]!.errorText).not.toMatch(/company GSTIN|GSTIN for .* is not approved/);
     const unknown = made(null, 3);
     expect(unknown.rendered[0]!.qaNote).toBe('2 missing facts in brackets · company GSTIN not printed (branch not known)');
-    expect(unknown.jobs[0]!.errorText).toMatch(/^The branch of this document is not known/);
+    expect(unknown.jobs[0]!.errorText).toMatch(/^The branch is not known, so the company GSTIN cannot be printed/);
     expect(made('DEL', 1).rendered[0]!.qaNote).toBe('1 missing fact in brackets');
     expect(made('JDH', 1).rendered[0]!.qaNote).toBe('1 missing fact in brackets');
     expect(made(null, 1).rendered[0]!.qaNote).toBe('company GSTIN not printed (branch not known)');

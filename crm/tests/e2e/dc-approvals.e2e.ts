@@ -77,8 +77,8 @@ test.describe('DC5 Approvals: layout', () => {
   test('a group that could not be read says so instead of showing nothing', async ({ page }) => {
     await openReady(page, 'dc-approvals-unknown');
     const main = page.locator('main');
-    await expect(main).toContainText('Trip cancellation charges could not be loaded');
-    await expect(main).toContainText('Changes after confirmation could not be loaded');
+    await expect(main).toContainText('Trip cancellation charges did not load');
+    await expect(main).toContainText('Changes after confirmation did not load');
     await expect(main.getByRole('table')).toHaveCount(1);
   });
 
@@ -94,8 +94,8 @@ test.describe('DC5 Approvals: decisions', () => {
   test('own requests: Approve and Return are shown disabled with the reason; nothing can post', async ({ page }) => {
     await openReady(page, 'dc-approvals-own');
     const main = page.locator('main');
-    await expect(main).toContainText('You can’t approve your own price. Another Manager decides.');
-    await expect(main).toContainText('You entered a charge on this trip, so another Manager decides.');
+    await expect(main).toContainText('You cannot approve your own price. Another Manager decides.');
+    await expect(main).toContainText('You typed a charge on this trip, so another Manager decides.');
     const approves = main.getByRole('button', { name: /^Approve\b/ });
     const count = await approves.count();
     expect(count).toBeGreaterThan(0);
@@ -150,8 +150,8 @@ test.describe('DC5 Approvals: decisions', () => {
   test('a change after confirmation: the note is optional to approve', async ({ page }) => {
     await openReady(page, 'dc-approvals-details-change');
     const drawer = page.getByRole('dialog');
-    await expect(drawer).toContainText('Needed to return it (10 to 500 characters). Optional to approve.');
-    await expect(drawer.getByRole('button', { name: 'Return to the Sales owner' })).toBeVisible();
+    await expect(drawer).toContainText('Needed to return it, optional to approve. 10 to 500 characters.');
+    await expect(drawer.getByRole('button', { name: 'Return to Sales' })).toBeVisible();
   });
 
   test('a cost above budget can only be approved: no Return on the row or in the drawer', async ({ page }) => {
@@ -165,8 +165,8 @@ test.describe('DC5 Approvals: decisions', () => {
   test('Details of an own request: the reason, no decision buttons', async ({ page }) => {
     await openReady(page, 'dc-approvals-details-own');
     const drawer = page.getByRole('dialog');
-    await expect(drawer).toContainText('You cannot decide this one');
-    await expect(drawer).toContainText('You can’t approve your own price. Another Manager decides.');
+    await expect(drawer).toContainText('Cannot decide');
+    await expect(drawer).toContainText('You cannot approve your own price. Another Manager decides.');
     await expect(drawer.getByRole('button', { name: 'Approve' })).toHaveCount(0);
     await expect(drawer.getByLabel('Note')).toHaveCount(0);
   });
@@ -174,7 +174,7 @@ test.describe('DC5 Approvals: decisions', () => {
   test('the cancellation drawer says nothing about refund payouts or a second Accounts check', async ({ page }) => {
     await openReady(page, 'dc-approvals-details-cancel');
     const drawer = page.getByRole('dialog');
-    await expect(drawer).toContainText('Charges kept (suppliers and airlines)');
+    await expect(drawer).toContainText('Charges (suppliers and airlines)');
     await expect(drawer).not.toContainText(/refund payout|second (Accounts )?check|Accounts checks again/i);
   });
 });

@@ -107,7 +107,7 @@ export function RefundRequestFields({
         <Field
           htmlFor={`${base}-charge`}
           label="Customer cancellation charge (₹)"
-          hint={`What we keep from the customer for the cancellation. The Manager approves this exact amount.${approvedChargePaise ? ` It cannot be lower than the charge already approved (${rupees(approvedChargePaise)}).` : ''}`}
+          hint={`What we keep from the customer for cancelling. The Manager approves this exact amount.${approvedChargePaise ? ` It cannot be lower than the charge already approved (${rupees(approvedChargePaise)}).` : ''}`}
         >
           <MoneyInput id={`${base}-charge`} name="customerChargeRupees" value={charge} onChange={(e) => setCharge(e.target.value)} required aria-describedby={`${base}-charge-hint`} />
         </Field>
@@ -120,7 +120,7 @@ export function RefundRequestFields({
       ) : (
         <Field
           htmlFor={`${base}-amount`}
-          label={effectiveOutcome === 'keep_credit' ? 'Amount kept as credit (₹)' : 'Amount to pay back (₹)'}
+          label={effectiveOutcome === 'keep_credit' ? 'Kept as credit (₹)' : 'To pay back (₹)'}
           hint={
             <>
               At most <strong className="tabular-nums">{inr(max)}</strong>
@@ -140,13 +140,13 @@ export function RefundRequestFields({
           value="true"
           checked={useKept}
           onChange={(e) => setUseKept(e.target.checked)}
-          label={`Pay this from the customer credit kept earlier (${rupees(kept)})`}
-          description="Without this, the kept credit stays reserved for the customer and is not paid out."
+          label={`Pay from kept credit (${rupees(kept)})`}
+          description="Without this, the credit stays held for the customer, not refunded."
         />
       ) : null}
 
       {effectiveOutcome === 'payout' ? (
-        <ChoiceGroup id={`${base}-payee`} legend="Who gets the money?" hint="By default the person who paid. Anyone else needs a reason the Manager sees.">
+        <ChoiceGroup id={`${base}-payee`} legend="Who gets the money?" hint="Usually the person who paid. Anyone else needs a reason the Manager sees.">
           <Radio id={`${base}-payee-orig`} name="payeeKind" value="original_payer" checked={payee === 'original_payer'} onChange={() => setPayee('original_payer')} label="The person who paid" disabled={payers.length === 0} description={payers.length === 0 ? 'No verified payment to pay back to.' : undefined} />
           {payee === 'original_payer' && payers.length > 0 ? (
             <Field htmlFor={`${base}-payer`} label="Which payment" className="ml-6.5">
@@ -162,10 +162,10 @@ export function RefundRequestFields({
           <Radio id={`${base}-payee-other`} name="payeeKind" value="other" checked={payee === 'other'} onChange={() => setPayee('other')} label="Someone else" />
           {payee === 'other' ? (
             <div className="ml-6.5 flex flex-col gap-3">
-              <Field htmlFor={`${base}-payee-name`} label="Name of the person to pay">
+              <Field htmlFor={`${base}-payee-name`} label="Payee name">
                 <Input id={`${base}-payee-name`} name="payeeName" maxLength={200} required defaultValue={defaults.payeeName ?? ''} autoComplete="off" />
               </Field>
-              <Field htmlFor={`${base}-payee-reason`} label="Why not the person who paid" hint="10 to 500 characters. The Manager sees this.">
+              <Field htmlFor={`${base}-payee-reason`} label="Other payee reason" hint="10 to 500 characters. The Manager sees this.">
                 <Textarea id={`${base}-payee-reason`} name="payeeReason" rows={2} minLength={10} maxLength={500} required defaultValue={defaults.payeeReason ?? ''} aria-describedby={`${base}-payee-reason-hint`} />
               </Field>
             </div>
@@ -173,7 +173,7 @@ export function RefundRequestFields({
         </ChoiceGroup>
       ) : null}
 
-      <Field htmlFor={`${base}-reason`} label="Reason for the refund" hint="10 to 500 characters. The Manager and Accounts see this.">
+      <Field htmlFor={`${base}-reason`} label="Reason for refund" hint="10 to 500 characters. The Manager and Accounts see this.">
         <Textarea id={`${base}-reason`} name="reason" rows={3} minLength={10} maxLength={500} required defaultValue={defaults.reason ?? ''} aria-describedby={`${base}-reason-hint`} />
       </Field>
     </div>
@@ -187,7 +187,7 @@ export function PayoutFields({ today, approvedOn }: { today: string; approvedOn:
   return (
     <div className="flex flex-col gap-4">
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field htmlFor={`${base}-mode`} label="How it was paid">
+        <Field htmlFor={`${base}-mode`} label="Payment mode">
           <Select id={`${base}-mode`} name="mode" value={mode} onChange={(e) => setMode(e.target.value as PayoutMode)}>
             {(Object.keys(PAYOUT_MODE_WORD) as PayoutMode[]).map((m) => (
               <option key={m} value={m}>
@@ -200,10 +200,10 @@ export function PayoutFields({ today, approvedOn }: { today: string; approvedOn:
           <Input id={`${base}-paid`} type="date" name="paidOn" min={approvedOn ?? undefined} max={today} required aria-describedby={`${base}-paid-hint`} />
         </Field>
       </div>
-      <Field htmlFor={`${base}-ref`} label={mode === 'cash' ? 'Reference' : 'Bank or UPI reference'} optional={mode === 'cash'} hint="4 to 40 letters, digits, / or -.">
+      <Field htmlFor={`${base}-ref`} label={mode === 'cash' ? 'Reference' : 'Payment reference'} optional={mode === 'cash'} hint="4 to 40 letters, digits, / or -.">
         <Input id={`${base}-ref`} name="reference" maxLength={40} required={mode !== 'cash'} autoComplete="off" spellCheck={false} aria-describedby={`${base}-ref-hint`} />
       </Field>
-      <Field htmlFor={`${base}-proof`} label="Payment proof" hint="PDF, JPG, PNG or WEBP, up to 4 MB. Stored privately; only Accounts and the approving Manager can open it.">
+      <Field htmlFor={`${base}-proof`} label="Payment proof" hint="PDF, JPG, PNG or WEBP, up to 4 MB. Only Accounts and the approving Manager can open it.">
         <input id={`${base}-proof`} name="file" type="file" accept="application/pdf,image/jpeg,image/png,image/webp" required aria-describedby={`${base}-proof-hint`} className="block w-full text-base" />
       </Field>
     </div>
@@ -225,7 +225,7 @@ export function SupplierRefundFields({ today, outstandingPaise }: { today: strin
         <Field htmlFor={`${base}-on`} label="Received on">
           <Input id={`${base}-on`} type="date" name="receivedOn" max={today} required />
         </Field>
-        <Field htmlFor={`${base}-mode`} label="How it came">
+        <Field htmlFor={`${base}-mode`} label="Payment mode">
           <Select id={`${base}-mode`} name="mode" defaultValue="bank_transfer">
             {(Object.keys(SUPPLIER_REFUND_MODE_WORD) as SupplierRefundMode[]).map((m) => (
               <option key={m} value={m}>
@@ -239,14 +239,14 @@ export function SupplierRefundFields({ today, outstandingPaise }: { today: strin
         </Field>
       </div>
       {over ? (
-        <Field htmlFor={`${base}-over`} label="Why it is more than expected" hint="10 to 500 characters. Needed because the amount is more than still expected.">
+        <Field htmlFor={`${base}-over`} label="Extra amount reason" hint="10 to 500 characters. Needed because the amount is more than still expected.">
           <Textarea id={`${base}-over`} name="overExpectedReason" rows={2} minLength={10} maxLength={500} required aria-describedby={`${base}-over-hint`} />
         </Field>
       ) : null}
       <Field htmlFor={`${base}-proof`} label="Proof" hint="Bank statement line or supplier note. PDF, JPG, PNG or WEBP, up to 4 MB.">
         <input id={`${base}-proof`} name="file" type="file" accept="application/pdf,image/jpeg,image/png,image/webp" required aria-describedby={`${base}-proof-hint`} className="block w-full text-base" />
       </Field>
-      <p className="m-0 text-sm text-quiet">Recorded and verified in one step by you. It never changes what the customer owes.</p>
+      <p className="m-0 text-sm text-quiet">You record and verify it in one step. Customer dues never change.</p>
     </div>
   );
 }

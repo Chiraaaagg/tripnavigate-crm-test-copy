@@ -63,15 +63,15 @@ describe('dealOwnerText (book pages and intake keep the same rule)', () => {
   it('you, the named owner, another staff member, or null while waiting', () => {
     expect(dealOwnerText({ relation: 'owner', ownerName: 'Someone' })).toBe('You');
     expect(dealOwnerText({ relation: 'assigned', ownerName: 'Synthetic Sales B' })).toBe('Synthetic Sales B');
-    expect(dealOwnerText({ relation: 'scope', ownerName: null })).toBe('Another staff member');
-    expect(dealOwnerText({ relation: 'scope' })).toBe('Another staff member');
+    expect(dealOwnerText({ relation: 'scope', ownerName: null })).toBe('Someone else');
+    expect(dealOwnerText({ relation: 'scope' })).toBe('Someone else');
     expect(dealOwnerText({ relation: 'waiting', ownerName: 'Ignored' })).toBeNull();
   });
 
   it('recordOwnerText: the Batch 1 owner rule (DEC-52 owner name only)', () => {
     expect(recordOwnerText({ kind: 'you' })).toBe('You');
     expect(recordOwnerText({ kind: 'colleague', displayName: 'Synthetic Sales B' })).toBe('Synthetic Sales B');
-    expect(recordOwnerText({ kind: 'colleague' })).toBe('Another staff member');
+    expect(recordOwnerText({ kind: 'colleague' })).toBe('Someone else');
     expect(recordOwnerText({ kind: 'waiting' })).toBeNull();
   });
 });
@@ -83,7 +83,7 @@ describe('DealWorkspaceView header (P-HEADER)', () => {
     expect(h1).toHaveLength(1);
     expect(h1[0]!.replace(/<[^>]+>/g, '')).toBe('Synthetic Goa trip');
     expect(headerOf(html)).toContain('D-0001');
-    expect(html).toMatch(/Owner: <span[^>]*>Synthetic Sales A<\/span>/);
+    expect(html).toMatch(/Sales owner: <span[^>]*>Synthetic Sales A<\/span>/);
     expect(html).toMatch(/<svg[^>]*aria-hidden="true"[^>]*>[\s\S]*?<span class="sr-only">Booking status: <\/span>Booking in progress/);
     // Declutter DC1: the stage and the "Details" fold left the header (the stage is on Overview).
     expect(headerOf(html)).not.toMatch(/Stage|Details|<details/);
@@ -115,8 +115,8 @@ describe('DealWorkspaceView header (P-HEADER)', () => {
 
   it('waiting for an owner is a status pill with a word, not a name', () => {
     const html = render({ workspace: ws({ header: { owner: { kind: 'waiting' } } }) });
-    expect(html).toMatch(/data-tone="warning"[^>]*>.*?Waiting for owner/);
-    expect(html).not.toContain('Owner:');
+    expect(html).toMatch(/data-tone="warning"[^>]*>.*?Waiting for Sales owner/);
+    expect(html).not.toMatch(/owner:/i);
   });
 
   it('test record, late Bitrix update, lost deal and returned booking say so in words', () => {
@@ -125,15 +125,15 @@ describe('DealWorkspaceView header (P-HEADER)', () => {
         header: { testRecord: true, bitrixLate: true, lostInBitrix: true, returnNotice: { reviewedAt: null, reason: 'Synthetic reason', reasonHidden: false } },
       }),
     });
-    expect(html).toMatch(/data-tone="warning"[^>]*>.*?Test record \(not from Bitrix\)/);
+    expect(html).toMatch(/data-tone="warning"[^>]*>.*?Test record/);
     expect(html).toContain('Not updated from Bitrix for over a day. Check the stage in Bitrix before you rely on it.');
     // Echo M6 / copy L-14: the repair step stays with the late warning, as one Next line.
-    expect(html).toContain('<span class="font-semibold text-ink">Next:</span> an admin checks the Bitrix connection.');
+    expect(html).toContain('<span class="font-semibold text-ink">Next:</span> a Super Admin checks the Bitrix connection.');
     // DA-29a: without a booking to read, the notice says none can be started.
-    expect(html).toContain('This deal is lost or rejected in Bitrix, so a booking cannot be started.');
+    expect(html).toContain('Lost or rejected in Bitrix, so no booking can start.');
     expect(html).toContain('Reason: <span class="wrap-break-word">Synthetic reason</span>');
     const hidden = render({ workspace: ws({ header: { returnNotice: { reviewedAt: null, reason: null, reasonHidden: true } } }) });
-    expect(hidden).toContain('Accounts did not share the reason');
+    expect(hidden).toContain('Accounts gave Sales no reason for this return');
   });
 
   it('no "From lead" in the header (DC1: it is on Overview); the live indicator stays mounted but hidden; no style attribute', () => {
@@ -142,7 +142,7 @@ describe('DealWorkspaceView header (P-HEADER)', () => {
       live: createElement('p', { role: 'status' }, 'Live'),
     });
     const header = headerOf(html);
-    expect(header).not.toMatch(/From lead|from lead|\/app\/leads\/l1/);
+    expect(header).not.toMatch(/from lead|\/app\/leads\/l1/i);
     expect(html).toContain('href="/app/leads/l1"');
     expect(header).toMatch(/<div hidden="" data-slot="deal-live"><p role="status">Live<\/p><\/div>/);
     expect(header).not.toMatch(/<span[^>]*><p role="status">/);
@@ -169,14 +169,14 @@ describe('DealWorkspaceView tabs and money per role', () => {
   it('a price reader on the Money tab sees Booking, Payments and the checked receipts; no deal value or margin (DC1)', () => {
     const html = render({ workspace: ws({ current: 'money', overview: undefined, money: MONEY }) });
     expect(html).toContain('₹1,000.00');
-    expect(html).toContain('Final selling total');
-    expect(html).toContain('Checked by Accounts');
-    expect(html).toContain('Receipts checked by Accounts');
+    expect(html).toContain('Final selling price');
+    expect(html).toContain('Verified by Accounts');
+    expect(html).toContain('Verified receipts');
     expect(html).toContain('RCPT-0001');
     expect(html).not.toMatch(/Estimated margin|Deal value|Test figures/);
     // Nothing yet says what will appear; never "Hidden for your role".
     const nr = render({ workspace: ws({ current: 'money', overview: undefined, money: {} }) });
-    expect(nr).toContain('No selling total yet. It shows here once the booking has a price.');
+    expect(nr).toContain('No selling price yet. It shows here once the booking has a price.');
     expect(nr).not.toContain('Hidden for your role');
   });
 
@@ -203,14 +203,14 @@ describe('DealWorkspaceView tabs and money per role', () => {
   });
 
   it('a tab whose model or slot is missing says it did not load (never empty)', () => {
-    expect(render({ workspace: ws({ current: 'services', overview: undefined }) })).toContain('Services and tasks did not load. Nothing was changed.');
-    expect(render({ workspace: ws({ current: 'history', overview: undefined, history: { state: 'error' } }) })).toContain('History did not load. Nothing was changed.');
-    expect(render({ workspace: ws({ current: 'documents', overview: undefined, documents: { state: 'error' } }) })).toContain('Documents did not load. Nothing was changed.');
+    expect(render({ workspace: ws({ current: 'services', overview: undefined }) })).toContain('Services and tasks did not load. Reload the page.');
+    expect(render({ workspace: ws({ current: 'history', overview: undefined, history: { state: 'error' } }) })).toContain('History did not load. Reload the page.');
+    expect(render({ workspace: ws({ current: 'documents', overview: undefined, documents: { state: 'error' } }) })).toContain('Documents did not load. Reload the page.');
   });
 
   it('History: honest empty line; events carry no amount', () => {
     expect(render({ workspace: ws({ current: 'history', overview: undefined, history: { state: 'ok', events: [] } }) })).toContain(
-      'No history you can see on this deal yet.',
+      'No history you can see yet.',
     );
     const html = render({
       workspace: ws({
@@ -232,7 +232,7 @@ describe('DealWorkspaceView tabs and money per role', () => {
       }),
     });
     expect(html).toContain('href="/app/id-proofs/f1"');
-    expect(html).toContain('ID proof · traveller 1');
+    expect(html).toContain('ID proof · passenger 1');
   });
 });
 
@@ -244,7 +244,7 @@ describe('R2 Deal tabs in the view', () => {
     expect(desk).toContain('Synthetic hotel');
     expect(desk).toContain('In progress');
     expect(desk).toContain('href="/app/deals/x?tab=services"');
-    expect(desk).not.toMatch(/₹|Final selling total|Still to pay|data-slot="overview-money"/);
+    expect(desk).not.toMatch(/₹|Final selling total|Still to pay|Selling price|Dues|data-slot="overview-money"/);
     expect(desk).not.toMatch(/closure|checklist/i);
     const reader = render({ workspace: ws({ overview: { ...base, money: { sellingTotal: '₹2,000.00', stillToPay: null }, links: { ...base.links, money: '/app/deals/x?tab=money' } } }) });
     expect(reader).toContain('₹2,000.00');
@@ -260,14 +260,14 @@ describe('R2 Deal tabs in the view', () => {
     expect(money.indexOf('data-test="report"')).toBeGreaterThan(money.indexOf('id="deal-money-heading"'));
     expect(money).not.toMatch(/data-slot="deal-moved-cards"|Customer dues|Refunds/);
     // Declutter DC1: Documents has no route slot any more; without a model it says it did not load.
-    expect(render({ workspace: ws({ current: 'documents', overview: undefined }) })).toContain('Documents did not load. Nothing was changed.');
+    expect(render({ workspace: ws({ current: 'documents', overview: undefined }) })).toContain('Documents did not load. Reload the page.');
     expect(render({ workspace: ws({ current: 'documents', overview: undefined, documents: { state: 'ok', rows: [] } }) })).not.toContain('Documents did not load');
     expect(render({ workspace: ws({ current: 'messages', overview: undefined }), messagesTab: createElement('p', null, 'messages here') })).toContain('messages here');
-    expect(render({ workspace: ws({ current: 'messages', overview: undefined }) })).toContain('Messages did not load. Nothing was changed.');
+    expect(render({ workspace: ws({ current: 'messages', overview: undefined }) })).toContain('Messages did not load. Reload the page.');
   });
 
-  it('on Services and tasks, "See team tasks" jumps to the services list instead of reloading', () => {
-    const header = { primary: { kind: 'see_team_tasks' as const, label: 'See team tasks' as const, href: '/app/deals/x?tab=services' } };
+  it('on Services and tasks, "Open team tasks" jumps to the services list instead of reloading', () => {
+    const header = { primary: { kind: 'see_team_tasks' as const, label: 'Open team tasks' as const, href: '/app/deals/x?tab=services' } };
     expect(render({ workspace: ws({ header, current: 'services', overview: undefined }), servicesTab: createElement('p', null, 's') })).toContain('href="#services-sold"');
     expect(render({ workspace: ws({ header }) })).toContain('href="/app/deals/x?tab=services"');
   });
@@ -277,7 +277,7 @@ describe('DealNotFoundView', () => {
   it('the status holds only the message; the way back is a link after it', () => {
     const html = renderToStaticMarkup(createElement(DealNotFoundView));
     const status = html.match(/<div[^>]*role="status"[^>]*>[\s\S]*?<\/p><\/div><\/div>/)?.[0] ?? '';
-    expect(status).toContain('This deal does not exist, or it is not visible to you.');
+    expect(status).toContain('This Deal does not exist, or it is not visible to you.');
     expect(status).not.toContain('<a ');
     expect(html.indexOf('href="/app/deals"')).toBeGreaterThan(html.indexOf('role="status"') + status.length - 1);
   });
@@ -292,7 +292,7 @@ describe('HotelBookingUnavailable', () => {
   it('says it could not load, that nothing changed, and keeps the status prefix for screen readers', () => {
     const html = renderToStaticMarkup(createElement(HotelBookingUnavailable));
     expect(html).toContain('<span class="sr-only">Booking status: </span>Did not load');
-    expect(html).toContain('The hotel booking did not load. Nothing was changed. Reload the page. If it keeps happening, tell your admin.');
+    expect(html).toContain('Hotel booking did not load. Nothing changed. Reload the page.');
     expect(html).toContain('aria-labelledby="booking-heading"');
   });
 });
@@ -303,7 +303,7 @@ describe('DealPageLoading', () => {
     expect(html.match(/<h1[\s>]/g)).toHaveLength(1);
     expect(html).toContain('<h1 class="sr-only">Deal</h1>');
     expect(html.match(/role="status"/g)).toHaveLength(1);
-    expect(html).toMatch(/<p role="status" aria-live="polite"[^>]*>Loading deal…<\/p>/);
+    expect(html).toMatch(/<p role="status" aria-live="polite"[^>]*>Loading Deal…<\/p>/);
     expect(html.match(/aria-busy="true"/g)).toHaveLength(1);
   });
 });

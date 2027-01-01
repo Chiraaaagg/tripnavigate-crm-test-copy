@@ -177,39 +177,98 @@ function useFoldedGroups(): MenuGroupKey[] {
 }
 
 // ---------------------------------------------------------------------------
-// Counts: given at once (preview) or as a promise the layout streams in
+// Counts: given at once (preview), streamed in by the layout, or not read this time
 // ---------------------------------------------------------------------------
 
-const settledCounts = new WeakMap<PromiseLike<MenuCounts>, MenuCounts>();
-
-function isPromiseLike(value: unknown): value is PromiseLike<MenuCounts> {
-  return !!value && typeof (value as PromiseLike<MenuCounts>).then === 'function';
+/**
+ * What the frame says about the menu counts. Three separate states:
+ *   - counts given: a plain MenuCounts (preview), or MenuCountsRead, whose
+ *     promise streams in. A count that could not be read is 'unknown' inside
+ *     the value: that is "given", never "not read";
+ *   - MenuCountsNotRead: this render did not read them (the answer of a Book
+ *     now draft save). The menu keeps the numbers it has, but only numbers
+ *     read for the same `viewer`;
+ *   - undefined: no counts. No badges.
+ * `viewer` is a one-way tag of the person, sign-in, roles and branches
+ * (menuCountsViewer in app/app/shell-permissions.ts), so kept numbers never
+ * pass to another person, role or branch, or to the next sign-in.
+ */
+export interface MenuCountsRead {
+  state: 'read';
+  viewer: string;
+  counts: PromiseLike<MenuCounts>;
 }
+export interface MenuCountsNotRead {
+  state: 'not_read';
+  viewer: string;
+}
+export type MenuCountsInput = MenuCounts | MenuCountsRead | MenuCountsNotRead | undefined;
+
+/** The newest counts that finished reading, and whose they are. Page memory only, never on the server. */
+interface HeldCounts {
+  viewer: string;
+  counts: MenuCounts;
+  order: number;
+}
+
+// Plain counts map an address ("/app/...") to a number or 'unknown', so `state` can hold neither word below.
+const isRead = (input: MenuCountsInput): input is MenuCountsRead => input?.state === 'read';
+const isNotRead = (input: MenuCountsInput): input is MenuCountsNotRead => input?.state === 'not_read';
+
+/** The badges for one input. A read still on its way (or failed as a whole) shows the same viewer's last numbers. */
+export function countsToShow(input: MenuCountsInput, held: Pick<HeldCounts, 'viewer' | 'counts'> | null): MenuCounts {
+  if (!input) return {};
+  if (isRead(input) || isNotRead(input)) return held && held.viewer === input.viewer ? held.counts : {};
+  return input;
+}
+
+/**
+ * One store for every menu in the page (sidebar and phone sheet). `follow`
+ * remembers the order the reads were given in, so a slow older read never
+ * replaces a newer one; a read that fails as a whole changes nothing.
+ */
+export function createCountsStore() {
+  let held: HeldCounts | null = null;
+  let given = 0;
+  const followed = new WeakSet<object>();
+  const listeners = new Set<() => void>();
+  return {
+    get: () => held,
+    subscribe: (listener: () => void) => {
+      listeners.add(listener);
+      return () => void listeners.delete(listener);
+    },
+    follow: (read: MenuCountsRead) => {
+      if (followed.has(read.counts)) return;
+      followed.add(read.counts);
+      given += 1;
+      const order = given;
+      read.counts.then(
+        (counts) => {
+          if (held && held.order > order) return;
+          held = { viewer: read.viewer, counts, order };
+          listeners.forEach((listener) => listener());
+        },
+        () => undefined,
+      );
+    },
+  };
+}
+
+const countsStore = createCountsStore();
 
 /**
  * The counts to show. A promise never holds the menu back: links render at
  * once without badges, and the badges appear when the reads finish. A promise
- * that fails shows no badge (each read already turns its own failure into
+ * that fails shows no new badge (each read already turns its own failure into
  * "count not known").
  */
-function useMenuCounts(counts: MenuCounts | PromiseLike<MenuCounts> | undefined): MenuCounts {
-  const [resolved, setResolved] = useState<MenuCounts | undefined>(() => (isPromiseLike(counts) ? settledCounts.get(counts) : undefined));
+function useMenuCounts(input: MenuCountsInput): MenuCounts {
+  const held = useSyncExternalStore(countsStore.subscribe, countsStore.get, () => null);
   useEffect(() => {
-    if (!isPromiseLike(counts)) return;
-    let live = true;
-    counts.then(
-      (value) => {
-        settledCounts.set(counts, value);
-        if (live) setResolved(value);
-      },
-      () => undefined,
-    );
-    return () => {
-      live = false;
-    };
-  }, [counts]);
-  if (!counts) return {};
-  return isPromiseLike(counts) ? (resolved ?? settledCounts.get(counts) ?? {}) : counts;
+    if (isRead(input)) countsStore.follow(input);
+  }, [input]);
+  return countsToShow(input, held);
 }
 
 // ---------------------------------------------------------------------------
@@ -270,8 +329,8 @@ export function NavLinks({
 }: {
   /** sectionsFor(viewer): the person's links, worked out on the server. */
   links: readonly SectionLink[];
-  /** Counts per address, or the promise the layout streams in. */
-  counts?: MenuCounts | PromiseLike<MenuCounts>;
+  /** Counts per address, the read the layout streams in, or "not read this time". */
+  counts?: MenuCountsInput;
   currentPath?: string;
   layout?: 'sidebar' | 'sheet';
 }) {

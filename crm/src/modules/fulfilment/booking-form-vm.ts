@@ -218,7 +218,7 @@ function servicePriceText(code: string, ctx: RouteContext): { text: string; fiel
   switch (card.state) {
     case 'participants_missing': {
       const nos = ctx.noParticipantNos ?? [];
-      return { text: `Choose who takes ${nos.length > 0 ? labels(nos) : 'each service'} in Trip & services first`, fieldId: null };
+      return { text: `Choose who takes ${nos.length > 0 ? labels(nos) : 'each service'} in Trip and services first`, fieldId: null };
     }
     case 'missing': {
       const nos = card.rows.filter((r) => !r.stored || r.sellingPaise === null).map((r) => r.itemNo);
@@ -233,7 +233,7 @@ function servicePriceText(code: string, ctx: RouteContext): { text: string; fiel
       return { text: `The discount on ${nos.length > 0 ? labels(nos) : 'a service'} is more than its price`, fieldId: null };
     }
     case 'no_services':
-      return { text: 'Add a service in Trip & services first', fieldId: null };
+      return { text: 'Add a service in Trip and services first', fieldId: null };
     default:
       return { text: 'Add the price for every service', fieldId: null };
   }
@@ -247,15 +247,15 @@ function priceText(code: string, ctx: RouteContext): { text: string; fieldId: st
   if (code === 'price_missing') {
     const missing = withPeople.filter((l) => l.purchasePaise === null || l.salePaise === null);
     const first = missing[0];
-    if (!first) return { text: 'Enter purchase, markup and final sale for every passenger type in the price table.', fieldId: null };
-    return { text: `Enter purchase, markup and final sale for: ${missing.map((l) => PRICE_CATEGORY_LABEL[l.category].toLowerCase()).join(', ')}.`, fieldId: priceFieldId(first.category, first.purchasePaise === null ? 'purchase' : 'sale') };
+    if (!first) return { text: 'Type cost, markup and selling price for every passenger type in the price table.', fieldId: null };
+    return { text: `Type cost, markup and selling price for: ${missing.map((l) => PRICE_CATEGORY_LABEL[l.category].toLowerCase()).join(', ')}.`, fieldId: priceFieldId(first.category, first.purchasePaise === null ? 'purchase' : 'sale') };
   }
   if (code === 'price_below_purchase') {
     const below = withPeople.filter((l) => l.purchasePaise !== null && l.salePaise !== null && BigInt(l.salePaise) < BigInt(l.purchasePaise));
     const first = below[0];
-    if (!first) return { text: 'Final sale is below purchase for a passenger type. Change the final sale or the purchase. A sale below purchase cannot be submitted.', fieldId: null };
+    if (!first) return { text: 'Selling price is below cost for a passenger type. Change one of them to submit.', fieldId: null };
     return {
-      text: `Final sale is below purchase for: ${below.map((l) => PRICE_CATEGORY_LABEL[l.category].toLowerCase()).join(', ')}. Change the final sale or the purchase. A sale below purchase cannot be submitted.`,
+      text: `Selling price is below cost for ${below.map((l) => PRICE_CATEGORY_LABEL[l.category].toLowerCase()).join(', ')}. Change one of them to submit.`,
       fieldId: priceFieldId(first.category, 'sale'),
     };
   }
@@ -263,7 +263,7 @@ function priceText(code: string, ctx: RouteContext): { text: string; fieldId: st
   const total = ctx.party.total;
   const children = ctx.party.children ?? 0;
   return {
-    text: total === null ? 'Enter the total passengers first, then split the price counts.' : `Price counts must add up to ${total} passengers. Split all ${children} children into with bed or without bed.`,
+    text: total === null ? 'Type the total passengers first, then split the price counts.' : `Price counts must total ${total} passengers. Split all ${children} children into with bed or without bed.`,
     fieldId: priceFieldId('child_bed', 'quantity'),
   };
 }
@@ -275,7 +275,7 @@ function routeItem(item: BookChecklistItem, ctx: RouteContext): BookingFormCheck
   const itemLabels = item.itemNos.map((n) => ctx.labelByNo?.get(n) ?? `Item ${n}`);
   if (PRICE_CODES.has(item.code)) ({ text, fieldId } = priceText(item.code, ctx));
   // Book now v2: "Flight 2: attach at least one screenshot, or type the details."
-  else if (item.code === 'flight_screenshot_missing' && itemLabels.length > 0) text = `${itemLabels.join(', ')}: attach at least one screenshot, or type the details.`;
+  else if (item.code === 'flight_screenshot_missing' && itemLabels.length > 0) text = `${itemLabels.join(', ')}: upload at least one screenshot, or type the details.`;
   else if (item.code === 'hotel_nights_missing' && ctx.coverage && ctx.coverage.nights !== null && ctx.coverage.missing.length > 0) {
     text = `${ctx.coverage.covered} of ${ctx.coverage.nights} trip nights have a hotel. Add a hotel for ${ctx.coverage.missing.map(dateWords).join(', ')}.`;
   }
@@ -483,7 +483,7 @@ export function statusLineOf(view: Pick<BookNowView, 'version'>, ownerText: stri
   const state = v ? `${v.status === 'draft' ? 'Draft' : BOOK_VERSION_STATUS_LABEL[v.status]} · version ${v.versionNo}` : 'Not started';
   const blocking = checklist.filter((i) => i.blocking).length;
   const next = v?.status !== 'draft' ? null : blocking > 0 ? `Next: finish ${blocking} ${blocking === 1 ? 'thing' : 'things'} (marked in the steps)` : 'Next: review and submit (step 3)';
-  return { state, owner: ownerText ? `Owner: ${ownerText}` : null, next };
+  return { state, owner: ownerText ? `Sales owner: ${ownerText}` : null, next };
 }
 
 export interface BookingFormVMInput {
@@ -634,7 +634,7 @@ const PER_PERSON_TYPES: ReadonlySet<string> = new Set(['flight', 'activity', 'vi
 
 /** Issues batch 6 (contract 8.3): the label in front of sellingTotalText. */
 export function sellingTotalLabel(model: PricingModel): string {
-  return model === 2 ? 'Deal selling total' : 'Package selling total';
+  return model === 2 ? 'Deal selling price' : 'Package selling price';
 }
 
 /** "Package selling total ₹24,000" or "Not worked out yet" (never ₹0 for missing amounts). */

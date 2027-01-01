@@ -7,6 +7,7 @@ import { QueueToolbar, type QueueChip } from '@/components/ui/queue-toolbar';
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { dateRangeText, plural } from '@/lib/format';
 import { parseTab } from '@/lib/parse-tab';
+import { flightStatusWords } from '@/modules/flight/status';
 import type { DecisionAction } from '../accounts/supplier-forms';
 import { QueueNothingMatches, QueueRowButton } from '../department/queue-parts';
 import {
@@ -34,7 +35,7 @@ import type { FlightQueueGroup, FlightQueueView } from './types';
  * Flight queue (contract 9.1 / 11.1; UX redesign R3, C2): one row per Deal,
  * in the shared work-queue pattern (design plan 1.2): pill tabs Not taken ·
  * Mine · All with counts, one toolbar row (search, filter chips, sort), rows
- * What · Dates · Approved budget · Status · Next step · Who · Deal, and one
+ * What · Dates · Budget · Status · Next step · Who · Deal, and one
  * row button when the viewer can act. A Deal with two or more flights keeps
  * its native disclosure ("Show N flights"). Everything filters, searches and
  * sorts the rows the database already returned (flight_queue under the
@@ -163,16 +164,16 @@ function flightRowNextFor(g: FlightQueueGroup): RowNext {
   if (g.status.code === 'done') return { text: 'Nothing waiting' };
   if (!g.assignedToYou && !g.assigneeName) {
     return g.canTake
-      ? { text: 'Take these flights', take: true, button: { label: 'Take', href: workspaceHref(g.dealId), primary: true } }
-      : { text: 'The Flight team takes these flights' };
+      ? { text: 'Take task', take: true, button: { label: 'Take task', href: workspaceHref(g.dealId), primary: true } }
+      : { text: 'Flight takes these flights' };
   }
   if (!g.assignedToYou) return { text: `${g.assigneeName} works on these flights` };
   const go = (text: string): RowNext => ({ text, button: { label: 'Continue', href: workspaceHref(g.dealId, 'tab=work') } });
   if (g.chips.bookingChanged) return go('Review the booking change Sales sent');
-  if (g.hasChangeDecision) return go('See the decided change');
+  if (g.hasChangeDecision) return go('Open the decided change');
   if (g.readyToFinish) return go('Mark the flights done');
-  if (g.status.code === 'in_progress') return go('Confirm each traveller’s ticket');
-  return go('Finish the steps under “Finish this flight”');
+  if (g.status.code === 'in_progress') return go('Confirm each passenger’s ticket');
+  return go('Finish the steps under “Finish flight”');
 }
 
 export function FlightQueuePage({
@@ -206,14 +207,14 @@ export function FlightQueuePage({
   const filtered = !!(m.q || m.only);
   return (
     <div className="font-sans text-base text-copy">
-      <PageHeader eyebrow="Flight team" title="Flight tasks" />
+      <PageHeader eyebrow="Flight" title="Flight tasks" />
       <QueueShowTabs basePath={base} show={m.current} canTakeTasks={canTakeTasks} counts={m.counts} label="Flight task filters" keep={{ q: m.q, sort: m.sort }} variant="pill" />
       <QueueToolbar
         action={base}
-        label="Search, filter and sort flight tasks"
+        label="Search and filter Flight tasks"
         chipsLabel="Show only"
         keep={deskToolbarKeep(canTakeTasks, query)}
-        search={{ name: 'q', value: m.q, label: 'Search flight tasks', placeholder: 'Deal, route, branch or colleague', tour: 'queue-search' }}
+        search={{ name: 'q', value: m.q, label: 'Search Flight tasks', placeholder: 'Deal, route, branch, colleague', tour: 'queue-search' }}
         chips={m.current === 'mine' && canTakeTasks ? chips : []}
         sort={{ name: 'sort', value: m.sort, options: QUEUE_SORT_OPTIONS }}
       />
@@ -235,7 +236,7 @@ export function FlightQueuePage({
               <TableRow className="hover:bg-transparent">
                 <TableHead>What</TableHead>
                 <TableHead>Dates</TableHead>
-                <TableHead numeric>Approved budget</TableHead>
+                <TableHead numeric>Budget</TableHead>
                 <TableHead data-tour="queue-status" data-tour-fallback="queue-first-row">Status</TableHead>
                 <TableHead data-tour="queue-next-step" data-tour-fallback="queue-first-row">
                   Next step
@@ -279,7 +280,7 @@ function FlightRow({
         <span className="flex flex-col items-start gap-0.5">
           <Link href={workspaceHref(g.dealId)} className={cn('rounded-chip font-semibold wrap-anywhere text-brand-strong underline-offset-4 hover:text-brand-deep', focusRing)}>
             {routeOf(g)}
-            <span className="sr-only"> — open the flights of {g.dealReference}</span>
+            <span className="sr-only"> : open flights of {g.dealReference}</span>
           </Link>
           {g.flights.length > 1 ? (
             <details className="text-sm">
@@ -291,7 +292,7 @@ function FlightRow({
                       {f.route}
                     </Link>
                     <span className="block text-quiet">
-                      {f.firstDate ? shortDate(f.firstDate) : 'Date not typed yet'} · {f.status.required > 0 ? `${f.status.confirmed} of ${f.status.required} tickets` : f.status.text}
+                      {f.firstDate ? shortDate(f.firstDate) : 'Date not typed yet'} · {f.status.required > 0 ? `${f.status.confirmed} of ${f.status.required} tickets` : flightStatusWords(f.status)}
                     </span>
                   </li>
                 ))}
@@ -304,9 +305,9 @@ function FlightRow({
       </TableCell>
       <TableCell label="Dates" className="align-top">
         <span className="block whitespace-nowrap">{from ? dateRangeText(from, to) : onlyScreenshots ? 'From screenshot' : 'Date not typed yet'}</span>
-        {typeof g.travellerCount === 'number' ? <span className="block text-sm text-quiet">{plural(g.travellerCount, 'traveller')}</span> : null}
+        {typeof g.travellerCount === 'number' ? <span className="block text-sm text-quiet">{plural(g.travellerCount, 'passenger')}</span> : null}
       </TableCell>
-      <TableCell label="Approved budget" numeric className="align-top whitespace-nowrap">
+      <TableCell label="Budget" numeric className="align-top whitespace-nowrap">
         {budgetText(g.budgetPaise)}
       </TableCell>
       <TableCell label="Status" className="align-top">

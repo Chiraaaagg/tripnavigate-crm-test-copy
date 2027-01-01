@@ -26,15 +26,15 @@ test.describe('Booking form steps', () => {
   test('three horizontal steps with the approved names; the current one is marked', async ({ page }) => {
     await open(page, 'bookform-owner--travellers');
     const steps = main(page).getByRole('navigation', { name: 'Booking steps' });
-    for (const name of [/Customer & passengers/, /Trip & services/, /Price & Bill To/]) await expect(steps.getByRole('button', { name })).toBeVisible();
-    await expect(steps.getByRole('button', { name: /Customer & passengers/ })).toHaveAttribute('aria-current', 'step');
+    for (const name of [/Customer and passengers/, /Trip and services/, /Price and Bill To/]) await expect(steps.getByRole('button', { name })).toBeVisible();
+    await expect(steps.getByRole('button', { name: /Customer and passengers/ })).toHaveAttribute('aria-current', 'step');
   });
 
   test('moving between steps keeps typed entries and follows the address; an incomplete card is not saved (D1)', async ({ page }) => {
     await open(page, 'bookform-empty--travellers');
     const destination = page.getByLabel('Destination', { exact: true });
     await destination.fill('Synthetic Kerala');
-    await main(page).getByRole('navigation', { name: 'Booking steps' }).getByRole('button', { name: /Trip & services/ }).click();
+    await main(page).getByRole('navigation', { name: 'Booking steps' }).getByRole('button', { name: /Trip and services/ }).click();
     await expect(page).toHaveURL(/bookform-empty--stay$/);
     await expect(main(page).getByRole('group', { name: 'Choose services' })).toBeVisible();
     await page.goBack();
@@ -42,7 +42,7 @@ test.describe('Booking form steps', () => {
     await expect(destination).toHaveValue('Synthetic Kerala');
     // Book now v2 (change 2, ruling D1): the card saves itself only when every check passes.
     await expect(page.locator('#pill-customer')).toHaveAttribute('data-state', 'fix');
-    await expect(main(page)).toContainText(/Not saved: Customer & trip/);
+    await expect(main(page)).toContainText(/Not saved: Customer and trip/);
   });
 
   test('the adult, child and infant steppers set the passenger rows (Book now v2: no total box)', async ({ page }) => {
@@ -54,7 +54,7 @@ test.describe('Booking form steps', () => {
     const pax = main(page).locator('section#passengers');
     await expect(pax.getByRole('textbox', { name: /^Passenger \d full name$/ })).toHaveCount(3);
     // Declutter (fixes-booknow.md "Passengers"): one placeholder; the type is named under the box.
-    await expect(pax.getByLabel('Passenger 3 full name')).toHaveAttribute('placeholder', 'Full name as on the ID');
+    await expect(pax.getByLabel('Passenger 3 full name')).toHaveAttribute('placeholder', 'Name as on ID');
     await expect(pax.getByRole('list', { name: 'Passengers' }).getByRole('listitem').nth(2)).toContainText('Child');
   });
 
@@ -66,7 +66,7 @@ test.describe('Booking form steps', () => {
 
   test('automatic filling on: no "From Bitrix" tags and never "Use it" or "Keep mine" (declutter)', async ({ page }) => {
     await open(page, 'bookform-auto--travellers');
-    await expect(main(page).getByRole('button', { name: /Use it|Keep mine/ })).toHaveCount(0);
+    await expect(main(page).getByRole('button', { name: /Use Bitrix|Keep mine/ })).toHaveCount(0);
     // Declutter (fixes-booknow.md row 1): every "From Bitrix" tag is gone; Deal values are grey read-only fields.
     await expect(main(page)).not.toContainText('From Bitrix');
     await expect(main(page)).not.toContainText('Details are entered by hand.');
@@ -89,7 +89,7 @@ test.describe('Booking form errors and links (Echo review B)', () => {
     await page.getByRole('button', { name: 'Go to step 2' }).click();
     await expect(page).toHaveURL(/bookform-empty--stay$/);
     // The step tab still says step 1 is not finished (declutter: no red mark, the words stay for screen readers).
-    await expect(main(page).getByRole('navigation', { name: 'Booking steps' }).getByRole('button', { name: /Customer & passengers \(not finished\)/ })).toBeVisible();
+    await expect(main(page).getByRole('navigation', { name: 'Booking steps' }).getByRole('button', { name: /Customer and passengers \(not finished\)/ })).toBeVisible();
   });
 
   test('a refused save keeps what was typed and names the field under the card (change 2)', async ({ page }) => {
@@ -98,9 +98,9 @@ test.describe('Booking form errors and links (Echo review B)', () => {
     await card.getByLabel('Destination', { exact: true }).fill('Synthetic Goa');
     await expect(page.locator('#pill-customer')).toHaveAttribute('data-state', 'fix');
     await expect(card.getByLabel('Phone', { exact: true })).toHaveAttribute('aria-invalid', 'true');
-    await expect(card).toContainText('Mobile number: 10 digits starting with 6 to 9.');
+    await expect(card).toContainText('Phone: 10 digits starting with 6 to 9.');
     await expect(card.getByLabel('Destination', { exact: true })).toHaveValue('Synthetic Goa');
-    await expect(main(page)).toContainText(/Not saved: Customer & trip/);
+    await expect(main(page)).toContainText(/Not saved: Customer and trip/);
   });
 
   test('every item of "Before you submit" goes to its own step of the form', async ({ page }) => {
@@ -176,9 +176,9 @@ test.describe('Booking form prices and Bill To', () => {
     await open(page, 'bookform-owner--finish');
     const table = main(page).locator('section#price');
     for (const name of ['Adult', 'Child with bed', 'Child without bed', 'Infant']) await expect(table.getByRole('group', { name })).toBeVisible();
-    const purchase = table.getByLabel('Adult purchase per person, rupees');
+    const purchase = table.getByLabel('Adult cost per person, rupees');
     const markup = table.getByLabel('Adult markup per person, rupees');
-    const sale = table.getByLabel('Adult final sale per person, rupees');
+    const sale = table.getByLabel('Adult selling price per person, rupees');
     await purchase.fill('12000');
     await expect(markup).toHaveValue('5000');
     await expect(sale).toHaveValue('17000.00');
@@ -190,7 +190,7 @@ test.describe('Booking form prices and Bill To', () => {
     await expect(markup).toHaveValue('3000.00');
     await sale.fill('9000');
     await expect(markup).toHaveValue('-3000.00');
-    await expect(table).toContainText('Final sale is below purchase.');
+    await expect(table).toContainText('Selling price is below cost.');
   });
 
   test('only the adult row without children or infants; the total is "Not worked out yet" while amounts are missing', async ({ page }) => {
@@ -204,7 +204,7 @@ test.describe('Booking form prices and Bill To', () => {
 
   test('no price access: one locked line, no amounts', async ({ page }) => {
     await open(page, 'bookform-no-price--finish');
-    await expect(main(page)).toContainText('The selling price is not shown to you');
+    await expect(main(page)).toContainText('Selling price hidden');
     await expect(main(page).locator('section#price input')).toHaveCount(0);
     await expect(main(page)).not.toContainText('₹44,600');
   });
@@ -213,10 +213,10 @@ test.describe('Booking form prices and Bill To', () => {
     await open(page, 'bookform-refused--finish');
     const table = main(page).locator('section#price');
     await expect(table.getByRole('button', { name: 'Save prices' })).toHaveCount(0);
-    await table.getByLabel('Adult final sale per person, rupees').fill('17000');
+    await table.getByLabel('Adult selling price per person, rupees').fill('17000');
     // The card saves itself (change 2); the stand-in refuses it.
     await expect(page.locator('#pill-price')).toHaveAttribute('data-state', 'fix');
-    await expect(table.getByLabel('Adult final sale per person, rupees')).toHaveValue('17000');
+    await expect(table.getByLabel('Adult selling price per person, rupees')).toHaveValue('17000');
   });
 
   test('customer list: similar names stay apart, explicit selection fills Bill To, nothing is stored in the browser', async ({ page }) => {
@@ -227,9 +227,9 @@ test.describe('Booking form prices and Bill To', () => {
       { id: 'SYN-002', type: 'business', name: 'Riya Mehta Travels', contact: 'Sample Contact', email: 'riya@example.com', gstStatus: 'unregistered', gstReason: 'Below the threshold for now', address: '2 Sample Road', city: 'Jaipur', state: 'Rajasthan', pin: '302001' },
     ];
     await bill.locator('input[type=file]').setInputFiles({ name: 'customers.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(list)) });
-    await expect(bill).toContainText('2 customers opened in this tab only. Not uploaded.');
+    await expect(bill).toContainText('2 customers opened in this tab. Not uploaded.');
     await bill.getByRole('searchbox').fill('Riya');
-    const results = bill.getByRole('group', { name: 'Matching clients' });
+    const results = bill.getByRole('group', { name: 'Matching customers' });
     await expect(results.getByRole('button')).toHaveCount(2);
     await results.getByRole('button', { name: /SYN-002/ }).click();
     await expect(bill.getByLabel('Company name')).toHaveValue('Riya Mehta Travels');
@@ -253,21 +253,21 @@ test.describe('Booking form prices and Bill To', () => {
 
   test('Accounts-checked Bill To is locked with words', async ({ page }) => {
     await open(page, 'bookform-verified--finish');
-    await expect(main(page)).toContainText('Billing checked by Accounts. Ask Accounts to change it.');
+    await expect(main(page)).toContainText('Billing checked by Accounts · ask Accounts to change it');
     await expect(main(page).locator('section#billTo input')).toHaveCount(0);
   });
 
   test('a legacy total stays as typed and no per-person prices are invented', async ({ page }) => {
     await open(page, 'bookform-legacy--finish');
-    await expect(main(page)).toContainText('Total typed before per-person prices existed: ₹1,20,000. It stays as it is.');
-    await expect(main(page).getByLabel('Adult purchase per person, rupees')).toHaveValue('');
+    await expect(main(page)).toContainText('Total typed before per-person prices: ₹1,20,000. It stays as it is.');
+    await expect(main(page).getByLabel('Adult cost per person, rupees')).toHaveValue('');
   });
 
   test('"Before you submit" opens step 3 with the reason; an item opens the right step (change 9)', async ({ page }) => {
     await open(page, 'bookform-gaps--finish');
     const ready = page.locator('#bf-ready');
-    await expect(ready.getByRole('button', { name: /Trip & services/ })).toContainText('5 of 6 trip nights have a hotel. Add a hotel for 28 Oct.');
-    await ready.getByRole('button', { name: /Trip & services/ }).click();
+    await expect(ready.getByRole('button', { name: /Trip and services/ })).toContainText('5 of 6 trip nights have a hotel. Add a hotel for 28 Oct.');
+    await ready.getByRole('button', { name: /Trip and services/ }).click();
     await expect(page).toHaveURL(/bookform-gaps--stay/);
     await expect(main(page).getByRole('group', { name: 'Choose services' })).toBeVisible();
   });

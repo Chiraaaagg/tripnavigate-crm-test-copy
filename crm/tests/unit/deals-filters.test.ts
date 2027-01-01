@@ -207,7 +207,7 @@ describe('the switch is wired end to end', () => {
     // Phone search (20261211000200) follows it as the seventh.
     expect(WORKFLOW_SWITCH_KEYS.indexOf('deals_work_filters')).toBe(5);
     expect(SWITCH_WORDS.deals_work_filters.title).toBe(WORKFLOW_SETTING_LABEL.deals_work_filters.title);
-    expect(WORKFLOW_SETTING_LABEL.deals_work_filters.detail).toMatch(/^On: .*Off: /);
+    expect(WORKFLOW_SETTING_LABEL.deals_work_filters.detail).toMatch(/^On .*Off /);
     expect(switchReasonRule('deals_work_filters')).toBe('optional');
     expect(DEAL_FILTER_LABEL).toMatchObject({ needs_booking: 'Needs booking', drafts: 'Drafts', missing_details: 'Missing details', returned: 'Returned' });
   });
@@ -325,7 +325,7 @@ describe('DealsListScreen with work filters', async () => {
   it('pill chips: links in a labelled nav, the current one marked by aria-current and a check, no counts, names for screen readers', () => {
     const out = html(props('drafts', { workList: { moreHref: null, startHref: null } }));
     expect(out).toContain('data-slot="chip-filter"');
-    expect(out).toContain('aria-label="Filter deals"');
+    expect(out).toContain('aria-label="Filter Deals"');
     expect(out.match(/aria-current="page"/g)).toHaveLength(1);
     expect(out).toMatch(/aria-current="page" data-filter="drafts"/);
     expect(out).not.toContain('role="radio"');
@@ -341,27 +341,27 @@ describe('DealsListScreen with work filters', async () => {
     const out = html(props('drafts', { workList: { moreHref: more, startHref: null } }));
     expect(out).toContain('data-slot="work-list-more"');
     expect(out).toContain(`href="${more.replace(/&/g, '&amp;')}"`);
-    expect(out).toContain('Show more<span class="sr-only"> waiting deals</span>');
-    expect(out).toContain('1 deal shown, longest waiting first');
+    expect(out).toContain('Show more<span class="sr-only"> waiting Deals</span>');
+    expect(out).toContain('1 Deal shown, longest waiting first');
     expect(out).toContain('Order: longest waiting first');
     expect(out).not.toContain('data-slot="list-pager"');
     expect(out).not.toContain('Newest first');
-    expect(out).not.toContain('Back to the start');
+    expect(out).not.toContain('Back to first page');
     const later = html(props('drafts', { workList: { moreHref: null, startHref: '/app/deals?filter=drafts' } }));
-    expect(later).toContain('Back to the start');
+    expect(later).toContain('Back to first page');
     expect(later).not.toContain('Show more');
   });
 
   it('an empty work filter says Nothing waiting (C8) with a way back to all deals', () => {
     const out = html(props('returned', { rows: [], workList: { moreHref: null, startHref: null } }));
     expect(out).toContain(NOTHING_WAITING_TEXT);
-    expect(out).toContain('No deal is in Returned for you right now.');
-    expect(out).toContain('Show all deals');
+    expect(out).toContain('No Deal is in Returned for you right now.');
+    expect(out).toContain('Show all Deals');
     expect(out).not.toContain('Nothing matches this filter');
   });
 
   it('a work list that did not load: All with one line, the chips still offered', () => {
-    const out = html(props('all', { notice: 'Drafts did not load. Showing all deals you can see instead. Reload to try again; nothing is affected.' }));
+    const out = html(props('all', { notice: 'Drafts did not load. Showing all Deals.' }));
     expect(out).toContain('data-slot="work-filter-notice"');
     expect(out).toContain('Drafts did not load.');
     expect(out).toMatch(/aria-current="page" data-filter="all"/);

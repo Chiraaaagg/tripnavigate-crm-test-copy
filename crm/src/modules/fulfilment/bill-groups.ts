@@ -95,16 +95,16 @@ export type BillErrorCode = (typeof BILL_ERROR_CODES)[number];
 /** Refusal texts, in the words of the Book now refusals. */
 export const BILL_ERROR_TEXT: Readonly<Record<BillErrorCode, string>> = {
   already_confirmed: 'This booking is already confirmed. After Accounts approve it, this changes only through a change request.',
-  deal_not_active: 'This deal is marked lost or rejected in Bitrix. Bookings can only be started on active deals.',
-  deal_removed: 'This deal was removed from the CRM by the Bitrix sync. New work is paused; recorded money and history stay.',
-  invalid_input: 'Separate ticket bookings need two or more flights and a booking priced service by service. Nothing was saved.',
-  not_authorized: 'You can’t change this on this deal. The deal owner or a Sales Manager for this branch can.',
-  service_items_disabled: 'Service items are switched off for this CRM. An admin can switch them on. Your draft is saved.',
-  session: 'You were signed out. Sign in again; what you chose is still on this page.',
+  deal_not_active: 'This Deal is lost or rejected in Bitrix. Start bookings only on active Deals.',
+  deal_removed: 'Bitrix update removed this Deal from the CRM. New work is paused, and recorded money and history stay.',
+  invalid_input: 'Separate ticket bookings need 2 or more flights, priced service by service. Nothing saved.',
+  not_authorized: 'You cannot change this on this Deal. Ask the Sales owner or the Manager.',
+  service_items_disabled: 'Service items are off. Your draft is saved. Ask a Super Admin to switch them on.',
+  session: 'You were signed out. Sign in again. What you chose is still here.',
   version_changed: 'Someone changed these booking details after you opened them. Review the latest details and try again.',
 };
 
-export const BILL_UNKNOWN_OUTCOME_TEXT = 'We couldn’t confirm the save. Reload the page to see what was kept.';
+export const BILL_UNKNOWN_OUTCOME_TEXT = 'Save not confirmed, so reload the page to see what was kept.';
 
 export type BillActionResult<T> =
   | { ok: true; data: T; message: string }

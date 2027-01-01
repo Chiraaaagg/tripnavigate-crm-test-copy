@@ -30,14 +30,14 @@ import type { ChangeKind, ChangeViewer, DealChangeRequestsView } from './types';
 // Addendum O2: the Sales owner fills the change version first (new total and payment plan included) and sends
 // it; the branch Manager approves exactly that version; then Purchase reconfirms with the suppliers.
 const ASK_DESCRIPTION: Record<ChangeKind, string> = {
-  change: 'Say what changes and why. You then make the change in the booking (with the new total and payment plan) and press "Send change". The branch Manager approves exactly that version; then Purchase reconfirms with each supplier. The earlier booking stays valid until the change is applied.',
-  add_service: 'Say what to add and why. You then add the service in the booking, set the new total and payment plan, and press "Send change". The branch Manager approves exactly that version; a new task goes to the right department.',
-  remove_service: 'Say which service and why. You then take it out of the booking, set the new total and payment plan, and press "Send change". A service already booked needs the supplier charges entered by its department before the Manager can approve.',
+  change: 'Say what changes and why, then change the booking and send it. The Manager approves exactly that version.',
+  add_service: 'Say what to add and why. Then add the service and send it to the Manager.',
+  remove_service: 'Say which service and why. A booked service needs supplier charges before the Manager can approve.',
 };
 
 const KINDS = ['change', 'add_service', 'remove_service'] as const;
-const ASK_LABEL: Record<ChangeKind, string> = { change: 'Request a change', add_service: 'Add a service', remove_service: 'Remove a service' };
-const ASK_TITLE: Record<ChangeKind, string> = { change: 'Request a change', add_service: 'Ask to add a service', remove_service: 'Ask to remove a service' };
+const ASK_LABEL: Record<ChangeKind, string> = { change: 'Request change', add_service: 'Add service', remove_service: 'Remove service' };
+const ASK_TITLE: Record<ChangeKind, string> = { change: 'Request a change', add_service: 'Ask to add service', remove_service: 'Ask to remove service' };
 
 type AskPreview = { kind: ChangeKind; state?: DeskResult | null };
 
@@ -54,7 +54,7 @@ function AskDialog({ c, kind, actions, preview, variant }: { c: DealChangeReques
       blockedReason={requestBlockedReason(c, kind)}
       title={ASK_TITLE[kind]}
       description={ASK_DESCRIPTION[kind]}
-      primaryLabel="Start the change"
+      primaryLabel="Start change"
       pendingLabel="Starting…"
       action={askAction(actions, kind)}
       fields={{ dealId: c.dealId }}
@@ -106,7 +106,7 @@ export function DealChangesCard({
     return (
       <Shell status="Could not load">
         <Notice tone="warning" role="status">
-          <p>The changes could not be loaded just now. Nothing was changed. Reload the page.</p>
+          <p>Changes did not load. Nothing was changed. Reload the page.</p>
         </Notice>
       </Shell>
     );
@@ -114,7 +114,7 @@ export function DealChangesCard({
   const c = changes;
   const live = liveRequest(c);
   const past = c.requests.filter((r) => r !== live);
-  const status = live ? `${KIND_WORD[live.kind]} ${live.refNo}: ${STATUS_WORD[live.status].toLowerCase()}` : c.requests.length ? 'No change in progress' : 'No change asked for';
+  const status = live ? `${KIND_WORD[live.kind]} ${live.refNo}: ${STATUS_WORD[live.status].toLowerCase()}` : c.requests.length ? 'No change open' : 'No change asked';
   const offWord = !c.enabled && !(c.serviceChangesEnabled ?? c.enabled) ? blockedWord('changes_off') : null;
   const showAsk = c.canRequest;
   const kinds = askInServicesHeader ? KINDS.filter((k) => k !== 'change') : KINDS;
@@ -124,18 +124,18 @@ export function DealChangesCard({
   return (
     <Shell status={status}>
       {offWord ? (
-        <Notice tone="info" title="Changes after confirmation are not switched on yet">
-          <p>Requests start once a Super Admin switches them on in Settings. Until then, ask Purchase to talk to the supplier and record nothing here.</p>
+        <Notice tone="info" title="Changes are off">
+          <p>Requests start once a Super Admin switches them on in Settings.</p>
         </Notice>
       ) : null}
       {switches ? <BookingChangeSwitches changesEnabled={c.enabled} serviceChangesEnabled={c.serviceChangesEnabled ?? false} actions={switches} /> : null}
       {viewer === 'accounts' ? (
-        <Notice tone="locked" title="Read only for Accounts">
-          <p>The Sales owner asks and the branch Manager approves. Once a change is applied, dues and bills follow the new booking; you get the urgent &quot;booking changed&quot; notice.</p>
+        <Notice tone="locked" title="Read only">
+          <p>The Sales owner asks and the Manager approves. Dues and bills then follow the new booking.</p>
         </Notice>
       ) : null}
       {!offWord && dbBlocks.length > 0 && !live ? (
-        <Notice tone="warning" title="A change cannot be asked for now">
+        <Notice tone="warning" title="Change not possible now">
           <ul className="m-0 flex list-disc flex-col gap-1 pl-5">
             {dbBlocks.map((code) => (
               <li key={code}>{blockedWord(code)}</li>
@@ -164,7 +164,7 @@ export function DealChangesCard({
 
       {c.confirmed.length > 0 ? (
         <details className="group rounded-control border border-line px-3 py-2">
-          <summary className="cursor-pointer text-sm font-semibold text-ink">Services confirmed by a supplier ({c.confirmed.length})</summary>
+          <summary className="cursor-pointer text-sm font-semibold text-ink">Confirmed services ({c.confirmed.length})</summary>
           <ul className="m-0 mt-2.5 flex list-none flex-col gap-1 p-0 text-sm">
             {c.confirmed.map((s) => (
               <li key={s.itemId} className="wrap-anywhere text-copy">
@@ -199,7 +199,7 @@ export function DealChangesCard({
         )}
         {historyHref && c.requests.some((r) => r.status === 'applied') ? (
           <a href={historyHref} className="text-sm font-semibold text-brand-strong underline-offset-4 hover:underline">
-            See the history of changes
+            Open history
           </a>
         ) : null}
       </section>

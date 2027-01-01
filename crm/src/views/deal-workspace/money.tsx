@@ -51,15 +51,15 @@ function SubHeading({ id, children }: { id: string; children: string }) {
 function Receipts({ receipts }: { receipts: DealCheckedReceiptVM[] | 'error' }) {
   return (
     <section aria-labelledby="money-receipts" className="flex flex-col gap-2" data-slot="money-receipts">
-      <SubHeading id="money-receipts">Receipts checked by Accounts</SubHeading>
+      <SubHeading id="money-receipts">Verified receipts</SubHeading>
       {receipts === 'error' ? (
         <p className="m-0 text-copy" role="status">
-          Receipts could not be loaded. Nothing was changed. Reload the page to try again.
+          Receipts did not load. Nothing was changed. Reload the page.
         </p>
       ) : receipts.length === 0 ? (
-        <p className="m-0 text-quiet">No receipt checked by Accounts yet.</p>
+        <p className="m-0 text-quiet">No receipt verified by Accounts yet.</p>
       ) : (
-        <ul className="m-0 flex list-none flex-col divide-y divide-line p-0" aria-label="Receipts checked by Accounts">
+        <ul className="m-0 flex list-none flex-col divide-y divide-line p-0" aria-label="Receipts verified by Accounts">
           {receipts.map((r) => (
             <li key={r.id} className="m-0 flex flex-wrap items-center justify-between gap-2 py-2">
               <span className="min-w-0">
@@ -71,7 +71,7 @@ function Receipts({ receipts }: { receipts: DealCheckedReceiptVM[] | 'error' }) 
               </span>
               <StatusBadge tone="success" icon={CircleCheck}>
                 <span className="sr-only">Receipt status: </span>
-                Checked by Accounts
+                Verified by Accounts
               </StatusBadge>
             </li>
           ))}
@@ -94,14 +94,14 @@ export function DealMoneyTab({ money, reportPayment, servicePrices }: { money: D
         </CardHeader>
         <CardBody className="flex flex-col gap-6">
           {nothingYet ? (
-            <p className="m-0 text-copy">No selling total yet. It shows here once the booking has a price.</p>
+            <p className="m-0 text-copy">No selling price yet. It shows here once the booking has a price.</p>
           ) : (
             <>
               {booking ? (
                 <section aria-labelledby="money-booking" className="flex flex-col gap-2">
                   <SubHeading id="money-booking">Booking</SubHeading>
                   <SummaryList>
-                    <SummaryRow className={MONEY_ROW} label="Final selling total" numeric>
+                    <SummaryRow className={MONEY_ROW} label="Final selling price" numeric>
                       {booking.finalSellingTotal ? <Amount value={booking.finalSellingTotal} /> : <NotEntered />}
                     </SummaryRow>
                     <SummaryRow className={MONEY_ROW} label="Payment plan">
@@ -113,7 +113,7 @@ export function DealMoneyTab({ money, reportPayment, servicePrices }: { money: D
                             <li key={`${part.label}-${i}`} className="m-0 flex flex-wrap justify-between gap-x-3">
                               <span>
                                 {part.label}
-                                <span className="text-sm text-quiet"> · {part.dueDate ? `due ${dateText(part.dueDate)}` : 'due date not entered'}</span>
+                                <span className="text-sm text-quiet"> · {part.dueDate ? `due ${dateText(part.dueDate)}` : 'due date not typed'}</span>
                               </span>
                               <Amount value={part.amount} />
                             </li>
@@ -132,20 +132,20 @@ export function DealMoneyTab({ money, reportPayment, servicePrices }: { money: D
                   <SubHeading id="money-claims">Payments</SubHeading>
                   <SummaryList>
                     {claims.reportedIsZero ? null : (
-                      <SummaryRow className={MONEY_ROW} label="Reported, not checked yet" numeric>
+                      <SummaryRow className={MONEY_ROW} label="Reported, not verified" numeric>
                         <Amount value={claims.reported} />
                       </SummaryRow>
                     )}
-                    <SummaryRow className={MONEY_ROW} label="Checked by Accounts" numeric>
+                    <SummaryRow className={MONEY_ROW} label="Verified by Accounts" numeric>
                       <Amount value={claims.confirmed} />
                     </SummaryRow>
-                    <SummaryRow className={MONEY_ROW} label="Still to pay" numeric total>
-                      {claims.balance ? <Amount value={claims.balance} /> : <NotEntered>Not known until the total is entered</NotEntered>}
+                    <SummaryRow className={MONEY_ROW} label="Dues" numeric total>
+                      {claims.balance ? <Amount value={claims.balance} /> : <NotEntered>Not known until the total is typed</NotEntered>}
                     </SummaryRow>
                   </SummaryList>
                   {claims.open.length > 0 ? (
                     <>
-                      <h4 className="m-0 mt-2.5 text-sm font-semibold text-ink">Reported, waiting for Accounts</h4>
+                      <h4 className="m-0 mt-2.5 text-sm font-semibold text-ink">Reported payments</h4>
                       <ul className="m-0 flex list-none flex-col divide-y divide-line p-0" aria-label="Reported payments waiting for Accounts">
                         {claims.open.map((c) => (
                           <li key={c.claimId} className="m-0 flex flex-wrap items-center justify-between gap-2 py-2">

@@ -26,7 +26,7 @@ export function ChangeHistory({ history, viewer }: { history: ChangeHistoryView 
     return (
       <HistoryShell status="Could not load">
         <Notice tone="warning" role="status">
-          <p>The history could not be loaded just now. Reload the page.</p>
+          <p>History did not load, so reload the page.</p>
         </Notice>
       </HistoryShell>
     );
@@ -36,7 +36,7 @@ export function ChangeHistory({ history, viewer }: { history: ChangeHistoryView 
   if (history.versions.length === 0 && history.confirmations.length === 0) {
     return (
       <HistoryShell status="Nothing yet">
-        <EmptyState icon={History} title="No changes yet" description="Booking versions and supplier confirmations appear here once the booking is confirmed." />
+        <EmptyState icon={History} title="No changes yet" description="No booking versions or supplier confirmations yet." />
       </HistoryShell>
     );
   }
@@ -62,7 +62,7 @@ export function ChangeHistory({ history, viewer }: { history: ChangeHistoryView 
           ) : i === 0 ? (
             <span>First confirmed booking</span>
           ) : (
-            <span>Revised before commitment</span>
+            <span>Changed before confirmation</span>
           )}
           {fields.length > 0 ? <span>Changed: {fields.map(fieldWord).join(', ')}</span> : null}
         </span>
@@ -73,7 +73,7 @@ export function ChangeHistory({ history, viewer }: { history: ChangeHistoryView 
     <HistoryShell status={`${history.versions.length} ${history.versions.length === 1 ? 'version' : 'versions'} · ${history.confirmations.length} supplier ${history.confirmations.length === 1 ? 'confirmation' : 'confirmations'}`}>
       {purchase ? (
         <Notice tone="restricted">
-          <p>You see your own tasks&apos; confirmations and the booking details that matter to Purchase.</p>
+          <p>You see your tasks’ confirmations and booking details for Purchase.</p>
         </Notice>
       ) : null}
       {history.versions.length > 0 ? (

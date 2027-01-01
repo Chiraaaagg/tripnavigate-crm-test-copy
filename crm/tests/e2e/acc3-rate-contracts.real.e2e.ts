@@ -126,18 +126,18 @@ test('6. rate contracts (closed area): sheet → drafts → Manager approves in 
   // Purchase offer form: declutter closes Rate contracts, so the form offers no contract block (no lookup, no refusal
   // notice) even with the rate-contract switch On; the database still asks for the deviation reason (below).
   await pur.page.goto(ROUTES.purchaseTask(task!.id));
-  const form = pur.page.getByRole('form', { name: 'Add a rate' });
+  const form = pur.page.getByRole('form', { name: 'Add rate' });
   // Issues batch 2 (PU2, items 13 and 14): the type-ahead "Supplier or hotel" and the one-amount mode.
   const pickBox = form.getByLabel('Supplier or hotel', { exact: true });
   await expect(pickBox).toBeVisible();
   await pickBox.fill(`E2E Rate Stays ${stamp}`);
   await form.getByRole('option', { name: new RegExp(`^E2E Rate Stays ${stamp}, `) }).first().click();
-  const lump = form.getByRole('button', { name: 'The hotel gave one amount', exact: true });
+  const lump = form.getByRole('button', { name: 'Use one amount', exact: true });
   if (await lump.count()) await lump.click();
-  await form.getByLabel('Amount for the whole stay (₹)').fill(String((BigInt(look.totalPaise) + 100000n) / 100n));
+  await form.getByLabel('Whole stay amount (₹)').fill(String((BigInt(look.totalPaise) + 100000n) / 100n));
   await expect(form.getByRole('group', { name: /^Contract rate/ })).toHaveCount(0);
   await expect(form.getByText(/^Contract rate ₹/)).toHaveCount(0);
-  await expect(form).not.toContainText('This part of the CRM is not available.');
+  await expect(form).not.toContainText('This part is not available.');
   const quoteRefused = await asUser(USERS.purchase.id, 'select public.purchase_quote_add($1, $2, $3::jsonb) as r', [task!.id, randomUUID(), JSON.stringify({
     supplierId, hotelName: `E2E Rate Hotel ${stamp}`, roomType: 'Deluxe Room', mealPlan: 'Breakfast', quotedCostPaise: String(BigInt(look.totalPaise) + 100000n),
     holdUntil: null, cancellationTerms: null, catalogueHotelId: hotelId, roomTypeId: roomType, mealPlanCode: 'CP' })]).then(() => null, (err: { message: string; hint?: string }) => err);
@@ -180,7 +180,7 @@ test('6. rate contracts (closed area): sheet → drafts → Manager approves in 
   const details = mgr.page.getByRole('dialog');
   await expect(details).toBeVisible();
   const rupees = (BigInt(look.totalPaise) / 100n).toLocaleString('en-IN');
-  await expect(details.getByText(`The rate contract total for this stay is ₹${rupees}`, { exact: false })).toBeVisible();
+  await expect(details.getByText(`Rate contract total is ₹${rupees}`, { exact: false })).toBeVisible();
   await expect(details.getByText('Purchase’s reason: Synthetic: festival surcharge on two nights')).toBeVisible();
   await Promise.all([pur.ctx.close(), mgr.ctx.close()]);
 });

@@ -33,7 +33,7 @@ export function SupplierDocumentsSection({
       <section aria-labelledby="task-supplier-docs">
         <CardHeader className="max-sm:flex-col max-sm:items-start">
           <div className="min-w-0">
-            <CardTitle id="task-supplier-docs">Supplier invoices and credit notes</CardTitle>
+            <CardTitle id="task-supplier-docs">Supplier invoices</CardTitle>
           </div>
           {ctx && ctx !== 'error' && ctx.canUploadDocuments ? <SupplierDocumentDrawer
               taskId={ctx.taskId}
@@ -46,7 +46,7 @@ export function SupplierDocumentsSection({
         <CardBody className="flex flex-col gap-3">
           {ctx === 'error' ? (
             <Notice tone="warning" role="status">
-              <p>Supplier invoices could not be loaded just now. Reload the page to try again.</p>
+              <p>Supplier invoices did not load. Reload the page.</p>
             </Notice>
           ) : !ctx ? (
             <p className="m-0 text-quiet">Not available for this task.</p>

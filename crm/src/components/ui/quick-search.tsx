@@ -138,7 +138,7 @@ export function QuickSearchRoot({
   children: ReactNode;
 }) {
   const [open, setOpen] = useState(defaultOpen);
-  const label = searchLeads ? 'Find a Deal or Lead' : 'Find a Deal';
+  const label = searchLeads ? 'Find Deal or Lead' : 'Find Deal';
   const ctx = useMemo(() => ({ open: () => setOpen(true), label }), [label]);
 
   useEffect(() => {
@@ -207,7 +207,7 @@ function rowText(hit: Hit): { reference: string; title: string; second: string }
 }
 
 /** Today's find box hint (switch Off), split from its keyboard line by the C12 layout; read together they are today's sentence. */
-const TEXT_HINT = 'By reference, Bitrix number, or customer and trip. Not by phone or e-mail.';
+const TEXT_HINT = 'Search by reference, Bitrix number, or customer and trip. Not by phone or email.';
 const PHONE = SEARCH_TEXT.phone;
 
 type ListReply = DealSearchResult | LeadSearchResult;
@@ -415,7 +415,7 @@ function QuickSearchDialog({
             ? PHONE.noResultsTitleFind
             : PHONE.found(hits.length, moreShown)
           : hits.length === 0
-            ? 'No matches.'
+            ? 'No match'
             : `${hits.length === 1 ? '1 match' : `${hits.length} matches`} shown.`
         : outcome.state === 'rate_limited'
           ? PHONE.rateLimited(outcome.minutes)
@@ -535,8 +535,8 @@ function QuickSearchDialog({
         ) : null}
         {outcome.state === 'searching' ? <p className="m-0 py-2 text-sm text-quiet">Searching…</p> : null}
         {outcome.state === 'error' ? (
-          <Notice tone="danger" role="alert" title="Search did not finish">
-            <p>Nothing was changed. Your words are still in the box, so you can try again.</p>
+          <Notice tone="danger" role="alert" title="Search failed">
+            <p>Nothing changed, and your words are still in the box.</p>
             <div>
               <Button size="sm" onClick={() => void run(query)}>
                 Try again
@@ -580,7 +580,7 @@ function QuickSearchDialog({
                     <p className="m-0 font-semibold text-ink">{`Nothing you can see matches “${outcome.query}”.`}</p>
                     <p className="m-0 mt-1 text-sm text-quiet">
                       {outcome.titlesSearched
-                        ? 'Search checks the reference, Bitrix number and customer and trip only. Check the spelling, or find it in Bitrix.'
+                        ? 'Search checks reference, Bitrix number, customer and trip only, so check spelling.'
                         : `${SEARCH_TEXT.referencesOnly(outcome.query)} Check the reference, or find it in Bitrix.`}
                     </p>
                   </>
@@ -596,10 +596,10 @@ function QuickSearchDialog({
         {moreShown && outcome.state === 'done' ? (
           <p className="m-0 mt-2 text-sm text-quiet">
             {outcome.moreDeals && outcome.moreLeads
-              ? 'More Deals and Leads match. Search the Deals or Leads list to see all of them.'
+              ? 'More Deals and Leads match, so search the Deals or Leads list.'
               : outcome.moreDeals
-                ? 'More Deals match. Search the Deals list to see all of them.'
-                : 'More Leads match. Search the Leads list to see all of them.'}
+                ? 'More Deals match, so search the Deals list.'
+                : 'More Leads match, so search the Leads list.'}
           </p>
         ) : null}
       </div>

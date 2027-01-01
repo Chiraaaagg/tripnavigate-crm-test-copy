@@ -28,13 +28,14 @@ const INTEGRATION_PATH = '/app/admin/integration';
 
 const MESSAGE = {
   invalid: 'Check the highlighted fields. Nothing was changed.',
-  not_authorized: 'Only the Super Admin can change this setting. Nothing was changed.',
-  not_configured: 'The Bitrix connection is not set up, so this setting cannot be changed. Nothing was changed.',
-  not_installed: 'This setting is not available on this database yet. Nothing was changed.',
-  failed: 'The setting could not be saved. Nothing was changed. Try again.',
-  unchanged: (on: boolean) => `Bitrix names were already ${on ? 'on' : 'off'}. Nothing was changed.`,
-  on: 'Bitrix names are on. Stage, status and source names will appear after the next daily read. The reason is recorded in the audit log.',
-  off: 'Bitrix names are off. Screens show the codes again; stored names are kept. The reason is recorded in the audit log.',
+  not_authorized: 'Super Admin only. Nothing changed.',
+  not_configured: 'Bitrix not set up. Nothing changed.',
+  not_installed: 'Setting not available yet. Nothing changed.',
+  // No clear answer from the database: the switch may have changed.
+  failed: 'Save not confirmed. Reload the page to check before you try again.',
+  unchanged: (on: boolean) => `Bitrix names already ${on ? 'on' : 'off'}. Nothing changed.`,
+  on: 'Bitrix names are on. Names show after the next daily read.',
+  off: 'Bitrix names off. Codes shown again.',
 } as const;
 
 export async function setBitrixNameReadAction(

@@ -32,7 +32,7 @@ export type SupplierStatus = (typeof SUPPLIER_STATUSES)[number];
 export const SUPPLIER_KIND_LABEL: Record<SupplierKind, string> = { direct: 'Direct supplier', channel: 'Agent or booking channel' };
 export const SUPPLIER_BANK_STATE_LABEL: Record<SupplierBankState, string> = {
   approved: 'Bank details approved',
-  on_hold: 'Bank details waiting for a Manager',
+  on_hold: 'Waiting for Manager · bank details',
   none: 'No bank details',
 };
 /** Near-duplicate warning words (5.7): shown next to the other supplier's name; never a block. */
@@ -49,7 +49,7 @@ export const SUPPLIER_HISTORY_FIELD_LABEL: Record<string, string> = {
   city: 'City',
   contact_name: 'Contact name',
   contact_phone: 'Contact phone',
-  contact_email: 'Contact e-mail',
+  contact_email: 'Contact email',
   payment_terms: 'Payment terms',
   status: 'Status',
   verification_status: 'Verification',
@@ -252,7 +252,7 @@ export const SUPPLIER_ERROR_TEXT: Record<SupplierErrorCode | 'session', string> 
   invalid_input: 'Check the highlighted field.',
   environment_unset: 'This system is not set up yet. Nothing was saved.',
   supplier_exists: 'A supplier with this exact name already exists. Use the existing supplier or change the name.',
-  link_not_allowed: 'Only a supplier that sells hotels can be linked to a hotel. Add Hotel to its services first.',
+  link_not_allowed: 'This supplier does not sell hotels. Add Hotel to its services first.',
   session: 'Your session ended. Sign in again; nothing was saved.',
 };
 
@@ -262,14 +262,14 @@ export const SUPPLIER_FIELD_TEXT: Record<string, string> = {
   supplierKind: 'Choose Direct supplier or Agent or booking channel.',
   serviceTypes: 'Choose at least one service.',
   gstin: 'GSTIN shape is wrong (15 characters, for example 08ABCDE1234F1Z5).',
-  pan: 'PAN shape is wrong, or it is not the PAN inside the GSTIN (characters 3 to 12).',
+  pan: 'PAN is wrong, or is not the PAN inside the GSTIN, characters 3 to 12.',
   stateCode: 'State does not match the first two digits of the GSTIN.',
   address: 'Address is too long (300 characters at most).',
-  phone: 'Give a phone number or an e-mail address (phone: digits, spaces, + ( ) -).',
-  email: 'E-mail address is not valid.',
-  reason: 'Write a reason of 10 to 300 characters.',
-  hotelId: 'Pick a hotel from the list.',
-  catalogueHotelId: 'Pick the hotel from the hotel list again.',
+  phone: 'Give a phone number or an email address (phone: digits, spaces, + ( ) -).',
+  email: 'Email address is not valid.',
+  reason: 'Type a reason of 10 to 300 characters.',
+  hotelId: 'Choose a hotel from the list.',
+  catalogueHotelId: 'Choose the hotel from the hotel list again.',
   fields: 'Some details could not be read. Check the form.',
 };
 

@@ -139,12 +139,12 @@ function QueueItem({ row, actions, today, open, mode }: { row: QueuedRefund; act
           ) : null}
           {can.payout ? (
             <DialogAction
-              buttonLabel={`Pay out and verify ${row.refNo}`}
+              buttonLabel={`Pay and verify ${row.refNo}`}
               buttonVariant="primary"
               blockedReason={missing}
-              title={`Pay out and verify ${row.refNo}`}
-              description={`Record the ${inr(amount)} paid to ${payee ?? 'the payee named on the Deal page'}. You record and verify it in one step; the journal entry is posted at once. You cannot pay out a refund you asked for or approved.`}
-              primaryLabel={`Pay out and verify ${inr(amount)}`}
+              title={`Pay and verify ${row.refNo}`}
+              description={`Record the ${inr(amount)} paid to ${payee ?? 'the payee named on the Deal page'}. You record and verify it in one step; the journal entry is posted at once. You cannot pay a refund you asked for or approved.`}
+              primaryLabel={`Pay and verify ${inr(amount)}`}
               pendingLabel="Recording…"
               action={actions?.payOut}
               fields={base}
@@ -159,7 +159,7 @@ function QueueItem({ row, actions, today, open, mode }: { row: QueuedRefund; act
             <BlockedButton label="Approve" reason="You asked for this refund; another Manager approves it." variant="primary" ariaLabel={`Approve refund ${row.refNo}`} />
           ) : null}
           {mode === 'payout' && !can.payout && row.status === 'approved' ? (
-            <BlockedButton label={`Pay out and verify ${row.refNo}`} reason="You asked for or approved this refund; another Accounts person pays it out." variant="primary" />
+            <BlockedButton label={`Pay and verify ${row.refNo}`} reason="You asked for or approved this refund; another Accounts person pays it." variant="primary" />
           ) : null}
           <Link href={dealHref} className={buttonVariants({ variant: 'ghost', size: 'sm' })}>
             Open the full request<span className="sr-only"> {row.refNo} on {row.dealReference}</span>
@@ -285,7 +285,7 @@ export function AccountsRefundsPage({
         </Card>
       ) : (
         <>
-          <Section id="rf-payouts" title="Customer refunds to pay out" description="Pay out and verify in one step with the proof. You cannot pay out a refund you asked for or approved." count={payoutCount}>
+          <Section id="rf-payouts" title="Customer refunds to pay" description="Pay and verify in one step with the proof. You cannot pay a refund you asked for or approved." count={payoutCount}>
             {payouts === 'error' ? (
               <Notice tone="warning" role="status">
                 <p>The payout queue did not load. Nothing was changed. Reload the page.</p>
@@ -293,7 +293,7 @@ export function AccountsRefundsPage({
             ) : payouts.length === 0 ? (
               <p className="m-0 text-quiet">Nothing waiting for payout.</p>
             ) : (
-              <ul className="m-0 flex list-none flex-col gap-4 p-0" aria-label="Customer refunds to pay out">
+              <ul className="m-0 flex list-none flex-col gap-4 p-0" aria-label="Customer refunds to pay">
                 {payouts.map((q) => (
                   <QueueItem key={q.id} row={q} actions={actions} today={today} open={open} mode="payout" />
                 ))}

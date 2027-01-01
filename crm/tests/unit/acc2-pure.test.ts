@@ -208,10 +208,10 @@ describe('8.4 / 8.5 / 13.5 pop-ups and sound', () => {
   });
   it('8.3 templates for 26-38 carry references only', () => {
     const want: Record<string, RegExp> = {
-      refund_to_approve: /^Refund RF-2026-000001 on BX-1001 waiting for your approval$/,
-      refund_payout_due: /^Refund RF-2026-000001 approved — pay it out$/,
-      cancellation_to_approve: /^Trip cancellation on BX-1001 waiting for your approval$/,
-      refund_to_request: /^BX-1001 cancellation approved — request the refund$/,
+      refund_to_approve: /^Refund RF-2026-000001 on BX-1001 needs your approval\.$/,
+      refund_payout_due: /^Refund RF-2026-000001 approved\. Pay the refund\.$/,
+      cancellation_to_approve: /^Trip cancellation on BX-1001 needs your approval\.$/,
+      refund_to_request: /^BX-1001 cancellation approved\. Request the refund\.$/,
     };
     for (const [kind, re] of Object.entries(want)) {
       expect(noticeText({ kind, params: { dealReference: 'BX-1001', refNo: 'RF-2026-000001' }, dealReference: 'BX-1001', department: null } as never), kind)

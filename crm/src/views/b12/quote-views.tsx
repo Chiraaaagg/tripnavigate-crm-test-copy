@@ -216,7 +216,7 @@ export function QuotationScreen({ data, slots = {}, previewHref, header, copyLin
             {data.ownerName ? (
               <span className="inline-flex items-center gap-1.5 text-copy">
                 <UserRound aria-hidden="true" className="size-4 text-faint" />
-                Owner: <span className="font-semibold text-ink">{data.ownerName}</span>
+                Sales owner: <span className="font-semibold text-ink">{data.ownerName}</span>
               </span>
             ) : null}
             <p className="m-0 basis-full text-base text-copy">{header.nextLine}</p>
@@ -274,7 +274,7 @@ export function TripSummary({ v }: { v: QuoteVersionView }) {
       <SummaryRow label="Trip">
         {v.trip.destination ? `${v.trip.destination} · ${dateText(v.trip.start) ?? '?'} to ${dateText(v.trip.end) ?? '?'}${nightsText(v.trip.start, v.trip.end) ? ` · ${nightsText(v.trip.start, v.trip.end)}` : ''} · ${v.trip.scope === 'international' ? 'International' : 'Domestic'}` : <NotEntered />}
       </SummaryRow>
-      <SummaryRow label="Travellers">{paxText(v.pax)}</SummaryRow>
+      <SummaryRow label="Passengers">{paxText(v.pax)}</SummaryRow>
       <SummaryRow label="Services">
         {v.items.length > 0 ? (
           <ul className="m-0 flex list-none flex-col gap-1 p-0">

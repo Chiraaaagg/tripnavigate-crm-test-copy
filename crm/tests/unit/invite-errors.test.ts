@@ -7,7 +7,7 @@ describe('dbErrorMessage', () => {
     const message = dbErrorMessage({ code: '23514', message: raw });
     expect(message).not.toContain('relation');
     expect(message).not.toContain('constraint');
-    expect(message).toBe('The request is not valid for this staff member, branch or role.');
+    expect(message).toBe('The request is not valid for this person, branch or role.');
   });
 
   it('keeps the app-authored messages for invalid input and rate limits', () => {

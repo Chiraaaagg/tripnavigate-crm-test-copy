@@ -22,7 +22,7 @@ export interface StepItem {
 }
 
 const MARKER: Record<StepStatus, { icon: LucideIcon; className: string; text: string }> = {
-  complete: { icon: CircleCheck, className: 'text-status-success', text: 'complete' },
+  complete: { icon: CircleCheck, className: 'text-status-success', text: 'done' },
   needs_input: { icon: CircleAlert, className: 'text-status-danger', text: 'needs input' },
   warnings: { icon: TriangleAlert, className: 'text-status-warning', text: 'warnings only' },
   not_started: { icon: Circle, className: 'text-faint', text: 'not checked yet' },

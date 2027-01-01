@@ -15,10 +15,9 @@ import { isPhoneLike, PHONE_SEARCH, type SearchErrorCode, type SearchKind, SEARC
 
 export type SearchNoun = 'leads' | 'deals';
 
-const ONE: Record<SearchNoun, string> = { leads: 'lead', deals: 'deal' };
-const CAPITAL: Record<SearchNoun, string> = { leads: 'Leads', deals: 'Deals' };
-/** Looked up, never interpolated as given, so a phone text can only ever say "leads" or "deals". */
-const PLURAL: Record<SearchNoun, string> = { leads: 'leads', deals: 'deals' };
+const ONE: Record<SearchNoun, string> = { leads: 'Lead', deals: 'Deal' };
+/** Looked up, never interpolated as given, so a phone text can only ever say "Leads" or "Deals". */
+const PLURAL: Record<SearchNoun, string> = { leads: 'Leads', deals: 'Deals' };
 const NOUN: Record<SearchKind, SearchNoun> = { lead: 'leads', deal: 'deals' };
 
 /**
@@ -32,9 +31,9 @@ function referencesOnlyReason(query: string): 'short' | 'number' | 'at' {
 }
 
 const TOO_SHORT = 'Type at least 2 characters to search.';
-const NOT_INSTALLED = (noun: SearchNoun) => `Searching all ${noun} is not installed in this CRM yet.`;
-const NOT_AUTHORIZED = (noun: SearchNoun) => `Not searched: your access does not include the ${noun} list. If you need it, ask your admin.`;
-const FAILED = 'Search did not finish. Nothing was changed. Your words are still in the box, so you can try again.';
+const NOT_INSTALLED = (noun: SearchNoun) => `Searching all ${PLURAL[noun]} is not installed in this CRM yet.`;
+const NOT_AUTHORIZED = (noun: SearchNoun) => `No access to the ${PLURAL[noun]} list, so not searched. Ask your Super Admin.`;
+const FAILED = 'Search did not finish. Try again.';
 
 /** A whole number between min and max for a phone text; anything else (never a typed value) becomes min. */
 function wholeIn(value: unknown, min: number, max: number): number {
@@ -69,7 +68,7 @@ const PHONE_TEXT = {
   findKeys: 'Arrow keys move, Enter opens.',
   /** LS-1: Deals / Leads list hint (switch On). */
   listHint: (noun: SearchNoun) =>
-    `Searches all ${PLURAL[noun]} you can see, not just this page, by reference, Bitrix number, Customer and trip, or a full mobile number. Not by e-mail.`,
+    `Search ${PLURAL[noun]} by reference, Bitrix number, Customer and trip, or full mobile number. Not by email.`,
   /** MI-1: number not complete. */
   incomplete: 'Type the full 10-digit mobile number.',
   /** MI-2: ten or more digits that are not a mobile. */
@@ -77,7 +76,7 @@ const PHONE_TEXT = {
   /** PH-1: find box, line above phone results. */
   matched: 'Matched by mobile number',
   /** PH-2: list results table caption. */
-  caption: (noun: SearchNoun) => `${CAPITAL[noun]} matched by mobile number`,
+  caption: (noun: SearchNoun) => `${PLURAL[noun]} matched by mobile number`,
   /** PH-3: count line and polite announcement; `more` when more than PHONE_SEARCH.maxHits matched. */
   found: (n: number, more: boolean) => {
     const count = wholeIn(n, 0, MAX_PHONE_MATCHES);
@@ -90,9 +89,9 @@ const PHONE_TEXT = {
   noResultsTitleFind: 'Nothing you can see has this mobile number.',
   /** PH-5: no result, body. */
   noResultsBody:
-    'Search checks the full number against booking and WhatsApp contacts, and Leads in Bitrix. Check the number, or find it in Bitrix.',
+    'Checks the full number in bookings, WhatsApp contacts and Bitrix Leads.',
   /** PH-6: Bitrix not reachable (one line). */
-  leadsUnavailable: 'Leads could not be checked in Bitrix just now. Try again in a minute.',
+  leadsUnavailable: 'Leads did not load from Bitrix, so try again soon.',
   /** PH-7: limit reached; minutes = PhoneSearchResult / list result retryAfterMinutes. */
   rateLimited: phoneRateLimited,
   /** BT-1: Bill To picker hint. */
@@ -107,54 +106,54 @@ function referencesOnly(query: string): string {
       return 'Numbers search references and Bitrix numbers only.';
     case 'at':
       // DA-321 (lead ruling 23 Oct, Echo-A L1): "@" queries never search titles.
-      return 'Words with “@” search references and Bitrix numbers only. E-mails are not searched.';
+      return 'Words with “@” search only references and Bitrix numbers, not emails.';
     case 'short':
-      return 'Two characters search references and Bitrix numbers only. Type 3 or more to also search Customer and trip.';
+      return '2 characters search references and Bitrix numbers only. Type 3 or more to search Customer and trip too.';
   }
 }
 
 export const SEARCH_TEXT = {
   /** DA-300. */
-  label: (noun: SearchNoun) => `Search ${noun}`,
+  label: (noun: SearchNoun) => `Search ${PLURAL[noun]}`,
   /** DA-301. */
-  placeholder: 'Reference, Bitrix number, customer or trip',
+  placeholder: 'Customer or BX number',
   /** DA-302: visible, linked by aria-describedby. */
-  hint: (noun: SearchNoun) => `Searches all ${noun} you can see, not just this page, by reference, Bitrix number or Customer and trip. Not by phone or e-mail.`,
+  hint: (noun: SearchNoun) => `Search ${PLURAL[noun]} by reference, Bitrix number, or Customer and trip. Not by phone or email.`,
   /** DA-303. */
   submit: 'Search',
   submitting: 'Searching…',
   /** DA-306 (status region). */
-  searching: (noun: SearchNoun) => `Searching ${noun}…`,
+  searching: (noun: SearchNoun) => `Searching ${PLURAL[noun]}…`,
   /** DA-304. */
   tooShort: TOO_SHORT,
   /** DA-307. */
   resultsHeading: 'Search results',
-  caption: (query: string, noun: SearchNoun) => `${CAPITAL[noun]} matching “${query}”`,
+  caption: (query: string, noun: SearchNoun) => `${PLURAL[noun]} matching “${query}”`,
   found: (n: number, query: string, more: boolean) =>
-    more ? `Showing ${n} matches for “${query}”. More are available.` : n === 1 ? `1 match for “${query}”.` : `${n} matches for “${query}”.`,
+    more ? `Showing ${n} matches for “${query}”, with more available.` : n === 1 ? `1 match for “${query}”.` : `${n} matches for “${query}”.`,
   /** DA-308: the second sentence only when a filter other than All is chosen (it stays in the address, so it really comes back). */
   filtersNote: (filterActive: boolean) =>
-    filterActive ? 'Filters do not apply to search results. Your filter comes back when you clear search.' : 'Filters do not apply to search results.',
+    filterActive ? 'Filters do not apply to search and return when search is cleared.' : 'Filters do not apply to search results.',
   /** DA-319 (Deals only: search results carry no service summary). */
-  dealsNoServices: 'Services and progress are not shown in search results. Open the deal to see them.',
+  dealsNoServices: 'Open the Deal to see its services and progress.',
   /** DA-305, DA-320 (numbers), DA-321 ("@"): shown when titlesSearched is false. */
   referencesOnly,
   /** DA-310 and DA-322, split into the empty-state heading (first sentence) and its text (the rest). */
   noResultsTitle: (query: string, noun: SearchNoun, titlesSearched: boolean) =>
-    titlesSearched ? `No ${ONE[noun]} you can see matches “${query}”.` : `No ${ONE[noun]} you can see has a reference or Bitrix number starting with “${query}”.`,
+    titlesSearched ? `No ${ONE[noun]} you can see matches “${query}”.` : `No ${ONE[noun]} you can see has a number starting with “${query}”.`,
   noResultsBody: (query: string, noun: SearchNoun, titlesSearched: boolean) => {
-    if (titlesSearched) return `Search checks the reference, Bitrix number and Customer and trip only. Check the spelling, or find the ${ONE[noun]} in Bitrix.`;
-    if (referencesOnlyReason(query) === 'short') return `Type 3 or more characters to also search Customer and trip, or find the ${ONE[noun]} in Bitrix.`;
+    if (titlesSearched) return `Search checks reference, Bitrix number, Customer and trip only. Check the spelling, or find the ${ONE[noun]} in Bitrix.`;
+    if (referencesOnlyReason(query) === 'short') return `Type 3 characters to also search Customer and trip, or find the ${ONE[noun]} in Bitrix.`;
     // DA-322 (lead ruling 23 Oct, Echo-A L1): numbers and "@" never search Customer and trip, at any length.
     return `${referencesOnly(query)} Check the reference, or find the ${ONE[noun]} in Bitrix.`;
   },
   /** DA-309. */
-  showMore: (noun: SearchNoun) => `Show more ${noun}`,
+  showMore: (noun: SearchNoun) => `Show more ${PLURAL[noun]}`,
   showingMore: 'Loading more…',
-  moreFailed: (noun: SearchNoun) => `More matches could not be loaded. The matches above are unchanged. Try Show more ${noun} again.`,
+  moreFailed: (noun: SearchNoun) => `More matches did not load. Press Show more ${PLURAL[noun]} again.`,
   /** DA-314. */
   clear: 'Clear search',
-  cleared: 'Search cleared. The list is shown again.',
+  cleared: 'Search cleared',
   /** DA-311: honest fallback to today's page-only search (DA-100, DA-101a, DA-102). */
   notInstalled: (noun: SearchNoun) => `${NOT_INSTALLED(noun)} This box searches this page only.`,
   /** DA-312. */

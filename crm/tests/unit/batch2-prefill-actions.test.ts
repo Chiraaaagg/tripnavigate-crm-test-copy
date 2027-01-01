@@ -141,7 +141,7 @@ describe('workflow switch refusal', () => {
     expect(BOOKING_ERROR_STATES.settings_busy).toBe('55P03');
     expect(mapBookingError({ code: '55P03', message: 'settings_busy' })).toBe('settings_busy');
     expect(mapBookingError({ code: '55000', message: 'settings_busy' })).toBeNull();
-    expect(ERROR_TEXT.settings_busy).toMatch(/Nothing was changed/);
+    expect(ERROR_TEXT.settings_busy).toMatch(/The workflow switches are busy\. Try again in a minute/);
   });
 });
 

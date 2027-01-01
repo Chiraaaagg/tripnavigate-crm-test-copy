@@ -46,7 +46,7 @@ export function BookingChangeBanner({ change, action, initialState = null }: { c
           <p id="booking-changed-heading" className="m-0 text-lg font-semibold text-ink">
             {BOOKING_CHANGE_TEXT.title(change.basisVersionNo, change.currentVersionNo)}
           </p>
-          <p className="m-0 mt-0.5 text-sm text-copy">Sales sent a revised booking. Check these changes with the supplier before you continue.</p>
+          <p className="m-0 mt-0.5 text-sm text-copy">Sales changed the booking. Check these changes with the supplier before you continue.</p>
           <ul className="m-0 mt-3 flex list-disc flex-col gap-1 pl-5">
             {change.fields.map((f) => (
               <li key={f.key}>
@@ -113,7 +113,7 @@ export function BookingChangeBanner({ change, action, initialState = null }: { c
               </Button>
             </form>
           ) : (
-            <p className="m-0 mt-3 text-sm text-quiet">{BOOKING_CHANGE_TEXT.readOnly}. The assigned Purchase colleague confirms they have seen it.</p>
+            <p className="m-0 mt-3 text-sm text-quiet">{BOOKING_CHANGE_TEXT.readOnly}. The Purchase colleague on this task marks it seen.</p>
           )}
         </div>
       </div>

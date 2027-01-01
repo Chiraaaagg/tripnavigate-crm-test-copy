@@ -31,9 +31,9 @@ import { SectionBody, SectionCard } from './parts';
 
 type Amount = 'purchase' | 'markup' | 'sale';
 const AMOUNTS: ReadonlyArray<{ key: Amount; label: string; head: string; post: string }> = [
-  { key: 'purchase', label: 'Purchase', head: 'Purchase / person', post: 'pricePurchaseRupees' },
-  { key: 'markup', label: 'Markup', head: 'Markup / person', post: 'priceMarkupRupees' },
-  { key: 'sale', label: 'Final sale', head: 'Final sale / person', post: 'priceSaleRupees' },
+  { key: 'purchase', label: 'Cost', head: 'Cost per person', post: 'pricePurchaseRupees' },
+  { key: 'markup', label: 'Markup', head: 'Markup per person', post: 'priceMarkupRupees' },
+  { key: 'sale', label: 'Selling price', head: 'Selling price per person', post: 'priceSaleRupees' },
 ];
 const GRID = 'grid grid-cols-[minmax(6.875rem,1.2fr)_4.5rem_repeat(3,minmax(5.5rem,1fr))] items-center gap-x-2 max-sm:grid-cols-3 max-sm:gap-2';
 
@@ -41,8 +41,8 @@ export function PriceLockedCard() {
   return (
     <SectionCard id="price" title="Package price" icon={ReceiptText}>
       <SectionBody>
-        <Notice tone="locked" title="The selling price is not shown to you">
-          <p>Sales on this deal fills the prices.</p>
+        <Notice tone="locked" title="Selling price hidden">
+          <p>Sales on this Deal fills the prices.</p>
         </Notice>
       </SectionBody>
     </SectionCard>
@@ -51,7 +51,7 @@ export function PriceLockedCard() {
 
 /** Why prices cannot be saved yet (prototype priceState), or null. */
 export function priceBlock(party: PartyCounts, countsSaved: boolean, lines: readonly PriceLineInput[]): string | null {
-  if (!countsSaved) return 'Save step 1 first. Prices follow the saved traveller counts.';
+  if (!countsSaved) return 'Save step 1 first, as prices follow the saved passenger counts.';
   const c = party.children ?? 0;
   if (c > 0) {
     const bed = Number(lines.find((l) => l.category === 'child_bed')?.quantity || 0);
@@ -144,7 +144,7 @@ export function PackagePriceCard({
   const latest = useCardLatest(f, save);
   const settled = save.state === 'saved' || save.state === 'idle';
   const missing = totals.incomplete.map((c) => PRICE_CATEGORY_LABEL[c]).join(', ');
-  const gap = storedTotal ? null : (block ?? (save.state === 'fix' && save.reason ? save.reason : missing ? `Fill purchase, markup and final sale for ${missing}` : !totals.salePaise ? 'Fill the final sale per person' : null));
+  const gap = storedTotal ? null : (block ?? (save.state === 'fix' && save.reason ? save.reason : missing ? `Type cost, markup and selling price for ${missing}` : !totals.salePaise ? 'Type the selling price per person' : null));
   useEffect(() => {
     onTotal?.(shownTotal, settled && (!block || Boolean(storedTotal)), gap);
   }, [shownTotal, storedTotal, settled, block, gap, onTotal]);
@@ -152,7 +152,7 @@ export function PackagePriceCard({
     prices.source === 'quotation_total'
       ? `Total already set: ${formatInr(prices.sellingTotalPaise, 'not set')}. Per-person prices are optional here.`
       : prices.source === 'legacy_total'
-        ? `Total typed before per-person prices existed: ${formatInr(prices.sellingTotalPaise, 'not set')}. It stays as it is.`
+        ? `Total typed before per-person prices: ${formatInr(prices.sellingTotalPaise, 'not set')}. It stays as it is.`
         : null;
   const counted = lines.reduce((n, l) => n + (Number(l.quantity) || 0), 0);
   const lockedInputs = !editable || (block !== null && !countsSaved);
@@ -181,7 +181,7 @@ export function PackagePriceCard({
                   <>
                     {' '}
                     <Button id="price-go-step1" variant="link" size="sm" className="text-sm" onClick={onGoStep1}>
-                      Fix in step 1
+                      Fix step 1
                     </Button>
                   </>
                 ) : null}
@@ -196,7 +196,7 @@ export function PackagePriceCard({
           {!editable && editableOf(view) ? (
             <p className="m-0 mb-4 flex gap-2 text-sm text-quiet">
               <Lock aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
-              You can’t change the prices on this deal. Ask the deal owner.
+              You cannot change prices on this Deal, so ask the Sales owner.
             </p>
           ) : null}
           <div aria-hidden="true" className={`${GRID} pb-2 text-xs font-medium text-quiet max-sm:hidden`}>
@@ -269,7 +269,7 @@ export function PackagePriceCard({
                       {isBelow ? (
                         <p id={`${id}-below`} className="m-0 flex items-start gap-1 text-sm font-medium text-status-danger">
                           <CircleAlert aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
-                          Final sale is below purchase.
+                          Selling price is below cost.
                         </p>
                       ) : null}
                     </div>
@@ -281,7 +281,7 @@ export function PackagePriceCard({
           <div className="mt-[0.25rem] flex items-end justify-between gap-4 border-t border-line pt-3.5">
             <span className="text-sm text-quiet">{party.total !== null ? `${counted} / ${party.total} passengers` : ''}</span>
             <div className="text-right">
-              <span className="text-sm text-quiet">Package selling total</span>
+              <span className="text-sm text-quiet">Package selling price</span>
               <strong className="block text-2xl font-semibold text-ink tabular-nums max-sm:text-xl">{shownTotal && (party.total || storedTotal) ? formatInr(shownTotal) : 'Not worked out yet'}</strong>
               <span className="block text-xs text-status-warning">{totals.salePaise && !block && !settled ? 'Working out, not saved yet' : ''}</span>
             </div>

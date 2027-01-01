@@ -49,7 +49,7 @@ describe('LeadsListScreen', () => {
     expect(heads).toEqual(['Customer and trip', 'Status', 'Source', 'Owner', 'Branch', 'Created']);
     expect(html).not.toContain('Why you can see it');
     expect(html).not.toContain('data-slot="row-details"');
-    expect(html).not.toContain('You see this lead because');
+    expect(html).not.toMatch(/You see this lead because/i);
   });
 
   it('unknown status names its Bitrix code in the cell; a named source shows the Bitrix name as plain words', () => {
@@ -66,14 +66,14 @@ describe('LeadsListScreen', () => {
   it('just the title (no line under it, no freshness or sort line); late row badge in words; counts with their scope; true pager', () => {
     const html = list();
     expect(html.match(/<h1[^>]*>(.*?)<\/h1>/)?.[1]).toBe('Leads');
-    expect(html).not.toContain('Leads from Bitrix');
+    expect(html).not.toMatch(/Leads from Bitrix|Bitrix Leads come in/);
     expect(html).not.toContain('data-slot="freshness"');
     expect(html).not.toContain('Bitrix data updated');
-    expect(html).not.toContain('Sorted by Bitrix lead number');
+    expect(html).not.toMatch(/Sorted by Bitrix lead number/i);
     expect(html).toMatch(/data-tone="warning"[^>]*>.*?Not updated from Bitrix for over a day/);
     expect(html).toContain('(160)');
     expect(html).toContain('Counts include all pages.');
-    expect(html).toContain('1–1 of 160 leads');
+    expect(html).toContain('1–1 of 160 Leads');
     expect(html).toContain('href="/app/leads?page=2"');
   });
 
@@ -82,7 +82,7 @@ describe('LeadsListScreen', () => {
   });
 
   it('empty and filtered-empty states are honest and distinct', () => {
-    expect(list([])).toContain('No leads to show');
+    expect(list([])).toContain('No Leads to show');
     const mine = list([], 'mine');
     expect(mine).toContain('Nothing matches this filter');
     expect(mine).toContain('Clear filters');
@@ -140,10 +140,10 @@ describe('LeadWorkspaceView', () => {
   it('Overview rows: Source, Created, Branch, Bitrix lead; the owner is in the header only', () => {
     const html = record(workspace());
     const labels = (html.match(/<dt[^>]*>(.*?)<\/dt>/g) ?? []).map((d) => d.replace(/<[^>]+>/g, ''));
-    expect(labels).toEqual(['Source', 'Created', 'Branch', 'Bitrix lead']);
+    expect(labels).toEqual(['Source', 'Created', 'Branch', 'Bitrix Lead']);
     expect(html).toContain('#700601');
     expect(html).toContain('CRM form');
-    expect(html).not.toContain('You see this lead because');
+    expect(html).not.toMatch(/You see this lead because/i);
   });
 
   it('an old ?tab=quotations or ?tab=bitrix address still shows Overview; a missing Overview says so', () => {
@@ -158,7 +158,7 @@ describe('LeadWorkspaceView', () => {
 
   it('late warning under the title', () => {
     expect(record(workspace({ header: { ...workspace().header, bitrixLate: true } }))).toContain(
-      'Not updated from Bitrix for over a day. Check the lead in Bitrix before you rely on it.',
+      'Not updated from Bitrix for over a day. Check the Lead in Bitrix before you rely on it.',
     );
   });
 

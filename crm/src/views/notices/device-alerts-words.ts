@@ -9,29 +9,29 @@ import type { PushDeviceRow, PushDeviceState } from './device-alerts-types';
 export const MAX_PUSH_DEVICES = 10;
 
 export const DEVICE_ALERT_TEXT = {
-  heading: 'Alerts on this device',
-  what: 'Alerts reach this device even when the CRM is closed: urgent notices, new tasks and tasks assigned to you. They show the reference only, never names, phone numbers or amounts.',
-  switchOff: 'Alerts on devices are not switched on yet.',
-  turnOn: 'Turn on alerts on this device',
-  turnOff: 'Turn off on this device',
+  heading: 'Device alerts',
+  what: 'Alerts reach this device. They show the reference only, never names, phone numbers or amounts.',
+  switchOff: 'Device alerts are not on yet.',
+  turnOn: 'Switch on alerts on this device',
+  turnOff: 'Switch off on this device',
   test: 'Send a test alert',
   remove: 'Remove',
   devicesHeading: 'Your devices',
-  noDevices: 'No devices yet. Turn alerts on in the browser you use for work.',
+  noDevices: 'No devices. Switch on browser alerts.',
   loadFailed: 'Could not load your devices. Close and open the bell to try again.',
-  sharedComputer: 'On a shared computer, leave alerts off. Signing out removes this device.',
-  tooMany: 'You already have 10 devices. Remove one first.',
+  sharedComputer: 'Leave alerts off on shared computers.',
+  tooMany: '10 devices already. Remove one first.',
 } as const;
 
 /** One line saying what this browser can do now. */
 export function deviceStateLine(state: PushDeviceState): string {
   switch (state) {
     case 'unsupported':
-      return 'Not supported: this browser cannot show alerts when the CRM is closed. The bell still shows every notice.';
+      return 'This browser cannot show alerts when the CRM is closed. Use the bell.';
     case 'needs_home_screen':
-      return 'On iPhone, add TripNavigate to the Home Screen first (Share, then Add to Home Screen), open it from there and turn alerts on.';
+      return 'On iPhone, add TripNavigate to the Home Screen, then switch alerts on.';
     case 'blocked':
-      return 'Blocked by this browser. Allow notifications for this site in the browser settings, then turn alerts on again.';
+      return 'Blocked by this browser. Allow notifications in browser settings, then switch alerts on again.';
     case 'off':
       return 'Off on this device.';
     case 'on':
@@ -53,7 +53,7 @@ export function effectiveDeviceState(state: PushDeviceState, devices: readonly P
 export function testBlockedReason(devices: readonly PushDeviceRow[] | null, loadError: boolean): string | null {
   if (loadError) return 'Your devices did not load, so this device cannot be found.';
   if (devices === null) return 'Wait until your devices load.';
-  if (!devices.some((d) => d.thisDevice)) return 'This device is not in your list. Turn alerts on again.';
+  if (!devices.some((d) => d.thisDevice)) return 'This device is not in your list. Switch alerts on again.';
   return null;
 }
 

@@ -36,11 +36,11 @@ const KEYS = ['service_prices', 'sales_sends_voucher'] as const;
 const WORDS = {
   service_prices: {
     title: 'Price per service',
-    detail: 'New bookings are priced service by service. Bookings already started keep the Package price card.',
+    detail: 'New bookings are priced service by service. Started ones keep the Package price card.',
   },
   sales_sends_voucher: {
-    title: 'Sales sends hotel voucher',
-    detail: "Purchase makes the voucher available; the Deal's Sales person sends it when the Deal is fully paid.",
+    title: 'Hotel voucher',
+    detail: "Purchase makes the voucher ready. The Sales owner sends it once the Deal is fully paid.",
   },
 } as const;
 
@@ -75,7 +75,7 @@ describe('the two keys', () => {
 
   it('price per service never promises to re-price bookings already started (owner Q3)', () => {
     expect(SWITCH_WORDS.service_prices.on).toContain('Bookings already started keep the Package price card.');
-    expect(SWITCH_WORDS.service_prices.off).toContain('keep their prices and their card');
+    expect(SWITCH_WORDS.service_prices.off).toContain('keep their prices and card');
     // No amount, no selling word reaches Purchase through these words (they are shown on Settings only).
     expect(`${SWITCH_WORDS.sales_sends_voucher.on} ${SWITCH_WORDS.sales_sends_voucher.off}`).not.toMatch(/₹|paise|selling/);
   });
@@ -99,7 +99,7 @@ describe('the two keys', () => {
     if (merged.workflow === null || merged.workflow === 'unreadable') throw new Error('workflow section missing');
     const rows = featureRows(merged.workflow).rows;
     expect(rows.find((r) => r.key === 'service_prices')).toMatchObject({ state: 'on', title: 'Price per service' });
-    expect(rows.find((r) => r.key === 'sales_sends_voucher')).toMatchObject({ state: 'off', title: 'Sales sends hotel voucher' });
+    expect(rows.find((r) => r.key === 'sales_sends_voucher')).toMatchObject({ state: 'off', title: 'Hotel voucher' });
     if (main.workflow === null || main.workflow === 'unreadable') throw new Error('workflow section missing');
     for (const key of KEYS) {
       expect(featureRows(main.workflow).rows.find((r) => r.key === key)).toMatchObject({ state: 'unknown', control: { canChange: false } });
@@ -149,7 +149,7 @@ describe('frozen contract constants (8.1)', () => {
   });
 
   it('every gate code has its own reason line (contract 10.3); none names an amount', () => {
-    expect(NOT_READY_HINT_TEXT.balance_due).toBe('Balance still due. The voucher can be sent when the Deal is fully paid.');
+    expect(NOT_READY_HINT_TEXT.balance_due).toBe('Voucher can be sent once the Deal is fully paid.');
     expect(NOT_READY_HINT_TEXT.payment_to_check).toBe('A payment is waiting for Accounts to check.');
     expect(NOT_READY_HINT_TEXT.cheque_not_cleared).toBe('A cheque has not cleared yet.');
     expect(NOT_READY_HINT_TEXT.not_approved).toBe('Accounts has not approved this package yet.');

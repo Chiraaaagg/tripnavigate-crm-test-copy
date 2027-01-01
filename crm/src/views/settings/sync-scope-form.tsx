@@ -75,7 +75,7 @@ export function SyncScopeSection({
             <CardTitle id="sync-scope-heading">{SYNC_SCOPE_TEXT.section}</CardTitle>
             <CardDescription>{SYNC_SCOPE_TEXT.untickWarning}</CardDescription>
           </div>
-          {model ? <SettingStateBadge state={model.autoSync} label="Automatic updates from Bitrix" word={`Automatic updates: ${model.autoSync === 'on' ? 'On' : model.autoSync === 'off' ? 'Off' : 'Unknown'}`} /> : null}
+          {model ? <SettingStateBadge state={model.autoSync} label="Bitrix updates" word={`Automatic updates: ${model.autoSync === 'on' ? 'On' : model.autoSync === 'off' ? 'Off' : 'Not known'}`} /> : null}
         </CardHeader>
         <CardBody className="flex flex-col gap-4">
           {!installed ? (
@@ -108,7 +108,7 @@ export function SyncScopeSection({
                 ) : null}
               </div>
               {directoryError ? (
-                <Notice tone="danger" role="alert" title="Bitrix pipelines could not be loaded">
+                <Notice tone="danger" role="alert" title="Bitrix pipelines did not load">
                   <p className="wrap-break-word">{directoryError}</p>
                 </Notice>
               ) : null}
@@ -238,7 +238,7 @@ function SyncScopeForm({
         ) : null}
       </div>
 
-      <HandForm action={previewAction} onSubmit={startReview} noValidate aria-label="Change which deals come in from Bitrix" className="flex flex-col gap-4">
+      <HandForm action={previewAction} onSubmit={startReview} noValidate aria-label="Change incoming Deals" className="flex flex-col gap-4">
         <div className="flex flex-col gap-3" data-slot="sync-pipelines">
           {fieldError('categoryIds') ? <p className="m-0 text-sm font-medium text-status-danger" role="alert">{fieldError('categoryIds')}</p> : null}
           {fieldError('stageIds') ? <p className="m-0 text-sm font-medium text-status-danger" role="alert">{fieldError('stageIds')}</p> : null}
@@ -256,7 +256,7 @@ function SyncScopeForm({
                     label={`Pipeline: ${p.name}`}
                   />
                 </legend>
-                <p className="m-0 text-sm text-quiet">New deals are taken from the ticked stages. Deals already in the CRM keep following Bitrix to any stage (won and lost included).</p>
+                <p className="m-0 text-sm text-quiet">New Deals come from ticked stages, and existing Deals follow Bitrix anywhere.</p>
                 <ul className="m-0 grid list-none gap-2 p-0 sm:grid-cols-2" aria-label={`Stages of ${p.name}`}>
                   {p.stages.map((st) => (
                     <li key={st.id} className="m-0">
@@ -292,7 +292,7 @@ function SyncScopeForm({
           <ChoiceGroup
             id={`${id}-auto`}
             legend={SYNC_SCOPE_TEXT.autoSync}
-            hint={model.autoSync === 'unknown' ? 'The current state could not be read, so nothing is chosen. Choose On or Off.' : undefined}
+            hint={model.autoSync === 'unknown' ? 'Current status did not load, so nothing is chosen. Choose On or Off.' : undefined}
             error={autoError ?? fieldError('syncEnabled')}
           >
             <Radio
@@ -323,7 +323,7 @@ function SyncScopeForm({
           <Button type="submit" variant="primary" loading={previewPending} disabled={previewPending}>
             {previewPending ? SYNC_SCOPE_TEXT.counting : SYNC_SCOPE_TEXT.reviewButton}
           </Button>
-          <span className="text-sm text-quiet">The CRM counts the deals first. Nothing is saved until you confirm with a reason.</span>
+          <span className="text-sm text-quiet">The CRM counts the Deals first, and saves only after your reason.</span>
         </div>
       </HandForm>
 
@@ -335,8 +335,8 @@ function SyncScopeForm({
           initialReason={reopen.reason}
           initialResult={reopen.refusal ? { ok: false, message: reopen.refusal } : null}
           title={SYNC_SCOPE_TEXT.reviewTitle}
-          effect={lines.hides ?? 'Which deals come in changes as listed below.'}
-          affected="Everyone: it changes which deals are in the CRM."
+          effect={lines.hides ?? 'Which Deals come in changes as listed below.'}
+          affected="Everyone: it changes which Deals are in the CRM."
           confirmLabel={lines.confirmLabel}
           tone={lines.hides ? 'danger' : 'primary'}
           reason="required"

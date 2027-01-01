@@ -52,7 +52,7 @@ const FILE = 'br-conflict.real.e2e.ts';
  * src/views/booking-form/autosave-queue.tsx, slice S3). A literal here: the
  * view module is client code and is not on this branch before S3 merges.
  */
-const CARD_W9C = 'Someone changed this part after you opened it. Reload the page to see the latest; your typed changes here will be lost.';
+const CARD_W9C = 'Someone changed this part after you opened it. Reload to see it. What you typed here will be lost.';
 const requested = requestedBrFile(FILE);
 
 test.use({ trace: 'retain-on-failure', screenshot: 'on', video: 'off', actionTimeout: 20_000, navigationTimeout: 45_000 });

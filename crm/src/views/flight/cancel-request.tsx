@@ -52,11 +52,11 @@ export function CancelPaymentRequest({
           returnFocus={opener}
           onOpenChange={setOpen}
           title={`Cancel payment request ${name}?`}
-          description="Accounts will no longer see it. You can raise a new request later."
-          primaryLabel="Cancel the request"
+          description="Accounts will no longer see it, and you can ask again later."
+          primaryLabel="Cancel request"
           pendingLabel="Cancelling…"
           danger
-          cancelLabel="Keep the request"
+          cancelLabel="Keep request"
           action={action}
           initialState={initialState}
           onDone={(r) => {

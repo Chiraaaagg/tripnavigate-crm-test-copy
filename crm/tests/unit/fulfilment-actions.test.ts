@@ -13,10 +13,11 @@ const upload = vi.fn();
 const remove = vi.fn();
 const adminFactory = vi.fn();
 const revalidatePath = vi.fn();
+const refresh = vi.fn();
 
 vi.mock('@/modules/identity/server/session', () => ({ requireStaff: () => requireStaff() }));
 vi.mock('@/lib/supabase/admin', () => ({ createSupabaseAdminClient: () => adminFactory() }));
-vi.mock('next/cache', () => ({ revalidatePath: (p: string) => revalidatePath(p) }));
+vi.mock('next/cache', () => ({ revalidatePath: (p: string) => revalidatePath(p), refresh: () => refresh() }));
 
 const actions = await import('@/modules/fulfilment/server/actions');
 
@@ -278,7 +279,7 @@ describe('confirmBookingAction', () => {
     const result = await actions.confirmBookingAction(null, form(fields));
     expect(result.ok && result.data).toEqual({ outcome: 'existing', taskId: TASK, versionId: VERSION });
     // Never claims the hotel is booked (P3-15).
-    expect(result.ok && result.message).toContain('The hotel is not booked yet.');
+    expect(result.ok && result.message).toContain('the hotel is not booked.');
   });
 
   it('not_ready returns the repair list from booking_readiness', async () => {
@@ -312,7 +313,9 @@ describe('claimPurchaseTaskAction', () => {
     rpcReplies({ purchase_task_claim: { data: { taskId: TASK, status: 'in_progress', assignedToYou: true, alreadyYours: true } } });
     const result = await actions.claimPurchaseTaskAction(null, form({ taskId: TASK }));
     expect(result).toMatchObject({ ok: true, message: 'This task is already yours.' });
-    expect(revalidatePath).toHaveBeenCalledWith(`/app/purchase/${TASK}`);
+    // Speed part F: a claim shows itself with refresh(), not revalidatePath (spd-cache-refresh.test.ts).
+    expect(refresh).toHaveBeenCalledTimes(1);
+    expect(revalidatePath).not.toHaveBeenCalled();
   });
 
   it('task_conflict for a task someone else took', async () => {

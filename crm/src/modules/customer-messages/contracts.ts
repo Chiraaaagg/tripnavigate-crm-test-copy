@@ -93,12 +93,12 @@ export const MESSAGE_STATUS_WORDS: Readonly<Record<MessageStatus, string>> = Obj
   failed: 'Failed',
   skipped: 'Skipped',
   stopped: 'Stopped',
-  unknown: 'Not sure it was sent',
+  unknown: 'Maybe not sent',
 });
 
 export const SKIP_REASON_TEXT: Readonly<Record<SkipReason, string>> = Object.freeze({
-  test_deal: 'Test Deal: nothing is sent to customers.',
-  not_in_pilot: 'This Deal is not on the pilot list.',
+  test_deal: 'Test Deal. Nothing is sent to customers.',
+  not_in_pilot: 'This Deal is not on the trial list.',
   no_contact: 'No confirmed contact for this channel.',
   channel_off_on_deal: 'This channel is switched off on the Deal.',
   opted_out: 'The customer replied STOP on WhatsApp.',
@@ -115,10 +115,10 @@ export const SEND_ERROR_TEXT: Readonly<Record<SendErrorCode, string>> = Object.f
   provider_error: 'The provider had a problem.',
   network: 'The provider could not be reached.',
   bad_response: 'The provider gave an unexpected answer.',
-  bounced: 'The e-mail bounced.',
+  bounced: 'The email bounced.',
   invalid_number: 'The WhatsApp number is not valid.',
   expired: 'The message could not be sent in time.',
-  unknown_outcome: 'No answer from the provider: check with the customer before sending again.',
+  unknown_outcome: 'No answer from the provider. Check with the customer before sending again.',
 });
 
 /** Refusal tokens of the customer message commands and their SQLSTATE (section 13). */
@@ -152,7 +152,7 @@ export const MESSAGE_ERROR_TEXT: Readonly<Record<MessageErrorCode | 'session' | 
   task_closed: 'This task is closed.',
   already_recorded: 'This file already belongs to another passenger or flight.',
   feature_off: 'Sending hotel vouchers from the Deal is switched off. Nothing was sent.',
-  upload_failed: 'The file could not be saved. Please try again.',
+  upload_failed: 'The file could not be saved. Try again.',
   session: 'Your session ended. Sign in again.',
 });
 
@@ -164,7 +164,7 @@ export const NOT_READY_HINT_TEXT: Readonly<Record<string, string>> = Object.free
   cancelled: 'This booking is being cancelled.',
   payment_to_check: 'A payment is waiting for Accounts to check.',
   cheque_not_cleared: 'A cheque has not cleared yet.',
-  balance_due: 'Balance still due. The voucher can be sent when the Deal is fully paid.',
+  balance_due: 'Voucher can be sent once the Deal is fully paid.',
 });
 
 export const NOT_FOUND_DEAL_TEXT = 'No Deal with this reference in this company.';
@@ -178,12 +178,12 @@ export const NOT_FOUND_DEAL_TEXT = 'No Deal with this reference in this company.
 export const VOUCHER_READY_TEXT = Object.freeze({
   created: 'Voucher marked ready for the customer.',
   existing: 'This voucher is already marked ready.',
-  drained: 'Queued for the customer.',
-  salesSends: 'Voucher marked ready. Sales will send it.',
+  drained: 'Waiting to send to the customer.',
+  salesSends: 'Voucher ready for Sales to send',
 } as const);
 
 /** Boarding pass stored (and queued) but the passenger / flight link was refused: no re-upload. */
-export const BOARDING_PASS_NOT_LINKED_TEXT = 'Saved and sent; not linked to this passenger.';
+export const BOARDING_PASS_NOT_LINKED_TEXT = 'Saved and sent, not linked to this passenger.';
 
 export const MESSAGE_UNKNOWN_OUTCOME_TEXT = 'Something went wrong. Reload the page to see what was saved.';
 
@@ -284,10 +284,10 @@ export interface DealHotelVoucherSendResult {
 /** Issues batch 6 (contract 10.3): result texts of "Send to customer" on the Deal's "Hotel vouchers" card. */
 export const VOUCHER_SEND_TEXT = {
   queued: 'Sent to the customer.',
-  message_off: 'The hotel voucher message is switched Off in Settings. Nothing was sent.',
-  already_sent: 'These vouchers were already sent. Nothing new was sent.',
-  not_deliverable: 'Not sent: the customer has no usable email or WhatsApp, or has opted out.',
-  failed: 'Not sent: the message could not be queued. Try again.',
+  message_off: 'Voucher message is off. Nothing sent.',
+  already_sent: 'Vouchers were already sent. Nothing new was sent.',
+  not_deliverable: 'Not sent. Customer has no working email or WhatsApp, or has opted out.',
+  failed: 'Message not sent. Try again.',
 } as const;
 
 /** The line shown after "Send to customer": "Sent to the customer." only when a message was really queued. */

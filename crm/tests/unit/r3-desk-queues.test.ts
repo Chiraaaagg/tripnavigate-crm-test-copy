@@ -147,11 +147,11 @@ describe('Flight queue model', () => {
     const [notTaken, mine, colleague, done, changed] = GROUPS;
     // Declutter DC3: a not-taken row takes the Deal's flights in one press (P's QueueTakeButton; the words are hidden beside it).
     expect(flightRowNext(notTaken!)).toEqual({
-      text: 'Take these flights',
+      text: 'Take task',
       take: true,
-      button: { label: 'Take', href: `/app/flight/deals/${notTaken!.dealId}`, primary: true },
+      button: { label: 'Take task', href: `/app/flight/deals/${notTaken!.dealId}`, primary: true },
     });
-    expect(flightRowNext(notTaken!, false)).toEqual({ text: 'Take these flights' });
+    expect(flightRowNext(notTaken!, false)).toEqual({ text: 'Take task' });
     expect(flightRowNext({ ...notTaken!, canTake: false }).button).toBeUndefined();
     expect(flightRowNext(mine!)).toEqual({ text: 'Mark the flights done', button: { label: 'Continue', href: '/app/flight/deals/deal-SYN-1?tab=work' } });
     expect(flightRowNext(colleague!)).toEqual({ text: 'Colleague works on these flights' });
@@ -225,7 +225,7 @@ describe('Visa queue model', () => {
     const [mine, open, colleague, done] = VQ.tasks;
     expect(visaRowNext(mine!)).toEqual({ text: 'Receive each passenger’s documents and set the appointment date', button: { label: 'Continue', href: '/app/visa/v-V-1?tab=work' } });
     // Declutter DC3: the open row takes the task in place ("Take").
-    expect(visaRowNext(open!)).toMatchObject({ text: 'Take this task', take: true, button: { label: 'Take', href: '/app/visa/v-V-2', primary: true } });
+    expect(visaRowNext(open!)).toMatchObject({ text: 'Take task', take: true, button: { label: 'Take task', href: '/app/visa/v-V-2', primary: true } });
     expect(visaRowNext(colleague!)).toEqual({ text: 'Colleague works on this task' });
     expect(visaRowNext(done!)).toEqual({ text: 'Nothing waiting' });
   });

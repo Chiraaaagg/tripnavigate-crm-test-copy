@@ -176,7 +176,7 @@ export function CreateSupplierForm({ entities }: { entities: Array<{ id: string;
   const [state, action] = useActionState(guard(createSupplierAction), null);
   const keepValues = useKeepValuesOnFailure(state);
   return (
-    <form onSubmit={keepValues} action={action} noValidate aria-label="Add a supplier">
+    <form onSubmit={keepValues} action={action} noValidate aria-label="Add supplier">
       <ProcResultMessage result={state} />
       {entities.length === 1 ? (
         <input type="hidden" name={PFIELD.entityId} value={entities[0]!.id} />
@@ -224,7 +224,7 @@ export function AddBeneficiaryForm({ supplierId }: { supplierId: string }) {
   const keepValues = useKeepValuesOnFailure(state);
   const requestId = useRequestId(state);
   return (
-    <form onSubmit={keepValues} key={requestId} action={action} noValidate aria-label="Record bank details" autoComplete="off">
+    <form onSubmit={keepValues} key={requestId} action={action} noValidate aria-label="Add bank details" autoComplete="off">
       <ProcResultMessage result={state} />
       <input type="hidden" name={PFIELD.supplierId} value={supplierId} />
       <input type="hidden" name={PFIELD.requestId} value={requestId} />
@@ -250,7 +250,7 @@ export function AddBeneficiaryForm({ supplierId }: { supplierId: string }) {
         </div>
       </div>
       <SubmitButton pendingLabel="Recording…" variant="secondary">
-        Record bank details
+        Add bank details
       </SubmitButton>
     </form>
   );
@@ -275,12 +275,12 @@ export function AddQuoteForm({
   if (suppliers.length === 0) {
     return (
       <p className="note info">
-        No active hotel supplier yet. <Link href="/app/purchase/suppliers">Add a supplier</Link> first, then come back.
+        No active hotel supplier yet. <Link href="/app/purchase/suppliers">Add supplier</Link> first, then come back.
       </p>
     );
   }
   return (
-    <form onSubmit={keepValues} key={requestId} action={action} noValidate aria-label="Add a supplier offer">
+    <form onSubmit={keepValues} key={requestId} action={action} noValidate aria-label="Add supplier offer">
       <ProcResultMessage result={state} />
       <input type="hidden" name={PFIELD.taskId} value={taskId} />
       <input type="hidden" name={PFIELD.requestId} value={requestId} />
@@ -308,7 +308,7 @@ export function AddQuoteForm({
           <input id="quote-meal" name={PFIELD.mealPlan} maxLength={60} />
         </div>
         <div className="field">
-          <label htmlFor="quote-cost">Supplier price for the stay (₹)</label>
+          <label htmlFor="quote-cost">Supplier price for stay (₹)</label>
           <input id="quote-cost" name={PFIELD.quotedCostRupees} inputMode="decimal" required />
         </div>
         <div className="field">
@@ -362,11 +362,11 @@ export function ProposeCostForm({
   const requestId = useRequestId(state);
   if (openQuotes.length === 0) return <p className="note info">Add an open supplier offer before proposing a cost.</p>;
   return (
-    <form onSubmit={keepValues} key={requestId} action={action} noValidate aria-label="Propose a cost">
+    <form onSubmit={keepValues} key={requestId} action={action} noValidate aria-label="Send cost for approval">
       <ProcResultMessage result={state} />
       {state && !state.ok && state.code === 'version_changed' ? (
         <p className="mb-0">
-          <Link href={`/app/purchase/${taskId}`}>Load the latest costs</Link>
+          <Link href={`/app/purchase/${taskId}`}>Load latest costs</Link>
         </p>
       ) : null}
       <input type="hidden" name={PFIELD.taskId} value={taskId} />
@@ -396,11 +396,11 @@ export function ProposeCostForm({
         </div>
       </div>
       <div className="field">
-        <label htmlFor="cost-note">Note</label>
+        <label htmlFor="cost-note">Remarks</label>
         <textarea id="cost-note" name={PFIELD.note} maxLength={500} rows={2} />
       </div>
-      <SubmitButton pendingLabel="Proposing…" variant="secondary">
-        Propose cost
+      <SubmitButton pendingLabel="Sending…" variant="secondary">
+        Send cost
       </SubmitButton>
     </form>
   );
@@ -413,9 +413,9 @@ export function UploadPurchaseFileForm({ taskId, fileCount, onlyKind }: { taskId
   const [kind, setKind] = useState<PurchaseEvidenceKind>(onlyKind ?? 'supplier_confirmation');
   // Submitted by hand (no React reset, so the kind stays as chosen); the file input empties after a save.
   const savedKey = useSavedKey(state);
-  if (fileCount >= 10) return <p className="note info">You have uploaded the maximum of 10 files. Remove one to add another.</p>;
+  if (fileCount >= 10) return <p className="note info">Maximum 10 files. Remove one to add another.</p>;
   return (
-    <HandForm action={action} noValidate aria-label="Upload a Purchase file">
+    <HandForm action={action} noValidate aria-label="Upload Purchase file">
       <ProcResultMessage result={state} />
       <input type="hidden" name={PFIELD.taskId} value={taskId} />
       <div className="form-grid">
@@ -463,7 +463,7 @@ export function RemovePurchaseFileForm({ taskId, evidenceId, fileName }: { taskI
 }
 
 /** Shown under a refusal: the typed reference stays, and resubmitting the same reference is the same request. */
-export const SUPPLIER_REFERENCE_KEPT_TEXT = 'Your reference is still in the field. Check it, fix what the message says, then record again.';
+export const SUPPLIER_REFERENCE_KEPT_TEXT = 'Your reference is still in the field. Fix what the message says, then record again.';
 
 /**
  * Supplier confirmation (Milestone A §7). The reference input is controlled:
@@ -509,7 +509,7 @@ export function ConfirmSupplierForm({
   const T = SUPPLIER_CONFIRM_DIALOG_TEXT;
   return (
     <ConfirmDialog
-      triggerLabel="Record supplier confirmation"
+      triggerLabel="Add supplier confirmation"
       title={T.title}
       cancelLabel={T.cancelLabel}
       defaultOpen={defaultOpen || (state !== null && !state.ok)}
@@ -586,7 +586,7 @@ export function ApproveBeneficiaryForm({ supplierId, revisionNo }: { supplierId:
       <input type="hidden" name={PFIELD.revisionNo} value={revisionNo} />
       <SubmitButton pendingLabel="Approving…" variant="secondary">
         {A1_TEXT.approveBankLabel}
-        <span className="visually-hidden"> (revision {revisionNo})</span>
+        <span className="visually-hidden"> (version {revisionNo})</span>
       </SubmitButton>
       <SmallResult state={state} />
     </form>
@@ -614,12 +614,12 @@ export function ApproveOverBudgetForm({ taskId, versionNo }: { taskId: string; v
 export function ReleaseTaskForm({ taskId }: { taskId: string }) {
   const [state, action] = useActionState(guard(releaseTaskAction), null);
   return (
-    <form action={action} noValidate aria-label="Hand the task back">
+    <form action={action} noValidate aria-label="Give task back">
       <input type="hidden" name={PFIELD.taskId} value={taskId} />
       <p id="release-help" className="hint mb-0">
         {A1_TEXT.releaseHelp}
       </p>
-      <SubmitButton pendingLabel="Handing back…" variant="secondary" describedBy="release-help">
+      <SubmitButton pendingLabel="Giving back…" variant="secondary" describedBy="release-help">
         {A1_TEXT.releaseLabel}
       </SubmitButton>
       <SmallResult state={state} />
@@ -640,7 +640,7 @@ export function ReassignTaskForm({
   const keepValues = useKeepValuesOnFailure(state);
   if (candidates.length === 0) return <p className="note info">{A1_TEXT.reassignNobody}</p>;
   return (
-    <form onSubmit={keepValues} action={action} noValidate aria-label="Reassign task">
+    <form onSubmit={keepValues} action={action} noValidate aria-label="Move to colleague">
       <SmallResult state={state} />
       <input type="hidden" name={PFIELD.taskId} value={taskId} />
       <input type="hidden" name={PFIELD.expectedAssigneeId} value={expectedAssigneeId} />
@@ -657,7 +657,7 @@ export function ReassignTaskForm({
           ))}
         </select>
       </div>
-      <SubmitButton pendingLabel="Reassigning…" variant="secondary">
+      <SubmitButton pendingLabel="Moving…" variant="secondary">
         {A1_TEXT.reassignLabel}
       </SubmitButton>
     </form>
@@ -705,7 +705,7 @@ export function MoveFinishedTaskForm({
       }}
       action={action}
       noValidate
-      aria-label="Move this booked work"
+      aria-label="Move booked work"
     >
       <SmallResult state={state} />
       <input type="hidden" name={PFIELD.taskId} value={taskId} />
@@ -724,9 +724,9 @@ export function MoveFinishedTaskForm({
         </select>
       </div>
       <div className="field">
-        <label htmlFor="move-reason">Why are you moving this work?</label>
+        <label htmlFor="move-reason">Reason for moving</label>
         <span id="move-reason-hint" className="hint">
-          10 to 300 characters. Staff who review the history can read it.
+          10 to 300 characters, and staff who check History can read it.
         </span>
         <textarea
           id="move-reason"

@@ -38,7 +38,7 @@ export function BookNowMessagePrefsCard({ prefs, action }: { prefs: BookNowPrefs
       <section aria-labelledby="book-message-prefs-heading">
         <CardHeader>
           <div className="min-w-0">
-            <CardTitle id="book-message-prefs-heading">Messages to the customer</CardTitle>
+            <CardTitle id="book-message-prefs-heading">Messages to customer</CardTitle>
             <CardDescription>Saved on the Deal, separate from the booking. Every message is in English.</CardDescription>
           </div>
           <MessageSquareText aria-hidden="true" className="size-4 text-faint" />
@@ -63,7 +63,7 @@ export function BookNowMessagePrefsCard({ prefs, action }: { prefs: BookNowPrefs
               idPrefix="book-prefs"
               defaultLanguage={prefs.language}
               defaultSameAsMobile={prefs.whatsappSameAsMobile}
-              mobileHint={prefs.whatsappMasked ? `WhatsApp now: ${prefs.whatsappMasked}` : 'The mobile number on the booking.'}
+              mobileHint={prefs.whatsappMasked ? `WhatsApp now: ${prefs.whatsappMasked}` : 'The phone number on the booking.'}
               errorField={field}
             />
             <div className="flex flex-col items-start gap-2">
@@ -77,10 +77,10 @@ export function BookNowMessagePrefsCard({ prefs, action }: { prefs: BookNowPrefs
                     if (cmd.pending) e.preventDefault();
                   }}
                 >
-                  {cmd.pending ? 'Saving…' : 'Save message settings'}
+                  {cmd.pending ? 'Saving…' : 'Save settings'}
                 </Button>
               ) : (
-                <p className="m-0 text-sm text-quiet">Only the Sales owner or the branch Manager can change these.</p>
+                <p className="m-0 text-sm text-quiet">Only the Sales owner or the Manager can change these.</p>
               )}
               <DeskResultLine state={cmd.state} okTitle="Saved" />
               {cmd.state && !cmd.state.ok && isSessionEnded(cmd.state as { code?: string; message?: string }) ? <SignInNewTabLink /> : null}
@@ -96,7 +96,7 @@ export function BookNowMessagePrefsCard({ prefs, action }: { prefs: BookNowPrefs
 export function BookNowMessagePrefsUnavailable() {
   return (
     <Notice tone="warning" role="status" className="mt-4.5">
-      <p>Message settings could not be loaded. You can set them later on the Deal page.</p>
+      <p>Message settings did not load. Set them later on the Deal page.</p>
     </Notice>
   );
 }

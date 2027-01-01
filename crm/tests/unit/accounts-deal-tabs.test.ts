@@ -118,14 +118,14 @@ describe('Accounts deal header "Next:" (R4, declutter DC4 words)', () => {
 
   it('only the recorder (receipt_one_person Off): no button, says another Accounts person checks', () => {
     const next = accountsDealNext(deal({ receipts: [waitingOwn] }), 'receipts', hrefOf)!;
-    expect(next.text).toBe('another Accounts person checks the receipt waiting on this deal.');
+    expect(next.text).toBe('someone else in Accounts checks the receipt waiting on this Deal.');
     expect(next.button).toBeUndefined();
   });
 
   it('the package, then returned, then nothing waiting; billing is checked by the approval', () => {
     expect(accountsDealNext(deal({ billing: null, review: 'pending' }), 'receipts', hrefOf)!.button).toEqual({ label: 'Add billing details', href: '/x?tab=package' });
     expect(accountsDealNext(deal({ billing: null, review: 'pending' }), 'package', hrefOf)!.button).toEqual({ label: 'Add billing details', jumpTo: 'fin-billing-section' });
-    expect(accountsDealNext(deal({ review: 'pending' }), 'package', hrefOf)!.button).toEqual({ label: 'Open the package', jumpTo: 'fin-booking-section' });
+    expect(accountsDealNext(deal({ review: 'pending' }), 'package', hrefOf)!.button).toEqual({ label: 'Open package', jumpTo: 'fin-booking-section' });
     expect(accountsDealNext(deal({ billing: 'draft' }), 'package', hrefOf)!.button).toBeUndefined();
     expect(accountsDealNext(deal({ review: 'returned' }), 'receipts', hrefOf)!.button).toBeUndefined();
     const nothing = accountsDealNext(deal(), 'receipts', hrefOf)!;

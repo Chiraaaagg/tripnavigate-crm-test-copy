@@ -1,5 +1,6 @@
 import 'server-only';
 import { refresh } from 'next/cache';
+import { headers } from 'next/headers';
 import { BOOK_SAVE_REFRESH_MODE } from '../book-refresh';
 import { BookingCommandError, type RpcClient } from '../commands';
 import { bookingFormGet } from '../b11-commands';
@@ -80,13 +81,14 @@ export async function failWithConflict(
 
 /**
  * What a Book now action did, for the re-render after it (booking reliability
- * B1-6). 'draft_save': autosaves, drawer saves, ID-proof attach and remove,
- * fares, and the fresh view after a refused draft save; they follow
- * BOOK_SAVE_REFRESH_MODE. 'status_change': start, submit, revision, discard
- * and the like keep today's revalidatePath calls, because other pages and
- * desks must see them.
+ * B1-6). 'draft_save': autosaves, drawer saves, ID-proof attach and remove and
+ * fares that were stored. 'draft_refused': the fresh view after a draft save
+ * that was refused, or stored only in part. Both follow
+ * BOOK_SAVE_REFRESH_MODE; only 'draft_save' leaves the menu counts out.
+ * 'status_change': start, submit, revision, discard and the like keep today's
+ * revalidatePath calls, because other pages and desks must see them.
  */
-export type BookRefreshKind = 'draft_save' | 'status_change';
+export type BookRefreshKind = 'draft_save' | 'draft_refused' | 'status_change';
 
 /**
  * The one re-render after a draft save. 'server': refresh() from next/cache
@@ -94,7 +96,61 @@ export type BookRefreshKind = 'draft_save' | 'status_change';
  * answer (one render, no revalidatePath, so the client router cache and the
  * menu-link prefetches are left alone). 'client': nothing here; the screen
  * calls router.refresh() itself. Never both.
+ *
+ * With 'keep_menu_counts' it also marks this request as "only a draft was
+ * saved", so the staff frame leaves the menu counts out of that re-render
+ * (isDraftSaveRender below). Only a save that was stored may say so. After a
+ * refusal somebody else may have changed the booking, possibly its status, so
+ * the counts are read again: that is what happens when nothing is said.
  */
-export function refreshAfterDraftSave(): void {
-  if (BOOK_SAVE_REFRESH_MODE === 'server') refresh();
+export function refreshAfterDraftSave(menu: 'read_menu_counts' | 'keep_menu_counts' = 'read_menu_counts'): void {
+  if (BOOK_SAVE_REFRESH_MODE !== 'server') return;
+  if (menu === 'keep_menu_counts') markDraftSave();
+  refresh();
+}
+
+/**
+ * Requests whose action only saved a draft. The key is the object headers()
+ * gives: Next keeps one per request and uses the same request store for the
+ * action and for the render in its answer, and every other request has its
+ * own. A WeakSet, so nothing outlives the request and nothing about a person
+ * is kept. On globalThis because the action and the frame can be in separate
+ * server bundles of one process.
+ *
+ * If Next ever gave the render another object, the mark would not be found
+ * and the counts would be read as before: the safe direction.
+ */
+const DRAFT_SAVES = Symbol.for('tripnavigate.book-now.draft-saves');
+
+function draftSaves(): WeakSet<object> {
+  const store = globalThis as typeof globalThis & { [DRAFT_SAVES]?: WeakSet<object> };
+  return (store[DRAFT_SAVES] ??= new WeakSet<object>());
+}
+
+function markDraftSave(): void {
+  try {
+    // Not awaited (the callers are not async here): the promise is already settled, so the mark is set before the
+    // action answers, and the frame looks only after its own session check.
+    headers().then(
+      (request) => void draftSaves().add(request),
+      () => undefined,
+    );
+  } catch {
+    // Outside a request (a unit test): nothing to mark.
+  }
+}
+
+/**
+ * True while rendering the answer of an action that only saved a booking
+ * draft. False on any doubt, and for a form posted without the page's script
+ * (no next-action header): that answer is a whole new page, which has no
+ * numbers to keep.
+ */
+export async function isDraftSaveRender(): Promise<boolean> {
+  try {
+    const request = await headers();
+    return draftSaves().has(request) && request.has('next-action');
+  } catch {
+    return false;
+  }
 }

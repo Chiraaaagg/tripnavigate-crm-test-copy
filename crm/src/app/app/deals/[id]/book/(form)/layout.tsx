@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { redirect } from 'next/navigation';
 import { WorkErrorBoundary } from '@/components/WorkErrorBoundary';
+import { isDeskOnlyViewer } from '@/modules/deals/workspace';
 import { getVisibleDeal } from '@/modules/deals/server/queries';
 import { toPrefillUi } from '@/modules/fulfilment/prefill-ui';
 import { BOOK_NOW_NOT_INSTALLED, loadBookingForm } from '@/modules/fulfilment/server/book-form-load';
@@ -10,6 +11,7 @@ import { BookNowNotAvailableView } from '@/views/b11/book-views';
 import { BookingFormHost } from '@/views/booking-form/booking-form-host';
 import { OnePersonCheckProvider } from '@/views/b11/book-claims';
 import { loadDcAccountsSwitches } from '@/app/app/accounts/deals/[id]/dc-switches';
+import type { DealChangeRequests } from '@/modules/booking-changes/dto';
 import { loadChangePreview, loadDealChangeRequests } from '@/modules/booking-changes/server/queries';
 import type { DecisionAction } from '@/views/accounts/supplier-forms';
 import { changeModeView } from '@/views/booking-changes/adapt';
@@ -47,6 +49,10 @@ export default async function BookingFormLayout({ children, params }: { children
   const staff = await requireStaff();
   // Declutter: the reported-payment words follow receipt_one_person. This read never throws (a failure reads as Off).
   const switches = loadDcAccountsSwitches(staff);
+  // Started with the form read (speed work, 1 January 2027); used only once the form is known to be an open draft.
+  // Not started for a person who holds only desk roles: they wait for the form's own answer first, as before.
+  const readChanges = () => loadDealChangeRequests(staff, id).catch(() => null);
+  const earlyChanges = isDeskOnlyViewer(staff.access.memberships.map((m) => m.roleCode)) ? null : readChanges();
   let loaded;
   let deal;
   try {
@@ -63,14 +69,14 @@ export default async function BookingFormLayout({ children, params }: { children
   const { view } = loaded;
   if (view.version?.status !== 'draft') redirect(`/app/deals/${id}/book`);
   const ownerText = dealOwnerText(deal);
-  const vm = { ...loaded.vm, statusLine: { ...loaded.vm.statusLine, owner: ownerText ? `Owner: ${ownerText}` : null } };
+  const vm = { ...loaded.vm, statusLine: { ...loaded.vm.statusLine, owner: ownerText ? `Sales owner: ${ownerText}` : null } };
   const editable = view.canEdit && !view.dealNotActive;
   // Switch off (live now): no Bitrix values anywhere and no buttons; switch on: passive "From Bitrix" markers.
   const prefillUi = view.prefill && vm.prefillMode === 'auto' ? toPrefillUi(view.prefill, { target: 'booking', editable }) : null;
   // Issues batch 6 (contract 10.1): the flights tick read, only beside a card priced per service
   // (null for every other booking and for readers without the commercial right; never throws for them).
   const [changeMode, billFlights] = await Promise.all([
-    view.version ? changeModeFor(staff, id, view.version.versionId) : Promise.resolve(null),
+    view.version ? changeModeFor(staff, earlyChanges ?? readChanges(), view.version.versionId) : Promise.resolve(null),
     vm.pricingModel === 2 && vm.servicePrices ? loadBillFlightsChoice(staff, id).catch(() => null) : Promise.resolve(null),
   ]);
   // Declutter (owner answer Q17, 3 December 2026): the "Messages to the customer" card is no longer mounted
@@ -122,8 +128,8 @@ function BookingFormFrame({ banner, load, onePerson, children }: { banner: React
  * read means "no change mode" (the database still refuses edits outside the
  * request and a plain confirm of a change version: use_change_flow).
  */
-async function changeModeFor(staff: Awaited<ReturnType<typeof requireStaff>>, dealId: string, versionId: string): Promise<ChangeModeView | null> {
-  const changes = await loadDealChangeRequests(staff, dealId).catch(() => null);
+async function changeModeFor(staff: Awaited<ReturnType<typeof requireStaff>>, changesRead: Promise<DealChangeRequests | null>, versionId: string): Promise<ChangeModeView | null> {
+  const changes = await changesRead;
   const request = changes?.requests.find((r) => r.changeVersionId === versionId && (r.status === 'draft' || r.status === 'returned' || r.status === 'requested'));
   if (!request) return null;
   const preview = await loadChangePreview(staff, request.id).catch(() => null);

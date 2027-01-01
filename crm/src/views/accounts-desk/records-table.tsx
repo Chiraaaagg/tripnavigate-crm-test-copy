@@ -83,7 +83,7 @@ export function RecordsTable({
         setRows((r) => [...r, ...fresh]);
         setCursor(page.hasMore ? page.nextAfter : null);
       } catch {
-        setMoreError('The next rows could not be loaded. Try again.');
+        setMoreError('Next rows did not load, so try again.');
       }
     });
   };
@@ -113,8 +113,8 @@ export function RecordsTable({
           <TableHeader>
             <TableRow>
               <TableHead>Date</TableHead>
-              <TableHead>Record and deal</TableHead>
-              <TableHead>Department and supplier</TableHead>
+              <TableHead>Record and Deal</TableHead>
+              <TableHead>Team and supplier</TableHead>
               <TableHead numeric>Amount</TableHead>
               <TableHead>Status and Tally</TableHead>
               <TableHead>Files and originals</TableHead>
@@ -143,7 +143,7 @@ export function RecordsTable({
                     ) : null}
                   </div>
                 </TableCell>
-                <TableCell label="Department" className="align-top sm:min-w-32">
+                <TableCell label="Team" className="align-top sm:min-w-32">
                   <WhoCell row={row} />
                 </TableCell>
                 <TableCell label="Amount" numeric className="align-top">

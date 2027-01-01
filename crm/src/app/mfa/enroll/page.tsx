@@ -15,8 +15,8 @@ export default async function MfaEnrollPage() {
     if ((data?.totp ?? []).some((f) => f.status === 'verified')) redirect('/mfa/challenge');
   }
   return (
-    <AuthCard title="Set up your authenticator app">
-      <p>Every TripNavigate staff account must use an authenticator app. CRM data stays locked until this is done.</p>
+    <AuthCard title="Set up authenticator">
+      <p>CRM data stays locked until you set up an authenticator.</p>
       <MfaEnrollForm />
     </AuthCard>
   );

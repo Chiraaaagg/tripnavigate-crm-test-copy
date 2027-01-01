@@ -74,7 +74,7 @@ export function CommandButton({
   okText?: string;
   initialState?: DeskResult | null;
 }) {
-  if (!action || blockedReason) return <BlockedButton label={label} reason={blockedReason ?? 'Not available to you.'} variant={variant} ariaLabel={ariaLabel} />;
+  if (!action || blockedReason) return <BlockedButton label={label} reason={blockedReason ?? 'No access'} variant={variant} ariaLabel={ariaLabel} />;
   return <LiveCommandButton action={action} fields={fields} label={label} pendingLabel={pendingLabel} variant={variant} okTitle={okTitle} okText={okText} initialState={initialState} ariaLabel={ariaLabel} />;
 }
 
@@ -153,7 +153,7 @@ export function DialogAction({
   const [done, setDone] = useState<DeskResult | null>(null);
   const opener = useRef<HTMLButtonElement>(null);
   const resultId = useId();
-  if (!action || blockedReason) return <BlockedButton label={buttonLabel} reason={blockedReason ?? 'Not available to you.'} variant={buttonVariant === 'primary' ? 'primary' : 'secondary'} ariaLabel={ariaLabel} />;
+  if (!action || blockedReason) return <BlockedButton label={buttonLabel} reason={blockedReason ?? 'No access'} variant={buttonVariant === 'primary' ? 'primary' : 'secondary'} ariaLabel={ariaLabel} />;
   return (
     <span className="inline-flex max-w-full flex-col items-start gap-2">
       <Button ref={opener} type="button" variant={buttonVariant} size="sm" className={WRAP} onClick={() => setOpen(true)} aria-haspopup="dialog" aria-label={ariaLabel}>
@@ -198,7 +198,7 @@ export function DialogAction({
 /** Reason textarea (10..500 characters unless stated), kept after a refusal. */
 export function ReasonField({ id, label = 'Reason', hint, min = 10, max = 500, name = 'reason', defaultValue }: { id: string; label?: string; hint?: ReactNode; min?: number; max?: number; name?: string; defaultValue?: string }) {
   return (
-    <Field htmlFor={id} label={label} hint={hint ?? `${min} to ${max} characters. Saved with the change and shown in the history.`}>
+    <Field htmlFor={id} label={label} hint={hint ?? `${min} to ${max} characters, saved and shown in History.`}>
       <Textarea id={id} name={name} minLength={min} maxLength={max} required rows={3} defaultValue={defaultValue} aria-describedby={`${id}-hint`} />
     </Field>
   );

@@ -149,7 +149,7 @@ describe('importSummaryView', () => {
     const s = importSummaryView({ kind: 'hotel', fileName: 'hotels.csv', headers, mapping: m, validation, names: ['Lake View', 'Bad', 'Desert Camp', 'Lake View', 'Fort'], outcomes: [{ rowNo: 1, outcome: 'create' }, { rowNo: 3, outcome: 'update' }, { rowNo: 4, outcome: 'skipped_checked' }] });
     expect(s.counts).toEqual({ rows: 5, valid: 4, invalid: 1, duplicates: 1, creates: 2, updates: 1, unchanged: 0, skippedVerified: 1 });
     expect(s.invalidRows).toEqual([{ rowNo: 2, reasons: ['Star category must be a whole number from 1 to 7.', 'This row cannot be imported.'] }]);
-    expect(s.duplicateRows[0]!.text).toMatch(/nothing is merged by name/);
+    expect(s.duplicateRows[0]!.text).toMatch(/not merged/);
     expect(s.proposed).toEqual([
       { rowNo: 1, action: 'create', name: 'Lake View', changes: [] },
       { rowNo: 3, action: 'update', name: 'Desert Camp', changes: [] },

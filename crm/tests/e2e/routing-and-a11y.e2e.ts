@@ -18,7 +18,7 @@ test.describe('unauthenticated routing', () => {
     ]);
     await page.goto('/app/deals');
     await expect(page).toHaveURL(/\/session-expired$/);
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Your session has ended');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Session ended');
   });
 
   test('MFA, onboarding and recovery pages require a session', async ({ page }) => {
@@ -30,7 +30,7 @@ test.describe('unauthenticated routing', () => {
 
   test('sign-in links to the forgot-password page', async ({ page }) => {
     await page.goto('/sign-in');
-    await page.getByRole('link', { name: 'Forgot your password?' }).click();
+    await page.getByRole('link', { name: 'Forgot password?' }).click();
     await expect(page).toHaveURL(/\/forgot-password$/);
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Reset your password');
     await expect(page.getByLabel('Work email')).toBeVisible();
@@ -39,8 +39,8 @@ test.describe('unauthenticated routing', () => {
   test('session-ended page covers expiry and revocation without claiming instant provider deletion', async ({ page }) => {
     await page.goto('/session-expired');
     const main = page.locator('main');
-    await expect(main).toContainText('Sign out of all devices');
-    await expect(main).toContainText('authenticator recovery');
+    await expect(main).toContainText('Sign out everywhere');
+    await expect(main).toContainText('started an authenticator reset');
     await expect(main).toContainText('deactivated');
   });
 
@@ -54,7 +54,7 @@ test.describe('unauthenticated routing', () => {
     }
     for (const bad of ['type=signup&token_hash=synthetic_token_hash_0123456789', 'type=invite&token_hash=short', 'type=invite']) {
       await page.goto(`/auth/accept?${bad}`);
-      await expect(page.getByRole('heading', { level: 1 })).toHaveText('This link cannot be used');
+      await expect(page.getByRole('heading', { level: 1 })).toHaveText('Link not valid');
       await expect(page.locator('main').getByRole('alert')).toContainText('Error:');
       await expect(page.getByRole('button', { name: 'Continue' })).toHaveCount(0);
     }
@@ -63,31 +63,31 @@ test.describe('unauthenticated routing', () => {
   test('global sign-out with a provider failure says what was and was not done', async ({ page }) => {
     await page.goto('/signed-out?scope=global&provider=failed');
     const alert = page.locator('main').getByRole('alert');
-    await expect(alert).toContainText('Database access to CRM data was revoked for all of your sessions');
-    await expect(alert).toContainText('could not confirm signing out your other devices');
-    await expect(alert).toContainText('Sign out of all devices');
+    await expect(alert).toContainText('CRM access is closed on all your devices');
+    await expect(alert).toContainText('Sign-out on your other devices was not confirmed');
+    await expect(alert).toContainText('Sign out everywhere');
   });
 
   test('an unconfirmed local sign-out never claims the person signed out', async ({ page }) => {
     await page.goto('/signed-out?provider=failed');
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Sign-out not confirmed');
     const alert = page.locator('main').getByRole('alert');
-    await expect(alert).toContainText('this browser may still be signed in');
-    await expect(page.locator('main')).not.toContainText('You have been signed out');
+    await expect(alert).toContainText('This browser may still be signed in');
+    await expect(page.locator('main')).not.toContainText('Signed out on');
   });
 
   test('global sign-out wording is accurate', async ({ page }) => {
     await page.goto('/signed-out?scope=global');
     const main = page.locator('main');
-    await expect(main).toContainText('signed out here and on every other device');
-    await expect(main).toContainText('at their next request');
+    await expect(main).toContainText('Signed out on every device.');
+    await expect(main).toContainText('Other devices lose CRM access');
     await expect(main).not.toContainText(/instantly|immediately deleted|all tokens/i);
   });
 
   test('email links of other types are refused without a way to continue', async ({ page }) => {
     await page.goto('/auth/confirm?token_hash=abc&type=signup');
     await expect(page).toHaveURL(/\/(sign-in\?notice=link_invalid|auth\/accept\?)/);
-    await expect(page.locator('main')).toContainText(/That link is invalid or has expired\.|The link is incomplete or invalid\./);
+    await expect(page.locator('main')).toContainText(/This link is old or wrong\.|The link is incomplete or invalid\./);
     await expect(page.getByRole('button', { name: 'Continue' })).toHaveCount(0);
   });
 
@@ -209,7 +209,7 @@ test.describe('accessibility (axe, WCAG 2.2 A/AA rules)', () => {
     await expect(main).not.toContainText(/receipt/i);
     await expect(main).not.toContainText(/not available|unavailable/i);
     await page.goto('/preview/home-accounts');
-    await expect(page.getByRole('main')).toContainText('Receipts left unchecked');
+    await expect(page.getByRole('main')).toContainText('Receipts to verify');
     await expect(page.getByRole('main')).not.toContainText(/receipts.*not available/i);
   });
 
@@ -251,18 +251,18 @@ test.describe('staff security screens (preview gallery, synthetic props)', () =>
 
   test('admin staff page shows every recovery state and email status in text', async ({ page }) => {
     await page.goto('/preview/admin-staff-recovery');
-    const list = page.getByRole('list', { name: 'Staff in your entities' });
-    await expect(list).toContainText('Resetting their authenticator app — step 1 of 3: removing the old app');
-    await expect(list).toContainText('Resetting their authenticator app — step 1 of 3: removing the old app failed');
+    const list = page.getByRole('list', { name: 'Staff in your companies' });
+    await expect(list).toContainText('Authenticator reset · step 1 of 3: removing old authenticator');
+    await expect(list).toContainText('Authenticator reset · step 1 of 3 failed');
     await expect(list).toContainText('Attempts: 3');
-    await expect(list).toContainText('Resetting their authenticator app — step 2 of 3: waiting for their new app');
-    await expect(list).toContainText('Resetting their authenticator app — step 3 of 3: waiting for your confirmation');
-    await expect(list).toContainText('Authenticator app reset finished');
-    await expect(list).toContainText('Reset confirmed: removing their other authenticator apps is not finished');
-    await expect(list).toContainText('Reset confirmed: removing their other authenticator apps failed');
+    await expect(list).toContainText('Authenticator reset · step 2 of 3: waiting for new authenticator');
+    await expect(list).toContainText('Authenticator reset · step 3 of 3: waiting for you');
+    await expect(list).toContainText('Authenticator reset done');
+    await expect(list).toContainText('Reset confirmed · removing other authenticators not finished');
+    await expect(list).toContainText('Reset confirmed · removing other authenticators failed');
     // Plain words first; the stored code only behind "Details" (audit S10).
     await expect(staffRow(page, 'Synthetic Cleanup Failed')).toContainText('Last error: The sign-in service was not available.');
-    await expect(list).toContainText('Reset confirmed: the clean-up cannot finish');
+    await expect(list).toContainText('Reset confirmed · clean-up cannot finish');
     await expect(list).toContainText('Handed to the mail service at');
     await expect(staffRow(page, 'Synthetic Recovery Failed')).toContainText('Failed: The mail service refused the message.');
     await expect(list.getByText('smtp_rejected')).toBeHidden();
@@ -275,87 +275,87 @@ test.describe('staff security screens (preview gallery, synthetic props)', () =>
     let drawer = await openStaffAction(page, 'Synthetic Invited Staff', 'Resend invitation');
     await expect(drawer.getByRole('button', { name: 'Resend invitation' })).toBeVisible();
     await page.keyboard.press('Escape');
-    drawer = await openStaffAction(page, 'Synthetic Recovery Done', 'Send password reset email');
-    await expect(drawer.getByRole('button', { name: 'Send password reset email' })).toBeVisible();
+    drawer = await openStaffAction(page, 'Synthetic Recovery Done', 'Send reset email');
+    await expect(drawer.getByRole('button', { name: 'Send reset email' })).toBeVisible();
     await page.keyboard.press('Escape');
-    drawer = await openStaffAction(page, 'Synthetic Recovery Done', 'Start authenticator recovery');
-    const start = drawer.getByRole('button', { name: 'Start authenticator recovery' });
+    drawer = await openStaffAction(page, 'Synthetic Recovery Done', 'Start authenticator reset');
+    const start = drawer.getByRole('button', { name: 'Start authenticator reset' });
     await expect(start).toBeVisible();
-    await expect(start).toHaveAccessibleDescription(/immediately blocks every current session/);
+    await expect(start).toHaveAccessibleDescription(/on all devices at once/);
     await page.keyboard.press('Escape');
-    drawer = await openStaffAction(page, 'Synthetic Recovery Failed', 'Retry the authenticator recovery');
-    await expect(drawer.getByRole('button', { name: /Retry removing the old authenticator/ })).toBeVisible();
+    drawer = await openStaffAction(page, 'Synthetic Recovery Failed', 'Try authenticator reset again');
+    await expect(drawer.getByRole('button', { name: /Try removal again/ })).toBeVisible();
     await page.keyboard.press('Escape');
     // A provider step with no recorded result is reconciled on the same case, never restarted.
-    drawer = await openStaffAction(page, 'Synthetic Recovery Pending', 'Check the authenticator recovery');
-    const check = drawer.getByRole('button', { name: 'Check and finish removing the old authenticator for Synthetic Recovery Pending' });
+    drawer = await openStaffAction(page, 'Synthetic Recovery Pending', 'Check authenticator reset');
+    const check = drawer.getByRole('button', { name: 'Finish removal for Synthetic Recovery Pending' });
     await expect(check).toBeVisible();
-    await expect(check).toHaveAccessibleDescription(/does not start a new one/);
+    await expect(check).toHaveAccessibleDescription(/continues the same reset/);
     await page.keyboard.press('Escape');
     // Cleanup pending or failed: retry cleanup on the same case; no code, no new recovery.
     for (const who of ['Synthetic Cleanup Pending', 'Synthetic Cleanup Failed']) {
-      drawer = await openStaffAction(page, who, 'Retry removing other authenticators');
-      const retry = drawer.getByRole('button', { name: `Retry removing other authenticators for ${who}` });
+      drawer = await openStaffAction(page, who, 'Try removal again');
+      const retry = drawer.getByRole('button', { name: `Try removal again for ${who}` });
       await expect(retry).toBeVisible();
-      await expect(retry).toHaveAccessibleDescription(/do not need a new confirmation code/);
-      await expect(drawer.getByRole('button', { name: 'Start authenticator recovery' })).toHaveCount(0);
+      await expect(retry).toHaveAccessibleDescription(/keeps their new authenticator/);
+      await expect(drawer.getByRole('button', { name: 'Start authenticator reset' })).toHaveCount(0);
       await expect(drawer.getByLabel('Confirmation code')).toHaveCount(0);
       await page.keyboard.press('Escape');
     }
     // Cleanup refused by the database (registered authenticator missing): a new recovery is the only way on.
-    drawer = await openStaffAction(page, 'Synthetic Cleanup Stuck', 'Start authenticator recovery');
-    await expect(drawer.getByRole('note').filter({ hasText: 'Cleanup of the last recovery cannot finish' })).toBeVisible();
-    await expect(drawer.getByRole('button', { name: 'Start authenticator recovery' })).toBeVisible();
-    await expect(drawer.getByRole('button', { name: /Retry removing other authenticators/ })).toHaveCount(0);
+    drawer = await openStaffAction(page, 'Synthetic Cleanup Stuck', 'Start authenticator reset');
+    await expect(drawer.getByRole('note').filter({ hasText: 'The reset cannot finish' })).toBeVisible();
+    await expect(drawer.getByRole('button', { name: 'Start authenticator reset' })).toBeVisible();
+    await expect(drawer.getByRole('button', { name: /Try removal again/ })).toHaveCount(0);
     await page.keyboard.press('Escape');
     drawer = await openStaffAction(page, 'Synthetic Recovery Confirm', 'Confirm identity and restore access');
-    await expect(drawer.getByLabel('How you verified their identity')).toBeVisible();
+    await expect(drawer.getByLabel('Identity check')).toBeVisible();
     await expect(drawer.getByLabel('Confirmation code')).toHaveAttribute('maxlength', '6');
-    await expect(drawer.getByRole('button', { name: 'Confirm and restore access' })).toBeVisible();
+    await expect(drawer.getByRole('button', { name: 'Restore access' })).toBeVisible();
   });
 
   test('without an approved verification method, confirmation is not offered', async ({ page }) => {
     await page.goto('/preview/admin-staff-recovery-no-method');
     const drawer = await openStaffAction(page, 'Synthetic Recovery Confirm', 'Confirm identity and restore access');
     await expect(
-      drawer.getByText('No identity-verification method has been approved yet; recovery cannot be completed in this environment').first(),
+      drawer.getByText('No identity check method is approved yet, so the reset cannot finish here').first(),
     ).toBeVisible();
-    await expect(drawer.getByRole('button', { name: 'Confirm and restore access' })).toHaveCount(0);
+    await expect(drawer.getByRole('button', { name: 'Restore access' })).toHaveCount(0);
   });
 
   test('account recovery pages show state-specific instructions', async ({ page }) => {
     await page.goto('/preview/account-recovery-provider-pending');
-    await expect(page.getByText('Your administrator has started recovery. Wait for them to finish.')).toBeVisible();
+    await expect(page.getByText('Your Super Admin started the reset. Wait for them to finish.')).toBeVisible();
     await page.goto('/preview/account-recovery-provider-failed');
-    await expect(page.getByText('Your administrator has started recovery. Wait for them to finish.')).toBeVisible();
+    await expect(page.getByText('Your Super Admin started the reset. Wait for them to finish.')).toBeVisible();
     await page.goto('/preview/account-recovery-awaiting-reenrollment');
-    await expect(page.getByRole('link', { name: 'Set up a new authenticator app' })).toHaveAttribute('href', '/mfa/enroll');
+    await expect(page.getByRole('link', { name: 'Set up authenticator' })).toHaveAttribute('href', '/mfa/enroll');
     await page.goto('/preview/account-recovery-register-error');
     await expect(page.locator('main').getByRole('alert')).toContainText('Error:');
     await page.goto('/preview/account-recovery-awaiting-confirmation');
     await expect(page.getByRole('heading', { level: 2, name: 'Your confirmation code' })).toBeVisible();
     await expect(page.getByTestId('confirmation-code')).toHaveText('K7Q2XM');
-    const steps = page.getByRole('list', { name: 'Recovery progress' });
-    await expect(steps.locator('[aria-current="step"]')).toContainText('Read your code to the administrator');
+    const steps = page.getByRole('list', { name: 'Reset progress' });
+    await expect(steps.locator('[aria-current="step"]')).toContainText('Read your code to the Super Admin');
     await expect(page.getByRole('button', { name: 'Copy code' })).toBeVisible();
     await page.goto('/preview/account-recovery-code-other-device');
     await expect(
-      page.getByText('Your confirmation code is shown on the device where you set up the new authenticator.'),
+      page.getByText('Your code is on the device with the new authenticator.'),
     ).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Get my confirmation code' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Get code' })).toHaveCount(0);
     await page.goto('/preview/account-recovery-register-multiple');
     await expect(page.locator('main').getByRole('alert')).toContainText(
       'Error: More than one new authenticator was added. Contact your administrator.',
     );
     await page.goto('/preview/account-recovery-completed');
-    await expect(page.locator('main')).toContainText('Sign in again with your password and your new authenticator');
-    await expect(page.getByRole('button', { name: 'Sign out and sign in again' })).toBeVisible();
+    await expect(page.locator('main')).toContainText('Sign in again with your password and new authenticator.');
+    await expect(page.getByRole('button', { name: 'Sign in again' })).toBeVisible();
   });
 
   test('forgot-password success message is generic', async ({ page }) => {
     await page.goto('/preview/forgot-password-sent');
     await expect(page.locator('main').getByRole('status')).toHaveText(
-      'If this email belongs to a staff account, we have asked the mail service to send a reset link. It expires soon. You will still need your authenticator app.',
+      'Reset link sent if it is a staff email. It expires soon.',
     );
   });
 
@@ -364,7 +364,7 @@ test.describe('staff security screens (preview gallery, synthetic props)', () =>
     await expect(page.getByRole('button', { name: 'Sign out of this device' })).toBeVisible();
     const all = page.getByRole('button', { name: 'Sign out everywhere' });
     await expect(all).toBeVisible();
-    await expect(all).toHaveAccessibleDescription(/every other device.*password and authenticator app/);
+    await expect(all).toHaveAccessibleDescription(/every device.*password and authenticator/);
   });
 });
 
@@ -395,31 +395,31 @@ test.describe('Bitrix provenance and sync administration (preview gallery, synth
     await page.goto('/preview/integration-not-configured');
     const main = page.locator('main');
     await expect(main).toContainText('Not set up');
-    const setup = page.getByRole('list', { name: 'Intake health checks' });
+    const setup = page.getByRole('list', { name: 'Bitrix health checks' });
     await expect(setup).toContainText('Bitrix credential: Missing on the server');
-    await expect(setup).toContainText('Intake configuration: Missing');
+    await expect(setup).toContainText('Incoming Deals setup: Missing');
     await expect(setup).toContainText('Deployment environment: Not set');
     await expect(setup).toContainText('Background update setting: Missing on the server');
     await expect(setup).toContainText('Last background update: Never. Background updates are not running yet');
     await expect(page.getByRole('button', { name: 'Check Bitrix now' })).toHaveCount(0);
     await page.goto('/preview/integration-switched-off');
-    await expect(page.getByRole('list', { name: 'Intake health checks' })).toContainText('The intake configuration is switched off');
+    await expect(page.getByRole('list', { name: 'Bitrix health checks' })).toContainText('The incoming Deals setup is switched off');
   });
 
   test('"Receiving deals" needs worker evidence; every other worker state is named', async ({ page }) => {
     const cases: Array<[string, string, string]> = [
-      ['integration-worker-never-run', 'Background updates have never run', 'Last background update: Never'],
-      ['integration-worker-not-recent', 'Background updates stopped', 'more than 15 minutes ago'],
+      ['integration-worker-never-run', 'Updates never ran', 'Last background update: Never'],
+      ['integration-worker-not-recent', 'Updates stopped', 'more than 15 minutes ago'],
       ['integration-backlog', 'Updates delayed since', 'Oldest waiting item received'],
-      ['integration-worker-secret-missing', 'Background updates cannot run', 'Background update setting: Missing on the server'],
-      ['integration-multiple-configs', 'Not set up correctly', '2 configurations are enabled'],
+      ['integration-worker-secret-missing', 'Updates cannot run', 'Background update setting: Missing on the server'],
+      ['integration-multiple-configs', 'Not set up correctly', '2 setups are on'],
     ];
     for (const [state, headline, check] of cases) {
       await page.goto(`/preview/${state}`);
       const main = page.locator('main');
       await expect(main).toContainText(headline);
-      await expect(main).not.toContainText('Receiving deals');
-      await expect(page.getByRole('list', { name: 'Intake health checks' })).toContainText(check);
+      await expect(main).not.toContainText('Receiving Deals');
+      await expect(page.getByRole('list', { name: 'Bitrix health checks' })).toContainText(check);
     }
   });
 
@@ -430,51 +430,51 @@ test.describe('Bitrix provenance and sync administration (preview gallery, synth
 
   test('healthy state shows counts, last processed time and the reconcile action', async ({ page }) => {
     await page.goto('/preview/integration-healthy');
-    await expect(page.locator('main')).toContainText('Receiving deals');
-    await expect(page.locator('main')).toContainText('Last deal processed');
+    await expect(page.locator('main')).toContainText('Receiving Deals');
+    await expect(page.locator('main')).toContainText('Last Deal updated');
     await expect(page.locator('main')).toContainText('Last background update');
-    await expect(page.locator('main')).toContainText('Completed');
+    await expect(page.locator('main')).toContainText('Done');
     // Prompt 6: the cumulative "Processed" counter is replaced by the current total.
-    const glance = page.getByRole('region', { name: 'Deals in the CRM and in Bitrix' });
-    await expect(glance).toContainText('Auto sync running · last run 12 s ago');
+    const glance = page.getByRole('region', { name: 'Deals in CRM and Bitrix' });
+    await expect(glance).toContainText('Auto Bitrix update running · last run 12 s ago');
     await expect(glance.getByRole('definition').nth(0)).toHaveText('42');
-    await expect(glance.getByRole('term').nth(0)).toHaveText('Available deals');
+    await expect(glance.getByRole('term').nth(0)).toHaveText('Available Deals');
     await expect(glance.getByRole('term').nth(1)).toHaveText('Bitrix (current settings)');
     await expect(glance.getByRole('definition').nth(1)).toHaveText('42 ✓');
     await expect(glance).toContainText('Last run: 3 fetched, 1 new, 2 updated');
-    const openWork = page.getByRole('region', { name: 'Open sync work' });
-    await expect(openWork).toContainText('Waiting to process1');
-    await expect(openWork).not.toContainText('Processed');
+    const openWork = page.getByRole('region', { name: 'Bitrix updates waiting' });
+    await expect(openWork).toContainText('Waiting1');
+    await expect(openWork).not.toContainText('Done');
     const check = page.getByRole('button', { name: 'Check Bitrix now' });
     await expect(check).toBeVisible();
     await expect(check).toHaveAccessibleDescription(/Nothing changes in Bitrix/);
-    await expect(page.getByText('Nothing needs attention.')).toBeVisible();
+    await expect(page.getByText('Nothing needs attention now.')).toBeVisible();
   });
 
   test('attention list explains every reason and error code in plain language with retry', async ({ page }) => {
     await page.goto('/preview/integration-attention');
     const table = page.getByRole('table', { name: /need attention/ });
     for (const text of [
-      'not linked to a CRM staff member',
-      'not an active member of the pilot branch',
-      'deal number that is not a number',
-      'does not exist or cannot be read',
-      'not configured or was switched off',
-      'environment was not set',
+      'not linked to CRM staff',
+      'not active staff of the trial branch',
+      'missing or too long title, or a wrong Deal number',
+      'does not exist or the CRM cannot read it',
+      'Incoming Deals were off or not set up then',
+      'server was not set up when this Deal arrived',
       'rate limit',
       'could not read',
       'internal error',
-      'already used by another deal',
+      'already used by another Deal',
       'Next automatic try:',
-      'Stopped: retries used up',
+      'Stopped · tried too many times',
       '8 of 8',
     ]) {
       await expect(table).toContainText(text);
     }
-    await expect(page.getByRole('button', { name: 'Retry Bitrix deal #900201' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Try again Bitrix deal #900201' })).toBeVisible();
     await page.goto('/preview/integration-reason-codes');
     const ignored = page.getByRole('table', { name: /need attention/ });
-    for (const text of ['pipeline this CRM does not take', 'stage this CRM does not take', 'before the start date (from 00:00 India time)', 'older version']) {
+    for (const text of ['pipeline this CRM does not take', 'at a Bitrix stage the CRM does not take', 'before the start date, so it stays in Bitrix. The start date begins at 00:00 India time.', 'older version']) {
       await expect(ignored).toContainText(text);
     }
     await expect(ignored.getByRole('button')).toHaveCount(0);
@@ -482,8 +482,8 @@ test.describe('Bitrix provenance and sync administration (preview gallery, synth
 
   test('stopped auto sync states since when and why; a Bitrix difference is shown as a number', async ({ page }) => {
     await page.goto('/preview/integration-worker-not-recent');
-    const glance = page.getByRole('region', { name: 'Deals in the CRM and in Bitrix' });
-    await expect(glance.getByRole('alert')).toContainText('Auto sync stopped since');
+    const glance = page.getByRole('region', { name: 'Deals in CRM and Bitrix' });
+    await expect(glance.getByRole('alert')).toContainText('Auto Bitrix update stopped since');
     await expect(glance.getByRole('alert')).toContainText("Synthetic preview: the CRM refused the scheduler's secret (HTTP 401).");
     await expect(glance.getByRole('alert')).toContainText('"Check Bitrix now" still works.');
     await expect(glance.getByRole('definition').nth(1)).toHaveText('45 (difference -3)');
@@ -492,12 +492,12 @@ test.describe('Bitrix provenance and sync administration (preview gallery, synth
   test('provider outage and stale sync are stated in text', async ({ page }) => {
     await page.goto('/preview/integration-provider-unavailable');
     // This preview includes a rejected credential, which never fixes itself, so it leads over the outage.
-    await expect(page.locator('main')).toContainText('Bitrix refused the CRM’s login');
+    await expect(page.locator('main')).toContainText('Bitrix login refused');
     await expect(page.locator('main').getByRole('alert').first()).toContainText('Error: Bitrix rejected the CRM’s access credential');
     await expect(page.locator('main')).toContainText('Bitrix was unavailable');
     await page.goto('/preview/integration-stale');
-    await expect(page.locator('main')).toContainText('Receiving deals');
-    await expect(page.locator('main')).toContainText('no Bitrix deal has been processed for over 24 hours');
+    await expect(page.locator('main')).toContainText('Receiving Deals');
+    await expect(page.locator('main')).toContainText('No Bitrix Deal has come in for over 24 hours');
   });
 
   test('action results use the shared Error:/Done: messages', async ({ page }) => {
@@ -512,7 +512,7 @@ test.describe('Bitrix provenance and sync administration (preview gallery, synth
     await expect(page.getByRole('navigation', { name: 'Settings sections' }).getByRole('link', { name: 'Bitrix connection' })).toHaveAttribute('aria-current', 'page');
     await page.goto('/preview/integration-no-permission');
     await expect(page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Settings', exact: true })).toHaveCount(0);
-    await expect(page.locator('main')).toContainText('Only staff who manage the Bitrix connection, and who hold no Purchase role, can open this page.');
+    await expect(page.locator('main')).toContainText('Only Bitrix connection staff with no Purchase role can open this.');
   });
 });
 

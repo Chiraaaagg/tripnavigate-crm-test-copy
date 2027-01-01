@@ -127,7 +127,7 @@ test.describe('Home: content and permissions', () => {
     // primaryActions reads innerText, which includes the screen-reader-only row label.
     expect(await primaryActions(page.locator('main'))).toEqual([expect.stringMatching(/^Open 5 drafts(\W+Booking drafts to finish)?$/)]);
     // SL-19, DM-18: the Deal ownership counts repeated the Deals list and are gone; "What needs you" comes first.
-    await expect(page.getByRole('region', { name: 'Your deals' })).toHaveCount(0);
+    await expect(page.getByRole('region', { name: 'Your Deals' })).toHaveCount(0);
     await expect(page.locator('main')).not.toContainText('Deals you can open');
     const first = await page.locator('main section').first().getAttribute('aria-labelledby');
     expect(first).toBe('needs-heading');
@@ -139,13 +139,13 @@ test.describe('Home: content and permissions', () => {
     await expect(page.locator('main header')).toContainText('2 lists have work waiting for you in your branch.');
     await expect(page.locator('main header')).not.toContainText(/\d+ things? needs?/);
     // Declutter: short row names; "missing details" is part of the one drafts row.
-    await expect(rowLabels(page)).toHaveText(['Booking drafts to finish', 'Confirmed deals needing a booking']);
-    await expect(needs(page)).not.toContainText('(your deals');
+    await expect(rowLabels(page)).toHaveText(['Booking drafts to finish', 'Confirmed Deals needing a booking']);
+    await expect(needs(page)).not.toContainText(/\(your deals/i);
     await expect(needs(page)).not.toContainText('missing details');
     const buttons = needs(page).locator('tbody').getByRole('link');
     // Visible words named for the count, then the screen-reader-only row label (text content reads both).
-    await expect(buttons).toHaveText(['Open 5 drafts: Booking drafts to finish', 'Start 2 bookings: Confirmed deals needing a booking']);
-    await expect(needs(page).getByRole('link', { name: /^Start 2 bookings\W+Confirmed deals needing a booking$/ })).toHaveAttribute('href', '/app/deals');
+    await expect(buttons).toHaveText(['Open 5 drafts: Booking drafts to finish', 'Start 2 bookings: Confirmed Deals needing a booking']);
+    await expect(needs(page).getByRole('link', { name: /^Start 2 bookings\W+Confirmed Deals needing a booking$/ })).toHaveAttribute('href', '/app/deals');
     // SL-19: a row with nothing waiting has no button; it sits in the fold, closed until opened.
     await expect(needs(page).locator('table')).not.toContainText('Nothing waiting');
     await expect(quiet(page).locator('summary')).toHaveText('Nothing waiting in 1 other list');
@@ -196,15 +196,15 @@ test.describe('Home: content and permissions', () => {
     await open(page, 'home-sales');
     await expect(page.locator('main header')).toContainText('2 lists have work waiting for you.');
     await expect(rowLabels(page)).toHaveText(['Booking drafts to finish', 'Returned by Accounts']);
-    await expect(quietLabels(page)).toHaveText(['Confirmed deals needing a booking: nothing waiting']);
+    await expect(quietLabels(page)).toHaveText(['Confirmed Deals needing a booking: nothing waiting']);
     await open(page, 'home-accounts');
     // Declutter: Packages to approve, Customer payments to check, and receipts only while some are left; no
     // Department costs row (a hidden area). Both payment rows open Customer payments.
-    await expect(rowLabels(page)).toHaveText(['Packages to approve', 'Customer payments to check', 'Receipts left unchecked']);
+    await expect(rowLabels(page)).toHaveText(['Packages to approve', 'Reported payments to check', 'Receipts to verify']);
     await expect(quiet(page)).toHaveCount(0);
-    await expect(needs(page)).not.toContainText('Department costs');
-    await expect(needs(page).getByRole('link', { name: /^Check 2 receipts\W+Receipts left unchecked$/ })).toHaveAttribute('href', '/app/accounts/claims');
-    await expect(needs(page).getByRole('link', { name: /^Check 1 payment\W+Customer payments to check$/ })).toHaveAttribute('href', '/app/accounts/claims');
+    await expect(needs(page)).not.toContainText('Desk costs');
+    await expect(needs(page).getByRole('link', { name: /^Check 2 receipts\W+Receipts to verify$/ })).toHaveAttribute('href', '/app/accounts/claims');
+    await expect(needs(page).getByRole('link', { name: /^Check 1 payment\W+Reported payments to check$/ })).toHaveAttribute('href', '/app/accounts/claims');
     await expect(needs(page).getByRole('link', { name: /^Review 4 packages\W+Packages to approve$/ })).toHaveAttribute('href', '/app/accounts');
     expect(await primaryActions(page.locator('main'))).toEqual([expect.stringMatching(/^Review 4 packages(\W+Packages to approve)?$/)]);
     await open(page, 'home-multi-role');
@@ -230,7 +230,7 @@ test.describe('Home: content and permissions', () => {
   test('Super Admin with no work role: the one primary opens Settings work, not an empty Deals list (Echo L10)', async ({ page }) => {
     await open(page, 'home-super-admin');
     await expect(page.locator('main header').getByRole('link', { name: 'Open Bitrix connection' })).toHaveAttribute('href', '/app/admin/integration');
-    await expect(page.locator('main').getByRole('link', { name: 'Go to deals' })).toHaveCount(0);
+    await expect(page.locator('main').getByRole('link', { name: 'Open Deals' })).toHaveCount(0);
   });
 
   test('empty: one message, "Nothing needs you right now"; never two empty cards; nothing-waiting lists folded below', async ({ page }) => {
@@ -249,17 +249,17 @@ test.describe('Home: content and permissions', () => {
     await quiet(page).locator('summary').click();
     await expect(quietLabels(page)).toHaveCount(3);
     await expect(quiet(page).getByRole('link')).toHaveCount(0);
-    expect(await primaryActions(page.locator('main'))).toEqual(['Go to deals']);
-    await expect(page.locator('main header').getByRole('link', { name: 'Go to deals' })).toHaveAttribute('href', '/app/deals');
+    expect(await primaryActions(page.locator('main'))).toEqual(['Open Deals']);
+    await expect(page.locator('main header').getByRole('link', { name: 'Open Deals' })).toHaveAttribute('href', '/app/deals');
   });
 
   test('error: counts unavailable is said in words, never shown as zero', async ({ page }) => {
     await open(page, 'home-my-work-unavailable');
-    await expect(needs(page).getByRole('status')).toHaveText('Counts unavailable. Reload; nothing is affected.');
+    await expect(needs(page).getByRole('status')).toHaveText('Counts did not load. Reload the page. Nothing else is affected.');
     await expect(page.locator('main')).not.toContainText('Nothing needs you');
     await expect(page.locator('main')).not.toContainText('Nothing waiting');
     // No count was read, so no row can be the primary: the person's main queue is.
-    expect(await primaryActions(page.locator('main'))).toEqual(['Go to deals']);
+    expect(await primaryActions(page.locator('main'))).toEqual(['Open Deals']);
   });
 
   test('declutter: no "What this CRM does not do yet" fold and no quotation rows, also for the Batch 3 states', async ({ page }) => {
@@ -302,8 +302,10 @@ test.describe('Home: row buttons and the menu gate (pure functions, no page)', (
     expect(homeRowButtonText(row({ key: 'waitingForMe', count: 4, href: '/app/accounts', label: 'Packages to approve' }))).toBe('Review 4 packages');
     expect(homeRowButtonText(row({ key: 'waitingForMe', count: 7, label: 'Waiting for you across your roles' }))).toBe('Open 7 waiting');
     // A row that opens one record keeps its words: the count may cover more than that record.
-    expect(homeRowButtonText(row({ key: 'salesFlightChangesToDecide', count: 2, href: '/app/deals/d1?tab=services', action: 'Open the deal' }))).toBe('Open the deal');
-    expect(homeRowButtonText(row({ key: 'purchaseBookingChanged', count: 3, href: '/app/purchase/t1', action: 'Open the oldest' }))).toBe('Open the oldest');
+    expect(homeRowButtonText(row({ key: 'salesFlightChangesToDecide', count: 2, href: '/app/deals/d1?tab=services', action: 'Open Deal', opensOne: true }))).toBe('Open Deal');
+    expect(homeRowButtonText(row({ key: 'purchaseBookingChanged', count: 3, href: '/app/purchase/t1', action: 'Open oldest', opensOne: true }))).toBe('Open oldest');
+    // Without one record behind it, the same row is named for the count.
+    expect(homeRowButtonText(row({ key: 'visaHandoverPending', count: 3, href: '/app/visa', action: 'Open my tasks', opensOne: false }))).toMatch(/3/);
   });
 
   test('with the menu flags, Home keeps only rows whose address the menu offers (sections.ts mayOpenAddress)', () => {

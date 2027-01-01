@@ -26,9 +26,9 @@ test.describe('B1.1 Home counts', () => {
     await expect(page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Visa and passport tasks' })).toBeVisible();
     await open(page, 'b11-home-accounts-claims');
     const work = page.getByRole('region', { name: 'What needs you', exact: true });
-    await expect(work).toContainText('Customer payments to check');
+    await expect(work).toContainText('Reported payments to check');
     // Declutter: Department costs is a hidden area, so it has no Home row.
-    await expect(work).not.toContainText('Department costs');
+    await expect(work).not.toContainText('Desk costs');
     await expect(work).not.toContainText('Visa and passport tasks');
   });
 });
@@ -38,38 +38,38 @@ test.describe('B1.1 workflow switches and Won-only intake', () => {
     await open(page, 'b11-admin-workflow-b11');
     const row = page.locator('[data-slot="setting-row"][data-key="visa_passport_tasks_enabled"]');
     await expect(row).toContainText('Visa and passport tasks');
-    await expect(row).toContainText('State: Off');
-    await expect(row).toContainText('On: each sold visa or passport service gets one task for the Visa and passport desk. Off: those services are saved and wait; no task is created or deleted.');
+    await expect(row).toContainText('Status: Off');
+    await expect(row).toContainText('On gives each sold visa or passport service 1 Visa task. Off keeps those services saved and makes or deletes no task.');
   });
 
   test('Won-only card: off, owner approval first, no removal button', async ({ page }) => {
     await open(page, 'b11-admin-won-only-off');
-    const card = page.getByRole('region', { name: 'Bring in deals only when won' });
-    await expect(card).toContainText('Current state: Off');
-    await expect(card).toContainText('only after the owner replies APPROVE');
+    const card = page.getByRole('region', { name: 'Won Deals only' });
+    await expect(card).toContainText('Status now: Off');
+    await expect(card).toContainText('get the owner’s approval first');
     await expect(card.getByRole('button', { name: /^Remove \d+/ })).toHaveCount(0);
-    await expect(card.getByRole('button', { name: 'Check what would be removed (no deal changes)' })).toHaveAccessibleDescription(/A dry run changes no Deal/);
+    await expect(card.getByRole('button', { name: 'Check removal' })).toHaveAccessibleDescription(/Test only changes no Deal/);
   });
 
   test('after a dry run: counts, kept Deals with their CRM work, and a guarded removal', async ({ page }) => {
     await open(page, 'b11-admin-won-only-dry-run');
-    const card = page.getByRole('region', { name: 'Bring in deals only when won' });
-    await expect(card).toContainText('Current state: On');
+    const card = page.getByRole('region', { name: 'Won Deals only' });
+    await expect(card).toContainText('Status now: On');
     await expect(card).toContainText('Would be hidden (no CRM work)');
-    await card.getByText(/Deals kept because of CRM work/).click();
-    await expect(card).toContainText('SYN-JOD-102 · stage PREPARATION · booking started, reported payment');
-    const remove = card.getByRole('button', { name: 'Remove 24 deals' });
+    await card.getByText(/Kept for CRM work/).click();
+    await expect(card).toContainText('SYN-JOD-102 · Stage PREPARATION · booking started, reported payment');
+    const remove = card.getByRole('button', { name: 'Remove 24 Deals' });
     await expect(remove).toBeDisabled();
     await card.getByLabel('Type REMOVE to confirm').fill('REMOVE');
     await expect(remove).toBeEnabled();
-    await expect(card).toContainText('switching Won-only intake off brings back every removed Deal');
+    await expect(card).toContainText('Removed Deals come back when Won or when this is off.');
   });
 
   test('an unreadable rule is "unknown", never "off"', async ({ page }) => {
     await open(page, 'b11-admin-won-only-unknown');
-    const card = page.getByRole('region', { name: 'Bring in deals only when won' });
-    await expect(card).toContainText('Current state: Unknown');
-    await expect(card).toContainText('Unknown is not Off.');
-    await expect(card).not.toContainText('Current state: Off');
+    const card = page.getByRole('region', { name: 'Won Deals only' });
+    await expect(card).toContainText('Status now: Not known');
+    await expect(card).toContainText('Not known does not mean Off');
+    await expect(card).not.toContainText('Status now: Off');
   });
 });

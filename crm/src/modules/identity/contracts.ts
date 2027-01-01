@@ -6,6 +6,14 @@
 
 import type { FormState } from '@/lib/forms';
 
+/** The company name requireStaff shows when a membership's company cannot be read. */
+export const COMPANY_NOT_KNOWN = 'Company not known';
+
+/** The company name for the staff frame; undefined for the placeholder, so the frame shows its own company. */
+export function knownCompanyName(legalEntityName: string): string | undefined {
+  return legalEntityName === COMPANY_NOT_KNOWN ? undefined : legalEntityName;
+}
+
 /** Result of public.my_session_status(); the single session decision. */
 export type SessionState =
   | 'ok'

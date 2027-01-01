@@ -39,7 +39,7 @@ type DealsSearchParams = {
 
 /** "{Filter} did not load …" (plan 3.1: the list still opens, with one line). */
 function workNotice(filter: DealWorkFilter): string {
-  return `${DEAL_FILTER_LABEL[filter]} did not load. Showing all deals you can see instead. Reload to try again; nothing is affected.`;
+  return `${DEAL_FILTER_LABEL[filter]} did not load. Showing all Deals.`;
 }
 
 export default async function DealsPage({ searchParams }: { searchParams: Promise<DealsSearchParams> }) {

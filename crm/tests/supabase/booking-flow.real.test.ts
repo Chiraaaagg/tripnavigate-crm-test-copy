@@ -13,7 +13,7 @@ import { createRealStack, resolveRealStackEnv, type SignedIn } from '../helpers/
  * evidence download handler. Only the Next.js request plumbing is replaced:
  *   - requireStaff() returns the signed-in aal2 client of the current actor;
  *   - the privileged client factory returns the stack's service-role client;
- *   - revalidatePath is a no-op.
+ *   - revalidatePath and refresh are no-ops.
  * The database (agent B's commands, RLS, storage bucket) is the real thing.
  *
  * Flow: open draft → save facts (a save without the selling field keeps the
@@ -53,7 +53,7 @@ vi.mock('@/modules/identity/server/session', () => ({
   },
 }));
 vi.mock('@/lib/supabase/admin', () => ({ createSupabaseAdminClient: () => stack!.admin() }));
-vi.mock('next/cache', () => ({ revalidatePath: () => undefined }));
+vi.mock('next/cache', () => ({ revalidatePath: () => undefined, refresh: () => undefined }));
 vi.mock('@/lib/config', async (importOriginal) => {
   const original = await importOriginal<typeof import('@/lib/config')>();
   return { ...original, getAppConfig: () => ({ supabaseUrl: env?.url ?? 'http://127.0.0.1:54321' }) };

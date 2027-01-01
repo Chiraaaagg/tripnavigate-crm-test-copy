@@ -86,9 +86,9 @@ test.describe('Trip facts from the Bitrix Deal (change 1, declutter)', () => {
     await expect(card).toContainText('Changes made on the Deal show here within a few minutes.');
     await expect(page.locator('#bf-pax-named')).toHaveText('4 of 4 named');
     await expect(main(page).getByRole('button', { name: 'Correct' })).toHaveCount(0);
-    await expect(page.getByRole('button', { name: 'Refresh from Bitrix now' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Refresh from Bitrix' })).toHaveCount(0);
     await expect(main(page)).not.toContainText('From Bitrix');
-    await expect(main(page)).not.toContainText('Need another traveller?');
+    await expect(main(page)).not.toContainText(/Need another (traveller|passenger)\?/);
   });
 
   test('without Deal values the trip fields are ordinary inputs and there is no note', async ({ page }) => {
@@ -114,7 +114,7 @@ test.describe('Flights (changes 3, 7, 18, 19)', () => {
     await expect(page.getByRole('listbox', { name: 'To airports' }).getByRole('option').first()).toContainText('DEL');
     await to.fill('Nowhere Synthetic');
     await page.locator('#svc-seg-1-date').click();
-    await expect(page.locator('#ap-to-hint')).toHaveText('Pick an airport from the list, e.g. DEL. What you typed is still here.');
+    await expect(page.locator('#ap-to-hint')).toHaveText('Choose an airport from the list, such as DEL. Your text is still here.');
     await expect(to).toHaveValue('Nowhere Synthetic');
   });
 
@@ -160,12 +160,12 @@ test.describe('Flights (changes 3, 7, 18, 19)', () => {
     await open(page, 'bookform-v2--stay');
     await main(page).getByRole('button', { name: 'Add flight' }).click();
     const d = drawer(page);
-    await d.getByRole('radio', { name: 'Attach a screenshot' }).click();
+    await d.getByRole('radio', { name: 'Upload a screenshot' }).click();
     await expect(page.locator('#ap-from')).toHaveCount(0);
     await expect(page.locator('#svc-screenshot')).toBeVisible();
     await page.locator('#svc-screenshotNote').fill('Book the 08:00 option');
     await d.getByRole('button', { name: 'Save flight' }).click();
-    await expect(page.locator('#svc-problem')).toContainText('Attach at least one screenshot, or choose “Type the details”.');
+    await expect(page.locator('#svc-problem')).toContainText('Upload at least one screenshot, or choose “Type the details”.');
     // Attaching one clears the error (change 5).
     await page.locator('#svc-screenshot').setInputFiles({ name: 'fare-quote.png', mimeType: 'image/png', buffer: Buffer.from('synthetic') });
     await expect(page.locator('#svc-problem')).toHaveCount(0);
@@ -217,7 +217,7 @@ test.describe('Car pickup auto-fill (change 14)', () => {
     const d = drawer(page);
     await d.getByRole('radio', { name: 'Airport pickup' }).click();
     await page.locator('#svc-flightItemId').selectOption({ label: 'Flight 2 · from screenshot' });
-    await expect(page.getByText('This flight is a screenshot. Type the pickup, drop, date and time.')).toBeVisible();
+    await expect(page.getByText('This flight is a screenshot, so type pickup, drop, date and time.')).toBeVisible();
     await expect(page.locator('#svc-pickup')).toHaveValue('');
   });
 });

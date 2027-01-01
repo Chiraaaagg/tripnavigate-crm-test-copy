@@ -85,7 +85,7 @@ function LeadsEmpty({ filters, pager }: { filters: ListFiltersVM<LeadListFilter>
           icon={Inbox}
           headingLevel={2}
           title="That was the last page"
-          description="There are no more leads you can see after this point."
+          description="No more Leads you can see."
           action={
             all ? (
               <Link href={all.href} className={buttonVariants({ variant: 'secondary' })}>
@@ -104,7 +104,7 @@ function LeadsEmpty({ filters, pager }: { filters: ListFiltersVM<LeadListFilter>
           icon={Inbox}
           headingLevel={2}
           title="Nothing matches this filter"
-          description="No lead you own is in the CRM yet."
+          description="No Leads you own yet."
           action={
             all ? (
               <Link href={all.href} className={buttonVariants({ variant: 'secondary' })}>
@@ -121,8 +121,8 @@ function LeadsEmpty({ filters, pager }: { filters: ListFiltersVM<LeadListFilter>
       <EmptyState
         icon={Inbox}
         headingLevel={2}
-        title="No leads to show"
-        description="No lead is visible to you yet. New Bitrix leads you can see appear here after the next Bitrix update."
+        title="No Leads to show"
+        description="No Leads you can see yet."
       />
     </Card>
   );
@@ -133,7 +133,7 @@ function LeadsEmpty({ filters, pager }: { filters: ListFiltersVM<LeadListFilter>
  * list's own shapes (ListLoading), so the page does not jump when it arrives.
  */
 export function LeadsListLoading() {
-  return <ListLoading title="Leads" noun="leads" />;
+  return <ListLoading title="Leads" noun="Leads" />;
 }
 
 /**
@@ -151,7 +151,7 @@ export function LeadsListScreen({ rows, filters, pager, search }: LeadsListScree
       ) : (
         <Card>
           <Table stackOnMobile label="Leads table" wrapperClassName="rounded-card" id="leads-table">
-            <TableCaption className="sr-only">{pagerRangeText(pager, 'leads')}</TableCaption>
+            <TableCaption className="sr-only">{pagerRangeText(pager, 'Leads')}</TableCaption>
             <LeadsTableHeader />
             <TableBody>
               {rows.map((lead) => (
@@ -159,11 +159,11 @@ export function LeadsListScreen({ rows, filters, pager, search }: LeadsListScree
               ))}
             </TableBody>
           </Table>
-          <ListPager pager={pager} noun="leads" label="Lead pages" />
+          <ListPager pager={pager} noun="Leads" label="Lead pages" />
         </Card>
       )}
       {rows.length === 0 && (pager.previousHref || pager.nextHref) ? (
-        <ListPager pager={pager} noun="leads" label="Lead pages" className="mt-3 rounded-card border border-line bg-card" />
+        <ListPager pager={pager} noun="Leads" label="Lead pages" className="mt-3 rounded-card border border-line bg-card" />
       ) : null}
     </>
   );
@@ -176,7 +176,7 @@ export function LeadsListScreen({ rows, filters, pager, search }: LeadsListScree
           <LeadsServerSearch
             action={search}
             tableId="leads-table"
-            chips={<FilterChips filters={filters} label="Filter leads" />}
+            chips={<FilterChips filters={filters} label="Filter Leads" />}
             filterActive={filters.chips.some((c) => c.current && c.filter !== 'all')}
             list={<div>{list}</div>}
           />
@@ -191,7 +191,7 @@ export function LeadsListScreen({ rows, filters, pager, search }: LeadsListScree
               </div>
             ) : null}
             <div className={cn('min-w-0', rows.length > 0 && 'lg:pt-6')}>
-              <FilterChips filters={filters} label="Filter leads" />
+              <FilterChips filters={filters} label="Filter Leads" />
             </div>
           </ListToolbar>
           {list}
@@ -211,7 +211,7 @@ export function LeadsNoPermissionView() {
           <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-control bg-brand-tint text-brand">
             <Lock className="size-4.5" />
           </span>
-          <p className="m-0 self-center text-copy">Leads are not part of your role. Sales handles leads in Bitrix.</p>
+          <p className="m-0 self-center text-copy">Leads are for Sales, who handle them in Bitrix.</p>
         </div>
       </Card>
     </div>
@@ -232,12 +232,12 @@ export function LeadNotFoundView() {
           <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-control bg-brand-tint text-brand">
             <FileQuestion className="size-4.5" />
           </span>
-          <p className="m-0 self-center text-copy">This lead does not exist in the CRM, or your role and branch do not let you see it.</p>
+          <p className="m-0 self-center text-copy">This Lead is not in the CRM, or you have no access.</p>
         </div>
       </Card>
       <p className="m-0 mt-4">
         <Link href="/app/leads" className={buttonVariants({ variant: 'secondary' })}>
-          Back to leads
+          Back to Leads
         </Link>
       </p>
     </div>

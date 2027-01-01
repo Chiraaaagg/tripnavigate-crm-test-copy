@@ -20,7 +20,7 @@ import { controlClass } from './field';
  * "Delhi") shows as it is and stays the value until it is changed.
  */
 
-const ERROR_TEXT = 'Pick an airport from the list, e.g. DEL. What you typed is still here.';
+const ERROR_TEXT = 'Choose an airport from the list, such as DEL. Your text is still here.';
 const HINT_TEXT = 'Type a city, airport name or 3-letter code.';
 
 export function AirportCombobox({
@@ -92,7 +92,7 @@ export function AirportCombobox({
         aria-invalid={shownError ? true : undefined}
         aria-describedby={`${id}-hint`}
         autoComplete="off"
-        placeholder="City or code, e.g. Delhi or DEL"
+        placeholder="Delhi or DEL"
         maxLength={60}
         disabled={disabled}
         value={shown}

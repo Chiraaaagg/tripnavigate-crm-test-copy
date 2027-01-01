@@ -44,7 +44,7 @@ describe('advance question words and the asked-once key', () => {
     expect(ADVANCE_ASK_TEXT.titleSingle).toBe('Has this payment been received?');
     expect(ADVANCE_ASK_TEXT.yes).toBe('Yes, tell Accounts');
     expect(ADVANCE_ASK_TEXT.no).toBe('Not yet');
-    expect(ADVANCE_ASK_TEXT.prefilled).toBe('Amount filled in from instalment 1. Check it against what the customer actually paid.');
+    expect(ADVANCE_ASK_TEXT.prefilled).toBe('Filled from instalment 1, so check it against what the customer paid.');
     for (const text of Object.values(ADVANCE_ASK_TEXT)) expect(text).not.toContain('—');
   });
 

@@ -347,7 +347,7 @@ export function priceIssues(party: PartyCounts, lines: readonly PriceLineInput[]
   const sum = quantities.reduce<number>((n, q) => n + (q ?? 0), 0);
   const children = (qty('child_bed') ?? 0) + (qty('child_no_bed') ?? 0);
   if (quantities.some((q) => q === null || q > PAX_TOTAL_MAX) || party.total === null || sum !== party.total || children !== (party.children ?? 0)) {
-    add('price_count_mismatch', `Price counts must add up to ${party.total ?? 0} passengers. Split all ${party.children ?? 0} children into with bed or without bed.`, priceFieldId('child_bed', 'quantity'));
+    add('price_count_mismatch', `Price counts must total ${party.total ?? 0} passengers. Split all ${party.children ?? 0} children into with bed or without bed.`, priceFieldId('child_bed', 'quantity'));
   }
   const missing: PriceCategory[] = [];
   const below: PriceCategory[] = [];
@@ -366,9 +366,9 @@ export function priceIssues(party: PartyCounts, lines: readonly PriceLineInput[]
   const [firstMissing] = missing;
   const [firstBelow] = below;
   if (firstBad) add('invalid_amount', 'Use rupees, 0 or more, with up to 2 decimals.', priceFieldId(firstBad, 'purchase'));
-  if (firstMissing) add('price_missing', `Enter purchase, markup and final sale for: ${categoryList(missing)}.`, firstMissingField(lines, firstMissing));
+  if (firstMissing) add('price_missing', `Type cost, markup and selling price for: ${categoryList(missing)}.`, firstMissingField(lines, firstMissing));
   if (firstBelow) {
-    add('price_below_purchase', `Final sale is below purchase for: ${categoryList(below)}. Change the final sale or the purchase. A sale below purchase cannot be submitted.`, priceFieldId(firstBelow, 'sale'));
+    add('price_below_purchase', `Selling price is below cost for: ${categoryList(below)}. Change either one to submit.`, priceFieldId(firstBelow, 'sale'));
   }
   return issues;
 }
@@ -727,16 +727,16 @@ export function customerIssues(c: CustomerInput, passengers: readonly PassengerI
   const issues: FormIssue[] = [];
   const add = (code: string, text: string, fieldId: string | null, section: BookingFormSection = 'customer') => issues.push({ code, text, section, fieldId });
   const F = BOOKING_FORM_FIELD_ID;
-  if (!c.contactName.trim()) add('contact_missing', 'Enter the customer name.', F.contactName);
+  if (!c.contactName.trim()) add('contact_missing', 'Type the customer name.', F.contactName);
   const mobile = normaliseMobile(c.mobile);
-  if (mobile === undefined) add('mobile_format', 'Enter a 10-digit Indian mobile number.', F.mobile);
+  if (mobile === undefined) add('mobile_format', 'Phone must be a 10-digit Indian mobile number.', F.mobile);
   if (c.email.trim() && !EMAIL_SHAPE.test(c.email.trim())) add('email_format', 'Check the email address.', F.email);
-  if (mobile === null && !c.email.trim()) add('contact_reach_missing', 'Enter a mobile number or email.', F.mobile);
-  if (!c.destination.trim()) add('trip_missing', 'Enter the destination.', F.destination);
+  if (mobile === null && !c.email.trim()) add('contact_reach_missing', 'Type a phone number or email.', F.mobile);
+  if (!c.destination.trim()) add('trip_missing', 'Type the destination.', F.destination);
   if (!isIsoDate(c.tripStart)) add('trip_missing', 'Choose a valid travel date.', F.tripStart);
   if (c.tripEnd && tripNights(c.tripStart, c.tripEnd) === null) add('trip_end_invalid', 'Return date must be on or after travel date, within 365 nights.', F.tripEnd);
   const p = partyCounts({ total: c.paxTotal, children: c.children || '0', infants: c.infants || '0' });
-  if (p.total === null || p.total < 1 || p.total > PAX_TOTAL_MAX) add('pax_missing', `Enter the total number of passengers (1 to ${PAX_TOTAL_MAX}).`, F.paxTotal);
+  if (p.total === null || p.total < 1 || p.total > PAX_TOTAL_MAX) add('pax_missing', `Type the total number of passengers (1 to ${PAX_TOTAL_MAX}).`, F.paxTotal);
   if (p.children === null || p.infants === null || (p.adults !== null && p.adults < 0)) add('pax_split_invalid', 'Children and infants cannot be more than the total passengers.', F.children);
   if (passengers.some((x) => !x.name.trim())) add('traveller_name_incomplete', 'Name each passenger row, or remove unused rows.', F.passengers, 'passengers');
   if (p.total !== null && passengers.length > p.total) add('pax_types_exceeded', 'More passengers are named than the total allows. Change the total or remove a passenger.', F.paxTotal);
@@ -745,7 +745,7 @@ export function customerIssues(c: CustomerInput, passengers: readonly PassengerI
     (p.infants !== null && passengers.filter((x) => x.type === 'infant').length > p.infants) ||
     (p.adults !== null && passengers.filter((x) => x.type === 'adult').length > p.adults)
   ) {
-    add('pax_types_exceeded', 'More passengers are named than the adult, child and infant counts allow. Change the counts or remove a passenger.', F.paxTotal);
+    add('pax_types_exceeded', 'More passengers are named than the counts allow. Change the counts or remove a passenger.', F.paxTotal);
   }
   passengers.forEach((x, i) => {
     const who = x.name.trim() || `passenger ${i + 1}`;
@@ -785,7 +785,7 @@ export function serviceIssues(trip: { start: string | null; end: string | null }
   const stays = staysOf(items);
   if (stays.length > 0) {
     const cov = hotelCoverage(trip.start, trip.end, stays);
-    if (cov.nights === 0) add('hotel_same_day_trip', 'A same-day trip cannot have an overnight hotel stay. Change the return date or remove the hotel.', BOOKING_FORM_FIELD_ID.tripEnd, 'customer');
+    if (cov.nights === 0) add('hotel_same_day_trip', 'A same-day trip cannot have a hotel night. Change the return date or remove the hotel.', BOOKING_FORM_FIELD_ID.tripEnd, 'customer');
     else if (cov.nights !== null) {
       if (cov.outside.length > 0) add('hotel_outside_trip', `Keep each hotel stay within the trip dates (${range}).`);
       if (cov.missing.length > 0) add('hotel_nights_missing', `${cov.covered} of ${cov.nights} trip nights have a hotel. Add a hotel for ${cov.missing.join(', ')}.`);
@@ -871,7 +871,7 @@ export function billToIssues(b: BillToInput): FormIssue[] {
   const F = BOOKING_FORM_FIELD_ID;
   const add = (code: string, text: string, fieldId: string) => issues.push({ code, text, section: 'billTo', fieldId });
   const business = b.type === 'business';
-  if (!b.name.trim()) add('billing_missing', business ? 'Enter the company name.' : 'Enter the Bill To name.', F.billingName);
+  if (!b.name.trim()) add('billing_missing', business ? 'Type the company name.' : 'Type the Bill To name.', F.billingName);
   if (business && !b.contactPerson.trim()) add('billing_contact_missing', 'Add the contact name at the business.', F.contactPerson);
   const phone = normalisePhone(b.phone);
   if (phone === undefined) add('billing_phone_format', 'Check the billing phone number.', F.billingPhone);
@@ -879,7 +879,7 @@ export function billToIssues(b: BillToInput): FormIssue[] {
   if (phone === null && !b.email.trim()) add('billing_reach_missing', 'Add a billing phone number or email.', F.billingPhone);
   if (!b.addressLine1.trim() || !b.city.trim()) add('billing_missing', 'Add the Bill To details: name, address, city, state and PIN code.', F.addressLine1);
   if (!GST_STATE_CODE.test(b.stateCode)) add('billing_state_missing', 'Choose the state.', F.stateCode);
-  if (!POSTAL_CODE.test(b.postalCode.replace(/\s/g, ''))) add('billing_pin_invalid', 'Enter a six-digit PIN code that does not start with 0.', F.postalCode);
+  if (!POSTAL_CODE.test(b.postalCode.replace(/\s/g, ''))) add('billing_pin_invalid', 'Type a six-digit PIN code that does not start with 0.', F.postalCode);
   if (business) {
     if (!b.gstStatus) add('gst_status_missing', 'Choose whether the business is GST registered.', F.gstStatus);
     else if (b.gstStatus === 'unregistered') {
@@ -941,16 +941,16 @@ export interface CustomerListEntry {
 export const CUSTOMER_LIST_TEXT = {
   tooLarge: 'Choose a customer list up to 1 MB.',
   notList: 'Use a customer list with up to 1,000 entries.',
-  badRow: 'Each customer needs a unique ID, a name and a type (personal or business).',
+  badRow: 'Each customer needs a unique ID, a name and a type, personal or business.',
   duplicateId: 'Customer IDs must be unique.',
   badField: 'Customer fields must be text, up to 500 characters each.',
   notJson: 'This file is not a customer list. Nothing changed.',
   unchanged: 'The list you had open is unchanged.',
-  opened: (n: number) => `${n} customers opened in this tab only. Not uploaded.`,
-  noMatch: 'No matching clients. Enter new details below.',
-  tooMany: (n: number) => `${n} matches. Type more to narrow the list.`,
+  opened: (n: number) => `${n} customers opened in this tab. Not uploaded.`,
+  noMatch: 'No matching customer. Type new details below.',
+  tooMany: (n: number) => `${n} matches. Type more to see fewer.`,
   outsideIndia:
-    'This client’s address is outside India. Bill To takes Indian addresses only for now: enter an Indian billing address or ask Accounts.',
+    'This customer\'s address is outside India. Type an Indian billing address or ask Accounts.',
 } as const;
 
 export class CustomerListError extends Error {
@@ -1181,7 +1181,7 @@ export const SERVICE_DISCOUNT_ERROR_TEXT: Readonly<Record<ServiceDiscountError |
   service_not_priced: 'Price this service first, then add its discount.',
   more_than_service: 'The discount is more than this service’s price.',
   duplicate_service: 'This service already has a discount line.',
-  unknown_service: 'Pick a service of this booking.',
+  unknown_service: 'Choose a service of this booking.',
   total_not_above_zero: 'The discounts leave nothing to pay. Lower a discount.',
 });
 
@@ -1190,12 +1190,12 @@ export const SERVICE_PRICE_STATE_TEXT: Readonly<Record<
   'not_used' | 'no_services' | 'participants_missing' | 'missing' | 'out_of_date' | 'discount_too_high' | 'complete',
   string
 >> = Object.freeze({
-  not_used: 'Priced as one package',
-  no_services: 'Add a service first',
-  participants_missing: 'Choose who takes each service first',
+  not_used: 'One package price',
+  no_services: 'Add a service',
+  participants_missing: 'Choose passengers first',
   missing: 'Some prices missing',
-  out_of_date: 'Check the prices again',
-  discount_too_high: 'A discount is more than its service',
+  out_of_date: 'Check prices again',
+  discount_too_high: 'Discount too high',
   complete: 'All services priced',
 });
 

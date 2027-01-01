@@ -50,7 +50,7 @@ export function quotationSubjectLink(subject: {
 }): { href: string; label: string } {
   const id = subject.kind === 'lead' ? subject.leadId : subject.kind === 'deal' ? subject.dealId : subject.referralDraftId;
   const href = subjectHref(subject.kind, id);
-  return href ? { href, label: `Back to the ${SUBJECT_NOUN[subject.kind]}` } : { href: SUBJECT_FALLBACK_HREF, label: 'Back to home' };
+  return href ? { href, label: `Back to ${SUBJECT_NOUN[subject.kind]}` } : { href: SUBJECT_FALLBACK_HREF, label: 'Back to Home' };
 }
 
 /**
@@ -64,12 +64,12 @@ export function itineraryBackLink(input: {
   const { subject, basis } = input;
   if (subject.kind === 'deal') {
     const href = subjectHref('deal', subject.dealId);
-    if (href) return { href, label: 'Back to the Deal' };
+    if (href) return { href, label: 'Back to Deal' };
   }
   if (subject.kind === 'referral') {
     const href = subjectHref('referral', subject.referralDraftId);
-    if (href) return { href, label: 'Back to the referral draft' };
+    if (href) return { href, label: 'Back to referral draft' };
   }
-  if (basis.kind === 'quotation_version' && basis.id) return { href: `/app/quotations/${encodeURIComponent(basis.id)}`, label: 'Back to the quotation' };
-  return { href: SUBJECT_FALLBACK_HREF, label: 'Back to home' };
+  if (basis.kind === 'quotation_version' && basis.id) return { href: `/app/quotations/${encodeURIComponent(basis.id)}`, label: 'Back to quotation' };
+  return { href: SUBJECT_FALLBACK_HREF, label: 'Back to Home' };
 }

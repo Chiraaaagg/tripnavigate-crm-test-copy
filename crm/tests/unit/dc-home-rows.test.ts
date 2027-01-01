@@ -80,7 +80,7 @@ describe('the kept row words (build contract section 4)', () => {
     expect(HOME_ROW_LABEL).toMatchObject({
       returnedToMe: 'Returned by Accounts',
       drafts: 'Booking drafts to finish',
-      intakeNeeded: 'Confirmed deals needing a booking',
+      intakeNeeded: 'Confirmed Deals needing a booking',
       purchaseQueue: 'Purchase tasks to take or finish',
       flightQueue: 'Flight tasks to take or finish',
       // QU5: the desk rows split into New tasks and My tasks.
@@ -95,8 +95,8 @@ describe('the kept row words (build contract section 4)', () => {
       flightReadyToFinish: 'Tickets to mark done',
       visaQueue: 'Visa and passport tasks to take or finish',
       packagesToApprove: 'Packages to approve',
-      claimsToProcess: 'Customer payments to check',
-      receiptsToVerify: 'Receipts left unchecked',
+      claimsToProcess: 'Reported payments to check',
+      receiptsToVerify: 'Receipts to verify',
       managerApprovals: 'Approvals waiting for you',
     });
     // No new label carries an em dash or a "(your deals)" scope.
@@ -113,7 +113,7 @@ describe('homeRows (my_work_counts)', () => {
     expect(shape(homeRows(counts, { ...NO_HOME_ROLES, bookings: true }))).toEqual([
       ['draftsToContinue', 'Booking drafts to finish', 3, '/app/deals'],
       ['returnedToMe', 'Returned by Accounts', 1, '/app/deals'],
-      ['intakeNeeded', 'Confirmed deals needing a booking', 4, '/app/deals'],
+      ['intakeNeeded', 'Confirmed Deals needing a booking', 4, '/app/deals'],
     ]);
   });
 
@@ -122,7 +122,7 @@ describe('homeRows (my_work_counts)', () => {
     expect(shape(rows)).toEqual([
       ['waitingForMe', 'Booking drafts to finish', 5, '/app/deals'],
       ['returnedToMe', 'Returned by Accounts', 0, '/app/deals'],
-      ['intakeNeeded', 'Confirmed deals needing a booking', 2, '/app/deals'],
+      ['intakeNeeded', 'Confirmed Deals needing a booking', 2, '/app/deals'],
     ]);
     expect(homeRowButtonText(rows[0]!)).toBe('Open 5 drafts');
   });
@@ -141,8 +141,8 @@ describe('homeRows (my_work_counts)', () => {
     const rows = homeRows(counts, roles);
     expect(shape(rows)).toEqual([
       ['waitingForMe', 'Packages to approve', 4, '/app/accounts'],
-      ['claimsToProcess', 'Customer payments to check', 1, '/app/accounts/claims'],
-      ['receiptsToVerify', 'Receipts left unchecked', 2, '/app/accounts/claims'],
+      ['claimsToProcess', 'Reported payments to check', 1, '/app/accounts/claims'],
+      ['receiptsToVerify', 'Receipts to verify', 2, '/app/accounts/claims'],
     ]);
     expect(rows.map(homeRowButtonText)).toEqual(['Review 4 packages', 'Check 1 payment', 'Check 2 receipts']);
     expect(homeRows({ ...counts, receiptsToVerify: 0 }, roles).map((r) => r.key)).toEqual(['waitingForMe', 'claimsToProcess']);
@@ -184,10 +184,10 @@ describe('supplierMoneyRows', () => {
   it('Purchase rows: words and the list each opens', () => {
     const rows = supplierMoneyRows({ ...NO_MONEY, purchaseTasksNotTaken: 2, purchaseWaitingForGoAhead: 1, purchaseCostsWaitingForManager: 0 }, { ...NO_HOME_ROLES, purchase: true });
     expect(shape(rows)).toEqual([
-      ['purchaseTasksNotTaken', 'Purchase tasks not taken yet', 2, '/app/purchase?show=not_taken'],
+      ['purchaseTasksNotTaken', 'Purchase tasks not taken', 2, '/app/purchase?show=not_taken'],
       // QU5: both are parts of My tasks; each opens My tasks on its own chip.
       ['purchaseWaitingForGoAhead', 'Your hotel tasks waiting for package approval', 1, '/app/purchase?show=mine&chip=goahead'],
-      ['purchaseCostsWaitingForManager', 'Your costs waiting for the Manager', 0, '/app/purchase?show=mine&chip=budget'],
+      ['purchaseCostsWaitingForManager', 'Your costs waiting for Manager', 0, '/app/purchase?show=mine&chip=budget'],
     ]);
   });
 
@@ -249,9 +249,11 @@ describe('purchaseChangeRows (purchase_home_counts; issues batch 2, PU2 item 21)
   it('"Checks before travel due" opens the earliest task at the pre-tour card, else my Purchase tasks on the chip', () => {
     const rows = purchaseChangeRows({ purchaseBookingChanged: 0, purchaseBookingChangedTaskId: null, purchasePretourDue: 2, purchasePretourTaskId: T1 }, purchase);
     expect(shape(rows)).toEqual([['purchasePretourDue', 'Checks before travel due', 2, `/app/purchase/${T1}?tab=work#work-pretour`]]);
-    expect(rows.map(homeRowButtonText)).toEqual(['Open the task']);
+    expect(rows.map(homeRowButtonText)).toEqual(['Open task']);
     const mine = purchaseChangeRows({ purchaseBookingChanged: 0, purchaseBookingChangedTaskId: null, purchasePretourDue: 1, purchasePretourTaskId: null }, purchase);
     expect(shape(mine)).toEqual([['purchasePretourDue', 'Checks before travel due', 1, '/app/purchase?show=mine&chip=pretour']]);
+    // Without one task behind the row, the button is named for the count.
+    expect(mine.map(homeRowButtonText)).toEqual(['Open 1 task']);
   });
 
   it('hidden at 0, at null and on an older read without the keys; the booking-changed row is unchanged beside it', () => {
@@ -266,7 +268,7 @@ describe('purchaseChangeRows (purchase_home_counts; issues batch 2, PU2 item 21)
 });
 
 describe('homeRowsFor: one row per list, and only addresses the menu offers', () => {
-  const row = (over: Partial<HomeRow>): HomeRow => ({ key: 'draftsToContinue', label: 'x', count: 1, href: '/app/deals', action: 'Open deals', icon: (() => null) as unknown as HomeRow['icon'], ...over });
+  const row = (over: Partial<HomeRow>): HomeRow => ({ key: 'draftsToContinue', label: 'x', count: 1, href: '/app/deals', action: 'Open Deals', icon: (() => null) as unknown as HomeRow['icon'], ...over });
 
   it('the Purchase queue row covers "not taken yet", so that row is left out; without the queue row it stays', () => {
     const queue = row({ key: 'waitingForMe', label: HOME_ROW_LABEL.purchaseQueue, href: '/app/purchase' });
@@ -312,7 +314,7 @@ describe('HomeView', () => {
     expect(firstButton).toContain('href="/app/deals"');
     expect(html).not.toContain('What this CRM does not do yet');
     expect(html).not.toContain('Not available yet');
-    expect(html).not.toContain('Go to deals');
+    expect(html).not.toContain('Open Deals');
   });
 
   it('nothing waiting: the header button (the main queue) is the one primary', () => {
@@ -320,13 +322,13 @@ describe('HomeView', () => {
     expect(html).toContain('Nothing needs you right now.');
     expect(html.match(/data-slot="home-primary"/g)).toHaveLength(1);
     const primary = /<a [^>]*data-slot="home-primary"[^>]*>([^<]*)<\/a>/.exec(html);
-    expect(primary?.[1]).toBe('Go to deals');
+    expect(primary?.[1]).toBe('Open Deals');
     expect(primary?.[0]).toContain('href="/app/deals"');
   });
 
   it('counts unavailable: said in words, the header button stays, never zero', () => {
     const html = render({ roles: { ...NO_HOME_ROLES, accounts: true }, myWork: null });
-    expect(html).toContain('Counts unavailable. Reload; nothing is affected.');
+    expect(html).toContain('Counts did not load. Reload the page. Nothing else is affected.');
     expect(html).toContain('Open Packages to approve');
     expect(html).not.toContain('Nothing needs you');
   });

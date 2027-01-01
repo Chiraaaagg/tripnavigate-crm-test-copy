@@ -22,7 +22,7 @@ import { COMPANY_TEXT } from '@/modules/settings/text';
  */
 
 /** The read-only line (R1): who can change these details. */
-export const COMPANY_READ_ONLY_LINE = 'The CRM team changes them, using the details Accounts approved and the owner’s yes.';
+export const COMPANY_READ_ONLY_LINE = 'Changed by the CRM team, with Accounts\' details and the owner\'s yes.';
 
 export function CompanyBranchesView({ model }: { model: CompanyPageModel }) {
   return (
@@ -54,7 +54,7 @@ export function CompanyBranchesView({ model }: { model: CompanyPageModel }) {
           Branches
         </h2>
         <Table label="Branches" stackOnMobile>
-          <TableCaption className="sr-only">Branches, their GSTIN and the Bitrix pilot branch</TableCaption>
+          <TableCaption className="sr-only">Branches, their GSTIN and the Bitrix trial branch</TableCaption>
           <TableHeader>
             <TableRow>
               <TableHead scope="col">{COMPANY_TEXT.branch}</TableHead>
@@ -91,7 +91,7 @@ export function CompanyBranchesView({ model }: { model: CompanyPageModel }) {
                   ) : (
                     <span>
                       <span aria-hidden="true">{b.pilotText}</span>
-                      <span className="sr-only">Not the pilot branch</span>
+                      <span className="sr-only">Not the trial branch</span>
                     </span>
                   )}
                 </TableCell>
@@ -100,7 +100,7 @@ export function CompanyBranchesView({ model }: { model: CompanyPageModel }) {
           </TableBody>
         </Table>
         {model.notApproved.length > 0 ? (
-          <Notice tone="warning" title="Branches not in the approved company details">
+          <Notice tone="warning" title="Unknown branches">
             {model.notApproved.map((line) => (
               <p key={line}>{line}</p>
             ))}

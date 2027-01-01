@@ -10,13 +10,13 @@ import { Fragment, type ReactNode } from 'react';
  */
 
 /** The four staff roles that hand work to each other in the booking → Purchase flow. */
-export type HandoffRole = 'Sales' | 'Sales Manager' | 'Purchase' | 'Admin';
+export type HandoffRole = 'Sales' | 'Sales Manager' | 'Purchase' | 'Super Admin';
 
 const ROLE_CLASS: Record<HandoffRole, string> = {
   Sales: 'role-sales',
   'Sales Manager': 'role-manager',
   Purchase: 'role-purchase',
-  Admin: 'role-admin',
+  'Super Admin': 'role-admin',
 };
 
 /** Small role chip ("Sales", "Purchase" …) placed before the person who acts next. */

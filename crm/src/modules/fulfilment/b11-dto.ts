@@ -109,7 +109,7 @@ function issueOwner(code: BookingIssueCode): IntakeChecklistOwner {
 function withNumbers(base: string, itemNos: number[], travellerSeqs: number[]): string {
   const parts: string[] = [];
   if (itemNos.length > 0) parts.push(`service ${itemNos.join(', ')}`);
-  if (travellerSeqs.length > 0) parts.push(`traveller ${travellerSeqs.join(', ')}`);
+  if (travellerSeqs.length > 0) parts.push(`passenger ${travellerSeqs.join(', ')}`);
   return parts.length === 0 ? base : `${base} (${parts.join('; ')})`;
 }
 
@@ -478,7 +478,7 @@ export interface BookNowInputs {
 
 export function toBookNowView(input: BookNowInputs): BookNowView {
   const { viewer, deal, form, panel, checklist } = input;
-  if (form.dealId !== deal.id || (panel && panel.dealId !== deal.id)) throw new BookingShapeError('book now reads do not belong to this deal');
+  if (form.dealId !== deal.id || (panel && panel.dealId !== deal.id)) throw new BookingShapeError('book now reads do not belong to this Deal');
   const commercialAllowed = canReadDealCommercial(viewer, deal);
   const v = form.version;
   const isDraft = v?.status === 'draft';
@@ -722,7 +722,7 @@ function toApplicant(a: ApplicantRecord): VisaApplicantView {
   return {
     applicationId: a.applicationId,
     travellerSeq: a.seq,
-    fullName: a.fullName ?? `Traveller ${a.seq}`,
+    fullName: a.fullName ?? `Passenger ${a.seq}`,
     type: a.type,
     ageYears: a.ageYears,
     ...(a.identity !== undefined ? { identity: a.identity ? copyIdentity(a.identity) : null } : {}),

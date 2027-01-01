@@ -93,9 +93,9 @@ export const WRITE_OFF_ERROR_TEXT: Readonly<Record<WriteOffErrorCode | 'session'
   write_off_open_exists: 'This Deal already has a write-off.',
   not_ready: 'A write-off is not possible on this Deal yet.',
   not_self_approval: 'You cannot approve your own request.',
-  wrong_state: 'This write-off has moved on. Refresh the page to see where it is now.',
-  version_changed: 'Someone changed this meanwhile. Refresh the page and try again.',
-  request_conflict: 'This request was already used for something else. Refresh the page and try again.',
+  wrong_state: 'This write-off has moved on, so reload the page.',
+  version_changed: 'Someone changed this meanwhile. Reload the page and try again.',
+  request_conflict: 'This request was already used for something else. Reload the page and try again.',
   invalid_input: 'Check the highlighted field.',
   not_authorized: 'You cannot do this.',
   not_found: 'This write-off could not be found.',
@@ -117,14 +117,14 @@ export const WRITE_OFF_BLOCK_TEXT: Readonly<Record<WriteOffBlockCode, string>> =
 });
 
 export const WRITE_OFF_UNKNOWN_OUTCOME_TEXT =
-  'We could not confirm whether this was saved. Refresh the page before trying again.';
+  'We could not confirm whether this was saved. Reload the page before trying again.';
 
 export const WRITE_OFF_DONE_TEXT = Object.freeze({
-  proposed: 'Write-off proposed. The branch Manager decides next.',
-  approved: 'Write-off approved. The balance is now zero.',
-  returned: 'Write-off returned to Accounts with your reason.',
+  proposed: 'Write-off proposed. The Manager decides next.',
+  approved: 'Write-off approved. Balance is now zero.',
+  returned: 'Write-off returned to Accounts',
   withdrawn: 'Write-off withdrawn.',
-  undone: 'Write-off undone. The balance is back on the Deal.',
+  undone: 'Write-off undone. Balance is back.',
   switched: 'Saved.',
   existing: 'Already done. Nothing changed.',
 });

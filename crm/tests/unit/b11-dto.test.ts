@@ -356,7 +356,7 @@ describe('Visa & Passport desk DTOs', () => {
       costs: [],
     });
     const view = toVisaTaskView(untaken);
-    expect(view.applicants[0]).toMatchObject({ applicationId: null, state: null, rowVersion: null, fullName: 'Traveller 1', closed: false });
+    expect(view.applicants[0]).toMatchObject({ applicationId: null, state: null, rowVersion: null, fullName: 'Passenger 1', closed: false });
     expect(view.facts).toMatchObject({ country: 'Thailand' });
     expect(view.applicantCount).toBe(1);
     expect(VisaTaskDetailSchema.safeParse({ ...detailInput, facts: { country: 'Thailand' } }).success).toBe(false);

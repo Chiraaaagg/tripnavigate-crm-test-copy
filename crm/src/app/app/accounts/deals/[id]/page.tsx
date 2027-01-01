@@ -16,7 +16,7 @@ import { loadDcAccountsSwitches } from './dc-switches';
 import { loadServicePricesCard } from '@/modules/fulfilment/server/service-prices-load';
 import { customerDocumentsCard } from '../../acc2-cards';
 
-export const metadata: Metadata = { title: 'Accounts deal' };
+export const metadata: Metadata = { title: 'Accounts Deal' };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -44,7 +44,7 @@ export default async function AccountsDealPage({ params, searchParams }: { param
   if (!detail.ok) {
     if (detail.code === 'not_authorized') return <FinanceNoAccessView area="accounts" />;
     if (detail.code === 'not_found') return <AccountsDealNotFoundView />;
-    return <FinanceUnavailableView code={detail.code} title="Accounts deal" />;
+    return <FinanceUnavailableView code={detail.code} title="Accounts Deal" />;
   }
   if (!detail.value) return <AccountsDealNotFoundView />;
   const current = accountsDealTabOf(detail.value, tab).tab;
@@ -77,7 +77,7 @@ export default async function AccountsDealPage({ params, searchParams }: { param
       </>
     ) : undefined;
   return (
-    <WorkErrorBoundary title="Accounts deal">
+    <WorkErrorBoundary title="Accounts Deal">
       <AccountsDealView
         detail={detail.value}
         actions={FINANCE_ACTIONS}

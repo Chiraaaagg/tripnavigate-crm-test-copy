@@ -1,6 +1,6 @@
 'use server';
 
-import { revalidatePath } from 'next/cache';
+import { refresh } from 'next/cache';
 import { requireStaff } from '@/modules/identity/server/session';
 import { asRpcClient, BookingCommandError, flightTaskClaim } from '../commands';
 import { type BookingActionResult, type BookingErrorCode, type ClaimTaskResult, ERROR_TEXT, UNKNOWN_OUTCOME_TEXT } from '../contracts';
@@ -16,8 +16,6 @@ import { FIELD, readUuid } from '../forms';
  * screens call claimFlightGroupAction in src/modules/flight/server/actions.ts.
  */
 
-const FLIGHT_PATH = '/app/flight';
-
 function fail(code: BookingErrorCode | 'session'): BookingActionResult<never> {
   return { ok: false, code, message: ERROR_TEXT[code] };
 }
@@ -28,11 +26,9 @@ function failFrom(error: unknown): BookingActionResult<never> {
   throw new Error(UNKNOWN_OUTCOME_TEXT);
 }
 
-function revalidateGroup(taskId: string): void {
-  revalidatePath(FLIGHT_PATH);
-  revalidatePath(`${FLIGHT_PATH}/${taskId}`);
-  revalidatePath(`${FLIGHT_PATH}/deals/[dealId]`, 'page');
-  revalidatePath('/app/deals/[id]', 'page');
+/** Shows the person their own change; see refreshAfterChange in actions.ts (same folder) for why this is refresh(). */
+function refreshAfterChange(): void {
+  refresh();
 }
 
 export async function claimFlightTaskAction(
@@ -44,16 +40,16 @@ export async function claimFlightTaskAction(
   if (!taskId) return fail('invalid_input');
   try {
     const result = await flightTaskClaim(asRpcClient(staff.supabase), taskId);
-    revalidateGroup(taskId);
+    refreshAfterChange();
     return {
       ok: true,
       data: result,
       message: result.alreadyYours
         ? 'These flights are already yours.'
-        : 'You have taken the flights of this Deal. They are now in progress. No ticket is issued yet.',
+        : 'You took this Deal\'s flights. No ticket is issued yet.',
     };
   } catch (error) {
-    if (error instanceof BookingCommandError && error.code === 'task_conflict') revalidateGroup(taskId);
+    if (error instanceof BookingCommandError && error.code === 'task_conflict') refreshAfterChange();
     return failFrom(error);
   }
 }

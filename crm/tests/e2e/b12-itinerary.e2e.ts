@@ -135,7 +135,7 @@ test.describe('B1.2 itineraries', () => {
     await expect(first.locator('input[name="differenceKind"]')).toHaveValue('different');
     await expect(first.locator('input[name="path"]')).toHaveValue('stays[1].hotelName');
     await first.getByRole('button', { name: 'Use the quotation value' }).click();
-    await expect(first.getByRole('alert')).toContainText('can’t be copied automatically');
+    await expect(first.getByRole('alert')).toContainText('That value cannot be copied.');
     await expect(first.getByRole('link', { name: 'Change it by hand in the facts' })).toHaveAttribute('href', '#facts');
     await first.getByRole('button', { name: 'Keep it and add a note' }).click();
     await expect(first.getByRole('button', { name: 'Keep it with this note' })).toBeDisabled();
@@ -151,9 +151,9 @@ test.describe('B1.2 itineraries', () => {
     await expect(main.getByText('Matches the quotation')).toBeVisible();
     await expect(page.getByRole('list', { name: 'Document requests' })).toContainText('Waiting for the PDF maker. Nothing is sent to the customer.');
     await expect(main).not.toContainText('not switched on');
-    await expect(page.locator('section#documents')).toContainText('Shows customer prices. Never our cost.');
+    await expect(page.locator('section#documents')).toContainText('Shows customer prices, never our cost.');
     await main.getByRole('button', { name: 'Make final PDF' }).click();
-    await expect(main.getByRole('status').filter({ hasText: 'Requested. You can download it here when it is ready.' }).first()).toBeVisible();
+    await expect(main.getByRole('status').filter({ hasText: 'Requested. Download it here when ready.' }).first()).toBeVisible();
   });
 
   test('customer preview: branded itinerary from the customer view, safety-checked, selling prices only (DEC-48)', async ({ page }) => {
@@ -173,14 +173,14 @@ test.describe('B1.2 itineraries', () => {
   test('print page layout: the document only, no environment banner, skip link or staff shell', async ({ page }) => {
     await open(page, 'b12-itin-print');
     await expect(page.locator('#print-document')).toBeVisible();
-    await expect(page.getByRole('note', { includeHidden: true }).filter({ hasText: 'environment: synthetic data only' })).toBeHidden();
+    await expect(page.getByRole('note', { includeHidden: true }).filter({ hasText: /environment(: synthetic|, test) data only/ })).toBeHidden();
     await expect(page.getByRole('link', { name: 'Skip to main content', includeHidden: true })).toBeHidden();
     await expect(page.getByRole('navigation', { name: 'Main' })).toHaveCount(0);
   });
 
   test('not available: the same words for missing and not yours', async ({ page }) => {
     await open(page, 'b12-itin-not-available');
-    await expect(page.locator('main')).toContainText('This itinerary is not available to you.');
+    await expect(page.locator('main')).toContainText('No access to this itinerary. It may not exist.');
   });
 });
 
@@ -195,11 +195,11 @@ test.describe('B1.2 Bitrix prefill', () => {
     const panel = page.getByRole('region', { name: 'From Bitrix' });
     await expect(panel).toContainText('Quiet villa in Ubud, beach in Seminyak.');
     // DEC-45: Customer Type means a business booking; still one click, then checked.
-    await expect(panel).toContainText('Bitrix has a Customer Type for this customer, so "Booking for" can be filled as a business.');
+    await expect(panel).toContainText('Bitrix has a Customer Type, so check "Booking for" before you continue.');
     await expect(panel).toContainText('A business (GST), from Customer Type B2D');
     await expect(panel.getByRole('button', { name: 'Use Bitrix value for Booking for' })).toBeVisible();
     await expect(panel).toContainText('A contact filled from Bitrix stays unconfirmed');
-    await expect(panel.getByText('From Bitrix — check')).toBeVisible();
+    await expect(panel.getByText('From Bitrix: check')).toBeVisible();
     await expect(page.locator('#q-contact-contactName-hint')).toContainText('From Bitrix. Check with the customer.');
     await expect(panel.getByRole('button', { name: 'Mark checked for Contact name' })).toBeVisible();
     await panel.getByRole('button', { name: 'Use Bitrix value for Contact mobile' }).click();
@@ -211,21 +211,21 @@ test.describe('B1.2 Bitrix prefill', () => {
     const panel = page.getByRole('region', { name: 'From Bitrix' });
     await expect(panel).toContainText('Trip start date');
     await expect(panel).toContainText('From Bitrix, checked');
-    await expect(panel).toContainText('Changed by staff after filling from Bitrix');
+    await expect(panel).toContainText('Changed by staff');
     await expect(panel.getByRole('button', { name: /Use Bitrix value/ })).toHaveCount(0);
   });
 
   test('switched off or not read yet: an honest notice, nothing to click', async ({ page }) => {
     await open(page, 'b12-quote-prefill-off');
     const panel = page.getByRole('region', { name: 'From Bitrix' });
-    await expect(panel).toContainText('Bitrix values are not available for this Deal yet. Type the details instead.');
+    await expect(panel).toContainText('Bitrix values are not available yet, so type the details.');
     await expect(panel.getByRole('button')).toHaveCount(0);
   });
 
   test('quotation editor: notes hidden without price access, unchecked values are a warning that never blocks', async ({ page }) => {
     await open(page, 'b12-quote-draft-prefill');
     const panel = page.getByRole('region', { name: 'From Bitrix' });
-    await expect(panel).toContainText('Booking Notes from Bitrix are shown only to staff who can see the price.');
+    await expect(panel).toContainText('Only staff who can see the price see Bitrix Booking Notes.');
     await expect(panel).not.toContainText('No Booking Notes in Bitrix.');
     await expect(page.locator('main')).toContainText('2 details came from Bitrix. Check them with the customer.');
     await expect(page.locator('#q-contact-contactName-hint')).toContainText('From Bitrix. Check with the customer.');

@@ -28,7 +28,7 @@ export function BookingChangedCard({ f, diff, canWork, action }: { f: WorkspaceF
   const P = diff.passengers;
   const I = diff.impact;
   const legItems = [
-    ...L.unchanged.map((u, i) => ({ key: `u${i}`, word: 'Unchanged', text: u.leg ? diffLeg(u.leg) : `Leg ${u.oldLegNo} stays (now leg ${u.newLegNo})` })),
+    ...L.unchanged.map((u, i) => ({ key: `u${i}`, word: 'Unchanged', text: u.leg ? diffLeg(u.leg) : `Sector ${u.oldLegNo} stays (now sector ${u.newLegNo})` })),
     ...L.changed.map((c, i) => ({ key: `c${i}`, word: 'Changed', text: `${diffLeg(c.old)} → ${diffLeg(c.new)}` })),
     ...L.removed.map((r, i) => ({ key: `r${i}`, word: 'Removed', text: diffLeg(r.old) })),
     ...L.added.map((a, i) => ({ key: `a${i}`, word: 'Added', text: diffLeg(a.new) })),
@@ -39,9 +39,9 @@ export function BookingChangedCard({ f, diff, canWork, action }: { f: WorkspaceF
     ...P.renamed.map((p) => `Renamed: ${p.oldName} → ${p.newName}${p.oldType !== p.newType ? ` (${p.oldType} → ${p.newType})` : ''}`),
   ];
   const impact = [
-    I.ticketsOnRemoved ? `${plural(I.ticketsOnRemoved, 'ticket')} on removed or changed flights stay in the history; those travellers need new tickets.` : null,
-    I.ticketsOfRemovedTravellers ? `${plural(I.ticketsOfRemovedTravellers, 'ticket')} of removed travellers stay in the history.` : null,
-    I.ticketsRenamed ? `${plural(I.ticketsRenamed, 'ticket')} carry an old name; correct them after applying.` : null,
+    I.ticketsOnRemoved ? `${plural(I.ticketsOnRemoved, 'ticket')} on removed or changed flights stay in History. Those passengers need new tickets.` : null,
+    I.ticketsOfRemovedTravellers ? `${plural(I.ticketsOfRemovedTravellers, 'ticket')} of removed passengers stay in the history.` : null,
+    I.ticketsRenamed ? `${plural(I.ticketsRenamed, 'ticket')} carry an old name. Correct them after applying.` : null,
     I.pendingChangesSuperseded ? `${plural(I.pendingChangesSuperseded, 'change')} waiting for a decision will be replaced.` : null,
     I.approvedChangesOnChangedLegs.length ? `Check approved change ${I.approvedChangesOnChangedLegs.map((c) => c.changeNo).join(', ')}: its flight changed in the booking.` : null,
   ].filter(Boolean) as string[];
@@ -75,8 +75,8 @@ export function BookingChangedCard({ f, diff, canWork, action }: { f: WorkspaceF
             </section>
           ) : null}
           {paxItems.length ? (
-            <section aria-label="Traveller changes">
-              <h3 className="m-0 mb-1.5 text-sm font-semibold text-ink">Travellers</h3>
+            <section aria-label="Passenger changes">
+              <h3 className="m-0 mb-1.5 text-sm font-semibold text-ink">Passengers</h3>
               <ul className="m-0 flex list-none flex-col gap-1 p-0 text-sm">
                 {paxItems.map((t) => (
                   <li key={t}>{t}</li>
@@ -96,10 +96,10 @@ export function BookingChangedCard({ f, diff, canWork, action }: { f: WorkspaceF
             <ActionForm
               action={action}
               fields={{ [FF.taskId]: f.taskId, [FF.expectedBasisVersionId]: diff.fromVersionId, [FF.targetVersionId]: diff.toVersionId }}
-              label={`Apply the new booking to ${f.title}`}
+              label={`Apply booking to ${f.title}`}
               className="flex flex-col items-start gap-2"
             >
-              {(state) => (state?.ok ? null : <Submit label="Apply the new booking" pendingLabel="Applying…" />)}
+              {(state) => (state?.ok ? null : <Submit label="Apply new booking" pendingLabel="Applying…" />)}
             </ActionForm>
           ) : (
             <p className="m-0 text-sm text-quiet">The Flight colleague on these flights applies it.</p>
@@ -132,9 +132,9 @@ export function ScreenshotSectorsCard({ f, canWork, blockedReason, action }: { f
           <div className="min-w-0">
             <CardTitle id={`${id}-title`} className="flex items-center gap-2">
               <ImageIcon aria-hidden="true" className="size-4 text-faint" />
-              Sectors from the screenshot · {f.title}
+              Sectors · {f.title}
             </CardTitle>
-            <CardDescription>Type each flight from what Sales attached. Entering what Sales attached needs no approval.</CardDescription>
+            <CardDescription>Type each flight from what Sales uploaded. This needs no approval.</CardDescription>
           </div>
         </CardHeader>
         <CardBody className="flex flex-col gap-4">
@@ -148,7 +148,7 @@ export function ScreenshotSectorsCard({ f, canWork, blockedReason, action }: { f
                       {s.href ? (
                         <a href={s.href} target="_blank" rel="noopener" className={cn('rounded-chip font-medium text-brand-strong underline underline-offset-4', focusRing)}>
                           {s.fileName}
-                          <span className="sr-only"> (opens in a new tab)</span>
+                          <span className="sr-only"> (new tab)</span>
                         </a>
                       ) : (
                         s.fileName
@@ -158,7 +158,7 @@ export function ScreenshotSectorsCard({ f, canWork, blockedReason, action }: { f
                   ))}
                 </ul>
               ) : (
-                <p className="m-0 text-sm text-quiet">No screenshot is attached to this flight.</p>
+                <p className="m-0 text-sm text-quiet">This flight has no screenshot.</p>
               )}
               {f.screenshotNote ? <p className="m-0 text-sm">Note from Sales: {f.screenshotNote}</p> : null}
             </div>
@@ -204,7 +204,7 @@ export function ScreenshotSectorsCard({ f, canWork, blockedReason, action }: { f
                   {rows.length < 8 ? (
                     <Button size="sm" variant="secondary" onClick={() => setRows((x) => [...x, { ...EMPTY_SECTOR, sectorId: null }])}>
                       <Plus aria-hidden="true" />
-                      Add a sector
+                      Add sector
                     </Button>
                   ) : null}
                   <Submit label="Save sectors" pendingLabel="Saving…" variant="secondary" />
@@ -263,23 +263,23 @@ export function ChangesCard({ f, dealKind, canWork, actions }: { f: WorkspaceFli
             );
             const body = (
               <>
-                <p className="m-0 text-sm">Travellers: {c.travellers.map((t) => t.name ?? `Traveller ${t.seq}`).join(', ')}</p>
+                <p className="m-0 text-sm">Passengers: {c.travellers.map((t) => t.name ?? `Passenger ${t.seq}`).join(', ')}</p>
                 {c.fromSectorIds.length ? <p className="m-0 text-sm">From: {line(c.fromSectorIds).join('; ') || '—'}</p> : null}
                 <p className="m-0 text-sm">To: {line(c.newSectorIds).join('; ') || '—'}</p>
                 <p className="m-0 text-sm text-quiet">
-                  Remark: {c.remark} · sent {formatIst(c.requestedAt)}
+                  Remarks: {c.remark} · sent {formatIst(c.requestedAt)}
                   {c.requestedByName ? ` by ${c.requestedByName}` : ''}
                   {c.decidedAt ? ` · decided ${formatIst(c.decidedAt)}${c.decidedByName ? ` by ${c.decidedByName}` : ''}` : ''}
                 </p>
-                {c.rejectReason ? <p className="m-0 text-sm">Reason for rejecting: {c.rejectReason}. The travellers are back on their previous flight.</p> : null}
+                {c.rejectReason ? <p className="m-0 text-sm">Reason for rejecting: {c.rejectReason}. Passengers are back on their old flight.</p> : null}
                 {canWork && c.canWithdraw && c.status === 'pending' ? (
                   <ActionForm action={actions.withdrawChange} fields={{ [FF.changeId]: c.changeId, [FF.expectedRowVersion]: c.rowVersion }} label={`Withdraw change ${c.changeNo}`} className="flex flex-col items-start gap-2">
                     {(state) => (state?.ok ? null : <Submit label="Withdraw" pendingLabel="Withdrawing…" variant="secondary" />)}
                   </ActionForm>
                 ) : null}
                 {canWork && c.needsAck ? (
-                  <ActionForm action={actions.acknowledgeChange} fields={{ [FF.changeId]: c.changeId }} label={`Mark the decision on change ${c.changeNo} as seen`} className="flex flex-col items-start gap-2">
-                    {(state) => (state?.ok ? null : <Submit label="OK, seen" pendingLabel="Saving…" variant="secondary" />)}
+                  <ActionForm action={actions.acknowledgeChange} fields={{ [FF.changeId]: c.changeId }} label={`Mark change ${c.changeNo} seen`} className="flex flex-col items-start gap-2">
+                    {(state) => (state?.ok ? null : <Submit label="Mark seen" pendingLabel="Saving…" variant="secondary" />)}
                   </ActionForm>
                 ) : null}
               </>

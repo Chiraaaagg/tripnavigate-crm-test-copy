@@ -40,10 +40,10 @@ export async function flSubmitChangeAction(): Promise<Result> {
   return ok('Synthetic preview: change sent to Sales for approval.');
 }
 export async function flSubmitChangeRefusedAction(): Promise<Result> {
-  return settle({ ok: false, code: 'duplicate_flight', message: 'These travellers are already on this exact flight.' });
+  return settle({ ok: false, code: 'duplicate_flight', message: 'These passengers are already on this exact flight.' });
 }
 export async function flWithdrawAction(): Promise<Result> {
-  return ok('Synthetic preview: change withdrawn. The travellers are back on their flight.');
+  return ok('Synthetic preview: change withdrawn. The passengers are back on their flight.');
 }
 export async function flAckAction(): Promise<Result> {
   return ok('Synthetic preview: noted.');
@@ -93,7 +93,7 @@ export async function flConfirmAction(): Promise<Result> {
   return ok('Synthetic preview: 4 tickets confirmed in batch 1.');
 }
 export async function flConfirmRefusedAction(): Promise<Result> {
-  return settle({ ok: false, code: 'ticket_number_taken', message: 'This ticket number already belongs to another traveller.' });
+  return settle({ ok: false, code: 'ticket_number_taken', message: 'This ticket number already belongs to another passenger.' });
 }
 export async function flCreateSupplierAction(): Promise<Result> {
   return ok('Synthetic preview: supplier added.', { supplierId: 'c0000000-0000-4000-8000-0000000000c9' });
@@ -121,10 +121,10 @@ export async function flUpdateSupplierAction(): Promise<Result> {
   return ok('Synthetic preview: supplier saved.');
 }
 export async function flFillNameAction(): Promise<Result> {
-  return ok('Name saved. The Flight team can now book this traveller.');
+  return ok('Name saved. The Flight team can now book this passenger.');
 }
 export async function flFillNameRefusedAction(): Promise<Result> {
-  return settle({ ok: false, code: 'name_already_set', message: 'This traveller already has a name. Reload the page to see it.' });
+  return settle({ ok: false, code: 'name_already_set', message: 'This passenger already has a name. Reload the page to see it.' });
 }
 
 /* Declutter DC3: the shared "Payments made" card on the Flight Work tab. */

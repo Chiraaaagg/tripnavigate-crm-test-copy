@@ -81,8 +81,8 @@ beforeEach(() => {
   loadDcAccountsSwitches.mockResolvedValue({ packageSingleApproval: true, receiptOnePerson: true });
 });
 
-const CHECKED_LINE = 'Receipt R-2026-12-000001 recorded and checked. It counts as customer money.';
-const CLAIM_LINE = 'Receipt R-2026-12-000001 recorded from the claim and checked. It counts as customer money.';
+const CHECKED_LINE = 'Receipt R-2026-12-000001 recorded and verified. It counts as customer money.';
+const CLAIM_LINE = 'Receipt R-2026-12-000001 recorded and verified. It counts as customer money.';
 
 describe('Record receipt (one step): a cash proof file that does not upload', () => {
   it('without a reference: nothing is recorded and the file field says why', async () => {

@@ -38,8 +38,8 @@ export const FLIGHT_SPLIT_FIELD = Object.freeze({
 export const FLIGHT_SPLIT_TEXT = Object.freeze({
   saved: 'Ticket cost split saved.',
   wrongState: Object.freeze({
-    batchId: 'This ticket confirmation no longer covers more than one flight bill. Refresh the page.',
-    released: 'A flight bill on this split is already released. Replace that bill first, then change the split.',
+    batchId: 'This ticket confirmation now covers 1 flight bill only. Reload the page.',
+    released: 'A flight bill in this split is already released. Replace that bill first.',
   } as Record<string, string>),
 });
 

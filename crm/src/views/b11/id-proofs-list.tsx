@@ -22,7 +22,7 @@ export type IdProofsState = TaskIdProofsView | DealIdProofsView | null | 'refuse
 export function TravellerIdProofsCard({
   state,
   headingLevel = 2,
-  privacyNote = 'Private identity documents for this work. Every view is recorded. Do not copy or forward them.',
+  privacyNote = 'Private ID documents. Every view is recorded, so do not copy or forward them.',
 }: {
   state: IdProofsState;
   headingLevel?: 2 | 3;
@@ -32,7 +32,7 @@ export function TravellerIdProofsCard({
   if (state === null) return null;
   const title = (
     <CardTitle level={headingLevel} id="id-proofs-heading">
-      Traveller ID proofs
+      Passenger ID proofs
     </CardTitle>
   );
   if (state === 'refused' || state === 'error') {
@@ -42,7 +42,7 @@ export function TravellerIdProofsCard({
           <CardHeader>{title}</CardHeader>
           <CardBody>
             <Notice tone="warning">
-              {state === 'refused' ? 'Your session could not show the ID proofs. Sign in again or reload the page to see them.' : 'The ID proofs could not be loaded just now. Reload the page to try again.'}
+              {state === 'refused' ? 'ID proofs did not load. Sign in again.' : 'ID proofs did not load. Reload.'}
             </Notice>
           </CardBody>
         </section>
@@ -63,21 +63,21 @@ export function TravellerIdProofsCard({
         </CardHeader>
         <CardBody>
           {state.travellers.length === 0 ? (
-            <p className="m-0 text-quiet">No travellers on this booking yet.</p>
+            <p className="m-0 text-quiet">No passengers on this booking yet.</p>
           ) : (
-            <ul className="m-0 flex list-none flex-col gap-3 p-0" aria-label="Travellers and their ID proofs">
+            <ul className="m-0 flex list-none flex-col gap-3 p-0" aria-label="Passengers and their ID proofs">
               {state.travellers.map((t) => (
                 <li key={t.seq} className="m-0 flex flex-col gap-2 rounded-control border border-line bg-canvas px-3.5 py-3">
                   <p className="m-0 font-semibold text-ink">
-                    {t.fullName || `Traveller ${t.seq}`} <span className="font-normal text-quiet">· {t.type === 'adult' ? 'Adult' : t.type === 'child' ? 'Child' : 'Infant'}</span>
+                    {t.fullName || `Passenger ${t.seq}`} <span className="font-normal text-quiet">· {t.type === 'adult' ? 'Adult' : t.type === 'child' ? 'Child' : 'Infant'}</span>
                   </p>
                   {t.idProofs.length === 0 && 'idProofRequired' in state && state.idProofRequired === false ? (
                     // Accounts phase 0 (contract 11.6): a flight-only booking needs no ID proof.
-                    <p className="m-0 text-sm text-quiet">No ID proof attached (not needed for flight-only bookings).</p>
+                    <p className="m-0 text-sm text-quiet">No ID proof uploaded (not needed for flight-only bookings).</p>
                   ) : t.idProofs.length === 0 ? (
                     <p className="m-0 flex gap-2 text-sm text-copy">
                       {t.type === 'adult' ? <CircleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-status-danger" /> : <TriangleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-status-warning" />}
-                      {t.type === 'adult' ? 'No ID proof attached yet. Ask the salesperson.' : 'No ID proof attached (optional for a child).'}
+                      {t.type === 'adult' ? 'No ID proof yet, so ask the Sales owner.' : 'No ID proof uploaded (optional for a child).'}
                     </p>
                   ) : (
                     <ul className="m-0 flex list-none flex-col gap-2 p-0">
@@ -85,10 +85,10 @@ export function TravellerIdProofsCard({
                         <li key={f.fileId} className="m-0 flex flex-wrap items-center gap-3">
                           <FileCheck2 aria-hidden="true" className="size-4 shrink-0 text-status-success" />
                           <span className="min-w-40 flex-1 wrap-anywhere text-copy">
-                            {f.fileName} <span className="text-sm text-quiet">· {f.sizeLabel} · attached {dateText(f.storedAt)}</span>
+                            {f.fileName} <span className="text-sm text-quiet">· {f.sizeLabel} · uploaded {dateText(f.storedAt)}</span>
                           </span>
                           <a className={cn(buttonVariants({ variant: 'secondary', size: 'sm' }), 'min-h-11')} href={f.downloadHref} rel="noopener">
-                            Open<span className="sr-only"> ID proof of {t.fullName || `traveller ${t.seq}`}: {f.fileName}</span>
+                            Open<span className="sr-only"> ID proof of {t.fullName || `passenger ${t.seq}`}: {f.fileName}</span>
                           </a>
                         </li>
                       ))}

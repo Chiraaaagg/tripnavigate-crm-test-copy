@@ -33,9 +33,9 @@ export const CONTRACT_COMPARE_STATES = ['none', 'matches', 'differs', 'ended'] a
 export type ContractCompareState = (typeof CONTRACT_COMPARE_STATES)[number];
 export const CONTRACT_COMPARE_LABEL: Record<ContractCompareState, string> = {
   none: 'No contract rate',
-  matches: 'Same as the contract rate',
-  differs: 'Differs from the contract rate',
-  ended: 'Contract ended before these dates',
+  matches: 'Same as contract',
+  differs: 'Differs from contract',
+  ended: 'Contract ended',
 };
 
 export const RATE_CONTRACT_FILE_STATUSES = ['pending_upload', 'stored', 'failed', 'removed'] as const;
@@ -81,42 +81,42 @@ export const RATE_ERROR_TEXT: Record<RateErrorCode | 'session' | 'upload_failed'
   not_self_approval: 'You can’t approve your own request or your own entry. Another colleague must decide.',
   link_not_allowed: 'This supplier does not sell this hotel. Link the hotel on the supplier page first.',
   wrong_state: 'This contract can’t be changed in its current state. Reload to see the latest state.',
-  not_ready: 'Add at least one rate line (with room types still in use) before sending it for approval.',
+  not_ready: 'No rate line yet. Add one with a room type in use.',
   already_recorded: 'This hotel already has a room type with that name.',
   invalid_input: 'Check the highlighted field. Nothing was saved.',
-  evidence_rejected: 'The file was not accepted: PDF, JPEG, PNG or WebP up to 4 MB, at most 10 files per contract.',
+  evidence_rejected: 'File not accepted. Upload PDF, JPEG, PNG or WebP up to 4 MB, at most 10 files per contract.',
   version_changed: 'Someone changed this contract while you were working. Reload the page to see the latest version.',
   request_conflict: 'This was already sent with different details. Reload the page before you try again.',
   not_found: 'This could not be found. It may have been removed, or you may not have access.',
-  import_stale: 'Something changed since the file was checked. Check the file again, then import it. Nothing was imported.',
+  import_stale: 'Something changed since the check, so nothing was imported. Check the file again.',
   import_applied: 'This file was already imported.',
   import_not_validated: 'Check the file first, then import it.',
   import_too_large: 'The file has too many rows (at most 5,000).',
-  session: 'You were signed out. Sign in again; what you typed is still on this page.',
+  session: 'You were signed out. Sign in again. What you typed is still here.',
   upload_failed: 'The file was not accepted and does not count. Upload it again.',
-  unexpected: 'We could not confirm this was saved. Reload the page to check before you try again. Your typed details are still here.',
+  unexpected: 'Save not confirmed. Reload the page to check before you try again.',
 };
 
 /** Words for fields the database names in an invalid_input hint (lines[n].x is looked up as x). */
 export const RATE_FIELD_TEXT: Record<string, string> = {
-  supplierId: 'Pick a supplier that sells hotels.',
-  hotelId: 'Pick an active hotel linked to this supplier.',
-  validFrom: 'Enter the first date of the contract (rate lines and blackouts must fit inside it).',
-  validTo: 'Enter the last date: on or after the first date, at most 1,100 days later, with every line inside.',
+  supplierId: 'Choose a supplier that sells hotels.',
+  hotelId: 'Choose an active hotel linked to this supplier.',
+  validFrom: 'Type the first date of the contract. Rate lines and blackouts must fit inside it.',
+  validTo: 'Last date must be on or after the first, at most 1,100 days later. Every line must fit inside.',
   cancellationTerms: 'Cancellation terms can be up to 2,000 characters.',
   note: 'The note is too long.',
-  name: 'Enter a room type name of 1 to 120 characters.',
-  reason: 'Write a reason of 10 to 500 characters.',
+  name: 'Type a room type name of 1 to 120 characters.',
+  reason: 'Type a reason of 10 to 500 characters.',
   decision: 'Choose approve or return.',
   seasonFrom: 'The season must start inside the contract dates.',
   seasonTo: 'The season must end on or after its start and inside the contract dates.',
-  roomTypeId: 'Pick a room type of this hotel.',
-  mealPlan: 'Pick a meal plan: EP, CP, MAP, AP or AI.',
-  rateRupees: 'Enter the rate per room per night (more than zero).',
+  roomTypeId: 'Choose a room type of this hotel.',
+  mealPlan: 'Choose a meal plan: EP, CP, MAP, AP or AI.',
+  rateRupees: 'Type the rate per room per night (more than zero).',
   weekendRateRupees: 'The weekend rate must be more than zero, or left empty.',
-  extraAdultRupees: 'Enter an amount of zero or more, or leave it empty.',
-  childWithBedRupees: 'Enter an amount of zero or more, or leave it empty.',
-  childWithoutBedRupees: 'Enter an amount of zero or more, or leave it empty.',
+  extraAdultRupees: 'Type an amount of zero or more, or leave it empty.',
+  childWithBedRupees: 'Type an amount of zero or more, or leave it empty.',
+  childWithoutBedRupees: 'Type an amount of zero or more, or leave it empty.',
   fromDate: 'The blackout must start inside the contract dates.',
   toDate: 'The blackout must end on or after its start and inside the contract dates.',
   lines: 'Check the rate lines (at most 500).',
@@ -149,7 +149,7 @@ export type RateSheetWarning = (typeof RATE_SHEET_WARNINGS)[number];
 
 export const RATE_SHEET_REASON_TEXT: Record<RateSheetReason, string> = {
   supplier_not_found: 'Supplier not found (check the supplier ID or the exact name)',
-  hotel_not_found: 'Hotel not found (check the hotel ID, or the exact name and city)',
+  hotel_not_found: 'Hotel not found. Check the hotel ID, or the exact name and city.',
   supplier_does_not_sell_hotel: 'This supplier is not linked to this hotel, or does not sell hotels',
   dates_invalid: 'A date is missing, not a real date, or in the wrong order',
   season_outside_validity: 'Season or blackout dates are outside the contract dates',
@@ -166,8 +166,8 @@ export const RATE_SHEET_REASON_TEXT: Record<RateSheetReason, string> = {
 };
 
 export const RATE_SHEET_WARNING_TEXT: Record<RateSheetWarning, string> = {
-  new_room_type: 'New room type: it will be added to the hotel',
-  overlaps_active_contract: 'Overlaps an active contract: approving the draft ends the older one',
+  new_room_type: 'New room type will be added',
+  overlaps_active_contract: 'Approving ends the older overlapping contract',
 };
 
 // ---------------------------------------------------------------------------
@@ -206,18 +206,18 @@ export const RATE_LINE_FORM_KEYS = [
 ] as const;
 
 export const RATE_DONE_TEXT = {
-  created: 'Draft contract saved. Add the rate lines, then send it for approval.',
+  created: 'Draft saved. Add rate lines next.',
   saved: 'Contract details saved.',
   linesSet: 'Rate lines saved.',
   submitted: 'Sent to a Manager for approval.',
-  approved: 'Contract approved. Offers for this hotel and supplier now show the contract rate.',
-  approvedReplaced: 'Contract approved. The older overlapping contract was ended.',
-  returned: 'Contract returned to Purchase with your reason.',
-  ended: 'Contract ended. It is no longer used for offers.',
+  approved: 'Contract approved. Offers show its rate.',
+  approvedReplaced: 'Contract approved. Older contract ended.',
+  returned: 'Contract returned to Purchase',
+  ended: 'Contract ended. Offers stop using it.',
   roomTypeSaved: 'Room type saved.',
   roomTypeRemoved: 'Room type removed.',
   fileStored: 'File uploaded.',
   existing: 'This was already recorded. Nothing changed.',
   switchOn: 'Rate contracts are switched on.',
-  switchOff: 'Rate contracts are switched off. Offers no longer compare with contract rates.',
+  switchOff: 'Rate contracts switched off',
 } as const;

@@ -56,7 +56,7 @@ async function settled(page: Page) {
   await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running' || a.effect?.getTiming().iterations === Infinity));
 }
 
-const addRate = (page: Page) => page.getByRole('form', { name: 'Add a rate' });
+const addRate = (page: Page) => page.getByRole('form', { name: 'Add rate' });
 
 /** The focused element shows a visible focus ring (outline or box shadow). */
 async function focusVisible(page: Page): Promise<boolean> {
@@ -89,19 +89,19 @@ test('every pu2- state: axe clean, one h1, no sideways scroll at 1280 and 375, f
 test('per-night rates: the total is worked out as the person types; the extra bed is required when the booking has one', async ({ page }) => {
   await open(page, 'pu2-rate-per-night');
   const form = addRate(page);
-  await expect(form.getByLabel('Room rate per night (₹)')).toBeVisible();
-  await expect(form).toContainText('One room, one night.');
-  await expect(form.getByRole('status').filter({ hasText: 'Total for the stay' })).toHaveText('Total for the stay: enter the room rate.');
+  await expect(form.getByLabel('Rate per night (₹)')).toBeVisible();
+  await expect(form).toContainText('1 room, 1 night:');
+  await expect(form.getByRole('status').filter({ hasText: 'Total for the stay' })).toHaveText('Total for the stay: type the room rate.');
 
   // Supplier preselected (the only seller of the booked hotel); room rate only: the extra bed is missing.
-  await form.getByLabel('Room rate per night (₹)').fill('6000');
+  await form.getByLabel('Rate per night (₹)').fill('6000');
   await form.getByRole('button', { name: 'Add rate' }).click();
-  await expect(form).toContainText('This booking has 1 extra bed. Enter the extra bed rate per night, or 0 if the hotel does not charge.');
-  await expect(form.getByLabel('Extra bed per night (₹)')).toBeFocused();
+  await expect(form).toContainText('This booking has 1 extra bed. Type the extra bed rate per night, or 0 if no charge.');
+  await expect(form.getByLabel('Extra bed (₹ per night)')).toBeFocused();
   expect(await axe(page)).toEqual([]);
 
-  await form.getByLabel('Extra bed per night (₹)').fill('1000');
-  await form.getByLabel('Child without bed per night (₹)').fill('0');
+  await form.getByLabel('Extra bed (₹ per night)').fill('1000');
+  await form.getByLabel('Child without bed (₹ per night)').fill('0');
   await expect(form.getByRole('status').filter({ hasText: 'Total for the stay' })).toContainText('Total for the stay: ₹39,000');
   await expect(form).toContainText('× 3 nights');
 });
@@ -109,43 +109,43 @@ test('per-night rates: the total is worked out as the person types; the extra be
 test('per-night rates: no extras on the booking leaves both extra inputs optional', async ({ page }) => {
   await open(page, 'pu2-rate-per-night-no-extras');
   const form = addRate(page);
-  await expect(form).toContainText('No extra beds on this booking. Leave empty.');
-  await form.getByLabel('Room rate per night (₹)').fill('6000');
+  await expect(form).toContainText('No extra beds on this booking, so leave empty.');
+  await form.getByLabel('Rate per night (₹)').fill('6000');
   await expect(form.getByRole('status').filter({ hasText: 'Total for the stay' })).toContainText('Total for the stay: ₹36,000');
 });
 
 test('lump mode by keyboard: "The hotel gave one amount" and back, typed values kept', async ({ page }) => {
   await open(page, 'pu2-rate-per-night');
   const form = addRate(page);
-  await form.getByLabel('Room rate per night (₹)').fill('6000');
-  const lump = form.getByRole('button', { name: 'The hotel gave one amount' });
+  await form.getByLabel('Rate per night (₹)').fill('6000');
+  const lump = form.getByRole('button', { name: 'Use one amount' });
   await lump.focus();
   expect(await focusVisible(page)).toBe(true);
   await page.keyboard.press('Enter');
-  await expect(form.getByLabel('Amount for the whole stay (₹)')).toBeVisible();
-  await expect(form.getByLabel('Room rate per night (₹)')).toHaveCount(0);
+  await expect(form.getByLabel('Whole stay amount (₹)')).toBeVisible();
+  await expect(form.getByLabel('Rate per night (₹)')).toHaveCount(0);
   await expect(form).toContainText('All rooms, all nights.');
-  const back = form.getByRole('button', { name: 'Enter per night rates instead' });
+  const back = form.getByRole('button', { name: 'Use nightly rates' });
   await back.focus();
   await page.keyboard.press('Enter');
-  await expect(form.getByLabel('Room rate per night (₹)')).toHaveValue('6000');
+  await expect(form.getByLabel('Rate per night (₹)')).toHaveValue('6000');
 });
 
 test('no stay counts: lump mode only, with the notice', async ({ page }) => {
   await open(page, 'pu2-rate-no-stay-counts');
   const form = addRate(page);
-  await expect(form).toContainText('This booking has no room count or dates yet, so the CRM cannot work out a total.');
-  await expect(form.getByLabel('Amount for the whole stay (₹)')).toBeVisible();
-  await expect(form.getByRole('button', { name: 'Enter per night rates instead' })).toHaveCount(0);
+  await expect(form).toContainText('No total yet. Type the amount for the whole stay.');
+  await expect(form.getByLabel('Whole stay amount (₹)')).toBeVisible();
+  await expect(form.getByRole('button', { name: 'Use nightly rates' })).toHaveCount(0);
 });
 
 test('transfer: the form is today’s apart from the supplier picker', async ({ page }) => {
   await open(page, 'pu2-rate-transfer');
   const form = addRate(page);
   await expect(form.getByLabel('Supplier', { exact: true })).toBeVisible();
-  await expect(form.getByLabel('Amount for the service (₹)')).toBeVisible();
-  await expect(form.getByLabel('Room rate per night (₹)')).toHaveCount(0);
-  await expect(form.getByRole('button', { name: 'The hotel gave one amount' })).toHaveCount(0);
+  await expect(form.getByLabel('Service amount (₹)')).toBeVisible();
+  await expect(form.getByLabel('Rate per night (₹)')).toHaveCount(0);
+  await expect(form.getByRole('button', { name: 'Use one amount' })).toHaveCount(0);
 });
 
 test('"Supplier or hotel": arrow keys and Enter pick; the groups are labelled; typing clears a pick', async ({ page }) => {
@@ -171,7 +171,7 @@ test('"Supplier or hotel" with nothing that matches says so and offers to add a 
   await open(page, 'pu2-rate-no-supplier-hotel-search');
   const form = addRate(page);
   await form.getByLabel('Supplier or hotel', { exact: true }).fill('zzzz');
-  await expect(form.getByRole('link', { name: /Add a supplier/i })).toBeVisible();
+  await expect(form.getByRole('link', { name: /Add supplier/i })).toBeVisible();
 });
 
 test('rate tile: the per-night split and the counts it was worked out from', async ({ page }) => {
@@ -183,7 +183,7 @@ test('rate tile: the per-night split and the counts it was worked out from', asy
 });
 
 for (const [state, line] of [
-  ['pu2-email-off', `E-mails are not sent from the CRM yet. Send it from your own e-mail, then press “Mark as sent”. When sending is switched on, the CRM sends from ${MAILBOX} and replies come to ${REPLY_TO}.`],
+  ['pu2-email-off', `Send it from your own email, then mark it as sent. When switched on, the CRM sends from ${MAILBOX} with replies to ${REPLY_TO}.`],
   ['pu2-email-on', `From ${MAILBOX}. Replies come to ${REPLY_TO}.`],
 ] as const) {
   test(`e-mail panel ${state}: sender line, WhatsApp copy (nothing recorded), keyboard and 200 % zoom`, async ({ page, context, browserName }) => {
@@ -193,7 +193,7 @@ for (const [state, line] of [
     const trigger = page.getByRole('button', { name: 'Ask for rates' });
     await trigger.focus();
     await page.keyboard.press('Enter');
-    const drawer = page.getByRole('dialog', { name: 'Ask the supplier for rates' });
+    const drawer = page.getByRole('dialog', { name: 'Ask for rates' });
     await expect(drawer).toBeVisible();
     await settled(page);
     await expect(drawer).toContainText(line);
@@ -219,7 +219,7 @@ for (const [state, line] of [
 test('booking request: the per-night line when the final rate was typed per night', async ({ page }) => {
   await open(page, 'pu2-email-off');
   await page.getByRole('button', { name: 'Send booking request' }).click();
-  const drawer = page.getByRole('dialog', { name: 'Send the booking request' });
+  const drawer = page.getByRole('dialog', { name: 'Send booking request' });
   await expect(drawer).toBeVisible();
   await expect(drawer.getByLabel('Message')).toHaveValue(/Rate per night/);
   await expect(drawer.getByLabel('Message')).toHaveValue(/Agreed rate: ₹39,000 in total\./);
@@ -231,9 +231,9 @@ test('pre-tour card, hotel: due, refused blank name kept on the field, saved', a
   await expect(card).toContainText('Reconfirm before travel');
   await expect(card).toContainText('Due now, check-in');
   await card.getByRole('button', { name: 'Mark as reconfirmed' }).click();
-  await expect(card).toContainText('Enter the name of the person at the hotel who confirmed.');
-  await expect(card.getByLabel('Who confirmed at the hotel')).toBeFocused();
-  await card.getByLabel('Who confirmed at the hotel').fill('Synthetic Front Desk');
+  await expect(card).toContainText('Type the name of the person at the hotel who confirmed.');
+  await expect(card.getByLabel('Confirmed by')).toBeFocused();
+  await card.getByLabel('Confirmed by').fill('Synthetic Front Desk');
   await card.getByRole('button', { name: 'Mark as reconfirmed' }).click();
   await expect(card).toContainText('Saved. The hotel is reconfirmed.');
   expect(await axe(page)).toEqual([]);
@@ -242,8 +242,8 @@ test('pre-tour card, hotel: due, refused blank name kept on the field, saved', a
 test('pre-tour card, hotel: upcoming, done, missed and read-only show no form to press', async ({ page }) => {
   for (const [state, text] of [
     ['pu2-pretour-hotel-upcoming', 'Due from'],
-    ['pu2-pretour-hotel-done', 'Reconfirmed on'],
-    ['pu2-pretour-hotel-missed', 'Not reconfirmed before check-in'],
+    ['pu2-pretour-hotel-done', 'Reconfirmed ·'],
+    ['pu2-pretour-hotel-missed', 'Not reconfirmed'],
     ['pu2-pretour-hotel-read-only', 'Due now, check-in'],
   ] as const) {
     await open(page, state);
@@ -256,7 +256,7 @@ test('pre-tour card, hotel: upcoming, done, missed and read-only show no form to
 test('pre-tour card, transfer: empty, saved, and saved for another date', async ({ page }) => {
   await open(page, 'pu2-pretour-transfer-empty');
   let card = page.locator('#work-pretour');
-  await expect(card).toContainText('Driver details before travel');
+  await expect(card).toContainText('Driver details');
   await expect(card.getByLabel('Driver’s mobile')).toBeVisible();
   await card.getByLabel('Driver’s name').fill('Synthetic Driver');
   await card.getByLabel('Driver’s mobile').fill('+91 00000 00002');
@@ -266,11 +266,11 @@ test('pre-tour card, transfer: empty, saved, and saved for another date', async 
 
   await open(page, 'pu2-pretour-transfer-saved');
   card = page.locator('#work-pretour');
-  await expect(card).toContainText('Saved on');
+  await expect(card).toContainText('Saved ·');
 
   await open(page, 'pu2-pretour-transfer-other-date');
   card = page.locator('#work-pretour');
-  await expect(card).toContainText('These details were saved for an earlier date. Check they still apply and save again.');
+  await expect(card).toContainText('Saved for an earlier date. Check and save again.');
 });
 
 test('Purchase list: the pre-tour line and the "Reconfirm before travel" chip', async ({ page }) => {
@@ -285,7 +285,7 @@ test('Home: "Checks before travel due" opens the task at the card; hidden at 0',
   await open(page, 'pu2-home-pretour');
   const main = page.getByRole('main');
   await expect(main).toContainText('Checks before travel due');
-  await expect(main.getByRole('link', { name: /Open the task/ })).toHaveAttribute('href', /\/app\/purchase\/[0-9a-f-]+\?tab=work#work-pretour$/);
+  await expect(main.getByRole('link', { name: /Open task/ })).toHaveAttribute('href', /\/app\/purchase\/[0-9a-f-]+\?tab=work#work-pretour$/);
   await open(page, 'pb-home-purchase');
   await expect(page.getByRole('main')).not.toContainText('Checks before travel due');
 });

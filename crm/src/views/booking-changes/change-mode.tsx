@@ -42,21 +42,21 @@ export function ChangeModeBanner({ view, submit, preview }: { view: ChangeModeVi
           <p className="m-0 wrap-anywhere">{view.changeSummary}</p>
           <p className="m-0 text-sm">
             {view.kind === 'add_service'
-              ? 'Add the new service, then set the new total and payment plan. Services already in the booking stay as they are.'
+              ? 'Add the new service, then set the new total and payment plan. Other services stay as they are.'
               : view.kind === 'remove_service'
-                ? 'The service is removed in this version. Set the new total (it includes the customer charge in the request) and the payment plan.'
-                : `You can edit ${itemNosText(requestNos).toLowerCase()} only. Other services are read-only.`}{' '}
-            The confirmed booking stays valid until the change is applied. When it is ready, press &quot;Send change&quot;: the branch Manager approves exactly what you send.
+                ? 'The service is removed in this version. Set the new total, with the customer charge, and the payment plan.'
+                : `You can change ${itemNosText(requestNos).toLowerCase()} only. Other services are view only.`}{' '}
+            The confirmed booking stays valid until the change is applied. The Manager approves exactly what you send.
           </p>
           {outside.length > 0 ? (
             <p role="alert" className="m-0 rounded-control border border-status-danger-line bg-status-danger-tint px-3 py-2 text-sm text-ink">
-              <strong>Not part of the request: </strong>
-              {itemNosText(outside)} changed. Undo those edits, or withdraw this request and ask for a new one.
+              <strong>Outside the request: </strong>
+              {itemNosText(outside)} changed. Undo those changes, or withdraw this request and ask again.
             </p>
           ) : null}
           <div className="flex flex-wrap items-start gap-3">
             {blocked || !submit ? (
-              <BlockedButton label="Send change" reason={blocked ?? 'Not available here.'} variant="primary" />
+              <BlockedButton label="Send change" reason={blocked ?? 'Not available'} variant="primary" />
             ) : (
               <DialogAction
                 buttonLabel="Send change"
@@ -64,10 +64,10 @@ export function ChangeModeBanner({ view, submit, preview }: { view: ChangeModeVi
                 title={`Send change ${view.refNo}`}
                 description={
                   view.kind === 'change'
-                    ? `${itemNosText(inRequestChanged.map((id) => view.itemNos[id]!).filter(Boolean))} changed. The branch Manager now checks the old and new booking side by side and approves exactly this version. Then Purchase asks each supplier to reconfirm; the change is applied when every supplier agreed. Do not edit the booking after sending: the Manager would have to see it again.`
-                    : 'The branch Manager now checks the old and new booking side by side and approves exactly this version. Then new services get their task; a removed service closes its task. Do not edit the booking after sending.'
+                    ? `${itemNosText(inRequestChanged.map((id) => view.itemNos[id]!).filter(Boolean))} changed. The Manager now checks exactly this version, so do not edit the booking.`
+                    : 'The Manager now checks this version, so do not edit the booking.'
                 }
-                primaryLabel="Send the change"
+                primaryLabel="Send change"
                 pendingLabel="Sending…"
                 action={submit}
                 fields={{ changeRequestId: view.changeRequestId, expectedContentHash: view.contentHash }}

@@ -144,7 +144,7 @@ describe('booking form view model: commercial editor', () => {
     expect(flight!.estimate).toEqual({ estimate: null, totalPaise: null });
     expect(flight!.files).toEqual([expect.objectContaining({ fileId: FILE, downloadHref: `/app/deals/${DEAL}/book/files/${FILE}`, canRemove: true })]);
     expect(vm.coverage).toEqual({ nights: 5, covered: 3, missing: ['2026-12-13', '2026-12-14'], outside: [] });
-    expect(vm.statusLine).toEqual({ state: 'Draft · version 1', owner: 'Owner: You', next: 'Next: review and submit (step 3)' });
+    expect(vm.statusLine).toEqual({ state: 'Draft · version 1', owner: 'Sales owner: You', next: 'Next: review and submit (step 3)' });
   });
 });
 
@@ -231,7 +231,7 @@ describe('checklist routing to the new sections', () => {
   });
   it('names missing nights and price categories for a commercial reader', () => {
     expect(vm.checklist.find((i) => i.code === 'hotel_nights_missing')?.text).toBe('3 of 5 trip nights have a hotel. Add a hotel for 13 Dec, 14 Dec.');
-    expect(vm.checklist.find((i) => i.code === 'price_missing')?.text).toBe('Enter purchase, markup and final sale for: adult.');
+    expect(vm.checklist.find((i) => i.code === 'price_missing')?.text).toBe('Type cost, markup and selling price for: adult.');
   });
   it('section markers and the first open step', () => {
     expect(vm.sectionStatus).toMatchObject({ customer: 'needs_input', passengers: 'complete', services: 'needs_input', billTo: 'needs_input', submit: 'needs_input' });

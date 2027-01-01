@@ -104,6 +104,62 @@ export function parseSessionStatus(raw: unknown): SessionStatus | null {
   return parsed.success ? (parsed.data as SessionStatus) : null;
 }
 
+const MembershipRowsSchema = z.array(z.object({ legal_entity_id: z.string(), branch_id: z.string(), role_code: z.string() }));
+const ProfileRowSchema = z.object({ display_name: z.string(), work_email: z.string(), status: z.string() });
+
+const OwnAccessSchema = z.object({ profile: ProfileRowSchema.nullable(), memberships: MembershipRowsSchema });
+
+const AccessListsSchema = z.object({
+  branches: z.array(z.object({ id: z.string(), name: z.string(), is_head_office: z.boolean() })),
+  legalEntities: z.array(z.object({ id: z.string(), legal_name: z.string() })),
+  roles: z.array(z.object({ code: z.string(), name: z.string() })),
+  // Same two values as the check constraint on public.role_permissions.scope.
+  rolePermissions: z.array(z.object({ role_code: z.string(), permission_code: z.string(), scope: z.enum(['own', 'entity']) })),
+  accessGrants: z.array(
+    z.object({
+      permission_code: z.string(),
+      legal_entity_id: z.string(),
+      branch_id: z.string().nullable(),
+      // Never '': the gate reads an empty expiry as "no expiry". Only null means that.
+      starts_at: z.string().min(1),
+      expires_at: z.string().min(1).nullable(),
+    }),
+  ),
+});
+
+/** The person's own profile (null = no readable row) and active memberships. */
+export type OwnAccess = z.infer<typeof OwnAccessSchema>;
+/** The reference lists and grants that build the staff context. */
+export type AccessLists = z.infer<typeof AccessListsSchema>;
+
+/**
+ * The public.my_staff_access() payload, in the three steps of the staff gate.
+ * Each step is null when its part is missing or unexpected, and the caller
+ * fails closed on null. Nothing is defaulted: a missing list is never read as
+ * an empty one.
+ */
+export interface StaffAccessAnswer {
+  session: SessionStatus;
+  own: OwnAccess | null;
+  lists: AccessLists | null;
+}
+
+/**
+ * Reads the my_staff_access() payload for the person the verified token names.
+ * Null (caller fails closed) when the session part is unexpected or when the
+ * database answered for anyone else.
+ */
+export function parseStaffAccess(raw: unknown, userId: string): StaffAccessAnswer | null {
+  if (typeof raw !== 'object' || raw === null) return null;
+  const answer = raw as { userId?: unknown; session?: unknown };
+  if (answer.userId !== userId) return null;
+  const session = parseSessionStatus(answer.session);
+  if (!session) return null;
+  const own = OwnAccessSchema.safeParse(raw);
+  const lists = AccessListsSchema.safeParse(raw);
+  return { session, own: own.success ? own.data : null, lists: lists.success ? lists.data : null };
+}
+
 /**
  * Route for a database session state. `verifiedFactorCount` only chooses
  * between enrolment and challenge for 'mfa_required'; it never grants access.

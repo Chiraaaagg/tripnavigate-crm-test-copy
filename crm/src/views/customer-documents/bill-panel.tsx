@@ -93,17 +93,17 @@ export function BillPanelBody({
             <CommandButton
               action={actions.markCostChecked}
               fields={{ documentId: b.documentId, expectedRowVersion: detail.rowVersion }}
-              label="Mark cost as checked"
+              label="Mark cost checked"
               pendingLabel="Saving…"
               variant="primary"
-              blockedReason={detail.rowVersion === null ? 'The bill could not be read in full. Reload the page.' : null}
+              blockedReason={detail.rowVersion === null ? 'Bill did not load. Reload the page.' : null}
               okTitle="Checked"
             />
           </div>
         ) : null}
         {isReadyToRelease(b) && accounts ? (
           <p className="m-0 text-sm text-copy">
-            Release it on the Deal’s Customer documents card: check its preview, then press “Release”.{' '}
+            Release it on the Deal’s Customer documents card after checking the preview.{' '}
             <Link href={`${dealHref}?tab=documents#customer-documents`} className="font-semibold text-brand-strong underline-offset-4 hover:underline">
               Open Customer documents
             </Link>
@@ -113,7 +113,7 @@ export function BillPanelBody({
 
       {held ? (
         <div id="bill-held" tabIndex={-1} className={SECTION}>
-          <Notice tone="warning" title="Held: the CRM did not release this draft">
+          <Notice tone="warning" title="Draft held">
             <ul className="m-0 flex list-disc flex-col gap-1 pl-5">
               {(b.holdReasons ?? []).map((code) => (
                 <li key={code}>{holdReasonWords(code)}</li>
@@ -153,7 +153,7 @@ export function BillPanelBody({
                 {i === 0 && discount ? <span className="block text-sm font-normal text-quiet">{discount}</span> : null}
               </SummaryRow>
             ))}
-            {detail.totalFromFlightDesk ? <SummaryRow label="Total from">The Flight desk’s ticket total</SummaryRow> : null}
+            {detail.totalFromFlightDesk ? <SummaryRow label="Total from">Flight ticket total</SummaryRow> : null}
           </SummaryList>
         </CardBody>
       </Card>
@@ -186,7 +186,7 @@ export function BillPanelBody({
               <CardTitle level={3}>Split ticket cost</CardTitle>
             </CardHeader>
             <CardBody className="flex flex-col gap-4">
-              <p className="m-0 text-copy">One ticket confirmation covers more than one flight bill. Accounts splits its cost between the bills.</p>
+              <p className="m-0 text-copy">One ticket confirmation covers several flight bills. Accounts splits its cost between them.</p>
               {splitBatches.map((batch) => (
                 <div key={batch.batchId} className="flex flex-col gap-3">
                   <p className="m-0 text-sm text-quiet">
@@ -220,7 +220,7 @@ export function BillPanelBody({
 
       <Card>
         <CardHeader>
-          <CardTitle level={3}>Other bills of this Deal</CardTitle>
+          <CardTitle level={3}>Other bills</CardTitle>
         </CardHeader>
         <CardBody>
           {otherBills.length ? (
@@ -291,8 +291,8 @@ function OfficialCard({ b, detail, official, accounts, actions }: { b: BillRow; 
       </CardHeader>
       <CardBody className="flex flex-col gap-3">
         {official === 'error' ? (
-          <Notice tone="warning" role="status" title="The official invoice could not be loaded">
-            <p>Nothing was changed. Reload the page.</p>
+          <Notice tone="warning" role="status" title="Official invoice did not load">
+            <p>Nothing changed, so reload the page.</p>
           </Notice>
         ) : null}
         {state?.result ? (
@@ -320,9 +320,9 @@ function OfficialCard({ b, detail, official, accounts, actions }: { b: BillRow; 
                   {canEdit ? (
                     <DialogAction
                       buttonLabel="Withdraw link"
-                      ariaLabel={`Withdraw the link to ${l.invoiceRef}`}
+                      ariaLabel={`Withdraw link to ${l.invoiceRef}`}
                       title={`Withdraw the link to ${l.invoiceRef}?`}
-                      description="The link is kept in the history with your reason; it is never erased. The Pilot check counts this bill as not paired again."
+                      description="The link stays in History with your reason and is never erased. The Trial check counts this bill as not paired again."
                       primaryLabel="Withdraw link"
                       pendingLabel="Withdrawing…"
                       danger
@@ -349,7 +349,7 @@ function OfficialCard({ b, detail, official, accounts, actions }: { b: BillRow; 
                 buttonLabel="Withdraw"
                 ariaLabel="Withdraw “no official invoice”"
                 title="Withdraw “no official invoice”?"
-                description="The mark is kept in the history with your reason. The Pilot check counts this bill as not paired again."
+                description="The mark stays in History with your reason. The Trial check counts this bill as not paired again."
                 primaryLabel="Withdraw"
                 pendingLabel="Withdrawing…"
                 danger
@@ -370,11 +370,11 @@ function OfficialCard({ b, detail, official, accounts, actions }: { b: BillRow; 
             <OfficialInvoiceForm action={actions!.addOfficial} documentId={b.documentId} dealId={detail.dealId} crmTotalPaise={b.totalPaise} />
             {!links.length ? (
               <DialogAction
-                buttonLabel="No official invoice for this bill"
+                buttonLabel="No official invoice"
                 buttonVariant="ghost"
                 title="No official invoice for this bill?"
-                description={`${b.number ?? 'This bill'} is marked as having no official invoice. The Pilot check lists it with your reason. Accounts and the branch Manager see it.`}
-                primaryLabel="Mark as no official invoice"
+                description={`${b.number ?? 'This bill'} is marked as having no official invoice. The Trial check lists it with your reason.`}
+                primaryLabel="Mark no invoice"
                 pendingLabel="Saving…"
                 action={actions!.markNoOfficial}
                 fields={{ documentId: b.documentId, dealId: detail.dealId }}
@@ -386,7 +386,7 @@ function OfficialCard({ b, detail, official, accounts, actions }: { b: BillRow; 
           </div>
         ) : null}
         {!accounts ? <p className="m-0 text-sm text-quiet">Accounts types the official number.</p> : null}
-        {accounts && official === null ? <p className="m-0 text-sm text-quiet">The official invoice could not be read for this bill.</p> : null}
+        {accounts && official === null ? <p className="m-0 text-sm text-quiet">Official invoice did not load for this bill.</p> : null}
       </CardBody>
     </Card>
   );

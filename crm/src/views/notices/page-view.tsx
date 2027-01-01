@@ -33,7 +33,7 @@ export const NOTICES_PAGE_HEADING_ID = 'notices-page-heading';
 const HEADING_SELECTOR = `#${NOTICES_PAGE_HEADING_ID}`;
 const MARK_ALL_STATUS_ID = 'notices-mark-all-status';
 
-/** What the page can show: the store is not there yet, failed, switched off, or ready. */
+/** What the page can show: the store is not there yet, failed (or somebody else is signed in now), switched off, or ready. */
 export type NoticesPagePhase = 'loading' | 'failed' | 'off' | 'ready';
 
 /**
@@ -41,8 +41,9 @@ export type NoticesPagePhase = 'loading' | 'failed' | 'off' | 'ready';
  * layout's notices host in its own effect, after this page's first render). null after that = no notices config
  * or switched off.
  */
-export function noticesPagePhase(ctx: { state: Pick<NoticesState, 'loaded' | 'inbox' | 'stale'> } | null, settled: boolean): NoticesPagePhase {
+export function noticesPagePhase(ctx: { state: Pick<NoticesState, 'loaded' | 'inbox' | 'stale'> & Partial<Pick<NoticesState, 'otherPerson'>> } | null, settled: boolean): NoticesPagePhase {
   if (!ctx) return settled ? 'off' : 'loading';
+  if (ctx.state.otherPerson) return 'failed';
   if (!ctx.state.loaded) return ctx.state.stale ? 'failed' : 'loading';
   if (!ctx.state.inbox || !ctx.state.inbox.enabled) return 'off';
   return 'ready';
@@ -176,7 +177,7 @@ function UnreadNotices() {
               size="md"
               onClick={() =>
                 void ctx.markAllRead().then((ok) => {
-                  setAllMsg(ok ? T.markedAll : `${NOTICE_TEXT.couldNotSave}.`);
+                  setAllMsg(ok ? T.markedAll : NOTICE_TEXT.couldNotSave);
                   // The list may leave the page: move focus to the status line's section.
                   requestAnimationFrame(() => document.getElementById(MARK_ALL_STATUS_ID)?.focus());
                 })

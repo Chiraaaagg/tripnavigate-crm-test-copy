@@ -573,16 +573,16 @@ export type ProcurementActionResult<T> =
 /** Accounts phase 3 (E9): words for the quote fields the database can refuse by name. */
 export const QUOTE_FIELD_TEXT: Record<string, string> = {
   contractDeviationReason:
-    'This rate is not the contract rate for these dates. Write why (10 to 300 characters) so the Manager and Accounts can see it.',
-  roomTypeId: 'Pick a room type of this hotel, or leave it empty.',
-  mealPlanCode: 'Pick a meal plan from the list, or leave it empty.',
-  catalogueHotelId: 'Pick an active hotel from the list.',
+    'Rate is not the contract rate for these dates. Write why in 10 to 300 characters. Manager and Accounts can see it.',
+  roomTypeId: 'Choose a room type of this hotel, or leave it empty.',
+  mealPlanCode: 'Choose a meal plan from the list, or leave it empty.',
+  catalogueHotelId: 'Choose an active hotel from the list.',
   // PU2 (section 5.6): the per-night and supplier fields of "Add rate".
   supplierId: 'Choose a supplier or a hotel from the list.',
   supplierHotelId: 'Choose a supplier or a hotel from the list.',
-  roomNightPaise: 'Enter the room rate per night in rupees, for example 6500.',
-  extraBedNightPaise: 'Enter the extra bed rate per night, or 0 if the hotel does not charge.',
-  noBedNightPaise: 'Enter the rate per night for a child without a bed, or 0 if the hotel does not charge.',
+  roomNightPaise: 'Type the room rate per night in rupees, for example 6500.',
+  extraBedNightPaise: 'Type the extra bed rate per night, or 0 if the hotel does not charge.',
+  noBedNightPaise: 'Type the rate per night for a child without a bed, or 0 if no charge.',
 };
 
 // ---------------------------------------------------------------------------
@@ -607,8 +607,8 @@ export const QUOTE_STATUS_LABEL: Record<QuoteStatus, string> = {
 };
 
 export const COST_STAGE_LABEL: Record<CostStage, string> = {
-  proposed: 'Proposed cost',
-  committed: 'Committed cost',
+  proposed: 'Cost sent',
+  committed: 'Agreed cost',
 };
 
 export const PURCHASE_EVIDENCE_KIND_LABEL: Record<PurchaseEvidenceKind, string> = {
@@ -618,90 +618,90 @@ export const PURCHASE_EVIDENCE_KIND_LABEL: Record<PurchaseEvidenceKind, string> 
 };
 
 export const PROCUREMENT_ISSUE_TEXT: Record<ProcurementIssueCode, string> = {
-  environment_unset: 'This CRM environment is not set up yet. Ask an admin.',
+  environment_unset: 'This CRM environment is not set up yet. Ask a Super Admin.',
   procurement_disabled:
-    'Supplier confirmation is turned off for real bookings until the owner approves the Purchase rules. Your work is saved.',
+    'Supplier confirmation is off until the owner approves the Purchase rules. Your work is saved.',
   missing_quote: 'Add at least one open supplier offer.',
   missing_cost: 'Propose the cost you agreed with the supplier.',
-  cost_not_for_quote: 'The latest cost belongs to an offer that is no longer open. Propose the cost again for an open offer.',
+  cost_not_for_quote: 'The latest cost is for a closed offer. Send the cost again for an open offer.',
   over_budget:
-    'The cost is above the approved Purchase budget. The manager of the deal’s branch must approve this cost version before the supplier confirmation can be recorded.',
+    'Cost is above budget. The Manager must approve it before the supplier confirmation is added.',
   missing_supplier_confirmation_proof:
     'Upload the supplier’s confirmation email, saved as a PDF or a screenshot (JPG, PNG or WebP).',
   evidence_upload_incomplete: 'A file did not finish uploading. Remove it or upload it again.',
-  deal_removed: 'This deal was removed from the CRM by the Bitrix sync because it no longer matches the import settings (start date, pipeline or stage). New work is paused; recorded money and history stay.',
-  trip_cancelled: 'The branch Manager marked this trip cancelled. New bookings, payments and confirmations are stopped. Enter what the supplier keeps and refunds instead.',
+  deal_removed: 'Bitrix update removed this Deal from the CRM. New work is paused, and recorded money and history stay.',
+  trip_cancelled: 'The Manager cancelled this trip, so new work is stopped. Type the supplier charges and refunds.',
   booking_request_not_sent: 'Send the booking request for the latest final rate to the supplier first.',
   // Declutter (build contract section 5): one package approval replaces the per-hotel go-ahead.
-  go_ahead_missing: 'Waiting for package approval. Accounts approves the package once; then you can book.',
+  go_ahead_missing: 'Waiting for package approval. You can book after Accounts approves the package.',
   service_removed: 'This service was removed from the booking. No new Purchase work is needed for it.',
 };
 
 export const PROCUREMENT_ERROR_TEXT: Record<ProcurementErrorCode | 'upload_failed' | 'session', string> = {
   not_authorized:
-    'You can’t do this. Only the Purchase colleague who took this task works on it, managers approve, and nobody approves their own entry.',
+    'Not allowed. Only the Purchase colleague who took this task works on it. Managers approve, and nobody approves their own entry.',
   not_found: 'We couldn’t find this. It may have been removed, or you may not have access.',
-  version_changed: 'Someone changed this after you opened it. Nothing was saved. Review the latest details and try again.',
+  version_changed: 'Someone changed this after you opened it. Nothing was saved. Check the latest details and try again.',
   task_conflict: 'This task was already handled differently by someone else. Reload to see the latest state.',
-  not_ready: 'Some things are missing. Nothing was confirmed. Fix the items listed and try again.',
+  not_ready: 'Some things are missing. Nothing was confirmed. Fix the listed items and try again.',
   over_budget: PROCUREMENT_ISSUE_TEXT.over_budget,
   procurement_disabled: PROCUREMENT_ISSUE_TEXT.procurement_disabled,
   environment_unset: PROCUREMENT_ISSUE_TEXT.environment_unset,
   already_confirmed: 'The supplier already confirmed this hotel. Changes after confirmation aren’t supported yet.',
   invalid_input: 'Some details aren’t valid. Check the fields and try again.',
   evidence_rejected:
-    'This file can’t be used. Upload a PDF, JPG, PNG or WebP up to 4 MB (at most 10 files). Save emails as PDF or a screenshot; .eml files aren’t accepted.',
+    'File not usable. Upload PDF, JPG, PNG or WebP up to 4 MB, at most 10 files. Save emails as PDF or a screenshot.',
   supplier_exists: 'A supplier with this name already exists in this company.',
   deal_removed: PROCUREMENT_ISSUE_TEXT.deal_removed,
   service_removed: PROCUREMENT_ISSUE_TEXT.service_removed,
   go_ahead_missing: PROCUREMENT_ISSUE_TEXT.go_ahead_missing,
   booking_request_not_sent: PROCUREMENT_ISSUE_TEXT.booking_request_not_sent,
   booking_not_approved:
-    'Accounts must approve the booking review for this booking version before giving the go-ahead. Nothing was approved.',
+    'Accounts must first approve the booking review for this version. Nothing approved.',
   trip_cancelled: PROCUREMENT_ISSUE_TEXT.trip_cancelled,
   payment_in_progress:
-    'A supplier payment request is open on this rate. The final rate can’t change until that payment request is cancelled or returned.',
+    'A payment request is open. The final rate cannot change until it is cancelled or returned.',
   not_self_approval: 'You can’t approve your own request or your own entry. Another colleague must decide.',
   already_decided: 'This was already decided by someone else. Reload to see the latest state.',
   duplicate_request: 'This was already sent with different details. Reload the page before you try again.',
-  not_configured: 'Accounts work is not set up for this company yet. Ask an admin.',
+  not_configured: 'Accounts work is not set up for this company yet. Ask a Super Admin.',
   // PU2 (section 5.6).
   stay_incomplete:
-    'This booking has no room count or dates, so the total cannot be worked out. Enter the amount for the whole stay.',
+    'No room count or dates, so no total. Type the amount for the whole stay.',
   total_changed:
-    'The booking changed while you were typing, so the total is different now. Reload the page and add the rate again. Nothing was saved.',
+    'The booking changed while you typed, so the total is different. Reload the page and add the rate again.',
   supplier_archived:
-    'This hotel’s supplier record is archived. Ask a Manager to make it active on the Suppliers page, or pick another supplier.',
-  upload_failed: 'The file was not accepted and does not count. Remove it if it is listed, then upload it again.',
+    'This hotel’s supplier is archived. Ask a Manager to make it active, or choose another supplier.',
+  upload_failed: 'The file was not accepted and does not count. Remove it if listed, then upload again.',
   // G-06
-  session: 'You were signed out. Sign in again; what you typed is still on this page.',
+  session: 'You were signed out. Sign in again. What you typed is still here.',
 };
 
 // G-05
-export const PROCUREMENT_UNKNOWN_OUTCOME_TEXT = 'We could not confirm this was saved. Reload the page to check before you try again. Your typed details are still here.';
+export const PROCUREMENT_UNKNOWN_OUTCOME_TEXT = 'Save not confirmed. Reload the page to check before you try again.';
 
 /** What the supplier-confirmation dialog must say before the irreversible action. */
 export const SUPPLIER_CONFIRM_DIALOG_TEXT = {
   title: 'Record that the supplier confirmed this hotel?',
   body: [
     'This records the supplier’s confirmation reference and commits the latest proposed cost.',
-    'The task is then locked: offers, costs and files can’t be changed afterwards.',
-    'It does not pay the supplier, create a bill or invoice, or message the customer.',
+    'The task is then locked. Offers, costs and files cannot be changed after that.',
+    'It does not pay the supplier, make a bill or message the customer.',
   ],
-  confirmLabel: 'Record supplier confirmation',
+  confirmLabel: 'Add supplier confirmation',
   cancelLabel: 'Go back',
 } as const;
 
 export const SUPPLIER_CONFIRM_SUCCESS_TEXT =
-  'Supplier confirmation recorded. The cost is committed; no payment or invoice was created.';
+  'Supplier confirmation added. The cost is agreed. No payment or invoice was made.';
 
 /** Shown where a beneficiary is listed (P4-D4). */
 export const BENEFICIARY_NOTICE =
-  'A manager who did not record them approves the latest bank details. Supplier payments are held until then; Accounts pays only to approved details, and the CRM never sends money itself.';
+  'Payments held until another Manager approves the bank details. Accounts pays only to approved details, and the CRM never sends money.';
 
 export const BENEFICIARY_STATUS_LABEL: Record<BeneficiaryStatus, string> = {
   unverified: 'not approved',
-  approved: 'approved by a manager',
+  approved: 'approved by Manager',
 };
 
 /** Upload hint for Purchase files (P4-D3: supplier confirmations mostly arrive by email). Declutter: fixes-desks.md "File hint". */
@@ -710,39 +710,39 @@ export const PURCHASE_FILE_HINT = 'PDF, JPG, PNG or WebP, up to 4 MB. Save an em
 /** Manager and assignee actions added by amendment A1 (contract §9). */
 export const A1_TEXT = {
   verifyLabel: 'Mark supplier verified',
-  verifyHelp: 'You checked these supplier details. Any later change by Purchase marks them not verified again.',
+  verifyHelp: 'You checked these details. Any later Purchase change marks them not verified again.',
   verifyDone: 'Supplier marked verified.',
-  verifyExisting: 'This supplier was already verified. Nothing changed.',
-  approveBankLabel: 'Approve these bank details',
-  approveBankDone: 'Bank details approved. Nothing is paid from them in this CRM.',
-  approveBankExisting: 'These bank details were already approved. Nothing changed.',
-  approveCostLabel: 'Approve this cost above budget',
-  approveCostHelp: 'Approves only this cost version. If Purchase proposes a newer cost, it needs a new approval. Nothing is paid.',
-  approveCostDone: 'Cost approved above budget for this version only.',
-  approveCostExisting: 'This cost version was already approved. Nothing changed.',
-  releaseLabel: 'Hand the task back',
-  releaseHelp: 'The task goes back to the queue. Offers, costs and files stay for the next person.',
-  releaseDone: 'Task handed back. A Purchase colleague can take it now.',
-  releaseExisting: 'This task was already handed back. Nothing changed.',
-  reassignLabel: 'Reassign task',
+  verifyExisting: 'Supplier already verified. Nothing changed.',
+  approveBankLabel: 'Approve bank details',
+  approveBankDone: 'Bank details approved. Nothing paid here.',
+  approveBankExisting: 'Bank details already approved. Nothing changed.',
+  approveCostLabel: 'Approve extra cost',
+  approveCostHelp: 'Approves only this cost version, and nothing is paid. A newer cost needs a new approval.',
+  approveCostDone: 'Cost above budget approved for this version only.',
+  approveCostExisting: 'Cost version already approved. Nothing changed.',
+  releaseLabel: 'Give task back',
+  releaseHelp: 'The task returns to the list. Offers, costs and files stay for the next person.',
+  releaseDone: 'Task given back. Purchase can take it now.',
+  releaseExisting: 'Task already given back. Nothing changed.',
+  reassignLabel: 'Move to colleague',
   reassignHelp: 'Moves the task to another Purchase colleague. Offers, costs and files stay.',
   reassignDone: 'Task reassigned.',
-  reassignExisting: 'The task is already with this person. Nothing changed.',
+  reassignExisting: 'Task is already with this person. Nothing changed.',
   reassignNobody: 'No other active Purchase colleague can take this task.',
-  moveLabel: 'Move this booked work',
+  moveLabel: 'Move booked work',
   moveHelp:
-    'Moves this confirmed service to another Purchase colleague. Everything recorded stays. They can then enter cancellation charges, record a reconfirmation and release the voucher.',
+    'Moves this confirmed service to another Purchase colleague. Everything recorded stays.',
   moveDone: 'Work moved.',
-  moveExisting: 'The work is already with this person. Nothing changed.',
+  moveExisting: 'Work is already with this person. Nothing changed.',
 } as const;
 
 /** Batch 1 release 1: shown in place of "Record supplier confirmation" while an approved change waits. */
 export const changeWaitingText = (refNo: string) =>
-  `Change ${refNo} to this booking is approved and not finished yet. Confirm this service after the change is applied or withdrawn.`;
+  `Change ${refNo} is approved but not finished. Confirm this service after it is applied or withdrawn.`;
 
 /** The same rule as a refusal of the confirmation (not_ready, hint change_waiting). */
 export const CHANGE_WAITING_TEXT =
-  'A change to this booking is approved and not finished yet. Confirm this service after the change is applied or withdrawn. Nothing was confirmed.';
+  'A booking change is approved but not finished. Confirm after it is applied or withdrawn.';
 
 // ---------------------------------------------------------------------------
 // Purchase build frozen wording (20261130000100)
@@ -750,12 +750,12 @@ export const CHANGE_WAITING_TEXT =
 
 /** Declutter (build contract section 5): pending = waiting, approved = package approved; old values read as waiting. */
 export const GO_AHEAD_STATE_LABEL: Record<GoAheadState, string> = {
-  not_needed: 'No go-ahead needed',
-  not_requested: 'Waiting for package approval',
-  pending: 'Waiting for package approval',
+  not_needed: 'No approval needed',
+  not_requested: 'Waiting for Accounts',
+  pending: 'Waiting for Accounts',
   approved: 'Package approved',
-  returned: 'Waiting for package approval',
-  stale: 'Waiting for package approval',
+  returned: 'Waiting for Accounts',
+  stale: 'Waiting for Accounts',
 };
 
 export const SUPPLIER_EMAIL_KIND_LABEL: Record<SupplierEmailKind, string> = {
@@ -772,48 +772,48 @@ export const SUPPLIER_EMAIL_STATUS_LABEL: Record<SupplierEmailStatus, string> = 
 
 export const CANCELLATION_STATUS_LABEL: Record<CancellationStatus, string> = {
   open: 'Trip cancelled · charges not entered',
-  charges_entered: 'Charges entered · not sent to the Manager',
-  sent_to_manager: 'Charges sent to the Manager',
-  approved: 'Charges approved by the Manager',
+  charges_entered: 'Charges entered · not sent to Manager',
+  sent_to_manager: 'Sent to Manager',
+  approved: 'Approved by Manager',
 };
 
 export const PURCHASE_BUILD_TEXT = {
   rateRequestLabel: 'Ask for rates',
   bookingRequestLabel: 'Send booking request',
-  bookingRequestAgainLabel: 'Send booking request again',
+  bookingRequestAgainLabel: 'Resend booking request',
   bookingRequestHelp:
-    'Records the booking request to the supplier and, for a hotel, asks Accounts for the go-ahead at this final rate. Nothing is paid.',
+    'Records the supplier request and, for a hotel, asks Accounts to approve. Nothing is paid.',
   copyDraftLabel: 'Copy draft',
-  openInEmailAppLabel: 'Open in e-mail app',
+  openInEmailAppLabel: 'Open email app',
   markAsSentLabel: 'Mark as sent',
   sendLabel: 'Send',
-  emailOffNotice: 'E-mails are not sent from the CRM yet. Send it from your own e-mail, then press “Mark as sent”.',
+  emailOffNotice: 'Send it from your own email, then press “Mark as sent”.',
   emailMarkedSent: 'Recorded as sent.',
-  emailSent: 'E-mail sent to the supplier.',
-  emailExisting: 'This e-mail was already recorded. Nothing changed.',
+  emailSent: 'Email sent to the supplier.',
+  emailExisting: 'This email was already recorded. Nothing changed.',
   emailSendFailed:
-    'The e-mail could not be sent from the CRM. It is recorded as not sent. Copy the draft and send it from your own e-mail.',
-  bookingRequestRecorded: 'Booking request recorded. Accounts will review the go-ahead for this hotel.',
+    'The CRM did not send the email. Copy the draft and send from your email.',
+  bookingRequestRecorded: 'Booking request recorded. Accounts reviews the package approval for this hotel.',
   bookingRequestRecordedNoGoAhead: 'Booking request recorded.',
   goAheadApproveLabel: 'Give go-ahead',
   goAheadReturnLabel: 'Return to Purchase',
-  goAheadApproved: 'Go-ahead given for this hotel at this rate. Nothing is paid.',
-  goAheadReturned: 'Go-ahead returned to Purchase with your reason.',
+  goAheadApproved: 'Approved for this hotel at this rate. Nothing is paid.',
+  goAheadReturned: 'Package approval returned to Purchase with your reason.',
   goAheadExisting: 'This decision was already recorded. Nothing changed.',
   tripCancelLabel: 'Trip cancelled',
   tripCancelHelp:
-    'Stops new bookings, payments and supplier confirmations on this Deal. Purchase then enters what each supplier keeps and refunds. The customer refund is not handled here.',
-  tripCancelDone: 'Trip marked cancelled. Purchase will enter the supplier charges.',
-  chargeSaved: 'Supplier charges saved. Send them to the Manager when every service has its charges.',
+    'Stops new bookings, payments and supplier confirmations on this Deal. The customer refund is not handled here.',
+  tripCancelDone: 'Trip cancelled. Purchase enters supplier charges.',
+  chargeSaved: 'Charges saved. Send them to the Manager when every service has its charges.',
   chargeExisting: 'These charges were already saved. Nothing changed.',
-  sendChargesLabel: 'Send charges to the Manager',
-  chargesSent: 'Charges sent to the Manager.',
+  sendChargesLabel: 'Send to Manager',
+  chargesSent: 'Charges sent to Manager.',
   chargesApproveLabel: 'Approve charges',
   chargesReturnLabel: 'Return to Purchase',
   chargesApproved: 'Cancellation charges approved.',
   chargesReturned: 'Charges returned to Purchase with your reason.',
-  switchOn: 'Supplier e-mails are now sent from the CRM.',
-  switchOff: 'Supplier e-mails are no longer sent from the CRM. Staff send them from their own e-mail and mark them as sent.',
+  switchOn: 'Supplier emails are now sent from the CRM.',
+  switchOff: 'The CRM no longer sends supplier emails. Staff send from their own email and mark them sent.',
   // --- Issues batch 2 (PU2, items 13 and 13b, section 5.3) -----------------
   copyWhatsappLabel: 'Copy WhatsApp message',
   whatsappCopied: 'Message copied. Paste it into WhatsApp.',
@@ -822,7 +822,7 @@ export const PURCHASE_BUILD_TEXT = {
   senderOn: (replyTo: string, mailbox: string) => `From ${mailbox}. Replies come to ${replyTo}.`,
   /** Sender line, switch Off. */
   senderOff: (replyTo: string, mailbox: string) =>
-    `E-mails are not sent from the CRM yet. Send it from your own e-mail, then press “Mark as sent”. When sending is switched on, the CRM sends from ${mailbox} and replies come to ${replyTo}.`,
+    `Send it from your own email, then mark it as sent. When switched on, the CRM sends from ${mailbox} with replies to ${replyTo}.`,
 } as const;
 
 export const SUPPLIER_EMAIL_MAX_CC = 10;
@@ -837,10 +837,10 @@ export const SUPPLIER_EMAIL_BODY_MAX = 8000;
  */
 export const RATE_REQUEST_TEXT = {
   noSupplier: 'No active supplier for this service yet.',
-  addSupplierLink: 'Add a supplier',
+  addSupplierLink: 'Add supplier',
   noSupplierAfterLink: 'first, then come back.',
   recordBlocked: 'Add a supplier first. A rate request is recorded against a supplier.',
-  supplierRefused: 'This supplier can’t take rate requests for this service: it is archived or set up for another service.',
+  supplierRefused: 'This supplier cannot take rate requests here. It is archived or set up for another service.',
   /** Added under the supplier list when there is another supplier to pick. */
   chooseAnother: 'Choose another supplier.',
   /** Shown when the refused supplier is the only one listed (there is nothing to choose). */
@@ -851,9 +851,9 @@ export const RATE_REQUEST_TEXT = {
 /** Issues batch 1, item 13b: the refused "Ask for rates" field, named (form field name → words). */
 export const RATE_REQUEST_FIELD_TEXT: Record<'supplierId' | 'to' | 'cc' | 'subject' | 'body', string> = {
   supplierId: 'Choose the supplier to ask. If none is listed, add a supplier first.',
-  to: 'Enter the supplier’s e-mail address in To, like name@hotel.com.',
-  cc: `Cc takes at most ${SUPPLIER_EMAIL_MAX_CC} e-mail addresses, separated by commas. Check each one.`,
-  subject: `Write a subject of up to ${SUPPLIER_EMAIL_SUBJECT_MAX} characters, on one line.`,
+  to: 'Type the supplier’s email address in To, like name@hotel.com.',
+  cc: `Cc takes ${SUPPLIER_EMAIL_MAX_CC} email addresses at most, with commas between. Check each one.`,
+  subject: `Type a subject of up to ${SUPPLIER_EMAIL_SUBJECT_MAX} characters, on one line.`,
   body: `Write a message of up to ${SUPPLIER_EMAIL_BODY_MAX} characters.`,
 };
 
@@ -870,8 +870,8 @@ export const PU2_TEXT = {
   // 5.1 Supplier or hotel
   pickerLabelHotel: 'Supplier or hotel',
   pickerLabel: 'Supplier',
-  pickerPlaceholder: 'Type a name',
-  pickerHintHotel: 'Suppliers who sell this hotel come first. If you pick a hotel that has no supplier record, the CRM creates one.',
+  pickerPlaceholder: 'Supplier name',
+  pickerHintHotel: 'Suppliers of this hotel come first. The CRM adds a supplier if the hotel has none.',
   groupFirst: 'Sell this hotel',
   groupSuppliers: 'Suppliers',
   groupHotels: 'Hotels from the hotel list',
@@ -880,41 +880,41 @@ export const PU2_TEXT = {
   optionHotel: (city: string, area?: string | null, category?: string | null) =>
     ['Hotel', city, area ?? null, category ?? null].filter((p): p is string => Boolean(p && p.trim())).join(' · '),
   noMatch: 'No supplier or hotel with that name.',
-  addSupplierLink: 'Add a supplier',
+  addSupplierLink: 'Add supplier',
   addSupplierHref: '/app/purchase/suppliers',
   pickRequired: 'Choose a supplier or a hotel from the list.',
   supplierCreated: (hotelName: string) =>
-    `Rate added. A supplier record was created for ${hotelName}. Add its contact and e-mail on the Suppliers page.`,
+    `Rate added. Supplier ${hotelName} was added. Add its contact and email on the Suppliers page.`,
   // 5.2 Per-night rates
-  roomLabel: 'Room rate per night (₹)',
-  roomHint: (rooms: number, nights: number) => `One room, one night. ${plural(rooms, 'room', 'rooms')} × ${plural(nights, 'night', 'nights')}.`,
-  extraBedLabel: 'Extra bed per night (₹)',
+  roomLabel: 'Rate per night (₹)',
+  roomHint: (rooms: number, nights: number) => `1 room, 1 night: ${plural(rooms, 'room', 'rooms')} × ${plural(nights, 'night', 'nights')}.`,
+  extraBedLabel: 'Extra bed (₹ per night)',
   extraBedHint: (n: number) =>
-    n > 0 ? `${plural(n, 'extra bed', 'extra beds')} on this booking. Type 0 if the hotel does not charge.` : 'No extra beds on this booking. Leave empty.',
-  noBedLabel: 'Child without bed per night (₹)',
+    n > 0 ? `${plural(n, 'extra bed', 'extra beds')} on this booking. Type 0 if the hotel does not charge.` : 'No extra beds on this booking, so leave empty.',
+  noBedLabel: 'Child without bed (₹ per night)',
   noBedHint: (n: number) =>
     n > 0
       ? `${plural(n, 'child', 'children')} without a bed on this booking. Type 0 if the hotel does not charge.`
-      : 'No children without a bed on this booking. Leave empty.',
+      : 'No children without a bed on this booking, so leave empty.',
   /** "Total for the stay: ₹39,000" (amount already formatted). */
   totalLine: (amount: string) => `Total for the stay: ${amount}`,
-  totalIncomplete: 'Total for the stay: enter the room rate.',
+  totalIncomplete: 'Total for the stay: type the room rate.',
   /** Unit words of the worked-out line "(₹6,000 × 2 rooms + …) × 3 nights". */
   unitRooms: (n: number) => plural(n, 'room', 'rooms'),
   unitExtraBeds: (n: number) => plural(n, 'extra bed', 'extra beds'),
   unitNoBed: (n: number) => plural(n, 'child without a bed', 'children without a bed'),
   unitNights: (n: number) => plural(n, 'night', 'nights'),
-  lumpLink: 'The hotel gave one amount',
-  perNightLink: 'Enter per night rates instead',
-  lumpLabel: 'Amount for the whole stay (₹)',
+  lumpLink: 'Use one amount',
+  perNightLink: 'Use nightly rates',
+  lumpLabel: 'Whole stay amount (₹)',
   lumpHint: 'All rooms, all nights.',
   noCountsNotice:
-    'This booking has no room count or dates yet, so the CRM cannot work out a total. Enter the amount for the whole stay.',
-  roomRequired: 'Enter the room rate per night in rupees, for example 6500.',
+    'No total yet. Type the amount for the whole stay.',
+  roomRequired: 'Type the room rate per night in rupees, for example 6500.',
   extraBedRequired: (n: number) =>
-    `This booking has ${plural(n, 'extra bed', 'extra beds')}. Enter the extra bed rate per night, or 0 if the hotel does not charge.`,
+    `This booking has ${plural(n, 'extra bed', 'extra beds')}. Type the extra bed rate per night, or 0 if no charge.`,
   noBedRequired: (n: number) =>
-    `This booking has ${plural(n, 'child', 'children')} without a bed. Enter the rate per night, or 0 if the hotel does not charge.`,
+    `Booking has ${plural(n, 'child', 'children')} without a bed. Type the rate per night, or 0 if no charge.`,
   // Rate tile (work-tab.tsx, lead): amounts already formatted; null parts are left out.
   rateTileSplit: (parts: { room: string; extraBed: string | null; noBed: string | null }) =>
     [`${parts.room} room`, parts.extraBed !== null ? `${parts.extraBed} extra bed` : null, parts.noBed !== null ? `${parts.noBed} child without bed` : null]
@@ -933,7 +933,7 @@ export const PU2_REFUSAL_TEXT = {
   total_changed: PROCUREMENT_ERROR_TEXT.total_changed,
   supplier_archived: PROCUREMENT_ERROR_TEXT.supplier_archived,
   /** In "Add rate" (a hotel's name is taken by another supplier); the general supplier_exists text stays for the supplier register. */
-  supplier_exists: 'A supplier with this hotel’s name already exists. Pick that supplier from the list.',
+  supplier_exists: 'A supplier with this hotel’s name already exists. Choose that supplier from the list.',
 } as const;
 
 // ---------------------------------------------------------------------------
@@ -952,15 +952,15 @@ export const PRETOUR_TEXT = {
   cardId: 'work-pretour',
   hotel: {
     title: 'Reconfirm before travel',
-    description: 'Call or write to the hotel 3 days before check-in and confirm the booking still stands.',
+    description: 'Contact the hotel 3 days before check-in and confirm the booking stands.',
     badgeUpcoming: (dueOn: string) => `Due from ${dueOn}`,
     badgeDue: (startOn: string) => `Due now, check-in ${startOn}`,
-    badgeDone: (doneAt: string, doneByName: string) => `Reconfirmed on ${doneAt} by ${doneByName}`,
-    badgeMissed: 'Not reconfirmed before check-in',
+    badgeDone: (doneAt: string, doneByName: string) => `Reconfirmed · ${doneAt} by ${doneByName}`,
+    badgeMissed: 'Not reconfirmed',
     upcomingLine: (dueOn: string) => `You can tick this from ${dueOn}.`,
-    confirmedWithLabel: 'Who confirmed at the hotel',
+    confirmedWithLabel: 'Confirmed by',
     confirmedWithHint: 'Name of the person you spoke to.',
-    noteLabel: 'Note',
+    noteLabel: 'Remarks',
     noteHint: 'For example: early check-in agreed.',
     submit: 'Mark as reconfirmed',
     pending: 'Saving…',
@@ -968,36 +968,36 @@ export const PRETOUR_TEXT = {
     success: 'Saved. The hotel is reconfirmed.',
   },
   driver: {
-    title: 'Driver details before travel',
-    description: 'Get the driver’s details from the supplier 3 days before the transfer. They stay inside the CRM.',
+    title: 'Driver details',
+    description: 'Get driver details from the supplier 3 days before the transfer. They stay in the CRM.',
     badgeUpcoming: (dueOn: string) => `Due from ${dueOn}`,
-    badgeDue: (startOn: string) => `Due now, transfer on ${startOn}`,
-    badgeDone: (doneAt: string, doneByName: string) => `Saved on ${doneAt} by ${doneByName}`,
-    badgeMissed: 'Not saved before the transfer',
+    badgeDue: (startOn: string) => `Due now · transfer on ${startOn}`,
+    badgeDone: (doneAt: string, doneByName: string) => `Saved · ${doneAt} by ${doneByName}`,
+    badgeMissed: 'Not saved',
     nameLabel: 'Driver’s name',
     mobileLabel: 'Driver’s mobile',
     mobileHint: 'Digits, spaces and + only.',
     vehicleLabel: 'Vehicle number',
     vehicleHint: 'For example RJ19 CA 1234.',
-    noteLabel: 'Note',
+    noteLabel: 'Remarks',
     submit: 'Save driver details',
     submitUpdate: 'Save changes',
     pending: 'Saving…',
-    savedForOtherDate: 'These details were saved for an earlier date. Check they still apply and save again.',
+    savedForOtherDate: 'Saved for an earlier date. Check and save again.',
     success: 'Driver details saved.',
   },
-  managerMayAct: 'The person who held this task is no longer active, so you can complete this check.',
+  managerMayAct: 'Task holder is not active, so you can finish this check.',
   fieldErrors: {
-    confirmedWith: 'Enter the name of the person at the hotel who confirmed.',
-    driverName: 'Enter the driver’s name.',
-    driverMobile: 'Enter the driver’s mobile number, 6 to 20 digits.',
-    vehicleNumber: 'Enter the vehicle number, for example RJ19 CA 1234.',
+    confirmedWith: 'Type the name of the person at the hotel who confirmed.',
+    driverName: 'Type the driver’s name.',
+    driverMobile: 'Type the driver’s mobile number, 6 to 20 digits.',
+    vehicleNumber: 'Type the vehicle number, for example RJ19 CA 1234.',
     note: 'Keep the note under 300 characters.',
   },
   // Home (Purchase)
   homeRowLabel: 'Checks before travel due',
-  homeOpenTask: 'Open the task',
-  homeOpenMine: 'Open my Purchase tasks',
+  homeOpenTask: 'Open task',
+  homeOpenMine: 'Open my tasks',
   homeTaskHref: (taskId: string) => `/app/purchase/${taskId}?tab=work#work-pretour`,
   homeMineHref: '/app/purchase?show=mine&chip=pretour',
   // History tab titles
@@ -1006,7 +1006,7 @@ export const PRETOUR_TEXT = {
   deal: {
     hotelDone: (date: string) => `Reconfirmed with the hotel on ${date}`,
     hotelDue: (dueOn: string) => `Hotel reconfirmation due ${dueOn}`,
-    hotelMissed: 'Not reconfirmed before check-in',
+    hotelMissed: 'Not reconfirmed',
     driverDone: (driverName: string, driverMobile: string, vehicleNumber: string) => `Driver: ${driverName}, ${driverMobile}, ${vehicleNumber}`,
     driverDue: (dueOn: string) => `Driver details due ${dueOn}`,
     driverMissed: 'Driver details not saved before the transfer',
@@ -1019,7 +1019,7 @@ export const PRETOUR_REFUSAL_TEXT = {
   too_early: 'You can tick this from 3 days before check-in.',
   trip_cancelled: 'This trip is cancelled. Nothing was saved.',
   no_date: 'This service has no date, so there is no check before travel.',
-  version_changed: 'Someone else saved this just now. Reload the page to see it. Nothing was saved.',
+  version_changed: 'Someone else saved this just now. Your change was not saved. Reload the page.',
   not_authorized: 'Only the person holding this task can save this.',
   /** service_removed keeps the existing message. */
   service_removed: PROCUREMENT_ERROR_TEXT.service_removed,

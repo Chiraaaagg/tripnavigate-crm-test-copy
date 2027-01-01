@@ -17,7 +17,7 @@ import { cityLabel, countryName, loadCities, searchCities, type City } from '@/l
 
 export const CITY_FIELD_TEXT = {
   label: 'City',
-  placeholder: 'Type 2 letters to search',
+  placeholder: 'Delhi',
   noMatch: 'Not in the list. Keep typing the city name.',
 } as const;
 

@@ -47,13 +47,13 @@ import { formatInr } from '@/modules/fulfilment/booking-form-model';
 /** DA-317a (amends DA-280): states the process; the CRM has no ticket step. */
 export const FLIGHT_INTERNAL_TEXT = 'Internal task. Tickets are issued outside the CRM.';
 /** DA-316 (amends DA-273 list line). */
-export const FLIGHT_QUEUE_NOTE = 'Flight tasks from submitted bookings. Issue each ticket outside the CRM, then record the fare on the task.';
+export const FLIGHT_QUEUE_NOTE = 'Issue tickets outside the CRM, then type fares on the task.';
 
 /** DA-317b: what the CRM stored for a confirmed flight task (a supplier confirmation, never "ticket issued"). */
 export function flightConfirmedText(confirmedAt: string | null | undefined): string {
   return confirmedAt
-    ? `Internal task. Supplier confirmation recorded on ${formatIst(confirmedAt)}. No payment, bill or invoice was created by the CRM.`
-    : 'Internal task. Supplier confirmation recorded. No payment, bill or invoice was created by the CRM.';
+    ? `Supplier confirmed on ${formatIst(confirmedAt)}. No payment, bill or invoice was created.`
+    : 'Supplier confirmation added. No payment, bill or invoice was created.';
 }
 
 export function FlightQueuePage({
@@ -74,7 +74,7 @@ export function FlightQueuePage({
   const counts = queueTabCounts(all, takeableTabRules());
   return (
     <div className="font-sans text-base text-copy">
-      <PageHeader eyebrow="Flight team" title="Flight tasks" description={FLIGHT_QUEUE_NOTE} />
+      <PageHeader eyebrow="Flight" title="Flight tasks" description={FLIGHT_QUEUE_NOTE} />
       <div className="mb-4">
         <InternalTaskLine>Customer prices and proof files are never shown here.</InternalTaskLine>
       </div>
@@ -92,9 +92,9 @@ export function FlightQueuePage({
             <TableHeader>
               <TableRow className="hover:bg-transparent">
                 <TableHead>Route</TableHead>
-                <TableHead>Segments</TableHead>
+                <TableHead>Sectors</TableHead>
                 <TableHead>Passengers</TableHead>
-                <TableHead>Approved budget</TableHead>
+                <TableHead>Budget</TableHead>
                 <TableHead>Status</TableHead>
                 <TableHead>Taken by</TableHead>
                 <TableHead>Deal</TableHead>
@@ -106,10 +106,10 @@ export function FlightQueuePage({
                   <TableCell label="Route" className="align-top">
                     <Link href={`/app/flight/${t.taskId}`} className={cn('rounded-chip font-semibold text-brand-strong underline-offset-4 hover:text-brand-deep', focusRing)}>
                       {t.itemTitle}
-                      <span className="sr-only"> — open task</span>
+                      <span className="sr-only"> : open task</span>
                     </Link>
                   </TableCell>
-                  <TableCell label="Segments" className="align-top text-sm">
+                  <TableCell label="Sectors" className="align-top text-sm">
                     {screenshotOf(t.facts) ? (
                       <span>
                         From screenshot
@@ -128,7 +128,7 @@ export function FlightQueuePage({
                   <TableCell label="Passengers" className="align-top tabular-nums">
                     {t.facts.passengers}
                   </TableCell>
-                  <TableCell label="Approved budget" className="align-top whitespace-nowrap tabular-nums">
+                  <TableCell label="Budget" className="align-top whitespace-nowrap tabular-nums">
                     {budgetText(t.purchaseBudgetPaise)}
                   </TableCell>
                   <TableCell label="Status" className="align-top">
@@ -175,7 +175,7 @@ function FareLines({ task }: { task: FlightTaskView }) {
           <span className="whitespace-nowrap tabular-nums">{formatInr(fare?.fareTotalPaise ?? task.estimate?.totalPaise ?? null, 'Not priced')}</span>
         )}
         {typed.length > 0 ? <span className="block tabular-nums">All flights, per person: {typed.map(([l, p]) => `${l} ${formatInr(p)}`).join(' · ')}</span> : null}
-        <span className="block text-sm text-quiet">An estimate of our cost only. It is not a price, a budget or a booking.</span>
+        <span className="block text-sm text-quiet">Only an estimate of our cost, not a price, budget or booking.</span>
       </dd>
     </>
   );
@@ -200,20 +200,20 @@ function FlightDetails({ task, idProofs }: { task: FlightTaskView; idProofs?: Re
       <Card>
         <section aria-labelledby="flight-budget-heading">
           <CardHeader>
-            <CardTitle id="flight-budget-heading">Travellers and budget</CardTitle>
+            <CardTitle id="flight-budget-heading">Passengers and budget</CardTitle>
           </CardHeader>
           <CardBody>
             <dl className={dlClass}>
-              <dt className="text-sm font-medium text-quiet">Travellers on the accepted version</dt>
+              <dt className="text-sm font-medium text-quiet">Passengers (accepted version)</dt>
               <dd className="m-0 text-ink tabular-nums">{task.travellerCount}</dd>
-              <dt className="text-sm font-medium text-quiet">Approved budget</dt>
+              <dt className="text-sm font-medium text-quiet">Budget</dt>
               <dd className="m-0 whitespace-nowrap text-ink tabular-nums">{budgetText(task.purchaseBudgetPaise)}</dd>
               {task.estimate ? <FareLines task={task} /> : null}
             </dl>
             {screenshotOf(task.facts) ? (
               <div className="mt-3 rounded-control border border-line bg-wash px-3.5 py-3 text-sm text-copy">
                 <p className="m-0 font-semibold text-ink">From screenshot</p>
-                <p className="m-0">Sales attached the chosen flight or fare quote instead of typing the details. Book from the screenshots below.</p>
+                <p className="m-0">Sales uploaded the flight or fare screenshot, so book from it below.</p>
                 {screenshotOf(task.facts)!.note ? <p className="m-0 mt-[0.25rem]">Note for the Flight team: {screenshotOf(task.facts)!.note}</p> : null}
                 {!task.files || task.files.length === 0 ? <p className="m-0 mt-[0.25rem] text-quiet">The screenshots are shown to the Flight colleague who takes this task.</p> : null}
               </div>
@@ -231,7 +231,7 @@ function FlightDetails({ task, idProofs }: { task: FlightTaskView; idProofs?: Re
               </ul>
             ) : null}
             {task.participants && task.participants.length > 0 ? (
-              <ul className="m-0 mt-3 flex list-none flex-col gap-1 p-0" aria-label="Travellers on this flight">
+              <ul className="m-0 mt-3 flex list-none flex-col gap-1 p-0" aria-label="Passengers on this flight">
                 {task.participants.map((p) => (
                   <li key={p.seq} className="text-copy">
                     {p.fullName} <span className="text-sm text-quiet">({p.type}{p.ageYears !== null && p.ageYears !== undefined ? `, ${p.ageYears}` : ''})</span>
@@ -247,7 +247,7 @@ function FlightDetails({ task, idProofs }: { task: FlightTaskView; idProofs?: Re
                 ))}
               </ul>
             ) : (
-              <p className="m-0 mt-3 text-sm text-quiet">Traveller names are not shown to the Flight team in this version.</p>
+              <p className="m-0 mt-3 text-sm text-quiet">Passenger names are not shown to the Flight team in this version.</p>
             )}
           </CardBody>
         </section>
@@ -255,7 +255,7 @@ function FlightDetails({ task, idProofs }: { task: FlightTaskView; idProofs?: Re
       <Card className="md:col-span-2">
         <section aria-labelledby="flight-origin-heading">
           <CardHeader>
-            <CardTitle id="flight-origin-heading">Where this came from</CardTitle>
+            <CardTitle id="flight-origin-heading">Source</CardTitle>
           </CardHeader>
           <CardBody>
             <dl className={dlClass}>
@@ -311,7 +311,7 @@ export function FlightTaskPage({
   const workLink =
     tabs && tabs.tabs.includes('work') && current !== 'work' && task.assignedToYou && task.status === 'in_progress' ? (
       <Link href={tabHref(basePath, 'work', 'details')} className={buttonVariants({ variant: 'primary', size: 'lg' })}>
-        Record the fare
+        Add fare
       </Link>
     ) : null;
   return (
@@ -335,7 +335,7 @@ export function FlightTaskPage({
         <InternalTaskLine>
           {task.status === 'supplier_confirmed' ? flightConfirmedText(task.supplierConfirmedAt) : FLIGHT_INTERNAL_TEXT}{' '}
           {task.assignedToYou && task.status !== 'supplier_confirmed' ? 'Taking the task did not book the flight. ' : ''}
-          Nothing has been sent to the airline or the customer by the CRM.
+          The CRM has sent nothing to the airline or the customer.
         </InternalTaskLine>
       </TaskNextLine>
       {tabs ? <TaskTabsNav basePath={basePath} tabs={tabs} /> : null}

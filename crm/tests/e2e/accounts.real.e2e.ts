@@ -236,8 +236,8 @@ async function approvePackage(page: Page) {
   await packageRegion(page).getByRole('button', { name: 'Approve package' }).click();
   const dialog = page.getByRole('dialog');
   await expect(dialog).toContainText('Marks the billing details as checked.');
-  await dialog.getByRole('form', { name: 'Approve package' }).getByRole('button', { name: 'Yes, approve package' }).click();
-  await expect(packageRegion(page)).toContainText('Approved. Purchase has the go-ahead for every hotel in it.', { timeout: 30_000 });
+  await dialog.getByRole('form', { name: 'Approve package' }).getByRole('button', { name: 'Approve package' }).click();
+  await expect(packageRegion(page)).toContainText('Package approved for every hotel in it.', { timeout: 30_000 });
   await expect(billingRegion(page)).toContainText('Billing checked');
 }
 
@@ -285,17 +285,17 @@ async function fillReceipt(page: Page, input: ReceiptInput): Promise<Locator> {
   await form.getByLabel('Amount received (₹)').fill(input.amount);
   await form.getByLabel('Date received').fill(istToday());
   await form.getByLabel('Collecting branch').selectOption({ label: BRANCH_NAME });
-  if (input.mode === 'cash') await form.getByLabel('Who collected the cash').selectOption({ label: input.collector ?? USERS.a.name });
+  if (input.mode === 'cash') await form.getByLabel('Cash collected by').selectOption({ label: input.collector ?? USERS.a.name });
   await form.getByLabel('Payer name').fill(input.payerName);
   await form.getByLabel('Payer PAN').fill(input.pan);
   if (input.mode === 'bank_transfer' || input.mode === 'upi') {
     // Choose this run's approved account explicitly (never rely on a preselected single option).
-    const select = form.getByLabel('Company account the money was paid into');
+    const select = form.getByLabel('Company account');
     const label = DEST[input.mode === 'upi' ? 'upi' : 'bank'].label;
     const value = await select.locator('option').filter({ hasText: label }).getAttribute('value');
     await select.selectOption(value!);
   }
-  if (input.mode === 'bank_transfer') await form.getByLabel('Bank reference (UTR)').fill(input.reference!);
+  if (input.mode === 'bank_transfer') await form.getByLabel('Reference or UTR').fill(input.reference!);
   if (input.mode === 'upi') await form.getByLabel('UPI transaction reference').fill(input.reference!);
   // Owner decision 4 Dec 2026 (R1-02): cash recorded and checked in one step needs proof, a file or a payment
   // reference; this journey gives the reference.
@@ -328,7 +328,7 @@ async function recordReceipt(page: Page, input: ReceiptInput): Promise<string> {
   await form.getByRole('button', { name: 'Record receipt', exact: true }).click();
   const done = doneIn(form);
   await expect(done).toContainText(
-    input.mode === 'cheque' ? 'recorded and checked. It counts as money when the bank clears the cheque.' : 'recorded and checked. It counts as customer money.',
+    input.mode === 'cheque' ? 'recorded and verified. It counts as money when the bank clears the cheque.' : 'recorded and verified. It counts as customer money.',
     { timeout: 30_000 },
   );
   const receiptNo = RECEIPT_NO.exec((await done.textContent()) ?? '')?.[1];
@@ -507,12 +507,12 @@ test.describe('real Accounts browser journey (Phase 5B Milestone A section 8, de
       await a.goto('/app/accounts');
       await expect(a.getByRole('heading', { level: 1, name: 'Packages to approve' })).toBeVisible();
       const row = a.getByRole('row').filter({ hasText: deal1.ref });
-      await expect(row).toContainText('Waiting for approval');
+      await expect(row).toContainText('Waiting for Accounts');
       await expect(row).toContainText('Add the billing details, then approve');
       await expect(row.getByRole('link', { name: `Open package ${deal1.ref}` })).toHaveAttribute('href', `/app/accounts/deals/${ids.d1}?tab=package`);
       await expect(a.getByRole('row').filter({ hasText: deal2.ref })).toHaveCount(0);
       const main = a.getByRole('main');
-      await main.getByRole('searchbox', { name: 'Find a deal by its reference' }).fill(deal2.ref);
+      await main.getByRole('searchbox', { name: 'Deal reference' }).fill(deal2.ref);
       await main.getByRole('button', { name: 'Search', exact: true }).click();
       const lookup = main.locator('[data-slot="accounts-lookup"]');
       await expect(lookup).toContainText(`${deal2.ref} · ${deal2.title}`);
@@ -522,10 +522,10 @@ test.describe('real Accounts browser journey (Phase 5B Milestone A section 8, de
 
     await test.step('the package cannot be approved without billing details; A returns it (a short reason is refused and kept)', async () => {
       await openDeal(a, ids.d1, deal1.ref, 'package');
-      await expect(billingRegion(a)).toContainText('Billing not entered yet');
+      await expect(billingRegion(a)).toContainText('Billing not entered');
       const approve = packageRegion(a).getByRole('button', { name: 'Approve package' });
       await expect(approve).toHaveAttribute('aria-disabled', 'true');
-      await expect(packageRegion(a)).toContainText('This Deal has no billing details yet.');
+      await expect(packageRegion(a)).toContainText('This Deal has no Bill To details.');
       await openSummary(packageRegion(a), 'Return package');
       const form = a.getByRole('form', { name: 'Return package' });
       await form.getByLabel('Reason').fill('Too short');
@@ -549,7 +549,7 @@ test.describe('real Accounts browser journey (Phase 5B Milestone A section 8, de
       await form.getByLabel('PIN code').fill('342001');
       await form.getByRole('button', { name: 'Save billing details' }).click();
       // The action revalidates the page and the form re-mounts, so the page state is asserted, not "Done:".
-      await expect(billingRegion(a)).toContainText('Billing not checked yet', { timeout: 30_000 });
+      await expect(billingRegion(a)).toContainText('Billing not checked', { timeout: 30_000 });
       // DC4: no separate billing check.
       await expect(a.getByRole('button', { name: 'Check billing details' })).toHaveCount(0);
       await approvePackage(a);
@@ -571,7 +571,7 @@ test.describe('real Accounts browser journey (Phase 5B Milestone A section 8, de
       const form = a.getByRole('form', { name: 'Customer billing details' });
       await form.getByLabel('Address line 1').fill('2 Synthetic Street (corrected)');
       await form.getByRole('button', { name: 'Save billing details' }).click();
-      await expect(billingRegion(a)).toContainText('Billing not checked yet', { timeout: 30_000 });
+      await expect(billingRegion(a)).toContainText('Billing not checked', { timeout: 30_000 });
       await expect(billingRegion(a)).toContainText('2 Synthetic Street (corrected)');
       await expect(packageRegion(a)).toContainText('Waiting again since the last decision.');
       await approvePackage(a);
@@ -607,8 +607,8 @@ test.describe('real Accounts browser journey (Phase 5B Milestone A section 8, de
         proof: { name: `bank-proof-${tag}.pdf`, text: `Synthetic bank_proof for the bank transfer, run ${stamp}` },
       });
       const card = receiptCard(a, no);
-      await expect(card).toContainText('Received');
-      await expect(card).toContainText(`Checked by ${USERS.a.name}`);
+      await expect(card).toContainText('Verified');
+      await expect(card).toContainText(`Verified by ${USERS.a.name}`);
       await expect(card).toContainText('1 file');
       await expect(card.locator(`ul[aria-label="Proof files of ${no}"]`)).toContainText(`bank-proof-${tag}.pdf`);
       // Declutter (fixes-accounts.md, "Receipts table"): the details fold still names the company account the
@@ -617,7 +617,7 @@ test.describe('real Accounts browser journey (Phase 5B Milestone A section 8, de
       await expect(paidInto).toHaveText(`${DEST.bank.label} · Bank account · Synthetic Bank ${DEST.bank.masked}`);
       await expect(card).not.toContainText(/version \d|As approved when this receipt was recorded/);
       await expect(card.getByRole('button', { name: /Verify receipt/ })).toHaveCount(0);
-      await expect(a.getByRole('region', { name: 'Money for this deal' })).toContainText('₹10,000.00');
+      await expect(a.getByRole('region', { name: 'Deal money' })).toContainText('₹10,000.00');
       const row = await receiptRow(no);
       expect(row).toMatchObject({ status: 'verified', recorded_by: USERS.a.id, verified_by: USERS.a.id });
       const audit = await db(async (client) => (await client.query<{ one: string }>(
@@ -682,14 +682,14 @@ test.describe('real Accounts browser journey (Phase 5B Milestone A section 8, de
         cheque: { number: tag.slice(-6), micr: '110002001', date: istToday() },
         proof: { name: `cheque-image-${tag}.pdf`, text: `Synthetic cheque_image for the cheque, run ${stamp}` },
       });
-      await expect(receiptCard(a, no)).toContainText('Cheque waiting for the bank');
+      await expect(receiptCard(a, no)).toContainText('Cheque not cleared');
       expect(await receiptRow(no)).toMatchObject({ status: 'pending_clearance', recorded_by: USERS.a.id, verified_by: USERS.a.id });
       await uploadProof(a, no, 'bank_proof', `cheque-credit-${tag}.pdf`, stamp);
-      await openSummary(await receiptDetails(a, no), 'Record cheque cleared');
-      const clear = a.getByRole('form', { name: `Record cheque cleared ${no}` });
-      await clear.getByLabel('Date the bank cleared it').fill(istToday());
-      await clear.getByRole('button', { name: 'Record cheque cleared' }).click();
-      await expect(receiptCard(a, no).locator('td[data-label="Status"]')).toContainText('Received', { timeout: 30_000 });
+      await openSummary(await receiptDetails(a, no), 'Mark cheque cleared');
+      const clear = a.getByRole('form', { name: `Mark cheque cleared ${no}` });
+      await clear.getByLabel('Cleared on').fill(istToday());
+      await clear.getByRole('button', { name: 'Mark cheque cleared' }).click();
+      await expect(receiptCard(a, no).locator('td[data-label="Status"]')).toContainText('Cheque cleared', { timeout: 30_000 });
       expect((await receiptRow(no)).status).toBe('cleared');
       await shot(a, 'cheque-cleared');
     });
@@ -711,7 +711,7 @@ test.describe('real Accounts browser journey (Phase 5B Milestone A section 8, de
       };
       const results = [await outcome(formA), await outcome(formB)];
       expect(results.filter((r) => r === 'done')).toHaveLength(1);
-      expect(results.find((r) => r !== 'done')).toMatch(/over the company cash limit/);
+      expect(results.find((r) => r !== 'done')).toMatch(/Cash is over (the company|this payer's) limit/);
       const total = await db(async (client) => {
         const { rows } = await client.query<{ n: number; s: string; checked: number }>(
           `select count(*)::int as n, coalesce(sum(amount_paise), 0)::text as s,
@@ -750,7 +750,7 @@ test.describe('real Accounts browser journey (Phase 5B Milestone A section 8, de
       const requestId = await form.locator('input[name="requestId"]').inputValue();
       expect(requestId).toMatch(/^[0-9a-f-]{36}$/);
       await form.getByRole('button', { name: 'Record receipt', exact: true }).click();
-      await expect(doneIn(form)).toContainText('recorded and checked', { timeout: 30_000 });
+      await expect(doneIn(form)).toContainText('recorded and verified', { timeout: 30_000 });
       const first = RECEIPT_NO.exec((await doneIn(form).textContent()) ?? '')?.[1];
       expect(first).toBeTruthy();
 
@@ -759,7 +759,7 @@ test.describe('real Accounts browser journey (Phase 5B Milestone A section 8, de
       form = await fillReceipt(a, input);
       await form.locator('input[name="requestId"]').evaluate((el, id) => ((el as HTMLInputElement).value = id), requestId);
       await form.getByRole('button', { name: 'Record receipt', exact: true }).click();
-      await expect(doneIn(form)).toContainText(`Receipt ${first} recorded and checked`, { timeout: 30_000 });
+      await expect(doneIn(form)).toContainText(`Receipt ${first} recorded and verified`, { timeout: 30_000 });
       await expect(doneIn(form)).toContainText('(already recorded; nothing changed)');
 
       form = await fillReceipt(a, { ...input, amount: '1235' });
@@ -824,11 +824,11 @@ test.describe('real Accounts browser journey (Phase 5B Milestone A section 8, de
       // R3-02: Verify is unavailable and says what to do instead; no proof can be added to a recorded cash receipt.
       const verify = card.getByRole('button', { name: `Verify receipt ${legacyNo}` });
       await expect(verify).toHaveAttribute('aria-disabled', 'true');
-      await expect(verify).toHaveAccessibleDescription(/This cash receipt has no proof, so it cannot be checked\. Reject it as “Details entered wrongly”, then use “Record a correction” with proof\./);
+      await expect(verify).toHaveAccessibleDescription(/Cash receipt has no proof\. Reject it as "Details typed wrongly", then use "Add correction" with proof\./);
 
       await openSummary(card, 'Reject receipt');
       const reject = a.getByRole('form', { name: `Reject receipt ${legacyNo}` });
-      await reject.getByLabel('What happened').selectOption({ label: 'Details entered wrongly' });
+      await reject.getByLabel('What happened').selectOption({ label: 'Details typed wrongly' });
       await reject.getByLabel('Reason').fill('Synthetic: recorded without proof before the switch, record again with proof');
       await reject.getByRole('button', { name: 'Reject receipt' }).click();
       await expect.poll(async () => (await receiptRow(legacyNo)).status, { timeout: 30_000 }).toBe('rejected');
@@ -836,16 +836,16 @@ test.describe('real Accounts browser journey (Phase 5B Milestone A section 8, de
       // Record a correction: cash, so the form asks for proof and records and checks it in one step (R3-06).
       await openDeal(a, ids.d2, deal2.ref, 'receipts');
       const rejectedCard = await receiptDetails(a, legacyNo);
-      await openSummary(rejectedCard, 'Record a correction');
-      const correct = a.getByRole('form', { name: `Record a correction of ${legacyNo}` });
+      await openSummary(rejectedCard, 'Add correction');
+      const correct = a.getByRole('form', { name: `Add correction to ${legacyNo}` });
       await correct.getByLabel('Amount received (₹)').fill('500');
       await correct.getByLabel('Date received').fill(istToday());
       await correct.getByLabel('Collecting branch').selectOption({ label: BRANCH_NAME });
-      await correct.getByLabel('Who collected the cash').selectOption({ label: USERS.a.name });
+      await correct.getByLabel('Cash collected by').selectOption({ label: USERS.a.name });
       await correct.getByLabel('Payer name').fill('Synthetic Legacy Cash Payer');
       await correct.getByLabel('Payer PAN').fill(pan);
       await correct.getByRole('group', { name: 'Proof of payment' }).getByLabel('Payment reference', { exact: true }).fill(`SYNFIX${tag}`);
-      await correct.getByRole('button', { name: 'Record correction' }).click();
+      await correct.getByRole('button', { name: 'Add correction' }).click();
       // On success the correction form unmounts (a rejected receipt that has a correction offers no other), so its
       // "Done:" status goes with it. The lasting evidence is the correction row in the database and on screen.
       type CorrectionRow = { receipt_no: string; status: string; corrects: string | null; recorded_by: string; verified_by: string | null; reference: string | null };
@@ -866,8 +866,8 @@ test.describe('real Accounts browser journey (Phase 5B Milestone A section 8, de
       await openDeal(a, ids.d2, deal2.ref, 'receipts');
       const correctionCard = receiptCard(a, correctionNo);
       await expect(correctionCard.locator('td[data-label="Receipt"]')).toContainText(`${correctionNo} · Cash`);
-      await expect(correctionCard.locator('td[data-label="Status"]')).toContainText('Received');
-      await expect(correctionCard.locator('td[data-label="Status"]')).toContainText(`Checked by ${USERS.a.name}`);
+      await expect(correctionCard.locator('td[data-label="Status"]')).toContainText('Verified');
+      await expect(correctionCard.locator('td[data-label="Status"]')).toContainText(`Verified by ${USERS.a.name}`);
       await expect(correctionCard.getByRole('button', { name: `Verify receipt ${correctionNo}` })).toHaveCount(0);
       await expect(correct).toHaveCount(0);
       // The proof column: the correction is proved by its payment reference (no files), the legacy receipt has no

@@ -110,15 +110,15 @@ async function signInAndEnrol(context: BrowserContext, email: string): Promise<P
 }
 
 // Booking form (owner-approved preview, 22 October 2026): three steps on one screen; each step has a
-// screen-reader heading "Step n of 3: name"; the footer saves the changed parts and moves on.
-const STEP_NAME = { travellers: 'Customer & passengers', stay: 'Trip & services', finish: 'Price & Bill To' } as const;
-const step = (page: Page, name: string) => page.getByRole('heading', { level: 2, name: new RegExp(`^Step \\d of 3: ${name.replace(/[&]/g, '\\$&')}$`) });
+// screen-reader heading "Step n: name"; the footer saves the changed parts and moves on.
+const STEP_NAME = { travellers: 'Customer and passengers', stay: 'Trip and services', finish: 'Price and Bill To' } as const;
+const step = (page: Page, name: string) => page.getByRole('heading', { level: 2, name: new RegExp(`^Step \\d: ${name.replace(/[&]/g, '\\$&')}$`) });
 // Book now v2: the footer only moves between steps (the cards save themselves).
 const goToStep = async (page: Page, next: string) => {
   await page.getByRole('button', { name: next === STEP_NAME.stay ? 'Go to step 2' : 'Go to step 3' }).click();
   await expect(page).toHaveURL(new RegExp(`/book/${next === STEP_NAME.stay ? 'stay' : 'finish'}`), { timeout: 30_000 });
 };
-const SUBMIT_BUTTON = 'Submit booking and create tasks';
+const SUBMIT_BUTTON = 'Submit booking';
 const SUBMIT_DIALOG = 'Submit this booking?';
 const syntheticPdf = (label: string) => Buffer.from(`%PDF-1.4\n% ${label}\n%%EOF\n`);
 
@@ -206,9 +206,9 @@ test.describe('B1.1 browser-only fresh-Deal journey (real local stack)', () => {
     });
 
     await test.step('step 1: identity proof per adult from the passenger row, consent required', async () => {
-      await expect(sales.locator('main')).toContainText('2 adults still need ID proof. Type the name first, then attach it.', { timeout: 30_000 });
+      await expect(sales.locator('main')).toContainText('2 adults still need ID proof. Type the name first, then upload it.', { timeout: 30_000 });
       for (const [i, who] of ['Synthetic Traveller One', 'Synthetic Traveller Two'].entries()) {
-        await sales.locator('main').getByRole('button', { name: `Attach ID proof for ${who}` }).click();
+        await sales.locator('main').getByRole('button', { name: `Upload ID proof for ${who}` }).click();
         const dialog = sales.getByRole('dialog', { name: `ID proof · ${who}` });
         // The first adult sends the front and the back together (one dialog, two files).
         const files = i === 0
@@ -222,11 +222,11 @@ test.describe('B1.1 browser-only fresh-Deal journey (real local stack)', () => {
           // The consent box comes pre-ticked (owner, 24 November 2026); without it nothing is sent.
           await expect(dialog.getByLabel('Customer agreed to share this ID for this booking')).toBeChecked();
           await dialog.getByLabel('Customer agreed to share this ID for this booking').uncheck();
-          await dialog.getByRole('button', { name: `Attach ID proof for ${who}` }).click();
-          await expect(dialog.getByRole('alert')).toContainText('Tick the customer’s agreement first. Nothing was uploaded.');
+          await dialog.getByRole('button', { name: `Upload ID proof for ${who}` }).click();
+          await expect(dialog.getByRole('alert')).toContainText("Tick the customer's agreement first.");
         }
         await dialog.getByLabel('Customer agreed to share this ID for this booking').check();
-        await dialog.getByRole('button', { name: `Attach ID proof for ${who}` }).click();
+        await dialog.getByRole('button', { name: `Upload ID proof for ${who}` }).click();
         await expect(dialog).toBeHidden({ timeout: 60_000 });
       }
       await expect.poll(() => db(async (client) => (await client.query<{ n: string }>(
@@ -287,9 +287,9 @@ test.describe('B1.1 browser-only fresh-Deal journey (real local stack)', () => {
     await test.step('step 3: per-person price, Bill To, a reported cash payment and the plan (each card saves itself)', async () => {
       const main = sales.locator('main');
       const price = main.locator('section#price');
-      await price.getByLabel('Adult purchase per person, rupees').fill('40000');
+      await price.getByLabel('Adult cost per person, rupees').fill('40000');
       await price.getByLabel('Adult markup per person, rupees').fill('7500');
-      await expect(price.getByLabel('Adult final sale per person, rupees')).toHaveValue('47500.00');
+      await expect(price.getByLabel('Adult selling price per person, rupees')).toHaveValue('47500.00');
       await expect(price).toContainText('₹95,000');
       await expect.poll(() => db(async (client) => (await client.query<{ t: string | null }>(
         `select c.selling_total_paise::text as t from public.booking_version_commercials c join public.booking_versions v on v.id = c.version_id
@@ -297,7 +297,7 @@ test.describe('B1.1 browser-only fresh-Deal journey (real local stack)', () => {
 
       const bill = main.locator('section#billTo');
       // Bill To is search first; the typed form opens with "Type the details instead".
-      await bill.getByRole('button', { name: 'Type the details instead' }).click();
+      await bill.getByRole('button', { name: 'Type details instead' }).click();
       await bill.getByRole('button', { name: 'Use booking contact' }).click();
       await bill.getByLabel('Address', { exact: true }).fill('1 Synthetic Lane');
       await bill.getByLabel('City').fill('Jodhpur');
@@ -308,19 +308,19 @@ test.describe('B1.1 browser-only fresh-Deal journey (real local stack)', () => {
 
       // "Payment already received? (optional)" is collapsed (change 9).
       await main.locator('details#sec-claim > summary').click();
-      const claim = sales.getByRole('form', { name: 'Tell Accounts about a payment' });
-      await claim.getByLabel('How they paid').selectOption('cash');
+      const claim = sales.getByRole('form', { name: 'Report payment' });
+      await claim.getByLabel('Payment mode').selectOption('cash');
       // Form reset (React 19): a refused report keeps "Cash" on screen and the retry posts it.
       // A zero amount is refused; only the amount is corrected before reporting again.
-      await claim.getByLabel('Amount ₹').fill('0');
+      await claim.getByLabel('Amount (₹)').fill('0');
       await claim.getByLabel('Paid on').fill(istToday());
       await claim.getByLabel('Paid by').fill('Synthetic Journey Customer');
-      await claim.getByRole('button', { name: 'Send to Accounts' }).click();
-      await expect(claim).toContainText('Check the fields marked below. What you typed is still here.', { timeout: 30_000 });
-      await expect(claim.getByLabel('How they paid')).toHaveValue('cash');
-      await claim.getByLabel('Amount ₹').fill('30000');
-      await claim.getByRole('button', { name: 'Send to Accounts' }).click();
-      await expect(main).toContainText('Reported, not checked yet', { timeout: 30_000 });
+      await claim.getByRole('button', { name: 'Report payment' }).click();
+      await expect(claim).toContainText('Check the marked fields. What you typed is still here.', { timeout: 30_000 });
+      await expect(claim.getByLabel('Payment mode')).toHaveValue('cash');
+      await claim.getByLabel('Amount (₹)').fill('30000');
+      await claim.getByRole('button', { name: 'Report payment' }).click();
+      await expect(main).toContainText('Reported · not verified', { timeout: 30_000 });
       await expect.poll(() => db(async (client) => (await client.query<{ mode: string }>('select mode from public.customer_payment_claims where deal_id = $1', [dealId])).rows.map((r) => r.mode).join(',')), { timeout: 30_000 }).toBe('cash');
 
       const plan = main.locator('section#plan');
@@ -341,7 +341,7 @@ test.describe('B1.1 browser-only fresh-Deal journey (real local stack)', () => {
 
     await test.step('step 3: acceptance proof, then "Review and submit"', async () => {
       // Choosing the file uploads it (change 9: its own card).
-      await sales.getByLabel('Screenshot or PDF of the customer saying yes').setInputFiles({ name: 'synthetic-acceptance.pdf', mimeType: 'application/pdf', buffer: syntheticPdf(`Synthetic acceptance for ${ref}`) });
+      await sales.getByLabel('Customer’s OK (screenshot or PDF)').setInputFiles({ name: 'synthetic-acceptance.pdf', mimeType: 'application/pdf', buffer: syntheticPdf(`Synthetic acceptance for ${ref}`) });
       await expect(sales.locator('section#ok')).toContainText('synthetic-acceptance.pdf', { timeout: 30_000 });
       await expect(sales.locator('#bf-ready').getByRole('heading', { name: 'Ready to submit' })).toBeVisible({ timeout: 30_000 });
       await expect(sales.locator('#bf-ready')).toContainText('7 of 7 done');
@@ -353,11 +353,11 @@ test.describe('B1.1 browser-only fresh-Deal journey (real local stack)', () => {
       await expect(sales.locator('#bf-submit-trigger')).toBeInViewport();
       await sales.locator('main').getByRole('region', { name: 'Submit' }).getByRole('button', { name: SUBMIT_BUTTON }).click();
       const dialog = sales.getByRole('dialog', { name: SUBMIT_DIALOG });
-      await expect(dialog).toContainText('Tasks: 1 task for the Purchase team, 1 task for the Flight team.', { timeout: 30_000 });
+      await expect(dialog).toContainText('Tasks: 1 task for Purchase, 1 task for Flight.', { timeout: 30_000 });
       await dialog.getByRole('button', { name: SUBMIT_BUTTON }).click();
       await expect(sales).toHaveURL(new RegExp(`/app/deals/${dealId}/book$`), { timeout: 60_000 });
       await expect(sales.locator('main')).toContainText('Submitted · accepted version 1');
-      await expect(sales.getByRole('region', { name: 'Traveller ID proofs' })).toContainText('Synthetic Traveller Two');
+      await expect(sales.getByRole('region', { name: 'Passenger ID proofs' })).toContainText('Synthetic Traveller Two');
       await sales.screenshot({ path: `${shotDir}/04-submitted.png`, fullPage: true });
     });
 
@@ -377,8 +377,8 @@ test.describe('B1.1 browser-only fresh-Deal journey (real local stack)', () => {
         return { tasks: tasks[0]!.n, total: total[0]?.total, plan: plan[0]!.n, proofs: proofs[0]!.n };
       });
       expect(facts).toEqual({ tasks: '2', total: '9500000', plan: '2', proofs: '3' });
-      await expect(sales.getByRole('region', { name: 'Services and tasks' })).toContainText('Purchase team');
-      await expect(sales.getByRole('region', { name: 'Services and tasks' })).toContainText('Flight team');
+      await expect(sales.getByRole('region', { name: 'Services and tasks' })).toContainText('Purchase · not taken yet');
+      await expect(sales.getByRole('region', { name: 'Services and tasks' })).toContainText('Flight · not taken yet');
     });
 
     const aContext = await csp.track(browser, 'accounts-a');
@@ -393,19 +393,19 @@ test.describe('B1.1 browser-only fresh-Deal journey (real local stack)', () => {
       expect(one, 'receipt_one_person must be On for this journey (CI seed)').toBe(true);
       await a.goto(`/app/accounts/deals/${dealId}?tab=money`);
       await expect(a.locator('[data-slot="accounts-deal-tab"]')).toHaveAttribute('data-tab', 'receipts');
-      const claims = a.getByRole('region', { name: 'Payments reported by Sales' });
+      const claims = a.getByRole('region', { name: 'Reported payments' });
       await expect(claims).toContainText('Payment status: To check');
-      await claims.getByRole('group', { name: 'What to do with this payment' }).getByRole('button', { name: 'Record receipt' }).click();
+      await claims.getByRole('group', { name: 'Actions for this payment' }).getByRole('button', { name: 'Record receipt' }).click();
       const form = a.getByRole('form', { name: 'Record receipt for this payment' });
       await expect(form.getByLabel('Amount received (₹)')).toHaveValue(/30000/);
       await form.getByLabel('Collecting branch').selectOption({ label: BRANCH_NAME });
-      await form.getByLabel('Who collected the cash').selectOption({ label: USERS.a.name });
+      await form.getByLabel('Cash collected by').selectOption({ label: USERS.a.name });
       await form.getByLabel('Payer mobile').fill('9876500099');
       // Owner decision 4 Dec 2026 (R1-02): cash recorded and checked by one person needs proof, a file or a
       // payment reference; the reported cash payment carries none, so Accounts types the reference.
       await form.getByRole('group', { name: 'Proof of payment' }).getByLabel('Payment reference', { exact: true }).fill(`SYNB11CASH${tag}`);
       await form.getByRole('button', { name: 'Record receipt' }).click();
-      await expect(claims).toContainText('Payment status: Checked', { timeout: 30_000 });
+      await expect(claims).toContainText('Payment status: Verified', { timeout: 30_000 });
       // One person recorded and checked it (no "Verify receipt" left for anyone).
       const receipt = await db(async (client) => (await client.query<{ id: string; status: string; recorded_by: string; verified_by: string | null }>(
         `select r.id, r.status, r.recorded_by, r.verified_by from public.customer_payment_claims c
@@ -424,7 +424,7 @@ test.describe('B1.1 browser-only fresh-Deal journey (real local stack)', () => {
       // DEC-41: Accounts sees the travellers' ID proofs with an audited download (never Super Admin by role alone).
       // DC4: the Documents tab lists the ID proofs and the receipt proof files.
       await a.goto(`/app/accounts/deals/${dealId}?tab=documents`);
-      const proofs = a.getByRole('region', { name: 'Traveller ID proofs' });
+      const proofs = a.getByRole('region', { name: 'Passenger ID proofs' });
       await expect(proofs.getByRole('link', { name: /Open/ })).toHaveCount(3);
       const href = await proofs.getByRole('link', { name: /Open/ }).first().getAttribute('href');
       expect(href).toMatch(/^\/app\/id-proofs\//);
@@ -435,8 +435,8 @@ test.describe('B1.1 browser-only fresh-Deal journey (real local stack)', () => {
     await test.step('Sales sees the reported payment checked by Accounts', async () => {
       await sales.goto(`/app/deals/${dealId}/book`);
       // DA-291: the claim status and the summary row now use the same words; both must be there.
-      await expect(sales.locator('main').getByText('Checked by Accounts')).not.toHaveCount(0);
-      expect(await sales.locator('main').getByText('Checked by Accounts').count()).toBeGreaterThanOrEqual(2);
+      await expect(sales.locator('main').getByText('Verified by Accounts')).not.toHaveCount(0);
+      expect(await sales.locator('main').getByText('Verified by Accounts').count()).toBeGreaterThanOrEqual(2);
     });
 
     expect(csp.violations).toEqual([]);

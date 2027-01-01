@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogBody, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { ErrorSummary } from '@/components/ui/error-summary';
 import { Notice } from '@/components/ui/notice';
+import { refusalPrefix, refusalTitle } from '@/lib/unknown-outcome';
 import { guard, useRequestId, type DecisionAction, type UiResult } from '@/views/accounts/supplier-forms';
 
 /*
@@ -54,7 +55,7 @@ export function refusedField(state: DeskResult | null): string | null {
 
 /** Plain words for refusal hints that name a situation rather than a field. */
 const HINT_TEXT: Record<string, string> = {
-  notReopenable: 'A GST invoice reference cannot be reopened. Withdraw the GST reference on the Deal page instead, then add the right one.',
+  notReopenable: 'A GST invoice number cannot be reopened. Withdraw it on the Deal page, then add the right one.',
 };
 
 /** The message to show for a refusal (a known hint wins over the generic text). */
@@ -94,7 +95,7 @@ export function DeskResultLine({ state, okTitle = 'Done', failTitle = 'Not saved
   ) : (
     <Notice tone="danger" role="alert" id={id}>
       <p>
-        <strong>{failTitle}: </strong>
+        <strong>{refusalPrefix(state, failTitle)}</strong>
         {refusalMessage(state)}
       </p>
     </Notice>
@@ -235,7 +236,7 @@ export function DeskDialog({
               <div id={summaryId}>
                 {/* The named field takes focus; without one the summary does. */}
                 <ErrorSummary
-                  title="Nothing was saved"
+                  title={refusalTitle(refused, 'Nothing was saved')}
                   description={refusalMessage(refused)}
                   focusOnMount={!controlFor(form, refusedField(refused))}
                   items={target ? [{ fieldId: target.id, text: `Check: ${target.label}` }] : []}

@@ -85,11 +85,11 @@ export function DealCustomerDocumentsCard({
       <Card id="customer-documents">
         <section aria-labelledby="cdoc-heading">
           <CardHeader>
-            <CardTitle id="cdoc-heading">Customer documents</CardTitle>
+            <CardTitle id="cdoc-heading">Customer bills</CardTitle>
           </CardHeader>
           <CardBody>
             <Notice tone="warning" role="status">
-              <p>The customer documents could not be loaded just now. Nothing was changed. Reload the page.</p>
+              <p>Customer bills did not load. Nothing was changed. Reload the page.</p>
             </Notice>
           </CardBody>
         </section>
@@ -101,7 +101,7 @@ export function DealCustomerDocumentsCard({
   const issued = docs.documents.filter((d) => d.status === 'released' || d.status === 'replaced' || d.status === 'cancelled');
   const c = accounts ? docs.candidates : null;
   const candidateCount = c ? c.advances.length + (c.invoice ? 1 : 0) + c.creditNotes.length : 0;
-  const offBlock = docs.enabled ? null : 'Customer documents are not switched on yet.';
+  const offBlock = docs.enabled ? null : 'Customer bills are not switched on yet.';
   const held = accounts ? drafts.filter((d) => d.autoState === 'held').length : 0;
   const fixLinks: HoldFixLinks = { billingHref: billingHref ?? null, reviewHref: reviewHref ?? null };
   const summary = [
@@ -118,21 +118,21 @@ export function DealCustomerDocumentsCard({
       <section aria-labelledby="cdoc-heading">
         <CardHeader>
           <div className="min-w-0">
-            <CardTitle id="cdoc-heading">Customer documents</CardTitle>
+            <CardTitle id="cdoc-heading">Customer bills</CardTitle>
             <CardDescription>{summary || 'Advance Invoices, Invoice and Credit Notes for this Deal.'}</CardDescription>
           </div>
           <FileText aria-hidden="true" className="size-4 text-faint" />
         </CardHeader>
         <CardBody className="flex flex-col gap-5">
           {!docs.enabled ? (
-            <Notice tone="info" title="Customer documents are not switched on yet">
-              <p>{accounts ? 'Drafts can be made once a Super Admin switches customer documents on in Settings · Accounts. Nothing is released before then.' : 'Released documents will show here once Accounts start issuing them.'}</p>
+            <Notice tone="info" title="Customer bills off">
+              <p>{accounts ? 'Drafts start once a Super Admin switches on customer documents in Settings.' : 'Released documents will show here once Accounts start issuing them.'}</p>
             </Notice>
           ) : null}
           {accounts && docs.enabled && docs.autoBills ? <AutoBillsLine auto={docs.autoBills} /> : null}
           {accounts && (docs.billing.missing || !docs.billing.verified) ? (
-            <Notice tone="warning" title={docs.billing.missing ? 'Billing details missing' : 'Billing details not verified'}>
-              <p>Documents can be drafted, but nothing can be released until the billing details for this Deal are verified.</p>
+            <Notice tone="warning" title={docs.billing.missing ? 'Billing details missing' : 'Billing not checked'}>
+              <p>Drafts can be made. Nothing is released until the billing details are checked.</p>
               {billingHref ? (
                 <p className="m-0 mt-[0.25rem]">
                   <Link href={billingHref} className="font-semibold text-brand-strong underline underline-offset-4">
@@ -177,7 +177,7 @@ export function DealCustomerDocumentsCard({
             </h3>
             {issued.length === 0 ? (
               <p className="m-0 text-copy">
-                {accounts ? 'Nothing released yet. Release a draft above to give it its number.' : 'No documents released for this Deal yet. Accounts issue them after payments are verified and the booking is approved.'}
+                {accounts ? 'Nothing released yet. Release a draft above to give it its number.' : 'No documents released yet. Accounts releases them after payments are verified and the booking is approved.'}
               </p>
             ) : (
               <ul className="m-0 flex list-none flex-col gap-3 p-0">
@@ -206,11 +206,11 @@ export function DealCustomerDocumentsCard({
 function AutoBillsLine({ auto }: { auto: AutoBillSwitches }) {
   if (!auto.drafts) return null;
   return (
-    <Notice tone="info" title="Automatic bills are on">
+    <Notice tone="info" title="Automatic bills on">
       <p>
         {auto.release
-          ? 'The CRM makes each draft when a payment is verified, the booking is approved or a refund is settled, checks it, and releases it by itself when every check passes. A held draft waits below with the reason.'
-          : 'The CRM makes each draft when a payment is verified, the booking is approved or a refund is settled, and checks it. Automatic release is off, so drafts that pass the checks wait here for you to release them.'}{' '}
+          ? 'The CRM makes, checks and releases drafts by itself. A held draft waits below with the reason.'
+          : 'The CRM makes and checks drafts. Drafts that pass wait here for you to release.'}{' '}
         Nothing is sent to the customer.
       </p>
     </Notice>
@@ -227,7 +227,7 @@ function Candidates({ dealId, c, actions, offBlock, hasLiveInvoiceDraft }: { dea
           <span className="text-quiet"> — {a.receiptNo} — </span>
           <span className="font-semibold whitespace-nowrap tabular-nums text-ink">{inr(a.amountPaise)}</span>
         </p>
-        <CommandButton action={actions.createDraft} fields={{ dealId, kind: 'advance_invoice', receiptId: a.receiptId }} ariaLabel={`Create draft Advance Invoice for ${a.receiptNo}`} label="Create draft" pendingLabel="Making the draft…" blockedReason={offBlock} okTitle="Draft made" />
+        <CommandButton action={actions.createDraft} fields={{ dealId, kind: 'advance_invoice', receiptId: a.receiptId }} ariaLabel={`Make draft Advance Invoice for ${a.receiptNo}`} label="Make draft" pendingLabel="Making draft…" blockedReason={offBlock} okTitle="Draft made" />
       </li>,
     );
   }
@@ -244,10 +244,10 @@ function Candidates({ dealId, c, actions, offBlock, hasLiveInvoiceDraft }: { dea
           <CommandButton
             action={actions.createDraft}
             fields={{ dealId, kind: 'invoice' }}
-            ariaLabel="Create draft Invoice"
-            label="Create draft"
-            pendingLabel="Making the draft…"
-            blockedReason={offBlock ?? (hasLiveInvoiceDraft ? 'An Invoice draft is already open below.' : null)}
+            ariaLabel="Make draft Invoice"
+            label="Make draft"
+            pendingLabel="Making draft…"
+            blockedReason={offBlock ?? (hasLiveInvoiceDraft ? 'Invoice draft already open' : null)}
             okTitle="Draft made"
           />
         </div>
@@ -276,7 +276,7 @@ function Candidates({ dealId, c, actions, offBlock, hasLiveInvoiceDraft }: { dea
           <span className="text-quiet"> — </span>
           <span className="font-semibold whitespace-nowrap tabular-nums text-ink">{inr(n.amountPaise)}</span>
         </p>
-        <CommandButton action={actions.createDraft} fields={{ dealId, kind: 'credit_note', refundRequestId: n.refundRequestId }} ariaLabel={`Create draft Credit Note${n.refNo ? ` for refund ${n.refNo}` : ''}`} label="Create draft" pendingLabel="Making the draft…" blockedReason={offBlock} okTitle="Draft made" />
+        <CommandButton action={actions.createDraft} fields={{ dealId, kind: 'credit_note', refundRequestId: n.refundRequestId }} ariaLabel={`Make draft Credit Note${n.refNo ? ` for refund ${n.refNo}` : ''}`} label="Make draft" pendingLabel="Making draft…" blockedReason={offBlock} okTitle="Draft made" />
       </li>,
     );
   }
@@ -286,7 +286,7 @@ function Candidates({ dealId, c, actions, offBlock, hasLiveInvoiceDraft }: { dea
         Ready to make
       </h3>
       {items.length === 0 ? (
-        <p className="m-0 text-copy">Nothing new to make. An Advance Invoice appears here when a payment is verified, the Invoice when Accounts approve the booking, and a Credit Note after an approved refund or settlement.</p>
+        <p className="m-0 text-copy">Nothing new to make. Bills appear after verified payments, approvals or refunds.</p>
       ) : (
         <ul className="m-0 flex list-none flex-col gap-2 p-0">{items}</ul>
       )}
@@ -323,7 +323,7 @@ function DraftBlock({
   const autoWords = autoStateWords(d);
   const title = KIND_TITLE[d.kind];
   const next = expectedNumber(d, docs.documents, numberPrefix);
-  const releaseBlock = offBlock ?? (d.stale ? 'Refresh the draft first: the booking or money changed.' : !docs.billing.verified ? 'Verify the billing details first.' : !d.can.release ? 'Not available to you.' : null);
+  const releaseBlock = offBlock ?? (d.stale ? 'Refresh the draft first: the booking or money changed.' : !docs.billing.verified ? 'Check the billing details first.' : !d.can.release ? 'No access.' : null);
   const base = { documentId: d.documentId, expectedRowVersion: d.rowVersion };
   return (
     <article aria-labelledby={`draft-${d.documentId}`} className="flex flex-col gap-3 rounded-control border border-line bg-canvas p-3">
@@ -349,12 +349,12 @@ function DraftBlock({
         <p className="m-0 text-sm text-copy">
           {autoBills?.release
             ? 'Every check passed. The CRM releases it within a few minutes, or you can release it now.'
-            : 'Every check passed. Automatic release is off, so release it yourself when you have looked at it.'}
+            : 'Every check passed. Automatic release is off, so release it yourself after checking.'}
         </p>
       ) : null}
       {d.stale ? (
-        <Notice tone="warning" title="The booking or money changed since this draft was made">
-          <p>Refresh the draft to rebuild it from the latest approved booking and verified money. It cannot be released until then.</p>
+        <Notice tone="warning" title="Draft out of date">
+          <p>Refresh the draft from the latest booking and verified money. It cannot be released until then.</p>
         </Notice>
       ) : null}
       {d.warnings.map((w) => (
@@ -362,26 +362,26 @@ function DraftBlock({
           <p>{warningText(w)} You can still release it.</p>
         </Notice>
       ))}
-      {d.gstInvoiceNumber ? <p className="m-0 text-sm text-copy">Tally GST invoice number: <span className="font-semibold text-ink">{d.gstInvoiceNumber}</span></p> : null}
+      {d.gstInvoiceNumber ? <p className="m-0 text-sm text-copy">GST invoice number: <span className="font-semibold text-ink">{d.gstInvoiceNumber}</span></p> : null}
       {preview ? (
         <details className="rounded-control border border-line bg-card" open>
-          <summary className="cursor-pointer px-3 py-2 text-sm font-semibold text-ink">Preview of the {title}</summary>
+          <summary className="cursor-pointer px-3 py-2 text-sm font-semibold text-ink">Preview {title}</summary>
           <div className="overflow-x-auto border-t border-line p-3" role="region" aria-label={`Preview of the ${title} draft`} tabIndex={0}>
             {preview}
           </div>
         </details>
       ) : (
-        <p className="m-0 text-sm text-quiet">The preview did not load. Reload the page before releasing.</p>
+        <p className="m-0 text-sm text-quiet">Preview did not load. Reload the page before releasing.</p>
       )}
       <div className="flex flex-wrap items-start gap-2">
         <DialogAction
-          buttonLabel={next ? `Release as ${next}` : `Release this ${title}`}
+          buttonLabel={next ? `Release as ${next}` : `Release ${title}`}
           buttonVariant="primary"
           blockedReason={releaseBlock ?? (preview ? null : 'Reload the page: the preview did not load.')}
           title={next ? `Release as ${next}?` : `Release this ${title}?`}
           description={
             <>
-              Releasing freezes exactly what the preview shows and gives it the next {title} number for this Deal{next ? ` (expected ${next}; the confirmation shows the number given)` : ''}. A released document cannot be edited; a mistake is fixed by a replacement or a cancellation with a reason.
+              Releasing freezes what the preview shows and gives the next {title} number for this Deal{next ? ` (expected ${next}; the confirmation shows the number given)` : ''}. A released bill cannot be edited, only replaced or cancelled with a reason.
             </>
           }
           primaryLabel={next ? `Release as ${next}` : 'Release'}
@@ -393,7 +393,7 @@ function DraftBlock({
           initialState={open?.dialog === 'release' ? open.state : undefined}
         />
         {d.stale ? (
-          <CommandButton action={actions.refresh} fields={{ ...base, dealId }} label="Refresh the draft" pendingLabel="Refreshing…" blockedReason={offBlock ?? (d.can.refresh ? null : 'Not available to you.')} okTitle="Refreshed" />
+          <CommandButton action={actions.refresh} fields={{ ...base, dealId }} label="Refresh draft" pendingLabel="Refreshing…" blockedReason={offBlock ?? (d.can.refresh ? null : 'No access')} okTitle="Refreshed" />
         ) : null}
         {d.kind !== 'advance_invoice' ? (
           <LinkTally d={d} actions={actions} tallyInvoices={tallyInvoices} offBlock={offBlock} open={open?.dialog === 'link' ? open : undefined} />
@@ -402,16 +402,16 @@ function DraftBlock({
           buttonLabel="Discard draft"
           ariaLabel={`Discard draft ${title}`}
           buttonVariant="ghost"
-          blockedReason={offBlock ?? (d.can.discard ? null : 'Not available to you.')}
+          blockedReason={offBlock ?? (d.can.discard ? null : 'No access.')}
           title={`Discard this ${title} draft?`}
-          description="The draft is kept in the history as discarded. It never had a number, so no number is lost."
+          description="The draft stays in History as removed. It had no number, so no number is lost."
           primaryLabel="Discard draft"
           pendingLabel="Discarding…"
           danger
-          cancelLabel="Keep the draft"
+          cancelLabel="Keep draft"
           action={actions.discard}
           fields={base}
-          okTitle="Discarded"
+          okTitle="Removed"
           initialOpen={open?.dialog === 'discard'}
           initialState={open?.dialog === 'discard' ? open.state : undefined}
         >
@@ -427,9 +427,9 @@ function DraftBlock({
 function HeldReasons({ d, links }: { d: DocRow; links: HoldFixLinks }) {
   const reasons = d.holdReasons ?? [];
   return (
-    <Notice tone="warning" title="Held — the CRM did not release this draft">
+    <Notice tone="warning" title="Draft held">
       {reasons.length === 0 ? (
-        <p>A check did not pass. Refresh the draft or release it yourself after checking.</p>
+        <p>A check did not pass. Refresh the draft, or release it yourself after checking.</p>
       ) : (
         <ul className="m-0 flex list-disc flex-col gap-1 pl-5">
           {reasons.map((code) => {
@@ -450,7 +450,7 @@ function HeldReasons({ d, links }: { d: DocRow; links: HoldFixLinks }) {
           })}
         </ul>
       )}
-      <p className="m-0 mt-[0.25rem]">Once it is fixed, the CRM checks again by itself within a few minutes.</p>
+      <p className="m-0 mt-[0.25rem]">Once fixed, the CRM checks again within a few minutes.</p>
     </Notice>
   );
 }
@@ -461,20 +461,20 @@ function LinkTally({ d, actions, tallyInvoices, offBlock, open }: { d: DocRow; a
   const block =
     offBlock ??
     (released && d.gstInvoiceNumber
-      ? 'Already linked. A released document keeps its link.'
+      ? 'Already linked, and a released bill keeps its link.'
       : !d.can.linkTally
-        ? 'Not available to you.'
+        ? 'No access.'
         : tallyInvoices.length === 0
-          ? 'Add the Tally GST invoice reference on the Customer dues card first.'
+          ? 'Add the GST invoice number on the Customer dues card first.'
           : null);
   return (
     <DialogAction
       buttonLabel={label}
       ariaLabel={`${label} for ${KIND_TITLE[d.kind]}${d.number ? ` ${d.number}` : ' draft'}`}
       blockedReason={block}
-      title="Link the Tally GST invoice number"
-      description={released ? 'The number is shown in the CRM for this released document. The printed copy does not change; a replacement prints it.' : 'The draft is rebuilt with the number and prints it.'}
-      primaryLabel="Link the number"
+      title="Link GST invoice number"
+      description={released ? 'The number shows in the CRM. The printed copy does not change, and only a replacement prints it.' : 'The draft is rebuilt with the number and prints it.'}
+      primaryLabel="Link number"
       pendingLabel="Linking…"
       action={actions.linkTally}
       fields={{ documentId: d.documentId, expectedRowVersion: d.rowVersion }}
@@ -483,7 +483,7 @@ function LinkTally({ d, actions, tallyInvoices, offBlock, open }: { d: DocRow; a
       initialState={open?.state}
     >
       {(
-        <Field htmlFor={`tally-${d.documentId}`} label="Tally GST invoice reference" hint="The references Accounts recorded for this Deal.">
+        <Field htmlFor={`tally-${d.documentId}`} label="GST invoice number" hint="The references Accounts recorded for this Deal.">
           <Select id={`tally-${d.documentId}`} name="tallyInvoiceId" required defaultValue="" aria-describedby={`tally-${d.documentId}-hint`}>
             <option value="" disabled>
               Choose a reference
@@ -541,7 +541,7 @@ function IssuedRow({
         {d.releasedByCrm ? ` ${RELEASED_BY_CRM_LINE}` : d.releasedByName ? ` by ${d.releasedByName}` : ''}
         {d.autoRule ? ` · drafted ${crmHistoryLine(d.autoRule)}` : ''}
         {d.replacesNumber ? ` · replaces ${d.replacesNumber}` : ''}
-        {d.gstInvoiceNumber ? ` · Tally GST invoice ${d.gstInvoiceNumber}` : ''}
+        {d.gstInvoiceNumber ? ` · GST invoice number ${d.gstInvoiceNumber}` : ''}
       </p>
       <div className="flex flex-wrap items-start gap-2">
         <PdfControl d={d} dealId={dealId} name={name} retry={accounts ? (actions?.retryPdf ?? null) : null} />
@@ -552,28 +552,28 @@ function IssuedRow({
               <DialogAction
                 buttonLabel="Replace"
                 ariaLabel={`Replace ${name}`}
-                blockedReason={offBlock ?? (d.can.replace ? null : 'A replacement is already in progress, or this is not available to you.')}
+                blockedReason={offBlock ?? (d.can.replace ? null : 'A replacement is already in progress, or you have no access.')}
                 title={`Replace ${name}?`}
-                description={`A new draft is made from today's booking and money. ${d.number ?? 'This document'} stays released until the replacement is released, then shows "Replaced by" the new number.`}
-                primaryLabel="Make the replacement draft"
-                pendingLabel="Making the draft…"
+                description={`${d.number ?? 'This document'} stays released until the new draft is released.`}
+                primaryLabel="Make new draft"
+                pendingLabel="Making draft…"
                 action={actions.replace}
                 fields={{ documentId: d.documentId, expectedRowVersion: d.rowVersion }}
                 okTitle="Replacement draft made"
                 initialOpen={open?.dialog === 'replace'}
                 initialState={open?.dialog === 'replace' ? open.state : undefined}
               >
-                <ReasonField id={`replace-${d.documentId}`} label="Why it is replaced" />
+                <ReasonField id={`replace-${d.documentId}`} label="Reason for replacing" />
               </DialogAction>
             ) : null}
             <DialogAction
               buttonLabel="Cancel document"
               ariaLabel={`Cancel document ${name}`}
               buttonVariant="ghost"
-              blockedReason={offBlock ?? (d.can.cancel ? null : 'A released credit note refers to it, or this is not available to you.')}
+              blockedReason={offBlock ?? (d.can.cancel ? null : 'A released credit note refers to it, or you have no access.')}
               title={`Cancel ${name}?`}
-              description="The document stays in the history as cancelled, with your reason. Its number is not used again."
-              primaryLabel="Cancel the document"
+              description="The bill stays in History as cancelled, with your reason. Its number is never used again."
+              primaryLabel="Cancel bill"
               pendingLabel="Cancelling…"
               danger
               cancelLabel="Keep it"
@@ -583,7 +583,7 @@ function IssuedRow({
               initialOpen={open?.dialog === 'cancel'}
               initialState={open?.dialog === 'cancel' ? open.state : undefined}
             >
-              <ReasonField id={`cancel-${d.documentId}`} label="Why it is cancelled" />
+              <ReasonField id={`cancel-${d.documentId}`} label="Reason for cancelling" />
             </DialogAction>
           </>
         ) : null}
@@ -614,7 +614,7 @@ function PdfControl({ d, dealId, name, retry }: { d: DocRow; dealId: string; nam
       return (
         <span className="inline-flex flex-wrap items-start gap-2">
           <span className="self-center text-sm text-status-danger-strong">{retry ? 'PDF failed.' : 'PDF failed — Accounts can make it again.'}</span>
-          {retry ? <CommandButton action={retry} fields={{ documentId: d.documentId, dealId }} label="Make the PDF again" pendingLabel="Asking…" okTitle="Asked" blockedReason={d.can.retryPdf ? null : 'Not available to you.'} /> : null}
+          {retry ? <CommandButton action={retry} fields={{ documentId: d.documentId, dealId }} label="Make PDF again" pendingLabel="Asking…" okTitle="Asked" blockedReason={d.can.retryPdf ? null : 'No access'} /> : null}
           {printLink}
         </span>
       );

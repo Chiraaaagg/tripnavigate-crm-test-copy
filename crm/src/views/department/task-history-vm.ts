@@ -16,15 +16,15 @@ import { FLIGHT_HISTORY_TITLE } from '../flight/labels';
 export type TaskHistoryDepartment = 'purchase' | 'flight' | 'visa';
 
 export const TASK_HISTORY_TEXT = {
-  empty: 'No history you can see on this task yet.',
-  error: 'History did not load. Nothing was changed. Reload the page. If it keeps happening, tell your admin.',
-  notInstalled: 'History is not available in this CRM yet. Nothing is missing from the task itself.',
+  empty: 'No history you can see yet.',
+  error: 'History did not load. Reload the page.',
+  notInstalled: 'History is not in this CRM yet. Nothing is missing from the task.',
   truncated: 'Only the latest 200 events are shown.',
-  someoneElse: 'Another staff member',
+  someoneElse: 'Someone else',
 } as const;
 
 const STAGE_EXTRA: Record<string, string> = {
-  documents_returned: 'Documents returned to the customer',
+  documents_returned: 'Documents returned',
   customer_informed: 'Customer informed',
 };
 
@@ -34,7 +34,7 @@ function stageText(state: string | null): string {
 }
 
 function applicant(seq: number | null): string {
-  return seq ? `Applicant ${seq}` : 'An applicant';
+  return seq ? `Passenger ${seq}` : 'A passenger';
 }
 
 type Event = DepartmentTaskHistoryRecord['events'][number];
@@ -42,13 +42,13 @@ type Event = DepartmentTaskHistoryRecord['events'][number];
 function title(e: Event, department: TaskHistoryDepartment): string {
   switch (e.kind) {
     case 'created':
-      return 'Task created from the submitted booking';
+      return 'Task created';
     case 'taken':
       return 'Task taken';
     case 'released':
       return 'Task handed back';
     case 'reassigned':
-      return e.toYou ? 'Task moved to you' : e.toName ? `Task moved to ${e.toName}` : `Task moved to ${TASK_HISTORY_TEXT.someoneElse.toLowerCase()}`;
+      return e.toYou ? 'Task moved' : e.toName ? `Task moved to ${e.toName}` : `Task moved to ${TASK_HISTORY_TEXT.someoneElse.toLowerCase()}`;
     case 'completed':
       // Flight build: the Deal's flight group marked done (decision 10).
       return department === 'flight' ? FLIGHT_HISTORY_TITLE.completed! : 'Task completed';
@@ -59,7 +59,7 @@ function title(e: Event, department: TaskHistoryDepartment): string {
     case 'cost_recorded':
       return department === 'purchase' ? 'Cost proposed' : 'Cost recorded';
     case 'over_budget_approved':
-      return 'Cost above budget: approved';
+      return 'Extra cost approved';
     case 'supplier_confirmed':
       // DA-318a: Flight says what the CRM recorded, as Purchase does.
       return department === 'visa' ? 'Confirmed' : 'Confirmed by supplier';
@@ -70,9 +70,9 @@ function title(e: Event, department: TaskHistoryDepartment): string {
     case 'sent_to_accounts':
       return 'Cost sent to Accounts';
     case 'accounts_accepted':
-      return 'Accounts accepted the cost (recorded only; not approved for payment)';
+      return 'Accounts accepted the cost · not approved for payment';
     case 'accounts_returned':
-      return 'Accounts returned the cost';
+      return 'Cost returned by Accounts';
     case 'applicant_updated':
       return `${applicant(e.applicantSeq)}: details updated`;
     case 'applicant_stage':
@@ -114,7 +114,7 @@ function visaTitle(e: Event): string {
   if (kind === 'applied' && extra.clubSize && extra.clubSize > 1) return VISA_APPLIED_TOGETHER_TITLE.replace('{n}', String(extra.clubSize));
   const base = VISA_TASK_HISTORY_TITLE[kind];
   const method = kind === 'handover_set' && extra.method ? `: ${VISA_HANDOVER_LABEL[extra.method]}` : '';
-  return `${base}${method}${e.applicantSeq ? ` · traveller ${e.applicantSeq}` : ''}`;
+  return `${base}${method}${e.applicantSeq ? ` · passenger ${e.applicantSeq}` : ''}`;
 }
 
 /** Visa kinds whose note is a reason the reader may see (contract 11.1 History tab). */

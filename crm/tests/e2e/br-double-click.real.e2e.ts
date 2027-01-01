@@ -67,7 +67,7 @@ test.describe('B1-7: double click on the step button (fix batch 1) @br', () => {
     await main.getByRole('button', { name: 'Go to step 3' }).click();
     await expect(page, 'a click after 500 ms goes on to step 3').toHaveURL(/\/book\/finish/, { timeout: 30_000 });
 
-    await gotoStep(rec, page, /Customer & passengers/, /\/book\/travellers/, 'back to step 1');
+    await gotoStep(rec, page, /Customer and passengers/, /\/book\/travellers/, 'back to step 1');
     await sleep(1_000);
     const step2 = main.getByRole('button', { name: 'Go to step 2' });
     await step2.focus();
@@ -78,7 +78,7 @@ test.describe('B1-7: double click on the step button (fix batch 1) @br', () => {
     await expect(page, 'Enter twice at once ends on step 2').toHaveURL(/\/book\/stay/);
     await expect(main.getByRole('button', { name: 'Go to step 3' }), 'the step button stays focusable (not disabled)').toBeEnabled();
 
-    await gotoStep(rec, page, /Customer & passengers/, /\/book\/travellers/, 'back to step 1 again');
+    await gotoStep(rec, page, /Customer and passengers/, /\/book\/travellers/, 'back to step 1 again');
     await sleep(1_000);
     await main.getByRole('button', { name: 'Go to step 2' }).focus();
     // Held key: the first keydown plus repeating keydowns (repeat = true) before the key is released.

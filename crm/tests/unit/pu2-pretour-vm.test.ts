@@ -67,24 +67,24 @@ describe('card badge: icon and words from the shared table, never colour alone',
     expect(pretourDueLabel(summary({ state: 'upcoming' }))).toEqual({ kind: 'due', label: 'Due from 17 Dec 2026' });
     expect(pretourDueLabel(summary({ state: 'due' }))).toEqual({ kind: 'due_today', label: 'Due now, check-in 20 Dec 2026' });
     expect(pretourDueLabel(summary({ state: 'done', doneAt: DONE_AT, doneByName: 'Synthetic Purchase' })))
-      .toEqual({ kind: 'done', label: 'Reconfirmed on 18 Dec 2026 by Synthetic Purchase' });
-    expect(pretourDueLabel(summary({ state: 'missed' }))).toEqual({ kind: 'overdue', label: 'Not reconfirmed before check-in' });
-    expect(pretourDueLabel(summary({ state: 'done', doneAt: DONE_AT })).label).toBe(`Reconfirmed on 18 Dec 2026 by ${PRETOUR_UNKNOWN_PERSON}`);
+      .toEqual({ kind: 'done', label: 'Reconfirmed · 18 Dec 2026 by Synthetic Purchase' });
+    expect(pretourDueLabel(summary({ state: 'missed' }))).toEqual({ kind: 'overdue', label: 'Not reconfirmed' });
+    expect(pretourDueLabel(summary({ state: 'done', doneAt: DONE_AT })).label).toBe(`Reconfirmed · 18 Dec 2026 by ${PRETOUR_UNKNOWN_PERSON}`);
   });
 
   it('transfer', () => {
     const t = (over: Partial<PretourSummary>) => pretourDueLabel(summary({ kind: 'driver_details', ...over }));
     expect(t({ state: 'upcoming' })).toEqual({ kind: 'due', label: 'Due from 17 Dec 2026' });
-    expect(t({ state: 'due' })).toEqual({ kind: 'due_today', label: 'Due now, transfer on 20 Dec 2026' });
-    expect(t({ state: 'done', doneAt: DONE_AT, doneByName: 'Synthetic Purchase' })).toEqual({ kind: 'done', label: 'Saved on 18 Dec 2026 by Synthetic Purchase' });
-    expect(t({ state: 'missed' })).toEqual({ kind: 'overdue', label: 'Not saved before the transfer' });
+    expect(t({ state: 'due' })).toEqual({ kind: 'due_today', label: 'Due now · transfer on 20 Dec 2026' });
+    expect(t({ state: 'done', doneAt: DONE_AT, doneByName: 'Synthetic Purchase' })).toEqual({ kind: 'done', label: 'Saved · 18 Dec 2026 by Synthetic Purchase' });
+    expect(t({ state: 'missed' })).toEqual({ kind: 'overdue', label: 'Not saved' });
   });
 });
 
 describe('card model: who gets the form', () => {
   it('hotel: the form only while due or missed and the viewer may act; upcoming says when; done says with whom', () => {
     expect(pretourCardModel(detail({ state: 'due' }))).toMatchObject({ showForm: true, upcomingLine: null, submitLabel: 'Mark as reconfirmed',
-      title: 'Reconfirm before travel', description: 'Call or write to the hotel 3 days before check-in and confirm the booking still stands.' });
+      title: 'Reconfirm before travel', description: 'Contact the hotel 3 days before check-in and confirm the booking stands.' });
     expect(pretourCardModel(detail({ state: 'missed' })).showForm).toBe(true);
     expect(pretourCardModel(detail({ state: 'upcoming', canDo: false }))).toMatchObject({ showForm: false, upcomingLine: 'You can tick this from 17 Dec 2026.' });
     expect(pretourCardModel(detail({ state: 'due', canDo: false })).showForm).toBe(false);
@@ -97,13 +97,13 @@ describe('card model: who gets the form', () => {
     expect(t({ state: 'upcoming' })).toMatchObject({ showForm: true, submitLabel: 'Save driver details', otherDateNotice: null, driverLines: [] });
     expect(t({ state: 'done', rowVersion: 2, driverName: 'Synthetic Driver' }).submitLabel).toBe('Save changes');
     expect(t({ state: 'due', rowVersion: 1, savedForOtherDate: true, driverName: 'Synthetic Driver' }).otherDateNotice)
-      .toBe('These details were saved for an earlier date. Check they still apply and save again.');
+      .toBe('Saved for an earlier date. Check and save again.');
     expect(t({ state: 'done', canDo: false, driverName: 'Synthetic Driver', driverMobile: '9876500011', vehicleNumber: 'RJ19 CA 1234' }))
       .toMatchObject({ showForm: false, driverLines: ['Driver’s name: Synthetic Driver', 'Driver’s mobile: 9876500011', 'Vehicle number: RJ19 CA 1234'] });
   });
 
   it('a branch Manager acting for a holder who left is told why', () => {
-    expect(pretourCardModel(detail(), false).managerLine).toBe('The person who held this task is no longer active, so you can complete this check.');
+    expect(pretourCardModel(detail(), false).managerLine).toBe('Task holder is not active, so you can finish this check.');
     expect(pretourCardModel(detail(), true).managerLine).toBeNull();
     expect(pretourCardModel(detail({ canDo: false }), false).managerLine).toBeNull();
   });
@@ -119,7 +119,7 @@ describe('Deal page line (section 5.5)', () => {
     expect(pretourDealLineText(row({ state: 'done', doneAt: DONE_AT }))).toBe('Reconfirmed with the hotel on 18 Dec 2026');
     expect(pretourDealLineText(row({ state: 'upcoming' }))).toBe('Hotel reconfirmation due 17 Dec 2026');
     expect(pretourDealLineText(row({ state: 'due' }))).toBe('Hotel reconfirmation due 17 Dec 2026');
-    expect(pretourDealLineText(row({ state: 'missed' }))).toBe('Not reconfirmed before check-in');
+    expect(pretourDealLineText(row({ state: 'missed' }))).toBe('Not reconfirmed');
   });
 
   it('transfer: the driver only once saved for the current date', () => {
@@ -131,7 +131,7 @@ describe('Deal page line (section 5.5)', () => {
 
   it('renders one read-only line, no button', () => {
     const html = renderToStaticMarkup(createElement(DealPretourLine, { row: row({ state: 'missed' }) }));
-    expect(html).toContain('Not reconfirmed before check-in');
+    expect(html).toContain('Not reconfirmed');
     expect(html).not.toContain('<button');
     expect(html).toContain('aria-hidden="true"');
   });
@@ -148,11 +148,11 @@ describe('card render', () => {
     expect(html).toContain('id="work-pretour"');
     expect(html).toContain('Reconfirm before travel');
     expect(html).toContain('Due now, check-in 20 Dec 2026');
-    expect(html).toContain('Who confirmed at the hotel');
+    expect(html).toContain('Confirmed by');
     expect(html).toContain('Name of the person you spoke to.');
     expect(html).toContain('For example: early check-in agreed.');
     expect(html).toContain('Mark as reconfirmed');
-    expect(html).not.toContain('Driver’s');
+    expect(html).not.toContain('driver');
     expect(html).not.toContain('—');
   });
 
@@ -167,7 +167,7 @@ describe('card render', () => {
   it('transfer saved for an earlier date: the notice, the saved details in the fields, "Save changes", a phone field', () => {
     const html = render(detail({ kind: 'driver_details', rowVersion: 1, savedForOtherDate: true, driverName: 'Synthetic Driver', driverMobile: '9876500011',
       vehicleNumber: 'RJ19 CA 1234' }));
-    expect(html).toContain('These details were saved for an earlier date. Check they still apply and save again.');
+    expect(html).toContain('Saved for an earlier date. Check and save again.');
     expect(html).toContain('value="Synthetic Driver"');
     expect(html).toContain('type="tel"');
     expect(html).toContain('Save changes');
@@ -175,6 +175,6 @@ describe('card render', () => {
   });
 
   it('a Manager acting for a holder who left sees the reason above the form', () => {
-    expect(render(detail(), true, false)).toContain('The person who held this task is no longer active, so you can complete this check.');
+    expect(render(detail(), true, false)).toContain('Task holder is not active, so you can finish this check.');
   });
 });

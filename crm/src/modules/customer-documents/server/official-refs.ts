@@ -42,24 +42,24 @@ export type OfficialRefErrorCode = keyof typeof OFFICIAL_REF_ERROR_STATES;
 export const OFFICIAL_REF_ERROR_TEXT: Record<OfficialRefErrorCode | 'session', string> = {
   session: 'Your session has ended. Sign in again.',
   not_authorized: 'Only Accounts can change official invoice numbers.',
-  not_found: 'This bill was not found. Refresh the page.',
+  not_found: 'This bill was not found. Reload the page.',
   invalid_input: 'Check the highlighted field.',
   documents_off: 'Bills are switched off.',
-  wrong_state: 'This bill cannot take an official invoice number now. Refresh the page.',
+  wrong_state: 'This bill cannot take an official invoice number now. Reload the page.',
   already_recorded: 'This is already saved on the bill.',
-  official_invoice_differs: 'This official invoice is already saved with a different date or total. Use the saved figures or withdraw the old link first.',
-  environment_unset: 'This system is not set up yet. Ask the admin.',
-  not_configured: 'This system is not set up yet. Ask the admin.',
+  official_invoice_differs: 'This official invoice is already saved with another date or total. Use the saved figures, or withdraw the old link first.',
+  environment_unset: 'This system is not set up yet. Ask the Super Admin.',
+  not_configured: 'This system is not set up yet. Ask the Super Admin.',
   official_invoice_on_deal: 'This official invoice number is already on another Deal.',
   official_invoice_listed: 'This official invoice number is already in the list of invoices without a CRM bill.',
-  version_changed: 'Someone changed this just now. Refresh the page and try again.',
-  request_conflict: 'This request was already used for something else. Refresh the page and try again.',
+  version_changed: 'Someone changed this just now. Reload the page and try again.',
+  request_conflict: 'This request was already used for something else. Reload the page and try again.',
 };
 
 /** Field texts for invalid_input (the database puts the refused field in the hint). */
 export const OFFICIAL_REF_FIELD_TEXT: Record<string, string> = {
-  invoiceRef: 'Type the official invoice number: letters, digits, "/", "-", "." or spaces, up to 40 characters.',
-  invoiceDate: 'Type the invoice date. It cannot be in the future.',
+  invoiceRef: 'Invoice number is wrong. Use letters, digits, spaces, "/", "-" or ".", 40 characters at most.',
+  invoiceDate: 'Invoice date is missing or in the future. Type a date up to today.',
   totalPaise: 'Use rupees, 0 or more, with up to 2 decimals.',
   differenceReason: 'The totals differ. Type the reason in 10 to 300 characters.',
   sourceNote: 'Keep the note under 300 characters.',
@@ -68,7 +68,7 @@ export const OFFICIAL_REF_FIELD_TEXT: Record<string, string> = {
   note: 'Type a note of up to 300 characters.',
 };
 
-/** Pilot list reasons (prototype 72-billing.js). */
+/** Pilot list reasons (prototype 72-billing.js). The words go into the CSV file, so they stay as they are. */
 export const PILOT_EXTRA_REASONS = ['other_service', 'deal_not_in_crm', 'before_pilot', 'other'] as const;
 export type PilotExtraReason = (typeof PILOT_EXTRA_REASONS)[number];
 export const PILOT_EXTRA_REASON_TEXT: Record<PilotExtraReason, string> = {

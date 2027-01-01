@@ -238,7 +238,7 @@ function ToPaySection({
         </p>
       ) : (
         <Card>
-          <Table stackOnMobile label="Supplier payments to pay" wrapperClassName="rounded-card">
+          <Table stackOnMobile label="Payments to pay" wrapperClassName="rounded-card">
             <TableHeader>
               <TableRow>
                 <TableHead>
@@ -441,7 +441,7 @@ function RowDetails({ row }: { row: PaAccountsRowBase }) {
         <dd className="m-0 text-ink">{row.requestedByName ?? 'A colleague'}</dd>
         <dt className="text-quiet">{T.approvedBy}</dt>
         <dd className="m-0 text-ink">
-          {row.approvedByName ?? 'The branch Manager'}
+          {row.approvedByName ?? 'The Manager'}
           {row.approvedAt ? ` on ${dayText(row.approvedAt.slice(0, 10))}` : ''}
         </dd>
         {row.billEvidenceId ? (
@@ -579,7 +579,7 @@ function VoidEntry({ row, action }: { row: PaPaidRow; action: PaClientAction }) 
   const run = async (_prev: ConfirmResult | null, formData: FormData): Promise<ConfirmResult> => {
     const reason = String(formData.get(PA_FIELD.reason) ?? '').trim();
     if (reason.length > PA_VOID_REASON_MAX) {
-      return { ok: false, message: `Shorten the reason to ${PA_VOID_REASON_MAX} characters or fewer. Nothing was changed.`, fields: [PA_FIELD.reason] };
+      return { ok: false, message: `Reason is too long. Keep it to ${PA_VOID_REASON_MAX} characters.`, fields: [PA_FIELD.reason] };
     }
     try {
       const result = await action(null as never, formData);

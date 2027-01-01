@@ -185,7 +185,7 @@ describe('parseClaimProofAttachForm', () => {
 
   it('a form without claim or request id is out of date', () => {
     const parsed = parseClaimProofAttachForm(fd({ [F.claimId]: 'not-a-uuid', [F.requestId]: REQUEST }, PDF));
-    expect(parsed).toEqual({ ok: false, fieldErrors: { _form: 'This form is out of date. Reload the page.' } });
+    expect(parsed).toEqual({ ok: false, fieldErrors: { _form: 'This form is old. Reload the page.' } });
     expect(parseClaimProofAttachForm(fd({ [F.claimId]: CLAIM }, PDF)).ok).toBe(false);
   });
 
@@ -200,7 +200,7 @@ describe('parseClaimProofRemoveForm', () => {
     expect(parseClaimProofRemoveForm(fd({ [F.proofId]: PROOF, [F.dealId]: DEAL }))).toEqual({ ok: true, value: { proofId: PROOF, dealId: DEAL } });
   });
   it('a form without a valid proof id is out of date', () => {
-    expect(parseClaimProofRemoveForm(fd({ [F.proofId]: 'x' }))).toEqual({ ok: false, fieldErrors: { _form: 'This form is out of date. Reload the page.' } });
+    expect(parseClaimProofRemoveForm(fd({ [F.proofId]: 'x' }))).toEqual({ ok: false, fieldErrors: { _form: 'This form is old. Reload the page.' } });
   });
 });
 

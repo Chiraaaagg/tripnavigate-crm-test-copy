@@ -3,6 +3,7 @@
 import { BellOff, BellRing, CircleCheck, CircleSlash, Laptop, MonitorX, Smartphone, Send, Trash2 } from 'lucide-react';
 import { useCallback, useEffect, useId, useState } from 'react';
 import { Button } from '@/components/ui/button';
+import { refusalPrefix } from '@/lib/unknown-outcome';
 import type { DeviceAlertsApi, DeviceAlertsPreview, PushDeviceRow, PushDeviceState } from './device-alerts-types';
 import { DEVICE_ALERT_TEXT, deviceStateLine, deviceStateWord, deviceSummary, effectiveDeviceState, testBlockedReason, turnOnBlockedReason } from './device-alerts-words';
 
@@ -55,10 +56,10 @@ export function DeviceAlertsSection({ api, pushEnabled, preview }: { api: Device
     setBusy(key);
     try {
       const r = await fn();
-      setMsg(r.ok ? { ok: true, text: r.message ?? okText } : { ok: false, text: r.message ?? 'Could not save — try again.' });
+      setMsg(r.ok ? { ok: true, text: r.message ?? okText } : { ok: false, text: r.message ?? 'Try again.' });
       if (r.ok && !preview) await reload();
     } catch {
-      setMsg({ ok: false, text: 'Could not save — try again.' });
+      setMsg({ ok: false, text: 'Result not known. Reload to check.' });
     } finally {
       setBusy(null);
     }
@@ -109,7 +110,7 @@ export function DeviceAlertsSection({ api, pushEnabled, preview }: { api: Device
             </span>
             <Button variant="ghost" aria-disabled={!!busy || undefined} onClick={() => (api ? void run('off', () => api.turnOff(), 'Alerts turned off on this device.') : preview ? setMsg({ ok: true, text: 'Synthetic preview: alerts turned off on this device.' }) : undefined)}>
               <BellOff aria-hidden="true" />
-              {busy === 'off' ? 'Turning off…' : DEVICE_ALERT_TEXT.turnOff}
+              {busy === 'off' ? 'Switching off…' : DEVICE_ALERT_TEXT.turnOff}
             </Button>
           </>
         ) : (
@@ -128,7 +129,7 @@ export function DeviceAlertsSection({ api, pushEnabled, preview }: { api: Device
               }}
             >
               <BellRing aria-hidden="true" />
-              {busy === 'on' ? 'Turning on…' : DEVICE_ALERT_TEXT.turnOn}
+              {busy === 'on' ? 'Switching on…' : DEVICE_ALERT_TEXT.turnOn}
             </Button>
             {blocked || noApi ? (
               <span id={blockedId} className="text-sm text-quiet">
@@ -190,7 +191,7 @@ export function DeviceAlertsSection({ api, pushEnabled, preview }: { api: Device
 
       {msg ? (
         <p role={msg.ok ? 'status' : 'alert'} className="m-0 text-sm text-copy">
-          <strong>{msg.ok ? 'Done: ' : 'Not saved: '}</strong>
+          <strong>{msg.ok ? 'Done: ' : refusalPrefix({ message: msg.text })}</strong>
           {msg.text}
         </p>
       ) : (

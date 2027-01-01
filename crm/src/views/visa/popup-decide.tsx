@@ -70,7 +70,7 @@ function HandoverFields({
     <>
       <Field
         htmlFor={ids('method')}
-        label="How the passport goes back"
+        label="Passport handover"
         optional={!required}
         hint={required ? undefined : 'Leave it for later if you do not know yet.'}
         error={errors.method}
@@ -145,7 +145,7 @@ export function ApprovePopup({ ctx, a, open, onOpenChange, returnFocusId, seed }
     if (!passport && !known && !kind) p.push({ fieldId: ids('kind'), text: 'Choose which visa it is.' });
     const fp = proof.stored ? null : fileProblem(proof.file, true);
     if (fp) p.push({ fieldId: ids('file'), text: fp === 'Choose the file.' ? 'Upload the visa document.' : fp });
-    if (effective === 'e_visa' && !EMAIL_PATTERN.test(email.trim())) p.push({ fieldId: ids('email'), text: 'Type the e-mail address you sent the e-visa to.' });
+    if (effective === 'e_visa' && !EMAIL_PATTERN.test(email.trim())) p.push({ fieldId: ids('email'), text: 'Type the email address you sent the e-visa to.' });
     if (method === 'courier' && !courier.trim()) p.push({ fieldId: ids('courier'), text: 'Type the courier number.' });
     if (remark.trim().length > 300) p.push({ fieldId: ids('remark'), text: 'Use at most 300 characters.' });
     setProblems(p);
@@ -184,16 +184,16 @@ export function ApprovePopup({ ctx, a, open, onOpenChange, returnFocusId, seed }
       {proof.onFile ? (
         <p className="m-0 text-sm text-quiet">Visa document on file: {proof.onFile.fileName}</p>
       ) : (
-        <FileField id={ids('file')} label={passport ? 'Proof of the passport' : 'Proof of visa'} hint="Required. A fee receipt does not prove issue." file={proof.file} keptName={proof.stored?.fileName} onFile={proof.setFile} error={has(ids('file')) ?? (server.has(VF.outcomeEvidenceId) || cmd.state?.ok === false && cmd.state.code === 'outcome_document_required' ? 'Upload the visa document.' : null)} />
+        <FileField id={ids('file')} label={passport ? 'Passport proof' : 'Visa proof'} hint="Required. A fee receipt does not prove issue." file={proof.file} keptName={proof.stored?.fileName} onFile={proof.setFile} error={has(ids('file')) ?? (server.has(VF.outcomeEvidenceId) || cmd.state?.ok === false && cmd.state.code === 'outcome_document_required' ? 'Upload the visa document.' : null)} />
       )}
       {effective === 'e_visa' ? (
-        <Field htmlFor={ids('email')} label="Customer e-mail" hint="Record where you sent the e-visa. The CRM does not send it." error={has(ids('email')) ?? (server.has(VF.recipientEmail) ? 'Check the e-mail address.' : null)}>
+        <Field htmlFor={ids('email')} label="Customer email" hint="Record where you sent the e-visa. The CRM does not send it." error={has(ids('email')) ?? (server.has(VF.recipientEmail) ? 'Check the email address.' : null)}>
           <Input id={ids('email')} type="email" value={email} maxLength={200} autoComplete="off" invalid={!!has(ids('email')) || server.has(VF.recipientEmail)} aria-describedby={fieldDescribedBy(ids('email'), { hint: true, error: has(ids('email')) })} onChange={(e) => setEmail(e.currentTarget.value)} />
         </Field>
       ) : effective === 'sticker' || passport ? (
         <HandoverFields ids={ids} method={method} setMethod={setMethod} courier={courier} setCourier={setCourier} required={false} errors={{ courier: has(ids('courier')) ?? (server.has(VF.courierNumber) ? 'Type the courier number.' : null) }} />
       ) : null}
-      <Field htmlFor={ids('remark')} label="Remark" optional error={has(ids('remark'))}>
+      <Field htmlFor={ids('remark')} label="Remarks" optional error={has(ids('remark'))}>
         <Input id={ids('remark')} value={remark} maxLength={300} onChange={(e) => setRemark(e.currentTarget.value)} />
       </Field>
     </VisaPopup>
@@ -233,7 +233,7 @@ export function RejectPopup({ ctx, a, open, onOpenChange, returnFocusId }: Popup
       <CheckSummary problems={problems} />
       <RefusalSummary state={problems.length ? null : cmd.state} keptFile={!!proof.file} />
       <PopupFacts rows={facts(ctx, a)} />
-      <Field htmlFor={ids('reason')} label="Reason for the refusal" hint="Sales sees this reason on the Deal." error={has(ids('reason')) ?? (server.has(VF.reason) ? 'Write the reason: 3 to 300 characters.' : null)}>
+      <Field htmlFor={ids('reason')} label="Reason for refusal" hint="Sales sees this reason on the Deal." error={has(ids('reason')) ?? (server.has(VF.reason) ? 'Write the reason: 3 to 300 characters.' : null)}>
         <Textarea id={ids('reason')} rows={3} value={reason} maxLength={300} invalid={!!has(ids('reason')) || server.has(VF.reason)} aria-describedby={fieldDescribedBy(ids('reason'), { hint: true, error: has(ids('reason')) })} onChange={(e) => setReason(e.currentTarget.value)} />
       </Field>
       {proof.onFile ? (
@@ -280,7 +280,7 @@ export function WithdrawPopup({ ctx, a, open, onOpenChange, returnFocusId }: Pop
       {withUs ? (
         <HandoverFields ids={ids} method={method} setMethod={setMethod} courier={courier} setCourier={setCourier} required={false} errors={{ courier: has(ids('courier')) }} />
       ) : null}
-      <p className="m-0 text-sm text-quiet">Saving closes this passenger and records that the customer was told. Fees stay as recorded.</p>
+      <p className="m-0 text-sm text-quiet">Saving closes this passenger and marks the customer told. Fees stay as recorded.</p>
     </VisaPopup>
   );
 }
@@ -301,7 +301,7 @@ export function HandoverPopup({ ctx, a, open, onOpenChange, returnFocusId }: Pop
   const has = (id: string) => problems.find((p) => p.fieldId === id)?.text as string | undefined;
   const submit = () => {
     const p: ErrorSummaryItem[] = [];
-    if (legacyEmail && !EMAIL_PATTERN.test(email.trim())) p.push({ fieldId: ids('email'), text: 'Type the e-mail address you sent the e-visa to.' });
+    if (legacyEmail && !EMAIL_PATTERN.test(email.trim())) p.push({ fieldId: ids('email'), text: 'Type the email address you sent the e-visa to.' });
     if (!legacyEmail && !legacyTold) {
       if (!method) p.push({ fieldId: ids('method'), text: 'Choose how the passport goes back.' });
       if (method === 'courier' && !courier.trim()) p.push({ fieldId: ids('courier'), text: 'Type the courier number.' });
@@ -320,7 +320,7 @@ export function HandoverPopup({ ctx, a, open, onOpenChange, returnFocusId }: Pop
     <VisaPopup
       open={open}
       onOpenChange={onOpenChange}
-      title={legacyEmail ? 'Record the e-visa sent' : legacyTold ? 'Record that the customer was told' : 'How the passport goes back'}
+      title={legacyEmail ? 'E-visa sent' : legacyTold ? 'Customer told' : 'Passport handover'}
       description={nameOf(a)}
       formId={ids('form')}
       primaryLabel="Save"
@@ -334,7 +334,7 @@ export function HandoverPopup({ ctx, a, open, onOpenChange, returnFocusId }: Pop
       <RefusalSummary state={problems.length ? null : cmd.state} />
       <PopupFacts rows={facts(ctx, a)} />
       {legacyEmail ? (
-        <Field htmlFor={ids('email')} label="Customer e-mail" hint="Record where you sent the e-visa. The CRM does not send it." error={has(ids('email')) ?? (server.has(VF.recipientEmail) ? 'Check the e-mail address.' : null)}>
+        <Field htmlFor={ids('email')} label="Customer email" hint="Record where you sent the e-visa. The CRM does not send it." error={has(ids('email')) ?? (server.has(VF.recipientEmail) ? 'Check the email address.' : null)}>
           <Input id={ids('email')} type="email" value={email} maxLength={200} autoComplete="off" invalid={!!has(ids('email'))} aria-describedby={fieldDescribedBy(ids('email'), { hint: true, error: has(ids('email')) })} onChange={(e) => setEmail(e.currentTarget.value)} />
         </Field>
       ) : legacyTold ? (
@@ -342,10 +342,10 @@ export function HandoverPopup({ ctx, a, open, onOpenChange, returnFocusId }: Pop
       ) : (
         <>
           <HandoverFields ids={ids} method={method} setMethod={setMethod} courier={courier} setCourier={setCourier} required errors={{ method: has(ids('method')) ?? (server.has(VF.handoverMethod) ? 'Choose how the passport goes back.' : null), courier: has(ids('courier')) ?? (server.has(VF.courierNumber) ? 'Type the courier number.' : null) }} />
-          <Field htmlFor={ids('remark')} label="Remark" optional error={has(ids('remark'))}>
+          <Field htmlFor={ids('remark')} label="Remarks" optional error={has(ids('remark'))}>
             <Input id={ids('remark')} value={remark} maxLength={300} onChange={(e) => setRemark(e.currentTarget.value)} />
           </Field>
-          <p className="m-0 text-sm text-quiet">“Passport is not with us” and “By courier” with a number close this passenger. Office and executive close when you mark it delivered.</p>
+          <p className="m-0 text-sm text-quiet">“Passport is not with us” or a courier number closes this passenger. Others close when you mark it delivered.</p>
         </>
       )}
     </VisaPopup>
@@ -378,7 +378,7 @@ export function DeliveredPopup({ ctx, a, open, onOpenChange, returnFocusId }: Po
       <Field htmlFor={ids('on')} label="Delivered on" error={has(ids('on')) ?? (server.has(VF.deliveredOn) ? 'Check the delivery date.' : null)}>
         <Input id={ids('on')} type="date" max={today} value={on} invalid={!!has(ids('on')) || server.has(VF.deliveredOn)} aria-describedby={fieldDescribedBy(ids('on'), { error: has(ids('on')) })} onChange={(e) => setOn(e.currentTarget.value)} />
       </Field>
-      <Field htmlFor={ids('remark')} label="Remark" optional>
+      <Field htmlFor={ids('remark')} label="Remarks" optional>
         <Input id={ids('remark')} value={remark} maxLength={300} onChange={(e) => setRemark(e.currentTarget.value)} />
       </Field>
     </VisaPopup>
@@ -395,7 +395,7 @@ export function ReapplyPopup({ ctx, a, open, onOpenChange, returnFocusId }: Popu
       title="Apply again"
       description={`Start a new application for ${nameOf(a)}? The rejected one stays in History.`}
       formId={ids('form')}
-      primaryLabel="Start a new application"
+      primaryLabel="Start new application"
       pending={cmd.pending}
       onSubmit={() => cmd.send((rid) => formOf(appTarget(ctx.ws, a), rid))}
       returnFocusId={returnFocusId}
@@ -403,7 +403,7 @@ export function ReapplyPopup({ ctx, a, open, onOpenChange, returnFocusId }: Popu
       onDone={ctx.done}
     >
       <RefusalSummary state={cmd.state} />
-      <p className="m-0 text-copy">The documents and their received ticks are copied to the new application. It needs a new reference and new fees when you apply.</p>
+      <p className="m-0 text-copy">Documents and ticks are copied to the new application. It needs a new reference and new fees.</p>
     </VisaPopup>
   );
 }

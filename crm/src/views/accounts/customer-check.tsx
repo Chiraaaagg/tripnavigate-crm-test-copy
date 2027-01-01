@@ -36,9 +36,9 @@ export function PartyStatusBadge({ status }: { status: PartyCheckStatus }) {
 }
 
 const EMPTY_TEXT: Record<PartyCheckFilter, { title: string; text: string }> = {
-  not_checked: { title: 'No customers to check', text: 'New and imported customers appear here until Accounts checks them.' },
-  returned: { title: 'No returned customers', text: 'Customers you return to Sales with a reason appear here until they are fixed.' },
-  checked: { title: 'No checked customers yet', text: 'Customers you check appear here.' },
+  not_checked: { title: 'No customers to check', text: 'New and imported customers wait here for Accounts.' },
+  returned: { title: 'No returned customers', text: 'Customers returned to Sales show here until fixed.' },
+  checked: { title: 'No checked customers', text: 'Customers you check appear here.' },
 };
 
 export function CustomersToCheckView({
@@ -59,10 +59,10 @@ export function CustomersToCheckView({
     <div className="font-sans text-base text-copy">
       <PageHeader eyebrow="Accounts" title="Customers to check" description="Check new and imported customers before they are used for billing." className="mb-3" />
       {sectionTabs}
-      <Tabs variant="pill" label="Customer check status" className="mb-4" items={filters.map((f) => ({ href: f.href, label: f.label, current: f.current, count: f.count ?? undefined }))} />
+      <Tabs variant="pill" label="Check status" className="mb-4" items={filters.map((f) => ({ href: f.href, label: f.label, current: f.current, count: f.count ?? undefined }))} />
       {items === null ? (
-        <Notice tone="warning" title="The customer list could not be read">
-          <p>Nothing was changed. Reload the page; if it keeps happening, tell a Super Admin.</p>
+        <Notice tone="warning" title="Customers did not load">
+          <p>Nothing changed, so reload the page or tell a Super Admin.</p>
         </Notice>
       ) : items.length === 0 ? (
         <Card>
@@ -90,7 +90,7 @@ export function CustomersToCheckView({
                   <TableCell label="Customer">
                     <Link href={p.href} className={cn('font-semibold text-brand-strong underline-offset-4 hover:underline', focusRing)}>
                       {p.name}
-                      <span className="sr-only"> (open the customer check)</span>
+                      <span className="sr-only"> (open customer check)</span>
                     </Link>
                     <span className="block text-sm text-quiet">{[p.type === 'business' ? 'Business' : 'Personal', p.place].filter(Boolean).join(' · ')}</span>
                   </TableCell>
@@ -225,7 +225,7 @@ export function CustomerCheckView({
                   {canCheck && party.checkStatus !== 'returned' ? (
                     <Button size="sm" className="min-h-10" onClick={() => setReturning(true)}>
                       <Undo2 aria-hidden="true" />
-                      Return with reason
+                      Return
                     </Button>
                   ) : null}
                 </div>
@@ -281,7 +281,8 @@ export function CustomerCheckView({
                 ) : null}
               </SummaryList>
             )}
-            {editing ? null : <p className="m-0 mt-3.5 text-sm text-quiet">GSTIN: format and state checked only. Bookings keep their own copy of the billing details.</p>}
+            {editing ? null : <p className="m-0 mt-3.5 text-sm text-quiet">Only GSTIN format and state are checked. Bookings keep their own copy of the billing
+              details.</p>}
           </section>
         </Card>
 
@@ -339,7 +340,7 @@ function EditPartyForm({ party, action, base, onDone }: { party: PartyCheckDetai
       <ResultBox result={save.state && !save.state.ok ? save.state : null} fields={refs} />
       <PartyTypeSwitch id="ac-type" value={v.type} onChange={(t) => set('type', t)} />
       <PartyFields v={v} set={set} err={err} idPrefix="ac" />
-      <Notice tone="info">Saving changes sets this customer back to Not checked. Check it again after.</Notice>
+      <Notice tone="info">Saving sets this customer back to Not checked.</Notice>
       <div className="flex flex-wrap justify-end gap-2">
         <Button onClick={onDone}>Cancel</Button>
         <Button type="submit" variant="primary" loading={save.pending}>

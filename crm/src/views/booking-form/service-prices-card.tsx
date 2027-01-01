@@ -9,6 +9,7 @@ import { MoneyInput } from '@/components/ui/money-input';
 import { Notice } from '@/components/ui/notice';
 import { SaveStatus } from '@/components/ui/save-status';
 import { Select } from '@/components/ui/select';
+import { isUnknownOutcomeText } from '@/lib/unknown-outcome';
 import type { BookingFormServiceItemView } from '@/modules/fulfilment/booking-form-contract';
 import {
   formatInr,
@@ -87,31 +88,31 @@ const nameOf = (names: SpNames, itemNo: number) => names.get(itemNo) ?? `Item ${
 /** Exact wording, contract 10.1. */
 export const SP_TEXT = {
   title: 'Price per service',
-  intro: 'Each service has your markup and, where you know it, its cost. The Deal total is the sum, less any discount. No tax is calculated here.',
-  costFromServices: 'From Trip & services',
+  intro: 'The Deal total is the sum of each service’s markup and cost, less any discount. No tax is added here.',
+  costFromServices: 'From Trip and services',
   costOptional: 'Optional',
-  noCost: 'No cost typed. The markup is the selling price.',
+  noCost: 'No cost typed, so the markup is the selling price.',
   flightsSeparate: BILL_FLIGHTS_TEXT.flightsSeparate,
-  outOfDate: 'Check this price. The travellers on this service changed.',
-  keepPrices: 'Keep these prices',
-  noTravellers: 'Choose who takes this service in Trip & services first.',
-  goToServices: 'Go to Trip & services',
+  outOfDate: 'Check this price, as passengers on this service changed.',
+  keepPrices: 'Keep prices',
+  noTravellers: 'Choose who takes this service in Trip and services first.',
+  goToServices: 'Open Trip and services',
   discounts: 'Discounts',
-  addDiscount: 'Add a discount',
-  takeItOff: 'Take it off',
-  discountAmount: 'Discount ₹',
+  addDiscount: 'Add discount',
+  takeItOff: 'Remove discount',
+  discountAmount: 'Discount (₹)',
   remove: 'Remove',
   packageBillHint: 'This lowers the package bill.',
   badAmount: 'Use rupees, 0 or more, with up to 2 decimals.',
   services: 'Services',
   discountsTotal: 'Discounts',
-  dealTotal: 'Deal selling total',
+  dealTotal: 'Deal selling price',
   notWorkedOut: 'Not worked out yet',
   notSaved: 'Prices are not saved.',
   footnote: 'Purchase, Flight and the Visa desk never see these prices.',
   readyRow: 'Price for each service',
   workingOut: 'Working out, not saved yet',
-  cantEdit: 'You can’t change the prices on this deal. Ask the deal owner.',
+  cantEdit: 'You cannot change prices on this Deal. Ask the Sales owner.',
   pickService: 'Choose a service',
 } as const;
 
@@ -350,7 +351,7 @@ export function spTotals(work: readonly SpRowWork[], blocks: readonly SpServiceB
     }
     if (l.error === 'more_than_service') {
       const b = blocks.find((x) => x.itemId === d.itemId);
-      discountProblems.push({ key: d.key, text: `The discount on ${b?.name ?? 'this service'} cannot be more than its price (${formatInr(b?.grossPaise ?? null, '₹0')}).`, column: 'amount', itemId: d.itemId, tooHigh: true });
+      discountProblems.push({ key: d.key, text: `Discount on ${b?.name ?? 'this service'} cannot be more than its price of ${formatInr(b?.grossPaise ?? null, '₹0')}.`, column: 'amount', itemId: d.itemId, tooHigh: true });
       return;
     }
     discountProblems.push({ key: d.key, text: SERVICE_DISCOUNT_ERROR_TEXT[l.error], column: l.error === 'amount_invalid' ? 'amount' : 'item', itemId: d.itemId, tooHigh: false });
@@ -367,7 +368,7 @@ export function spTotals(work: readonly SpRowWork[], blocks: readonly SpServiceB
  */
 export function spGap(blocks: readonly SpServiceBlock[], totals: SpTotals): string | null {
   const noPax = blocks.filter((b) => b.noTravellers);
-  if (noPax.length > 0) return `Choose who takes ${wordList(noPax.map((b) => b.name))} in Trip & services first`;
+  if (noPax.length > 0) return `Choose who takes ${wordList(noPax.map((b) => b.name))} in Trip and services first`;
   const stale = blocks.filter((b) => b.stale);
   if (stale.length > 0) return `Check the price again for ${wordList(stale.map((b) => b.name))}`;
   const missing = blocks.filter((b) => !b.priced);
@@ -550,7 +551,8 @@ export function PricePerServiceCard({
             <div role={reasonRole(save) ?? 'status'} className="mb-3.5 flex gap-2.5 rounded-control border border-status-danger-line bg-status-danger-tint px-3.5 py-3 text-sm text-status-danger-strong">
               <CircleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
               <p id="why-price" className="m-0">
-                <b>{SP_TEXT.notSaved}</b> {reason}
+                {isUnknownOutcomeText(reason) ? null : <b>{SP_TEXT.notSaved} </b>}
+                {reason}
               </p>
             </div>
           ) : null}
@@ -568,7 +570,7 @@ export function PricePerServiceCard({
                 {flights && b.serviceType === 'flight' && b.itemNo === lastFlightNo && showFlightsTick(flights) && flightsAction ? <FlightsTick view={view} choice={flights} action={flightsAction} editable={editableOf(view) && flights.editable} /> : null}
               </div>
             ))}
-            {blocks.length === 0 ? <p className="m-0 text-sm text-quiet">Add a service in Trip & services first.</p> : null}
+            {blocks.length === 0 ? <p className="m-0 text-sm text-quiet">Add a service in Trip and services first.</p> : null}
           </div>
 
           {/* Every row is posted each time (the database owns the row set). */}
@@ -819,7 +821,7 @@ function PriceRow({ work, heads, names, editable, refused, onRow }: { work: SpRo
           </span>
         ) : differs ? (
           <span id={noteIds.cost} className="flex flex-wrap items-center gap-x-1.5 text-xs text-quiet">
-            <span>Trip & services says {formatInr(suggested)}.</span>
+            <span>Trip and services says {formatInr(suggested)}.</span>
             {editable ? (
               <button type="button" onClick={() => onRow(key, { cost: paiseToRupeesText(suggested) })} className={cn('cursor-pointer border-0 bg-transparent p-0 text-xs font-semibold text-brand-strong underline underline-offset-2', focusRing)}>
                 Use {formatInr(suggested)}

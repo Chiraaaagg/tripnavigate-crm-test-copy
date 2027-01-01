@@ -62,7 +62,7 @@ test.describe('Bills list', () => {
     await expect(main(page).getByRole('navigation', { name: 'Quick views' }).getByRole('link', { name: 'Ready to release' })).toBeVisible();
     // Each Deal's bills sit in a fold, closed on the unfiltered list: open every fold, then read the lines.
     for (const summary of await main(page).locator('[data-slot="fold"] > summary').all()) await summary.click();
-    await expect(main(page).getByText('Deal completed on 21 Dec').filter({ visible: true }).first()).toBeVisible();
+    await expect(main(page).getByText('Deal done on 21 Dec').filter({ visible: true }).first()).toBeVisible();
     await expect(main(page).getByText('Waiting for the trip work to finish').filter({ visible: true }).first()).toBeVisible();
   });
 
@@ -74,14 +74,14 @@ test.describe('Bills list', () => {
 
   test('the branch Manager reads only: no buttons that change a bill, no drafts', async ({ page }) => {
     await open(page, 'b6-bills-list-manager');
-    await expect(main(page).getByText('You can view this. Accounts can change it.')).toBeVisible();
+    await expect(main(page).getByText('You can view this and Accounts can change it.')).toBeVisible();
     await expect(main(page).getByRole('navigation', { name: 'Quick views' }).getByRole('link', { name: 'Ready to release' })).toHaveCount(0);
     await expect(main(page).getByText('Draft', { exact: true })).toHaveCount(0);
   });
 
   test('Purchase gets no Bills and no money words', async ({ page }) => {
     await open(page, 'b6-bills-list-no-access');
-    await expect(main(page).getByText('Bills are for Accounts and the branch Manager.')).toBeVisible();
+    await expect(main(page).getByText('Bills are for Accounts and the Manager.')).toBeVisible();
     const text = await main(page).innerText();
     for (const word of COMMERCIAL_WORDS) expect(text, String(word)).not.toMatch(word);
     expect(text).not.toMatch(/₹/);
@@ -99,10 +99,10 @@ test.describe('Bill panel', () => {
     const p = panel(page);
     await p.locator('#bill-official').fill('SYN/2627/0214');
     await p.getByLabel('Invoice date').fill('2026-12-19');
-    await p.getByLabel(/Total on that invoice/).fill('96120');
+    await p.getByLabel(/Invoice total/).fill('96120');
     await expect(p.getByText('Differs from this bill by ₹120.')).toBeVisible();
-    await expect(p.getByLabel(/Why the totals differ/i)).toBeVisible();
-    await p.getByLabel(/Why the totals differ/i).fill('The billing tool added a service charge (synthetic).');
+    await expect(p.getByLabel(/Reason for difference/i)).toBeVisible();
+    await p.getByLabel(/Reason for difference/i).fill('The billing tool added a service charge (synthetic).');
     await p.getByRole('button', { name: 'Save invoice number' }).click();
     await expect(p.getByText(/already linked to a bill of another Deal/)).toBeVisible();
   });
@@ -111,7 +111,7 @@ test.describe('Bill panel', () => {
     await open(page, 'b6-bills-panel-split');
     const p = panel(page);
     await expect(p.getByRole('heading', { name: 'Split ticket cost' })).toBeVisible();
-    const boxes = p.getByLabel(/^Cost of flight bill/);
+    const boxes = p.getByLabel(/^Bill \d+ cost/);
     await boxes.nth(0).fill('16000');
     await expect(p.getByText('₹16,000 is left to split.')).toBeVisible();
     await boxes.nth(1).fill('16000');
@@ -137,8 +137,8 @@ test.describe('Pilot check, Deal bills card, Settings', () => {
 
   test('Deal bills card: completed line, payment plan, waiting Deal', async ({ page }) => {
     await open(page, 'b6-bills-deal-card');
-    await expect(main(page).getByText('Deal completed on 21 Dec').first()).toBeVisible();
-    await expect(main(page).getByText('Money received on this Deal')).toBeVisible();
+    await expect(main(page).getByText('Deal done on 21 Dec').first()).toBeVisible();
+    await expect(main(page).getByText('Received on Deal')).toBeVisible();
     await expect(main(page).getByText(/Balance · due/)).toBeVisible();
     await open(page, 'b6-bills-deal-card-waiting');
     await expect(main(page).getByText('Waiting for the trip work to finish').first()).toBeVisible();
@@ -148,10 +148,10 @@ test.describe('Pilot check, Deal bills card, Settings', () => {
     await open(page, 'b6-bills-panel-ready');
     const link = panel(page).getByRole('link', { name: 'Open Customer documents' });
     await expect(link).toHaveAttribute('href', /\/app\/accounts\/deals\/[0-9a-f-]{36}\?tab=documents#customer-documents$/);
-    await expect(panel(page).getByText('then press “Release”')).toBeVisible();
+    await expect(panel(page).getByText('Release it on the Deal’s Customer documents card')).toBeVisible();
     await open(page, 'b6-bills-deal-documents');
     const card = main(page).locator('#customer-documents');
-    await expect(card.getByRole('heading', { name: 'Customer documents' })).toBeVisible();
+    await expect(card.getByRole('heading', { name: 'Customer bills' })).toBeVisible();
     await expect(card.getByRole('button', { name: /^Release/ }).first()).toBeVisible();
   });
 
@@ -175,6 +175,6 @@ test.describe('Pilot check, Deal bills card, Settings', () => {
     await expect(main(page).getByText('Not known').first()).toBeVisible();
     await expect(main(page).getByText('Off', { exact: true })).toHaveCount(0);
     await open(page, 'b6-bills-settings');
-    await expect(main(page).getByRole('button', { name: 'Save pilot branches' })).toBeVisible();
+    await expect(main(page).getByRole('button', { name: 'Save trial branches' })).toBeVisible();
   });
 });

@@ -71,7 +71,7 @@ test.describe('staff app frame: accessibility', () => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await open(page, 'finance-queue');
     await accountSummary(page).click();
-    await page.getByText('More sign-out options').click();
+    await page.getByText('More').click();
     expect(await axe(page)).toEqual([]);
 
     await page.setViewportSize({ width: 375, height: 812 });
@@ -79,7 +79,7 @@ test.describe('staff app frame: accessibility', () => {
     await menuButton(page).click();
     const dialog = page.getByRole('dialog');
     await expect(dialog).toBeVisible();
-    await dialog.getByText('More sign-out options').click();
+    await dialog.getByText('More').click();
     expect(await axe(page)).toEqual([]);
   });
 
@@ -198,10 +198,10 @@ test.describe('staff app frame: layout and behaviour', () => {
     // Second step: the "everywhere" button is not visible until the options are opened.
     const everywhere = panel.getByRole('button', { name: 'Sign out everywhere' });
     await expect(everywhere).toBeHidden();
-    await panel.getByText('More sign-out options').click();
+    await panel.getByText('More').click();
     await expect(everywhere).toBeVisible();
     await expect(everywhere).toHaveAccessibleDescription(
-      'Signs you out on this and every other device. You will need your password and authenticator app to sign in again.',
+      'Signs you out on every device. You need your password and authenticator to sign in again.',
     );
     // Both buttons post to the existing sign-out server actions (forms, no new behaviour).
     await expect(panel.locator('form')).toHaveCount(2);
@@ -238,7 +238,7 @@ test.describe('staff app frame: layout and behaviour', () => {
         await menuButton(page).click();
         scope = page.getByRole('dialog');
       }
-      await scope.getByText('More sign-out options').click();
+      await scope.getByText('More').click();
       const all = scope.getByRole('button', { name: 'Sign out everywhere' });
       await all.scrollIntoViewIfNeeded();
       await expect(all).toBeInViewport({ ratio: 1 });
@@ -333,7 +333,7 @@ test.describe('staff app frame: layout and behaviour', () => {
     await open(page, 'app-frame-error');
     const alert = page.locator('main').getByRole('alert');
     await expect(alert.getByRole('heading', { level: 1 })).toHaveText('This page did not load');
-    await expect(alert).toContainText('If you had just saved something, check it was saved before you try again. If it keeps happening, tell your admin.');
+    await expect(alert).toContainText('Check your last save before you try again.');
     await expect(alert.getByRole('button', { name: 'Try again' })).toBeVisible();
     await expect(alert.getByRole('link', { name: 'Go to Home' })).toHaveAttribute('href', '/app');
     await expect(page.getByRole('navigation', { name: 'Main' })).toBeVisible();
@@ -392,7 +392,7 @@ test.describe('staff app frame: production style policy', () => {
       const html = await (await page.request.get(`/preview/${state}`)).text();
       expect(html, `${state}: no server-rendered style attribute in the frame`).not.toMatch(/<(aside|header|nav|summary|details)\b[^>]*\sstyle="/i);
       await accountSummary(page).click();
-      await page.locator('#account-menu').getByText('More sign-out options').click();
+      await page.locator('#account-menu').getByText('More').click();
       await expect(page.getByRole('button', { name: 'Sign out everywhere' })).toBeVisible();
     }
 
@@ -589,7 +589,7 @@ test.describe('R1 quick search (C9)', () => {
     await expect(page.getByRole('dialog')).toHaveCount(0);
     await page.locator('main h1').click();
     await page.keyboard.press('/');
-    const dialog = page.getByRole('dialog', { name: 'Find a Deal or Lead' });
+    const dialog = page.getByRole('dialog', { name: 'Find Deal or Lead' });
     await expect(dialog).toBeVisible();
     // Phone search C12 (QS-1): the field has its own visible label, 'Search'; the dialog keeps its title.
     await expect(dialog.getByRole('combobox', { name: 'Search' })).toBeFocused();
@@ -597,7 +597,7 @@ test.describe('R1 quick search (C9)', () => {
     await page.keyboard.press('Escape');
     await expect(dialog).toHaveCount(0);
     // The find box opens it too, and focus returns to it on close.
-    const box = page.getByRole('button', { name: 'Find a Deal or Lead' });
+    const box = page.getByRole('button', { name: 'Find Deal or Lead' });
     await box.click();
     await expect(dialog).toBeVisible();
     await page.keyboard.press('Escape');
@@ -607,7 +607,7 @@ test.describe('R1 quick search (C9)', () => {
   test('with results: Deals and Leads grouped, arrow keys and Enter open the match, the count is announced', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 900 });
     await openMenu(page, 'person=four-roles&search=results');
-    const dialog = page.getByRole('dialog', { name: 'Find a Deal or Lead' });
+    const dialog = page.getByRole('dialog', { name: 'Find Deal or Lead' });
     const list = dialog.getByRole('listbox', { name: 'Matches' });
     await expect(list.getByRole('group', { name: 'Deals' }).getByRole('option').first()).toBeVisible();
     await expect(dialog.getByRole('status')).toHaveText(/\d+ matches shown\./);
@@ -631,17 +631,17 @@ test.describe('R1 quick search (C9)', () => {
 
   test('with no results: plain words, no list', async ({ page }) => {
     await openMenu(page, 'person=four-roles&search=none');
-    const dialog = page.getByRole('dialog', { name: 'Find a Deal or Lead' });
+    const dialog = page.getByRole('dialog', { name: 'Find Deal or Lead' });
     await expect(dialog).toContainText('Nothing you can see matches “Nothing like this”.');
     await expect(dialog.getByRole('option')).toHaveCount(0);
-    await expect(dialog.getByRole('status')).toHaveText('No matches.');
+    await expect(dialog.getByRole('status')).toHaveText('No match');
     expect(await axe(page)).toEqual([]);
   });
 
   test('with an error: an alert that keeps the words and offers Try again', async ({ page }) => {
     await openMenu(page, 'person=accounts&search=error');
-    const dialog = page.getByRole('dialog', { name: 'Find a Deal' });
-    await expect(dialog.getByRole('alert')).toContainText('Search did not finish');
+    const dialog = page.getByRole('dialog', { name: 'Find Deal' });
+    await expect(dialog.getByRole('alert')).toContainText('Search failed');
     await expect(dialog.getByRole('combobox')).toHaveValue('BX-43');
     await expect(dialog.getByRole('button', { name: 'Try again' })).toBeVisible();
     expect(await axe(page)).toEqual([]);
@@ -650,8 +650,8 @@ test.describe('R1 quick search (C9)', () => {
   test('phone: the top bar search button opens the same dialog; no sideways scroll', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await openMenu(page, 'person=four-roles');
-    await page.getByRole('banner').getByRole('button', { name: 'Find a Deal or Lead' }).click();
-    await expect(page.getByRole('dialog', { name: 'Find a Deal or Lead' })).toBeVisible();
+    await page.getByRole('banner').getByRole('button', { name: 'Find Deal or Lead' }).click();
+    await expect(page.getByRole('dialog', { name: 'Find Deal or Lead' })).toBeVisible();
     await noHorizontalScroll(page);
   });
 });

@@ -96,38 +96,38 @@ function rowOf(html: string, reference: string): string {
 
 describe('Batch 5 search words (Mercury DA-300 to DA-319, exact)', () => {
   it('box, hint, placeholder and button', () => {
-    expect(SEARCH_TEXT.label('leads')).toBe('Search leads');
-    expect(SEARCH_TEXT.label('deals')).toBe('Search deals');
-    expect(SEARCH_TEXT.placeholder).toBe('Reference, Bitrix number, customer or trip');
+    expect(SEARCH_TEXT.label('leads')).toBe('Search Leads');
+    expect(SEARCH_TEXT.label('deals')).toBe('Search Deals');
+    expect(SEARCH_TEXT.placeholder).toBe('Customer or BX number');
     expect(SEARCH_TEXT.hint('deals')).toBe(
-      'Searches all deals you can see, not just this page, by reference, Bitrix number or Customer and trip. Not by phone or e-mail.',
+      'Search Deals by reference, Bitrix number, or Customer and trip. Not by phone or email.',
     );
-    expect([SEARCH_TEXT.submit, SEARCH_TEXT.submitting, SEARCH_TEXT.searching('leads')]).toEqual(['Search', 'Searching…', 'Searching leads…']);
+    expect([SEARCH_TEXT.submit, SEARCH_TEXT.submitting, SEARCH_TEXT.searching('leads')]).toEqual(['Search', 'Searching…', 'Searching Leads…']);
     expect(SEARCH_TEXT.tooShort).toBe('Type at least 2 characters to search.');
   });
 
   it('counts never claim a total; the two-character and no-result variants', () => {
-    expect(SEARCH_TEXT.found(20, 'goa', true)).toBe('Showing 20 matches for “goa”. More are available.');
+    expect(SEARCH_TEXT.found(20, 'goa', true)).toBe('Showing 20 matches for “goa”, with more available.');
     expect(SEARCH_TEXT.found(1, 'goa', false)).toBe('1 match for “goa”.');
     expect(SEARCH_TEXT.found(22, 'goa', false)).toBe('22 matches for “goa”.');
     expect(SEARCH_TEXT.caption('goa', 'deals')).toBe('Deals matching “goa”');
-    expect(SEARCH_TEXT.noResultsTitle('zz', 'leads', false)).toBe('No lead you can see has a reference or Bitrix number starting with “zz”.');
-    expect(SEARCH_TEXT.noResultsBody('goa', 'deals', true)).toBe('Search checks the reference, Bitrix number and Customer and trip only. Check the spelling, or find the deal in Bitrix.');
+    expect(SEARCH_TEXT.noResultsTitle('zz', 'leads', false)).toBe('No Lead you can see has a number starting with “zz”.');
+    expect(SEARCH_TEXT.noResultsBody('goa', 'deals', true)).toBe('Search checks reference, Bitrix number, Customer and trip only. Check the spelling, or find the Deal in Bitrix.');
     for (const n of [0, 1, 20, 21]) for (const more of [true, false]) expect(SEARCH_TEXT.found(n, 'x', more)).not.toMatch(/\bof\b|total/i);
   });
 
   it('two characters, numbers and "@" search references only, each said in its own words', () => {
-    expect(SEARCH_TEXT.referencesOnly('ab')).toBe('Two characters search references and Bitrix numbers only. Type 3 or more to also search Customer and trip.');
+    expect(SEARCH_TEXT.referencesOnly('ab')).toBe('2 characters search references and Bitrix numbers only. Type 3 or more to search Customer and trip too.');
     expect(SEARCH_TEXT.referencesOnly('91')).toBe(SEARCH_TEXT.referencesOnly('ab'));
     expect(SEARCH_TEXT.referencesOnly('9100')).toBe('Numbers search references and Bitrix numbers only.');
-    expect(SEARCH_TEXT.noResultsBody('zz', 'leads', false)).toBe('Type 3 or more characters to also search Customer and trip, or find the lead in Bitrix.');
-    expect(SEARCH_TEXT.noResultsBody('98765', 'deals', false)).toBe('Numbers search references and Bitrix numbers only. Check the reference, or find the deal in Bitrix.');
-    expect(SEARCH_TEXT.noResultsBody('a@b.in', 'deals', false)).not.toMatch(/Type 3 or more/);
+    expect(SEARCH_TEXT.noResultsBody('zz', 'leads', false)).toBe('Type 3 characters to also search Customer and trip, or find the Lead in Bitrix.');
+    expect(SEARCH_TEXT.noResultsBody('98765', 'deals', false)).toBe('Numbers search references and Bitrix numbers only. Check the reference, or find the Deal in Bitrix.');
+    expect(SEARCH_TEXT.noResultsBody('a@b.in', 'deals', false)).not.toMatch(/Type 3 (or more|characters)/);
   });
 
   it('DA-308: the second sentence only when a filter is chosen', () => {
     expect(SEARCH_TEXT.filtersNote(false)).toBe('Filters do not apply to search results.');
-    expect(SEARCH_TEXT.filtersNote(true)).toBe('Filters do not apply to search results. Your filter comes back when you clear search.');
+    expect(SEARCH_TEXT.filtersNote(true)).toBe('Filters do not apply to search and return when search is cleared.');
   });
 
   it('one source: the server refusal messages are the screen words (Echo-B L1)', () => {
@@ -135,16 +135,16 @@ describe('Batch 5 search words (Mercury DA-300 to DA-319, exact)', () => {
     expect(searchMessage('deal', 'not_authorized')).toBe(SEARCH_TEXT.notAuthorized('deals'));
     expect(searchMessage('lead', 'unexpected')).toBe(SEARCH_TEXT.failed);
     expect(SEARCH_TEXT.notInstalled('leads').startsWith(searchMessage('lead', 'not_installed'))).toBe(true);
-    expect(searchMessage('lead', 'not_installed')).toBe('Searching all leads is not installed in this CRM yet.');
+    expect(searchMessage('lead', 'not_installed')).toBe('Searching all Leads is not installed in this CRM yet.');
   });
 
   it('refusals keep the words and say what is still true', () => {
-    expect(SEARCH_TEXT.notInstalled('leads')).toBe('Searching all leads is not installed in this CRM yet. This box searches this page only.');
-    expect(SEARCH_TEXT.notAuthorized('deals')).toBe('Not searched: your access does not include the deals list. If you need it, ask your admin.');
-    expect(SEARCH_TEXT.failed).toBe('Search did not finish. Nothing was changed. Your words are still in the box, so you can try again.');
-    expect(SEARCH_TEXT.moreFailed('leads')).toBe('More matches could not be loaded. The matches above are unchanged. Try Show more leads again.');
-    expect(SEARCH_TEXT.cleared).toBe('Search cleared. The list is shown again.');
-    expect(SEARCH_TEXT.dealsNoServices).toBe('Services and progress are not shown in search results. Open the deal to see them.');
+    expect(SEARCH_TEXT.notInstalled('leads')).toBe('Searching all Leads is not installed in this CRM yet. This box searches this page only.');
+    expect(SEARCH_TEXT.notAuthorized('deals')).toBe('No access to the Deals list, so not searched. Ask your Super Admin.');
+    expect(SEARCH_TEXT.failed).toBe('Search did not finish. Try again.');
+    expect(SEARCH_TEXT.moreFailed('leads')).toBe('More matches did not load. Press Show more Leads again.');
+    expect(SEARCH_TEXT.cleared).toBe('Search cleared');
+    expect(SEARCH_TEXT.dealsNoServices).toBe('Open the Deal to see its services and progress.');
   });
 });
 
@@ -185,7 +185,7 @@ describe('lists with server search', () => {
         search: dealSearch,
       }),
     );
-    expect(html).toContain('aria-label="Order of deals"');
+    expect(html).toContain('aria-label="Order of Deals"');
     expect(html).toContain('id="deals-table"');
   });
 
@@ -216,10 +216,10 @@ describe('lists with server search', () => {
 
 describe('carried N2 and N1 wording', () => {
   it('Flight says what the CRM recorded, never "Ticket issued" (DA-316 to DA-318)', () => {
-    expect(FLIGHT_QUEUE_NOTE).toBe('Flight tasks from submitted bookings. Issue each ticket outside the CRM, then record the fare on the task.');
+    expect(FLIGHT_QUEUE_NOTE).toBe('Issue tickets outside the CRM, then type fares on the task.');
     expect(FLIGHT_INTERNAL_TEXT).toBe('Internal task. Tickets are issued outside the CRM.');
-    expect(flightConfirmedText(null)).toBe('Internal task. Supplier confirmation recorded. No payment, bill or invoice was created by the CRM.');
-    expect(flightConfirmedText('2026-10-20T06:00:00Z')).toMatch(/^Internal task\. Supplier confirmation recorded on 20 Oct 2026.*\. No payment, bill or invoice was created by the CRM\.$/);
+    expect(flightConfirmedText(null)).toBe('Supplier confirmation added. No payment, bill or invoice was created.');
+    expect(flightConfirmedText('2026-10-20T06:00:00Z')).toMatch(/^Supplier confirmed on 20 Oct 2026.*\. No payment, bill or invoice was created\.$/);
     // Flight build (contract 7, D10 supersedes DEC-59/DA-318 for flights): flight never shows "Confirmed by supplier";
     // an old supplier_confirmed row reads like done.
     expect(FLIGHT_TASK_STATUS_LABEL.supplier_confirmed).toBe('Done · ticket issued');
@@ -230,8 +230,8 @@ describe('carried N2 and N1 wording', () => {
   });
 
   it('N1: Features refusal for a Bitrix-connection manager who also works in Purchase', () => {
-    expect(FEATURES_PURCHASE_REFUSAL).toBe('Features is not available to staff who also work in Purchase. Ask a Super Admin to change these switches.');
+    expect(FEATURES_PURCHASE_REFUSAL).toBe('No access to Features for Purchase staff. Ask a Super Admin to change switches.');
     expect(renderToStaticMarkup(createElement(WorkflowNoPermissionView, { reason: 'purchase' }))).toContain(FEATURES_PURCHASE_REFUSAL);
-    expect(renderToStaticMarkup(createElement(WorkflowNoPermissionView))).toContain('Only a Super Admin or staff who manage the Bitrix connection can open Features.');
+    expect(renderToStaticMarkup(createElement(WorkflowNoPermissionView))).toContain('Only Super Admins or Bitrix connection staff can open Features.');
   });
 });

@@ -123,7 +123,7 @@ export function featureRows(load: SectionLoad<SettingsSwitchStates['workflow']>,
   const canSwitch = !!section && section.canSwitch;
   const rows = WORKFLOW_SWITCH_KEYS.filter((key) => !FEATURES_HIDDEN_SWITCHES.includes(key)).map((key) => {
     const found = readable ? section!.switches.find((s) => s.key === key) : undefined;
-    const fillExtra = key === 'prefill_auto_fill' && ctx.tripFactsRead !== 'on' ? [fill(SETTINGS_TEXT.fillNeedsRead, { state: ctx.tripFactsRead === 'off' ? 'off' : 'Unknown' })] : [];
+    const fillExtra = key === 'prefill_auto_fill' && ctx.tripFactsRead !== 'on' ? [fill(SETTINGS_TEXT.fillNeedsRead, { state: ctx.tripFactsRead === 'off' ? 'off' : 'Not known' })] : [];
     const r = review(key, { on: fillExtra });
     if (key === 'visa_passport_tasks_enabled') {
       // DA-258: counted when "Review change" is pressed (previewVisaTasksAction), never at page load.
@@ -147,7 +147,7 @@ export function bitrixRows(load: SectionLoad<SettingsSwitchStates['bitrix']>, ct
     const built = row({ key, title: SWITCH_WORDS[key].title, detail: detailOf(key), state: found?.state ?? 'unknown', lastChange: found ? found.lastChange : undefined, canSwitch, review: review(key, { on: stops }) });
     if (key === 'won_only_intake') {
       // The rule needs entry stages, a dry run and a danger zone: it stays on its own card (WonOnlyCard).
-      return { ...built, control: { kind: 'read_only' as const, text: 'Change it in “Bring in deals only when won” below.' }, review: null };
+      return { ...built, control: { kind: 'read_only' as const, text: 'Change it in “Won Deals only” below.' }, review: null };
     }
     return built;
   });
@@ -222,7 +222,7 @@ export function visaPreviewModel(load: VisaTaskPreview | null | 'not_installed' 
   if (load === null || typeof load !== 'object') return { state: 'uncounted', lines: [SETTINGS_TEXT.visaUncounted], canConfirm: false };
   const lines =
     load.wouldCreate > 0
-      ? [fill(SETTINGS_TEXT.visaCount, { n: load.wouldCreate, tasks: load.wouldCreate === 1 ? 'task' : 'tasks', deals: load.deals, dealsWord: load.deals === 1 ? 'deal' : 'deals' })]
+      ? [fill(SETTINGS_TEXT.visaCount, { n: load.wouldCreate, tasks: load.wouldCreate === 1 ? 'task' : 'tasks', deals: load.deals, dealsWord: load.deals === 1 ? 'Deal' : 'Deals' })]
       : [SETTINGS_TEXT.visaCountZero];
   if (load.skipped > 0) lines.push(fill(SETTINGS_TEXT.visaSkipped, { skipped: load.skipped }));
   return { state: 'counted', wouldCreate: load.wouldCreate, skipped: load.skipped, deals: load.deals, lines, canConfirm: true };

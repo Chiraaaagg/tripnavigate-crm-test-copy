@@ -21,17 +21,17 @@ export const ANY_KIND_LABEL: Record<TallyAnyKind, string> = {
   ...FILE_KIND_LABEL,
   journal_entry: 'Customer money entry',
   supplier_document: 'Supplier invoice or credit note',
-  expense: 'Company-paid expense',
-  tally_gst_invoice: 'GST invoice reference',
-  customer_document: 'Customer document',
+  expense: 'Company expense',
+  tally_gst_invoice: 'GST invoice number',
+  customer_document: 'Customer bill',
 };
 
 export const LEFT_OUT_WORDS: Record<LeftOutReason, { word: string; fix: string }> = {
-  ledger_not_mapped: { word: 'A ledger name is missing', fix: 'Fill the ledger in Tally ledger mapping.' },
+  ledger_not_mapped: { word: 'A ledger name is missing', fix: 'Type the ledger in Tally mapping.' },
   party_not_mapped: { word: 'The customer has no Tally party name', fix: 'Add the Tally party name on the customer page.' },
-  voucher_type_missing: { word: 'The voucher type is missing', fix: 'Fill the voucher type in Tally ledger mapping.' },
+  voucher_type_missing: { word: 'The voucher type is missing', fix: 'Type the voucher type in Tally mapping.' },
   already_in_file: { word: 'Already in an earlier Tally file', fix: 'Tick "Include again" with a reason only if Tally lost it.' },
-  kind_not_in_file: { word: 'Not part of the Tally file', fix: 'Enter it in Tally by hand; the CSV still lists it.' },
+  kind_not_in_file: { word: 'Not part of the Tally file', fix: 'Type it in Tally by hand. The CSV still lists it.' },
   changed_since_file: { word: 'Changed after it went into a file', fix: 'Check the entry in Tally, then include it again with a reason.' },
 };
 
@@ -45,14 +45,14 @@ export const MATCH_WORDS: Record<MatchOutcome, { word: string; tone: StatusTone;
 };
 
 export const BATCH_STATUS_WORDS = {
-  staged: { word: 'Checked — not applied yet', tone: 'info' as StatusTone },
+  staged: { word: 'Checked · not applied yet', tone: 'info' as StatusTone },
   applied: { word: 'Applied', tone: 'success' as StatusTone },
   cancelled: { word: 'Cancelled', tone: 'neutral' as StatusTone },
 };
 
 export const TALLY_FILE_REFUSAL = {
   tally_xml_off: 'The Tally file is not switched on yet.',
-  nothing_to_export: 'Nothing can go into the file. See the left-out list for the reasons.',
+  nothing_to_export: 'Nothing can go into the file. See the left-out list.',
   version_changed: 'Someone changed this meanwhile. Reload and try again.',
 } as const;
 

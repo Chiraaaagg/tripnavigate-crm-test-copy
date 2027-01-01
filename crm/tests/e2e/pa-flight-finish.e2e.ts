@@ -53,7 +53,7 @@ test.describe('PA Flight finish (item 24)', () => {
     await openReady(page, 'flight-ws-ready');
     const fold = page.locator('details#step-payment');
     await expect(fold).not.toHaveAttribute('open', '');
-    await expect(fold.locator('summary')).toContainText('Fare breakup and supplier invoices');
+    await expect(fold.locator('summary')).toContainText('Fares and invoices');
     await fold.locator('summary').click();
     await expect(fold).toHaveAttribute('open', '');
     await expect(fold.locator('#cost-payment')).toBeVisible();
@@ -67,7 +67,7 @@ test.describe('PA Flight finish (item 24)', () => {
     await expect(fare).toHaveAttribute('href', '#payments');
     await fare.click();
     await expect(page.locator('#finish #payments')).toBeFocused();
-    await expect(page.locator('#finish #payments').getByRole('button', { name: 'Record a payment made' })).toBeVisible();
+    await expect(page.locator('#finish #payments').getByRole('button', { name: 'Record payment made' })).toBeVisible();
   });
 
   test('the Payments step of the tracker jumps to the Fare payment column', async ({ page }) => {

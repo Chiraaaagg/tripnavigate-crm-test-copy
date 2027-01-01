@@ -137,7 +137,7 @@ export function completedLine(dealCompleted: boolean | string | null | undefined
   if (dealCompleted === false) return 'Waiting for the trip work to finish';
   const at = typeof dealCompleted === 'string' ? dealCompleted : (completedAt ?? null);
   const d = at ? shortDay(at) : null;
-  return d ? `Deal completed on ${d}` : 'Deal completed';
+  return d ? `Deal done on ${d}` : 'Deal done';
 }
 
 /** The completed line of one bill row: invoices only (a credit note has none). */
@@ -213,7 +213,7 @@ export function billStatusWords(b: BillRow, viewer: 'accounts' | 'manager' | 'sa
   if (b.status === 'draft') {
     if (b.autoState === 'held' || (b.holdReasons?.length ?? 0) > 0) {
       const n = b.holdReasons?.length ?? 0;
-      return { word: n > 1 ? `Held: ${n} checks to fix` : 'Held: check to fix', second: 'Draft', tone: 'warning' };
+      return { word: n > 1 ? `Held · ${n} checks to fix` : 'Held · 1 check to fix', second: 'Draft', tone: 'warning' };
     }
     if (isReadyToRelease(b)) return { word: 'Ready to release', second: 'Draft · checks passed', tone: 'info' };
     if (b.autoState === 'ready') return { word: 'Draft', second: 'Checks passed', tone: 'neutral' };
@@ -242,7 +242,7 @@ export function billAttention(b: BillRow): Attention | null {
   if (b.status === 'draft') {
     if ((b.holdReasons ?? []).includes('flight_cost_split_needed')) return { text: 'Split the ticket cost between the flight bills.', button: 'Split ticket cost', focus: 'split' };
     if (b.autoState === 'held' || (b.holdReasons?.length ?? 0) > 0) return { text: 'Fix what holds this draft.', button: 'See why', focus: 'held' };
-    if (isReadyToRelease(b)) return { text: 'Release this bill.', button: 'Open the bill', focus: 'held' };
+    if (isReadyToRelease(b)) return { text: 'Release this bill.', button: 'Open bill', focus: 'held' };
     return null;
   }
   if (b.status !== 'released') return null;
@@ -260,7 +260,7 @@ export function nextStepText(b: BillRow, viewer: 'accounts' | 'manager' | 'sales
 
 /** The changed-cost line (fixes-accounts.md): with both costs when the read gives them. */
 export function changedCostLine(b: Pick<BillRow, 'costPaise' | 'totalPaise'>, recordedCostPaise: string | null | undefined): string {
-  if (recordedCostPaise && b.costPaise) return `Check the changed cost: ${rupees(recordedCostPaise)} when this bill was made, ${rupees(b.costPaise)} now. The bill total stays ${rupees(b.totalPaise)}.`;
+  if (recordedCostPaise && b.costPaise) return `Cost changed from ${rupees(recordedCostPaise)} to ${rupees(b.costPaise)} after this bill. The bill total stays ${rupees(b.totalPaise)}.`;
   return `Check the changed cost${b.costPaise ? `: ${rupees(b.costPaise)} now` : ''}. The bill total stays ${rupees(b.totalPaise)}.`;
 }
 
@@ -374,7 +374,7 @@ export const PILOT_MONTH_RE = /^\d{4}-(0[1-9]|1[0-2])$/;
 export const PILOT_EXTRA_REASON_WORDS: Readonly<Record<string, string>> = {
   other_service: 'Train, bus, insurance or miscellaneous',
   deal_not_in_crm: 'Deal not in the CRM',
-  before_pilot: 'Booked before the pilot',
+  before_pilot: 'Booked before the trial',
   other: 'Other',
 };
 

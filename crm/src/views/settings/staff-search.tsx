@@ -36,7 +36,7 @@ export function StaffSearch({ total, children }: { total: number; children: Reac
   return (
     <div className="flex flex-col gap-3">
       <div className="px-4.5">
-        <Field htmlFor={`${id}-q`} label="Search staff" hint="Name or work email. Filters this list; nothing is sent.">
+        <Field htmlFor={`${id}-q`} label="Search staff" hint="Name or work email. Filters this list, and nothing is sent.">
           <Input id={`${id}-q`} type="search" value={q} onChange={(e) => search(e.target.value)} autoComplete="off" spellCheck={false} aria-describedby={`${id}-q-hint ${id}-count`} />
         </Field>
         <p id={`${id}-count`} role="status" className="m-0 mt-1.5 text-sm text-quiet">

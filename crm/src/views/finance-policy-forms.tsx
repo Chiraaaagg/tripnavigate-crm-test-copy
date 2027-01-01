@@ -3,6 +3,7 @@
 import { unstable_rethrow } from 'next/navigation';
 import { type ReactNode, useActionState, useId, useState } from 'react';
 import { SubmitButton } from '@/components/SubmitButton';
+import { refusalPrefix } from '@/lib/unknown-outcome';
 import {
   FINANCE_ERROR_TEXT,
   type DestinationVersionDetail,
@@ -149,7 +150,7 @@ export const FIN_FIELD = {
   upiId: 'upiId',
 } as const;
 
-const UNEXPECTED = 'We could not confirm this was saved. Reload the page to check before you try again. Your typed details are still here.';
+const UNEXPECTED = 'Save not confirmed. Reload the page to check before you try again.';
 
 interface UiState extends FinanceActionState {
   /** Values typed before the last submit, restored after an error. */
@@ -220,7 +221,7 @@ export function FinanceResult({ state }: { state: FinanceActionState }) {
   if (state.status === 'error') {
     return (
       <div className="message error" role="alert">
-        <strong>Not saved: </strong>
+        <strong>{refusalPrefix(state)}</strong>
         {state.message ?? 'Check the highlighted fields.'}
       </div>
     );
@@ -287,7 +288,7 @@ export function UnavailableButton({ label, reason }: { label: string; reason: st
 
 export const ACCEPT = FINANCE_EVIDENCE_MIME.join(',');
 const MAX_MB = FINANCE_EVIDENCE_MAX_BYTES / (1024 * 1024);
-export const FILE_HINT = `PDF, JPG, PNG or WebP, up to ${MAX_MB} MB. Kept private; only Accounts can open it.`;
+export const FILE_HINT = `PDF, JPG, PNG or WebP, up to ${MAX_MB} MB. Only Accounts can open it.`;
 
 // ---------------------------------------------------------------------------
 // Finance policy
@@ -302,14 +303,14 @@ export function PolicyEditForm({ page, action, initialState = null }: { page: Fi
   const f = useFinanceForm(action, initialState);
   const c = page.current;
   return (
-    <form key={f.formKey} action={f.formAction} noValidate aria-label="Schedule a new policy version">
+    <form key={f.formKey} action={f.formAction} noValidate aria-label="Schedule new money rules version">
       <FinanceResult state={f.state} />
       <RequestId id={f.requestId} />
       <input type="hidden" name={FIN_FIELD.entityId} value={page.legalEntityId} />
       <input type="hidden" name={FIN_FIELD.cashDepositDays} value={String(c.cashDepositDays)} />
       <input type="hidden" name={FIN_FIELD.reconciliationRequired} value={c.reconciliationRequired ? 'true' : 'false'} />
       <p className="hint">
-        Creates a new version; earlier versions and every recorded receipt stay unchanged. Values must stay within the legal ceilings above.
+        Creates a new version, within the legal limits above. Earlier versions and recorded receipts stay unchanged.
       </p>
       <div className="form-grid">
         <Field label="Largest single receipt (₹)" hint={`At most ${formatInr(page.ceilings.receiptMaxCeilingPaise)}.`} error={f.err(FIN_FIELD.receiptMaxRupees)}>
@@ -323,14 +324,14 @@ export function PolicyEditForm({ page, action, initialState = null }: { page: Fi
         <Field label="Cash per trip (₹)" hint={`0 switches cash off. At most ${formatInr(page.ceilings.cashCapCeilingPaise)}.`} error={f.err(FIN_FIELD.cashTripCapRupees)}>
           {(p) => <input {...p} name={FIN_FIELD.cashTripCapRupees} defaultValue={f.v(FIN_FIELD.cashTripCapRupees, paiseToRupeesField(c.cashTripCapPaise) || '0')} inputMode="decimal" autoComplete="off" required />}
         </Field>
-        <Field label="Takes effect at (IST)" hint="Now or later, up to 90 days ahead, and not before the latest scheduled version." error={f.err(FIN_FIELD.effectiveAt)}>
+        <Field label="Takes effect at (IST)" hint="Now or within 90 days, not before the latest scheduled version." error={f.err(FIN_FIELD.effectiveAt)}>
           {(p) => <input {...p} name={FIN_FIELD.effectiveAt} type="datetime-local" defaultValue={f.v(FIN_FIELD.effectiveAt)} required />}
         </Field>
       </div>
-      <Field label="Reason for the change" hint="10 to 500 characters. Kept in the history." error={f.err(FIN_FIELD.reason)} wide>
+      <Field label="Reason for change" hint="10 to 500 characters, kept in the history." error={f.err(FIN_FIELD.reason)} wide>
         {(p) => <textarea {...p} name={FIN_FIELD.reason} defaultValue={f.v(FIN_FIELD.reason)} maxLength={500} rows={3} required />}
       </Field>
-      <SubmitButton pendingLabel="Saving…">Save new policy version</SubmitButton>
+      <SubmitButton pendingLabel="Saving…">Save new version</SubmitButton>
     </form>
   );
 }

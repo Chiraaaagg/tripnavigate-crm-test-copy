@@ -86,7 +86,7 @@ export function AddStaffFromBitrixForm({ users, branches, roles }: { users: Bitr
           </select>
         </div>
       </div>
-      <SubmitButton pendingLabel="Inviting…">Invite and link to Bitrix</SubmitButton>
+      <SubmitButton pendingLabel="Inviting…">Invite and link</SubmitButton>
     </HandForm>
   );
 }
@@ -120,7 +120,7 @@ export function BitrixLinkCell({
       </HandForm>
     );
   }
-  if (!users) return <span className="hint">Not linked (Bitrix user list unavailable)</span>;
+  if (!users) return <span className="hint">Not linked (Bitrix user list did not load)</span>;
   return (
     <details className="staff-actions">
       <summary>
@@ -130,8 +130,8 @@ export function BitrixLinkCell({
         <FormMessage state={linkState} />
         <input type="hidden" name="userId" value={userId} />
         <BitrixUserPicker users={users} name="bitrixUserId" label="Bitrix user" />
-        <p className="hint">Their Bitrix deals become theirs at once; new ones follow automatically.</p>
-        <SubmitButton pendingLabel="Linking…">Link and give access</SubmitButton>
+        <p className="hint">Their Bitrix Deals become theirs at once, and new ones follow.</p>
+        <SubmitButton pendingLabel="Linking…">Link user</SubmitButton>
       </HandForm>
     </details>
   );

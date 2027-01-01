@@ -43,13 +43,13 @@ describe('automatic bill words', () => {
     expect(RELEASED_BY_CRM_LINE).toMatch(/^by the CRM, rule: released automatically/);
   });
   it('states held and ready drafts in words', () => {
-    expect(autoStateWords({ autoState: 'held', holdReasons: ['amount_zero'] })).toBe('Held — check to fix');
-    expect(autoStateWords({ autoState: 'held', holdReasons: ['amount_zero', 'refund_open'] })).toBe('Held — 2 checks to fix');
+    expect(autoStateWords({ autoState: 'held', holdReasons: ['amount_zero'] })).toBe('Held · 1 check to fix');
+    expect(autoStateWords({ autoState: 'held', holdReasons: ['amount_zero', 'refund_open'] })).toBe('Held · 2 checks to fix');
     expect(autoStateWords({ autoState: 'ready' })).toBe('Checks passed');
     expect(autoStateWords({})).toBeNull();
   });
   it('gives repair links only where one exists', () => {
-    expect(holdFix('billing_not_verified', { billingHref: '/b' })).toEqual({ href: '/b', label: 'Verify the billing details' });
+    expect(holdFix('billing_not_verified', { billingHref: '/b' })).toEqual({ href: '/b', label: 'Check billing details' });
     expect(holdFix('billing_not_verified')).toBeNull();
     expect(holdFix('newer_version_waiting', { reviewHref: '/r' })?.href).toBe('/r');
     expect(holdFix('company_identity_missing')).toBeNull();

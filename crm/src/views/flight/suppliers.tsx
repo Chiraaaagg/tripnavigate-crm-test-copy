@@ -102,7 +102,7 @@ export function FlightSuppliersCard({ suppliers, actions }: { suppliers: FlightS
 function contactErrors(v: { contactPhone: string; contactEmail: string }): Record<string, string> {
   const errs: Record<string, string> = {};
   if (v.contactPhone.trim() && !/^[0-9+() -]{6,40}$/.test(v.contactPhone.trim())) errs.contactPhone = 'Digits, spaces, +, ( ) or -; at least 6.';
-  if (v.contactEmail.trim() && !/^[^@\s]{1,64}@[^@\s]+\.[^@\s]{2,}$/.test(v.contactEmail.trim())) errs.contactEmail = 'Enter an e-mail address like name@example.com.';
+  if (v.contactEmail.trim() && !/^[^@\s]{1,64}@[^@\s]+\.[^@\s]{2,}$/.test(v.contactEmail.trim())) errs.contactEmail = 'Type an email address like name@example.com.';
   return errs;
 }
 
@@ -172,7 +172,7 @@ function EditSupplierDrawer({ supplier, action }: { supplier: FlightSupplierOpti
                   <Text id={`${base}-city`} label="City (optional)" value={v.city} onChange={set('city')} maxLength={120} />
                   <Text id={`${base}-contactName`} label="Contact person (optional)" value={v.contactName} onChange={set('contactName')} maxLength={120} />
                   <Text id={`${base}-contactPhone`} label="Phone (optional)" value={v.contactPhone} onChange={set('contactPhone')} error={errors.contactPhone} maxLength={40} inputMode="tel" />
-                  <Text id={`${base}-contactEmail`} label="E-mail (optional)" value={v.contactEmail} onChange={set('contactEmail')} error={errors.contactEmail} maxLength={254} type="email" />
+                  <Text id={`${base}-contactEmail`} label="Email (optional)" value={v.contactEmail} onChange={set('contactEmail')} error={errors.contactEmail} maxLength={254} type="email" />
                   <label className="flex items-start gap-2 font-medium text-ink">
                     <input type="checkbox" className="mt-1.5 size-4 accent-brand-strong" checked={archived} onChange={(e) => setArchived(e.target.checked)} />
                     <span>
@@ -209,7 +209,7 @@ function AddSupplierDrawer({ action }: { action: DecisionAction }) {
       </DrawerTrigger>
       <DrawerContent aria-describedby={`${base}-desc`} className="w-[min(28rem,calc(100vw-1rem))]">
         <DrawerHeader>
-          <DrawerTitle className="m-0 text-lg font-semibold text-ink">Add a flight supplier</DrawerTitle>
+          <DrawerTitle className="m-0 text-lg font-semibold text-ink">Add flight supplier</DrawerTitle>
           <DrawerDescription id={`${base}-desc`} className="m-0 text-sm text-quiet">
             For flights only.
           </DrawerDescription>
@@ -227,7 +227,7 @@ function AddSupplierDrawer({ action }: { action: DecisionAction }) {
             pan: v.pan.trim().toUpperCase(),
             stateCode: v.stateCode,
           }}
-          label="Add a flight supplier"
+          label="Add flight supplier"
           className="flex flex-1 flex-col"
           onSubmit={(e) => {
             // Accounts phase 2 (contract 5.5 A3): the same GSTIN, PAN and state checks as Purchase.
@@ -284,7 +284,7 @@ function AddSupplierDrawer({ action }: { action: DecisionAction }) {
                   </div>
                   <Text id={`${base}-contactName`} label="Contact person (optional)" value={v.contactName} onChange={set('contactName')} maxLength={120} />
                   <Text id={`${base}-contactPhone`} label="Phone (optional)" value={v.contactPhone} onChange={set('contactPhone')} error={errors.contactPhone} maxLength={40} inputMode="tel" />
-                  <Text id={`${base}-contactEmail`} label="E-mail (optional)" value={v.contactEmail} onChange={set('contactEmail')} error={errors.contactEmail} maxLength={254} type="email" />
+                  <Text id={`${base}-contactEmail`} label="Email (optional)" value={v.contactEmail} onChange={set('contactEmail')} error={errors.contactEmail} maxLength={254} type="email" />
                 </DrawerBody>
                 <DrawerFooter>
                   <Submit label="Add supplier" pendingLabel="Adding…" />

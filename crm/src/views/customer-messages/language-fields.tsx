@@ -53,11 +53,11 @@ export function CustomerLanguageFields({
           id={`${idPrefix}-same`}
           checked={same}
           onChange={(e) => setSame(e.currentTarget.checked)}
-          label="WhatsApp number is the same as mobile"
+          label="WhatsApp same as mobile"
           description={mobileHint}
         />
         {same ? null : (
-          <Field htmlFor={waId} label="WhatsApp number" hint="10 digits, starting with 6, 7, 8 or 9. No +91.">
+          <Field htmlFor={waId} label="WhatsApp number" hint="10 digits starting with 6, 7, 8 or 9, without +91.">
             <Input
               id={waId}
               name={PREFS_FIELD.whatsappMobile}

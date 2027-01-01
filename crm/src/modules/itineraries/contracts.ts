@@ -37,7 +37,7 @@ export const ITINERARY_DRAFT_STATUSES = ['draft', 'ready'] as const satisfies re
 export const ITINERARY_DRAFT_STATUS_LABEL: Record<ItineraryDraftStatus, string> = {
   // I-02 (DA-43; the lists already say it)
   draft: 'Draft',
-  ready: 'Ready for final PDF',
+  ready: 'Ready for PDF',
 };
 
 export type RenderKind = 'preview' | 'final';
@@ -49,10 +49,10 @@ export const RENDER_JOB_STATUSES = ['queued', 'running', 'succeeded', 'failed', 
 /** Honest status words (I-07, §14 #2): never claim the PDF maker is off; its state is a server setting. */
 export const RENDER_JOB_STATUS_TEXT: Record<RenderJobStatus, string> = {
   queued: 'Waiting for the PDF maker. Nothing is sent to the customer.',
-  running: 'Being made now.',
-  succeeded: 'Ready to download.',
+  running: 'Being made',
+  succeeded: 'Ready to download',
   failed: 'Could not be made. Check the facts and request it again.',
-  cancelled: 'Cancelled.',
+  cancelled: 'Cancelled',
 };
 
 /** Renderer error codes the worker may record (Atlas allowlist) → plain words. */
@@ -60,29 +60,29 @@ export const RENDER_ERROR_TEXT: Record<string, string> = {
   // I-11
   render_timeout: 'The PDF took too long. Try again.',
   browser_failed: 'The PDF maker did not start. Try again.',
-  asset_missing: 'A picture or font is missing. Tell your admin.',
+  asset_missing: 'A picture or font is missing. Tell your Super Admin.',
   input_invalid: 'Some facts could not be printed. Check the facts.',
   upload_failed: 'The finished file could not be stored.',
-  internal: 'The PDF could not be made. Try again; if it repeats, tell your admin.',
+  internal: 'The PDF could not be made. Try again. If it repeats, tell your Super Admin.',
   content_safety: 'Customer text contains internal words. Reword it.',
   layout_overflow: 'Some text does not fit on the page. Shorten it.',
   placeholders_present: 'Some facts are still missing (shown in brackets). Fill them in.',
   qa_blocked: 'The final check found missing facts, internal words or layout problems.',
   text_clipped: 'Some text was cut off on the page. Shorten it.',
   input_changed: 'The facts or the quotation changed after the final document was requested. Request it again.',
-  lease_expired: 'The PDF could not be made. Try again; if it repeats, tell your admin.',
+  lease_expired: 'The PDF could not be made. Try again. If it repeats, tell your Super Admin.',
 };
 
 /** Why the document input can't be built (Nova's adapter refusal codes) → plain words. */
 export const DOCUMENT_BLOCK_TEXT: Record<string, string> = {
   placeholders: 'Some facts are still missing (they would print in brackets). Fill them in.',
-  unsafe_text: 'Customer text contains internal words. Reword it.',
+  unsafe_text: 'Customer text has internal words. Change the words.',
   // I-12 (§14 #7)
-  forbidden_field: 'This PDF was stopped to protect internal details. Tell your admin.',
+  forbidden_field: 'This PDF was stopped to protect internal details. Tell your Super Admin.',
   nights_mismatch: 'The stay nights do not add up to the trip dates.',
   days_mismatch: 'The day-by-day plan does not match the number of trip days.',
   dates_invalid: 'A date is not valid.',
-  amount_has_paise: 'An amount has paise; customer amounts are whole rupees.',
+  amount_has_paise: 'An amount has paise. Customer amounts are whole rupees.',
   amount_invalid: 'An amount is not valid.',
   tier_missing: 'The quoted option is missing.',
 };
@@ -245,7 +245,7 @@ export const ITINERARY_WORDING_LABEL = {
 /** Hints shown under the wording inputs. */
 export const ITINERARY_WORDING_HINT = {
   coverWord: 'One or two words for the cover, for example the destination.',
-  introduction: 'A short welcome paragraph. Customer text: no supplier names, net rates or internal notes.',
+  introduction: 'A short welcome the customer reads. No supplier names, net rates or internal notes.',
   reasons: 'One point per line.',
   handledByUs: 'One point per line, for example airport transfers.',
   youBring: 'One point per line, for example passport and comfortable shoes.',
@@ -509,24 +509,24 @@ export const ITINERARY_ERROR_STATES: Record<Exclude<ItineraryErrorCode, 'interna
 
 export const ITINERARY_ERROR_TEXT: Record<ItineraryErrorCode | 'session' | 'upload_failed', string> = {
   not_authorized: 'Only the people preparing this quotation or booking can do this.',
-  not_found: 'This itinerary is not available to you. It may not exist, or you may not have access.',
+  not_found: 'No access to this itinerary. It may not exist.',
   invalid_input: 'Some details are missing or not valid. Check the highlighted fields.',
-  version_changed: 'Not saved. Someone changed these facts after you opened them. Your typed values are still on screen; reload to see the latest.',
+  version_changed: 'Not saved because someone changed these facts. Your values are still here. Reload to see the latest.',
   request_conflict: 'This form was already submitted with different details. Reload the page and try again.',
   basis_changed: 'The quotation or booking changed while checking. Check the differences again.',
-  differences_not_checked: 'Check the differences with the quotation or booking first (the facts or the quotation changed since the last check).',
+  differences_not_checked: 'The facts or quotation changed. Check the differences with the quotation or booking first.',
   differences_open: 'Some differences are still open. Settle each one first.',
   not_ready: 'Not ready yet. Fix the items listed.',
-  evidence_rejected: 'File not accepted: PDF, Word (.docx), JPG, PNG or WebP up to 4 MB, at most 10 files.',
-  deal_removed: 'This Deal was removed from the CRM by the Bitrix sync. Nothing was changed.',
+  evidence_rejected: 'File not accepted. Upload PDF, Word .docx, JPG, PNG or WebP up to 4 MB, at most 10 files.',
+  deal_removed: 'This Deal was removed from the CRM by a Bitrix update. Nothing was changed.',
   internal_wording: 'Customer text contains internal words (for example net rate or margin). Reword it; nothing was saved.',
-  basis_value_unavailable: 'That value can’t be copied automatically (the difference may already be gone). Check the differences again, or change the fact by hand.',
+  basis_value_unavailable: 'That value cannot be copied. Check the differences again, or change the fact by hand.',
   document_blocked: 'The document can’t be made yet. Fix the items listed; nothing was requested.',
   // Batch 3: provisional plain words (DA-75, DA-78); Mercury confirms.
-  draft_closed: 'This draft is closed. Reopen it to make changes. Nothing was saved.',
+  draft_closed: 'This draft is closed. Reopen it to make changes.',
   referral_drafts_disabled: 'Referral drafts are switched off, so no new draft was made. Existing drafts keep working.',
   session: 'Your session has ended. Sign in again; your typed values are still on screen.',
-  upload_failed: 'The file was not stored and does not count. Remove it if it is listed, then upload it again.',
+  upload_failed: 'The file was not stored and does not count. Remove it if listed, then upload again.',
 };
 
 /**
@@ -565,26 +565,26 @@ export type ItineraryMoney =
     };
 
 export const ITINERARY_TEXT = {
-  notAvailable: 'Itineraries are not available to you here.',
+  notAvailable: 'No access to itineraries here.',
   /** DEC-48. */
   // I-10
-  pricesIncluded: 'Shows customer prices. Never our cost.',
+  pricesIncluded: 'Shows customer prices, never our cost.',
   pricesNotIncluded: 'Documents you request show no prices.',
   notInstalled: 'Branded itineraries are not available on this CRM yet.',
-  created: 'Itinerary started. Attach the existing itinerary if you have one, then enter the facts.',
-  factsSaved: 'Facts saved. Check the differences with the quotation or booking next.',
+  created: 'Itinerary started. Upload the old itinerary if you have one, then type the facts.',
+  factsSaved: 'Facts saved. Check the differences next.',
   differencesNone: 'No differences with the quotation or booking.',
   differencesFound: '{count} {noun} with the quotation or booking. Settle each one before the itinerary is ready.',
   acknowledged: 'Difference settled.',
-  useBasisHint: 'Use “Use the quotation or booking value” on the difference, or change the fact by hand and check again.',
-  basisValueUsed: 'The quotation or booking value is now in the itinerary facts, and the differences were checked again.',
-  markedReady: 'Facts ready. You can now request the final document.',
+  useBasisHint: 'Copy the quotation or booking value, or change the fact by hand.',
+  basisValueUsed: 'Value copied. Differences checked again.',
+  markedReady: 'Facts ready for the final document',
   // I-07, I-09
-  renderRequested: 'Requested. You can download it here when it is ready.',
-  renderExisting: 'This exact document was already requested; showing that request.',
-  sourceUploaded: 'File attached privately. It is never sent anywhere.',
+  renderRequested: 'Requested. Download it here when ready.',
+  renderExisting: 'This exact document was already requested. Showing that request.',
+  sourceUploaded: 'File uploaded privately. It is never sent anywhere.',
   sourceRemoved: 'File removed.',
-  nextAttachOrFacts: 'Enter the facts (attach the existing itinerary first if you have one).',
+  nextAttachOrFacts: 'Type the facts. Upload the existing itinerary first if you have one.',
   nextCheck: 'Check the differences with the quotation or booking.',
   nextSettle: 'Settle the open differences.',
   nextReady: 'Mark the facts ready.',

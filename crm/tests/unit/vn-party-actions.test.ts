@@ -93,7 +93,7 @@ describe('search', () => {
     expect(await parties.pickPartyAction(PARTY)).toEqual({ ok: true, party: expect.objectContaining({ partyId: PARTY, addressLine1: '1 Test Market', postalCode: '342001', gstStatus: 'registered' }) });
     expect(sent('customer_party_get')).toEqual({ p_party_id: PARTY });
     rpcReplies({ customer_party_get: { data: null } });
-    expect(await parties.pickPartyAction(PARTY)).toEqual({ ok: false, message: expect.stringMatching(/cannot be opened right now/) });
+    expect(await parties.pickPartyAction(PARTY)).toEqual({ ok: false, message: expect.stringMatching(/cannot be opened now/) });
     rpc.mockClear();
     expect(await parties.pickPartyAction('not-a-uuid')).toMatchObject({ ok: false });
     expect(rpc).not.toHaveBeenCalled();
@@ -144,7 +144,7 @@ describe('Add customer', () => {
       customer_party_get: { data: record({ partyType: 'personal' }) },
     });
     upload.mockResolvedValue({ error: { message: 'boom' } });
-    expect(await parties.createPartyAction(null, fd)).toMatchObject({ ok: true, message: expect.stringMatching(/The ID file could not be uploaded; the customer was added without it/) });
+    expect(await parties.createPartyAction(null, fd)).toMatchObject({ ok: true, message: expect.stringMatching(/ID file could not be uploaded\. The customer was added without it\./) });
   });
   it('business without a GST answer is refused with the field; a database refusal maps hint keys', async () => {
     expect(await parties.createPartyAction(null, form({ ...personal, partyType: 'business' }))).toMatchObject({ ok: false, fields: ['gstStatus'] });
@@ -181,7 +181,7 @@ describe('Accounts check', () => {
   const base = { partyId: PARTY, partyRowVersion: '3', requestId: REQUEST };
   it('declutter: while the area is closed, check, return and save refuse in plain words and send nothing', async () => {
     gate.reopenCustomers = false;
-    const closed = { ok: false, code: 'not_authorized', message: 'This part of the CRM is not available.' };
+    const closed = { ok: false, code: 'not_authorized', message: 'This part is not available.' };
     expect(await checks.checkPartyAction(null, form(base))).toEqual(closed);
     expect(await checks.returnPartyAction(null, form({ ...base, reason: 'PIN does not match the city' }))).toEqual(closed);
     expect(await checks.saveCheckedPartyAction(null, form({ ...base, partyType: 'personal', name: 'Test Person' }))).toEqual(closed);

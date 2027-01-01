@@ -204,7 +204,7 @@ export function AddRateForm({
         else p.noBed = counts.childrenWithoutBed > 0 ? T.noBedRequired(counts.childrenWithoutBed) : QUOTE_FIELD_TEXT.noBedNightPaise;
       }
     } else if (!rupeesToPaise(amount)) {
-      p.amount = 'Enter the supplier’s amount in rupees, for example 42000.';
+      p.amount = 'Type the supplier’s amount in rupees, for example 42000.';
     }
     return p;
   };
@@ -231,7 +231,7 @@ export function AddRateForm({
     <HandForm
       action={run}
       noValidate
-      aria-label="Add a rate"
+      aria-label="Add rate"
       className="flex flex-col gap-3"
       onSubmit={(e) => {
         const p = check();
@@ -266,7 +266,7 @@ export function AddRateForm({
               id={`${base}-hotel`}
               name={PFIELD.hotelName}
               value={hotelText}
-              placeholder="Type 2 letters to search"
+              placeholder="Delhi"
               onValueChange={(x) => {
                 setHotelText(x);
                 setHotelId('');
@@ -377,7 +377,7 @@ export function AddRateForm({
           <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
             <Field
               htmlFor={fid('amount')}
-              label={hotel ? T.lumpLabel : 'Amount for the service (₹)'}
+              label={hotel ? T.lumpLabel : 'Service amount (₹)'}
               hint={hotel ? T.lumpHint : undefined}
               error={problemOf('amount')}
             >
@@ -413,7 +413,7 @@ export function AddRateForm({
           reasonError={state && !state.ok && (state as { field?: string }).field === 'contractDeviationReason' ? state.message : null}
         />
       ) : null}
-      <Field htmlFor={`${base}-note`} label="Note" optional hint="For example: “Revised after our call” or “Includes the gala dinner”.">
+      <Field htmlFor={`${base}-note`} label="Remarks" optional hint="For example: “Revised after our call” or “Includes the gala dinner”.">
         <Input id={`${base}-note`} name={PFIELD.quoteNote} value={note} onChange={(e) => setNote(e.target.value)} maxLength={300} aria-describedby={`${base}-note-hint`} />
       </Field>
       <div>
@@ -442,7 +442,7 @@ export function UseFinalRateForm({
   const [state, run] = useActionState((prev: UiResult | null, fd: FormData) => guard(action)(prev as never, fd), null);
   const requestId = useRequestId(state);
   return (
-    <HandForm action={run} noValidate aria-label={`Use the ${supplierName} rate as the final rate`} className="flex flex-col gap-2">
+    <HandForm action={run} noValidate aria-label={`Use ${supplierName} rate as final`} className="flex flex-col gap-2">
       <Hidden
         fields={{
           [PFIELD.taskId]: taskId,
@@ -453,7 +453,7 @@ export function UseFinalRateForm({
         }}
       />
       <div>
-        <Submit label="Use as final rate" pendingLabel="Saving…" variant="secondary" />
+        <Submit label="Set final rate" pendingLabel="Saving…" variant="secondary" />
       </div>
       {state && !state.ok ? <ResultLine state={state} /> : null}
     </HandForm>
@@ -529,12 +529,12 @@ export function SupplierDocumentDrawer({
       <DrawerTrigger asChild>
         <Button variant={triggerVariant}>
           <Plus aria-hidden="true" />
-          Upload invoice or credit note
+          Upload invoice
         </Button>
       </DrawerTrigger>
       <DrawerContent className="w-[min(32rem,100vw)] max-sm:rounded-none" closeLabel="Close without uploading">
         <DrawerHeader>
-          <DrawerTitle className="m-0 text-lg font-semibold text-ink">Upload a supplier invoice or credit note</DrawerTitle>
+          <DrawerTitle className="m-0 text-lg font-semibold text-ink">Upload supplier invoice</DrawerTitle>
           <DrawerDescription className="m-0 text-sm text-quiet">Kept with this task’s files.</DrawerDescription>
         </DrawerHeader>
         <DrawerBody>
@@ -557,7 +557,7 @@ export function SupplierDocumentDrawer({
               </div>
             </div>
           ) : (
-            <HandForm action={run} noValidate aria-label="Upload a supplier document" className="flex flex-col gap-4" encType="multipart/form-data">
+            <HandForm action={run} noValidate aria-label="Upload supplier document" className="flex flex-col gap-4" encType="multipart/form-data">
               <ResultLine state={state} />
               {existingId && linkAction ? <LinkExistingBill documentId={existingId} taskId={taskId} action={linkAction} onDone={setLinked} /> : null}
               <Hidden fields={{ [SM_FIELD.taskId]: taskId, [SM_FIELD.requestId]: requestId, [SM_FIELD.gstIncluded]: gst ? 'true' : 'false' }} />
@@ -574,7 +574,7 @@ export function SupplierDocumentDrawer({
                 <Field htmlFor={f('number')} label={kind === 'invoice' ? 'Invoice number' : 'Credit note number'}>
                   <Input id={f('number')} name={SM_FIELD.number} maxLength={60} required autoComplete="off" />
                 </Field>
-                <Field htmlFor={f('date')} label="Date on the document">
+                <Field htmlFor={f('date')} label="Document date">
                   <Input id={f('date')} name={SM_FIELD.docDate} type="date" required />
                 </Field>
                 <Field htmlFor={f('total')} label="Total (₹)">
@@ -584,7 +584,7 @@ export function SupplierDocumentDrawer({
               {kind === 'credit_note' && invoices.length > 0 ? (
                 <Field htmlFor={f('credits')} label="Credit note for invoice" optional hint="Choose the invoice this credit note reduces. Accounts can add it later too.">
                   <Select id={f('credits')} name={SM_FIELD.creditsDocumentId} defaultValue="" aria-describedby={`${f('credits')}-hint`}>
-                    <option value="">Not sure / not listed</option>
+                    <option value="">Not sure or not listed</option>
                     {invoices.map((i) => (
                       <option key={i.id} value={i.id}>
                         {i.label}
@@ -595,7 +595,7 @@ export function SupplierDocumentDrawer({
               ) : null}
               <label className="flex items-start gap-2 font-medium text-ink">
                 <input type="checkbox" className="mt-1.5 size-4" checked={gst} onChange={(e) => setGst(e.target.checked)} />
-                The total includes GST
+                Total includes GST
               </label>
               {evidence && evidence.kind === kind ? (
                 <Notice tone="success" role="status">
@@ -668,14 +668,14 @@ export function CancellationChargeForm({
   let sumNote: string | null = null;
   if (committedCostPaise && keepsP !== null && refundP !== null) {
     const diff = BigInt(committedCostPaise) - (keepsP + refundP);
-    if (diff !== 0n) sumNote = `Keeps plus refund is ${formatPaise((keepsP + refundP).toString())}; the agreed cost was ${formatPaise(committedCostPaise)}. Check the numbers or explain in the note.`;
+    if (diff !== 0n) sumNote = `Charges plus refund is ${formatPaise((keepsP + refundP).toString())}, but the agreed cost was ${formatPaise(committedCostPaise)}. Check the numbers or explain in Remarks.`;
   }
   return (
     <HandForm action={run} noValidate aria-label="Supplier cancellation charges" className="flex flex-col gap-3" encType="multipart/form-data">
       <ResultLine state={state} />
       <Hidden fields={{ taskId, expectedRevisionNo, requestId }} />
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        <Field htmlFor={`${base}-keeps`} label="Supplier keeps (₹)" hint="Their cancellation charge.">
+        <Field htmlFor={`${base}-keeps`} label="Supplier charges (₹)" hint="Their cancellation charge.">
           <MoneyInput id={`${base}-keeps`} name="keepsRupees" value={keeps} onChange={(e) => setKeeps(e.target.value)} aria-describedby={`${base}-keeps-hint`} />
         </Field>
         <Field htmlFor={`${base}-refund`} label="Supplier refunds (₹)" hint="What comes back to the company.">
@@ -687,7 +687,7 @@ export function CancellationChargeForm({
           <p>{sumNote}</p>
         </Notice>
       ) : null}
-      <Field htmlFor={`${base}-note`} label="Note" optional>
+      <Field htmlFor={`${base}-note`} label="Remarks" optional>
         <Textarea id={`${base}-note`} name="note" rows={2} maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} />
       </Field>
       {creditNoteId ? (
@@ -750,9 +750,9 @@ function LinkExistingBill({ documentId, taskId, action, onDone }: { documentId: 
     <div className="flex flex-col items-start gap-2 rounded-control border border-line bg-canvas px-3.5 py-3">
       <p className="m-0 text-sm text-copy">The same bill can count for this task too. Nothing is paid and the amount is not split.</p>
       {state && !state.ok ? <ResultLine state={state} /> : null}
-      <HandForm action={run} aria-label="Link the existing bill to this task">
+      <HandForm action={run} aria-label="Link existing bill to this task">
         <Hidden fields={{ documentId, taskId, requestId }} />
-        <Submit label="Link the existing bill to this task" pendingLabel="Linking…" variant="secondary" />
+        <Submit label="Link bill" pendingLabel="Linking…" variant="secondary" />
       </HandForm>
     </div>
   );

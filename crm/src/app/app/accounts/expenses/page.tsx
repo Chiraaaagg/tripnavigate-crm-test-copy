@@ -12,7 +12,7 @@ import { financeRead } from '../finance-page-support';
 import { accountsSectionViewer } from '../section-viewer';
 
 // A-20 / DA-276
-export const metadata: Metadata = { title: 'Department costs' };
+export const metadata: Metadata = { title: 'Desk costs' };
 
 const first = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
 
@@ -26,9 +26,9 @@ export default async function AccountsExpensesPage({ searchParams }: { searchPar
   const page = await financeRead(() => loadExpenseQueue(staff, filter, first(sp.after) ?? null));
   if (!page.ok) {
     if (page.code === 'not_authorized') return <FinanceNoAccessView area="accounts" />;
-    return <FinanceUnavailableView code={page.code} title="Department costs" />;
+    return <FinanceUnavailableView code={page.code} title="Desk costs" />;
   }
-  if (!page.value) return <B11NotInstalledView title="Department costs" text="Department costs are not available on this CRM yet." />;
+  if (!page.value) return <B11NotInstalledView title="Desk costs" text="Desk costs are not available on this CRM yet." />;
   const hrefs = Object.fromEntries(ACCOUNTS_EXPENSE_FILTERS.map((f) => [f, `/app/accounts/expenses?filter=${f}`])) as Record<AccountsExpenseFilter, string>;
   const moreHref = page.value.nextAfter ? `/app/accounts/expenses?filter=${filter}&after=${encodeURIComponent(page.value.nextAfter)}` : null;
   // Redesign R4 (D5): the Money out tab strip, with the menu's own flags (no new database read). The view (src/views/b11/department-cost.tsx) is a frozen form file, so the

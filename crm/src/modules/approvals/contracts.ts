@@ -141,7 +141,7 @@ export function approvalsHref(view: ApprovalsView, q = ''): string {
 }
 
 /** QU5 (contract 5.2): the "Waiting on" words under each To approve row's request, in every group. */
-export const WAITING_ON_TEXT = { you: 'Waiting on: you', other: 'Waiting on: another Manager' } as const;
+export const WAITING_ON_TEXT = { you: 'Waiting for you', other: 'Waiting for another Manager' } as const;
 
 /** QU5: the "Waiting on" words of a To approve row (the viewer may decide it, or another Manager does). */
 export function waitingOnText(decidable: boolean): string {

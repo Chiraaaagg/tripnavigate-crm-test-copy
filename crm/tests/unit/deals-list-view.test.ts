@@ -19,7 +19,7 @@ describe('Deals list route wiring', () => {
     const element = Loading();
     expect(element.type).toBe(DealsListLoading);
     const html = renderToStaticMarkup(element);
-    expect(html).toContain('Loading deals…');
+    expect(html).toContain('Loading Deals…');
     expect(html.match(/<h1[\s>]/g)).toHaveLength(1);
   });
 
@@ -80,10 +80,10 @@ describe('DealsListScreen (Batch 1)', async () => {
     const headers = cells(out, 'th').map((h) => h.replace(/<[^>]+>/g, ''));
     expect(headers).toEqual(['Reference', 'Customer and trip', 'Stage', 'Owner']);
     const row1 = cells(out, 'td');
-    expect(row1.map((c) => /data-label="([^"]*)"/.exec(c)?.[1])).toEqual(['Reference', 'Customer and trip', 'Stage', 'Owner']);
+    expect(row1.map((c) => /data-label="([^"]*)"/.exec(c)?.[1])).toEqual(['Reference', 'Customer and trip', 'Stage', 'Sales owner']);
     expect(out).not.toContain('Why you can see it');
     expect(out).not.toContain('data-slot="row-details"');
-    expect(out).not.toContain('You see this deal because');
+    expect(out).not.toMatch(/You see this deal because/i);
   });
 
   it('services columns only when the projection loaded; a failure is one honest notice', () => {
@@ -94,7 +94,7 @@ describe('DealsListScreen (Batch 1)', async () => {
     // The row "Details" fold (and its "Services in detail" line) is gone.
     expect(loaded).not.toContain('Services in detail');
     const failed = html({ services: null });
-    expect(failed).toContain('Services did not load. The deal list itself is fine. Reload to try again.');
+    expect(failed).toContain('Services did not load. The Deal list is fine. Reload to try again.');
     expect(failed).not.toContain('>Progress<');
   });
 
@@ -111,10 +111,10 @@ describe('DealsListScreen (Batch 1)', async () => {
 
   it('true pager: range of the total, previous and next keep the given addresses', () => {
     const out = html();
-    expect(out).toContain('51–51 of 107 deals');
+    expect(out).toContain('51–51 of 107 Deals');
     expect(out).toContain('href="/app/deals?page=1"');
     expect(out).toContain('href="/app/deals?page=3"');
-    expect(html({ pager: { from: 1, to: 1, total: null, previousHref: null, nextHref: null } })).toContain('1–1 of the deals you can see (total not known)');
+    expect(html({ pager: { from: 1, to: 1, total: null, previousHref: null, nextHref: null } })).toContain('1–1 of the Deals you can see (total not known)');
   });
 
   it('just the title: no line under it, no freshness line; the live refresh stays mounted but out of sight', () => {
@@ -142,13 +142,13 @@ describe('DealsListScreen (Batch 1)', async () => {
     expect(out).not.toContain('(code in details)');
     expect(out).toMatch(/data-tone="warning"[^>]*>.*?Not updated from Bitrix for over a day/);
     expect(out).toMatch(/data-tone="warning"[^>]*>.*?Test record/);
-    expect(out).toMatch(/data-tone="warning"[^>]*>.*?Waiting for owner/);
+    expect(out).toMatch(/data-tone="warning"[^>]*>.*?Waiting for Sales owner/);
     expect(out).toContain('Won - Payment Received');
     expect(out).toContain('Synthetic Sales B');
-    expect(out).toContain('Another staff member');
+    expect(out).toContain('Someone else');
     // The names-off hint lived on the freshness line, which is gone (declutter): nobody is told it on the list.
-    expect(out).not.toContain('Bitrix names are off');
-    expect(html({ namesSwitchable: true })).not.toContain('Bitrix names are off');
+    expect(out).not.toMatch(/Bitrix names (are )?off/);
+    expect(html({ namesSwitchable: true })).not.toMatch(/Bitrix names (are )?off/);
     expect(out).not.toMatch(/\sstyle="/);
     expect(out).not.toContain('₹');
   });
@@ -162,20 +162,20 @@ describe('DealsListScreen (Batch 1)', async () => {
     const none = { rows: [], pager: { from: 0, to: 0, total: 0, previousHref: null, nextHref: null } };
     const empty = html(none);
     expect(empty).not.toMatch(/owned by or assigned to you|you own or are assigned to/i);
-    expect(empty).toMatch(/No deal is visible to you/);
+    expect(empty).toMatch(/No Deals (here|yet|to show)/);
     const { DealNotFoundView } = await import('@/views/staff-views');
     const notFound = renderToStaticMarkup(createElement(DealNotFoundView));
     expect(notFound).not.toMatch(/owned by or assigned to you/);
     expect(notFound).toMatch(/or it is not visible to you/);
     const accounts = html({ ...none, emptyFor: 'accounts' });
-    expect(accounts).toContain('Your Deal work is in Accounts.');
+    expect(accounts).toContain('your Deal work is in Accounts.');
     expect(accounts).toContain('Open Packages to approve');
     expect(accounts).not.toContain('Open To check');
-    expect(html({ ...none, emptyFor: 'super_admin' })).toContain('Deals show here only when you are given access to them.');
+    expect(html({ ...none, emptyFor: 'super_admin' })).toContain('you see only Deals you have access to');
     const filtered = html({ ...none, filters: { ...base.filters, chips: base.filters.chips.map((c) => ({ ...c, current: c.filter === 'owned' })) } });
     expect(filtered).toContain('Nothing matches this filter');
-    expect(filtered).toContain('No deal you can see matches this filter.');
-    expect(filtered).not.toContain('under All deals');
+    expect(filtered).toContain('No Deal you can see matches this filter.');
+    expect(filtered).not.toMatch(/under All deals/i);
     expect(filtered).toContain('Clear filters');
     const later = html({ rows: [], pager: { from: 0, to: 0, total: 107, previousHref: '/app/deals?page=3', nextHref: null } });
     expect(later).toContain('That was the last page');

@@ -67,7 +67,7 @@ describe('Bitrix copy status and try again', () => {
       const staff = staffOf(OWNER);
       requireStaff.mockResolvedValue(staff);
       const { deal, proof } = await importedDealWithProof();
-      expect((await loadIdProofCopyStatus(staff, deal))![proof]).toMatchObject({ status: 'pending', statusText: 'Waiting to be copied to the Bitrix deal.', canRetry: false, reasonText: null });
+      expect((await loadIdProofCopyStatus(staff, deal))![proof]).toMatchObject({ status: 'pending', statusText: 'Waiting to be copied to the Bitrix Deal.', canRetry: false, reasonText: null });
 
       const job = await claimOne();
       await one(SVC, COMPLETE, [job.jobId, job.leaseToken, 'failed', 'bitrix_refused', null]);
@@ -114,7 +114,7 @@ describe('Bitrix copy status and try again', () => {
       await one(SVC, STOP, [job.jobId, job.leaseToken, 'prior_files_lost']);
       const superStaff = staffOf(SUPER);
       const alerts = await loadIdProofCopyAlerts(superStaff);
-      expect(alerts!.stops).toEqual([expect.objectContaining({ jobId: job.jobId, bitrixDealId: String(sourceId), open: true, acknowledgedAt: null, reasonText: expect.stringContaining('Copying stopped for safety') })]);
+      expect(alerts!.stops).toEqual([expect.objectContaining({ jobId: job.jobId, bitrixDealId: String(sourceId), open: true, acknowledgedAt: null, reasonText: expect.stringContaining('copying stopped') })]);
       expect(await loadIdProofCopyManualChecks(superStaff)).toEqual([]);
       expect(await loadIdProofCopyAlerts(staffOf(OWNER))).toBeNull();
       requireStaff.mockResolvedValue(superStaff);

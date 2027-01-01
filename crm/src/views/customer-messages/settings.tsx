@@ -76,7 +76,7 @@ type OpenDialog = NonNullable<MessageSettingsPreview['open']>;
 const TEMPLATE_STATUSES: TemplateStatus[] = ['not_submitted', 'submitted', 'approved', 'rejected'];
 
 const AREA_LINE =
-  'The booking messages the owner approved, by e-mail and WhatsApp. Every message is in English. Each message and channel has its own switch, Off until the owner approves it. Bills, payment-due reminders and marketing never go to customers.';
+  'Booking messages by email and WhatsApp. Each switch stays Off until the owner approves it. Bills, payment reminders and marketing never go to customers.';
 
 const linkClass = cn('rounded-chip font-semibold text-brand-strong underline decoration-1 underline-offset-4 hover:text-brand-deep hover:decoration-2', focusRing);
 
@@ -88,7 +88,7 @@ function AreaHead({ tab, pilotCount }: { tab: MessageSettingsTab; pilotCount?: n
         Customer messages
       </SettingsSectionHeading>
       <Tabs
-        label="Customer messages sections"
+        label="Customer messages"
         variant="pill"
         items={MESSAGE_SETTINGS_TABS.map((t) => ({
           href: messageSettingsTabHref(t),
@@ -123,7 +123,7 @@ export function CustomerMessageSettingsView({
       {head ? <AreaHead tab={tab} pilotCount={pilotCount} /> : null}
       {data === 'error' ? (
         <Notice tone="warning" role="status">
-          <p>The customer message settings could not be loaded just now. Nothing was changed. Reload the page.</p>
+          <p>Message settings did not load. Nothing was changed. Reload the page.</p>
         </Notice>
       ) : tab === 'texts' ? (
         <TextsTab d={data} actions={actions} preview={preview} />
@@ -163,18 +163,18 @@ function SwitchesTab({ d, actions, preview }: TabProps) {
         {switchesSummary(d)}
       </p>
       {missingKeys.length > 0 ? (
-        <Notice tone="info" title="Sending is not fully set up yet">
-          <p>Messages wait as “Failed — sending is not set up yet” until the owner saves these keys in Vercel: {missingKeys.map((k) => PROVIDER_KEY_LABEL[k.key] ?? k.key).join(', ')}.</p>
+        <Notice tone="info" title="Sending not ready">
+          <p>Messages show Failed until the owner saves these keys in Vercel: {missingKeys.map((k) => PROVIDER_KEY_LABEL[k.key] ?? k.key).join(', ')}.</p>
           <p>
             <Link href={messageSettingsTabHref('setup')} className={linkClass}>
-              Open Set-up
+              Open Setup
             </Link>
           </p>
         </Notice>
       ) : null}
-      <SettingsCard id="cmsg-switches" title="Messages and channels" description="Turning a switch on or off needs a reason. Switch Off: nothing is recorded for that message and channel." icon={<MessageSquareText aria-hidden="true" className="size-4 text-faint" />} flush>
+      <SettingsCard id="cmsg-switches" title="Messages and channels" description="Every change needs a reason. Off records nothing for that message and channel." icon={<MessageSquareText aria-hidden="true" className="size-4 text-faint" />} flush>
         <Table label="Customer message switches" stackOnMobile>
-          <TableCaption>Messages by e-mail and WhatsApp: {d.switches.filter((s) => s.enabled).length} of {d.switches.length} on.</TableCaption>
+          <TableCaption>Messages by email and WhatsApp: {d.switches.filter((s) => s.enabled).length} of {d.switches.length} on.</TableCaption>
           <TableHeader>
             <TableRow>
               <TableHead>Message</TableHead>
@@ -205,7 +205,7 @@ function SwitchesTab({ d, actions, preview }: TabProps) {
                   }
                   const block = channel === 'whatsapp' ? whatsappBlockText(type, d.templates, sw.enabled) : null;
                   const match = (o: OpenDialog) => o.dialog === 'switch' && o.type === type && o.channel === channel;
-                  const verb = sw.enabled ? 'Turn off' : 'Turn on';
+                  const verb = sw.enabled ? 'Switch off' : 'Switch on';
                   return (
                     <TableCell key={channel} label={CHANNEL_LABEL[channel]} data-cell={`${type}-${channel}`}>
                       <div className="flex min-w-0 flex-col items-end gap-2 sm:items-start">
@@ -217,7 +217,7 @@ function SwitchesTab({ d, actions, preview }: TabProps) {
                             buttonLabel={verb}
                             ariaLabel={`${verb}: ${name}`}
                             title={`${verb}: ${name}`}
-                            description={sw.enabled ? 'Messages of this type stop going by this channel. Messages already waiting are skipped when their turn comes.' : 'From now on this message goes to customers by this channel (pilot Deals only while the pilot list is on).'}
+                            description={sw.enabled ? 'Stops this message on this channel. Waiting messages are skipped too.' : 'This message now goes by this channel. Only trial Deals get it while the Trial list is on.'}
                             primaryLabel={verb}
                             pendingLabel="Saving…"
                             danger={sw.enabled}
@@ -247,7 +247,7 @@ function SwitchesTab({ d, actions, preview }: TabProps) {
 function TextsTab({ d, actions, preview }: TabProps) {
   const { open, isOpen, stateFor } = previewHelpers(preview);
   return (
-    <SettingsCard id="cmsg-texts" title="Message texts" description="The only texts that can be sent, all in English. WhatsApp sends a text only after WhatsApp has approved it; set the status here to match the Interakt dashboard. Values below are made up." icon={<FileText aria-hidden="true" className="size-4 text-faint" />}>
+    <SettingsCard id="cmsg-texts" title="Message texts" description="WhatsApp sends only texts it has approved. Set the status here to match Interakt." icon={<FileText aria-hidden="true" className="size-4 text-faint" />}>
       <ul className="m-0 flex list-none flex-col gap-2 p-0">
         {SHOWN_MESSAGE_TYPES.map((type) => {
           const tpl = englishTemplate(type, d.templates);
@@ -276,8 +276,8 @@ function TextsTab({ d, actions, preview }: TabProps) {
                       <DialogAction
                         buttonLabel="Set WhatsApp status"
                         ariaLabel={`Set WhatsApp status: ${TYPE_LABEL[type]}`}
-                        title={`WhatsApp status — ${TYPE_LABEL[type]}`}
-                        description="Copy the status shown in the Interakt dashboard. WhatsApp messages of this type go only once WhatsApp has approved the text."
+                        title={`WhatsApp status: ${TYPE_LABEL[type]}`}
+                        description="Copy the status from Interakt. WhatsApp sends only texts it has approved."
                         primaryLabel="Save status"
                         pendingLabel="Saving…"
                         action={actions?.setTemplateStatus}
@@ -286,7 +286,7 @@ function TextsTab({ d, actions, preview }: TabProps) {
                         initialOpen={isOpen(match)}
                         initialState={stateFor(match)}
                       >
-                        <Field htmlFor={`cmsg-tpl-${tpl.templateCode}`} label="Status in WhatsApp">
+                        <Field htmlFor={`cmsg-tpl-${tpl.templateCode}`} label="WhatsApp status">
                           <Select id={`cmsg-tpl-${tpl.templateCode}`} name="status" defaultValue={tpl.status}>
                             {TEMPLATE_STATUSES.map((s) => (
                               <option key={s} value={s}>
@@ -317,15 +317,15 @@ function PilotTab({ d, actions, preview }: TabProps) {
       <Card id="cmsg-pilot">
         <SwitchRow
           id="cmsg-pilot-only"
-          name="Only pilot Deals get messages"
-          effect={d.pilotOnly ? 'On: only the Deals below get messages. Every other Deal is skipped with the reason “not on the pilot list”.' : 'Off: every Deal gets the messages that are switched on.'}
+          name="Only trial Deals get messages"
+          effect={d.pilotOnly ? 'When on, only the Deals below get messages.' : 'Off: every Deal gets the messages that are switched on.'}
           state={d.pilotOnly ? 'on' : 'off'}
           change={
             <DialogAction
-              buttonLabel={d.pilotOnly ? 'Send to every Deal' : 'Back to pilot Deals only'}
-              title={d.pilotOnly ? 'Send to every Deal' : 'Pilot Deals only'}
-              description={d.pilotOnly ? 'Messages that are switched on will go to every Deal’s customer, not only the pilot Deals. This needs the owner’s approval.' : 'Only the pilot Deals will get messages again.'}
-              primaryLabel={d.pilotOnly ? 'Send to every Deal' : 'Pilot Deals only'}
+              buttonLabel={d.pilotOnly ? 'Send to all' : 'Back to trial only'}
+              title={d.pilotOnly ? 'Send to all' : 'Trial Deals only'}
+              description={d.pilotOnly ? 'Messages go to every Deal’s customer, not only trial Deals. This needs the owner’s approval.' : 'Only the trial Deals will get messages again.'}
+              primaryLabel={d.pilotOnly ? 'Send to all' : 'Trial Deals only'}
               pendingLabel="Saving…"
               danger={d.pilotOnly}
               action={actions?.setPilotMode}
@@ -339,13 +339,13 @@ function PilotTab({ d, actions, preview }: TabProps) {
           }
         />
       </Card>
-      <SettingsCard id="cmsg-pilot-deals" title="Pilot Deals" description="Test Deals never get messages, on the list or not." icon={<ListChecks aria-hidden="true" className="size-4 text-faint" />}>
+      <SettingsCard id="cmsg-pilot-deals" title="Trial Deals" description="Test Deals never get messages, on the list or not." icon={<ListChecks aria-hidden="true" className="size-4 text-faint" />}>
         <div>
           <DialogAction
-            buttonLabel="Add a pilot Deal"
-            title="Add a Deal to the pilot list"
+            buttonLabel="Add trial Deal"
+            title="Add trial Deal"
             description="Its customer gets the messages that are switched on. Test Deals never get messages."
-            primaryLabel="Add to the pilot list"
+            primaryLabel="Add to trial"
             pendingLabel="Adding…"
             action={actions?.addPilotDeal}
             fields={{ entityId: d.entityId, inPilot: 'true' }}
@@ -353,14 +353,14 @@ function PilotTab({ d, actions, preview }: TabProps) {
             initialOpen={isOpen((o) => o.dialog === 'add-pilot')}
             initialState={stateFor((o) => o.dialog === 'add-pilot')}
           >
-            <Field htmlFor="cmsg-pilot-deal" label="Deal reference" hint="The exact reference shown on the Deal, for example SYN-JOD-101. Never a customer name.">
+            <Field htmlFor="cmsg-pilot-deal" label="Deal reference" hint="Type the Deal reference, like SYN-JOD-101, never a customer name.">
               <Input id="cmsg-pilot-deal" name="dealReference" required maxLength={60} autoComplete="off" spellCheck={false} aria-describedby="cmsg-pilot-deal-hint" defaultValue={preview?.typed?.dealReference} className="max-w-md font-mono" />
             </Field>
             <ReasonField id="cmsg-pilot-add-reason" defaultValue={preview?.typed?.reason} />
           </DialogAction>
         </div>
         {d.pilot.length === 0 ? (
-          <p className="m-0 text-copy">No pilot Deal yet{d.pilotOnly ? ', so no customer gets a message.' : '.'}</p>
+          <p className="m-0 text-copy">No trial Deals yet.{d.pilotOnly ? ', so no customer gets a message.' : '.'}</p>
         ) : (
           <ul className="m-0 flex list-none flex-col divide-y divide-line p-0">
             {d.pilot.map((p) => {
@@ -376,9 +376,9 @@ function PilotTab({ d, actions, preview }: TabProps) {
                   </div>
                   <DialogAction
                     buttonLabel="Remove"
-                    ariaLabel={`Remove ${p.dealReference} from the pilot list`}
-                    title={`Remove ${p.dealReference} from the pilot list`}
-                    description="Its customer gets no more messages while the pilot list is on."
+                    ariaLabel={`Remove ${p.dealReference} from the trial list`}
+                    title={`Remove ${p.dealReference} from trial`}
+                    description="Its customer gets no more messages while the Trial list is on."
                     primaryLabel="Remove"
                     pendingLabel="Removing…"
                     danger
@@ -410,12 +410,12 @@ function SetupTab({ d, actions, preview }: TabProps) {
         <SwitchRow
           id="cmsg-timer-switch"
           name="Timer"
-          effect="Runs every minute: trip reminders, retries, held-bill checks and the alerts backstop. If it stops, nothing is lost — work waits."
+          effect="Runs every minute, and if it stops, work waits safely."
           more={
             <dl className="m-0 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
               <dt className="text-quiet">Last good run</dt>
               <dd className="m-0">{d.timer.lastOkAt ? whenText(d.timer.lastOkAt) : 'Never'}</dd>
-              <dt className="text-quiet">Queue</dt>
+              <dt className="text-quiet">Waiting to send</dt>
               <dd className="m-0">
                 {queueAgeText(d.timer.queueOldestMinutes)}
                 {late ? ' (late)' : ''}
@@ -425,9 +425,9 @@ function SetupTab({ d, actions, preview }: TabProps) {
           state={d.timer.enabled ? 'on' : 'off'}
           change={
             <DialogAction
-              buttonLabel={d.timer.enabled ? 'Switch the timer off' : 'Switch the timer on'}
-              title={d.timer.enabled ? 'Switch the timer off' : 'Switch the timer on'}
-              description={d.timer.enabled ? 'Reminders, retries and re-checks wait until it is on again. Messages already sent are not affected.' : 'The scheduled job must also be active on the database (an approved operator step).'}
+              buttonLabel={d.timer.enabled ? 'Switch timer off' : 'Switch timer on'}
+              title={d.timer.enabled ? 'Switch timer off' : 'Switch timer on'}
+              description={d.timer.enabled ? 'Reminders and new tries wait until it is on again.' : 'The timer must also be running on the database.'}
               primaryLabel={d.timer.enabled ? 'Switch off' : 'Switch on'}
               pendingLabel="Saving…"
               danger={d.timer.enabled}
@@ -444,17 +444,17 @@ function SetupTab({ d, actions, preview }: TabProps) {
         {late ? (
           <div className="px-4.5 pb-3.5">
             <Notice tone="warning" role="status">
-              <p>The oldest waiting message is {queueAgeText(d.timer.queueOldestMinutes)}. Check that the timer is running.</p>
+              <p>Oldest waiting message is {queueAgeText(d.timer.queueOldestMinutes)}. Check that the timer is running.</p>
             </Notice>
           </div>
         ) : null}
       </Card>
-      <SettingsCard id="cmsg-keys" title="Sending set-up" description="Saved by the owner in Vercel. This page shows only whether each one is saved — never its value." icon={<KeyRound aria-hidden="true" className="size-4 text-faint" />}>
+      <SettingsCard id="cmsg-keys" title="Sending setup" description="Shows only whether each key is saved, never its value." icon={<KeyRound aria-hidden="true" className="size-4 text-faint" />}>
         <ul className="m-0 flex list-none flex-col gap-2 p-0">
           {d.providers.map((p) => (
             <li key={p.key} className="m-0 flex flex-wrap items-center justify-between gap-2">
               <span className="text-copy">{PROVIDER_KEY_LABEL[p.key] ?? p.key}</span>
-              <StatusBadge tone={p.configured ? 'success' : 'warning'}>{p.configured ? 'Configured' : 'Not configured'}</StatusBadge>
+              <StatusBadge tone={p.configured ? 'success' : 'warning'}>{p.configured ? 'Set up' : 'Not set up'}</StatusBadge>
             </li>
           ))}
         </ul>
@@ -513,8 +513,8 @@ export function CustomerMessageSettingsNoAccess() {
   return (
     <>
       <SettingsSectionHeading>Customer messages</SettingsSectionHeading>
-      <Notice tone="restricted" title="Only a Super Admin can open this page">
-        <p>Customer message switches, the pilot list, the WhatsApp text approvals and the timer are kept to Super Admins.</p>
+      <Notice tone="restricted" title="Super Admins only">
+        <p>Only Super Admins can change these message settings.</p>
       </Notice>
     </>
   );

@@ -60,7 +60,7 @@ test.describe('Accounts · Money out: approval rows', () => {
     await open(page, 'pm-accounts-supplier-payments-to-approve');
     const manager = item(page, 'SP-2026-000050');
     await expect(manager).toHaveCount(1);
-    await expect(manager).toContainText('Needs the branch Manager.');
+    await expect(manager).toContainText('Needs the Manager.');
     await expect(manager.getByRole('button', { name: /Approve/ })).toHaveCount(0);
     await expect(manager.getByRole('button', { name: /Return/ })).toHaveCount(0);
     // A request Accounts may decide keeps Approve on its row.
@@ -72,7 +72,7 @@ test.describe('Accounts · Money out: approval rows', () => {
   test('company funding above ₹50,000: "Needs the branch Manager", no Approve', async ({ page }) => {
     await open(page, 'pm-accounts-funding');
     const manager = item(page, 'SP-2026-000048');
-    await expect(manager).toContainText('Needs the branch Manager.');
+    await expect(manager).toContainText('Needs the Manager.');
     await expect(manager.getByRole('button', { name: /Approve/ })).toHaveCount(0);
     await expect(item(page, 'SP-2026-000042').getByRole('button', { name: /^Approve company funding/ })).toBeEnabled();
     await expect(page.getByText('₹50,000')).toHaveCount(1);
@@ -83,7 +83,7 @@ test.describe('Accounts · Money out: approval rows', () => {
     const row = item(page, 'SP-2026-000041');
     // No reason box on the row until Return is pressed.
     await expect(row.getByRole('textbox')).toHaveCount(0);
-    const opener = row.getByRole('button', { name: 'Return with reason SP-2026-000041' });
+    const opener = row.getByRole('button', { name: 'Return SP-2026-000041' });
     await opener.click();
     const dialog = page.getByRole('alertdialog', { name: 'Return SP-2026-000041 to Purchase?' });
     await expect(dialog).toBeVisible();
@@ -93,7 +93,7 @@ test.describe('Accounts · Money out: approval rows', () => {
     await reason.fill('Too short');
     await dialog.getByRole('button', { name: 'Return to Purchase' }).click();
     await expect(dialog).toBeVisible();
-    await expect(dialog).toContainText('Write the reason: at least 10 characters. Nothing was changed.');
+    await expect(dialog).toContainText('Reason is missing. Write 10 characters or more.');
     await expect(reason).toHaveValue('Too short');
     await expect(reason).toBeFocused();
     await reason.fill('The proforma is for a different stay date (synthetic).');
@@ -104,7 +104,7 @@ test.describe('Accounts · Money out: approval rows', () => {
 
   test('Cancel closes the dialog without a decision and puts focus back on Return', async ({ page }) => {
     await open(page, 'pm-accounts-supplier-payments-to-approve');
-    const opener = item(page, 'SP-2026-000041').getByRole('button', { name: 'Return with reason SP-2026-000041' });
+    const opener = item(page, 'SP-2026-000041').getByRole('button', { name: 'Return SP-2026-000041' });
     await opener.click();
     await page.keyboard.press('Escape');
     await expect(page.getByRole('alertdialog')).toHaveCount(0);
@@ -126,15 +126,15 @@ test.describe('Accounts · Money out: approval rows', () => {
   test('the recorder sees Verify unavailable with the reason', async ({ page }) => {
     await open(page, 'pm-accounts-supplier-payments-to-verify');
     const own = item(page, 'SP-2026-000045');
-    await expect(own.getByRole('button', { name: 'Mark payment verified' })).toHaveAttribute('aria-disabled', 'true');
-    await expect(own).toContainText('You recorded this payment, so another Accounts person verifies it.');
+    await expect(own.getByRole('button', { name: 'Verify payment' })).toHaveAttribute('aria-disabled', 'true');
+    await expect(own).toContainText('You recorded this payment, so someone else in Accounts verifies it.');
   });
 
   test('go-ahead with the booking review not approved: Give go-ahead disabled with the reason, Return still offered', async ({ page }) => {
     await open(page, 'pm-accounts-go-ahead');
     const row = item(page, 'SYN-DEL-002');
     await expect(row.getByRole('button', { name: /^Give go-ahead/ })).toBeDisabled();
-    await expect(row.getByRole('button', { name: /^Return with reason/ })).toBeEnabled();
+    await expect(row.getByRole('button', { name: /^Return/ })).toBeEnabled();
   });
 
   test('Approve posts from the row in one press', async ({ page }) => {
@@ -149,7 +149,7 @@ test.describe('Accounts · Money out: page layout and accessibility', () => {
   // The frame's own strip (R1) was removed at R4 integration, so the page's strip is the only one.
   test('the Money out tab strip sits under the page heading, current page marked', async ({ page }) => {
     for (const [state, current] of [
-      ['pm-accounts-go-ahead', 'Hotel go-ahead'],
+      ['pm-accounts-go-ahead', 'Hotel approvals'],
       // Batch 3: Supplier payments left the retired Money out strip (its own Accounts section now).
       ['pm-accounts-supplier-invoices', 'Supplier invoices'],
       ['pm-accounts-funding', 'Company funding'],
@@ -193,7 +193,7 @@ test.describe('Accounts · Money out: page layout and accessibility', () => {
     const row = item(page, 'SP-2026-000041');
     await row.getByRole('button', { name: 'Approve payment SP-2026-000041' }).focus();
     await page.keyboard.press('Tab');
-    const ret = row.getByRole('button', { name: 'Return with reason SP-2026-000041' });
+    const ret = row.getByRole('button', { name: 'Return SP-2026-000041' });
     await expect(ret).toBeFocused();
     await page.keyboard.press('Enter');
     await expect(page.getByRole('alertdialog', { name: 'Return SP-2026-000041 to Purchase?' })).toBeVisible();

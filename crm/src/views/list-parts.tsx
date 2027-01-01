@@ -86,7 +86,7 @@ export function OwnerValue({ owner, withLabel = false }: { owner: RecordOwnerVM;
     <span className="inline-flex max-w-full min-w-0 items-center gap-1.5 wrap-break-word text-copy">
       <UserRound aria-hidden="true" className="size-4 shrink-0 text-faint" />
       <span className="min-w-0">
-        Owner: <span className="font-semibold text-ink">{text}</span>
+        Sales owner: <span className="font-semibold text-ink">{text}</span>
       </span>
     </span>
   );
@@ -127,10 +127,10 @@ export function LateRecordNotice({ thing }: { thing: 'deal' | 'lead' }) {
   return (
     <Notice tone="warning" icon={Clock}>
       <p>
-        {LATE_TEXT}. Check the {thing === 'deal' ? 'stage' : 'lead'} in Bitrix before you rely on it.
+        {LATE_TEXT}. Check the {thing === 'deal' ? 'stage' : 'Lead'} in Bitrix before you rely on it.
       </p>
       <p className="text-sm">
-        <span className="font-semibold text-ink">Next:</span> an admin checks the Bitrix connection.
+        <span className="font-semibold text-ink">Next:</span> a Super Admin checks the Bitrix connection.
       </p>
     </Notice>
   );

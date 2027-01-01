@@ -97,7 +97,7 @@ describe('validateImportAction', () => {
     expect(r.data.summary.mapping.find((m) => m.column === 'Mood')).toEqual({ column: 'Mood', field: null });
   });
   it('Echo-A M1: a customer import needs a branch, or the whole company chosen explicitly', async () => {
-    expect(await imports.validateImportAction(null, upload(CSV, 'list.csv', 'customer', null))).toMatchObject({ ok: false, fields: ['branchId'], message: expect.stringMatching(/Choose the branch/) });
+    expect(await imports.validateImportAction(null, upload(CSV, 'list.csv', 'customer', null))).toMatchObject({ ok: false, fields: ['branchId'], message: expect.stringMatching(/Choose the customers' branch/) });
     expect(await imports.validateImportAction(null, upload(CSV, 'list.csv', 'customer', { scope: 'branch', id: 'nope' }))).toMatchObject({ ok: false, fields: ['branchId'] });
     expect(rpc).not.toHaveBeenCalled();
     rpcReplies({
@@ -126,7 +126,7 @@ describe('validateImportAction', () => {
     expect(await imports.validateImportAction(null, upload(CSV))).toMatchObject({ ok: false, code: 'not_authorized' });
     as(['accounts']);
     expect(await imports.validateImportAction(null, upload('Name,Type\n"open,personal\n'))).toMatchObject({ ok: false, fields: ['file'], message: expect.stringMatching(/never closed/) });
-    expect(await imports.validateImportAction(null, upload('Type,Name\npersonal,"=cmd()"\n'))).toMatchObject({ ok: false, message: expect.stringMatching(/start like a spreadsheet formula.*row 1/) });
+    expect(await imports.validateImportAction(null, upload('Type,Name\npersonal,"=cmd()"\n'))).toMatchObject({ ok: false, message: expect.stringMatching(/row 1.*start with =, \+ or @/) });
     expect(await imports.validateImportAction(null, upload('Name\nTest\n'))).toMatchObject({ ok: false, message: expect.stringMatching(/Add a column for: Type/) });
     expect(await imports.validateImportAction(null, upload(CSV, 'list.xlsx'))).toMatchObject({ ok: false, fields: ['file'] });
     expect(rpc).not.toHaveBeenCalled();

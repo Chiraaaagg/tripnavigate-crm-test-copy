@@ -91,7 +91,7 @@ describe('B1.2 switches', () => {
       requireStaff.mockResolvedValue(staff);
       expect(await setB12SwitchAction(null, switchForm('bitrix_trip_facts_read', 'on'))).toMatchObject({ ok: true, data: { key: 'bitrix_trip_facts_read', changed: true, on: true } });
       const unowned = await setB12SwitchAction(null, switchForm('lead_intake_unowned', 'on'));
-      expect(unowned).toMatchObject({ ok: true, data: { key: 'lead_intake_unowned', on: true, requeued: 0, notRequeued: 0 }, message: expect.stringContaining('handed back to the sync') });
+      expect(unowned).toMatchObject({ ok: true, data: { key: 'lead_intake_unowned', on: true, requeued: 0, notRequeued: 0 }, message: expect.stringContaining('sent back for a Bitrix update') });
       expect((await loadB12Switches(staff))!.switches.map((s) => [s.key, s.on])).toEqual([
         ['bitrix_trip_facts_read', true],
         ['lead_intake_unowned', true],

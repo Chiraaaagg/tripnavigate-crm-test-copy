@@ -149,8 +149,8 @@ describe('Branch cash page', () => {
 
   it('forms are not on the page until a button opens them', () => {
     const out = html();
-    expect(out).not.toContain('Record a bank deposit for Jodhpur');
-    expect(out).not.toContain('Record a daily cash count for Jodhpur');
+    expect(out).not.toContain('Record deposit for Jodhpur');
+    expect(out).not.toContain('Record cash count for Jodhpur');
   });
 
   it('one branch: no branch tabs; no viewer flags: no section tabs', () => {
@@ -211,7 +211,7 @@ describe('Company accounts: next step per account', () => {
 
   it('the maker of the open version is told another Accounts person decides', () => {
     const d = account({ state: 'submitted', versions: [version(1, { status: 'submitted' })], actions: { submit: 'wrong_state', decide: 'own_record', retire: null } });
-    expect(destinationNextStep(d)).toEqual({ kind: 'text', text: 'You submitted this version. Another Accounts person must approve or return it.' });
+    expect(destinationNextStep(d)).toEqual({ kind: 'text', text: 'You sent this version. Another Accounts person must approve or return it.' });
   });
 
   it('a retired account with a late version can only be returned', () => {
@@ -253,8 +253,8 @@ describe('Company accounts page', () => {
     expect(out).toContain('href="#dest-next-d1"');
     expect(out).toContain('id="dest-next-d1"');
     expect(out.indexOf('Company accounts summary')).toBeLessThan(out.indexOf('Account details'));
-    expect(out).toContain('Add a company account</button>');
-    expect(out).not.toContain('aria-label="Add a company account"');
+    expect(out).toContain('Add company account</button>');
+    expect(out).not.toContain('aria-label="Add company account"');
     // Masked values only.
     expect(out).toContain('XXXX6789');
   });

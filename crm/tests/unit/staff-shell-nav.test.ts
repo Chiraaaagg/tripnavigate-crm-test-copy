@@ -338,7 +338,7 @@ describe('homeRows: "What needs you" shows only counts that apply (plan T4; decl
   });
 
   it('row names carry no scope suffix: Sales and Manager read the same words', () => {
-    const words = ['Booking drafts to finish', 'Returned by Accounts', 'Confirmed deals needing a booking'];
+    const words = ['Booking drafts to finish', 'Returned by Accounts', 'Confirmed Deals needing a booking'];
     expect(homeRows(ZERO, { ...NO_HOME_ROLES, bookings: true }).map((r) => r.label)).toEqual(words);
     expect(homeRows(ZERO, { ...NO_HOME_ROLES, bookings: true, branchManager: true }).map((r) => r.label)).toEqual(words);
   });
@@ -365,12 +365,12 @@ describe('homeRows: "What needs you" shows only counts that apply (plan T4; decl
     expect(href('flightChangesDecided')).toBe('/app/flight?show=mine&only=change_decision');
     expect(href('flightReadyToFinish')).toBe('/app/flight?show=mine&only=ready');
     expect(precise.find((r) => r.key === 'flightReadyToFinish')?.label).toBe('Tickets to mark done');
-    expect(precise.find((r) => r.key === 'salesFlightChangesToDecide')).toMatchObject({ href: '/app/deals/d-one?tab=services', action: 'Open the deal' });
-    expect(precise.find((r) => r.key === 'salesTravellersToName')).toMatchObject({ href: '/app/deals', action: 'Open deals' });
+    expect(precise.find((r) => r.key === 'salesFlightChangesToDecide')).toMatchObject({ href: '/app/deals/d-one?tab=services', action: 'Open Deal' });
+    expect(precise.find((r) => r.key === 'salesTravellersToName')).toMatchObject({ href: '/app/deals', action: 'Open Deals' });
     // Contract Addendum 2 (R3): Flight sees the travellers Sales has named; the row shows only when there is one.
     const named = (n: number) => flightRows({ flightDealsNotTaken: 0, flightDealsMine: 0, flightBookingChanged: 0, flightChangesDecided: 0, flightReadyToFinish: 0,
       flightTravellersNamed: n } as unknown as Parameters<typeof flightRows>[0], null, { ...NO_HOME_ROLES, flight: true });
-    expect(named(2).find((r) => r.key === 'flightTravellersNamed')).toMatchObject({ label: 'Travellers Sales has named', count: 2 });
+    expect(named(2).find((r) => r.key === 'flightTravellersNamed')).toMatchObject({ label: 'Passengers Sales has named', count: 2 });
     expect(named(0).find((r) => r.key === 'flightTravellersNamed')).toBeUndefined();
   });
 
@@ -384,8 +384,8 @@ describe('homeRows: "What needs you" shows only counts that apply (plan T4; decl
     const counts: MyWorkCounts = { ...ZERO, waitingForMe: 4, receiptsToVerify: 2, claimsToProcess: 1, expensesToReview: 3 };
     expect(homeRows(counts, accounts).map((r) => [r.key, r.label, r.href])).toEqual([
       ['waitingForMe', 'Packages to approve', '/app/accounts'],
-      ['claimsToProcess', 'Customer payments to check', '/app/accounts/claims'],
-      ['receiptsToVerify', 'Receipts left unchecked', '/app/accounts/claims'],
+      ['claimsToProcess', 'Reported payments to check', '/app/accounts/claims'],
+      ['receiptsToVerify', 'Receipts to verify', '/app/accounts/claims'],
     ]);
     expect(keys({ ...counts, receiptsToVerify: 0 }, accounts)).toEqual(['waitingForMe', 'claimsToProcess']);
   });

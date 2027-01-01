@@ -279,7 +279,7 @@ export function ServiceItemForm({ dealId, versionId, rowVersion, item, action, i
           <p className="m-0 mt-1.5">
             Your typed details are still in the form.{' '}
             <a href={`/app/deals/${dealId}/intake`} className={cn('rounded-chip font-medium text-brand-strong underline underline-offset-4', focusRing)}>
-              Load the latest details
+              Load latest details
             </a>
           </p>
         ) : null}
@@ -291,7 +291,7 @@ export function ServiceItemForm({ dealId, versionId, rowVersion, item, action, i
       {item ? <input type="hidden" name={FIELD.serviceType} value={item.serviceType} /> : null}
 
       {!item ? (
-        <Field htmlFor={typeId} label="What was sold?" hint="Train isn’t handled in the CRM yet (deferred): no CRM task is created for it." error={typeMissing ? 'Choose the service type.' : undefined}>
+        <Field htmlFor={typeId} label="What was sold?" hint="Train is not in the CRM yet, so no task is created." error={typeMissing ? 'Choose the service type.' : undefined}>
           <Select
             id={typeId}
             name={FIELD.serviceType}
@@ -372,10 +372,10 @@ export function ServiceItemForm({ dealId, versionId, rowVersion, item, action, i
 
       <div className="flex flex-wrap items-center gap-3">
         <SubmitStatusButton pendingLabel={item ? 'Saving…' : 'Adding…'} variant={item ? 'secondary' : 'primary'} disabled={!type}>
-          {item ? 'Save this service' : 'Add this service'}
+          {item ? 'Save service' : 'Add service'}
         </SubmitStatusButton>
         <span className="text-sm text-quiet" id={`${uid}-hint`}>
-          Saving keeps the draft. Nothing is confirmed or booked.
+          Saving keeps the draft, and nothing is confirmed or booked.
         </span>
       </div>
     </form>
@@ -401,20 +401,20 @@ function SegmentsEditor({
 }) {
   return (
     <fieldset className="m-0 min-w-0 rounded-control border border-line p-3">
-      <legend className="px-1 text-base font-semibold text-ink">Flight segments</legend>
-      <p className="m-0 mb-3 text-sm text-quiet">One row per flight, in travel order. Up to {MAX_FLIGHT_SEGMENTS}.</p>
+      <legend className="px-1 text-base font-semibold text-ink">Flight sectors</legend>
+      <p className="m-0 mb-3 text-sm text-quiet">One row per flight, in travel order, up to {MAX_FLIGHT_SEGMENTS}.</p>
       <ol className="m-0 flex list-none flex-col gap-3 p-0">
         {segments.map((seg, i) => {
           const key = (part: keyof SegmentValues) => `segment-${i}-${part}`;
           const id = (part: keyof SegmentValues) => `${prefix}-${key(part)}`;
           return (
             <li key={i} className="m-0 grid grid-cols-1 gap-3 rounded-control bg-canvas p-3 sm:grid-cols-[1fr_1fr_1fr_auto] sm:items-end">
-              <span className="sr-only">Segment {i + 1}</span>
+              <span className="sr-only">Sector {i + 1}</span>
               {(['from', 'to', 'date'] as const).map((part) => {
                 const problem = problemFor(key(part));
                 const hint = part === 'date' ? undefined : SEGMENT_CODE_HINT;
                 return (
-                  <Field key={part} htmlFor={id(part)} label={`${SEGMENT_LABELS[part]} · segment ${i + 1}`} hint={hint} error={problem}>
+                  <Field key={part} htmlFor={id(part)} label={`${SEGMENT_LABELS[part]} · sector ${i + 1}`} hint={hint} error={problem}>
                     <Input
                       id={id(part)}
                       name={part === 'from' ? FIELD.segmentFrom : part === 'to' ? FIELD.segmentTo : FIELD.segmentDate}
@@ -433,7 +433,7 @@ function SegmentsEditor({
               })}
               <Button type="button" variant="ghost" size="md" onClick={() => onRemove(i)} disabled={segments.length <= 1} className="min-h-11">
                 <Trash2 aria-hidden="true" />
-                Remove<span className="sr-only"> segment {i + 1}</span>
+                Remove<span className="sr-only"> sector {i + 1}</span>
               </Button>
             </li>
           );
@@ -441,7 +441,7 @@ function SegmentsEditor({
       </ol>
       <Button type="button" variant="secondary" size="md" className="mt-3 min-h-11" onClick={onAdd} disabled={segments.length >= MAX_FLIGHT_SEGMENTS}>
         <Plus aria-hidden="true" />
-        Add a segment
+        Add sector
       </Button>
     </fieldset>
   );
@@ -493,7 +493,7 @@ export function StartIntakeDraftForm({ dealId, action, initialState = null }: { 
     <form action={submit} noValidate className="flex flex-col gap-3">
       <input type="hidden" name={FIELD.dealId} value={dealId} />
       <div>
-        <SubmitStatusButton pendingLabel="Starting…">Start the intake draft</SubmitStatusButton>
+        <SubmitStatusButton pendingLabel="Starting…">Start booking details</SubmitStatusButton>
       </div>
       <ActionNotice result={state} />
     </form>
@@ -564,7 +564,7 @@ export function TravellersForm({
   const update = (i: number, patch: Partial<TravellerRow>) => setRows((r) => r.map((row, j) => (j === i ? { ...row, ...patch } : row)));
 
   return (
-    <form action={formAction} noValidate aria-label="Travellers" className="flex flex-col gap-4" data-slot="travellers-form">
+    <form action={formAction} noValidate aria-label="Passengers" className="flex flex-col gap-4" data-slot="travellers-form">
       <ActionNotice result={state}>{refused ? <ProblemList problems={problems} idFor={idFor} /> : null}</ActionNotice>
       <input type="hidden" name={FIELD.dealId} value={dealId} />
       <input type="hidden" name={FIELD.rowVersion} value={rowVersion} />
@@ -575,7 +575,7 @@ export function TravellersForm({
           const problem = problemFor(i);
           return (
             <li key={i} className="m-0 grid grid-cols-1 gap-3 rounded-control bg-canvas p-3 sm:grid-cols-[minmax(0,1fr)_11rem_auto] sm:items-end">
-              <Field htmlFor={nameId} label={`Full name · traveller ${i + 1}`} error={problem}>
+              <Field htmlFor={nameId} label={`Full name · passenger ${i + 1}`} error={problem}>
                 <Input
                   id={nameId}
                   name={FIELD.travellerName}
@@ -588,7 +588,7 @@ export function TravellersForm({
                   onChange={(e) => update(i, { fullName: e.target.value })}
                 />
               </Field>
-              <Field htmlFor={typeId} label={`Type · traveller ${i + 1}`}>
+              <Field htmlFor={typeId} label={`Type · passenger ${i + 1}`}>
                 <Select id={typeId} name={FIELD.travellerType} value={row.type} onChange={(e) => update(i, { type: e.target.value as TravellerType })}>
                   {TRAVELLER_TYPES.map((t) => (
                     <option key={t} value={t}>
@@ -599,7 +599,7 @@ export function TravellersForm({
               </Field>
               <Button type="button" variant="ghost" className="min-h-11" onClick={() => setRows((r) => (r.length <= 1 ? [{ fullName: '', type: 'adult' }] : r.filter((_, j) => j !== i)))}>
                 <Trash2 aria-hidden="true" />
-                Remove<span className="sr-only"> traveller {i + 1}</span>
+                Remove<span className="sr-only"> passenger {i + 1}</span>
               </Button>
             </li>
           );
@@ -608,13 +608,13 @@ export function TravellersForm({
       <div className="flex flex-wrap items-center gap-3">
         <Button type="button" variant="secondary" className="min-h-11" onClick={() => setRows((r) => [...r, { fullName: '', type: 'adult' }])}>
           <Plus aria-hidden="true" />
-          Add a traveller
+          Add passenger
         </Button>
         <SubmitStatusButton pendingLabel="Saving…" variant="secondary">
-          Save travellers
+          Save passengers
         </SubmitStatusButton>
         <span className="text-sm text-quiet" role="status">
-          {needed > 0 ? `${filled} of ${needed} the services need.` : `${filled} ${filled === 1 ? 'traveller' : 'travellers'} listed.`}
+          {needed > 0 ? `${filled} of ${needed} the services need.` : `${filled} ${filled === 1 ? 'passenger' : 'passengers'} listed.`}
         </span>
       </div>
     </form>
@@ -656,7 +656,7 @@ export function IntakeConfirmForm({
   }, [result]);
   return (
     <ConfirmDialog
-      triggerLabel="Review and save the accepted version"
+      triggerLabel="Review and save"
       title={T.title}
       cancelLabel={T.cancelLabel}
       defaultOpen={defaultOpen || (result !== null && !result.ok)}
@@ -683,7 +683,7 @@ export function IntakeConfirmForm({
             {result && !result.ok && result.code === 'version_changed' ? (
               <p className="m-0 mt-1.5">
                 <a href={`/app/deals/${dealId}/intake`} className={cn('rounded-chip font-medium text-brand-strong underline underline-offset-4', focusRing)}>
-                  Load the latest details
+                  Load latest details
                 </a>
               </p>
             ) : null}

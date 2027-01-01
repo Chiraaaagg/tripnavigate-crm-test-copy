@@ -67,7 +67,7 @@ export function LeadListRow({ lead }: { lead: LeadListRowVM }) {
       <TableCell label="Source" className="align-top">
         <BitrixName name={lead.source} kind="source" plain codeInline />
       </TableCell>
-      <TableCell label="Owner" className="align-top">
+      <TableCell label="Sales owner" className="align-top">
         <OwnerValue owner={lead.owner} />
       </TableCell>
       <TableCell label="Branch" className="align-top">
@@ -136,7 +136,7 @@ export function DealListRow({ deal: d, extraCells }: { deal: DealListRowVM; extr
           <span className="text-sm text-quiet">Not from Bitrix</span>
         )}
       </TableCell>
-      <TableCell label="Owner" className="align-top">
+      <TableCell label="Sales owner" className="align-top">
         <OwnerValue owner={d.owner} />
       </TableCell>
       {extraCells}

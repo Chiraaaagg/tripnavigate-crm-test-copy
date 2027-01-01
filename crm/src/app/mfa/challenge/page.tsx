@@ -15,13 +15,13 @@ export default async function MfaChallengePage({ searchParams }: { searchParams:
   const { data } = await supabase.auth.mfa.listFactors();
   const factors = (data?.totp ?? [])
     .filter((f) => f.status === 'verified')
-    .map((f) => ({ id: f.id, name: f.friendly_name ?? 'Authenticator app' }));
+    .map((f) => ({ id: f.id, name: f.friendly_name ?? 'Authenticator' }));
   if (factors.length === 0) redirect('/mfa/enroll');
   return (
-    <AuthCard title="Enter your authenticator code">
+    <AuthCard title="Authenticator code">
       <MfaChallengeForm factors={factors} next={next} />
       <p className="mt-15">
-        <Link href="/mfa/recovery">Lost access to your authenticator app?</Link>
+        <Link href="/mfa/recovery">Lost your authenticator?</Link>
       </p>
     </AuthCard>
   );

@@ -46,7 +46,7 @@ export function DealDuesCard({
           </CardHeader>
           <CardBody>
             <Notice tone="warning" role="status">
-              <p>The dues could not be loaded just now. Nothing was changed. Reload the page.</p>
+              <p>Dues did not load, so reload the page.</p>
             </Notice>
           </CardBody>
         </section>
@@ -71,7 +71,7 @@ export function DealDuesCard({
         <CardBody className="flex flex-col gap-5">
           {provisional ? (
             <Notice tone="warning" title={PROVISIONAL_TEXT}>
-              <p>These dues follow the booking as Sales sent it. They can change when Accounts reviews it.</p>
+              <p>Dues follow the booking Sales sent and can change after Accounts reviews.</p>
             </Notice>
           ) : null}
           <div className="flex flex-wrap items-center gap-2">
@@ -87,16 +87,16 @@ export function DealDuesCard({
           <dl className="m-0 grid grid-cols-2 gap-x-4 gap-y-2 sm:grid-cols-4">
             <Fig label="Booking total" value={inr(d.totalPaise)} />
             <Fig label="Received (verified)" value={inr(d.verifiedPaise)} />
-            <Fig label="Still to pay" value={inr(d.balancePaise)} strong />
+            <Fig label="Dues" value={inr(d.balancePaise)} strong />
             <Fig label="Next due" value={d.nextDue ? `${inr(d.nextDue.openPaise)} on ${dayText(d.nextDue.date)}` : 'Nothing due'} />
             {BigInt(d.overduePaise) > 0n ? <Fig label="Overdue" value={inr(d.overduePaise)} danger /> : null}
             {BigInt(d.dueNowPaise) > 0n ? <Fig label="Due today" value={inr(d.dueNowPaise)} /> : null}
             {BigInt(d.reportedPaise) > 0n ? <Fig label={REPORTED_TEXT} value={inr(d.reportedPaise)} /> : null}
-            {BigInt(d.awaitingVerificationPaise) > 0n ? <Fig label="Recorded, waiting to be verified" value={inr(d.awaitingVerificationPaise)} /> : null}
+            {BigInt(d.awaitingVerificationPaise) > 0n ? <Fig label="Not verified" value={inr(d.awaitingVerificationPaise)} /> : null}
             {/* Accounts phase 2 (contract 7.2 deal_dues.refunds; Addendum L6). */}
-            {d.refunds?.shortfallPaise && BigInt(d.refunds.shortfallPaise) > 0n ? <Fig label="Customer owes after a reversed payment" value={inr(d.refunds.shortfallPaise)} danger /> : null}
-            {d.refunds && BigInt(d.refunds.paidPaise) > 0n ? <Fig label="Refunded to the customer" value={inr(d.refunds.paidPaise)} /> : null}
-            {d.refunds && BigInt(d.refunds.keptAsCreditPaise) > 0n ? <Fig label="Kept as customer credit (not used yet)" value={inr(d.refunds.keptAsCreditPaise)} /> : null}
+            {d.refunds?.shortfallPaise && BigInt(d.refunds.shortfallPaise) > 0n ? <Fig label="Dues after reversal" value={inr(d.refunds.shortfallPaise)} danger /> : null}
+            {d.refunds && BigInt(d.refunds.paidPaise) > 0n ? <Fig label="Refunded" value={inr(d.refunds.paidPaise)} /> : null}
+            {d.refunds && BigInt(d.refunds.keptAsCreditPaise) > 0n ? <Fig label="Kept as credit (not used)" value={inr(d.refunds.keptAsCreditPaise)} /> : null}
             {d.refunds?.live ? <Fig label={`Refund ${d.refunds.live.refNo} in progress`} value={inr(d.refunds.live.amountPaise)} /> : null}
           </dl>
 
@@ -105,7 +105,7 @@ export function DealDuesCard({
               Payment plan
             </h3>
             {d.instalments.length === 0 ? (
-              <p className="m-0 text-copy">{d.status === 'unallocated' ? 'Money was received, but this booking has no payment plan to set it against.' : 'This booking has no payment plan. The whole total is due.'}</p>
+              <p className="m-0 text-copy">{d.status === 'unallocated' ? 'Money was received, but this booking has no payment plan for it.' : 'This booking has no payment plan, so the whole total is due.'}</p>
             ) : (
               <Table label="Payment plan instalments" stackOnMobile wrapperClassName="rounded-control border border-line">
                 <TableHeader>
@@ -153,10 +153,10 @@ export function DealDuesCard({
 
           <section aria-labelledby="dues-gst" className="flex flex-col gap-2">
             <h3 id="dues-gst" className="m-0 text-base font-semibold text-ink">
-              Tally GST invoice references
+              GST invoice numbers
             </h3>
             {d.tallyInvoices.filter((t) => t.status === 'active').length === 0 ? (
-              <p className="m-0 text-copy">No GST invoice reference recorded yet. Accounts add it after raising the invoice in Tally.</p>
+              <p className="m-0 text-copy">No GST invoice number yet. Accounts adds it after making the invoice in Tally.</p>
             ) : (
               <ul className="m-0 flex list-none flex-col gap-2 p-0">
                 {d.tallyInvoices.filter((t) => t.status === 'active').map((t) => (
@@ -185,7 +185,7 @@ export function DealDuesCard({
                 Supplier side
               </h3>
               {d.supplierPayables.length === 0 ? (
-                <p className="m-0 text-copy">No supplier payments or bills on this deal yet.</p>
+                <p className="m-0 text-copy">No supplier payments or bills on this Deal yet.</p>
               ) : (
                 <Table label="Supplier payments and bills" stackOnMobile wrapperClassName="rounded-control border border-line">
                   <TableHeader>
@@ -209,7 +209,7 @@ export function DealDuesCard({
                         <TableCell label="Paid" numeric>
                           {inr(s.paidPaise)}
                         </TableCell>
-                        <TableCell label="Paid and verified" numeric>
+                        <TableCell label="Verified" numeric>
                           {inr(s.verifiedPaise)}
                         </TableCell>
                         <TableCell label="Bills accepted" numeric>
@@ -226,7 +226,7 @@ export function DealDuesCard({
                   </TableBody>
                 </Table>
               )}
-              <p className="m-0 text-sm text-quiet">Paid and billed are shown side by side. TDS and bank charges are not worked out here.</p>
+              <p className="m-0 text-sm text-quiet">Paid and billed show side by side, without TDS or bank charges.</p>
             </section>
           ) : null}
         </CardBody>

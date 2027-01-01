@@ -44,7 +44,7 @@ const FIELD = {
   proposalHash: 'proposalHash',
 } as const;
 
-const BRANCH_TEXT = 'Choose the branch the customers belong to, or Whole company. Nothing was imported.';
+const BRANCH_TEXT = 'Choose the customers\' branch, or Whole company. Nothing was imported.';
 
 /**
  * Echo-A M1: where imported customers go. A branch (only that branch's Sales and Managers find them)
@@ -134,7 +134,7 @@ export async function validateImportAction(_prev: VnResult<{ summary: ImportSumm
   const branch = kind === 'customer' ? readBranchChoice(formData) : { branchId: null, entityWide: false };
   if (!branch) return vnFail('invalid_input', [FIELD.branchId], BRANCH_TEXT);
   const choices = readChoices(formData);
-  if (choices === null) return vnFail('invalid_input', [FIELD.column], 'The column choices could not be read. Choose the columns again.');
+  if (choices === null) return vnFail('invalid_input', [FIELD.column], 'Column choices could not be read. Choose the columns again.');
 
   const read = await readImportFile(formData, kind, choices);
   if (!read.ok) return read.failure;
@@ -172,12 +172,12 @@ export async function applyImportAction(_prev: VnResult<{ applied: { creates: nu
   const shownVersion = typeof rvRaw === 'string' && /^(0|[1-9][0-9]{0,8})$/.test(rvRaw) ? Number(rvRaw) : null;
   const hashRaw = formData.get(FIELD.proposalHash);
   const proposalHash = typeof hashRaw === 'string' && /^[0-9a-f]{64}$/.test(hashRaw) ? hashRaw : null;
-  if (shownVersion === null) return vnFail('invalid_input', [FIELD.batchRowVersion], 'This check is no longer on screen. Check the file again, then import it. Nothing was imported.');
+  if (shownVersion === null) return vnFail('invalid_input', [FIELD.batchRowVersion], 'This check is no longer on screen. Check the file again, then import it.');
   const reasonRaw = formData.get(FIELD.reason);
   const reason = typeof reasonRaw === 'string' ? reasonRaw.replace(/\s+/g, ' ').trim() : '';
   const reasonOk = reason.length >= REASON.min && reason.length <= REASON.max;
   if (!batchId || !requestId || !reasonOk) {
-    return vnFail('invalid_input', [...(batchId ? [] : [FIELD.batchId]), ...(requestId ? [] : [FIELD.requestId]), ...(reasonOk ? [] : [FIELD.reason])], reasonOk ? undefined : 'Write why you are importing this file (10 to 500 characters). Nothing was imported.');
+    return vnFail('invalid_input', [...(batchId ? [] : [FIELD.batchId]), ...(requestId ? [] : [FIELD.requestId]), ...(reasonOk ? [] : [FIELD.reason])], reasonOk ? undefined : 'Reason is missing. Write why you import this file, 10 to 500 characters.');
   }
   const rpc = asRpcClient(staff.supabase);
   try {
@@ -190,7 +190,7 @@ export async function applyImportAction(_prev: VnResult<{ applied: { creates: nu
     let bank: { fileSha256: string; accounts: Record<string, string> } | null = null;
     if (current.batch.kind === 'supplier' && formData.get(FIELD.file) instanceof Blob) {
       const choices = readChoices(formData);
-      if (choices === null) return vnFail('invalid_input', [FIELD.column], 'The column choices could not be read. Choose the columns again.');
+      if (choices === null) return vnFail('invalid_input', [FIELD.column], 'Column choices could not be read. Choose the columns again.');
       const read = await readImportFile(formData, 'supplier', choices);
       if (!read.ok) return read.failure;
       const accounts: Record<string, string> = {};
@@ -207,13 +207,13 @@ export async function applyImportAction(_prev: VnResult<{ applied: { creates: nu
       ok: true,
       data: { applied: { creates: r.created, updates: r.updated } },
       message: `Imported: ${r.created} new, ${r.updated} updated.${skipped > 0 ? ` ${skipped} ${skipped === 1 ? 'row was' : 'rows were'} left out (invalid or already checked).` : ''} ${current.batch.kind === 'supplier'
-        ? 'Imported suppliers are unverified; imported bank details wait for a Manager who did not import them, and payments to those suppliers stay on hold until then.'
+        ? 'Imported suppliers are not verified. Payments stay on hold until another Manager checks the bank details.'
         : 'Imported records are Not checked.'}`,
     };
   } catch (error) {
     // L7: the bank numbers did not come with Import, or the file is not the one that was checked.
     if (error instanceof VnDbError && error.code === 'invalid_input' && error.hintKeys.includes('file')) {
-      return vnFail('invalid_input', [FIELD.file], 'Choose the same file you checked (with the same column choices) and press Import again: bank account numbers are not kept between the check and the import. Nothing was imported.');
+      return vnFail('invalid_input', [FIELD.file], 'Nothing was imported. Choose the same file and columns, then press Import again. Bank account numbers are not kept after the check.');
     }
     return vnFailFrom(error, { reason: FIELD.reason });
   }

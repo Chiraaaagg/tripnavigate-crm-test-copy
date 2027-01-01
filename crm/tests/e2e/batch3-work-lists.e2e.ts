@@ -121,16 +121,16 @@ test.describe('Batch 3: lists (QL, IL)', () => {
     const scope = main.getByRole('group', { name: 'Which quotations to show' });
     await expect(scope.locator('[aria-current="true"]')).toHaveText('Mine');
     await expect(scope.getByRole('link', { name: 'All you can open' })).toHaveAttribute('href', '/app/quotations?scope=all');
-    await expect(main).toContainText('Closed drafts that were never linked are not in this list. Choose “Closed drafts” or open one by its reference.');
+    await expect(main).toContainText('Closed drafts never linked are not listed here. Choose “Closed drafts” or open one by its reference.');
     // DA-209: the owner is labelled; an empty validity says when it is set.
-    await expect(main.locator('#quotations-table')).toContainText('TQ-7001 · version 2 · Owner: you');
-    await expect(main.locator('#quotations-table')).toContainText('Owner: Synthetic Sales Jodhpur B');
+    await expect(main.locator('#quotations-table')).toContainText('TQ-7001 · version 2 · Sales owner: you');
+    await expect(main.locator('#quotations-table')).toContainText('Sales owner: Synthetic Sales Jodhpur B');
     await expect(main.locator('#quotations-table')).toContainText('Set when shared');
     // Rows: status word with icon, subject link (never an "undefined" address), one action each.
     const rows = main.locator('#quotations-table tbody tr');
     await expect(rows).toHaveCount(5);
     for (const href of await main.locator('#quotations-table a').evaluateAll((as) => as.map((a) => a.getAttribute('href') ?? ''))) expect(href).not.toContain('undefined');
-    await expect(rows.nth(3).getByRole('link', { name: /^Link to deal/ })).toHaveAttribute('href', /\/app\/quotations\/drafts\/.+\?tab=link$/);
+    await expect(rows.nth(3).getByRole('link', { name: /^Link to Deal/ })).toHaveAttribute('href', /\/app\/quotations\/drafts\/.+\?tab=link$/);
     await expect(rows.nth(2)).toContainText('Referral draft TD-301 · not linked to Bitrix yet');
     for (const word of MONEY) await expect(main).not.toContainText(word);
     // Search this page hides rendered rows only.
@@ -139,7 +139,7 @@ test.describe('Batch 3: lists (QL, IL)', () => {
     await expect(rows.filter({ visible: true })).toHaveCount(1);
     await expect(main).toContainText('1 of 5 quotations on this page match.');
     await search.fill('zzzz');
-    await expect(main).toContainText('No match on this page. Try Next page, another filter, or open a quotation by its reference.');
+    await expect(main).toContainText('No match on this page. Try Next page or another filter.');
     // Open by reference is a plain GET form to the list.
     const form = main.getByRole('search', { name: 'Open by reference' });
     await expect(form).toHaveAttribute('action', '/app/quotations');
@@ -202,7 +202,7 @@ test.describe('Batch 3: lists (QL, IL)', () => {
     await open(page, 'b3-quotations-closed-drafts');
     const main = page.locator('main');
     await expect(main.getByRole('link', { name: /Closed drafts \(1\)/ })).toHaveAttribute('aria-current', 'page');
-    await expect(main.locator('#quotations-table')).toContainText('Closed after 90 days without activity');
+    await expect(main.locator('#quotations-table')).toContainText('Closed · 90 days without activity');
     await expect(main.getByRole('link', { name: /^Reopen draft/ })).toBeVisible();
     await open(page, 'b3-quotations-reference-hit');
     await expect(main.getByRole('status').filter({ hasText: 'Showing the result for TD-298.' })).toBeVisible();
@@ -211,7 +211,7 @@ test.describe('Batch 3: lists (QL, IL)', () => {
     const input = main.getByRole('textbox', { name: 'Open by reference' });
     await expect(input).toHaveValue('TD-999');
     await expect(input).toHaveAttribute('aria-invalid', 'true');
-    await expect(main).toContainText('Nothing with that reference that you can open. Check the reference (for example TQ-12 or TD-301).');
+    await expect(main).toContainText('Nothing you can open has that reference. Check it, for example TQ-12 or TD-301.');
   });
 
   test('error, not installed and not-for-your-role are never an empty list', async ({ page }) => {
@@ -236,8 +236,8 @@ test.describe('Batch 3: lists (QL, IL)', () => {
     const table = main.locator('#itineraries-table');
     await expect(table).toContainText('Not from a quotation');
     await expect(table).toContainText('2 to settle');
-    await expect(table).toContainText('From TQ-7001 v2 · Owner: you');
-    await expect(table).toContainText('Owner: Synthetic Sales Jodhpur B');
+    await expect(table).toContainText('From TQ-7001 v2 · Sales owner: you');
+    await expect(table).toContainText('Sales owner: Synthetic Sales Jodhpur B');
     await expect(table.getByRole('link', { name: /Final PDF/ })).toHaveCount(1);
     await expect(table).not.toContainText('IT-');
     for (const word of MONEY) await expect(main).not.toContainText(word);
@@ -288,7 +288,7 @@ test.describe('Batch 3: New quotation / New itinerary (QN, IN)', () => {
     await form.getByLabel('Customer name').fill('Sample Customer Rao');
     await form.getByRole('button', { name: 'Create referral quotation' }).click();
     const created = page.locator('[data-slot="referral-created"]');
-    await expect(created).toContainText('Referral draft TD-302 created with its first quotation. Nothing is sent and nothing is in Bitrix.');
+    await expect(created).toContainText('Referral draft TD-302 made with its first quotation. Nothing is sent and nothing is in Bitrix.');
     await expect(created).toContainText('This mobile number is already on TD-301. Open one of those, or carry on with the new draft.');
     await expect(created.getByRole('link', { name: 'TD-301' })).toHaveAttribute('href', /\/app\/quotations\/drafts\//);
     await expect(created.getByRole('link', { name: 'Open the new quotation' })).toBeVisible();
@@ -309,15 +309,17 @@ test.describe('Batch 3: New quotation / New itinerary (QN, IN)', () => {
     await expect(form.getByLabel('Customer name')).toHaveValue('Sample Customer Bose');
   });
 
-  test('switch Off: no referral form, DA-78 line; Unknown: "could not check", never Off', async ({ page }) => {
+  test('switch Off: no referral form, DA-78 line; Unknown: "Could not check", never Off', async ({ page }) => {
     await open(page, 'b3-new-quotation-off');
     const main = page.locator('main');
     await expect(main.getByRole('form', { name: 'New referral quotation' })).toHaveCount(0);
-    await expect(main).toContainText('Referral drafts are switched off, so you cannot start a new one. Existing drafts keep working.');
+    await expect(main).toContainText('Referral drafts are off, so you cannot start one. Old drafts keep working.');
     await open(page, 'b3-new-quotation-unknown');
     await expect(main.getByRole('form', { name: 'New referral quotation' })).toHaveCount(0);
-    await expect(main).toContainText('could not check');
+    await expect(main).toContainText('Could not check');
+    await expect(main).toContainText('Referral draft switch is not known, so you cannot start one.');
     await expect(main).not.toContainText('switched off');
+    await expect(main).not.toContainText('Referral drafts are off');
   });
 
   test('New itinerary: "For a quotation or deal" and the referral itinerary form', async ({ page }) => {
@@ -346,7 +348,7 @@ test.describe('Batch 3: referral draft page', () => {
     await expect(tabs.getByRole('link')).toHaveText(['Overview', 'Quotations', 'Itineraries', 'Link to Bitrix', 'History']);
     await expect(tabs.getByRole('link', { name: 'Overview' })).toHaveAttribute('aria-current', 'page');
     await expect(main.getByRole('link', { name: 'Link to Bitrix' }).first()).toHaveAttribute('href', /\?tab=link$/);
-    await expect(main).toContainText('Only the owner and the branch Manager can open this draft.');
+    await expect(main).toContainText('Only the owner and the Manager can open this draft.');
     expect(await primaries(page)).toBe(1);
     // Declutter DC0: Quotations is a hidden area, so the menu has no Quotations link and, on a hidden
     // address, marks no item as current.
@@ -383,7 +385,7 @@ test.describe('Batch 3: referral draft page', () => {
     await expect(radios).toHaveCount(3);
     for (const r of await radios.all()) await expect(r).not.toBeChecked();
     await expect(form.getByRole('radio', { name: /D-5090/ })).toBeDisabled();
-    await expect(form).toContainText('That deal already has an accepted quotation.');
+    await expect(form).toContainText('That Deal already has an accepted quotation.');
     await expect(form).toContainText('Made from the linked lead');
     // Pressing without a choice asks for one (no dialog).
     await form.getByRole('button', { name: 'Link to the chosen deal' }).click();
@@ -392,7 +394,7 @@ test.describe('Batch 3: referral draft page', () => {
     await form.getByRole('radio', { name: /D-5109/ }).check();
     await form.getByRole('button', { name: 'Link to D-5109' }).click();
     const dialog = page.getByRole('dialog', { name: 'Link this draft to D-5109?' });
-    await expect(dialog).toContainText('Sales on deal D-5109 will be able to open and change this draft, including the customer’s mobile and email. Nothing changes in Bitrix.');
+    await expect(dialog).toContainText("Sales on Deal D-5109 can then open and change this draft. That includes the customer's mobile and email, and Bitrix does not change.");
     // Cancel returns focus to the button that opened the dialog (Echo-B L3).
     await dialog.getByRole('button', { name: 'Cancel' }).click();
     await expect(form.getByRole('button', { name: 'Link to D-5109' })).toBeFocused();
@@ -417,13 +419,13 @@ test.describe('Batch 3: referral draft page', () => {
     await form.getByRole('radio', { name: /D-5110/ }).check();
     await form.getByRole('button', { name: 'Link to D-5110' }).click();
     await page.getByRole('dialog').getByRole('button', { name: 'Link', exact: true }).click();
-    await expect(form.getByRole('alert')).toContainText('That deal already has an accepted quotation.');
+    await expect(form.getByRole('alert')).toContainText('That Deal already has an accepted quotation.');
     await expect(form.getByRole('radio', { name: /D-5110/ })).toBeChecked();
   });
 
   test('no candidates: one honest line, no form', async ({ page }) => {
     await open(page, 'b3-draft-link-empty');
-    await expect(page.locator('main')).toContainText('No leads or deals in this branch match.');
+    await expect(page.locator('main')).toContainText('No match in this branch.');
     await expect(page.getByRole('form', { name: 'Link to a Bitrix deal' })).toHaveCount(0);
   });
 
@@ -453,7 +455,7 @@ test.describe('Batch 3: referral draft page', () => {
   test('closed draft: read-only notice, no editing forms, Reopen is the one primary; a duplicate needs a note', async ({ page }) => {
     await open(page, 'b3-draft-closed');
     const main = page.locator('main');
-    await expect(main.locator('header')).toContainText('Closed after 90 days without activity');
+    await expect(main.locator('header')).toContainText('Closed · 90 days without activity');
     await expect(main).toContainText('This draft is closed. Reopen it to make changes.');
     await expect(main.getByText('Edit customer details')).toHaveCount(0);
     await expect(main.getByRole('button', { name: 'Close draft' })).toHaveCount(0);
@@ -515,7 +517,7 @@ test.describe('Batch 3: referral draft page', () => {
   test('link tab: a failed candidate read says so; a locked link never invites removing it; ready to book opens the quotation', async ({ page }) => {
     await open(page, 'b3-draft-link-load-error');
     const main = page.locator('main');
-    await expect(main).toContainText('Leads and deals did not load. Nothing was changed. Reload the page to try again.');
+    await expect(main).toContainText('Leads and Deals did not load. Reload the page to try again.');
     await expect(main.getByRole('search', { name: 'Find a deal' })).toBeVisible();
     await open(page, 'b3-draft-link-locked');
     await expect(main).toContainText('The link cannot be removed: a quotation from this draft is already tied to that deal for booking.');
@@ -552,8 +554,8 @@ test.describe('Batch 3: referral draft page', () => {
 test.describe('Batch 3: Deal section, referral quotation, referral itinerary, Home', () => {
   test('Deal page: "Referral drafts for this deal" with the one-accepted note (DA-71)', async ({ page }) => {
     await open(page, 'b3-deal-referral-drafts');
-    const section = page.getByRole('region', { name: 'Referral drafts for this deal' });
-    await expect(section).toContainText('Only one quotation per deal can be accepted. Close the others as duplicates.');
+    const section = page.getByRole('region', { name: 'Referral drafts', exact: true });
+    await expect(section).toContainText('Only 1 quotation per Deal can be accepted, so close the others.');
     await expect(section.getByRole('link', { name: 'TD-301 · Sample Customer Mehra' })).toHaveAttribute('href', /\/app\/quotations\/drafts\//);
     await expect(section).toContainText('Another staff member');
   });
@@ -589,7 +591,7 @@ test.describe('Batch 3: Deal section, referral quotation, referral itinerary, Ho
     const main = page.locator('main');
     await expect(main).toContainText('Type the trip details yourself. Once a quotation on this draft is accepted, you can compare.');
     await expect(main).toContainText('No prices: this itinerary has no accepted quotation.');
-    await expect(main.getByRole('link', { name: 'Back to the referral draft' })).toHaveAttribute('href', /\/app\/quotations\/drafts\//);
+    await expect(main.getByRole('link', { name: 'Back to referral draft' })).toHaveAttribute('href', /\/app\/quotations\/drafts\//);
   });
 
   test('Home: no quotation rows (declutter: Quotations is a hidden area), even with quotation counts in the read', async ({ page }) => {

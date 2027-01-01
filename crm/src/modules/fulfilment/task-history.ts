@@ -90,14 +90,14 @@ export type TaskHistoryKind = (typeof TASK_HISTORY_KINDS)[number];
 
 /** Purchase build: History titles of the kinds added by 20261130000120 (go_ahead_returned carries Accounts' reason as its note). */
 export const PURCHASE_BUILD_HISTORY_TITLE = {
-  rate_request_sent: 'Rate request sent to the supplier',
-  booking_request_sent: 'Booking request sent to the supplier',
-  email_sent: 'E-mail sent from the CRM',
-  email_failed: 'E-mail could not be sent from the CRM',
+  rate_request_sent: 'Rate request sent',
+  booking_request_sent: 'Booking request sent',
+  email_sent: 'Email sent',
+  email_failed: 'Email could not be sent from the CRM',
   // DC3 (contract section 5): the hotel go-ahead is the package approval.
-  go_ahead_requested: 'Waiting for package approval',
+  go_ahead_requested: 'Waiting for Accounts',
   go_ahead_approved: 'Package approved',
-  go_ahead_returned: 'Package returned by Accounts',
+  go_ahead_returned: 'Returned by Accounts',
   cancellation_charge_saved: 'Cancellation charges saved',
 } as const satisfies Partial<Record<TaskHistoryKind, string>>;
 
@@ -109,7 +109,7 @@ export const PURCHASE_BUILD_HISTORY_TITLE = {
  */
 export const FLIGHT_TASK_HISTORY_TITLE = {
   booking_change_applied: 'New booking applied',
-  sectors_entered: 'Flights entered from the screenshot',
+  sectors_entered: 'Flights added from screenshot',
   sector_details_filled: 'Missing flight details filled in',
   change_submitted: 'Flight change sent',
   change_approved: 'Flight change approved',
@@ -117,18 +117,18 @@ export const FLIGHT_TASK_HISTORY_TITLE = {
   change_withdrawn: 'Flight change withdrawn',
   tickets_confirmed: 'Tickets confirmed',
   ticket_corrected: 'Ticket corrected',
-  fare_approval_requested: 'Manager asked to approve the fares',
-  fare_approval_approved: 'Manager approved the fares',
-  fare_approval_returned: 'Manager returned the fares',
-  fare_approval_withdrawn: 'Fare approval request withdrawn',
+  fare_approval_requested: 'Fares sent to Manager',
+  fare_approval_approved: 'Fares approved',
+  fare_approval_returned: 'Fares returned',
+  fare_approval_withdrawn: 'Fare request withdrawn',
   direct_payment_recorded: 'Direct payment recorded',
   payment_requested: 'Supplier payment requested',
-  payment_resubmitted: 'Supplier payment request sent again',
-  payment_cancelled: 'Supplier payment request cancelled',
+  payment_resubmitted: 'Payment request resent',
+  payment_cancelled: 'Payment request cancelled',
   payment_approved: 'Supplier payment approved',
   payment_returned: 'Supplier payment returned',
-  payment_recorded: 'Supplier payment recorded by Accounts',
-  payment_verified: 'Supplier payment verified by Accounts',
+  payment_recorded: 'Supplier payment recorded',
+  payment_verified: 'Supplier payment verified',
 } as const satisfies Partial<Record<TaskHistoryKind, string>>;
 
 /**
@@ -152,10 +152,10 @@ export const VISA_TASK_HISTORY_TITLE = {
   delivered: 'Passport delivered',
   applicant_closed: 'Passenger closed',
   reapplied: 'Applied again',
-  traveller_confirmed: 'Traveller change checked',
+  traveller_confirmed: 'Passenger change checked',
   fee_sent: 'Fee sent to Accounts',
   booking_synced: 'Booking changes received',
-  applicant_back: 'Passenger back on the booking',
+  applicant_back: 'Passenger added back',
 } as const satisfies Partial<Record<TaskHistoryKind, string>>;
 
 /**
@@ -179,7 +179,7 @@ export const PRETOUR_HISTORY_TITLE = {
 } as const satisfies Partial<Record<TaskHistoryKind, string>>;
 
 /** Visa build: "Applied together: {n} travellers" for an applied event with clubSize > 1. */
-export const VISA_APPLIED_TOGETHER_TITLE = 'Applied together: {n} travellers';
+export const VISA_APPLIED_TOGETHER_TITLE = 'Applied together: {n} passengers';
 
 const EventSchema = z.object({
   at: z.string().min(1),

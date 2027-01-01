@@ -16,8 +16,8 @@ export type MessageSettingsTab = (typeof MESSAGE_SETTINGS_TABS)[number];
 export const MESSAGE_SETTINGS_TAB_LABEL: Record<MessageSettingsTab, string> = {
   switches: 'Switches',
   texts: 'Texts',
-  pilot: 'Pilot list',
-  setup: 'Set-up',
+  pilot: 'Trial list',
+  setup: 'Setup',
 };
 
 export function messageSettingsTabHref(tab: MessageSettingsTab): string {
@@ -46,7 +46,7 @@ export function whatsappBlockText(type: MessageType, templates: AdminCustomerMes
   if (enabled) return null;
   const approved = (lang: 'en' | 'hi') => templates.some((t) => t.type === type && t.language === lang && t.status === 'approved');
   if (!approved('en')) return 'WhatsApp has not approved this text yet. Set its status on the Texts tab.';
-  if (!approved('hi')) return 'Not yet: the CRM still checks an unused second text that WhatsApp has not approved. The CRM team must remove that check.';
+  if (!approved('hi')) return 'Not yet. The CRM still checks an unused second text that WhatsApp has not approved. The CRM team must remove that check.';
   return null;
 }
 
@@ -65,6 +65,6 @@ export function withoutHiddenMessages<T extends Pick<AdminCustomerMessages, 'swi
 
 export function switchesSummary(d: Pick<AdminCustomerMessages, 'switches' | 'pilotOnly' | 'pilot' | 'timer'>): string {
   const on = d.switches.filter((s) => s.enabled).length;
-  const pilot = d.pilotOnly ? `pilot list on (${d.pilot.length} ${d.pilot.length === 1 ? 'Deal' : 'Deals'})` : 'pilot list off: every Deal';
+  const pilot = d.pilotOnly ? `trial list on (${d.pilot.length} ${d.pilot.length === 1 ? 'Deal' : 'Deals'})` : 'trial list off: every Deal';
   return `${on} of ${d.switches.length} on · ${pilot} · timer ${d.timer.enabled ? 'on' : 'off'}`;
 }

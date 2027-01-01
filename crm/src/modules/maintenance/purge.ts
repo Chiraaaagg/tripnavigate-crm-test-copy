@@ -12,7 +12,7 @@ export const PURGE_CONFIRM = 'DELETE QUOTATIONS AND ITINERARIES';
 export const PURGE_REASON_MIN = 10;
 export const PURGE_REASON_MAX = 300;
 /** The page's own dry run: it changes nothing and writes no audit row, so a fixed reason is enough. */
-export const PURGE_PREVIEW_REASON = 'Count before the quotation purge (dry run)';
+export const PURGE_PREVIEW_REASON = 'Count before deleting quotations (test only)';
 /** Storage API removes at most this many paths per call. */
 export const STORAGE_BATCH = 100;
 
@@ -112,48 +112,48 @@ export function isNothingToDelete(r: Pick<PurgeReply, 'quotations' | 'quotationV
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 export const PURGE_TEXT = {
-  title: 'Delete old quotations and itineraries',
+  title: 'Delete old quotations',
   intro:
-    'Release step 9. This deletes every quotation, itinerary and referral draft, and their stored files, except those linked to a confirmed booking, which are kept. Bookings stay. Only their link to a quotation is cleared. This cannot be undone.',
-  dryRunTitle: 'What will be deleted',
+    'Deletes quotations, itineraries and referral drafts with no confirmed booking. This cannot be undone.',
+  dryRunTitle: 'To be deleted',
   dryRunNote: 'Counted when this page opened. Nothing has been deleted yet.',
-  nothing: 'Nothing to delete. Anything still in the CRM is kept because it is linked to a confirmed booking.',
-  keptTitle: 'Kept: linked to a confirmed booking',
-  keptNote: 'These quotations, with their itineraries and stored files, stay because a confirmed booking points at them. The owner decides about them at the release.',
-  keptBookingsTitle: 'Bookings that keep their quotation',
+  nothing: 'Nothing to delete. Items linked to a confirmed booking are kept.',
+  keptTitle: 'Kept: confirmed booking',
+  keptNote: 'These stay because a confirmed booking uses them. The owner decides about them later.',
+  keptBookingsTitle: 'Bookings keeping quotation',
   keptWhy: 'Why kept',
   /** Review 1 finding R1-01: only booking drafts are listed here; confirmed bookings keep their link (see kept). */
-  bookingsTitle: 'Bookings whose quotation link will be cleared',
+  bookingsTitle: 'Links to clear',
   bookingsNone: 'No booking draft points at a quotation.',
   /** Review 1 finding R1-10: the purge has run and no stored file is pending. */
-  completedNothing: 'The purge has already run. Nothing is left to delete.',
+  completedNothing: 'Already deleted. Nothing is left to delete.',
   /** R1-10: the purge has run and stored files from it are still pending. */
-  retryNote: 'The purge has already run, so no row is deleted again. Delete permanently only tries these stored files again.',
-  filesTitle: 'Stored files that will be deleted',
+  retryNote: 'Rows are already deleted. Delete permanently only tries these files again.',
+  filesTitle: 'Files to delete',
   filesNone: 'No stored files.',
   formTitle: 'Delete permanently',
-  formNote: 'Only after the owner approved these numbers. One audit record is saved with your name and reason.',
-  reasonLabel: 'Reason, with the owner’s approval',
-  reasonHint: `${PURGE_REASON_MIN} to ${PURGE_REASON_MAX} characters. Saved in the audit record.`,
+  formNote: 'Use only after the owner approved these numbers. Your name and reason are saved.',
+  reasonLabel: 'Reason (owner approved)',
+  reasonHint: `${PURGE_REASON_MIN} to ${PURGE_REASON_MAX} characters, saved on record.`,
   confirmLabel: `Type ${PURGE_CONFIRM} to confirm`,
   button: 'Delete permanently',
   pending: 'Deleting…',
   noAccess: 'Only a Super Admin can open this page.',
-  noAccessSecondStep: 'Only a Super Admin of every company, signed in with the second step, can open this page.',
-  readFailed: 'The counts could not be read just now. Nothing was deleted. Reload the page.',
+  noAccessSecondStep: 'Only a Super Admin of every company with 2-step sign-in can open this.',
+  readFailed: 'The counts did not load. Nothing was deleted. Reload the page.',
   notInstalled: 'The delete command is not installed on this database yet.',
   failedFilesTitle: 'Files that could not be deleted',
   failedFilesNote:
-    'The rows are gone. The CRM keeps this list: open this page again and press Delete permanently to try these files again. Delete these files in Supabase Storage, then tell the CRM team, only if that keeps failing.',
+    'The rows are gone. Open this page again and press Delete permanently for these files.',
 } as const;
 
 export const PURGE_REFUSAL_TEXT: Record<PurgeRefusal, string> = {
   not_super_admin: 'Only a Super Admin can do this. Nothing was deleted.',
-  not_authorized: 'Only a Super Admin of every company, signed in with the second step, can do this. Nothing was deleted.',
+  not_authorized: 'Only a Super Admin of every company, signed in with authenticator, can do this. Nothing deleted.',
   confirm: `Type ${PURGE_CONFIRM} exactly. Nothing was deleted.`,
   reason: `Write a reason of ${PURGE_REASON_MIN} to ${PURGE_REASON_MAX} characters. Nothing was deleted.`,
-  busy: 'Another delete is running or the CRM is busy. Nothing was deleted. Try again in a minute.',
-  done: 'The purge has already run and no stored file is left to delete. Nothing was deleted.',
+  busy: 'Another delete is running or the CRM is busy. Nothing deleted. Try again in a minute.',
+  done: 'Already deleted. Nothing left to delete.',
   not_installed: 'The delete command is not installed on this database yet. Nothing was deleted.',
   failed: 'The CRM could not confirm the delete. Reload this page to see what is left.',
 };
@@ -165,7 +165,7 @@ export function purgeDoneText(r: PurgeReply, files: FileRemoval): string {
   const failed = files.failed.length > 0 ? ` ${plural(files.failed.length, 'file', 'files')} could not be deleted (listed below).` : '';
   if (r.retry) {
     // R1-10: a run after the purge deletes no row; it only retries the stored files left over.
-    return `No rows deleted: the purge ran before. Stored files left from it: ${files.removed} of ${total} deleted.${gone}${failed}`;
+    return `No rows deleted. Files deleted: ${files.removed} of ${total}.${gone}${failed}`;
   }
   const rows = [
     plural(r.quotations, 'quotation', 'quotations'),

@@ -1,18 +1,19 @@
 'use client';
 
-import { createClient } from '@supabase/supabase-js';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { isShownUrgent, isUnread, noticeText, type NoticeInboxDTO, type NoticeItemDTO, type NoticeMarkAction } from '@/modules/notices/contracts';
-import { fetchNoticeHistory, fetchNoticeInbox, fetchRealtimeToken } from '@/modules/notices/feed-client';
+import { defaultFetch, fetchNoticeHistory, fetchNoticeInbox } from '@/modules/notices/feed-client';
 import { groupNotices, type GroupedNotices } from '@/modules/notices/group';
 import { NoticeSessionEnded, startNoticeLive, startNoticeReadOkSignal, type NoticeLiveHandle, type NoticeReadOkSignal } from '@/modules/notices/live';
+import { acquireRealtimeTokens, createRealtimeLinks } from '@/modules/notices/realtime-link';
 import { announcement, decideSound } from '@/modules/notices/sound-policy';
 import { askPopupPermission, popupAlreadyAsked, popupPermission, popupsSupported, showPopups } from '@/modules/notices/popup-browser';
 import { decidePopup, nextPoppedSeq, type PopupPermission } from '@/modules/notices/popup-policy';
-import { audioUnlocked, isSoundLeader, lastPlayedAt, playTone, startSoundLeader, unlockAudio } from './sound';
+import { audioUnlocked, isSoundLeader, lastPlayedAt, playTone, startSoundLeader, stopSoundLeader, unlockAudio } from './sound';
 import { createDeviceAlertsClient } from '@/modules/notices/push-client';
 import type { DeviceAlertsApi } from './device-alerts-types';
+import { setTabPerson } from './person';
 import type { NoticeHistory, NoticesConfig } from './types';
 
 /*
@@ -20,8 +21,10 @@ import type { NoticeHistory, NoticesConfig } from './types';
  * in the sidebar (desktop) and the top bar (phone). Track C's live state
  * machine does the reading: Realtime on this person's staff_notices rows
  * (payload ignored, a debounced re-read through notice_inbox, which re-checks
- * access), a full re-read on every (re)subscribe and tab focus, a 30-second
- * poll, and on failure the last list plus "Notices may be out of date —
+ * access), a full re-read on every (re)subscribe and tab focus, a safety read
+ * after 5 minutes without one, a 30-second poll only while that link is down
+ * and the tab is visible (hidden: the sound and pop-up leader alone, every
+ * 2 minutes), and on failure the last list plus "Notices may be out of date —
  * retrying" with retries after 5 s, 15 s, 60 s, then every 60 s. New notices
  * are announced to screen readers (urgent assertively, at most one every
  * 10 s) and play a sound when the person turned it on (sound-policy).
@@ -34,8 +37,13 @@ import type { NoticeHistory, NoticesConfig } from './types';
  * of the "retrying" text; the first successful probe clears both. Every
  * successful read posts a cross-tab "read ok" signal; an ended tab receiving
  * it probes at once (review 10b finding 1: the person signed in again in
- * another tab, and the ended tab may be the sound / pop-up leader). A tab
- * coming back to view (focus or visibilitychange) probes at once too.
+ * another tab). An ended tab gives the sound / pop-up lead to another tab and
+ * asks for it again when it is back. A tab coming back to view (focus or
+ * visibilitychange) probes at once too.
+ *
+ * Every read says which person the page was made for. When somebody else has
+ * signed in meanwhile (in another tab), the server refuses, the bell is 'ended'
+ * at once and drops the notices it showed (`otherPerson`).
  *
  * Accounts phase 2 (contract 8.4, 8.5): urgent notices also show a desktop
  * pop-up from the same leader tab when the CRM tab is not in front. Sound
@@ -54,6 +62,8 @@ export interface NoticesState {
    * Cleared by the first successful probe.
    */
   sessionEnded: boolean;
+  /** Somebody else is signed in now: sessionEnded is true as well, and no notice or history is shown. */
+  otherPerson: boolean;
   /** Sound is on but the browser has not allowed audio since the page loaded. */
   audioLocked: boolean;
   /** Notice ids whose mark failed twice: "Could not save — try again". */
@@ -135,6 +145,7 @@ function NoticesHost({ config }: { config: NoticesConfig }) {
     inbox: preview?.inbox ?? null,
     stale: !!preview?.outOfDate,
     sessionEnded: false,
+    otherPerson: false,
     audioLocked: !!preview?.audioLocked,
     saveFailed: new Set(),
     popupsOn: preview?.popupsOn ?? popupsOnOf(preview?.inbox),
@@ -201,8 +212,12 @@ function NoticesHost({ config }: { config: NoticesConfig }) {
 
   useEffect(() => {
     if (!hasApi || preview) return;
-    startSoundLeader();
-    let client: ReturnType<typeof createClient> | null = null;
+    const rt = rtRef.current;
+    const tokens = rt ? acquireRealtimeTokens(rt.userId) : null;
+    // One client for as long as this bell is mounted. Never joins without a valid token of this person;
+    // SUBSCRIBED only when the server confirmed the table subscription.
+    const links = rt && tokens ? createRealtimeLinks({ supabaseUrl: rt.supabaseUrl, supabasePublishableKey: rt.supabasePublishableKey, tokens: tokens.source }) : null;
+    let newest: number | null = null;
     let readOk: NoticeReadOkSignal | null = null;
     const handle = startNoticeLive({
       read: async (afterSeq) => {
@@ -210,51 +225,57 @@ function NoticesHost({ config }: { config: NoticesConfig }) {
         if (!current) throw new Error('not available');
         // Track C: reads go through GET /api/notices, never a Server Action, so the
         // poll and catch-up never queue with the page's own actions.
-        const r = await (current.inbox ?? fetchNoticeInbox)(afterSeq);
+        const r = await (current.inbox ? current.inbox(afterSeq) : fetchNoticeInbox(afterSeq, defaultFetch, rt?.userId ?? null));
         if (r.ok) {
           // Tells ended tabs (signed out, then signed in again here) to probe now.
           readOk?.post();
           return r.data;
         }
         // An ended session: the live state machine stops polling after a second one in a row.
-        if (r.code === 'session') throw new NoticeSessionEnded();
+        if (r.code === 'session') throw new NoticeSessionEnded(r.otherPerson);
         // Any other refusal keeps the last list and retries with back-off.
         throw new Error(r.message);
       },
       onState: (s) => {
-        if (s.inbox) onArrived(s.inbox);
+        if (s.otherPerson) setAnnounce({ polite: '', assertive: '' });
+        else if (s.inbox) onArrived(s.inbox);
+        // New notices here: a hidden leader tab without the live link must not wait for its slow read to sound them.
+        const seq = s.inbox?.latestSeq ?? null;
+        if (seq !== null && (newest === null || seq > newest)) {
+          if (newest !== null) readOk?.postNews();
+          newest = seq;
+        }
         setState((prev) => ({
           ...prev,
           loaded: prev.loaded || s.inbox !== null,
-          inbox: s.inbox ?? prev.inbox,
+          // Somebody else is signed in: also drop a list left from before this connection started.
+          inbox: s.otherPerson ? s.inbox : (s.inbox ?? prev.inbox),
           stale: s.stale,
           sessionEnded: s.mode === 'ended',
+          otherPerson: s.otherPerson,
           audioLocked: !!(s.inbox ?? prev.inbox)?.soundOn && !audioUnlocked(),
           // The first read carries the saved pop-up choice; a later local change wins until the next read.
           popupsOn: s.inbox ? popupsOnOf(s.inbox) : prev.popupsOn,
         }));
       },
       subscribe: ({ onChange, onStatus }) => {
-        const rt = rtRef.current;
-        if (!rt || !rtKey) throw new Error('no realtime');
-        // Opened again after an ended session: reuse this tab's client (one auth client per tab).
-        client ??= createClient(rt.supabaseUrl, rt.supabasePublishableKey, { accessToken: async () => (await ((rtRef.current ?? rt).getToken ?? fetchRealtimeToken)().catch(() => null)) ?? '' });
-        const channel = client
-          .channel(`notices-${rt.userId}`)
-          .on('postgres_changes', { event: '*', schema: 'public', table: 'staff_notices', filter: `recipient_user_id=eq.${rt.userId}` }, () => onChange())
-          .subscribe((status) => onStatus(status as Parameters<typeof onStatus>[0]));
-        // Removing the last channel closes the socket too (realtime-js 2.117.2:
-        // channel close -> RealtimeClient._remove -> disconnect after
-        // disconnectOnEmptyChannelsAfterMs, default 2 x 25 s heartbeat), so an
-        // ended tab sends no heartbeats and asks for no token. Library code only;
-        // not covered by a test here (review 10b finding 6: check the request logs on day 1).
-        return () => {
-          void client?.removeChannel(channel);
-        };
+        if (!rt || !links) throw new Error('no realtime');
+        return links.open({
+          topic: `notices-${rt.userId}`,
+          bind: (channel) => {
+            channel.on('postgres_changes', { event: '*', schema: 'public', table: 'staff_notices', filter: `recipient_user_id=eq.${rt.userId}` }, () => onChange());
+          },
+          onStatus,
+        });
       },
+      isHidden: () => document.visibilityState === 'hidden',
+      isLeader: isSoundLeader,
+      // Given back while the session is ended and when this bell goes, so another tab can sound the notices.
+      takeLead: () => startSoundLeader(rt?.userId ?? null),
+      leaveLead: stopSoundLeader,
     });
     live.current = handle;
-    readOk = startNoticeReadOkSignal(() => handle.sessionOk());
+    readOk = startNoticeReadOkSignal(() => handle.sessionOk(), undefined, () => handle.news());
     const onFocus = () => handle.focus();
     const onVisible = () => {
       if (document.visibilityState === 'visible') handle.focus();
@@ -268,9 +289,16 @@ function NoticesHost({ config }: { config: NoticesConfig }) {
       readOk = null;
       handle.stop();
       live.current = null;
-      void client?.removeAllChannels();
+      tokens?.release();
     };
   }, [hasApi, preview, rtKey, onArrived]);
+
+  // The Deals live link checks its token against the same person.
+  const personId = rt?.userId ?? null;
+  useEffect(() => {
+    setTabPerson(personId);
+    return () => setTabPerson(null);
+  }, [personId]);
 
   // After a reload audio is locked: the first click anywhere turns sound back on.
   useEffect(() => {
@@ -441,8 +469,11 @@ function NoticesHost({ config }: { config: NoticesConfig }) {
       if (preview) return preview.history ?? { enabled: true, items: [], nextBefore: null };
       if (!api) return null;
       try {
-        const r = await (api.history ?? fetchNoticeHistory)(beforeSeq);
-        return r.ok ? r.data : null;
+        const r = await (api.history ? api.history(beforeSeq) : fetchNoticeHistory(beforeSeq, defaultFetch, rtRef.current?.userId ?? null));
+        if (r.ok) return r.data;
+        // The bell finds out now too, and drops what it shows.
+        if (r.otherPerson) live.current?.refresh();
+        return null;
       } catch {
         return null;
       }

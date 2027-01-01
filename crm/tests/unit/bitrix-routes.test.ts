@@ -287,7 +287,7 @@ describe('admin actions and status loader', () => {
     expect(revalidatePath).toHaveBeenCalledWith('/app/admin/integration');
 
     userRpc.mockResolvedValue({ data: null, error: { code: '42501', message: 'denied' } });
-    expect((await retryInboxItemAction(idle, form({ inboxId: id }))).message).toMatch(/permission/);
+    expect((await retryInboxItemAction(idle, form({ inboxId: id }))).message).toMatch(/No access/);
     expect((await retryInboxItemAction(idle, form({ inboxId: 'not-a-uuid' }))).status).toBe('error');
   });
 
@@ -298,7 +298,7 @@ describe('admin actions and status loader', () => {
     const { runReconcileNowAction } = await import('@/modules/integration/server/actions');
 
     userRpc.mockResolvedValue({ data: null, error: { code: '42501', message: 'not authorized' } });
-    expect((await runReconcileNowAction(idle, new FormData())).message).toMatch(/permission/);
+    expect((await runReconcileNowAction(idle, new FormData())).message).toMatch(/No access/);
     expect(userRpc).toHaveBeenCalledWith('integration_request_reconcile', {});
     expect(userFrom).not.toHaveBeenCalled();
 
@@ -309,11 +309,11 @@ describe('admin actions and status loader', () => {
     expect(userFrom).not.toHaveBeenCalled();
 
     userRpc.mockResolvedValue({ data: null, error: { code: '55000', message: 'intake is not configured' } });
-    expect((await runReconcileNowAction(idle, new FormData())).message).toMatch(/not configured/);
+    expect((await runReconcileNowAction(idle, new FormData())).message).toMatch(/not set up/);
 
     userRpc.mockResolvedValue({ data: { portalMemberId: MEMBER, allowed: true, retryAfterSeconds: 0 }, error: null });
     userFrom.mockImplementation(() => table({ data: [] }));
-    expect((await runReconcileNowAction(idle, new FormData())).message).toMatch(/not configured/);
+    expect((await runReconcileNowAction(idle, new FormData())).message).toMatch(/not set up/);
 
     userFrom.mockImplementation(() => table({ data: [configRow] }));
     const noCred = await runReconcileNowAction(idle, new FormData());

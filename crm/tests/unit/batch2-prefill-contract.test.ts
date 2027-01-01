@@ -36,7 +36,7 @@ describe('widened codes (Atlas shapes §4)', () => {
   it('every state and reason has plain words', () => {
     for (const s of PREFILL_MARK_STATES) expect(PREFILL_MARK_STATE_TEXT[s].length).toBeGreaterThan(5);
     for (const r of PREFILL_SKIP_REASONS) expect(PREFILL_SKIP_TEXT[r].length).toBeGreaterThan(5);
-    expect(PREFILL_MARK_STATE_TEXT.kept).toBe('From Bitrix, saved, not checked');
+    expect(PREFILL_MARK_STATE_TEXT.kept).toBe('From Bitrix · saved, not checked');
   });
 });
 

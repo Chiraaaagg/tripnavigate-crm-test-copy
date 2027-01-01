@@ -24,10 +24,10 @@ test.describe('B1.2 switches', () => {
   test('rows in words with an icon; the copy row says it is the only setting that writes to Bitrix', async ({ page }) => {
     await open(page, 'b12-admin-switches');
     await expect(rows(page)).toHaveCount(4);
-    await expect(rows(page).nth(0)).toContainText('Read trip facts from Bitrix');
-    await expect(rows(page).nth(0)).toContainText('State: On');
-    await expect(rows(page).nth(1)).toContainText('State: Off');
-    await expect(rows(page).nth(2)).toContainText('Copy ID proofs to the Bitrix deal');
+    await expect(rows(page).nth(0)).toContainText('Bitrix trip details');
+    await expect(rows(page).nth(0)).toContainText('Status: On');
+    await expect(rows(page).nth(1)).toContainText('Status: Off');
+    await expect(rows(page).nth(2)).toContainText('Copy ID proofs');
     // The approval line is once in Settings (R1: on the Overview, no longer repeated by the frame on each area page)
     // and inside every confirm dialog (next test), never on every row.
     await expect(page.locator('main')).not.toContainText('Live changes need the owner’s APPROVE first; write it in the reason.');
@@ -42,31 +42,31 @@ test.describe('B1.2 switches', () => {
   test('switching the copy on: one confirm dialog that says what changes and that open stops close; the reason may be left empty (owner, 18 Nov)', async ({ page }) => {
     await open(page, 'b12-admin-switches');
     const row = page.locator('[data-slot="setting-row"][data-key="bitrix_id_proof_copy"]');
-    const change = row.getByRole('button', { name: 'Change Copy ID proofs to the Bitrix deal' });
+    const change = row.getByRole('button', { name: 'Change Copy ID proofs' });
     await change.click();
-    const dialog = page.getByRole('alertdialog', { name: 'Turn Copy ID proofs to the Bitrix deal on?' });
+    const dialog = page.getByRole('alertdialog', { name: 'Switch Copy ID proofs on?' });
     await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeFocused();
     await expect(dialog).toContainText('This is the only setting that writes to Bitrix.');
     await expect(dialog).toContainText('Switching on also closes 2 open automatic stops with your reason.');
-    await expect(dialog).toContainText('Changing this in the live CRM needs the owner’s APPROVE first. Write it in the reason.');
+    await expect(dialog).toContainText("Changing this in the live CRM needs the owner's APPROVE first. Write it in the reason.");
     // Owner decision, 18 Nov: the reason is optional here too ("No reason given" when left empty).
-    await expect(dialog.getByLabel('Why are you changing it?')).toHaveAccessibleDescription(/Leave it empty, or write 10 to 500 characters/);
+    await expect(dialog.getByLabel('Why are you changing it?')).toHaveAccessibleDescription(/Leave empty, or write 10 to 500 characters/);
     // Escape cancels and puts focus back on Change.
     await page.keyboard.press('Escape');
     await expect(dialog).toHaveCount(0);
     await expect(change).toBeFocused();
     await change.click();
     await dialog.getByLabel('Why are you changing it?').fill('Owner approved the copy on 13 Oct (synthetic).');
-    await dialog.getByRole('button', { name: 'Turn Copy ID proofs to the Bitrix deal on' }).click();
+    await dialog.getByRole('button', { name: 'Switch Copy ID proofs on' }).click();
     await expect(dialog).toHaveCount(0);
-    await expect(row.getByRole('status')).toContainText('Copy ID proofs to the Bitrix deal is now on. Recorded with your name and reason.');
+    await expect(row.getByRole('status')).toContainText('Copy ID proofs is now on. Recorded with your name and reason.');
   });
 
   test('not a Super Admin, or a state that could not be read: Change disabled with the reason, and Not known is never Off', async ({ page }) => {
     await open(page, 'b12-admin-switches-read-only');
-    await expect(rows(page).nth(2)).toContainText('State: Not known');
-    await expect(rows(page).nth(2)).toContainText('The CRM could not read this setting, so it shows as Unknown. Unknown is not Off.');
-    await expect(rows(page).nth(2)).not.toContainText('State: Off');
+    await expect(rows(page).nth(2)).toContainText('Status: Not known');
+    await expect(rows(page).nth(2)).toContainText('This setting is not known, which is not Off.');
+    await expect(rows(page).nth(2)).not.toContainText('Status: Off');
     await expect(page.locator('#bitrix-switches')).toContainText('Only a Super Admin can change this.');
     // Three switches show Change disabled with the reason; the won-only row is read only here (its own card changes it).
     const buttons = page.locator('#bitrix-switches').getByRole('button', { name: 'Change', exact: true });

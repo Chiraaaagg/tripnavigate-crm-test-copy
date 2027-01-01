@@ -107,7 +107,7 @@ describe('quotationToEngineQuote', () => {
     expect(r.input.days).toEqual([{ n: 1, city: null, t: 'Arrive', d: 'Check in and rest.' }]);
     expect(r.internalNotes).toContain('day_plan_partial');
     expect(r.placeholders).not.toContain('City');
-    expect(quotationDayPlanNotice(one, r.input)).toBe('Day plan covers 1 of 6 days. Fine for a summary; the itinerary carries the full plan.');
+    expect(quotationDayPlanNotice(one, r.input)).toBe('Day plan covers 1 of 6 days. That is fine because the itinerary has the full plan.');
 
     const none = quotationToEngineQuote(quotationView());
     if (!none.ok) throw new Error('refused');
@@ -125,7 +125,7 @@ describe('quotationToEngineQuote', () => {
     const o = quotationToEngineQuote(odd);
     if (!o.ok) throw new Error('refused');
     expect(o.placeholders).toContain('Day plan');
-    expect(quotationDayPlanNotice(odd, o.input)).toBe('Day plan covers 1 of 6 days. Fine for a summary; the itinerary carries the full plan.');
+    expect(quotationDayPlanNotice(odd, o.input)).toBe('Day plan covers 1 of 6 days. That is fine because the itinerary has the full plan.');
   });
 
   it('refuses a view carrying a commercial or internal key', () => {

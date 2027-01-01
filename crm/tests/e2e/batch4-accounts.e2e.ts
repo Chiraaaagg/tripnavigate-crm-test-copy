@@ -40,9 +40,9 @@ test.describe('Packages to approve (DA-274, R4, declutter DC4)', () => {
   test('filters are chips (links), the open one is marked and alone carries its count; waiting is the bare address', async ({ page }) => {
     await open(page, 'b4-accounts-to-check');
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Packages to approve');
-    await expect(page.getByRole('main')).toContainText('Approve each package once. That gives the go-ahead for all its hotels.');
+    await expect(page.getByRole('main')).toContainText('Approve each package once for all its hotels.');
     const chips = page.getByRole('navigation', { name: 'Package filters' });
-    const waiting = chips.getByRole('link', { name: /^Waiting for approval/ });
+    const waiting = chips.getByRole('link', { name: /^Waiting for Accounts/ });
     await expect(waiting).toHaveAttribute('aria-current', 'page');
     await expect(waiting).toHaveAttribute('href', '/app/accounts');
     await expect(waiting).toContainText('3');
@@ -52,20 +52,20 @@ test.describe('Packages to approve (DA-274, R4, declutter DC4)', () => {
     await expect(chips.getByRole('link')).toHaveCount(3);
     await expect(page.getByRole('main')).not.toContainText('Receipts to verify');
     await expect(page.getByRole('main')).not.toContainText('second Accounts person');
-    await expect(page.getByRole('table')).toContainText('3 deals · Waiting for approval');
+    await expect(page.getByRole('table')).toContainText('3 Deals · Waiting for Accounts');
     await expect(page.getByRole('main')).not.toContainText('Why are the amounts separate?');
     await pillsHaveIconAndWord(page);
   });
 
   test('the search, chips and row buttons are reachable by keyboard in order', async ({ page }) => {
     await open(page, 'b4-accounts-to-check');
-    const search = page.getByRole('searchbox', { name: 'Find a deal by its reference' });
+    const search = page.getByRole('searchbox', { name: 'Deal reference' });
     await search.focus();
     await page.keyboard.press('Tab');
-    await expect(page.getByRole('search', { name: 'Find a deal' }).getByRole('button', { name: 'Search' })).toBeFocused();
+    await expect(page.getByRole('search', { name: 'Find Deal' }).getByRole('button', { name: 'Search' })).toBeFocused();
     const chips = page.getByRole('navigation', { name: 'Package filters' });
     await page.keyboard.press('Tab');
-    await expect(chips.getByRole('link', { name: /^Waiting for approval/ })).toBeFocused();
+    await expect(chips.getByRole('link', { name: /^Waiting for Accounts/ })).toBeFocused();
     await page.keyboard.press('Tab');
     await expect(chips.getByRole('link', { name: 'Returned to Sales', exact: true })).toBeFocused();
     await page.keyboard.press('Tab');
@@ -77,41 +77,41 @@ test.describe('Packages to approve (DA-274, R4, declutter DC4)', () => {
     const chips = page.getByRole('navigation', { name: 'Package filters' });
     await expect(chips.getByRole('link', { name: /^Returned to Sales/ })).toHaveAttribute('aria-current', 'page');
     await expect(chips.locator('[aria-current="page"]')).toHaveCount(1);
-    await expect(page.getByRole('heading', { name: 'No packages returned to Sales' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'No returned packages' })).toBeVisible();
     await open(page, 'b4-accounts-to-check-receipts');
-    await expect(page.getByRole('navigation', { name: 'Package filters' }).getByRole('link', { name: /^Receipts not checked/ })).toHaveAttribute('aria-current', 'page');
+    await expect(page.getByRole('navigation', { name: 'Package filters' }).getByRole('link', { name: /^Receipts not verified/ })).toHaveAttribute('aria-current', 'page');
     await open(page, 'b4-accounts-to-check-receipts-empty');
-    await expect(page.getByRole('heading', { name: 'No receipts left unchecked' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'All receipts verified' })).toBeVisible();
   });
 });
 
 test.describe('Accounts deal page tabs (DA-15, DA-275, R4, declutter DC4)', () => {
   test('three tab links, the open one marked; only the open tab is on the page', async ({ page }) => {
     await open(page, 'finance-deal-detail--package');
-    const tabs = page.getByRole('navigation', { name: 'Accounts deal sections' });
+    const tabs = page.getByRole('navigation', { name: 'Deal sections' });
     await expect(tabs.getByRole('link')).toHaveText([/^Package$/, /^Receipts/, /^Documents$/]);
     await expect(tabs.getByRole('link', { name: 'Package', exact: true })).toHaveAttribute('aria-current', 'page');
     await expect(page.getByRole('region', { name: 'Package', exact: true })).toBeVisible();
     await expect(page.getByRole('region', { name: 'Billing details', exact: true })).toBeVisible();
     await expect(page.getByRole('region', { name: 'Receipts', exact: true })).toHaveCount(0);
-    await expect(page.getByRole('region', { name: 'Money for this deal' })).toHaveCount(0);
+    await expect(page.getByRole('region', { name: 'Deal money' })).toHaveCount(0);
     await open(page, 'finance-deal-detail--receipts');
-    await expect(page.getByRole('region', { name: 'Money for this deal' })).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Deal money' })).toBeVisible();
     await expect(page.getByRole('region', { name: 'Receipts', exact: true })).toBeVisible();
     await expect(page.getByRole('region', { name: 'Package', exact: true })).toHaveCount(0);
   });
 
   test('the old Money address opens Receipts', async ({ page }) => {
     await open(page, 'finance-deal-detail--money');
-    const tabs = page.getByRole('navigation', { name: 'Accounts deal sections' });
+    const tabs = page.getByRole('navigation', { name: 'Deal sections' });
     await expect(tabs.getByRole('link', { name: /^Receipts/ })).toHaveAttribute('aria-current', 'page');
-    await expect(page.getByRole('region', { name: 'Money for this deal' })).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Deal money' })).toBeVisible();
   });
 
   test('without a tab the page opens on the next action; the header Next has the one primary', async ({ page }) => {
     // The fixture has a receipt this person can verify.
     await open(page, 'finance-deal-detail');
-    const tabs = page.getByRole('navigation', { name: 'Accounts deal sections' });
+    const tabs = page.getByRole('navigation', { name: 'Deal sections' });
     await expect(tabs.getByRole('link', { name: /^Receipts/ })).toHaveAttribute('aria-current', 'page');
     const next = page.locator('[data-slot="next-step"]');
     await expect(next).toContainText('Next: verify receipt R-2026-27-000001 (₹25,000.00, Bank transfer)');
@@ -147,7 +147,7 @@ test.describe('Accounts deal page tabs (DA-15, DA-275, R4, declutter DC4)', () =
     const form = dialog.getByRole('form', { name: 'Approve package' });
     await expect(form.locator('input[name="expectedRowVersion"]')).toHaveValue('1');
     const before = await form.locator('input[name="requestId"]').inputValue();
-    await dialog.getByRole('button', { name: 'Yes, approve package' }).click();
+    await dialog.getByRole('button', { name: 'Approve package' }).click();
     await expect(dialog.getByRole('alert')).toContainText('Design preview: nothing is saved.');
     await expect(dialog).toBeVisible();
     // A known refusal writes nothing, so a fresh request id is issued.
@@ -156,21 +156,21 @@ test.describe('Accounts deal page tabs (DA-15, DA-275, R4, declutter DC4)', () =
 
   test('billing saved after an approval: the package waits again; there is no separate billing check', async ({ page }) => {
     await open(page, 'b4-accounts-deal-billing-after-approval');
-    await expect(page.getByRole('navigation', { name: 'Accounts deal sections' }).getByRole('link', { name: 'Package', exact: true })).toHaveAttribute('aria-current', 'page');
+    await expect(page.getByRole('navigation', { name: 'Deal sections' }).getByRole('link', { name: 'Package', exact: true })).toHaveAttribute('aria-current', 'page');
     const pkg = page.getByRole('region', { name: 'Package', exact: true });
     await expect(pkg).toContainText('Waiting again since the last decision.');
     await expect(pkg.getByRole('button', { name: 'Approve package' })).toBeVisible();
     const billing = page.getByRole('region', { name: 'Billing details', exact: true });
-    await expect(billing).toContainText('Billing not checked yet');
+    await expect(billing).toContainText('Billing not checked');
     await expect(billing.getByRole('button', { name: /Check billing|Mark as checked/ })).toHaveCount(0);
-    await expect(billing).toContainText('Saving after an approval puts the package back to waiting.');
+    await expect(billing).toContainText('Saving after approval needs Package approval again.');
     await expect(page.locator('[data-slot="next-step"]')).toContainText('Next: approve or return the package');
   });
 
   test('Documents tab: ID proofs and private receipt proof files through the audited route only', async ({ page }) => {
     await open(page, 'b4-accounts-deal-documents');
     const main = page.getByRole('main');
-    await expect(main.getByRole('heading', { name: 'Traveller ID proofs' })).toBeVisible();
+    await expect(main.getByRole('heading', { name: 'Passenger ID proofs' })).toBeVisible();
     await expect(main).toContainText('Private. Every view is recorded. Do not copy or forward.');
     const proofs = page.getByRole('region', { name: 'Receipt proof files' });
     await expect(proofs).toContainText('Only Accounts can open them, and every opening is recorded.');
@@ -191,9 +191,9 @@ test.describe('Purchase never reaches Accounts (T-B4-11, T-B4-12)', () => {
     await expect(nav.getByRole('link', { name: 'Packages to approve', exact: true })).toHaveCount(0);
     const main = page.getByRole('main');
     await expect(main.getByRole('heading', { name: 'You do not have access to this page' })).toBeVisible();
-    await expect(main).toContainText('Purchase never sees selling prices');
+    await expect(main).toContainText('Only Accounts staff without the Purchase role can open Accounts.');
     const html = await (await page.request.get('/preview/b4-accounts-purchase-refused')).text();
-    for (const word of ['₹', 'Selling total', 'Payment plan', 'Reported payments', 'Payments reported by Sales', 'Available customer funds', 'Customer money received', 'accounts/files']) {
+    for (const word of ['₹', 'Selling price', 'Payment plan', 'Reported payments', 'Payments reported by Sales', 'Available customer funds', 'Customer money received', 'accounts/files']) {
       expect(html.includes(word), word).toBe(false);
     }
   });

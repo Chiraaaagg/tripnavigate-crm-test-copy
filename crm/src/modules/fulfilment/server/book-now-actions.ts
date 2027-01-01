@@ -70,12 +70,12 @@ type Prev<T> = BookingActionResult<T> | null;
 
 // B0-14: the reassurance stays once at Start booking and in the submit dialog.
 const SAVED = 'Saved.';
-const REVISION_SAVED_TEXT = 'The fixed booking replaced the returned version, which stays in history. Accounts will check it. No new task was created.';
+const REVISION_SAVED_TEXT = 'Booking replaced. Accounts will check it.';
 
 /** Re-render after an action (booking reliability B1-6): draft saves follow the refresh mode; status changes revalidate as before. */
 function revalidateBook(dealId: string, kind: BookRefreshKind): void {
-  if (kind === 'draft_save') {
-    refreshAfterDraftSave();
+  if (kind !== 'status_change') {
+    refreshAfterDraftSave(kind === 'draft_save' ? 'keep_menu_counts' : 'read_menu_counts');
     return;
   }
   revalidatePath(`/app/deals/${dealId}`);
@@ -133,11 +133,11 @@ export async function saveBookCustomerAction(
       requestId: v.requestId,
     });
     revalidateBook(v.dealId, 'draft_save');
-    const billing = result.billing ? ' Billing details sent to Accounts as a proposal; Accounts verifies them.' : '';
+    const billing = result.billing ? ' Billing details sent to Accounts to check.' : '';
     const replay = result.replayed ? ' (already saved; nothing changed)' : '';
     return { ok: true, data: result, message: `${SAVED}${billing}${replay}` };
   } catch (error) {
-    if (isCode(error, 'version_changed') || isCode(error, 'billing_verified')) revalidateBook(v.dealId, 'draft_save');
+    if (isCode(error, 'version_changed') || isCode(error, 'billing_verified')) revalidateBook(v.dealId, 'draft_refused');
     return failWithConflict(error, rpc, v.dealId, CUSTOMER_HINTS);
   }
 }
@@ -159,7 +159,7 @@ export async function saveBookTripAction(_prev: Prev<DraftSaveResult>, formData:
   try {
     trip = await bookingTripSave(rpc, { versionId: v.versionId, expectedRowVersion: v.expectedRowVersion, fields: v.trip });
   } catch (error) {
-    if (isCode(error, 'version_changed')) revalidateBook(v.dealId, 'draft_save');
+    if (isCode(error, 'version_changed')) revalidateBook(v.dealId, 'draft_refused');
     return failWithConflict(error, rpc, v.dealId, TRIP_HINTS);
   }
   try {
@@ -167,10 +167,10 @@ export async function saveBookTripAction(_prev: Prev<DraftSaveResult>, formData:
     revalidateBook(v.dealId, 'draft_save');
     return { ok: true, data: result, message: SAVED };
   } catch (error) {
-    revalidateBook(v.dealId, 'draft_save');
+    revalidateBook(v.dealId, 'draft_refused');
     const refusal = failFrom(error, TRIP_HINTS);
     if (refusal.ok) return refusal;
-    return { ...refusal, message: `Trip details saved. The travellers were not saved: ${refusal.message}` };
+    return { ...refusal, message: `Trip details saved. The passengers were not saved: ${refusal.message}` };
   }
 }
 
@@ -196,7 +196,7 @@ export async function saveBookTravellersAction(_prev: Prev<DraftSaveResult>, for
   } catch (error) {
     const stop = passengerStopFailure(error);
     if (stop) return stop;
-    if (isCode(error, 'version_changed')) revalidateBook(v.dealId, 'draft_save');
+    if (isCode(error, 'version_changed')) revalidateBook(v.dealId, 'draft_refused');
     return failWithConflict(error, rpc, v.dealId, TRAVELLERS_HINTS);
   }
 }
@@ -218,7 +218,7 @@ export async function saveBookTripBlockAction(_prev: Prev<DraftSaveResult>, form
     revalidateBook(v.dealId, 'draft_save');
     return { ok: true, data: result, message: SAVED };
   } catch (error) {
-    if (isCode(error, 'version_changed')) revalidateBook(v.dealId, 'draft_save');
+    if (isCode(error, 'version_changed')) revalidateBook(v.dealId, 'draft_refused');
     return failWithConflict(error, rpc, v.dealId, TRIP_BLOCK_HINTS);
   }
 }
@@ -250,7 +250,7 @@ export async function saveTravellerIdentityAction(
     const message = 'Identity details saved. They are visible only to the people who need them.';
     return { ok: true, data: result, message: deferred ? `${message} Marriage date and passenger phone or email save after the database update.` : message };
   } catch (error) {
-    if (isCode(error, 'version_changed')) revalidateBook(v.dealId, 'draft_save');
+    if (isCode(error, 'version_changed')) revalidateBook(v.dealId, 'draft_refused');
     return failFrom(error, IDENTITY_HINTS);
   }
 }
@@ -268,7 +268,7 @@ export async function saveParticipationAction(_prev: Prev<DraftSaveResult>, form
     revalidateBook(v.dealId, 'draft_save');
     return { ok: true, data: result, message: SAVED };
   } catch (error) {
-    if (isCode(error, 'version_changed')) revalidateBook(v.dealId, 'draft_save');
+    if (isCode(error, 'version_changed')) revalidateBook(v.dealId, 'draft_refused');
     return failWithConflict(error, rpc, v.dealId, PARTICIPATION_HINTS);
   }
 }
@@ -286,7 +286,7 @@ export async function saveBookPriceAction(_prev: Prev<DraftSaveResult>, formData
     revalidateBook(v.dealId, 'draft_save');
     return { ok: true, data: result, message: SAVED };
   } catch (error) {
-    if (isCode(error, 'version_changed')) revalidateBook(v.dealId, 'draft_save');
+    if (isCode(error, 'version_changed')) revalidateBook(v.dealId, 'draft_refused');
     return failWithConflict(error, rpc, v.dealId, PRICE_HINTS);
   }
 }
@@ -304,7 +304,7 @@ export async function saveBookPaymentAction(_prev: Prev<DraftSaveResult>, formDa
     revalidateBook(v.dealId, 'draft_save');
     return { ok: true, data: result, message: SAVED };
   } catch (error) {
-    if (isCode(error, 'version_changed')) revalidateBook(v.dealId, 'draft_save');
+    if (isCode(error, 'version_changed')) revalidateBook(v.dealId, 'draft_refused');
     return failWithConflict(error, rpc, v.dealId, PLAN_HINTS);
   }
 }
@@ -392,7 +392,7 @@ export async function classifyRevisionAction(
     return { ok: true, data: result, message: 'Kind of change saved.' };
   } catch (error) {
     if (isCode(error, 'not_ready')) return fail('not_ready', undefined, `${ERROR_TEXT.not_ready} Nothing has changed from the returned version.`);
-    if (isCode(error, 'version_changed')) revalidateBook(v.dealId, 'draft_save');
+    if (isCode(error, 'version_changed')) revalidateBook(v.dealId, 'draft_refused');
     return failWithConflict(error, rpc, v.dealId, { changeClass: FIELD.changeClass, version: FIELD.versionId });
   }
 }

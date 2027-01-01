@@ -106,24 +106,24 @@ describe('loadWalkthrough and the switch reader', () => {
     expect(off.tours.find((t) => t.key === 'sales')!.steps.map((s) => s.id)[0]).toBe('sales.2');
     const noNeeds = await loadWalkthrough(fakeStaff(ON([], { intakePrompt: false }), ['sales']).staff);
     expect(noNeeds.tours.find((t) => t.key === 'sales')!.steps[0]!.text).toBe(
-      'Tap Drafts, Missing details or Returned to see only those Deals, one at a time. All brings everything back.');
+      'Tap Drafts, Missing details or Returned to see only those Deals. All brings everything back.');
   });
 
   it('phone search Off (from the database reply) drops the mobile-number words; On keeps them', async () => {
     const off = await loadWalkthrough(fakeStaff(ON([], { phoneSearch: false }), ['sales', 'flight', 'visa']).staff);
     const step = (key: string, id: string) => off.tours.find((t) => t.key === key)!.steps.find((s) => s.id === id)!.text;
-    expect(step('everyone', 'everyone.3')).toBe('Type a reference, Bitrix number, customer and trip. You see only what you may already open; numbers stay hidden.');
+    expect(step('everyone', 'everyone.3')).toBe('Type a reference, Bitrix number, or customer and trip. You see only what you can open, and numbers stay hidden.');
     expect(step('sales', 'sales.2')).toBe('Search by reference, Bitrix number, customer and trip.');
     expect(step('flight', 'flight.5')).toBe('Search by Deal, route, branch or colleague.');
     expect(step('visa', 'visa.5')).toBe('Search by Deal, country, branch or colleague.');
     const on = await loadWalkthrough(fakeStaff(ON(), ['sales']).staff);
     expect(on.tours.find((t) => t.key === 'sales')!.steps.find((s) => s.id === 'sales.2')!.text).toBe(
-      "Search by reference, Bitrix number, customer and trip, or a customer's full mobile number.");
+      "Search by reference, Bitrix number, customer and trip, or full mobile number.");
   });
 
-  it('a Purchase person is told "Find a Deal" (no Leads)', async () => {
+  it('a Purchase person is told "Find Deal" (no Leads)', async () => {
     const w = await loadWalkthrough(fakeStaff(ON(), ['purchase']).staff);
-    expect(w.tours.find((t) => t.key === 'everyone')!.steps.find((s) => s.id === 'everyone.3')!.title).toBe('Find a Deal');
+    expect(w.tours.find((t) => t.key === 'everyone')!.steps.find((s) => s.id === 'everyone.3')!.title).toBe('Find Deal');
     expect(w.tours.map((t) => t.key)).toEqual(['everyone', 'purchase']);
   });
 });

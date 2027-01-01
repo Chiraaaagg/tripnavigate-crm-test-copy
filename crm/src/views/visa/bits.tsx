@@ -16,12 +16,12 @@ const STATUS_LOOK: Record<VisaTaskStatus['code'], { tone: StatusTone; icon: Luci
   completed: { tone: 'success', icon: CircleCheck },
 };
 
-/** Status words: the server's text, else contract 8 words from the code and step. */
+/** Status words: contract 8 words from the code and step; the server's text only when the app has no word for them. */
 export function statusWords(s: VisaTaskStatus): string {
-  if (s.text) return s.text;
   if (s.code === 'not_taken') return 'Not taken';
-  if (s.code === 'completed') return 'Completed';
-  return s.step ? STEP_STATUS_TEXT[s.step] : 'In progress';
+  if (s.code === 'completed') return 'Done';
+  const word = s.step ? STEP_STATUS_TEXT[s.step] : undefined;
+  return word ?? (s.text || 'In progress');
 }
 
 export function VisaStatusBadge({ status, label = 'Task status' }: { status: VisaTaskStatus; label?: string }) {
@@ -45,7 +45,7 @@ export interface Chip {
 export function applicantChips(a: VisaApplicant): Chip[] {
   const out: Chip[] = [];
   if (a.removed) out.push({ key: 'removed', text: 'Removed from the booking', tone: 'warning', icon: UserX });
-  if (a.travellerChanged) out.push({ key: 'changed', text: 'Traveller changed', tone: 'warning', icon: RefreshCw });
+  if (a.travellerChanged) out.push({ key: 'changed', text: 'Passenger changed', tone: 'warning', icon: RefreshCw });
   if (a.secondApplication) out.push({ key: 'second', text: 'Second application', tone: 'brand', icon: Repeat2 });
   const decided = a.decision?.outcome;
   if (decided === 'approved') out.push({ key: 'state', text: 'Approved', tone: 'success', icon: CircleCheck });
@@ -75,9 +75,9 @@ export function Chips({ chips, label = 'Passenger status', className }: { chips:
 
 /** Contract 8 words under each step: Completed · "x of y" / Now · Pending. */
 function stepWord(step: VisaStep, current: boolean): string {
-  if (step.done) return 'Completed';
+  if (step.done) return 'Done';
   if (current) return step.of > 1 ? `${step.met} of ${step.of}` : 'Now';
-  return 'Pending';
+  return 'Not started';
 }
 
 /** Line fill as a width class (production CSP forbids inline style attributes). */
@@ -114,7 +114,7 @@ export function VisaStepBar({ steps, taskId }: { steps: VisaStep[]; taskId: stri
   const current = steps.findIndex((s) => !s.done);
   return (
     <div className="rounded-card border border-line bg-card">
-      <div role="region" aria-label="Visa progress, scrolls sideways on small screens" tabIndex={0} className={cn('overflow-x-auto px-3 pt-4.5 pb-3.5', focusRing)}>
+      <div role="region" aria-label="Visa progress, scrolls sideways" tabIndex={0} className={cn('overflow-x-auto px-3 pt-4.5 pb-3.5', focusRing)}>
         <ol aria-label="Visa progress" className="m-0 grid min-w-[33.75rem] list-none grid-cols-5 p-0">
           {steps.map((s, i) => {
             const isCurrent = i === current;

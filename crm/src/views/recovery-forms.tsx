@@ -23,10 +23,10 @@ export function RegisterRecoveryFactorForm({ caseId, initialState }: { caseId: s
       <FormMessage state={state} />
       <input type="hidden" name="caseId" value={caseId} />
       <p id="register-factor-help" className="hint">
-        Use this only after your new authenticator app has been set up and verified in this session.
+        Use only after your new authenticator is set up and verified.
       </p>
       <SubmitButton pendingLabel="Registering…" describedBy="register-factor-help">
-        Get my confirmation code
+        Get code
       </SubmitButton>
     </form>
   );
@@ -52,7 +52,7 @@ export function CopyCodeButton({ code }: { code: string }) {
         Copy code
       </button>{' '}
       <span role="status">
-        {copied === 'done' ? 'Copied.' : copied === 'failed' ? 'Could not copy. Read the code from the screen.' : ''}
+        {copied === 'done' ? 'Copied.' : copied === 'failed' ? 'Not copied. Read the code here.' : ''}
       </span>
     </p>
   );

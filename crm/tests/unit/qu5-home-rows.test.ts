@@ -69,7 +69,7 @@ describe('Purchase: two desk rows from the split counts', () => {
       ['purchaseTasksNew', 'New Purchase tasks', 2, '/app/purchase?show=not_taken', 'Open 2 tasks'],
       ['purchaseTasksMine', 'My Purchase tasks', 3, '/app/purchase?show=mine', 'Open 3 tasks'],
       ['purchaseWaitingForGoAhead', 'Your hotel tasks waiting for package approval', 1, '/app/purchase?show=mine&chip=goahead', 'Open 1 task'],
-      ['purchaseCostsWaitingForManager', 'Your costs waiting for the Manager', 1, '/app/purchase?show=mine&chip=budget', 'Open 1 task'],
+      ['purchaseCostsWaitingForManager', 'Your costs waiting for Manager', 1, '/app/purchase?show=mine&chip=budget', 'Open 1 task'],
     ]);
   });
 

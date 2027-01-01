@@ -66,7 +66,7 @@ export function AccountsSupplierInvoicesPage({
       <PageHeader
         eyebrow="Accounts"
         title="Supplier invoices"
-        description="Original supplier invoices and credit notes that Purchase uploaded. Check the number, date and total against the file, then accept or return it."
+        description="Supplier invoices and credit notes that Purchase uploaded. Check number, date and total against the file, then accept or return."
       />
       <MoneyOutTabs viewer={sectionViewer} currentHref="/app/accounts/supplier-invoices" />
       <ListTabs label="Supplier invoice filters" basePath="/app/accounts/supplier-invoices" current={tab} defaultTab="to_review" tabs={DOCUMENT_TABS.map((key) => ({ key, label: TAB_LABEL[key] }))} />
@@ -76,10 +76,10 @@ export function AccountsSupplierInvoicesPage({
           title={tab === 'to_review' ? 'Nothing to check' : tab === 'missing' ? 'No invoices missing' : 'No supplier invoices yet'}
           description={
             tab === 'to_review'
-              ? 'No uploaded invoice or credit note is waiting for Accounts.'
+              ? 'No invoice or credit note waits for Accounts.'
               : tab === 'missing'
-                ? 'Every confirmed service whose trip has ended has an invoice uploaded.'
-                : 'Purchase uploads invoices and credit notes on a task’s Files tab.'
+                ? 'Every confirmed service of an ended trip has an invoice.'
+                : 'Purchase uploads these on a task\'s Files tab.'
           }
         />
       ) : (
@@ -168,7 +168,7 @@ export function AccountsSupplierInvoicesPage({
                         help="Accept when the number, date, total and GST match the file."
                         ret={{
                           title: `Return ${DOCUMENT_KIND_LABEL[d.kind].toLowerCase()} ${d.number} to ${departmentWord(d.department)}?`,
-                          effect: `It goes back to ${d.uploadedByName ?? 'the colleague who uploaded it'} with your reason, to upload a corrected one.`,
+                          effect: `Returns to ${d.uploadedByName ?? 'the colleague who uploaded it'} with your reason, to upload a corrected one.`,
                           confirmLabel: `Return to ${departmentWord(d.department)}`,
                         }}
                         disabledReason={d.canReview ? undefined : 'Another Accounts colleague checks this. Nobody checks their own upload.'}

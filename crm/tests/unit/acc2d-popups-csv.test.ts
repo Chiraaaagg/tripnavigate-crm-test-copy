@@ -35,7 +35,7 @@ describe('8.4 pop-up policy', () => {
     const d = decidePopup({ ...base, items: [urgent, normal, escalated, done] });
     expect(d).toMatchObject({ show: true, maxSeq: urgent.seq });
     if (d.show) {
-      expect(d.popups).toEqual([{ tag: `tn-notice-${urgent.noticeId}`, body: 'BX-1001 trip cancelled — stop new work', href: '/app/deals/d0000000-0000-4000-8000-000000000001' }]);
+      expect(d.popups).toEqual([{ tag: `tn-notice-${urgent.noticeId}`, body: 'BX-1001 trip cancelled. Stop new work.', href: '/app/deals/d0000000-0000-4000-8000-000000000001' }]);
     }
     expect(decidePopup({ ...base, items: [urgent], lastPoppedSeq: urgent.seq })).toEqual({ show: false, reason: 'nothing' });
     expect(decidePopup({ ...base, items: [urgent], lastPoppedSeq: null })).toEqual({ show: false, reason: 'first_load' });
@@ -114,7 +114,7 @@ describe('declutter package_approved: the hotel count is stored as a number', ()
     const browser = parseNoticeInbox(inbox);
     expect(server.items[0]!.params.status).toBe('2');
     expect(browser?.items[0]!.params.status).toBe('2');
-    expect(noticeText(browser!.items[0]!)).toBe('Package approved. You may book all 2 hotels.');
+    expect(noticeText(browser!.items[0]!)).toBe('Package approved. Book all 2 hotels.');
     for (const status of [-1, 1.5, 1000]) {
       const bad = { ...inbox, items: [{ ...notice, params: { ...notice.params, status } }] };
       expect(NoticeInboxSchema.safeParse(bad).success, `server ${status}`).toBe(false);
@@ -130,19 +130,19 @@ describe('8.3 / 8.6 new kinds: templates and links', () => {
     expect(NOTICE_KINDS).not.toContain('supplier_refund_to_verify');
     const p = { dealReference: 'BX-1001', refNo: 'RF-2026-000001', status: 'returned' };
     const t = (kind: NoticeItemDTO['kind']) => noticeText({ kind, params: p, dealReference: 'BX-1001', department: null });
-    expect(t('refund_to_approve')).toBe('Refund RF-2026-000001 on BX-1001 waiting for your approval');
+    expect(t('refund_to_approve')).toBe('Refund RF-2026-000001 on BX-1001 needs your approval.');
     expect(t('refund_decided')).toBe('Refund RF-2026-000001 on BX-1001 returned');
-    expect(t('refund_payout_due')).toBe('Refund RF-2026-000001 approved — pay it out');
+    expect(t('refund_payout_due')).toBe('Refund RF-2026-000001 approved. Pay the refund.');
     expect(t('refund_paid')).toBe('Refund RF-2026-000001 on BX-1001 paid');
-    expect(t('document_to_release')).toBe('BX-1001: a customer document is ready to release');
+    expect(t('document_to_release')).toBe('BX-1001: bill ready to release.');
     expect(t('document_to_check')).toBe('BX-1001: a released document needs checking');
-    expect(t('credit_note_to_release')).toBe('BX-1001: a credit note is ready to release');
+    expect(t('credit_note_to_release')).toBe('BX-1001: credit note ready to release.');
     expect(t('supplier_refund_due')).toBe('BX-1001: supplier refunds expected');
-    expect(t('cancellation_to_approve')).toBe('Trip cancellation on BX-1001 waiting for your approval');
-    expect(t('flight_charges_to_enter')).toBe('BX-1001 trip cancelled — enter the airline charges');
-    expect(t('visa_cancel_decide')).toBe('BX-1001 trip cancelled — decide on submitted visa applications');
-    expect(t('refund_to_request')).toBe('BX-1001 cancellation approved — request the refund');
-    expect(t('refund_shortfall')).toBe('BX-1001: a reversed payment leaves the customer owing after a refund');
+    expect(t('cancellation_to_approve')).toBe('Trip cancellation on BX-1001 needs your approval.');
+    expect(t('flight_charges_to_enter')).toBe('BX-1001 trip cancelled. Add the airline charges.');
+    expect(t('visa_cancel_decide')).toBe('BX-1001 trip cancelled. Decide on submitted visa applications.');
+    expect(t('refund_to_request')).toBe('BX-1001 cancellation approved. Request the refund.');
+    expect(t('refund_shortfall')).toBe('BX-1001: customer has dues after a refund and a reversed payment.');
   });
 
   it('links open the right screen', () => {

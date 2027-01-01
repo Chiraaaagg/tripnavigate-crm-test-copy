@@ -38,12 +38,12 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
         </a>
         {liveDatabase ? (
           <div className="env-banner print:hidden" role="note">
-            Local production build: connected to the live company database. Changes are real.
+            Local build on the live company database. Changes are real.
           </div>
         ) : appEnv && appEnv !== 'production' ? (
           <div className="env-banner print:hidden" role="note">
-            {appEnv === 'staging' ? 'Staging' : 'Local development'} environment: synthetic data only. Do not
-            enter real customer or traveller information.
+            {appEnv === 'staging' ? 'Staging' : 'Local development'} environment, test data only. Do not type real
+            customer or passenger details.
           </div>
         ) : null}
         {children}

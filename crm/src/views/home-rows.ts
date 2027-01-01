@@ -32,6 +32,8 @@ export interface HomeRow {
   count: number;
   href: string;
   action: string;
+  /** The button opens one record, so it shows `action` as it is and never the count (homeRowButtonText). */
+  opensOne?: boolean;
   icon: LucideIcon;
 }
 
@@ -75,17 +77,17 @@ export const HOME_ROW_LABEL = {
   returnedToMe: 'Returned by Accounts',
   /** missingDetails and draftsToContinue are one row; its count is the drafts, never the two added up. */
   drafts: 'Booking drafts to finish',
-  intakeNeeded: 'Confirmed deals needing a booking',
+  intakeNeeded: 'Confirmed Deals needing a booking',
   acrossRoles: 'Waiting for you across your roles',
   /** Older database (no split counts): the one Purchase row. */
   purchaseQueue: 'Purchase tasks to take or finish',
-  purchaseNotTaken: 'Purchase tasks not taken yet',
+  purchaseNotTaken: 'Purchase tasks not taken',
   /** Issues batch 5 (QU5, contract 4.2): the desk rows split into New tasks and My tasks, each opening its tab. */
   purchaseTasksNew: 'New Purchase tasks',
   purchaseTasksMine: 'My Purchase tasks',
   /** QU5: both are parts of My Purchase tasks, and "Your" says so. */
   purchaseWaitingForGoAhead: 'Your hotel tasks waiting for package approval',
-  purchaseCostsWaitingForManager: 'Your costs waiting for the Manager',
+  purchaseCostsWaitingForManager: 'Your costs waiting for Manager',
   purchaseBookingChanged: 'Bookings changed on your tasks',
   /** Issues batch 2 (PU2, item 21): pre-tour checks due on the person's own Purchase tasks. */
   purchasePretourDue: 'Checks before travel due',
@@ -100,8 +102,8 @@ export const HOME_ROW_LABEL = {
   visaTasksNew: 'New Visa and passport tasks',
   visaTasksMine: 'My Visa and passport tasks',
   packagesToApprove: 'Packages to approve',
-  claimsToProcess: 'Customer payments to check',
-  receiptsToVerify: 'Receipts left unchecked',
+  claimsToProcess: 'Reported payments to check',
+  receiptsToVerify: 'Receipts to verify',
   managerApprovals: 'Approvals waiting for you',
   accountsToPay: PA_HOME_TEXT.accountsToPay,
   accountsBankToCheck: PA_HOME_TEXT.accountsBank,
@@ -129,15 +131,15 @@ const ROW_BUTTON: Partial<Record<HomeRow['key'], readonly [string, string, strin
   managerApprovals: ['Open', 'approval'],
   flightDealsNotTaken: ['Open', 'task'],
   flightBookingChanged: ['Review', 'change'],
-  flightChangesDecided: ['See', 'decision'],
-  flightTravellersNamed: ['See', 'traveller'],
+  flightChangesDecided: ['Open', 'decision'],
+  flightTravellersNamed: ['Open', 'passenger'],
   flightReadyToFinish: ['Finish', 'ticket'],
   salesFlightChangesToDecide: ['Decide', 'change'],
-  salesTravellersToName: ['Name', 'traveller'],
-  visaApplicantsWaitingResult: ['Open', 'traveller'],
+  salesTravellersToName: ['Name', 'passenger'],
+  visaApplicantsWaitingResult: ['Open', 'passenger'],
   visaHandoverPending: ['Finish', 'handover'],
   visaTravellerChanged: ['Review', 'change'],
-  salesVisaResultsToSee: ['See', 'result'],
+  salesVisaResultsToSee: ['Open', 'result'],
   purchaseBookingChanged: ['Review', 'change'],
   purchasePretourDue: ['Open', 'task'],
   // Issues batch 5 (QU5, contract 4.2): the split desk rows and the Notices row.
@@ -162,12 +164,12 @@ const WAITING_BUTTON: Record<string, readonly [string, string, string?]> = {
 
 /**
  * The words on a waiting row's button, named for the count. A row that opens
- * one record ("Open the deal", "Open the task", "Open the oldest") keeps its
+ * one record (`opensOne`: "Open Deal", "Open task", "Open oldest") keeps its
  * words: the count may cover more than that one record. A row with no entry
  * says "Open 3 waiting".
  */
-export function homeRowButtonText(row: Pick<HomeRow, 'key' | 'count' | 'href' | 'action' | 'label'>): string {
-  if (row.action.startsWith('Open the ')) return row.action;
+export function homeRowButtonText(row: Pick<HomeRow, 'key' | 'count' | 'href' | 'action' | 'label' | 'opensOne'>): string {
+  if (row.opensOne) return row.action;
   const path = row.href.split(/[?#]/)[0]!;
   const words = row.key === 'waitingForMe' && row.label !== HOME_ROW_LABEL.acrossRoles ? WAITING_BUTTON[path] : ROW_BUTTON[row.key];
   if (!words) return `Open ${plural(row.count, 'waiting', 'waiting')}`;
@@ -272,6 +274,7 @@ export function supplierPaymentRows(
       count: counts.purchaseReturned,
       href: paTaskHref(counts.purchaseReturnedTaskId),
       action: PA_HOME_TEXT.purchaseReturnedButton,
+      opensOne: true,
       icon: icons.returned,
     });
   }

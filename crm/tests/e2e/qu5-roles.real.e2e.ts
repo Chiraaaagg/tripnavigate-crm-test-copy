@@ -100,7 +100,7 @@ test('QU5 Purchase: Home "New Purchase tasks" opens New tasks with the task', as
   await expect(page).toHaveURL(/\/app\/purchase\?show=not_taken$/);
   const tabs = page.getByRole('navigation', { name: 'Purchase task filters' });
   await expect(tabs.getByRole('link', { name: /^New tasks/ })).toHaveAttribute('aria-current', 'page');
-  await expect(tabs.getByRole('link')).toHaveText([/^New tasks/, /^My tasks/, /^Completed/, /^All/]);
+  await expect(tabs.getByRole('link')).toHaveText([/^New tasks/, /^My tasks/, /^Done/, /^All/]);
   await expect(rowsWith(page, reference).first()).toBeVisible();
   finish(c);
 });
@@ -126,7 +126,7 @@ test('QU5 Flight: Home "New Flight tasks" opens New tasks with the Deal', async 
   await c.click(homeRow(page, 'New Flight tasks'), 'Home row New Flight tasks');
   await expect(page).toHaveURL(/\/app\/flight\?show=not_taken$/);
   const tabs = page.getByRole('navigation', { name: 'Flight task filters' });
-  await expect(tabs.getByRole('link')).toHaveText([/^New tasks/, /^My tasks/, /^Completed/, /^All/]);
+  await expect(tabs.getByRole('link')).toHaveText([/^New tasks/, /^My tasks/, /^Done/, /^All/]);
   await expect(rowsWith(page, reference).first()).toBeVisible();
   finish(c);
 });
@@ -138,7 +138,7 @@ test('QU5 Visa: Home "New Visa and passport tasks" opens New tasks with the task
   await c.click(homeRow(page, 'New Visa and passport tasks'), 'Home row New Visa and passport tasks');
   await expect(page).toHaveURL(/\/app\/visa\?show=not_taken$/);
   const tabs = page.getByRole('navigation', { name: 'Visa and passport task filters' });
-  await expect(tabs.getByRole('link')).toHaveText([/^New tasks/, /^My tasks/, /^Completed/, /^All/]);
+  await expect(tabs.getByRole('link')).toHaveText([/^New tasks/, /^My tasks/, /^Done/, /^All/]);
   await expect(rowsWith(page, reference).first()).toBeVisible();
   finish(c);
 });
@@ -162,13 +162,13 @@ test('QU5 Manager: search the Deal, approve the cost above budget, then Decided 
   const page = await signedIn(browser, 'manager');
   const c = await fromHome(page, 'Manager approves a cost found by search, then checks Decided');
   await c.click(menu(page, 'Approvals'), 'menu Approvals');
-  const search = page.getByRole('search', { name: 'Search by Deal reference' });
-  await c.fill(search.getByRole('searchbox', { name: 'Search by Deal reference' }), reference, 'Deal reference');
+  const search = page.getByRole('search', { name: 'Deal reference' });
+  await c.fill(search.getByRole('searchbox', { name: 'Deal reference' }), reference, 'Deal reference');
   await c.click(search.getByRole('button', { name: 'Search' }), 'Search');
   await expect(page).toHaveURL(new RegExp(`q=${escapeRe(encodeURIComponent(reference))}`));
   const row = rowsWith(page, reference).first();
-  await expect(row.locator('[data-slot="waiting-on"]')).toHaveText('Waiting on: you');
-  await c.click(row.getByRole('button', { name: /^Approve / }), 'Approve the cost above budget');
+  await expect(row.locator('[data-slot="waiting-on"]')).toHaveText('Waiting for you');
+  await c.click(row.getByRole('button', { name: /^Approve / }), 'Approve extra cost');
   await expect(rowsWith(page, reference).getByRole('button', { name: /^Approve/ })).toHaveCount(0);
   await c.click(page.getByRole('navigation', { name: 'Approvals views' }).getByRole('link', { name: 'Decided' }), 'tab Decided');
   await expect(page).toHaveURL(/view=decided/);
@@ -190,14 +190,14 @@ test('QU5 Accounts: Packages to approve and Customer payments both find the Deal
   const page = await signedIn(browser, 'accA');
   const c = await fromHome(page, 'Accounts finds a Deal and its payment by part of the reference');
   await c.click(menu(page, 'Packages to approve'), 'menu Packages to approve');
-  await c.fill(page.getByRole('searchbox', { name: 'Find a deal by its reference' }), part, 'part of the Deal reference');
+  await c.fill(page.getByRole('searchbox', { name: 'Deal reference' }), part, 'part of the Deal reference');
   await c.click(page.getByRole('main').getByRole('button', { name: 'Search', exact: true }).first(), 'Search');
   const lookup = page.locator('main [data-slot="accounts-lookup"]');
   await expect(lookup.getByRole('link', { name: `Open ${reference}` })).toHaveAttribute('href', `/app/accounts/deals/${dealId}`);
 
   await c.click(menu(page, 'Customer payments'), 'menu Customer payments');
-  const form = page.getByRole('search', { name: 'Find a payment by Deal reference' });
-  await c.fill(form.getByRole('searchbox', { name: 'Find a payment by Deal reference' }), part, 'part of the Deal reference');
+  const form = page.getByRole('search', { name: 'Deal reference' });
+  await c.fill(form.getByRole('searchbox', { name: 'Deal reference' }), part, 'part of the Deal reference');
   await c.click(form.getByRole('button', { name: 'Search' }), 'Search');
   await expect(page).toHaveURL(/ref=/);
   const table = page.getByRole('main').getByRole('table');
@@ -213,7 +213,7 @@ test('QU5 Sales: marks the Google review as received, then undoes it', async ({ 
   const page = await signedIn(browser, 'sales');
   const c = await fromHome(page, 'Sales marks the Google review, then undoes it');
   await c.click(menu(page, 'Deals'), 'menu Deals');
-  await c.fill(page.getByRole('searchbox', { name: 'Search deals' }), reference, 'Deal reference');
+  await c.fill(page.getByRole('searchbox', { name: 'Search Deals' }), reference, 'Deal reference');
   await c.click(page.getByRole('button', { name: 'Search', exact: true }), 'Search');
   await c.click(page.getByRole('link', { name: new RegExp(escapeRe(reference)) }).first(), `open Deal ${reference}`);
   await expect(page).toHaveURL(new RegExp(`/app/deals/${dealId}`));
@@ -222,9 +222,9 @@ test('QU5 Sales: marks the Google review as received, then undoes it', async ({ 
   await expect(page).toHaveURL(/tab=overview/);
   const review = page.locator('[data-slot="overview-google-review"]');
   await expect(review).toContainText('Not received yet');
-  await c.click(review.getByRole('button', { name: 'Mark as received' }), 'Mark as received');
-  const dialog = page.getByRole('dialog', { name: 'Mark the Google review as received' });
-  await c.click(dialog.getByRole('button', { name: 'Mark as received' }), 'Mark as received (confirm)');
+  await c.click(review.getByRole('button', { name: 'Mark received' }), 'Mark received');
+  const dialog = page.getByRole('dialog', { name: 'Google review received' });
+  await c.click(dialog.getByRole('button', { name: 'Mark received' }), 'Mark as received (confirm)');
   await expect(review.getByRole('status')).toHaveText('Google review marked as received.');
   await expect(review).toContainText('Received on');
   await c.click(review.getByRole('button', { name: 'Undo' }), 'Undo');

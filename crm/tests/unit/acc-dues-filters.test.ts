@@ -46,7 +46,7 @@ describe('4.4 dues mirror', () => {
 
 describe('AL3 provisional label', () => {
   it('awaiting_review says "Provisional — booking not yet approved by Accounts"', () => {
-    expect(PROVISIONAL_TEXT).toBe('Provisional — booking not yet approved by Accounts');
+    expect(PROVISIONAL_TEXT).toBe('Not final until Accounts approves the booking');
     expect(basisLine({ versionNo: 1, kind: 'awaiting_review', newerVersionPending: false } as never)).toContain(PROVISIONAL_TEXT);
     expect(basisLine({ versionNo: 2, kind: 'approved', newerVersionPending: true } as never)).toMatch(/version 2/i);
   });

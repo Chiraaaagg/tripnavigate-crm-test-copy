@@ -55,7 +55,7 @@ function FareTable({ batch, flightOnly: flightOnlyDeal }: { batch: MoneyBatch; f
   if (!batch.fares?.length) return null;
   // Markup, discount and customer amounts only when the server sent them for this viewer (never shown as ₹0 or blank).
   const flightOnly = flightOnlyDeal && batch.fares.some((f) => typeof f.markupPaise === 'string' || typeof f.customerAmountPaise === 'string');
-  const heads = ['Type', 'Basic', 'K', 'YQ', 'YR', 'Other', 'Supplier / person', ...(flightOnly ? ['Markup', 'Discount', 'Total / person'] : []), 'Count', 'Supplier amount', ...(flightOnly ? ['Customer amount'] : [])];
+  const heads = ['Type', 'Basic', 'K', 'YQ', 'YR', 'Other', 'Cost per person', ...(flightOnly ? ['Markup', 'Discount', 'Total per person'] : []), 'Count', 'Cost', ...(flightOnly ? ['Customer amount'] : [])];
   return (
     <div className="min-w-0 overflow-x-auto rounded-control border border-line" role="region" aria-label={`Fares of batch ${batch.batchNo}`} tabIndex={0}>
       <table className="w-full border-collapse text-sm max-sm:block">
@@ -77,16 +77,16 @@ function FareTable({ batch, flightOnly: flightOnlyDeal }: { batch: MoneyBatch; f
               ['YQ', inr(f.yqPaise)],
               ['YR', inr(f.yrPaise)],
               ['Other', inr(f.otherPaise)],
-              ['Supplier / person', inr(f.supplierPerPersonPaise)],
+              ['Cost per person', inr(f.supplierPerPersonPaise)],
               ...(flightOnly
                 ? ([
                     ['Markup', inr(f.markupPaise)],
                     ['Discount', inr(f.discountPaise)],
-                    ['Total / person', inr(f.totalPerPersonPaise)],
+                    ['Total per person', inr(f.totalPerPersonPaise)],
                   ] as Array<[string, string]>)
                 : []),
               ['Count', String(f.paxCount)],
-              ['Supplier amount', inr(f.supplierAmountPaise)],
+              ['Cost', inr(f.supplierAmountPaise)],
               ...(flightOnly ? ([['Customer amount', inr(f.customerAmountPaise)]] as Array<[string, string]>) : []),
             ];
             return (
@@ -133,18 +133,18 @@ export function CostAndPaymentCard({
         <CardBody className="flex flex-col gap-4">
           {money === 'error' ? (
             <Notice tone="warning" role="status">
-              <p>The cost and payment details did not load. Nothing was changed. Reload the page.</p>
+              <p>Cost and payment details did not load. Nothing was changed. Reload the page.</p>
             </Notice>
           ) : money === null ? (
-            <p className="m-0 text-quiet">Cost and payment are shown to the Flight team, the branch Manager and Accounts.</p>
+            <p className="m-0 text-quiet">Cost and payment are shown to Flight, the Manager and Accounts.</p>
           ) : (
             <>
               <dl className="m-0 grid grid-cols-1 gap-x-4 gap-y-1.5 sm:grid-cols-[minmax(8rem,12rem)_1fr]">
-                <dt className="text-sm font-medium text-quiet">Approved budget</dt>
+                <dt className="text-sm font-medium text-quiet">Budget</dt>
                 <dd className="m-0 tabular-nums text-ink">{budgetText(money.budget.dealPaise)}</dd>
                 {money.batches.length > 0 ? (
                   <>
-                    <dt className="text-sm font-medium text-quiet">Supplier cost so far</dt>
+                    <dt className="text-sm font-medium text-quiet">Cost so far</dt>
                     <dd className="m-0 flex flex-wrap items-center gap-2 tabular-nums text-ink">
                       {inr(money.supplierCostPaise)}
                       {money.overBudget ? (
@@ -162,7 +162,7 @@ export function CostAndPaymentCard({
                   </>
                 ) : null}
               </dl>
-              {money.batches.length === 0 ? <p className="m-0 text-copy">No ticket batch yet. The cost appears here after Confirm tickets.</p> : null}
+              {money.batches.length === 0 ? <p className="m-0 text-copy">No ticket batch yet. The cost shows here after Confirm tickets.</p> : null}
               {money.batches.map((b) => {
                 const paidEarlier = PAID_EARLIER.has(b.payment.state);
                 return (

@@ -76,7 +76,7 @@ describe('requestBlockedReason', () => {
     expect(requestBlockedReason(view(), 'change')).toBeNull();
   });
   it('says who may ask when the viewer cannot', () => {
-    expect(requestBlockedReason(view({ canRequest: false }), 'change')).toMatch(/Sales owner or the branch Manager/);
+    expect(requestBlockedReason(view({ canRequest: false }), 'change')).toMatch(/Sales owner or the Manager/);
   });
   it('separates the change switch from the add / remove switch', () => {
     const v = view({ enabled: false, serviceChangesEnabled: true });
@@ -90,7 +90,7 @@ describe('requestBlockedReason', () => {
     expect(requestBlockedReason(v, 'add_service')).toBe('Change CR-2026-000009 is in progress. Finish or withdraw it first.');
   });
   it('uses the database blockedBy codes, but lets add / remove through before commitment', () => {
-    expect(requestBlockedReason(view({ blockedBy: ['not_committed'] }), 'change')).toMatch(/not committed/);
+    expect(requestBlockedReason(view({ blockedBy: ['not_committed'] }), 'change')).toMatch(/No supplier has confirmed yet/);
     expect(requestBlockedReason(view({ blockedBy: ['not_committed'] }), 'add_service')).toBeNull();
     expect(requestBlockedReason(view({ blockedBy: ['trip_cancelled'] }), 'remove_service')).toMatch(/cancelled/);
   });

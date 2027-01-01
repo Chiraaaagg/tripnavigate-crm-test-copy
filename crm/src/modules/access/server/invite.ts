@@ -3,11 +3,12 @@ import { z } from 'zod';
 import { getAppConfig, isInviteRecipientAllowed } from '@/lib/config';
 import type { FormState } from '@/lib/forms';
 import { createSupabaseAdminClient } from '@/lib/supabase/admin';
+import { UNKNOWN_RESULT_TEXT } from '@/lib/unknown-outcome';
 import type { StaffContext } from '@/modules/identity/server/session';
 
 /** Invite core shared by staff-actions.ts and the Bitrix "Add staff" action (not a server action itself). */
 
-export const DENIED = 'You do not have permission to do that for this staff member or branch.';
+export const DENIED = 'You do not have permission to do that for this person or branch.';
 
 export function dbErrorMessage(error: { code?: string; message?: string }): string {
   switch (error.code) {
@@ -15,18 +16,18 @@ export function dbErrorMessage(error: { code?: string; message?: string }): stri
       return DENIED;
     case '23505':
       return error.message?.includes('already exists')
-        ? 'A staff member with this email already exists.'
+        ? 'This email is already used by another staff account.'
         : 'An open invitation for this email already exists with different access.';
     case '23503':
-      return 'The branch or entity selected does not match.';
+      return 'The branch and company do not match. Choose again.';
     case '22023':
     case '54000':
       return error.message ?? 'The request is not valid.';
     case '23514':
       // Check violations carry table, constraint or id names; never show them.
-      return 'The request is not valid for this staff member, branch or role.';
+      return 'The request is not valid for this person, branch or role.';
     default:
-      return 'The request could not be completed. Please retry.';
+      return UNKNOWN_RESULT_TEXT;
   }
 }
 
@@ -74,7 +75,7 @@ export async function inviteStaff(
 ): Promise<{ state: FormState; userId: string | null }> {
   const parsed = InviteInput.safeParse(input);
   if (!parsed.success) {
-    return { state: { status: 'error', message: 'Enter a valid email, name, branch and role.' }, userId: null };
+    return { state: { status: 'error', message: 'Type a valid email, name, branch and role.' }, userId: null };
   }
   const config = getAppConfig();
   if (!isInviteRecipientAllowed(config, parsed.data.email)) {
@@ -108,7 +109,7 @@ export async function inviteStaff(
   }
   const deliveryId = (requested.data as { deliveryId?: unknown } | null)?.deliveryId;
   if (typeof deliveryId !== 'string') {
-    return { state: { status: 'error', message: 'The request could not be completed. Please retry.' }, userId: null };
+    return { state: { status: 'error', message: UNKNOWN_RESULT_TEXT }, userId: null };
   }
 
   const admin = createSupabaseAdminClient();
@@ -140,10 +141,10 @@ export async function inviteStaff(
   } catch {
     recordFailed = true;
   }
-  const recordNote = recordFailed ? ' The delivery status could not be recorded, so the Staff page may still show it as pending.' : '';
+  const recordNote = recordFailed ? ' Delivery was not recorded, so Staff may still show it as waiting.' : '';
 
   let notice =
-    'Invitation handed to the mail service. Delivery is not confirmed. The person must set a password and enrol an authenticator app.' + recordNote;
+    'Invitation sent. Delivery not confirmed.' + recordNote;
   if (!handed) {
     // A previous attempt (or this one, if its response was lost) may have created the Auth user.
     userId = await findAuthUserIdByEmail(admin, parsed.data.email);
@@ -151,7 +152,7 @@ export async function inviteStaff(
       return {
         state: {
           status: 'error',
-          message: 'Invitation recorded, but we could not confirm whether the mail service accepted the email or whether a sign-in account exists. Check the Staff page before resending.' + recordNote,
+          message: 'Invitation saved, but email or sign-in account is not confirmed. Check the Staff page before resending.' + recordNote,
         },
         userId: null,
       };
@@ -161,15 +162,15 @@ export async function inviteStaff(
         state: {
           status: 'error',
           message: unknownOutcome
-            ? 'Invitation recorded, but we could not confirm whether the mail service accepted the email. Check the Staff page before resending.' + recordNote
-            : 'Invitation recorded, but the mail service did not accept the email. If this repeats, ask the system administrator to check the email (SMTP) settings, then resend.' + recordNote,
+            ? 'Invitation saved, but the email is not confirmed. Check the Staff page before resending.' + recordNote
+            : 'Invitation saved, but the email was not sent. Resend it, or ask your Super Admin.' + recordNote,
         },
         userId: null,
       };
     }
     notice = unknownOutcome
-      ? 'The sign-in account exists and access has been linked. We could not confirm whether an email was sent; use "Resend invitation" if the person did not receive it.' + recordNote
-      : 'The sign-in account already existed; access has been linked. No new email was sent; use "Resend invitation" if needed.' + recordNote;
+      ? 'Access is linked, but the email is not confirmed. Resend the invitation if the person did not get it.' + recordNote
+      : 'Access is linked, but no new email was sent. Resend the invitation if needed.' + recordNote;
   }
   const link = await admin.rpc('link_invitation_user', { p_invitation_id: invitationId, p_user_id: userId });
   if (link.error) {
@@ -177,8 +178,8 @@ export async function inviteStaff(
       state: {
         status: 'error',
         message: handed
-          ? 'Invitation email handed to the mail service, but access could not be linked. Please retry.'
-          : 'Access could not be linked. Please retry.',
+          ? 'Invitation email handed to the mail service, but access could not be linked. Try again.'
+          : 'Access could not be linked. Try again.',
       },
       userId: null,
     };

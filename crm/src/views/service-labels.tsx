@@ -179,15 +179,15 @@ export function serviceNextHref(item: Pick<ServiceItemView, 'department' | 'task
 }
 
 export function serviceNextLinkText(item: Pick<ServiceItemView, 'task' | 'department'>, opts: ServiceLinkOptions = {}): string {
-  if (!item.task) return 'Open intake';
-  if (item.department === 'flight') return opts.canOpenFlightWorkspace ? 'Open the flights' : 'See the flight details';
-  if (item.department === 'visa') return opts.canOpenVisaDesk ? 'Open Visa & Passport task' : 'See the visa details';
+  if (!item.task) return 'Open booking details';
+  if (item.department === 'flight') return opts.canOpenFlightWorkspace ? 'Open flights' : 'Open flight details';
+  if (item.department === 'visa') return opts.canOpenVisaDesk ? 'Open Visa task' : 'Open visa details';
   return 'Open Purchase task';
 }
 
 /** Flight build: flight items say what Flight is doing (contract 7 words), not the hotel "supplier" steps. */
 const FLIGHT_NEXT_STEP_TEXT: Partial<Record<ServiceItemView['nextStep'], string>> = {
-  take_task: 'Waiting for Flight to take it',
+  take_task: 'Not taken by Flight',
   supplier_confirmation: 'Flight is confirming the tickets',
   done: 'Done · ticket issued',
 };
@@ -236,7 +236,7 @@ export function factsSummary(facts: ServiceFacts): string {
     }
     case 'activity': {
       const f = facts.facts;
-      return [f.city, f.date ? shortDate(f.date) : '', f.participants ? plural(f.participants, 'participant', 'participants') : ''].filter(Boolean).join(' · ');
+      return [f.city, f.date ? shortDate(f.date) : '', f.participants ? plural(f.participants, 'passenger', 'passengers') : ''].filter(Boolean).join(' · ');
     }
     case 'flight': {
       const f = facts.facts;
@@ -291,7 +291,7 @@ export function factsLines(facts: ServiceFacts): Array<[string, string]> {
         ['Vehicle', or(f.vehicleType, 'Not set')],
         ['Passengers', or(f.passengers, 'Not set')],
         ['Pick-up time', or(f.pickupTime, 'Not set')],
-        ['Notes', or(f.notes)],
+        ['Remarks', or(f.notes)],
       ];
     }
     case 'activity': {
@@ -300,9 +300,9 @@ export function factsLines(facts: ServiceFacts): Array<[string, string]> {
         ['Activity', or(f.name, 'Not set')],
         ['City', or(f.city, 'Not set')],
         ['Date', formatIsoDate(f.date)],
-        ['Participants', or(f.participants, 'Not set')],
+        ['Passengers', or(f.participants, 'Not set')],
         ['Time', or(f.time, 'Not set')],
-        ['Notes', or(f.notes)],
+        ['Remarks', or(f.notes)],
       ];
     }
     case 'flight': {
@@ -310,19 +310,19 @@ export function factsLines(facts: ServiceFacts): Array<[string, string]> {
       const v2 = f as typeof f & FlightV2Facts;
       if (v2.entryMode === 'screenshot') {
         return [
-          ['Flight', 'From screenshot: book from the attached screenshots'],
-          ['Note for the Flight team', or(v2.screenshotNote)],
+          ['Flight', 'From screenshot: book from the uploaded screenshots'],
+          ['Remarks for Flight', or(v2.screenshotNote)],
           ['Passengers', or(f.passengers, 'Not set')],
           ['Preferences', or(v2.preferences)],
         ];
       }
       return [
-        ['Segments', (f.segments ?? []).length > 0 ? f.segments.map(segmentText).join('; ') : 'Not set'],
+        ['Sectors', (f.segments ?? []).length > 0 ? f.segments.map(segmentText).join('; ') : 'Not set'],
         ...(v2.preferences ? ([['Preferences', v2.preferences]] as Array<[string, string]>) : []),
         ['Passengers', or(f.passengers, 'Not set')],
         ['Preferred time', or(f.preferredTime, 'Not set')],
         ['Cabin', or(f.cabin, 'Not set')],
-        ['Notes', or(f.notes)],
+        ['Remarks', or(f.notes)],
       ];
     }
     case 'visa': {
@@ -338,7 +338,7 @@ export function factsLines(facts: ServiceFacts): Array<[string, string]> {
         [VISA_FACT_LABEL.jurisdiction, f.jurisdiction ? VISA_JURISDICTION_LABEL[f.jurisdiction] : VISA_NOT_DECIDED_TEXT],
         ...(f.jurisdiction === 'yes' ? ([[VISA_FACT_LABEL.jurisdictionPlace, or(f.jurisdictionPlace, 'Not set')]] as Array<[string, string]>) : []),
         [VISA_FACT_LABEL.documentsNeeded, (f.documentsNeeded ?? []).length > 0 ? f.documentsNeeded!.join('; ') : 'None'],
-        ['Notes', or(f.notes)],
+        ['Remarks', or(f.notes)],
       ];
     }
     case 'passport': {
@@ -347,7 +347,7 @@ export function factsLines(facts: ServiceFacts): Array<[string, string]> {
         ['Application type', or(f.applicationType, 'Not set')],
         ['Passport office city', or(f.officeCity, 'Not set')],
         ['Needed by', f.neededBy ? formatIsoDate(f.neededBy) : 'Not set'],
-        ['Notes', or(f.notes)],
+        ['Remarks', or(f.notes)],
       ];
     }
   }

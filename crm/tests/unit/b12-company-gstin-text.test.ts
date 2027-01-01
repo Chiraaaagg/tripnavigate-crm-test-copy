@@ -33,9 +33,9 @@ vi.mock('next/navigation', () => ({
  * and the approved company values only.
  */
 
-const DELHI = 'The company GSTIN for Delhi is not approved yet. Ask Accounts; there is nothing for you to fill in.';
-const DELHI_QUOTE = "This quotation prints a '[GSTIN for Delhi]' mark instead of the company GSTIN, because Accounts has not approved it yet. Ask Accounts before sending it to the customer.";
-const UNKNOWN = 'The branch of this document is not known, so the company GSTIN cannot be printed. Tell the CRM team.';
+const DELHI = 'Company GSTIN for Delhi is not approved yet. Ask Accounts. You do not need to fill in anything.';
+const DELHI_QUOTE = "GSTIN for Delhi is not approved. Ask Accounts before sending this to the customer.";
+const UNKNOWN = 'The branch is not known, so the company GSTIN cannot be printed. Tell the CRM team.';
 
 describe('company GSTIN placeholder helpers', () => {
   it('recognise exactly the labels the identity record makes', () => {
@@ -67,7 +67,7 @@ describe('company GSTIN placeholder helpers', () => {
     // An unknown branch is a data problem for the CRM team, not an Accounts matter.
     expect(companyGstinMissingText('this branch')).toBe(UNKNOWN);
     expect(quotationGstinWarning('this branch')).toBe(UNKNOWN);
-    expect(COMPANY_GSTIN_TEXT.quotationTitle).toBe('Company GSTIN missing on this quotation');
+    expect(COMPANY_GSTIN_TEXT.quotationTitle).toBe('Company GSTIN missing');
     expect(COMPANY_GSTIN_TEXT.notApproved).toContain('{branch}');
   });
 });
@@ -140,10 +140,10 @@ describe('quotation page (lead decision: warn, never block)', () => {
 
   it('Delhi (LD1): no GSTIN warning; unknown branch: the warning is shown and Mark as shared stays available', () => {
     const del = page('DEL');
-    expect(del).not.toContain('Company GSTIN missing on this quotation');
+    expect(del).not.toContain('Company GSTIN missing');
     expect(del).toContain('Mark as shared');
     const t = page(null);
-    expect(t).toContain('Company GSTIN missing on this quotation');
+    expect(t).toContain('Company GSTIN missing');
     expect(t).toContain(UNKNOWN);
     expect(t).toContain('Mark as shared');
   });

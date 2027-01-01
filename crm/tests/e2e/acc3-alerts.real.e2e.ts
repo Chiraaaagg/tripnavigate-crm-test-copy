@@ -52,7 +52,7 @@ test('5. alerts: opt in on a test browser → urgent notice → push sent to the
   expect(await serviceWorkers(so.page)).toEqual([]);
 
   // "Alerts on this device": on for this browser; the device list shows it with a label derived from the browser.
-  await so.page.getByRole('button', { name: /^Turn on alerts on this device/ }).click();
+  await so.page.getByRole('button', { name: /^Switch on alerts on this device/ }).click();
   await expect.poll(async () => (await q<{ n: number }>(`select count(*)::int as n from public.staff_push_devices where user_id = $1 and endpoint = $2
     and status = 'active'`, [USERS.sales.id, endpoint]))[0]!.n).toBe(1);
   expect((await serviceWorkers(so.page)).some((u) => u.endsWith('/sw.js'))).toBe(true);
@@ -67,7 +67,7 @@ test('5. alerts: opt in on a test browser → urgent notice → push sent to the
 
   // "Send a test alert": the fixed body.
   await so.page.getByRole('button', { name: /^Send a test alert/ }).click();
-  await tickUntil(async () => pushBodies(endpoint).some((b) => b.body === 'Test alert — alerts work on this device'), 30_000);
+  await tickUntil(async () => pushBodies(endpoint).some((b) => b.body === 'Test alert. Alerts work on this device.'), 30_000);
 
   // Urgent notice for the Sales owner: the Manager opens a trip cancellation on their Deal (trip_cancelled is urgent).
   const { dealId, reference } = await approvedDeal('ACC3AL', 51, [['hotel', HOTEL]]);

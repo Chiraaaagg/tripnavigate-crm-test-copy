@@ -1,6 +1,6 @@
 'use server';
 
-import { revalidatePath } from 'next/cache';
+import { refresh, revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { sendSupplierEmail } from '@/lib/email/supplier-email';
 import { createSupabaseAdminClient } from '@/lib/supabase/admin';
@@ -95,8 +95,20 @@ import {
 type Prev<T> = ProcurementActionResult<T> | null;
 type Code = ProcurementErrorCode | 'upload_failed' | 'session';
 
-const taskPath = (taskId: string) => `/app/purchase/${taskId}`;
 const SUPPLIERS_PATH = '/app/purchase/suppliers';
+
+/**
+ * Shows the person their own change. refresh() re-renders the page they are on
+ * in this action's answer and drops the pages this browser has already
+ * visited, so the next page (queue, Home, Deal, or Back) is read again.
+ * Nothing under /app is cached on the server, so revalidatePath() added only
+ * one thing: it also emptied the browser's prefetches, and every visible link
+ * was prefetched again. Call it wherever the action changed something, or was
+ * refused because someone else did.
+ */
+function refreshAfterChange(): void {
+  refresh();
+}
 
 type Failure = Extract<ProcurementActionResult<never>, { ok: false }>;
 
@@ -137,11 +149,10 @@ export async function updateSupplierAction(_prev: Prev<{ rowVersion: number }>, 
   if (!supplierId || !rowVersion || !parsed.ok) return fail('invalid_input');
   try {
     const result = await supplierUpdate(asRpcClient(staff.supabase), supplierId, rowVersion, parsed.value);
-    revalidatePath(SUPPLIERS_PATH);
-    revalidatePath(`${SUPPLIERS_PATH}/${supplierId}`);
+    refreshAfterChange();
     return { ok: true, data: { rowVersion: result.rowVersion }, message: 'Supplier saved. Details are still marked not verified.' };
   } catch (error) {
-    if (error instanceof ProcurementCommandError && error.code === 'version_changed') revalidatePath(`${SUPPLIERS_PATH}/${supplierId}`);
+    if (error instanceof ProcurementCommandError && error.code === 'version_changed') refreshAfterChange();
     return failFrom(error);
   }
 }
@@ -154,13 +165,13 @@ export async function addBeneficiaryAction(_prev: Prev<{ revisionNo: number }>, 
   if (!supplierId || !requestId || !parsed.ok) return fail('invalid_input');
   try {
     const result = await supplierAddBeneficiary(asRpcClient(staff.supabase), supplierId, requestId, parsed.value);
-    revalidatePath(`${SUPPLIERS_PATH}/${supplierId}`);
+    refreshAfterChange();
     return {
       ok: true,
       data: { revisionNo: result.revisionNo },
       message: result.created
-        ? `Bank details recorded as revision ${result.revisionNo}. They are not verified.`
-        : `These bank details were already recorded as revision ${result.revisionNo}.`,
+        ? `Bank details saved as version ${result.revisionNo}. They are not verified.`
+        : `These bank details were already saved as version ${result.revisionNo}.`,
     };
   } catch (error) {
     return failFrom(error);
@@ -195,7 +206,7 @@ export async function addQuoteAction(_prev: Prev<AddQuoteData>, formData: FormDa
   if (!taskId || !requestId || !parsed.ok) return fail('invalid_input');
   try {
     const result = await quoteAdd(asRpcClient(staff.supabase), taskId, requestId, parsed.value);
-    revalidatePath(taskPath(taskId));
+    refreshAfterChange();
     return {
       ok: true,
       data: { quoteId: result.quoteId, supplierId: result.supplierId ?? parsed.value.supplierId ?? null, fromHotel: !!parsed.value.supplierHotelId },
@@ -221,7 +232,7 @@ export async function withdrawQuoteAction(_prev: Prev<{ quoteId: string }>, form
   if (!taskId || !quoteId) return fail('invalid_input');
   try {
     await quoteWithdraw(asRpcClient(staff.supabase), quoteId);
-    revalidatePath(taskPath(taskId));
+    refreshAfterChange();
     return { ok: true, data: { quoteId }, message: 'Offer withdrawn. It stays in the history.' };
   } catch (error) {
     return failFrom(error);
@@ -234,14 +245,14 @@ export async function proposeCostAction(_prev: Prev<{ versionNo: number }>, form
   if (!parsed.ok) return fail('invalid_input');
   try {
     const result = await costPropose(asRpcClient(staff.supabase), parsed.value);
-    revalidatePath(taskPath(parsed.value.taskId));
+    refreshAfterChange();
     return {
       ok: true,
       data: { versionNo: result.versionNo },
       message: `Cost proposed as version ${result.versionNo}. Nothing is payable yet.`,
     };
   } catch (error) {
-    if (error instanceof ProcurementCommandError && error.code === 'version_changed') revalidatePath(taskPath(parsed.value.taskId));
+    if (error instanceof ProcurementCommandError && error.code === 'version_changed') refreshAfterChange();
     return failFrom(error);
   }
 }
@@ -286,7 +297,7 @@ export async function uploadPurchaseEvidenceAction(
 
   if (!stored) {
     await evidenceFinish(rpc, begun.evidenceId, false).catch(() => undefined);
-    revalidatePath(taskPath(taskId));
+    refreshAfterChange();
     return fail('upload_failed');
   }
 
@@ -298,7 +309,7 @@ export async function uploadPurchaseEvidenceAction(
     // The finish may have committed: re-read; never delete an object whose outcome is unknown.
     status = await evidenceStatus(rpc, taskId, begun.evidenceId);
   }
-  revalidatePath(taskPath(taskId));
+  refreshAfterChange();
   if (status === 'stored') return { ok: true, data: { evidenceId: begun.evidenceId }, message: 'File uploaded.' };
   if (status === 'failed') return fail('upload_failed');
   return { ok: false, code: 'upload_failed', message: PROCUREMENT_UNKNOWN_OUTCOME_TEXT };
@@ -324,7 +335,7 @@ export async function removePurchaseEvidenceAction(
   if (!taskId || !evidenceId) return fail('invalid_input');
   try {
     await evidenceRemove(asRpcClient(staff.supabase), evidenceId);
-    revalidatePath(taskPath(taskId));
+    refreshAfterChange();
     return { ok: true, data: { evidenceId }, message: 'File removed.' };
   } catch (error) {
     return failFrom(error);
@@ -344,16 +355,15 @@ export async function confirmSupplierAction(
   const { taskId, expectedVersionNo, reference } = parsed.value;
   try {
     const result = await supplierConfirm(asRpcClient(staff.supabase), taskId, expectedVersionNo, reference);
-    revalidatePath(taskPath(taskId));
-    revalidatePath('/app/purchase');
+    refreshAfterChange();
     return {
       ok: true,
       data: { outcome: result.outcome },
-      message: result.outcome === 'created' ? SUPPLIER_CONFIRM_SUCCESS_TEXT : 'The supplier confirmation was already recorded. Nothing changed.',
+      message: result.outcome === 'created' ? SUPPLIER_CONFIRM_SUCCESS_TEXT : 'The supplier confirmation was already added. Nothing changed.',
     };
   } catch (error) {
     if (error instanceof ProcurementCommandError && (error.code === 'version_changed' || error.code === 'not_ready')) {
-      revalidatePath(taskPath(taskId));
+      refreshAfterChange();
     }
     if (error instanceof ProcurementCommandError && error.code === 'not_ready' && error.hint === 'change_waiting') {
       return { ok: false, code: 'not_ready', message: CHANGE_WAITING_TEXT, values };
@@ -377,11 +387,10 @@ export async function verifySupplierAction(_prev: Prev<Outcome>, formData: FormD
   if (!supplierId || !rowVersion) return fail('invalid_input');
   try {
     const result = await supplierVerify(asRpcClient(staff.supabase), supplierId, rowVersion);
-    revalidatePath(SUPPLIERS_PATH);
-    revalidatePath(`${SUPPLIERS_PATH}/${supplierId}`);
+    refreshAfterChange();
     return { ok: true, data: { outcome: result.outcome }, message: result.outcome === 'created' ? A1_TEXT.verifyDone : A1_TEXT.verifyExisting };
   } catch (error) {
-    if (error instanceof ProcurementCommandError && error.code === 'version_changed') revalidatePath(`${SUPPLIERS_PATH}/${supplierId}`);
+    if (error instanceof ProcurementCommandError && error.code === 'version_changed') refreshAfterChange();
     return failFrom(error);
   }
 }
@@ -393,14 +402,14 @@ export async function approveBeneficiaryAction(_prev: Prev<Outcome>, formData: F
   if (!supplierId || !revisionNo) return fail('invalid_input');
   try {
     const result = await supplierApproveBeneficiary(asRpcClient(staff.supabase), supplierId, revisionNo);
-    revalidatePath(`${SUPPLIERS_PATH}/${supplierId}`);
+    refreshAfterChange();
     return {
       ok: true,
       data: { outcome: result.outcome },
       message: result.outcome === 'created' ? A1_TEXT.approveBankDone : A1_TEXT.approveBankExisting,
     };
   } catch (error) {
-    if (error instanceof ProcurementCommandError && error.code === 'version_changed') revalidatePath(`${SUPPLIERS_PATH}/${supplierId}`);
+    if (error instanceof ProcurementCommandError && error.code === 'version_changed') refreshAfterChange();
     return failFrom(error);
   }
 }
@@ -412,14 +421,14 @@ export async function approveOverBudgetAction(_prev: Prev<Outcome>, formData: Fo
   if (!taskId || !versionNo) return fail('invalid_input');
   try {
     const result = await costApproveOverBudget(asRpcClient(staff.supabase), taskId, versionNo);
-    revalidatePath(taskPath(taskId));
+    refreshAfterChange();
     return {
       ok: true,
       data: { outcome: result.outcome },
       message: result.outcome === 'created' ? A1_TEXT.approveCostDone : A1_TEXT.approveCostExisting,
     };
   } catch (error) {
-    if (error instanceof ProcurementCommandError && error.code === 'version_changed') revalidatePath(taskPath(taskId));
+    if (error instanceof ProcurementCommandError && error.code === 'version_changed') refreshAfterChange();
     return failFrom(error);
   }
 }
@@ -430,11 +439,10 @@ export async function releaseTaskAction(_prev: Prev<Outcome>, formData: FormData
   if (!taskId) return fail('invalid_input');
   try {
     const result = await taskRelease(asRpcClient(staff.supabase), taskId);
-    revalidatePath(taskPath(taskId));
-    revalidatePath('/app/purchase');
+    refreshAfterChange();
     return { ok: true, data: { outcome: result.outcome }, message: result.outcome === 'created' ? A1_TEXT.releaseDone : A1_TEXT.releaseExisting };
   } catch (error) {
-    if (error instanceof ProcurementCommandError && error.code === 'task_conflict') revalidatePath(taskPath(taskId));
+    if (error instanceof ProcurementCommandError && error.code === 'task_conflict') refreshAfterChange();
     return failFrom(error);
   }
 }
@@ -447,11 +455,10 @@ export async function reassignTaskAction(_prev: Prev<Outcome>, formData: FormDat
   if (!taskId || !expected || !toUserId) return fail('invalid_input');
   try {
     const result = await taskReassign(asRpcClient(staff.supabase), taskId, expected, toUserId);
-    revalidatePath(taskPath(taskId));
-    revalidatePath('/app/purchase');
+    refreshAfterChange();
     return { ok: true, data: { outcome: result.outcome }, message: result.outcome === 'created' ? A1_TEXT.reassignDone : A1_TEXT.reassignExisting };
   } catch (error) {
-    if (error instanceof ProcurementCommandError && error.code === 'task_conflict') revalidatePath(taskPath(taskId));
+    if (error instanceof ProcurementCommandError && error.code === 'task_conflict') refreshAfterChange();
     return failFrom(error);
   }
 }
@@ -467,11 +474,10 @@ export async function moveFinishedTaskAction(_prev: Prev<Outcome>, formData: For
   if (!taskId || !expected || !toUserId || reason.length < 10 || reason.length > 300) return fail('invalid_input');
   try {
     const result = await taskMoveFinished(asRpcClient(staff.supabase), taskId, expected, toUserId, reason);
-    revalidatePath(taskPath(taskId));
-    revalidatePath('/app/purchase');
+    refreshAfterChange();
     return { ok: true, data: { outcome: result.outcome }, message: result.outcome === 'created' ? A1_TEXT.moveDone : A1_TEXT.moveExisting };
   } catch (error) {
-    if (error instanceof ProcurementCommandError && error.code === 'task_conflict') revalidatePath(taskPath(taskId));
+    if (error instanceof ProcurementCommandError && error.code === 'task_conflict') refreshAfterChange();
     return failFrom(error);
   }
 }
@@ -484,8 +490,6 @@ export async function moveFinishedTaskAction(_prev: Prev<Outcome>, formData: For
 // ---------------------------------------------------------------------------
 
 const GO_AHEAD_PATH = '/app/accounts/go-ahead';
-const APPROVALS_PATH = '/app/approvals';
-const dealPath = (dealId: string) => `/app/deals/${dealId}`;
 
 /** The person's own typed e-mail fields, returned so a refused form can show them again. */
 function emailValues(formData: FormData): Record<string, string> {
@@ -561,7 +565,7 @@ export async function recordRateRequestAction(_prev: Prev<EmailRecordResult>, fo
   }
   let status = recorded.status;
   if (status === 'queued' && recorded.outcome === 'created') status = await deliverQueued(recorded.emailId, input, staff.email);
-  revalidatePath(taskPath(input.taskId));
+  refreshAfterChange();
   return { ok: true, data: { emailId: recorded.emailId, status, outcome: recorded.outcome }, message: emailMessage(status, recorded.outcome) };
 }
 
@@ -577,14 +581,12 @@ export async function sendBookingRequestAction(_prev: Prev<BookingRequestResult>
   try {
     recorded = await bookingRequestSend(rpc, input);
   } catch (error) {
-    if (error instanceof ProcurementCommandError && error.code === 'version_changed') revalidatePath(taskPath(input.taskId));
+    if (error instanceof ProcurementCommandError && error.code === 'version_changed') refreshAfterChange();
     return { ...failFrom(error), values };
   }
   let status = recorded.status;
   if (status === 'queued' && recorded.outcome === 'created') status = await deliverQueued(recorded.emailId, input, staff.email);
-  revalidatePath(taskPath(input.taskId));
-  revalidatePath('/app/purchase');
-  revalidatePath(GO_AHEAD_PATH);
+  refreshAfterChange();
   const base = emailMessage(status, recorded.outcome);
   const message =
     recorded.outcome === 'created' && (status === 'marked_sent' || status === 'sent')
@@ -645,16 +647,14 @@ export async function openTripCancellationAction(_prev: Prev<CancellationResult>
   if (!parsed.ok) return { ...fail('invalid_input'), values };
   try {
     const result = await cancellationOpen(asRpcClient(staff.supabase), parsed.value);
-    revalidatePath(dealPath(parsed.value.dealId));
-    revalidatePath(APPROVALS_PATH);
-    revalidatePath('/app/purchase');
+    refreshAfterChange();
     return {
       ok: true,
       data: { cancellationId: result.cancellationId, status: result.status, rowVersion: result.rowVersion, outcome: result.outcome },
       message: PURCHASE_BUILD_TEXT.tripCancelDone,
     };
   } catch (error) {
-    if (error instanceof ProcurementCommandError && error.code === 'already_decided') revalidatePath(dealPath(parsed.value.dealId));
+    if (error instanceof ProcurementCommandError && error.code === 'already_decided') refreshAfterChange();
     return { ...failFrom(error), values };
   }
 }
@@ -674,8 +674,7 @@ export async function setCancellationChargeAction(
   if (!parsed.ok) return { ...fail('invalid_input'), values };
   try {
     const result = await cancellationChargeSet(asRpcClient(staff.supabase), parsed.value);
-    revalidatePath(taskPath(parsed.value.taskId));
-    revalidatePath(APPROVALS_PATH);
+    refreshAfterChange();
     return {
       ok: true,
       // Track H (11.3): a service removal's charge has no trip cancellation (null id) and names its request.
@@ -684,7 +683,7 @@ export async function setCancellationChargeAction(
       message: result.outcome === 'existing' ? PURCHASE_BUILD_TEXT.chargeExisting : PURCHASE_BUILD_TEXT.chargeSaved,
     };
   } catch (error) {
-    if (error instanceof ProcurementCommandError && error.code === 'version_changed') revalidatePath(taskPath(parsed.value.taskId));
+    if (error instanceof ProcurementCommandError && error.code === 'version_changed') refreshAfterChange();
     return { ...failFrom(error), values };
   }
 }
@@ -697,8 +696,7 @@ export async function sendCancellationChargesAction(_prev: Prev<CancellationResu
   if (!parsed.ok) return fail('invalid_input');
   try {
     const result = await cancellationSend(asRpcClient(staff.supabase), parsed.value);
-    if (taskId) revalidatePath(taskPath(taskId));
-    revalidatePath(APPROVALS_PATH);
+    refreshAfterChange();
     return {
       ok: true,
       data: { cancellationId: result.cancellationId, status: result.status, rowVersion: result.rowVersion, outcome: result.outcome },
@@ -706,7 +704,7 @@ export async function sendCancellationChargesAction(_prev: Prev<CancellationResu
     };
   } catch (error) {
     if (taskId && error instanceof ProcurementCommandError && (error.code === 'version_changed' || error.code === 'not_ready')) {
-      revalidatePath(taskPath(taskId));
+      refreshAfterChange();
     }
     return failFrom(error);
   }
@@ -721,14 +719,14 @@ export async function decideCancellationAction(_prev: Prev<CancellationResult>, 
   if (!parsed.ok) return { ...fail('invalid_input'), values };
   try {
     const result = await cancellationDecide(asRpcClient(staff.supabase), parsed.value);
-    revalidatePath(APPROVALS_PATH);
+    refreshAfterChange();
     return {
       ok: true,
       data: { cancellationId: result.cancellationId, status: result.status, rowVersion: result.rowVersion, outcome: result.outcome },
       message: result.status === 'approved' ? PURCHASE_BUILD_TEXT.chargesApproved : PURCHASE_BUILD_TEXT.chargesReturned,
     };
   } catch (error) {
-    if (error instanceof ProcurementCommandError && (error.code === 'version_changed' || error.code === 'already_decided')) revalidatePath(APPROVALS_PATH);
+    if (error instanceof ProcurementCommandError && (error.code === 'version_changed' || error.code === 'already_decided')) refreshAfterChange();
     return { ...failFrom(error), values };
   }
 }

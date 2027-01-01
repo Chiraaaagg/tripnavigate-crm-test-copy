@@ -67,8 +67,8 @@ export function ChangeRequestsApprovals({
 }) {
   if (page === 'error') {
     return (
-      <Notice tone="warning" role="status" title="Change requests could not be loaded">
-        <p>Nothing was changed. Reload the page.</p>
+      <Notice tone="warning" role="status" title="Change requests did not load">
+        <p>Nothing changed, so reload the page.</p>
       </Notice>
     );
   }
@@ -78,7 +78,7 @@ export function ChangeRequestsApprovals({
         icon={CheckCheck}
         headingLevel={headingLevel}
         title={viewer === 'manager' ? 'No change waiting for you' : 'No change requests'}
-        description={viewer === 'manager' ? 'When a Sales owner asks to change, add or remove a confirmed service, it appears here for your decision.' : 'Change requests on your Deals appear here with their status.'}
+        description={viewer === 'manager' ? 'No change requests waiting for your decision.' : 'No change requests on your Deals yet.'}
       />
     );
   }
@@ -86,7 +86,7 @@ export function ChangeRequestsApprovals({
     <div className="flex flex-col gap-4">
       {viewer !== 'manager' ? (
         <Notice tone="locked">
-          <p>{viewer === 'accounts' ? 'Read only for Accounts. The branch Manager decides.' : 'The branch Manager decides. You see your own Deals here.'}</p>
+          <p>{viewer === 'accounts' ? 'Read only for Accounts, as the Manager decides.' : 'The Manager decides, and you see only your own Deals.'}</p>
         </Notice>
       ) : null}
       <ul className="m-0 flex list-none flex-col gap-3 p-0">
@@ -151,7 +151,7 @@ function ApprovalRow({ r, charges, review, actions, open, headingLevel }: { r: C
         <dd className="m-0 text-ink">{r.kind === 'add_service' ? 'A new service' : itemNosText(r.itemNos)}</dd>
         <dt className="text-quiet">{r.kind === 'add_service' ? 'What to add' : 'What changes'}</dt>
         <dd className="m-0 wrap-anywhere text-ink">{r.changeSummary}</dd>
-        <dt className="text-quiet">Why</dt>
+        <dt className="text-quiet">Reason</dt>
         <dd className="m-0 wrap-anywhere text-ink">{r.reason}</dd>
         <dt className="text-quiet">Asked by</dt>
         <dd className="m-0 text-ink">
@@ -179,14 +179,14 @@ function ApprovalRow({ r, charges, review, actions, open, headingLevel }: { r: C
               recordName={r.refNo}
               action={actions.decide}
               fields={fields}
-              approveLabel="Approve this version"
+              approveLabel="Approve version"
               help={versionNo ? `You approve exactly version ${versionNo} as shown.` : 'You approve exactly the version shown.'}
               // A confirm step before posting, as before the redesign (the approval binds this version).
-              approveConfirm={{ title: `Approve ${r.refNo}?`, effect: approveEffectText(r, versionNo), confirmLabel: 'Approve this version' }}
+              approveConfirm={{ title: `Approve ${r.refNo}?`, effect: approveEffectText(r, versionNo), confirmLabel: 'Approve version' }}
               ret={{
                 title: `Return ${r.refNo}?`,
-                effect: 'The Sales owner sees your reason, fixes the same change version and sends it again, or withdraws it. Nothing changes in the booking.',
-                confirmLabel: 'Return to the Sales owner',
+                effect: 'The Sales owner sees your reason and resends or withdraws. Nothing changes in the booking.',
+                confirmLabel: 'Return to Sales',
                 blockedReason: r.can.return ? null : 'You asked for this change or are not its approver.',
               }}
               approveBlockedReason={blocked}
@@ -195,7 +195,7 @@ function ApprovalRow({ r, charges, review, actions, open, headingLevel }: { r: C
               initialReturnOpen={open?.dialog === 'return'}
             />
           ) : (
-            <p className="m-0 text-sm text-quiet">The branch Manager decides this change.</p>
+            <p className="m-0 text-sm text-quiet">The Manager decides this change.</p>
           )}
         </div>
       ) : null}
@@ -208,7 +208,7 @@ export function RemovalChargesTable({ charges }: { charges: RemovalChargesView |
   if (charges === 'error') {
     return (
       <Notice tone="warning" role="status">
-        <p>The supplier charges could not be loaded. Reload the page before deciding.</p>
+        <p>Supplier charges did not load. Reload the page before deciding.</p>
       </Notice>
     );
   }
@@ -238,10 +238,10 @@ export function RemovalChargesTable({ charges }: { charges: RemovalChargesView |
                 <span className="block text-sm text-quiet">{DEPARTMENT_WORD[s.department]}</span>
               </TableCell>
               <TableCell label="Supplier">{s.supplierName ?? '—'}</TableCell>
-              <TableCell label="Supplier keeps" numeric>
+              <TableCell label="Supplier charges" numeric>
                 {s.complete ? inr(s.supplierKeepsPaise) : '—'}
               </TableCell>
-              <TableCell label="Refund expected" numeric>
+              <TableCell label="Expected refund" numeric>
                 {s.complete ? inr(s.refundExpectedPaise) : '—'}
               </TableCell>
               <TableCell label="Entered">{s.complete ? <StatusBadge tone="success">{s.enteredByName ?? 'Entered'}</StatusBadge> : <StatusBadge tone="warning">Not yet</StatusBadge>}</TableCell>
@@ -250,7 +250,7 @@ export function RemovalChargesTable({ charges }: { charges: RemovalChargesView |
         </TableBody>
       </Table>
       <p className="m-0 text-sm text-copy">
-        Charge to the customer: <strong className="tabular-nums text-ink">{inr(charges.customerChargePaise)}</strong>. Money the customer paid above the new total goes back through an overpayment refund.
+        Customer charge: <strong className="tabular-nums text-ink">{inr(charges.customerChargePaise)}</strong>. Money paid above the new total goes back as a refund.
       </p>
     </section>
   );
@@ -271,7 +271,7 @@ export function ChangeRequestsTabIntro({ count }: { count: number | null }) {
     <div className="flex items-start gap-2">
       <GitCompareArrows aria-hidden="true" className="mt-1.5 size-4 shrink-0 text-faint" />
       <p className="m-0 text-copy">
-        {count === null ? 'Changes, additions and removals of confirmed services.' : `${count} ${count === 1 ? 'request waits' : 'requests wait'} for a decision.`} You see the old and new booking side by side and approve exactly that version; your approval is the only one a change needs. Purchase then reconfirms with the supplier.
+        {count === null ? 'Changes, additions and removals of confirmed services.' : `${count} ${count === 1 ? 'request waits' : 'requests wait'} for a decision.`} You approve exactly this version, and no other approval is needed. Purchase then reconfirms with the supplier.
       </p>
     </div>
   );
@@ -279,13 +279,13 @@ export function ChangeRequestsTabIntro({ count }: { count: number | null }) {
 
 /** What approving a change does, in one paragraph (the row's confirm step and the Details drawer). */
 export function approveEffectText(r: Pick<ChangeRequestListRow, 'kind'>, versionNo: number | null): string {
-  const exact = versionNo ? `You approve exactly version ${versionNo} as shown, with its selling total and payment plan. ` : 'You approve exactly the version shown. ';
+  const exact = versionNo ? `You approve exactly version ${versionNo} as shown, with its selling price and payment plan. ` : 'You approve exactly the version shown. ';
   const then =
     r.kind === 'change'
-      ? 'Purchase then reconfirms with each supplier; the change is applied when every supplier agreed. Your approval stands in for the Accounts review of the new version (no other approval). Cost above budget and the supplier payment rules still apply.'
+      ? 'Purchase asks each supplier, and the change applies when all agree. Your approval replaces the Accounts review, and budget and payment rules stay.'
       : r.kind === 'add_service'
-        ? 'The new service then gets its task in the right department.'
-        : 'The service’s task then closes; money the customer paid above the new total goes back through an overpayment refund.';
+        ? 'The new service then gets its task in the right team.'
+        : 'The service\'s task then closes, and money paid above the new total is refunded.';
   return exact + then;
 }
 
@@ -313,11 +313,11 @@ export function changeApprovalRow(r: ChangeRequestListRow, decide: DecisionActio
       decisionField: 'decision',
       reasonField: 'reason',
       requestIdField: 'requestId',
-      approveConfirm: { title: `Approve ${r.refNo}?`, effect, confirmLabel: 'Approve this version' },
+      approveConfirm: { title: `Approve ${r.refNo}?`, effect, confirmLabel: 'Approve version' },
       ret: {
         title: `Return ${r.refNo}?`,
-        effect: 'The Sales owner sees your reason, fixes the same change version and sends it again, or withdraws it. Nothing changes in the booking.',
-        confirmLabel: 'Return to the Sales owner',
+        effect: 'The Sales owner sees your reason and resends or withdraws. Nothing changes in the booking.',
+        confirmLabel: 'Return to Sales',
         blockedReason: r.can.return ? null : 'You asked for this change or are not its approver.',
       },
       disabledReason: canAct ? null : (blocked ?? 'You cannot decide this one. Another Manager decides.'),
@@ -339,7 +339,7 @@ export function changeApprovalRow(r: ChangeRequestListRow, decide: DecisionActio
             <SummaryRow label={r.kind === 'add_service' ? 'What to add' : 'What changes'}>
               <span className="wrap-anywhere">{r.changeSummary}</span>
             </SummaryRow>
-            <SummaryRow label="Why">
+            <SummaryRow label="Reason">
               <span className="wrap-anywhere">{r.reason}</span>
             </SummaryRow>
             <SummaryRow label="Asked by">

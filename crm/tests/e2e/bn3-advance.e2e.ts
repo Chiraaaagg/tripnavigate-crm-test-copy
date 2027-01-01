@@ -26,7 +26,7 @@ const plan = (page: Page) => main(page).locator('section#plan');
 const dialog = (page: Page) => page.getByRole('dialog');
 const ADVANCE = 'Has this advance been received?';
 const SINGLE = 'Has this payment been received?';
-const PREFILLED = 'Amount filled in from instalment 1. Check it against what the customer actually paid.';
+const PREFILLED = 'Filled from instalment 1, so check it against what the customer paid.';
 const pdf = (name = 'synthetic-proof.pdf') => ({ name, mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4 synthetic payment proof') });
 
 async function settled(page: Page) {
@@ -61,7 +61,7 @@ test.describe('The advance question after the first plan save', () => {
     const d = dialog(page);
     await expect(d.getByRole('heading', { name: ADVANCE })).toBeVisible();
     await expect(d).toContainText('Advance: ₹10,000, due');
-    await expect(d).toContainText('It counts as paid only after Accounts checks it.');
+    await expect(d).toContainText('It counts only after Accounts verifies it.');
     await settled(page);
     await expect(d.getByRole('button', { name: 'Not yet' })).toBeFocused();
     expect(await axe(page)).toEqual([]);
@@ -70,7 +70,7 @@ test.describe('The advance question after the first plan save', () => {
   test('one instalment: "Has this payment been received?"', async ({ page }) => {
     await open(page, 'bn3-advance-plan');
     const p = plan(page);
-    await p.getByRole('button', { name: 'Pay in full (one instalment)' }).click();
+    await p.getByRole('button', { name: 'Pay in full' }).click();
     await p.locator('#payment-1-due').fill('2026-10-12');
     await leaveRows(page);
     await expect(dialog(page).getByRole('heading', { name: SINGLE })).toBeVisible({ timeout: 15_000 });
@@ -131,34 +131,34 @@ test.describe('Report a payment with a proof file', () => {
   test('the file box is optional, named and described; a wrong file is refused before sending', async ({ page }) => {
     await open(page, 'bn3-advance-plan');
     await main(page).locator('details#sec-claim > summary').click();
-    const file = main(page).getByLabel('Proof of payment (optional)');
+    const file = main(page).getByLabel('Payment proof (optional)');
     await expect(file).toHaveAttribute('type', 'file');
     await expect(file).toHaveAttribute('accept', 'application/pdf,image/jpeg,image/png,image/webp');
-    await expect(main(page)).toContainText('Only Sales on this deal, the branch Manager and Accounts can open it.');
+    await expect(main(page)).toContainText('Only Sales on this Deal, the Manager and Accounts can open it.');
     await file.setInputFiles({ name: 'synthetic-note.txt', mimeType: 'text/plain', buffer: Buffer.from('synthetic') });
     await expect(main(page)).toContainText('Use a PDF, JPG, PNG or WebP file up to 4 MB. Nothing was uploaded.');
     await expect(file).toHaveAttribute('aria-invalid', 'true');
   });
 
-  test('"Send to Accounts" with a file answers "with the proof"', async ({ page }) => {
+  test('"Report payment" with a file answers "with the proof"', async ({ page }) => {
     await open(page, 'bn3-advance-plan');
     await main(page).locator('details#sec-claim > summary').click();
     const card = main(page).locator('details#sec-claim');
-    await card.getByLabel('How they paid').selectOption('cash');
-    await card.getByLabel('Amount ₹').fill('10000');
+    await card.getByLabel('Payment mode').selectOption('cash');
+    await card.getByLabel('Amount (₹)').fill('10000');
     await card.getByLabel('Paid by').fill('Sample Customer A');
-    await card.getByLabel('Proof of payment (optional)').setInputFiles(pdf());
-    await card.getByRole('button', { name: 'Send to Accounts' }).click();
-    await expect(card).toContainText('Sent to Accounts with the proof. It is not money until Accounts checks it.', { timeout: 15_000 });
+    await card.getByLabel('Payment proof (optional)').setInputFiles(pdf());
+    await card.getByRole('button', { name: 'Report payment' }).click();
+    await expect(card).toContainText('Sent to Accounts with proof. It is not money until Accounts verifies it.', { timeout: 15_000 });
   });
 
   test('the "proof failed" answer keeps the report and says to attach it again', async ({ page }) => {
     await open(page, 'bn3-advance-proof-failed');
     await main(page).locator('details#sec-claim > summary').click();
     const card = main(page).locator('details#sec-claim');
-    await card.getByLabel('Proof of payment (optional)').setInputFiles(pdf());
-    await card.getByRole('button', { name: 'Send to Accounts' }).click();
-    await expect(card).toContainText('Sent to Accounts. The proof file did not upload. Attach it again on the payment below.', { timeout: 15_000 });
+    await card.getByLabel('Payment proof (optional)').setInputFiles(pdf());
+    await card.getByRole('button', { name: 'Report payment' }).click();
+    await expect(card).toContainText('Sent to Accounts, but the proof did not upload. Upload it again on the payment below.', { timeout: 15_000 });
   });
 });
 
@@ -174,7 +174,7 @@ test.describe('Proofs on a reported payment', () => {
     await expect(files.getByRole('button', { name: 'Remove sample-upi-screenshot.png' })).toBeVisible();
     await files.getByRole('button', { name: 'Remove sample-upi-screenshot.png' }).click();
     await expect(main(page).getByRole('alert')).toHaveCount(0);
-    const attach = main(page).getByLabel('Attach proof');
+    const attach = main(page).getByLabel('Upload proof');
     await expect(attach).toHaveAttribute('type', 'file');
     // While Remove is on its way the file box is disabled and a chosen file is ignored (one action at a time);
     // the next choice is made once the remove has answered, as a person would.
@@ -191,7 +191,7 @@ test.describe('Proofs on a reported payment', () => {
     const files = main(page).getByRole('list', { name: 'Proof files' });
     await expect(files.getByRole('link', { name: 'sample-upi-screenshot.png' })).toBeVisible();
     await expect(files.getByRole('button', { name: /Remove/ })).toHaveCount(0);
-    await expect(main(page).getByLabel('Attach proof')).toHaveCount(0);
+    await expect(main(page).getByLabel('Upload proof')).toHaveCount(0);
   });
 });
 
@@ -202,14 +202,14 @@ test.describe('Accounts check card', () => {
     await expect(card).toContainText('Proof from Sales');
     await expect(card.getByRole('link', { name: 'sample-upi-screenshot.png' })).toHaveAttribute('href', /^\/app\/bookings\/claim-proof\//);
     await expect(card.getByRole('link', { name: 'sample-bank-statement-line.pdf' })).toBeVisible();
-    await expect(card).toContainText('attached by Synthetic Sales Delhi A');
+    await expect(card).toContainText('uploaded by Synthetic Sales Delhi A');
   });
 
   test('without a proof: "None attached"', async ({ page }) => {
     await open(page, 'bn3-advance-accounts-none');
     const card = main(page).getByRole('article').first();
     await expect(card).toContainText('Proof from Sales');
-    await expect(card).toContainText('None attached');
+    await expect(card).toContainText('None uploaded');
     await expect(card.getByRole('link')).toHaveCount(0);
   });
 });

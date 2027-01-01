@@ -132,11 +132,11 @@ export function documentIdentity(branchCode: string | null | undefined, ph: Plac
 // ---------------------------------------------------------------------------
 
 export const COMPANY_GSTIN_TEXT = {
-  notApproved: 'The company GSTIN for {branch} is not approved yet. Ask Accounts; there is nothing for you to fill in.',
-  quotationTitle: 'Company GSTIN missing on this quotation',
-  quotationWarning: "This quotation prints a '[GSTIN for {branch}]' mark instead of the company GSTIN, because Accounts has not approved it yet. Ask Accounts before sending it to the customer.",
+  notApproved: 'Company GSTIN for {branch} is not approved yet. Ask Accounts. You do not need to fill in anything.',
+  quotationTitle: 'Company GSTIN missing',
+  quotationWarning: "GSTIN for {branch} is not approved. Ask Accounts before sending this to the customer.",
   /** The document's branch is unknown: not an Accounts matter (a data problem for the CRM team). */
-  unknownBranch: 'The branch of this document is not known, so the company GSTIN cannot be printed. Tell the CRM team.',
+  unknownBranch: 'The branch is not known, so the company GSTIN cannot be printed. Tell the CRM team.',
   /** Short notes for the made-documents list. */
   listNotApproved: 'company GSTIN not approved',
   listUnknownBranch: 'company GSTIN not printed (branch not known)',

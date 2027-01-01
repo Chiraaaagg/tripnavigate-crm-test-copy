@@ -42,12 +42,14 @@ type Prev<T> = BookingActionResult<T> | null;
 
 /**
  * Re-render after an action (booking reliability B1-6): attach and remove
- * follow the refresh mode (one refresh per upload action, after its finish);
- * the Bitrix copy retry revalidates as before.
+ * follow the refresh mode (one refresh per upload action, after its finish).
+ * A stored or removed file leaves the menu counts out, also on an accepted
+ * booking: no menu count looks at ID proofs (speed work, 1 January 2027).
+ * The Bitrix copy retry revalidates as before.
  */
 function revalidateBook(dealId: string, kind: BookRefreshKind): void {
-  if (kind === 'draft_save') {
-    refreshAfterDraftSave();
+  if (kind !== 'status_change') {
+    refreshAfterDraftSave(kind === 'draft_save' ? 'keep_menu_counts' : 'read_menu_counts');
     return;
   }
   revalidatePath(`/app/deals/${dealId}/book`);
@@ -67,7 +69,7 @@ export async function uploadTravellerIdProofAction(
   if (staff === SESSION_ENDED) return fail('session');
   const parsed = parseIdProofUploadForm(formData);
   if (!parsed.ok) return fail('invalid_input', parsed.fields);
-  const { dealId, travellerSeq, requestId, consent } = parsed.value;
+  const { dealId, travellerSeq, requestId, consent, shownName } = parsed.value;
   if (!consent) return fail('consent_required', [ID_PROOF_FIELD.consent]);
   const file = formData.get(FIELD.file);
   if (!(file instanceof Blob) || file.size === 0 || file.size > ID_PROOF_MAX_BYTES) {
@@ -89,6 +91,7 @@ export async function uploadTravellerIdProofAction(
       mime: check.mime,
       sizeBytes: check.sizeBytes,
       sha256: check.sha256,
+      shownName,
     });
   } catch (error) {
     const refusal = failFrom(error, { requestId: FIELD.requestId, seq: ID_PROOF_FIELD.travellerSeq, consent: ID_PROOF_FIELD.consent, file: FIELD.file });
@@ -102,7 +105,7 @@ export async function uploadTravellerIdProofAction(
   // An exact retry (same request id): never upload or finish twice. The first
   // request owns the upload; a second click must not mark a good upload failed.
   if (begun.outcome === 'existing') {
-    revalidateBook(dealId, 'draft_save');
+    revalidateBook(dealId, begun.status === 'stored' ? 'draft_save' : 'draft_refused');
     if (begun.status === 'stored') return { ok: true, data: { fileId: begun.fileId, travellerSeq, status: 'stored' }, message: ID_PROOF_TEXT.alreadyUploaded };
     if (begun.status === 'pending_upload') return fail('upload_failed', undefined, ID_PROOF_TEXT.stillUploading);
     if (begun.status === 'removed') return fail('upload_failed', undefined, ID_PROOF_TEXT.travellerChanged);
@@ -127,7 +130,7 @@ export async function uploadTravellerIdProofAction(
     // The finish may have committed; never claim an outcome we did not see.
     status = null;
   }
-  revalidateBook(dealId, 'draft_save');
+  revalidateBook(dealId, status === 'stored' ? 'draft_save' : 'draft_refused');
   if (status === 'stored') return { ok: true, data: { fileId: begun.fileId, travellerSeq, status: 'stored' }, message: ID_PROOF_TEXT.uploaded };
   if (status === 'failed') return fail('upload_failed');
   return fail('upload_failed', undefined, UNKNOWN_OUTCOME_TEXT);
@@ -148,8 +151,12 @@ export async function removeTravellerIdProofAction(
     revalidateBook(dealId, 'draft_save');
     return { ok: true, data: result, message: ID_PROOF_TEXT.removed };
   } catch (error) {
+    // Batch 1 release 2: a file of the accepted booking stays while a fix or a change is open.
+    if (error instanceof BookingCommandError && error.code === 'traveller_identity_locked' && error.hintKeys.includes('accepted_file')) {
+      return { ok: false, code: 'traveller_identity_locked', message: ID_PROOF_TEXT.acceptedFileKept };
+    }
     const refusal = failFrom(error, { fileId: ID_PROOF_FIELD.fileId });
-    if (!refusal.ok && refusal.code === 'version_changed') revalidateBook(dealId, 'draft_save');
+    if (!refusal.ok && refusal.code === 'version_changed') revalidateBook(dealId, 'draft_refused');
     if (!refusal.ok && refusal.code === 'deal_removed') return { ...refusal, message: ID_PROOF_TEXT.dealRemoved };
     return refusal;
   }

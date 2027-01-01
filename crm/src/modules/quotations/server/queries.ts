@@ -23,7 +23,7 @@ type Staff = Pick<StaffContext, 'supabase'>;
 export const QUOTATIONS_NOT_INSTALLED = 'not_installed' as const;
 type Load<T> = Promise<T | null | typeof QUOTATIONS_NOT_INSTALLED>;
 
-const RETRY = 'Could not load the quotation. Please retry.';
+const RETRY = 'Quotation did not load. Try again.';
 
 function refusedAsNull(error: unknown): boolean {
   return error instanceof QuotationCommandError && (error.code === 'not_authorized' || error.code === 'not_found');

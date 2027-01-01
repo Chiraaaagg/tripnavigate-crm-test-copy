@@ -12,6 +12,7 @@ import { Notice } from '@/components/ui/notice';
 import { Select } from '@/components/ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Textarea } from '@/components/ui/textarea';
+import { refusalTitle } from '@/lib/unknown-outcome';
 import { refusalMessage, refusedField, todayIst, useDeskCommand, useRefusedControl, type DeskResult } from '@/views/accounts-desk/desk-kit';
 import { dayText, inr } from '@/views/accounts-desk/labels';
 import { Hidden, type DecisionAction } from '@/views/accounts/supplier-forms';
@@ -115,7 +116,7 @@ export function MakeTallyFilePanel({
       <Hidden fields={{ requestId: make.requestId }} />
       {refused ? (
         <div id={summaryId}>
-          <ErrorSummary title={make.state && !make.state.ok ? 'No file was made' : 'The check did not run'} description={refusalMessage(refused)} focusOnMount={!refusedField(refused)} items={target ? [{ fieldId: target.id, text: `Check: ${target.label}` }] : []}>
+          <ErrorSummary title={refusalTitle(refused, make.state && !make.state.ok ? 'No file was made' : 'The check did not run')} description={refusalMessage(refused)} focusOnMount={!refusedField(refused)} items={target ? [{ fieldId: target.id, text: `Check: ${target.label}` }] : []}>
             <p className="m-0 mt-[0.25rem] text-sm">Your choices are still here.</p>
           </ErrorSummary>
         </div>
@@ -153,7 +154,7 @@ export function MakeTallyFilePanel({
             </li>
           ))}
         </ul>
-        <p className="m-0 mt-1.5 text-sm text-quiet">Never in the file: customer bills, supplier bills, GST invoice references, receipt reversals and company-paid expenses. Enter those in Tally by hand.</p>
+        <p className="m-0 mt-1.5 text-sm text-quiet">Never in the file: customer bills, supplier bills, GST invoice numbers, receipt reversals and company-paid expenses. Type those in Tally by hand.</p>
       </fieldset>
       {branches.length > 1 ? (
         <fieldset className="m-0 border-0 p-0">
@@ -245,7 +246,7 @@ function FilePreview({ preview }: { preview: TallyFilePreview }) {
         {needsMapping ? (
           <p>
             <Link href={TALLY_MAPPING_HREF} className="font-semibold text-brand-strong underline underline-offset-4">
-              Open Tally ledger mapping
+              Open Tally mapping
             </Link>
           </p>
         ) : null}

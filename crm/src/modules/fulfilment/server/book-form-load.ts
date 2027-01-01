@@ -1,8 +1,10 @@
 import 'server-only';
+import { isDeskOnlyViewer } from '@/modules/deals/workspace';
 import type { StaffContext } from '@/modules/identity/server/session';
 import { toBookingFormVM, maskViewChecklist, type BookingFormStep, type BookingFormVM } from '../booking-form-vm';
 import type { BookNowView } from '../contracts';
 import { BOOK_NOW_NOT_INSTALLED, loadBookNowWithRecord } from './book-now';
+import type { ServicePricesRead } from '../service-prices-commands';
 import { loadServicePricesRead } from './service-prices-load';
 
 /**
@@ -24,6 +26,11 @@ import { loadServicePricesRead } from './service-prices-load';
  * service" read runs beside booking_form_get; it sets vm.pricingModel and,
  * for a model 2 version, vm.servicePrices. It is never called for anyone
  * else (and the database would return null for them anyway).
+ *
+ * Speed work (1 January 2027): the parts start together with booking_form_get
+ * (loadBookNowWithRecord `together`) and the price read starts once the form
+ * and the Deal are known, so the form waits twice instead of four times. A
+ * person who holds only desk roles keeps the one-after-the-other order.
  */
 
 type Staff = Pick<StaffContext, 'supabase' | 'access'>;
@@ -44,10 +51,17 @@ export async function loadBookingForm(
   dealId: string,
   opts: { step: BookingFormStep | null; ownerText: string | null },
 ): Promise<BookingFormRead | null | typeof BOOK_NOW_NOT_INSTALLED> {
-  const loaded = await loadBookNowWithRecord(staff, dealId);
+  const prices: { read: Promise<ServicePricesRead | null> | null } = { read: null };
+  const loaded = await loadBookNowWithRecord(staff, dealId, {
+    together: !isDeskOnlyViewer(staff.access.memberships.map((m) => m.roleCode)),
+    onKnown: ({ form, commercialAllowed }) => {
+      // Never throws (loadServicePricesRead answers null on any failure), so an unused read is harmless.
+      if (commercialAllowed && form.version) prices.read = loadServicePricesRead(staff, dealId);
+    },
+  });
   if (loaded === null || loaded === BOOK_NOW_NOT_INSTALLED) return loaded;
   const view = maskViewChecklist(loaded.view, loaded.commercialAllowed);
-  const servicePricesRead = loaded.commercialAllowed && view.version !== null ? await loadServicePricesRead(staff, dealId) : null;
+  const servicePricesRead = await prices.read;
   const vm = toBookingFormVM({
     view,
     form: loaded.form,

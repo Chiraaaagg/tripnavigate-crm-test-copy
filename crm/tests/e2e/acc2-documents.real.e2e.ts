@@ -83,8 +83,8 @@ test('1. Bills opens for Accounts and the Manager; the Documents tab holds the r
   await acc.page.goto(`/app/accounts/deals/${dealId}?tab=documents`);
   await expect(acc.page.locator('[data-slot="accounts-deal-tab"]')).toHaveAttribute('data-tab', 'documents');
   await expect(acc.page.getByRole('heading', { name: 'Receipt proof files' })).toBeVisible();
-  await expect(acc.page.getByRole('heading', { name: 'Customer documents' })).toBeVisible();
-  await expect(acc.page.getByRole('button', { name: /^Create draft Advance Invoice/ })).toHaveCount(0);
+  await expect(acc.page.getByRole('heading', { name: 'Customer bills' })).toBeVisible();
+  await expect(acc.page.getByRole('button', { name: /^Make draft Advance Invoice/ })).toHaveCount(0);
   const accMenu = acc.page.locator('nav[aria-label="Main"]');
   await expect(accMenu.getByRole('link', { name: /^Bills(,|$)/ })).toHaveAttribute('href', '/app/accounts/documents');
   await expect(accMenu.getByRole('link', { name: /^Customer documents(,|$)/ })).toHaveCount(0);
@@ -114,7 +114,7 @@ test('1. Bills opens for Accounts and the Manager; the Documents tab holds the r
         // The Deal's Documents tab keeps the receipt proofs; the Customer documents card goes with Bills.
         await s.page.goto(`/app/accounts/deals/${dealId}?tab=documents`);
         await expect(s.page.getByRole('heading', { name: 'Receipt proof files' })).toBeVisible();
-        await expect(s.page.getByRole('heading', { name: 'Customer documents' })).toHaveCount(0);
+        await expect(s.page.getByRole('heading', { name: 'Customer bills' })).toHaveCount(0);
       }
       await s.ctx.close();
     }

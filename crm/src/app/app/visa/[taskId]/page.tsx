@@ -103,7 +103,7 @@ export default async function VisaTaskRoute({ params, searchParams }: { params: 
               id="work-payments"
               taskId={ws.taskId}
               data={paymentsMade}
-              agreedLabel="Fees for all travellers"
+              agreedLabel="Fees, all passengers"
               context={`${kind} · ${ws.dealReference}`}
               payees={[]}
               actions={PAYMENTS_MADE_ACTIONS}

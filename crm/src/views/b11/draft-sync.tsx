@@ -421,7 +421,7 @@ export function useSectionForm<T>(o: SectionFormOptions<T>) {
   const submit = useCallback(
     async (options: { refresh: boolean }) => {
       const form = formEl.current;
-      if (!form) return { ok: false, code: 'unexpected', message: 'This part of the form is not on screen.' } as UiResult;
+      if (!form) return { ok: false, code: 'unexpected', message: 'This part is not on screen' } as UiResult;
       return run(new FormData(form), options);
     },
     [run],

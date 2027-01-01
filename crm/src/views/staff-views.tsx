@@ -29,12 +29,12 @@ export function MyAccessView({ memberships, grants }: { memberships: MembershipL
   return (
     <>
       <h1>My access</h1>
-      <p>Your role gives access to deals you own or are assigned to. Anything wider must be granted explicitly.</p>
+      <p>You see only Deals you own or are assigned to.</p>
       <table>
         <caption>Branch memberships</caption>
         <thead>
           <tr>
-            <th scope="col">Legal entity</th>
+            <th scope="col">Company</th>
             <th scope="col">Branch</th>
             <th scope="col">Role</th>
           </tr>
@@ -52,16 +52,16 @@ export function MyAccessView({ memberships, grants }: { memberships: MembershipL
           ))}
         </tbody>
       </table>
-      <h2 className="mt-2">Wider access grants</h2>
+      <h2 className="mt-2">Extra access</h2>
       {grants.length === 0 ? (
-        <p role="status">You have no wider access grants.</p>
+        <p role="status">You have no extra access.</p>
       ) : (
         <table>
-          <caption className="visually-hidden">Wider access grants</caption>
+          <caption className="visually-hidden">Extra access</caption>
           <thead>
             <tr>
               <th scope="col">Access</th>
-              <th scope="col">Scope</th>
+              <th scope="col">Where</th>
               <th scope="col">Reason</th>
               <th scope="col">Expires</th>
             </tr>

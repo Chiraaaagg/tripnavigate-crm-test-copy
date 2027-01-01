@@ -101,7 +101,7 @@ describe('server applies the same rule when saving typed values (item 06)', () =
       expect(p.ok).toBe(false);
       expect(p.ok ? [] : p.fields).toEqual([`${B.segmentArriveTime}[0]`]);
     }
-    expect(ARRIVAL_TIME_PROBLEM).toMatch(/same as the departure time/);
+    expect(ARRIVAL_TIME_PROBLEM).toMatch(/equals departure time/);
   });
 
   it('stores the next day for an earlier arrival time with no arrival date, as the form does (the 2 live overnight legs stay saveable)', () => {

@@ -192,8 +192,8 @@ test('2-11. package journey through notices, money, closed addresses, return blo
   // The Deal's Receipts tab shows the checked receipt and the money figures count it.
   await accA.page.goto(`/app/accounts/deals/${dealId}?tab=receipts`);
   const receiptRow = accA.page.getByRole('table', { name: /Customer receipts/ }).locator('tbody').filter({ hasText: rec.receiptNo });
-  await expect(receiptRow.locator('td[data-label="Status"]')).toContainText('Received');
-  await expect(accA.page.getByRole('region', { name: 'Money for this deal' })).toContainText('₹10,000.00');
+  await expect(receiptRow.locator('td[data-label="Status"]')).toContainText('Verified');
+  await expect(accA.page.getByRole('region', { name: 'Deal money' })).toContainText('₹10,000.00');
   // 6. Declutter: the Dues, Tally and Accounts records addresses cannot be opened.
   for (const path of ['/app/accounts/dues?status=all', '/app/accounts/records', '/app/accounts/tally?method=csv']) {
     await accA.page.goto(path);
@@ -279,7 +279,7 @@ test('8. after a real supplier confirmation the Accounts return is refused with 
   // Declutter DC4: the old Review tab is the Package tab (the old `?tab=review` address opens it too).
   await acc.page.goto(`/app/accounts/deals/${dealId}?tab=review`);
   await expect(acc.page.locator('[data-slot="accounts-deal-tab"]')).toHaveAttribute('data-tab', 'package');
-  await expect(acc.page.getByText(/ask the branch Manager to start a cancellation/).first()).toBeVisible();
+  await expect(acc.page.getByText(/Ask the Manager to start a cancellation/).first()).toBeVisible();
   await expect(acc.page.getByRole('button', { name: /^return/i })).toHaveCount(0);
   await acc.ctx.close();
 });

@@ -89,7 +89,7 @@ function bookView(over: Omit<Partial<BookNowView>, 'version'> & { version?: Vers
   } as BookNowView;
 }
 
-const blocking = { blocking: true } as BookNowView['checklist'][number];
+const blocking = { code: 'missing_acceptance_proof', section: 'payment', blocking: true, owner: 'sales', text: 'Synthetic', itemNos: [], travellerSeqs: [] } as unknown as BookNowView['checklist'][number];
 
 function input(over: Partial<DealBookingInput> = {}): DealBookingInput {
   return {
@@ -152,14 +152,15 @@ describe('one primary action per Deal state (copy §16.3)', () => {
       state: 'not_started',
       word: 'Not started',
       primary: null,
-      next: 'Sales on this deal or the branch Manager starts the booking',
+      next: 'the Sales owner or Manager starts the booking',
     },
     {
       id: 'DA-23',
       input: input({ book: ok(bookView({ version: { status: 'draft' }, checklist: [blocking, blocking] })) }),
       state: 'in_progress',
       word: 'Booking in progress',
-      primary: { kind: 'continue_booking', label: 'Continue booking', href: `/app/deals/${DEAL_ID}/book` },
+      // Straight to the step the overview would redirect to (speed work, 1 January 2027).
+      primary: { kind: 'continue_booking', label: 'Continue booking', href: `/app/deals/${DEAL_ID}/book/finish` },
       next: 'finish 2 things',
     },
     {
@@ -175,7 +176,7 @@ describe('one primary action per Deal state (copy §16.3)', () => {
       input: input({ book: ok(bookView({ version: { status: 'confirmed' }, accountsReview: { status: 'pending', reviewedAt: null, reason: null, reasonHidden: false } })) }),
       state: 'waiting_for_accounts',
       word: 'Waiting for Accounts',
-      primary: { kind: 'view_booking', label: 'View booking', href: `/app/deals/${DEAL_ID}/book` },
+      primary: { kind: 'view_booking', label: 'Open booking', href: `/app/deals/${DEAL_ID}/book` },
       next: 'Accounts checks the booking',
     },
     {
@@ -185,7 +186,7 @@ describe('one primary action per Deal state (copy §16.3)', () => {
       }),
       state: 'returned',
       word: 'Returned by Accounts',
-      primary: { kind: 'fix_and_send_again', label: 'Fix and send again', href: `/app/deals/${DEAL_ID}/book` },
+      primary: { kind: 'fix_and_send_again', label: 'Fix and resend', href: `/app/deals/${DEAL_ID}/book` },
       next: 'fix what Accounts asked for',
     },
     {
@@ -205,7 +206,7 @@ describe('one primary action per Deal state (copy §16.3)', () => {
       }),
       state: 'being_arranged',
       word: 'Being arranged',
-      primary: { kind: 'see_team_tasks', label: 'See team tasks', href: `/app/deals/${DEAL_ID}?tab=services` },
+      primary: { kind: 'see_team_tasks', label: 'Open team tasks', href: `/app/deals/${DEAL_ID}?tab=services` },
       next: 'waiting for Purchase to arrange the services',
     },
     {
@@ -215,7 +216,7 @@ describe('one primary action per Deal state (copy §16.3)', () => {
       }),
       state: 'all_confirmed',
       word: 'All services confirmed',
-      primary: { kind: 'view_booking', label: 'View booking', href: `/app/deals/${DEAL_ID}/book` },
+      primary: { kind: 'view_booking', label: 'Open booking', href: `/app/deals/${DEAL_ID}/book` },
       next: 'Nothing waiting.',
     },
     {
@@ -223,8 +224,8 @@ describe('one primary action per Deal state (copy §16.3)', () => {
       input: input({ book: ok(bookView({ dealNotActive: true, canEdit: false, version: { status: 'draft' } })) }),
       state: 'lost',
       word: 'Lost in Bitrix',
-      primary: { kind: 'view_booking', label: 'View booking', href: `/app/deals/${DEAL_ID}/book` },
-      next: 'nothing while the deal is lost or rejected in Bitrix',
+      primary: { kind: 'view_booking', label: 'Open booking', href: `/app/deals/${DEAL_ID}/book` },
+      next: 'nothing while the Deal is lost or rejected in Bitrix',
     },
     {
       id: 'DA-29 without a booking',
@@ -232,7 +233,7 @@ describe('one primary action per Deal state (copy §16.3)', () => {
       state: 'lost',
       word: 'Lost in Bitrix',
       primary: null,
-      next: 'nothing while the deal is lost or rejected in Bitrix',
+      next: 'nothing while the Deal is lost or rejected in Bitrix',
     },
     {
       id: 'DA-30',
@@ -240,7 +241,7 @@ describe('one primary action per Deal state (copy §16.3)', () => {
       state: 'hotel_legacy',
       word: 'Hotel booking',
       primary: { kind: 'open_hotel_booking', label: 'Open hotel booking', href: `/app/deals/${DEAL_ID}?tab=services#hotel-booking` },
-      next: 'see the hotel booking under Services and tasks',
+      next: 'open the hotel booking in Services and tasks',
     },
     {
       id: 'DA-31',
@@ -248,7 +249,7 @@ describe('one primary action per Deal state (copy §16.3)', () => {
       state: 'could_not_load',
       word: 'Could not load',
       primary: null,
-      next: 'Booking did not load. Nothing was changed. Reload the page.',
+      next: 'Booking did not load. Reload the page.',
     },
   ];
 
@@ -278,17 +279,17 @@ describe('one primary action per Deal state (copy §16.3)', () => {
 
   it('non-actor Next lines name who may act (copy §16.10 DA-21a, DA-113; lead ruling on the fix predicate)', () => {
     const start = dealPrimaryAction(input({ book: ok(bookView({ canEdit: false })) }));
-    expect(start.next.text).toBe('Sales on this deal or the branch Manager starts the booking');
+    expect(start.next.text).toBe('the Sales owner or Manager starts the booking');
     const draft = dealPrimaryAction(input({ book: ok(bookView({ canEdit: false, version: { status: 'draft' }, checklist: [blocking] })) }));
-    expect(draft).toEqual({ primary: null, next: { text: 'Sales on this deal or the branch Manager finishes the booking' } });
+    expect(draft).toEqual({ primary: null, next: { text: 'the Sales owner or Manager finishes the booking' } });
     // Submitting needs can_confirm_booking (owner or branch Manager only): that line keeps the owner wording.
     const ready = dealPrimaryAction(input({ book: ok(bookView({ canEdit: false, version: { status: 'draft' } })) }));
-    expect(ready.next.text).toBe('the deal owner or branch Manager reviews and submits the booking');
+    expect(ready.next.text).toBe('the Sales owner or Manager reviews and submits the booking');
     // Opening a fix uses can_edit_booking_draft (assigned Sales too).
     const returned = dealPrimaryAction(
       input({ book: ok(bookView({ version: { status: 'confirmed' }, canOpenRevision: false, accountsReview: { status: 'returned', reviewedAt: null, reason: null, reasonHidden: true } })) }),
     );
-    expect(returned.next.text).toBe('Sales on this deal or the branch Manager fixes what Accounts asked for');
+    expect(returned.next.text).toBe('the Sales owner or Manager fixes what Accounts asked for');
   });
 
   it('a returned booking without the revision right falls back to reading it', () => {
@@ -311,16 +312,16 @@ describe('one primary action per Deal state (copy §16.3)', () => {
       const i = limited(services('confirmed', [{ department: 'purchase', status: 'in_progress', mine: true }]));
       expect(dealStatus(i)).toEqual({ state: 'own_task', word: 'In progress' });
       expect(dealPrimaryAction(i)).toEqual({
-        primary: { kind: 'see_team_tasks', label: 'See team tasks', href: `/app/deals/${DEAL_ID}?tab=services` },
-        next: { text: 'see Services and tasks' },
+        primary: { kind: 'see_team_tasks', label: 'Open team tasks', href: `/app/deals/${DEAL_ID}?tab=services` },
+        next: { text: 'open Services and tasks' },
       });
     });
 
     it('DA-44 words per department; the least advanced own task wins', () => {
-      expect(ownTaskWord(services('confirmed', [{ department: 'purchase', status: 'not_started', mine: true }]))).toBe('Waiting to be taken');
+      expect(ownTaskWord(services('confirmed', [{ department: 'purchase', status: 'not_started', mine: true }]))).toBe('Not taken');
       expect(ownTaskWord(services('confirmed', [{ department: 'purchase', status: 'supplier_confirmed', mine: true }]))).toBe('Confirmed by supplier');
       expect(ownTaskWord(services('confirmed', [{ department: 'flight', status: 'supplier_confirmed', mine: true }]))).toBe('Confirmed by supplier');
-      expect(ownTaskWord(services('confirmed', [{ department: 'visa', status: 'completed', mine: true }]))).toBe('Completed');
+      expect(ownTaskWord(services('confirmed', [{ department: 'visa', status: 'completed', mine: true }]))).toBe('Done');
       expect(
         ownTaskWord(
           services('confirmed', [
@@ -344,7 +345,7 @@ describe('one primary action per Deal state (copy §16.3)', () => {
     it('Accounts (no task rows): a submitted version is "Booking submitted" with no primary', () => {
       const i = limited(services('confirmed'));
       expect(dealStatus(i)?.word).toBe('Booking submitted');
-      expect(dealPrimaryAction(i)).toEqual({ primary: null, next: { text: 'see Services and tasks' } });
+      expect(dealPrimaryAction(i)).toEqual({ primary: null, next: { text: 'open Services and tasks' } });
     });
 
     it('a readable draft is "Booking in progress" with no action', () => {
@@ -357,10 +358,10 @@ describe('one primary action per Deal state (copy §16.3)', () => {
       for (const view of [null, services(null)]) {
         expect(dealBookingState(limited(view))).toBeNull();
         expect(dealStatus(limited(view))).toBeUndefined();
-        expect(dealPrimaryAction(limited(view))).toEqual({ primary: null, next: { text: 'see Services and tasks' } });
+        expect(dealPrimaryAction(limited(view))).toEqual({ primary: null, next: { text: 'open Services and tasks' } });
         const header = buildDealHeader({ ...limited(view), deal: purchaseDeal, leadLink: null });
         expect(header).not.toHaveProperty('status');
-        expect(header.next).toEqual({ text: 'see Services and tasks' });
+        expect(header.next).toEqual({ text: 'open Services and tasks' });
       }
     });
 
@@ -437,7 +438,7 @@ describe('overview (no money)', () => {
     const overview = buildDealOverview(salesDeal, services);
     expect(overview.team).toEqual([{ kindLabel: 'Purchase', isYou: false }]);
     expect(overview.tripText).toBe('Goa · 12 Nov 2026 to 15 Nov 2026');
-    expect(overview.travellersText).toBe('2 travellers');
+    expect(overview.travellersText).toBe('2 passengers');
     expect(overview.bitrix).toEqual({ sourceDealId: '9411', stage: { code: 'C2:WON', name: null, labelState: 'switched_off' } });
     expect(JSON.stringify(overview)).not.toMatch(/₹|selling|margin/i);
   });
@@ -596,7 +597,7 @@ describe('History groups (lead ruling 5)', () => {
     const groups = dealHistoryGroups(h.events);
     // Declutter DC1: no Quotations group.
     expect(groups.map((g) => [g.key, g.heading, g.events.length])).toEqual([
-      ['booking', 'Booking versions and Accounts reviews', 4],
+      ['booking', 'Booking versions', 4],
       ['payments', 'Reported payments', 1],
     ]);
     expect(dealHistoryGroups([])).toEqual([]);

@@ -105,7 +105,7 @@ test.describe('Walkthrough: the shared tour on Home', () => {
     await page.keyboard.press('Enter');
     await expectStep(page, 'Your menu', 2, 5);
     await next(page).click();
-    await expectStep(page, 'Find a Deal or Lead', 3, 5);
+    await expectStep(page, 'Find Deal or Lead', 3, 5);
     await next(page).click();
     await expectStep(page, 'What needs you', 4, 5);
     await next(page).click();
@@ -203,12 +203,12 @@ test.describe('Walkthrough: the shared tour on Home', () => {
     await next(page).click();
     await expectStep(page, 'Your menu', 2, 5);
     await expect(card(page)).toHaveAttribute('aria-modal', 'true');
-    await expect(card(page)).toHaveAccessibleDescription(/^Everything you work on is here, in groups\..*Step 2 of 5$/);
+    await expect(card(page)).toHaveAccessibleDescription(/^All your work is here, in groups\..*Step 2 of 5$/);
     await expect(card(page)).toMatchAriaSnapshot(`
       - dialog "Your menu":
         - heading "Your menu" [level=2]
         - button "Skip tour"
-        - paragraph: /Everything you work on is here/
+        - paragraph: /All your work is here/
         - text: Step 2 of 5
         - button "Back"
         - button "Next"
@@ -268,7 +268,7 @@ test.describe('Walkthrough: motion, zoom and phones', () => {
     // The highlight is the target plus 6 px, kept inside the screen.
     expect(Math.abs(first.x - Math.max(0, target.x - 6))).toBeLessThan(2);
     await next(page).click();
-    await expectStep(page, 'Find a Deal or Lead', 3, 5);
+    await expectStep(page, 'Find Deal or Lead', 3, 5);
     // The step text can paint a frame before the highlight is placed on the new
     // target; wait for it to sit on the find box, then check it stays put.
     const findBox = await box(page.locator('[data-tour="find-box"]'));
@@ -311,7 +311,7 @@ test.describe('Walkthrough: motion, zoom and phones', () => {
     await expect(card(page)).toHaveAttribute('data-layout', 'phone-bottom');
     expect(Math.round(c.y + c.height)).toBe(844 - 12);
     await next(page).click();
-    await expectStep(page, 'Find a Deal or Lead', 3, 5);
+    await expectStep(page, 'Find Deal or Lead', 3, 5);
     await page.waitForTimeout(600);
     expect(overlaps(await box(page.locator('[data-slot="product-tour-spotlight"]')), await box(page.locator('[data-tour="find-button"]')))).toBe(true);
     await noHorizontalScroll(page);
@@ -325,7 +325,7 @@ test.describe('Walkthrough: role tours on their own pages', () => {
   test('Sales on Deals: chips, search, first row, inside a Deal (no Quotations or Dues step)', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await open(page, 'wt-deals');
-    await expectStep(page, 'Pick what to work on', 1, 4);
+    await expectStep(page, 'Choose your work', 1, 4);
     await expect(card(page)).toContainText('Tap Drafts, Missing details or Returned');
     await next(page).click();
     await expectStep(page, 'Search the list', 2, 4);
@@ -367,7 +367,7 @@ test.describe('Walkthrough: role tours on their own pages', () => {
     await open(page, 'wt-settings');
     await expectStep(page, 'Settings areas', 1, null);
     await next(page).click();
-    await expectStep(page, 'Overview at a glance', 2, null);
+    await expectStep(page, 'Overview', 2, null);
     expect(await axe(page)).toEqual([]);
   });
 });

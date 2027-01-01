@@ -1,4 +1,5 @@
 import 'server-only';
+import { createHash, randomUUID } from 'node:crypto';
 import { administeredEntityIds, canManageFinancePolicy, canSeeLeads, canSeeQuotations, canUseAccounts, holdsPurchaseAnywhere } from '@/modules/access/policy';
 import { accountsRoleEntityIds, importEntityIds } from '@/modules/parties/import-access';
 import type { ViewerAccess } from '@/modules/access/policy';
@@ -13,6 +14,7 @@ import type { SupplierPaymentCounts } from '@/modules/payment-approval/contracts
 import { loadSupplierPaymentCounts } from '@/modules/payment-approval/server/queries';
 import { billsOpenFor } from '@/modules/customer-documents/server/bills-gate';
 import { loadSupplierMoneyHomeCounts } from '@/modules/supplier-money/server/queries';
+import type { MenuCountsNotRead, MenuCountsRead } from '@/components/NavLinks';
 import { isHiddenAddress } from './hidden-areas';
 import { menuCountReads, menuCountsFrom, type MenuCountRoles, type MenuCounts } from './sections';
 
@@ -234,4 +236,32 @@ export async function loadMenuCounts(staff: StaffContext, financeEntities: strin
     settleSupplierPayments(),
   ]);
   return menuCountsFrom({ myWork, supplierMoney, flight, approvals, supplierPayments }, roles);
+}
+
+/**
+ * Whose menu counts these are: a one-way tag of the person, the sign-in,
+ * every membership (role, company, branch) and the finance companies, all of
+ * which decide the counts. The browser compares tags only; any change gives
+ * another tag, so numbers kept by the menu are dropped. null without a
+ * sign-in id: the counts are then always read.
+ */
+export function menuCountsViewer(staff: Pick<StaffContext, 'userId' | 'sessionId' | 'memberships'>, financeEntities: string[]): string | null {
+  if (!staff.sessionId) return null;
+  const memberships = staff.memberships.map((m) => [m.roleCode, m.legalEntityId, m.branchId].join(':')).sort();
+  const facts = JSON.stringify([staff.userId, staff.sessionId, memberships, [...financeEntities].sort()]);
+  return createHash('sha256').update(`tripnavigate.menu-counts|${facts}`).digest('base64url').slice(0, 22);
+}
+
+/**
+ * The frame's `counts` (speed work, 1 January 2027). `draftSaveOnly` is true
+ * only while rendering the answer of a Book now draft save
+ * (isDraftSaveRender): no menu count counts anything inside a draft, so they
+ * are not read again and the menu keeps the numbers it has. Every other
+ * render of the frame reads them as before.
+ */
+export function menuCountsFor(staff: StaffContext, financeEntities: string[], draftSaveOnly: boolean): MenuCountsRead | MenuCountsNotRead {
+  const viewer = menuCountsViewer(staff, financeEntities);
+  if (draftSaveOnly && viewer !== null) return { state: 'not_read', viewer };
+  // Without a sign-in id: a tag of its own, so nothing is ever kept for or from this render.
+  return { state: 'read', viewer: viewer ?? randomUUID(), counts: loadMenuCounts(staff, financeEntities) };
 }

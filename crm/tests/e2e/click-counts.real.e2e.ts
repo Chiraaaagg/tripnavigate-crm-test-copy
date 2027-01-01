@@ -115,7 +115,7 @@ async function expectClosed(page: Page, paths: string[], menuNames: string[] = [
 /** Home → Deals → search the reference → open the Deal (the "today" way to reach a known Deal). */
 async function openDealBySearch(c: Counter, page: Page, reference: string) {
   await c.click(menu(page, 'Deals'), 'menu Deals');
-  await c.fill(page.getByRole('searchbox', { name: 'Search deals' }), reference, 'Deal reference');
+  await c.fill(page.getByRole('searchbox', { name: 'Search Deals' }), reference, 'Deal reference');
   await c.click(page.getByRole('button', { name: 'Search', exact: true }), 'Search');
   await c.click(page.getByRole('link', { name: new RegExp(reference) }).first(), `open Deal ${reference}`);
   await expect(page).toHaveURL(/\/app\/deals\/[0-9a-f-]{36}/);
@@ -146,10 +146,10 @@ test('R1 Super Admin switches a customer message on', async ({ browser }) => {
   await c.click(menu(page, 'Settings'), 'menu Settings');
   await c.click(page.getByRole('navigation', { name: 'Settings sections' }).getByRole('link', { name: 'Features', exact: true }), 'Settings tab Features');
   await c.click(page.getByRole('link', { name: 'Open Customer messages' }), 'Open Customer messages');
-  await c.click(page.getByRole('button', { name: 'Turn on: Booking confirmed by E-mail' }), 'Turn on (Booking confirmed, E-mail)');
-  const dialog = page.getByRole('dialog', { name: 'Turn on: Booking confirmed by E-mail' });
+  await c.click(page.getByRole('button', { name: 'Switch on: Booking confirmed by Email' }), 'Switch on (Booking confirmed, Email)');
+  const dialog = page.getByRole('dialog', { name: 'Switch on: Booking confirmed by Email' });
   await c.fill(dialog.getByLabel('Reason'), REASON, 'Reason');
-  await c.click(dialog.getByRole('button', { name: 'Turn on', exact: true }), 'Turn on (confirm)');
+  await c.click(dialog.getByRole('button', { name: 'Switch on', exact: true }), 'Switch on (confirm)');
   await expect(page.getByRole('status').filter({ hasText: /Saved/ }).first()).toBeVisible();
   finish(c);
 });
@@ -160,13 +160,13 @@ test('R1 Super Admin changes a Features switch', async ({ browser }) => {
   const c = await fromHome(page, 'Super Admin changes a Features switch', 'R1');
   await c.click(menu(page, 'Settings'), 'menu Settings');
   await c.click(page.getByRole('navigation', { name: 'Settings sections' }).getByRole('link', { name: 'Features', exact: true }), 'Settings tab Features');
-  const title = 'Count of won deals with no booking (on Home)';
+  const title = 'Count of won Deals with no booking (on Home)';
   await c.click(page.getByRole('button', { name: `Change ${title}` }), 'Change');
   const form = page.getByRole('form', { name: `Change ${title}` });
   await c.click(form.getByRole('radio', { name: before ? 'Off' : 'On' }), before ? 'Off' : 'On');
   await c.fill(form.getByLabel('Why are you changing it?'), REASON, 'Why are you changing it?');
   await c.click(form.getByRole('button', { name: 'Review change' }), 'Review change');
-  await c.click(form.getByRole('button', { name: `Turn ${title} ${before ? 'off' : 'on'}` }), 'Turn on/off');
+  await c.click(form.getByRole('button', { name: `Switch ${title} ${before ? 'off' : 'on'}` }), 'Turn on/off');
   await expect(page.getByRole('status').filter({ hasText: 'Recorded with your name and reason.' })).toBeVisible();
   finish(c);
   await asUser(SUPER_ID, 'select public.admin_set_workflow_setting($1, $2, $3) as r', ['intake_prompt_enabled', before, REASON]).catch(() => undefined);
@@ -183,7 +183,7 @@ test('R1 Accounts: the supplier lists are closed (declutter; not counted)', asyn
   // Payment approval (batch 3): Supplier payments has its own switch gate now (tests/e2e/pa-payment-approval.real.e2e.ts
   // and dc-hidden-routes.real.e2e.ts); the other three stay closed areas.
   await expectClosed(page, ['/app/accounts/go-ahead', '/app/accounts/supplier-invoices', '/app/accounts/funding'],
-    ['Hotel go-ahead', 'Supplier invoices', 'Company funding']);
+    ['Hotel approvals', 'Supplier invoices', 'Company funding']);
 });
 
 // ---------------------------------------------------------------- R2 Sales
@@ -225,14 +225,14 @@ test('R2 Sales records a customer payment claim', async ({ browser }) => {
   // path still exists; this journey measures the redesigned one.
   await c.click(page.getByRole('navigation', { name: 'Deal sections' }).getByRole('link', { name: 'Money' }), 'Deal tab Money');
   await expect(page).toHaveURL(/tab=money/);
-  await c.click(page.getByRole('button', { name: 'Tell Accounts about a payment' }), 'Tell Accounts about a payment');
-  const dialog = page.getByRole('dialog', { name: 'Tell Accounts about a payment' });
-  const form = dialog.getByRole('form', { name: 'Tell Accounts about a payment' });
-  await c.select(form.getByLabel('How they paid'), { label: 'Cash' }, 'How they paid');
+  await c.click(page.getByRole('button', { name: 'Report payment' }), 'Report payment');
+  const dialog = page.getByRole('dialog', { name: 'Report payment' });
+  const form = dialog.getByRole('form', { name: 'Report payment' });
+  await c.select(form.getByLabel('Payment mode'), { label: 'Cash' }, 'Payment mode');
   await c.fill(form.getByLabel(/^Amount/), '25000', 'Amount');
   await c.fill(form.getByLabel('Paid on'), istToday(), 'Paid on');
   await c.fill(form.getByLabel('Paid by'), 'Synthetic Payer', 'Paid by');
-  await c.click(form.getByRole('button', { name: 'Send to Accounts' }), 'Send to Accounts');
+  await c.click(form.getByRole('button', { name: 'Report payment' }), 'Report payment (submit)');
   await expect(page.getByRole('status').filter({ hasText: /Accounts/ }).first()).toBeVisible();
   finish(c);
 });
@@ -245,14 +245,14 @@ test('R2 Sales requests a change after confirmation', async ({ browser }) => {
   await openDealBySearch(c, page, reference);
   // R2: the Sales owner lands on Services and tasks (default tab); "Request a change" sits in the Services sold header.
   await expect(page.getByRole('navigation', { name: 'Deal sections' }).getByRole('link', { name: 'Services and tasks' })).toHaveAttribute('aria-current', 'page');
-  await c.click(page.getByRole('button', { name: 'Request a change' }).first(), 'Request a change');
+  await c.click(page.getByRole('button', { name: 'Request change' }).first(), 'Request change');
   const dialog = page.getByRole('dialog', { name: 'Request a change' });
   await c.click(dialog.getByRole('group', { name: 'Which confirmed services change?' }).getByRole('checkbox').first(), 'tick the service');
   await c.fill(dialog.getByLabel('What changes'), 'Synthetic: one more night.', 'What changes');
-  await c.fill(dialog.getByLabel('Why'), 'Synthetic: the customer asked.', 'Why');
-  await c.click(dialog.getByRole('button', { name: 'Start the change' }), 'Start the change');
-  await c.click(page.getByRole('button', { name: /^Start the change in the booking for / }).first(), 'Start the change in the booking');
-  await c.click(page.getByRole('link', { name: 'Fill in and send the change' }).first(), 'Fill in and send the change');
+  await c.fill(dialog.getByLabel('Reason'), 'Synthetic: the customer asked.', 'Reason');
+  await c.click(dialog.getByRole('button', { name: 'Start change' }), 'Start change');
+  await c.click(page.getByRole('button', { name: /^Start change / }).first(), 'Start change');
+  await c.click(page.getByRole('link', { name: 'Finish change' }).first(), 'Finish change');
   await expect(page).toHaveURL(/\/book\//);
   await expect(page.getByRole('button', { name: 'Send change' })).toBeVisible();
   // Not counted further: editing the frozen Book now form and sending needs a new customer acceptance file, and the
@@ -287,33 +287,33 @@ test('R3 Purchase takes a hotel task and records the confirmation', async ({ bro
   const page = await signedIn(browser, 'purchase');
   const c = await fromHome(page, 'Purchase takes a hotel task and records the confirmation', 'R3');
   await openTask(c, page, 'Purchase tasks', reference);
-  await c.click(page.getByRole('button', { name: 'Take this task' }), 'Take this task');
+  await c.click(page.getByRole('button', { name: 'Take task' }), 'Take task');
   await c.click(workTab(page), 'Task tab Work');
-  const add = page.getByRole('form', { name: 'Add a rate' });
+  const add = page.getByRole('form', { name: 'Add rate' });
   // Issues batch 2 (PU2, items 13 and 14): type in "Supplier or hotel" and pick; one amount for the stay.
   await c.fill(add.getByLabel('Supplier or hotel', { exact: true }), supplier, 'Supplier or hotel');
   await c.click(add.getByRole('option', { name: new RegExp(`^${supplier}, `) }).first(), 'pick the supplier');
-  const lump = add.getByRole('button', { name: 'The hotel gave one amount', exact: true });
-  if (await lump.count()) await c.click(lump, 'The hotel gave one amount');
-  await c.fill(add.getByLabel('Amount for the whole stay (₹)'), '30000', 'Amount for the whole stay');
+  const lump = add.getByRole('button', { name: 'Use one amount', exact: true });
+  if (await lump.count()) await c.click(lump, 'Use one amount');
+  await c.fill(add.getByLabel('Whole stay amount (₹)'), '30000', 'Whole stay amount');
   await c.click(add.getByRole('button', { name: 'Add rate' }), 'Add rate');
-  await c.click(page.getByRole('button', { name: 'Use as final rate' }).first(), 'Use as final rate');
+  await c.click(page.getByRole('button', { name: 'Set final rate' }).first(), 'Set final rate');
   await c.click(page.getByRole('button', { name: 'Send booking request' }).first(), 'Send booking request');
-  const mail = page.getByRole('dialog', { name: 'Send the booking request' });
+  const mail = page.getByRole('dialog', { name: 'Send booking request' });
   await c.click(mail.getByRole('button', { name: 'Mark as sent' }), 'Mark as sent');
   await c.click(mail.getByRole('button', { name: 'Close' }).first(), 'Close');
   // Declutter DC4 (package_single_approval On): the package approval in the fixture (approvedDeal) already gave
   // this hotel its go-ahead, so there is no separate go-ahead step and no go-ahead request.
   expect(await q(`select 1 from public.purchase_go_ahead_requests g join public.fulfilment_tasks t on t.id = g.task_id where t.deal_id = $1`,
     [dealId])).toEqual([]);
-  const upload = page.getByRole('form', { name: 'Upload a Purchase file' });
+  const upload = page.getByRole('form', { name: 'Upload Purchase file' });
   await c.select(upload.getByLabel('What is this file?'), 'supplier_confirmation', 'What is this file?');
   await c.upload(upload.getByLabel('File', { exact: true }), PDF, 'File');
   await c.click(upload.getByRole('button', { name: 'Upload file' }), 'Upload file');
-  await c.click(page.getByRole('button', { name: 'Record supplier confirmation' }).first(), 'Record supplier confirmation');
+  await c.click(page.getByRole('button', { name: 'Add supplier confirmation' }).first(), 'Add supplier confirmation');
   const confirm = page.getByRole('dialog');
   await c.fill(confirm.getByLabel('Supplier confirmation reference'), `SYN-CONF-${stamp}`, 'Supplier confirmation reference');
-  await c.click(confirm.getByRole('button', { name: 'Record supplier confirmation' }), 'Record supplier confirmation (confirm)');
+  await c.click(confirm.getByRole('button', { name: 'Add supplier confirmation' }), 'Record supplier confirmation (confirm)');
   await expect(page.getByRole('main')).toContainText(/confirmed/i);
   finish(c);
 });
@@ -328,8 +328,8 @@ test('R3 Purchase records a payment made', async ({ browser }) => {
   await openTask(c, page, 'Purchase tasks', reference, /^My tasks/);
   await c.click(workTab(page), 'Task tab Work');
   await expect(page.getByRole('button', { name: /^Request (advance )?payment$/ })).toHaveCount(0);
-  await c.click(page.getByRole('button', { name: 'Record a payment made' }).first(), 'Record a payment made');
-  const drawer = page.getByRole('dialog', { name: 'Record a payment made' });
+  await c.click(page.getByRole('button', { name: 'Record payment made' }).first(), 'Record payment made');
+  const drawer = page.getByRole('dialog', { name: 'Record payment made' });
   await c.fill(drawer.getByLabel('Amount (₹)'), '1000', 'Amount');
   await c.fill(drawer.getByLabel('Paid on'), istToday(), 'Paid on');
   await c.select(drawer.getByLabel('How it was paid'), { label: 'Bank transfer' }, 'How it was paid');
@@ -348,8 +348,8 @@ test('R3 Flight attaches e-tickets', async ({ browser }) => {
   const c = await fromHome(page, 'Flight attaches e-tickets', 'R3');
   await openTask(c, page, 'Flight tasks', reference, /^My tasks/);
   await c.click(workTab(page), 'Task tab Work');
-  await c.upload(page.getByLabel('Attach e-tickets'), PDF, 'Attach e-tickets');
-  await c.click(page.getByRole('button', { name: 'Attach selected files' }), 'Attach selected files');
+  await c.upload(page.getByLabel('Upload e-tickets'), PDF, 'Upload e-tickets');
+  await c.click(page.getByRole('button', { name: 'Upload selected files' }), 'Upload selected files');
   finish(c);
 });
 
@@ -392,7 +392,7 @@ test('R3 Manager approves a cost above budget', async ({ browser }) => {
   const page = await signedIn(browser, 'manager');
   const c = await fromHome(page, 'Manager approves a cost above budget', 'R3');
   await c.click(menu(page, 'Approvals'), 'menu Approvals');
-  await c.click(page.getByRole('button', { name: /^Approve this cost above budget/ }).first(), 'Approve this cost above budget');
+  await c.click(page.getByRole('button', { name: /^Approve extra cost/ }).first(), 'Approve extra cost');
   finish(c);
 });
 
@@ -418,8 +418,8 @@ test('R4 Accounts verifies a receipt', async ({ browser }) => {
   const page = await signedIn(browser, 'accA');
   const c = await fromHome(page, 'Accounts verifies a receipt', 'R4');
   await c.click(menu(page, 'Customer payments'), 'menu Customer payments');
-  const unchecked = page.getByRole('list', { name: 'Deals with receipts left unchecked' });
-  await c.click(unchecked.getByRole('link', { name: `Verify the receipts of ${reference}` }), `Verify the receipts of ${reference}`);
+  const unchecked = page.getByRole('list', { name: 'Deals with receipts not verified' });
+  await c.click(unchecked.getByRole('link', { name: `Verify receipts of ${reference}` }), `Verify receipts of ${reference}`);
   await expect(page).toHaveURL(/tab=receipts/);
   await c.click(page.getByRole('button', { name: 'Verify receipt' }).first(), 'Verify receipt');
   await expect.poll(async () => (await q<{ status: string; verified_by: string | null }>(
@@ -435,7 +435,7 @@ test('R4 Accounts records a receipt for a known Deal', async ({ browser }) => {
   await c.click(menu(page, 'Packages to approve'), 'menu Packages to approve');
   // R4: one search on Packages to approve, the exact-reference lookup; its result offers "Open <reference>".
   const main = page.getByRole('main');
-  await c.fill(main.getByRole('searchbox', { name: 'Find a deal by its reference' }), reference, 'Deal reference');
+  await c.fill(main.getByRole('searchbox', { name: 'Deal reference' }), reference, 'Deal reference');
   await c.click(main.getByRole('button', { name: 'Search', exact: true }), 'Search');
   await c.click(main.locator('[data-slot="accounts-lookup"]').getByRole('link', { name: `Open ${reference}` }), `open ${reference}`);
   // DC4: "Record receipt" sits at the top of every tab and opens the drawer; it records and checks in one step
@@ -449,7 +449,7 @@ test('R4 Accounts records a receipt for a known Deal', async ({ browser }) => {
   await c.select(form.getByLabel('Collecting branch'), { label: 'Delhi' }, 'Collecting branch');
   await c.fill(form.getByLabel('Payer name'), 'Synthetic R0 Payer', 'Payer name');
   await c.fill(form.getByLabel('Payer PAN'), `RZCCR${String(stamp % 10000).padStart(4, '0')}Q`, 'Payer PAN');
-  await c.select(form.getByLabel('Who collected the cash'), { label: USERS.accA.name }, 'Who collected the cash');
+  await c.select(form.getByLabel('Cash collected by'), { label: USERS.accA.name }, 'Cash collected by');
   await c.fill(form.getByRole('group', { name: 'Proof of payment' }).getByLabel('Payment reference', { exact: true }),
     `RZCASH${String(stamp % 100000000).padStart(8, '0')}`, 'Payment reference');
   await c.click(form.getByRole('button', { name: 'Record receipt' }), 'Record receipt (submit)');

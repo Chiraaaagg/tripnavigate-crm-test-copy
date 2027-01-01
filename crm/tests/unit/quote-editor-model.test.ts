@@ -139,7 +139,7 @@ describe('header: one primary per state', () => {
   it('not editable: no primary, a Next line naming who acts', () => {
     const h = quoteHeader({ version: blank({ canEdit: false, canMarkReady: false, canDiscard: false }), ownerName: null });
     expect(h.primary).toBeNull();
-    expect(h.nextLine).toBe('Next: Sales or the branch Manager finishes this quotation');
+    expect(h.nextLine).toBe('Next: Sales or the Manager finishes this quotation');
   });
 
   it('validity: empty date keeps the 7-day rule (never pre-filled)', () => {
@@ -149,7 +149,7 @@ describe('header: one primary per state', () => {
 
   it('superseded names the newer version', () => {
     const v = quoteVersion({ status: 'superseded', versionNo: 1 });
-    expect(quoteStatusWord(v, [{ versionId: 'x', versionNo: 3, status: 'sent', validUntil: null, sentAt: null, acceptedTierKey: null }])).toBe('Replaced by v3');
+    expect(quoteStatusWord(v, [{ versionId: 'x', versionNo: 3, status: 'sent', validUntil: null, sentAt: null, acceptedTierKey: null }])).toBe('Old version · v3 is newer');
   });
 });
 
@@ -163,8 +163,8 @@ describe('"Check and mark ready"', () => {
     const s = unsavedCheckSummary(blank(), [{ part: 'narrative', label: 'Day plan and terms' }]);
     expect(s?.items[0]).toMatchObject({ kind: 'unsaved', partId: 'narrative' });
     const messages = s!.items.map((i) => i.message);
-    expect(messages.filter((m) => /number of travellers/.test(m))).toHaveLength(1);
-    expect(s?.title).toBe(`To finish before sharing (${s!.items.length})`);
+    expect(messages.filter((m) => /number of passengers/.test(m))).toHaveLength(1);
+    expect(s?.title).toBe(`To finish (${s!.items.length})`);
     expect(unsavedCheckSummary(blank(), [])).toBeNull();
   });
 
@@ -202,15 +202,15 @@ describe('Batch 2 fix round (Mercury §16.11, Echo M5 and DA-194)', () => {
   it('Next lines (DA-184): untouched, draft, ready, shared with the date as written, lead without a deal', () => {
     expect(quoteHeader({ version: blank(), ownerName: null }).nextLine).toBe('Next: start with the trip details');
     const started = blank({ trip: { destination: 'Goa', scope: 'domestic', start: null, end: null } });
-    expect(quoteHeader({ version: started, ownerName: null }).nextLine).toBe('Next: finish the parts, then press “Check and mark ready”');
-    expect(quoteHeader({ version: blank({ status: 'ready', canSend: true, canMarkReady: false, contentHash: 'h' }), ownerName: null }).nextLine).toBe('Next: check the customer copy, share it yourself, then mark it as shared');
+    expect(quoteHeader({ version: started, ownerName: null }).nextLine).toBe('Next: finish the parts, then press “Mark ready”');
+    expect(quoteHeader({ version: blank({ status: 'ready', canSend: true, canMarkReady: false, contentHash: 'h' }), ownerName: null }).nextLine).toBe('Next: check the customer copy, share it, then mark it shared');
     expect(quoteHeader({ version: quoteVersion({ validUntil: '2026-11-12' }), ownerName: null }).nextLine).toBe('Next: wait for the customer’s written answer (valid until 12 Nov 2026)');
     const leadNoDeal = quoteVersion({ status: 'accepted', accepted: { at: '2026-10-13T00:00:00Z', tierKey: 'quoted' }, canConvert: false, canLinkDeal: false, canNewVersion: false });
-    expect(quoteHeader({ version: leadNoDeal, ownerName: null }).nextLine).toBe('Next: convert the lead to a deal in Bitrix, then link it here');
+    expect(quoteHeader({ version: leadNoDeal, ownerName: null }).nextLine).toBe('Next: convert the Lead to a Deal in Bitrix, then link it');
   });
 
   it('a superseded version without the newer one in the list never guesses a number (DA-185)', () => {
-    expect(quoteStatusWord(quoteVersion({ status: 'superseded', versionNo: 1 }), [])).toBe('Replaced by a newer version');
+    expect(quoteStatusWord(quoteVersion({ status: 'superseded', versionNo: 1 }), [])).toBe('Old version');
   });
 
   it('readiness counts only parts that are done (Echo M5): blocked, started-but-unsaved or still-blocked parts never count', () => {

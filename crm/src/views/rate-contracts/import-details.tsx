@@ -50,16 +50,16 @@ export function RateSheetColumns() {
   return (
     <section aria-labelledby="rate-sheet-columns" className="flex flex-col gap-2 font-sans text-base text-copy">
       <h3 id="rate-sheet-columns" className="m-0 text-base font-semibold text-ink">
-        Columns in the rate sheet
+        Rate sheet columns
       </h3>
-      <p className="m-0 text-sm text-quiet">One row per rate line. The first row of the file holds the column names exactly as written in the middle column. Rows with the same supplier, hotel and contract dates become one draft contract. Formula cells are refused.</p>
+      <p className="m-0 text-sm text-quiet">One rate line per row, with column names in row 1 and no formulas. Rows with the same supplier, hotel and dates become one draft contract.</p>
       <Table stackOnMobile label="Rate sheet columns" wrapperClassName="rounded-control border border-line">
         <TableCaption className="sr-only">Rate sheet columns and what each needs</TableCaption>
         <TableHeader>
           <TableRow className="hover:bg-transparent">
             <TableHead>What it holds</TableHead>
-            <TableHead>Column name in the file</TableHead>
-            <TableHead>What to put in it</TableHead>
+            <TableHead>Column name</TableHead>
+            <TableHead>What to type</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -68,7 +68,7 @@ export function RateSheetColumns() {
               <TableCell label="What it holds" className="font-medium text-ink">
                 {rateSheetColumnTitle(c.name)}
               </TableCell>
-              <TableCell label="Column name in the file" className="font-mono text-sm">
+              <TableCell label="Column name" className="font-mono text-sm">
                 {c.name}
               </TableCell>
               <TableCell label="What to put in it">{c.need}</TableCell>
@@ -98,8 +98,8 @@ export function RateSheetImportArea({ backHref = '/app/purchase/rate-contracts',
         </p>
         <PageHeader
           eyebrow="Suppliers › Rate contracts"
-          title="Upload a rate sheet"
-          description="Check a supplier’s rate sheet, then import it. Nothing is saved until you import, and every contract starts as a draft for a Manager to approve."
+          title="Upload rate sheet"
+          description="Nothing is saved until you import. Each contract stays a draft until a Manager approves."
           className="mb-[0]"
         />
       </div>
@@ -112,7 +112,7 @@ export function RateSheetImportArea({ backHref = '/app/purchase/rate-contracts',
 export function RateSheetImportLoading() {
   return (
     <div className="flex flex-col gap-4 font-sans">
-      <h1 className="sr-only">Upload a rate sheet</h1>
+      <h1 className="sr-only">Upload rate sheet</h1>
       <p role="status" aria-live="polite" className="m-0 text-sm font-medium text-quiet">
         Loading…
       </p>
@@ -157,8 +157,8 @@ export function RateSheetImportDetails({ sheet: x }: { sheet: RateSheetImportSum
           </div>
         ))}
       </dl>
-      <Notice tone="info" title="Applying makes drafts only">
-        <p>Each contract starts as a draft. A Manager who did not apply the file approves it before offers use it. Active contracts are never changed by an import.</p>
+      <Notice tone="info" title="Drafts only">
+        <p>Each contract stays a draft until another Manager approves it. An import never changes active contracts.</p>
       </Notice>
       {warnings.some(([, n]) => n > 0) ? (
         <Notice tone="warning" title="Warnings to check (they do not stop the import)">

@@ -65,7 +65,7 @@ export function PilotCheckScreen({
     <div className="flex flex-col gap-5 font-sans">
       <PageHeader
         eyebrow="Accounts"
-        title="Pilot check"
+        title="Trial check"
         description={check === 'error' ? 'CRM bills beside the official invoices.' : `${check.branchName} branch · CRM bills beside the official invoices.`}
         actions={
           csvHref ? (
@@ -77,7 +77,7 @@ export function PilotCheckScreen({
         }
       />
       <BillsTabs current="pilot" />
-      {manager ? <StateBlock kind="readOnly" text="You can view this. Accounts can change it." card={false} /> : null}
+      {manager ? <StateBlock kind="readOnly" text="You can view this and Accounts can change it." card={false} /> : null}
 
       <form method="get" action={PILOT_PATH} className="flex flex-col gap-3 sm:flex-row sm:items-end" aria-label="Choose the month">
         {branches.length > 1 ? (
@@ -110,8 +110,8 @@ export function PilotCheckScreen({
       </form>
 
       {check === 'error' ? (
-        <Notice tone="warning" role="status" title="The Pilot check did not load">
-          <p>Nothing was changed. Reload the page. If it keeps happening, tell the CRM team.</p>
+        <Notice tone="warning" role="status" title="Trial check did not load">
+          <p>Nothing changed. Reload the page, or tell the CRM team if it keeps happening.</p>
         </Notice>
       ) : (
         <PilotBody check={check} actions={manager ? null : actions} />
@@ -127,8 +127,8 @@ function PilotBody({ check, actions }: { check: PilotCheckView; actions: PilotAc
   return (
     <>
       {!check.isPilotBranch ? (
-        <Notice tone="info" title="This branch is not in the billing pilot">
-          <p>Bills are made only for pilot branches. Released bills of earlier months still show here.</p>
+        <Notice tone="info" title="Not in trial">
+          <p>Bills are made only for trial branches. Released bills of earlier months still show here.</p>
         </Notice>
       ) : null}
       <section aria-label="Results this month" className="grid grid-cols-2 gap-3 lg:grid-cols-3 lg:gap-4">
@@ -139,7 +139,7 @@ function PilotBody({ check, actions }: { check: PilotCheckView; actions: PilotAc
       </section>
 
       {check.rows.length ? (
-        <Table label="Released bills and their official invoices" stackOnMobile wrapperClassName="rounded-card border border-line bg-card">
+        <Table label="Released bills" stackOnMobile wrapperClassName="rounded-card border border-line bg-card">
           <TableHeader>
             <TableRow>
               <TableHead>CRM bill number</TableHead>
@@ -167,7 +167,7 @@ function PilotBody({ check, actions }: { check: PilotCheckView; actions: PilotAc
                   <TableCell label="CRM total" numeric>
                     {rupees(r.totalPaise)}
                   </TableCell>
-                  <TableCell label="Official number(s)">
+                  <TableCell label="Official numbers">
                     {r.officialRefs.length ? (
                       r.officialRefs.map((o) => (
                         <span key={o.refId} className="block">
@@ -199,18 +199,18 @@ function PilotBody({ check, actions }: { check: PilotCheckView; actions: PilotAc
         </Table>
       ) : (
         <Card>
-          <EmptyState headingLevel={2} icon={CircleMinus} title="No released bill this month" description="Released bills of the pilot branch appear here." />
+          <EmptyState headingLevel={2} icon={CircleMinus} title="No released bill this month" description="Released bills of the trial branch appear here." />
         </Card>
       )}
-      {check.truncated ? <p className="m-0 text-sm text-quiet">Only the first bills of this month are listed here. The CSV has every bill.</p> : null}
+      {check.truncated ? <p className="m-0 text-sm text-quiet">Only the first bills of this month are listed. The CSV has every bill.</p> : null}
 
       <Card>
         <CardHeader>
-          <CardTitle>Official invoices without a CRM bill</CardTitle>
+          <CardTitle>Invoices without bill</CardTitle>
         </CardHeader>
         <CardBody className="flex flex-col gap-3 px-0 py-0">
           {check.extras.length ? (
-            <Table label="Official invoices without a CRM bill" stackOnMobile>
+            <Table label="Official invoices without a bill" stackOnMobile>
               <TableHeader>
                 <TableRow>
                   <TableHead>Official number</TableHead>
@@ -240,7 +240,7 @@ function PilotBody({ check, actions }: { check: PilotCheckView; actions: PilotAc
                           buttonLabel="Remove"
                           ariaLabel={`Remove ${x.invoiceRef} from the list`}
                           title={`Remove ${x.invoiceRef} from the list?`}
-                          description="It is kept in the history with your reason. The CSV no longer lists it."
+                          description="It stays in History with your reason. The CSV no longer lists it."
                           primaryLabel="Remove"
                           pendingLabel="Removing…"
                           danger
@@ -260,7 +260,7 @@ function PilotBody({ check, actions }: { check: PilotCheckView; actions: PilotAc
             <p className="m-0 px-4.5 py-3 text-quiet">None this month.</p>
           )}
           {editable ? (
-            <Fold flat summary="Add an official invoice">
+            <Fold flat summary="Add official invoice">
               <PilotExtraForm action={actions!.addExtra} branchId={check.branchId} />
             </Fold>
           ) : null}
@@ -274,9 +274,9 @@ export function PilotCheckLoading() {
   return (
     <div className="flex flex-col gap-5 font-sans" aria-busy="true">
       {/* The page's one heading while it loads (the loaded page's PageHeader replaces it). */}
-      <h1 className="sr-only">Pilot check</h1>
+      <h1 className="sr-only">Trial check</h1>
       <span role="status" className="sr-only">
-        Loading the Pilot check…
+        Loading the Trial check…
       </span>
       <Skeleton className="h-10 w-48" />
       <Skeleton className="h-11 w-72 max-w-full" />

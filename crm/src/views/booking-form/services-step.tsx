@@ -93,7 +93,7 @@ export function rowParts(
   /** Batch 4 (BN3): a quiet line with the warning icon (not colour alone). */
   let note: string | null = null;
   let shot = false;
-  const cost = (p: string | null | undefined) => (ctx.estimatesVisible && p ? `Our cost ${formatInr(p)}` : '');
+  const cost = (p: string | null | undefined) => (ctx.estimatesVisible && p ? `Cost ${formatInr(p)}` : '');
   switch (item.serviceType) {
     case 'hotel': {
       const n = stayNights(str(f.checkIn), str(f.checkOut));
@@ -316,7 +316,7 @@ export function ServicesStep({
   });
   const [addingReturns, setAddingReturns] = useState(false);
   const typedOut = flights.filter((f) => f.facts.isReturn !== true && !isScreenshotFlight(f.facts));
-  const returnDrawer = (): EditorState => ({ type: 'flight', item: null, start: { mode: 'screenshot', isReturn: true, date: tripEnd, banner: 'Return journey. Attach the return flight screenshot, or type the details.' } });
+  const returnDrawer = (): EditorState => ({ type: 'flight', item: null, start: { mode: 'screenshot', isReturn: true, date: tripEnd, banner: 'Return journey. Upload the return flight screenshot, or type the details.' } });
   const addReturnFlights = async () => {
     if (addingReturns) return;
     if (typedOut.length === 0 || !actions.addReturnFlights) {
@@ -356,7 +356,7 @@ export function ServicesStep({
     const g = legs.at(-1) ?? null;
     const next = nextFlightFrom(g);
     const seg0 = Array.isArray(last.facts.segments) ? ((last.facts.segments as Array<Record<string, unknown>>)[0] ?? {}) : {};
-    setEditor({ type: 'flight', item: null, start: { from: next.from, date: next.date, airline: str(seg0.airline), cabin: str(last.facts.cabin), who, isReturn, banner: `Next flight: starts where ${labels.get(last.itemId)?.toLowerCase() ?? 'the last flight'} lands. Check the date.` } });
+    setEditor({ type: 'flight', item: null, start: { from: next.from, date: next.date, airline: str(seg0.airline), cabin: str(last.facts.cabin), who, isReturn, banner: `Next flight starts where ${labels.get(last.itemId)?.toLowerCase() ?? 'the last flight'} lands. Check the date.` } });
   };
 
   const toggle = (t: ServiceType) => {
@@ -429,7 +429,7 @@ export function ServicesStep({
           </div>
         </Card>
       ) : null}
-      {revision ? <p className="m-0 text-sm text-quiet">While fixing a returned booking you can change services but not add or remove them.</p> : null}
+      {revision ? <p className="m-0 text-sm text-quiet">In a returned booking you can change services but not add or remove them.</p> : null}
       {shown.map(({ type, label, add }) => {
         const rows = items.filter((i) => i.serviceType === type);
         const Icon = SERVICE_ICON[type];
@@ -551,7 +551,7 @@ export function ServicesStep({
           }
         }}
         title={`Remove this ${removeTarget ? SERVICE_KIND_LABEL[removeTarget.serviceType].toLowerCase() : 'service'}?`}
-        description="It is removed from this booking draft now. Nothing is booked or cancelled with a supplier."
+        description="Removed from this draft now. Nothing is booked or cancelled with a supplier."
         confirmLabel="Remove"
         cancelLabel="Keep it"
         busy={removing}

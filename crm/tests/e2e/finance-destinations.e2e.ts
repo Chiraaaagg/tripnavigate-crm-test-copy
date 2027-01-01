@@ -20,13 +20,13 @@ const states = [
   'finance-deal-destination-changed',
 ];
 
-const DISCLAIMER = 'Receipt numbers are internal. They are not tax invoices.';
+const DISCLAIMER = 'Receipt numbers are internal and are not tax invoices.';
 const AXE_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
-const OWN_REASON = 'You submitted this version. Another Accounts person must approve or return it.';
+const OWN_REASON = 'You sent this version. Another Accounts person must approve or return it.';
 // Declutter DC4 (owner answer 7): Company accounts is a closed page, so the receipt form names no second person
 // and links nowhere; it says to ask the owner.
-const NO_ACCOUNT = 'No company bank account or UPI ID is set up for this payment yet. Ask the owner.';
-const NOT_LOADED = 'Company accounts could not be loaded, so bank transfer and UPI receipts cannot be recorded right now. Reload the page.';
+const NO_ACCOUNT = 'No company account or UPI ID is set up for this payment. Ask the owner.';
+const NOT_LOADED = 'Company accounts did not load, so bank and UPI receipts cannot be recorded. Reload the page.';
 
 async function axe(page: Page) {
   await page.waitForFunction(() =>
@@ -127,7 +127,7 @@ test.describe('Company accounts panel', () => {
     const pending = card(page, 'New collections account');
     const urlBefore = page.url();
     const titleBefore = await page.title();
-    const show = pending.getByRole('button', { name: 'Show full details of version 1' }).first();
+    const show = pending.getByRole('button', { name: 'Show details of version 1' }).first();
     await expect(show).toHaveAccessibleDescription('Opening the full details is recorded with your name and the time.');
     await show.click();
     const facts = pending.getByRole('definition').filter({ hasText: '000123452222' });
@@ -145,7 +145,7 @@ test.describe('Company accounts panel', () => {
     const pending = card(page, 'New collections account');
     const approve = pending.getByRole('button', { name: 'Approve version 1 of New collections account' });
     await expect(approve).toBeVisible();
-    await expect(approve).toHaveAccessibleDescription(/does not check that the bank account belongs to the company, and it is not a payment/);
+    await expect(approve).toHaveAccessibleDescription(/does not check the account owner and is not a payment/);
     const form = pending.getByRole('form', { name: 'Approve version 1 of New collections account' });
     await expect(form.locator('input[name="versionId"]')).toHaveValue('c5000000-0000-4000-8000-000000000013');
     await expect(form.locator('input[name="expectedRowVersion"]')).toHaveValue('3');
@@ -170,9 +170,9 @@ test.describe('Company accounts panel', () => {
     const late = card(page, 'Retired with a late version');
     const approve = late.getByRole('button', { name: 'Approve version 2' });
     await expect(approve).toHaveAttribute('aria-disabled', 'true');
-    await expect(approve).toHaveAccessibleDescription('This account is retired, so this version can only be returned.');
+    await expect(approve).toHaveAccessibleDescription('Account closed. You can only return this version.');
     await expect(late.getByText('Return version 2 with a reason')).toBeVisible();
-    await expect(late.getByText('Retire this account')).toHaveCount(0);
+    await expect(late.getByText('Close account')).toHaveCount(0);
   });
 
   test('new details are blocked while a version waits, with the reason', async ({ page }) => {
@@ -188,19 +188,19 @@ test.describe('Company accounts panel', () => {
     await open(page, 'finance-destinations');
     const main1 = card(page, 'Main current account');
     await main1.getByText('Replace with new details').click();
-    const form = main1.getByRole('form', { name: 'Submit new details for Main current account' });
+    const form = main1.getByRole('form', { name: 'Send new details for Main current account' });
     await expect(form.locator('input[name="destinationId"]')).toHaveValue('c4000000-0000-4000-8000-000000000001');
     await expect(form.locator('input[name="destinationKind"]')).toHaveValue('bank');
     await expect(form.locator('input[name="expectedRowVersion"]')).toHaveValue('3');
     await expect(form.getByLabel('Account number')).toHaveValue('');
     await expect(form.getByLabel('Bank name')).toHaveValue('Synthetic Bank');
-    await expect(form).toContainText('Receipts keep using version 2 until another Accounts person approves the new one.');
+    await expect(form).toContainText('Receipts use version 2 until another Accounts person approves the new one.');
   });
 
   test('retire needs a reason and says it is immediate', async ({ page }) => {
     await open(page, 'finance-destinations');
     const upi = card(page, 'Counter UPI');
-    await upi.getByText('Retire this account').click();
+    await upi.locator('summary').filter({ hasText: 'Close account' }).click();
     const form = upi.getByRole('form', { name: 'Retire Counter UPI' });
     await expect(form).toContainText('Takes effect now and cannot be undone.');
     await expect(form.getByLabel('Reason')).toHaveAttribute('minlength', '10');
@@ -212,11 +212,11 @@ test.describe('Company accounts panel', () => {
     const main = page.getByRole('main');
     await expect(main).toContainText('No company accounts yet');
     // R4 (A8): the add form opens from the header button in the side drawer.
-    await expect(page.getByRole('form', { name: 'Add a company account' })).toHaveCount(0);
-    await main.getByRole('button', { name: 'Add a company account' }).click();
-    const drawer = page.getByRole('dialog', { name: 'Add a company account' });
-    const form = drawer.getByRole('form', { name: 'Add a company account' });
-    await expect(form.getByLabel('Internal name')).toHaveAccessibleDescription(/Do not type account numbers or UPI IDs here/);
+    await expect(page.getByRole('form', { name: 'Add company account' })).toHaveCount(0);
+    await main.getByRole('button', { name: 'Add company account' }).click();
+    const drawer = page.getByRole('dialog', { name: 'Add company account' });
+    const form = drawer.getByRole('form', { name: 'Add company account' });
+    await expect(form.getByLabel('Internal name')).toHaveAccessibleDescription(/Do not type account numbers or UPI IDs/);
     await expect(form.getByLabel('Account number')).toHaveCount(0);
     await form.getByRole('radio', { name: 'UPI ID' }).check();
     await expect(form.getByRole('textbox', { name: 'UPI ID' })).toBeVisible();
@@ -227,7 +227,7 @@ test.describe('Company accounts panel', () => {
     await form.getByLabel('Bank name').fill('Synthetic Bank');
     await form.getByLabel('Account number').fill('000123456789');
     await form.getByLabel('IFSC').fill('SYNB0001234');
-    await form.getByRole('button', { name: 'Submit for approval' }).click();
+    await form.getByRole('button', { name: 'Send for approval' }).click();
     await expect(form.getByRole('alert')).toContainText('Design preview: nothing is saved.');
     await expect(form.getByLabel('Account number')).toHaveValue('000123456789');
     await expect(form.getByRole('radio', { name: 'Bank account' })).toBeChecked();
@@ -238,9 +238,9 @@ test.describe('Company accounts panel', () => {
 
   test('add form refusal shows field issues next to the fields', async ({ page }) => {
     await open(page, 'finance-destinations-add-error');
-    const drawer = page.getByRole('dialog', { name: 'Add a company account' });
+    const drawer = page.getByRole('dialog', { name: 'Add company account' });
     await expect(drawer).toBeVisible();
-    const form = drawer.getByRole('form', { name: 'Add a company account' });
+    const form = drawer.getByRole('form', { name: 'Add company account' });
     await expect(form.getByRole('alert')).toContainText('Check the highlighted fields.');
     await expect(form.getByRole('group', { name: 'What kind of company account?' })).toContainText('Choose bank account or UPI ID.');
     await expect(form.getByLabel('Internal name')).toHaveAttribute('aria-invalid', 'true');
@@ -257,7 +257,7 @@ test.describe('Receipts and company accounts', () => {
   test('bank transfer needs a choice when several accounts exist; UPI with one is selected and says so; cash has none', async ({ page }) => {
     await open(page, 'finance-deal-detail--receipts');
     const record = await recordDrawer(page);
-    const select = record.getByLabel('Company account the money was paid into');
+    const select = record.getByLabel('Company account');
     await expect(select).toHaveValue('');
     await expect(select.locator('option')).toHaveText([
       'Choose a company bank account',
@@ -266,20 +266,20 @@ test.describe('Receipts and company accounts', () => {
     ]);
     await record.getByRole('radio', { name: /UPI/ }).check();
     await expect(select).toHaveValue('c5000000-0000-4000-8000-000000000051');
-    await expect(select).toHaveAccessibleDescription(/Only one company UPI ID is in use, so it is selected/);
+    await expect(select).toHaveAccessibleDescription(/Only one company UPI ID is in use, so it is chosen/);
     await record.getByRole('radio', { name: /Cash/ }).check();
-    await expect(record.getByLabel('Company account the money was paid into')).toHaveCount(0);
+    await expect(record.getByLabel('Company account')).toHaveCount(0);
     await record.getByRole('radio', { name: /Cheque/ }).check();
-    await expect(record.getByLabel('Company account the money was paid into')).toHaveCount(0);
+    await expect(record.getByLabel('Company account')).toHaveCount(0);
   });
 
   test('a stub refusal keeps the chosen account', async ({ page }) => {
     await open(page, 'finance-deal-detail--receipts');
     const record = await recordDrawer(page);
-    await record.getByLabel('Company account the money was paid into').selectOption({ label: 'Main current account · Synthetic Bank XXXX6789 · version 2' });
+    await record.getByLabel('Company account').selectOption({ label: 'Main current account · Synthetic Bank XXXX6789 · version 2' });
     await record.getByRole('button', { name: 'Record receipt', exact: true }).click();
     await expect(record.getByRole('alert')).toContainText('Design preview: nothing is saved.');
-    await expect(record.getByLabel('Company account the money was paid into')).toHaveValue('c5000000-0000-4000-8000-000000000012');
+    await expect(record.getByLabel('Company account')).toHaveValue('c5000000-0000-4000-8000-000000000012');
   });
 
   test('no approved account: honest empty state, no link to the closed page, and no working record button', async ({ page }) => {
@@ -312,26 +312,26 @@ test.describe('Receipts and company accounts', () => {
     const record = await recordDrawer(page);
     await record.getByLabel('Amount received (₹)').fill('750');
     await record.getByLabel('Payer name').fill('Synthetic Payer Q');
-    const select = record.getByLabel('Company account the money was paid into');
+    const select = record.getByLabel('Company account');
     await select.selectOption({ label: 'Main current account · Synthetic Bank XXXX6789 · version 2' });
     await record.getByRole('button', { name: 'Record receipt', exact: true }).click();
     await expect(record.getByRole('alert')).toContainText('Choose the account again.');
     await expect(record.getByLabel('Amount received (₹)')).toHaveValue('750');
     await expect(record.getByLabel('Payer name')).toHaveValue('Synthetic Payer Q');
     await expect(select).toHaveValue('');
-    await expect(select).toHaveAccessibleDescription(/was replaced or retired. Choose the company bank account again/);
+    await expect(select).toHaveAccessibleDescription(/was replaced or closed\. Choose the company bank account again/);
     // UPI has exactly one account; after the refusal it is not pre-selected either.
     await record.getByRole('radio', { name: /UPI/ }).check();
     await record.getByRole('button', { name: 'Record receipt', exact: true }).click();
     await expect(record.getByRole('alert')).toContainText('Choose the account again.');
-    await expect(record.getByLabel('Company account the money was paid into')).toHaveValue('');
-    await expect(record.getByLabel('Company account the money was paid into').locator('option').first()).toHaveText('Choose a company UPI ID');
+    await expect(record.getByLabel('Company account')).toHaveValue('');
+    await expect(record.getByLabel('Company account').locator('option').first()).toHaveText('Choose a company UPI ID');
   });
 
   test('full details are cleared when hidden, not just hidden', async ({ page }) => {
     await open(page, 'finance-destinations');
     const pending = card(page, 'New collections account');
-    await pending.getByRole('button', { name: 'Show full details of version 1' }).first().click();
+    await pending.getByRole('button', { name: 'Show details of version 1' }).first().click();
     await expect(pending.getByText('000123452222')).toBeVisible();
     await pending.getByRole('button', { name: 'Hide details of version 1' }).first().click();
     await expect(page.locator('body')).not.toContainText('000123452222');
@@ -420,11 +420,11 @@ test.describe('R4 Company accounts table', () => {
 
   test('"Add a company account" opens the drawer; Escape closes it and focus returns to the button', async ({ page }) => {
     await open(page, 'finance-destinations');
-    await expect(page.getByRole('form', { name: 'Add a company account' })).toHaveCount(0);
-    const button = page.getByRole('button', { name: 'Add a company account' });
+    await expect(page.getByRole('form', { name: 'Add company account' })).toHaveCount(0);
+    const button = page.getByRole('button', { name: 'Add company account' });
     await button.click();
-    const drawer = page.getByRole('dialog', { name: 'Add a company account' });
-    const form = drawer.getByRole('form', { name: 'Add a company account' });
+    const drawer = page.getByRole('dialog', { name: 'Add company account' });
+    const form = drawer.getByRole('form', { name: 'Add company account' });
     for (const name of ['entityId', 'requestId', 'destinationKind', 'label']) await expect(form.locator(`[name="${name}"]`).first()).toBeAttached();
     await page.keyboard.press('Escape');
     await expect(drawer).toHaveCount(0);

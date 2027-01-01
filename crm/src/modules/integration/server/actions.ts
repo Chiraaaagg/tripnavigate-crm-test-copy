@@ -4,6 +4,7 @@ import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 import { type FormState, fieldValue } from '@/lib/forms';
 import { createSupabaseAdminClient } from '@/lib/supabase/admin';
+import { UNKNOWN_RESULT_TEXT } from '@/lib/unknown-outcome';
 import { requireStaff } from '@/modules/identity/server/session';
 import { createBitrixClient } from '../bitrix/client';
 import { BitrixConfigError, getIntegrationEnv, resolveBitrixRestTarget } from '../bitrix/config';
@@ -23,28 +24,28 @@ import { heldDealIds, leadWatermarkStore, manifestVerifiedAt } from './runtime';
  */
 
 const ADMIN_PATH = '/app/admin/integration';
-const DENIED = 'You do not have permission to manage the Bitrix intake.';
+const DENIED = 'No access to manage the Bitrix connection.';
 
 const RetryInput = z.object({ inboxId: z.uuid() });
 
 export async function retryInboxItemAction(_prev: FormState, formData: FormData): Promise<FormState> {
   const staff = await requireStaff();
   const parsed = RetryInput.safeParse({ inboxId: fieldValue(formData, 'inboxId') });
-  if (!parsed.success) return { status: 'error', message: 'Select a valid intake item.' };
+  if (!parsed.success) return { status: 'error', message: 'Choose a valid item.' };
   try {
     await retryInbox(asRpcClient(staff.supabase), parsed.data.inboxId);
   } catch (error) {
     const state = error instanceof IntakeCommandError ? error.sqlState : null;
     if (state === '42501') return { status: 'error', message: DENIED };
     if (state === 'P0002' || state === '22023' || state === '23514') {
-      return { status: 'error', message: 'This item cannot be retried (it may already be queued or processed).' };
+      return { status: 'error', message: 'This item cannot be tried again. It may already be waiting or done.' };
     }
-    return { status: 'error', message: 'The retry could not be recorded. Please try again.' };
+    return { status: 'error', message: UNKNOWN_RESULT_TEXT };
   }
   revalidatePath(ADMIN_PATH);
   return {
     status: 'success',
-    message: 'Queued for another attempt. It is processed on the next worker run; check back for the result.',
+    message: 'Waiting to try again. Check back later for the result.',
   };
 }
 
@@ -65,15 +66,15 @@ export async function runReconcileNowAction(_prev: FormState, _formData: FormDat
       return { status: 'error', message: 'This CRM environment is not set up yet (environment unset). Nothing was checked.' };
     }
     if (state === '55000') {
-      return { status: 'error', message: 'Bitrix intake is not configured or not enabled. Nothing was checked.' };
+      return { status: 'error', message: 'The Bitrix connection is not set up or is off. Nothing checked.' };
     }
-    return { status: 'error', message: 'The check could not be authorized. Please retry.' };
+    return { status: 'error', message: 'The check did not start. Try again.' };
   }
   if (!request.allowed) {
     const minutes = Math.max(1, Math.ceil(request.retryAfterSeconds / 60));
     return {
       status: 'error',
-      message: `A check for missed deals ran recently. Try again in about ${minutes} minute${minutes === 1 ? '' : 's'}. Nothing was checked now.`,
+      message: `A check for missed Deals ran recently. Try again in about ${minutes} minute${minutes === 1 ? '' : 's'}. Nothing was checked now.`,
     };
   }
 
@@ -82,7 +83,7 @@ export async function runReconcileNowAction(_prev: FormState, _formData: FormDat
     staff.supabase.from('integration_intake_config').select(columns).eq('source_system', 'bitrix'),
   );
   if (visible.error) {
-    return { status: 'error', message: visible.error.code === '42501' ? DENIED : 'Could not read the intake settings. Please retry.' };
+    return { status: 'error', message: visible.error.code === '42501' ? DENIED : 'Incoming Deals settings did not load. Try again.' };
   }
   const active = selectActiveConfig(visible.data ?? []);
   if (!active.config || active.config.portalMemberId !== request.portalMemberId) {
@@ -90,8 +91,8 @@ export async function runReconcileNowAction(_prev: FormState, _formData: FormDat
       status: 'error',
       message:
         !active.config && active.reason === 'ambiguous'
-          ? 'More than one Bitrix portal is enabled. Disable all but one before checking for missed deals.'
-          : 'Bitrix intake is not configured or not enabled. Nothing was checked.',
+          ? 'More than one Bitrix portal is enabled. Disable all but one before checking for missed Deals.'
+          : 'The Bitrix connection is not set up or is off. Nothing checked.',
     };
   }
 
@@ -109,7 +110,7 @@ export async function runReconcileNowAction(_prev: FormState, _formData: FormDat
             : 'The Bitrix connection credential does not match the configured portal. Nothing was checked.',
       };
     }
-    return { status: 'error', message: 'Could not start the check. Please retry.' };
+    return { status: 'error', message: 'Could not start the check. Try again.' };
   }
 
   // 3. Queue a full resync (unless one is open), then exactly the run the
@@ -130,12 +131,12 @@ export async function runReconcileNowAction(_prev: FormState, _formData: FormDat
   }).catch(() => null);
   revalidatePath(ADMIN_PATH);
   if (!summary) {
-    return { status: 'error', message: 'The sync did not complete. Deals queued before the failure stay queued; please retry.' };
+    return { status: 'error', message: 'The Bitrix update did not finish, so some Deals may still wait. Reload to check before you try again.' };
   }
   if (summary.reconcileError) {
     return {
       status: 'error',
-      message: `Bitrix could not be read (${summary.reconcileError}). Nothing was changed; queued deals stay queued and the next automatic sync tries again.`,
+      message: `Bitrix could not be read (${summary.reconcileError}). Nothing changed, and the next Bitrix update tries again.`,
     };
   }
   const r = summary.reconcile!;
@@ -144,19 +145,19 @@ export async function runReconcileNowAction(_prev: FormState, _formData: FormDat
   const full = rs?.result
     ? ` Full check: Bitrix ${rs.result.bitrix} · CRM ${rs.result.crm}${rs.result.inSync ? ' · in sync' : ''}.`
     : rs
-      ? ` Full check in progress: ${rs.scanned}${rs.bitrixTotal !== null ? ` of ${rs.bitrixTotal}` : ''} Bitrix deals listed.`
+      ? ` Full check in progress: ${rs.scanned}${rs.bitrixTotal !== null ? ` of ${rs.bitrixTotal}` : ''} Bitrix Deals listed.`
       : '';
   const lead = r.manifest.lead;
   const leads = lead.scoped
-    ? ` Approved lead list: ${lead.found} of ${lead.items} found in Bitrix, ${lead.enqueued} newly queued${lead.missing ? `, ${lead.missing} not found` : ''}.`
-    : ' No approved lead list is active, so no leads were checked.';
-  const scope = r.manifest.deal.scoped ? 'on the approved deal list' : 'in the pipeline';
+    ? ` Lead list: ${lead.found} of ${lead.items} found in Bitrix, ${lead.enqueued} added${lead.missing ? `, ${lead.missing} not found` : ''}.`
+    : ' No approved lead list is active, so no Leads were checked.';
+  const scope = r.manifest.deal.scoped ? 'on the approved Deal list' : 'in the pipeline';
   const more =
     summary.budgetReached || r.truncated || (rs && !rs.result)
-      ? ' More work remains; the automatic sync continues it.'
+      ? ' More work remains. The automatic Bitrix update continues it.'
       : '';
   return {
     status: summary.outcome === 'ok' || summary.outcome === 'partial' ? 'success' : 'error',
-    message: `Checked ${r.scanned} Bitrix record(s) ${scope}: ${r.enqueued} queued, ${r.alreadyCurrent} already up to date${r.notInManifest ? `, ${r.notInManifest} outside the approved list` : ''}. Processed ${w.claimed}: ${w.created} new, ${w.updated} updated, ${w.ignored} not eligible, ${w.needsReview} need review${w.failed + w.deadLettered ? `, ${w.failed + w.deadLettered} failed` : ''}.${leads}${full}${more}`,
+    message: `Checked ${r.scanned} Bitrix records ${scope}: ${r.enqueued} added, ${r.alreadyCurrent} already up to date${r.notInManifest ? `, ${r.notInManifest} outside the approved list` : ''}. Read ${w.claimed}: ${w.created} new, ${w.updated} updated, ${w.ignored} skipped, ${w.needsReview} to review${w.failed + w.deadLettered ? `, ${w.failed + w.deadLettered} failed` : ''}.${leads}${full}${more}`,
   };
 }

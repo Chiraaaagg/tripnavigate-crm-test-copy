@@ -73,24 +73,24 @@ export function FlightTripCancelledCard({
             <CardTitle id={`${base}-title`}>Trip cancelled</CardTitle>
             <CardDescription>
               {approved
-                ? 'The branch Manager approved the cancellation. Only the refund the airline reports can still be updated.'
-                : 'For each ticket batch, enter what the airline keeps and the refund you expect. The branch Manager approves them with the cancellation.'}
+                ? 'Cancellation approved, so only the airline’s reported refund can change.'
+                : 'Type charges and expected refund per ticket batch, which the Manager approves.'}
             </CardDescription>
           </div>
           {approved ? (
             <StatusBadge tone="success" icon={CircleCheck} wrap>
               <span className="sr-only">Cancellation: </span>
-              Approved by the Manager
+              Approved by Manager
             </StatusBadge>
           ) : missing > 0 ? (
             <StatusBadge tone="warning" icon={TriangleAlert} wrap>
               <span className="sr-only">Cancellation: </span>
-              {missing === 1 ? '1 batch without charges' : `${missing} batches without charges`}
+              {missing === 1 ? '1 batch · charges missing' : `${missing} batches · charges missing`}
             </StatusBadge>
           ) : (
             <StatusBadge tone="info" icon={Hourglass} wrap>
               <span className="sr-only">Cancellation: </span>
-              Waiting for the Manager
+              Waiting for Manager
             </StatusBadge>
           )}
         </CardHeader>
@@ -113,7 +113,7 @@ export function FlightTripCancelledCard({
               }}
             />
           ))}
-          <p className="m-0 text-sm text-quiet">“Refund reported” is what the airline or supplier says it will return. It is not money until Accounts records and verifies the refund received.</p>
+          <p className="m-0 text-sm text-quiet">What the airline or supplier says it will return. It is not money until Accounts records and verifies the refund.</p>
         </CardBody>
       </section>
     </Card>
@@ -143,7 +143,7 @@ function BatchCharges({
   const opener = useRef<HTMLButtonElement>(null);
   const after = c.state === 'approved';
   const has = entered(c);
-  const label = after ? 'Update refund reported' : has ? 'Change airline charges' : 'Enter airline charges';
+  const label = after ? 'Update refund reported' : has ? 'Change airline charges' : 'Add airline charges';
   return (
     <section aria-labelledby={`${id}-h`} className="flex flex-col gap-3 rounded-control border border-line p-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -157,19 +157,19 @@ function BatchCharges({
           <TicketsCancelledBadge batch={batch} />
           {has ? (
             <StatusBadge tone="info" icon={CircleCheck} wrap>
-              Charges entered · revision {c.revisionNo}
+              Charges entered · version {c.revisionNo}
             </StatusBadge>
           ) : (
             <StatusBadge tone="warning" icon={TriangleAlert} wrap>
-              Charges not entered yet
+              Charges missing
             </StatusBadge>
           )}
         </div>
       </div>
       <dl className="m-0 grid grid-cols-1 gap-x-4 gap-y-1.5 text-sm min-[420px]:grid-cols-2 lg:grid-cols-5">
-        <Fig label="Supplier cost" value={inr(batch.supplierCostPaise)} />
-        <Fig label="Airline keeps" value={has ? inr(c.airlineChargePaise) : 'Not entered'} />
-        <Fig label="Refund expected" value={has ? inr(c.refundExpectedPaise) : 'Not entered'} />
+        <Fig label="Cost" value={inr(batch.supplierCostPaise)} />
+        <Fig label="Airline charges" value={has ? inr(c.airlineChargePaise) : 'Not entered'} />
+        <Fig label="Expected refund" value={has ? inr(c.refundExpectedPaise) : 'Not entered'} />
         <Fig label="Refund reported" value={c.refundReportedPaise ? inr(c.refundReportedPaise) : 'Not reported yet'} />
         <Fig label="Refund received (verified)" value={inr(c.supplierRefundReceivedPaise, '₹0.00')} />
       </dl>
@@ -191,10 +191,10 @@ function BatchCharges({
               title={`${label} · batch ${batch.batchNo}`}
               description={
                 after
-                  ? 'The cancellation is approved, so the airline charge and the refund expected stay as approved. Update what the airline now says it will refund.'
-                  : 'Amounts in rupees. A change after the charges were sent puts the cancellation back with Purchase and Flight before the Manager decides.'
+                  ? 'The approved charge and expected refund stay. Update only what the airline now says it will refund.'
+                  : 'Amounts in rupees. Changing sent charges returns the cancellation to Purchase and Flight.'
               }
-              primaryLabel={after ? 'Save refund reported' : 'Save charges'}
+              primaryLabel={after ? 'Save reported refund' : 'Save charges'}
               pendingLabel="Saving…"
               action={action}
               initialState={initialState}
@@ -215,24 +215,24 @@ function BatchCharges({
                       <input type="hidden" name="airlineChargeRupees" value={paiseToRupees(c.airlineChargePaise)} />
                       <input type="hidden" name="refundExpectedRupees" value={paiseToRupees(c.refundExpectedPaise)} />
                       <dl className="m-0 grid grid-cols-1 gap-1 text-sm sm:grid-cols-2">
-                        <Fig label="Airline keeps (approved)" value={inr(c.airlineChargePaise)} />
-                        <Fig label="Refund expected (approved)" value={inr(c.refundExpectedPaise)} />
+                        <Fig label="Airline charges (approved)" value={inr(c.airlineChargePaise)} />
+                        <Fig label="Expected refund (approved)" value={inr(c.refundExpectedPaise)} />
                       </dl>
                     </>
                   ) : (
                     <>
-                      <Field htmlFor={`${id}-charge`} label="What the airline keeps (₹)" hint={`Supplier cost of this batch: ${inr(batch.supplierCostPaise)}.`}>
+                      <Field htmlFor={`${id}-charge`} label="Airline charges (₹)" hint={`Supplier cost of this batch: ${inr(batch.supplierCostPaise)}.`}>
                         <MoneyInput id={`${id}-charge`} name="airlineChargeRupees" defaultValue={initialTyped?.airlineChargeRupees ?? paiseToRupees(c.airlineChargePaise)} aria-describedby={`${id}-charge-hint`} />
                       </Field>
-                      <Field htmlFor={`${id}-expected`} label="Refund expected (₹)" hint="What you expect the airline or supplier to return.">
+                      <Field htmlFor={`${id}-expected`} label="Expected refund (₹)" hint="What you expect the airline or supplier to return.">
                         <MoneyInput id={`${id}-expected`} name="refundExpectedRupees" defaultValue={initialTyped?.refundExpectedRupees ?? paiseToRupees(c.refundExpectedPaise)} aria-describedby={`${id}-expected-hint`} />
                       </Field>
                     </>
                   )}
-                  <Field htmlFor={`${id}-reported`} label="Refund reported by the airline (₹)" optional hint="Leave blank until the airline or supplier says what it returns. Not money until Accounts records it.">
+                  <Field htmlFor={`${id}-reported`} label="Refund reported (₹)" optional hint="Leave blank until the airline or supplier says what it returns. Not money until Accounts records it.">
                     <MoneyInput id={`${id}-reported`} name="refundReportedRupees" defaultValue={paiseToRupees(c.refundReportedPaise)} aria-describedby={`${id}-reported-hint`} />
                   </Field>
-                  <Field htmlFor={`${id}-note`} label="Note" hint="1 to 500 characters, for example the airline's cancellation rule. No passenger names, PNRs or ticket numbers.">
+                  <Field htmlFor={`${id}-note`} label="Remarks" hint="1 to 500 characters. No passenger names, PNRs or ticket numbers.">
                     <Textarea id={`${id}-note`} name="note" rows={3} maxLength={500} defaultValue={c.note ?? ''} aria-describedby={`${id}-note-hint`} />
                   </Field>
                 </>
@@ -241,7 +241,7 @@ function BatchCharges({
           ) : null}
         </div>
       ) : !c.canEnter && !after ? (
-        <UnavailableAction label="Enter airline charges" reason="Only the Flight person on these tickets enters the airline charges." />
+        <UnavailableAction label="Add airline charges" reason="Only the Flight staff on these tickets types the airline charges." />
       ) : null}
     </section>
   );

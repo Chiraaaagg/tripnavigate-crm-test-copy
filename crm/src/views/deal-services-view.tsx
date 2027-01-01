@@ -44,7 +44,7 @@ function waitsForPackageApproval(item: ServiceItemView, pending: boolean): boole
 export function DealServicesCard({
   services,
   intakeHref,
-  linkLabel = 'Open intake',
+  linkLabel = 'Open booking details',
   canOpenFlightWorkspace = false,
   canOpenVisaDesk = false,
   packageApprovalPending = false,
@@ -95,7 +95,7 @@ export function DealServicesCard({
           <EmptyState
             icon={ListChecks}
             title="No services yet"
-            description={intakeHref ? 'Add the sold services in the booking; tasks are created when it is submitted.' : 'The deal owner adds the sold services on the intake screen.'}
+            description={intakeHref ? 'Add services in the booking. Submitting creates tasks.' : 'The Sales owner adds services in Booking details.'}
             action={
               intakeHref ? (
                 <Link href={intakeHref} className={buttonVariants({ variant: 'secondary' })}>
@@ -168,7 +168,7 @@ function ServiceRow({
             <dt className="font-medium text-quiet">Package approval</dt>
             <dd className="m-0">
               <StatusBadge tone="neutral" icon={Hourglass} wrap>
-                Waiting for package approval
+                Waiting for Accounts
               </StatusBadge>
             </dd>
           </>
@@ -193,11 +193,11 @@ export function DealServicesUnavailable() {
           <CardTitle id="services-heading">Services sold</CardTitle>
           <StatusBadge tone="danger" icon={RefreshCw} wrap>
             <span className="sr-only">Services status: </span>
-            Could not load the services
+            Services did not load
           </StatusBadge>
         </CardHeader>
         <CardBody>
-          <p className="m-0 text-copy">Reload the page. Nothing was changed. If it keeps happening, tell your admin.</p>
+          <p className="m-0 text-copy">Nothing was changed. Reload the page.</p>
         </CardBody>
       </section>
     </Card>
@@ -212,7 +212,7 @@ export function DealServicesUnavailable() {
 export function DealServicesEmpty() {
   return (
     <Card role="status">
-      <EmptyState icon={ListChecks} headingLevel={2} title="Nothing to show here yet" description="Services and team tasks show here after a booking starts, for the roles that work on them." />
+      <EmptyState icon={ListChecks} headingLevel={2} title="Nothing to show here yet" description="Services and tasks show after a booking starts." />
     </Card>
   );
 }

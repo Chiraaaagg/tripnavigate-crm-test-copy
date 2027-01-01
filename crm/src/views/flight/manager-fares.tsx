@@ -52,10 +52,10 @@ export function fareApprovalRow(r: ManagerFlightFareRow, decideFares: DecisionAc
       requestIdField: FF.requestId,
       ret: {
         title: `Return the flight fares for ${r.dealReference}?`,
-        effect: `They go back to ${asker} with your reason. The tickets are not confirmed with these fares.`,
+        effect: `Fares go back to ${asker} with your reason. The tickets are not confirmed with these fares.`,
         confirmLabel: 'Return to Flight',
       },
-      disabledReason: r.canApprove ? null : 'You asked for these fares or work on this Deal’s flights, so another Manager decides.',
+      disabledReason: r.canApprove ? null : 'You asked for these fares or work on this Deal\'s flights. Another Manager decides.',
       noteOnApprove: false,
     },
     details: {
@@ -69,10 +69,10 @@ export function fareApprovalRow(r: ManagerFlightFareRow, decideFares: DecisionAc
           <SummaryRow label="These tickets" numeric>
             {inr(r.batchSupplierCostPaise)}
           </SummaryRow>
-          <SummaryRow label="Flight cost after them" numeric>
+          <SummaryRow label="Flight cost after" numeric>
             {inr(r.projectedSupplierCostPaise)}
           </SummaryRow>
-          <SummaryRow label="Approved budget" numeric>
+          <SummaryRow label="Budget" numeric>
             {r.budgetPaise ? inr(r.budgetPaise) : 'Not set'}
           </SummaryRow>
           <SummaryRow label="Asked">

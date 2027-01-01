@@ -1,6 +1,7 @@
 import { Ban, CircleCheck, CircleDashed, FileWarning, Hourglass, PencilLine, RefreshCw, Undo2, UserX, HandCoins, type LucideIcon } from 'lucide-react';
 import { StatusBadge, type StatusTone } from '@/components/ui/badge';
 import { cn } from '@/components/ui/cn';
+import { flightStatusWords } from '@/modules/flight/status';
 import { CHANGE_STATUS_LABEL, PAYMENT_STATE_LABEL, PROGRESS_LABEL } from './labels';
 import type { ChangeStatus, FlightQueueChips, FlightStatus, PaymentState, ProgressStep } from './types';
 
@@ -22,7 +23,7 @@ export function FlightStatusBadge({ status, label = 'Flight status' }: { status:
   return (
     <StatusBadge tone={look.tone} icon={look.icon} wrap>
       <span className="sr-only">{label}: </span>
-      {status.text}
+      {flightStatusWords(status)}
     </StatusBadge>
   );
 }
@@ -37,9 +38,9 @@ interface Chip {
 export function chipsOf(chips: FlightQueueChips, dealKind?: 'package' | 'flight_only'): Chip[] {
   const out: Chip[] = [];
   if (chips.bookingChanged) out.push({ key: 'booking', text: 'Booking changed', icon: RefreshCw, tone: 'warning' });
-  if (chips.unnamed > 0) out.push({ key: 'unnamed', text: `${chips.unnamed} ${chips.unnamed === 1 ? 'traveller' : 'travellers'} not named yet`, icon: UserX, tone: 'warning' });
+  if (chips.unnamed > 0) out.push({ key: 'unnamed', text: `${chips.unnamed} ${chips.unnamed === 1 ? 'passenger' : 'passengers'} not named yet`, icon: UserX, tone: 'warning' });
   if (chips.changesWaiting > 0) out.push({ key: 'changes', text: dealKind === 'flight_only' ? 'Change waiting' : 'Change waiting for Sales', icon: Hourglass, tone: 'warning' });
-  if (chips.faresWaiting) out.push({ key: 'fares', text: 'Fares waiting for the Manager', icon: Hourglass, tone: 'warning' });
+  if (chips.faresWaiting) out.push({ key: 'fares', text: 'Fares waiting for Manager', icon: Hourglass, tone: 'warning' });
   if (chips.paymentNeeded) out.push({ key: 'payment', text: 'Payment needed', icon: HandCoins, tone: 'neutral' });
   return out;
 }

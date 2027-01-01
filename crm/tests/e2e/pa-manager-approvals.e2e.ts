@@ -40,8 +40,8 @@ test.describe('PA Manager approvals: Supplier payments', () => {
     }
     await expect(table).toContainText('Covers this');
     await expect(table).toContainText('Does not cover this yet');
-    await expect(table.getByRole('link', { name: 'Supplier’s bill' })).toHaveCount(1);
-    await expect(table).toContainText('Note: Deposit to hold two rooms (synthetic).');
+    await expect(table.getByRole('link', { name: 'Supplier invoice' })).toHaveCount(1);
+    await expect(table).toContainText('Remarks: Deposit to hold two rooms (synthetic).');
     await pillsHaveIconAndWord(page);
   });
 
@@ -59,7 +59,7 @@ test.describe('PA Manager approvals: Supplier payments', () => {
     const dialog = page.getByRole('alertdialog', { name: 'Return this payment request?' });
     await expect(dialog).toBeVisible();
     await dialog.getByRole('button', { name: 'Return request' }).click();
-    await expect(dialog).toContainText('at least 10 characters');
+    await expect(dialog).toContainText('Reason is missing. Write 10 characters or more.');
     await dialog.getByRole('textbox').fill('The cab is not booked yet (synthetic).');
     await dialog.getByRole('button', { name: 'Return request' }).click();
     await expect(row.getByRole('status')).toContainText('Payment request returned with your reason.');
@@ -74,8 +74,8 @@ test.describe('PA Manager approvals: Supplier payments', () => {
 
   test('Issues batch 5 (QU5, contract 5.2): each row says who it waits on, as in the other groups', async ({ page }) => {
     await openReady(page, 'pa-manager');
-    await expect(page.locator('tr', { hasText: 'SP-2026-900101' }).locator('[data-slot="waiting-on"]')).toHaveText('Waiting on: you');
-    await expect(page.locator('tr', { hasText: 'SP-2026-900103' }).locator('[data-slot="waiting-on"]')).toHaveText('Waiting on: another Manager');
+    await expect(page.locator('tr', { hasText: 'SP-2026-900101' }).locator('[data-slot="waiting-on"]')).toHaveText('Waiting for you');
+    await expect(page.locator('tr', { hasText: 'SP-2026-900103' }).locator('[data-slot="waiting-on"]')).toHaveText('Waiting for another Manager');
   });
 
   test('nothing waiting while approval is On: the empty state names supplier payments', async ({ page }) => {

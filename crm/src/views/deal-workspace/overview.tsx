@@ -49,7 +49,7 @@ export function DealOverviewTab({ overview }: { overview: DealOverviewVM }) {
         <CardBody className="flex flex-col gap-4">
           <SummaryList>
             <SummaryRow label="Trip">{overview.tripText ?? <NotEntered>Not known yet</NotEntered>}</SummaryRow>
-            {overview.travellersText !== null ? <SummaryRow label="Travellers">{overview.travellersText}</SummaryRow> : null}
+            {overview.travellersText !== null ? <SummaryRow label="Passengers">{overview.travellersText}</SummaryRow> : null}
             <SummaryRow label="Services">
               <div className="flex flex-col gap-1.5" data-slot="overview-services">
                 {services.length === 0 ? (
@@ -78,15 +78,15 @@ export function DealOverviewTab({ overview }: { overview: DealOverviewVM }) {
             {money ? (
               <SummaryRow label="Money">
                 <div className="flex flex-col gap-1" data-slot="overview-money">
-                  <span>Selling total: {money.sellingTotal ? <Amount value={money.sellingTotal} /> : <NotEntered />}</span>
-                  <span>Still to pay: {money.stillToPay ? <Amount value={money.stillToPay} /> : <NotEntered>Not known yet</NotEntered>}</span>
+                  <span>Selling price: {money.sellingTotal ? <Amount value={money.sellingTotal} /> : <NotEntered />}</span>
+                  <span>Dues: {money.stillToPay ? <Amount value={money.stillToPay} /> : <NotEntered>Not known yet</NotEntered>}</span>
                   {links?.money ? <TabLink href={links.money}>Open Money</TabLink> : null}
                 </div>
               </SummaryRow>
             ) : null}
             <SummaryRow label="Team">
               {overview.team.length === 0 ? (
-                <span className="text-quiet">No one assigned yet</span>
+                <span className="text-quiet">Not taken</span>
               ) : (
                 <ul className="m-0 flex list-none flex-col gap-1 p-0">
                   {overview.team.map((member, i) => (
@@ -112,7 +112,7 @@ export function DealOverviewTab({ overview }: { overview: DealOverviewVM }) {
                   {leadLink ? (
                     <>
                       {' '}
-                      · from lead{' '}
+                      · from Lead{' '}
                       {/* Underlined: a link is never told apart by colour alone (WCAG 1.4.1). */}
                       <Link href={leadLink.href} className={LINK}>
                         {leadLink.reference}
@@ -124,11 +124,11 @@ export function DealOverviewTab({ overview }: { overview: DealOverviewVM }) {
             ) : (
               <SummaryRow label="Source">
                 <span className="wrap-anywhere" data-slot="overview-bitrix">
-                  Test record (not from Bitrix)
+                  Test record
                   {leadLink ? (
                     <>
                       {' '}
-                      · from lead{' '}
+                      · from Lead{' '}
                       <Link href={leadLink.href} className={LINK}>
                         {leadLink.reference}
                       </Link>

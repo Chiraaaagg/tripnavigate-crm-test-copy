@@ -2,6 +2,7 @@ import { FileCheck, Plane, UserX } from 'lucide-react';
 import { Card, CardBody, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { cn, focusRing } from '@/components/ui/cn';
 import { Notice } from '@/components/ui/notice';
+import { flightPassengerName } from '@/modules/flight/status';
 import { formatIst } from '../deal-labels';
 import type { DealFlightActions } from './actions';
 import { FlightStatusBadge } from './bits';
@@ -29,7 +30,7 @@ function Lines({ rows, empty = 'No flights' }: { rows: SectorSummary[]; empty?: 
       {rows.map((r, i) => (
         <li key={i} className="m-0 wrap-anywhere">
           {sectorLine(r)}
-          {r.travellers?.length ? <span className="text-quiet"> · {r.travellers.join(', ')}</span> : null}
+          {r.travellers?.length ? <span className="text-quiet"> · {r.travellers.map(flightPassengerName).join(', ')}</span> : null}
         </li>
       ))}
     </ul>
@@ -64,8 +65,8 @@ export function DealFlightCard({
           <section aria-labelledby="flight-approvals-heading">
             <CardHeader>
               <div className="min-w-0">
-                <CardTitle id="flight-approvals-heading">Flight changes · {plural(pending.length, 'change')} waiting for approval</CardTitle>
-                <CardDescription>Flight wants to change these flights for the travellers shown. Everyone else keeps their flight. Approving does not issue a ticket.</CardDescription>
+                <CardTitle id="flight-approvals-heading">Flight changes · {plural(pending.length, 'change')} waiting</CardTitle>
+                <CardDescription>Changes flights for these passengers only, and approving issues no ticket.</CardDescription>
               </div>
             </CardHeader>
             <ol className="m-0 flex list-none flex-col divide-y divide-line p-0" aria-label="Flight changes waiting">
@@ -76,10 +77,10 @@ export function DealFlightCard({
                   </h3>
                   <p className="m-0 text-sm">
                     {p.kind === 'passenger_itinerary'
-                      ? `New itinerary for ${p.travellers.join(', ')} only. The other travellers keep their flights.`
+                      ? `New itinerary for ${p.travellers.map(flightPassengerName).join(', ')} only. The others keep their flights.`
                       : p.kind === 'added_extra'
-                        ? `Travellers on this extra flight: ${p.travellers.join(', ')}`
-                        : `Travellers who move: ${p.travellers.join(', ')}`}
+                        ? `Passengers on this extra flight: ${p.travellers.map(flightPassengerName).join(', ')}`
+                        : `Passengers who move: ${p.travellers.map(flightPassengerName).join(', ')}`}
                   </p>
                   <div className="grid gap-3 md:grid-cols-2">
                     <div>
@@ -92,7 +93,7 @@ export function DealFlightCard({
                     </div>
                   </div>
                   <p className="m-0 text-sm text-quiet">
-                    Remark: {p.remark} · sent {formatIst(p.requestedAt)}
+                    Remarks: {p.remark} · sent {formatIst(p.requestedAt)}
                     {p.requestedByName ? ` by ${p.requestedByName}` : ''}
                   </p>
                   {p.canDecide && actions ? (
@@ -104,7 +105,7 @@ export function DealFlightCard({
                       rejectLabel="Reject"
                       rejectValue="reject"
                       reasonLabel="Reason for rejecting"
-                      reasonHint="10 to 500 characters. Flight reads it. The travellers go back to their previous flight."
+                      reasonHint="10 to 500 characters, read by Flight. The passengers go back to their earlier flight."
                     />
                   ) : (
                     <p className="m-0 text-sm text-quiet">Only the Deal’s Sales owner decides this change.</p>
@@ -141,7 +142,7 @@ export function DealFlightCard({
                 {f.unnamedCount > 0 ? (
                   <Notice tone="warning" icon={UserX}>
                     <p>
-                      {plural(f.unnamedCount, 'traveller')} not named yet{summary.nameFill?.slots.length && actions?.fillName ? ' — fill in the names above' : viewerIsSalesOwner ? ' — name them in the booking' : ''}. They cannot get a ticket until named.
+                      {plural(f.unnamedCount, 'passenger')} not named yet{summary.nameFill?.slots.length && actions?.fillName ? ' : fill in the names above' : viewerIsSalesOwner ? ' : name them in the booking' : ''}. No ticket until named.
                     </p>
                   </Notice>
                 ) : null}
@@ -192,7 +193,7 @@ export function DealFlightUnavailable() {
         </CardHeader>
         <CardBody>
           <Notice tone="warning" role="status">
-            <p>The flight details could not be loaded. Nothing was changed. Reload the page to try again.</p>
+            <p>Flight details did not load. Nothing was changed. Reload the page.</p>
           </Notice>
         </CardBody>
       </section>

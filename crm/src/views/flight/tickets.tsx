@@ -51,7 +51,7 @@ export function ConfirmedTicketsCard({ ws, actions }: { ws: FlightWorkspace; act
           <div className="min-w-0">
             <CardTitle id="tickets-heading">Confirmed tickets</CardTitle>
             <CardDescription>
-              {plural(active.length, 'PNR')} · {confirmed} of {totalPairs} passenger tickets. Grouped by PNR: the flights it covers, then one row per traveller.
+              {plural(active.length, 'PNR')} · {confirmed} of {totalPairs} passenger tickets, grouped by PNR.
             </CardDescription>
           </div>
           <Ticket aria-hidden="true" className="size-4 text-faint" />
@@ -66,7 +66,7 @@ export function ConfirmedTicketsCard({ ws, actions }: { ws: FlightWorkspace; act
               <h3 id="tickets-old" className="m-0 text-base font-semibold text-ink">
                 No longer active
               </h3>
-              <p className="m-0 text-sm text-quiet">Tickets on flights removed by a booking change or replaced by an approved change. They stay in the records.</p>
+              <p className="m-0 text-sm text-quiet">Tickets on removed or replaced flights. They stay in the records.</p>
               {old.map((g) => (
                 <PnrBlock key={`old-${g.airlinePnr}-${g.confirmedAt}`} g={g} pairsOf={pairsOf} actions={actions} muted />
               ))}
@@ -114,7 +114,7 @@ function PnrBlock({ g, pairsOf, actions, muted }: { g: PnrGroup; pairsOf: (g: Pn
               {changed ? (
                 <Notice tone="warning" role="none">
                   <p>
-                    <strong>Check: </strong>this traveller changed in the booking after ticketing. Correct the ticket.
+                    <strong>Check: </strong>this passenger changed in the booking after ticketing. Correct the ticket.
                   </p>
                 </Notice>
               ) : null}
@@ -124,7 +124,7 @@ function PnrBlock({ g, pairsOf, actions, muted }: { g: PnrGroup; pairsOf: (g: Pn
                   <ul className="m-0 mt-[0.25rem] flex list-none flex-col gap-1 p-0">
                     {history.map((h) => (
                       <li key={`${h.sector.sectorId}-${h.revisionNo}`}>
-                        {flightLabel(h.sector.airline, h.sector.flightNo)}: revision {h.revisionNo} · {CRS_LABEL[h.crsType]} · PNR {h.airlinePnr} · ticket {h.ticketNumber} · {formatIst(h.at)}
+                        {flightLabel(h.sector.airline, h.sector.flightNo)}: version {h.revisionNo} · {CRS_LABEL[h.crsType]} · PNR {h.airlinePnr} · ticket {h.ticketNumber} · {formatIst(h.at)}
                         {h.byName ? ` by ${h.byName}` : ''}
                         {h.reason ? ` · Reason: ${h.reason}` : ''}
                       </li>
@@ -175,8 +175,8 @@ function CorrectTicketDialog({ name, pairs, action }: { name: string; pairs: Pai
       </Button>
       <DialogContent aria-describedby={`${base}-desc`}>
         <DialogHeader>
-          <DialogTitle>Correct the ticket of {name}</DialogTitle>
-          <DialogDescription id={`${base}-desc`}>The old details stay in the record. Fares cannot be corrected here.</DialogDescription>
+          <DialogTitle>Correct ticket of {name}</DialogTitle>
+          <DialogDescription id={`${base}-desc`}>Old details stay in the record. Fares cannot be corrected here.</DialogDescription>
         </DialogHeader>
         <ActionForm
           action={action}

@@ -19,7 +19,7 @@ import { removeAllPushDevicesOnSignOut, removePushDeviceOnSignOut } from '@/modu
 import { forgetWalkthroughQuiet } from '@/modules/walkthrough/server/quiet';
 
 const GENERIC_SIGN_IN_ERROR =
-  'Email or password is incorrect, or this account is not active. Contact your administrator if you need help.';
+  'Wrong email or password, or the account is not active. Ask your Super Admin.';
 
 const SignInInput = z.object({
   email: z.email().max(254),
@@ -34,7 +34,7 @@ export async function signInAction(_prev: FormState, formData: FormData): Promis
     next: fieldValue(formData, 'next'),
   });
   if (!parsed.success) {
-    return { status: 'error', message: 'Enter your work email and password.' };
+    return { status: 'error', message: 'Type your work email and password.' };
   }
   const supabase = await createSupabaseServerClient();
   const { error } = await supabase.auth.signInWithPassword({
@@ -113,8 +113,8 @@ export async function signOutEverywhereAction(formData: FormData): Promise<void>
 }
 
 const PASSWORD_RESET_NOTICE =
-  'If that address belongs to a staff account, a password reset link has been handed to the mail service. ' +
-  'Check your inbox in a few minutes. You will still need your authenticator app after choosing a new password.';
+  'Reset link sent if it is a staff address. ' +
+  'Check your inbox in a few minutes. You still need your authenticator.';
 
 /**
  * Public "Forgot password?". Always returns the same message (no account
@@ -146,7 +146,7 @@ const PasswordInput = z
   .refine((v) => v.password === v.confirm, { message: 'The two passwords do not match.', path: ['confirm'] });
 
 const FACTOR_READ_FAILED =
-  'We could not check your authenticator, so your password was not changed. Please retry in a moment.';
+  'Your authenticator could not be checked, so the password did not change. Try again soon.';
 
 /**
  * Number of verified MFA factors, read from the provider (not from the token)
@@ -214,7 +214,7 @@ export async function startTotpEnrollmentAction(): Promise<EnrollmentStart> {
   const { supabase, snapshot } = await requireSignedIn();
   const { data: factors, error: listError } = await supabase.auth.mfa.listFactors();
   if (listError) {
-    return { status: 'error', message: 'Could not start authenticator setup. Please retry.' };
+    return { status: 'error', message: 'Could not start authenticator setup. Try again.' };
   }
   // A password-only (aal1) session must not add a factor to an account that
   // already has a verified one: that would let a stolen password replace MFA.
@@ -222,7 +222,7 @@ export async function startTotpEnrollmentAction(): Promise<EnrollmentStart> {
   if (hasVerified && snapshot.claims?.aal !== 'aal2') {
     return {
       status: 'error',
-      message: 'This account already has an authenticator. Use it to sign in, or ask an administrator to reset it.',
+      message: 'This account already has an authenticator. Use it, or ask a Super Admin to reset it.',
     };
   }
   // Remove abandoned, never-verified factors so retries do not accumulate.
@@ -236,14 +236,14 @@ export async function startTotpEnrollmentAction(): Promise<EnrollmentStart> {
     friendlyName: `Authenticator app ${new Date().toISOString().slice(0, 16)}`,
   });
   if (error || !data) {
-    return { status: 'error', message: 'Could not start authenticator setup. Please retry.' };
+    return { status: 'error', message: 'Could not start authenticator setup. Try again.' };
   }
   return { status: 'ready', factorId: data.id, qrCode: data.totp.qr_code, secret: data.totp.secret };
 }
 
 const CodeInput = z.object({
   factorId: z.uuid(),
-  code: z.string().regex(/^\d{6}$/, 'Enter the 6-digit code from your authenticator app.'),
+  code: z.string().regex(/^\d{6}$/, 'Type the 6-digit code from your authenticator.'),
   next: z.string().max(200).optional(),
 });
 
@@ -255,7 +255,7 @@ async function verifyCode(formData: FormData): Promise<FormState | null> {
     next: fieldValue(formData, 'next'),
   });
   if (!parsed.success) {
-    return { status: 'error', message: parsed.error.issues[0]?.message ?? 'Enter the 6-digit code.' };
+    return { status: 'error', message: parsed.error.issues[0]?.message ?? 'Type the 6-digit code.' };
   }
   // Supabase rejects factors that do not belong to the signed-in user.
   const { error } = await supabase.auth.mfa.challengeAndVerify({

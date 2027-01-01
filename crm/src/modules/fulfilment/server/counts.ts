@@ -1,4 +1,5 @@
 import 'server-only';
+import { cache } from 'react';
 import type { StaffContext } from '@/modules/identity/server/session';
 import { asRpcClient, myWorkCounts } from '../commands';
 import type { MyWorkCounts } from '../contracts';
@@ -9,11 +10,12 @@ import { toMyWorkCounts } from '../dto';
  * failure (refusal, older database, malformed reply, network): Home then
  * shows "counts unavailable" instead of zeros that would read as "nothing to
  * do". Nothing is logged or rethrown; the rest of Home still renders.
+ * Cached per request (React cache): the menu and Home share one read.
  */
-export async function loadMyWorkCounts(staff: Pick<StaffContext, 'supabase'>): Promise<MyWorkCounts | null> {
+export const loadMyWorkCounts = cache(async (staff: Pick<StaffContext, 'supabase'>): Promise<MyWorkCounts | null> => {
   try {
     return toMyWorkCounts(await myWorkCounts(asRpcClient(staff.supabase)));
   } catch {
     return null;
   }
-}
+});

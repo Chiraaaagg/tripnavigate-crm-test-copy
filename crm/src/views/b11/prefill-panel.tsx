@@ -107,7 +107,7 @@ function StateBadge({ row }: { row: PrefillFieldView }) {
   if (row.state === 'from_bitrix')
     return (
       <StatusBadge tone="info" icon={Download} wrap>
-        From Bitrix — check
+        From Bitrix: check
       </StatusBadge>
     );
   if (row.state === 'checked')
@@ -151,7 +151,7 @@ export function PrefillPanel(p: PanelProps) {
         </p>
       ) : (
         <>
-          {pre.issues.length > 0 ? <Notice tone="warning">Some Bitrix values could not be read cleanly. Check every value before you use it.</Notice> : null}
+          {pre.issues.length > 0 ? <Notice tone="warning">Check every Bitrix value before use</Notice> : null}
           {p.showReference ? (
             <dl className="m-0 grid gap-x-4 gap-y-1 text-sm sm:grid-cols-[max-content_1fr]">
               <dt className="font-semibold text-quiet">Booking Notes</dt>
@@ -170,7 +170,7 @@ export function PrefillPanel(p: PanelProps) {
               ) : null}
               {pre.travellerTotal !== null ? (
                 <>
-                  <dt className="font-semibold text-quiet">Travellers in Bitrix</dt>
+                  <dt className="font-semibold text-quiet">Passengers in Bitrix</dt>
                   <dd className="m-0 text-copy">{pre.travellerTotal}</dd>
                 </>
               ) : null}

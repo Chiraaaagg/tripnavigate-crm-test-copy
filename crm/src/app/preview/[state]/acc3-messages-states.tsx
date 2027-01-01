@@ -130,7 +130,7 @@ function bookNow(over: { same?: boolean; whatsapp?: string; error?: string } = {
               <Field htmlFor="bn-mobile" label="Mobile">
                 <Input id="bn-mobile" name="mobile" inputMode="numeric" defaultValue="6000012345" />
               </Field>
-              <Field htmlFor="bn-email" label="E-mail">
+              <Field htmlFor="bn-email" label="Email">
                 <Input id="bn-email" name="email" type="email" defaultValue="guest@example.test" />
               </Field>
             </div>

@@ -2,6 +2,7 @@
 
 import { useActionState, useEffect, useId, useRef, useState, type ReactNode, type SubmitEvent } from 'react';
 import { HandForm } from '@/components/hand-form';
+import { refusalTitle } from '@/lib/unknown-outcome';
 import {
   AlertDialog,
   AlertDialogBody,
@@ -148,8 +149,8 @@ export function ConfirmChange<R extends ConfirmResult>({
   const hint =
     reasonHint ??
     (mode === 'required'
-      ? `${REASON_LIMITS.min} to ${REASON_LIMITS.max} characters. It is kept with the change, with your name and the time.`
-      : `Leave it empty, or write ${REASON_LIMITS.min} to ${REASON_LIMITS.max} characters. The change, your name and the time are kept either way.`);
+      ? `${REASON_LIMITS.min} to ${REASON_LIMITS.max} characters, kept with your name and the time.`
+      : `Optional, ${REASON_LIMITS.min} to ${REASON_LIMITS.max} characters. Your name and the time are kept either way.`);
 
   const check = (event: SubmitEvent<HTMLFormElement>) => {
     if (mode === 'none') return;
@@ -163,9 +164,9 @@ export function ConfirmChange<R extends ConfirmResult>({
     setCheckError(
       length < REASON_LIMITS.min
         ? mode === 'optional'
-          ? `Leave the reason empty, or write at least ${REASON_LIMITS.min} characters. Nothing was changed.`
-          : `Write the reason: at least ${REASON_LIMITS.min} characters. Nothing was changed.`
-        : `Shorten the reason to ${REASON_LIMITS.max} characters or fewer. Nothing was changed.`,
+          ? `Reason is too short. Leave it empty or write ${REASON_LIMITS.min} characters or more.`
+          : `Reason is missing. Write ${REASON_LIMITS.min} characters or more.`
+        : `Reason is too long. Use ${REASON_LIMITS.max} characters or fewer.`,
     );
     setFocusTick((f) => ({ to: 'reason', n: (f?.n ?? 0) + 1 }));
   };
@@ -202,7 +203,7 @@ export function ConfirmChange<R extends ConfirmResult>({
             <AlertDialogBody>
               {refused ? (
                 <div ref={refusalRef} tabIndex={-1} className="outline-none">
-                  <Notice tone="danger" role="alert" title="Not changed">
+                  <Notice tone="danger" role="alert" title={refusalTitle(refused, 'Not changed')}>
                     <p>{refused.message ?? 'The change was refused.'}</p>
                     {mode !== 'none' ? <p>Your typed reason is still in the box.</p> : null}
                   </Notice>

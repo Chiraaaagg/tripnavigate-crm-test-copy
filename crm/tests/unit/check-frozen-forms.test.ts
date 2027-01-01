@@ -51,7 +51,7 @@ const TEST_SLICES: FrozenFormsConfig['slices'] = {
 };
 const config: FrozenFormsConfig = { ...realConfig, slices: { ...TEST_SLICES, ...realConfig.slices } };
 const script = join(crm, 'scripts/ci/check-frozen-forms.mjs');
-const SLICES = ['R0', 'R1', 'R2', 'R3', 'R4', 'BF1', 'BF2', 'PS', 'DC', 'QF', 'PU2', 'PA', 'BN3', 'IS234', 'QU5', 'B6', 'batch1-release1'];
+const SLICES = ['R0', 'R1', 'R2', 'R3', 'R4', 'BF1', 'BF2', 'PS', 'DC', 'QF', 'PU2', 'PA', 'BN3', 'IS234', 'QU5', 'B6', 'batch1-release1', 'batch1-release2', 'WORDS'];
 
 function run(...args: string[]): { code: number; out: string } {
   try {

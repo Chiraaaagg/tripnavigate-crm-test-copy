@@ -60,7 +60,7 @@ describe('City search box (items 01 and 11)', () => {
   });
 
   it('the words are the contract words', () => {
-    expect(CITY_FIELD_TEXT).toEqual({ label: 'City', placeholder: 'Type 2 letters to search', noMatch: 'Not in the list. Keep typing the city name.' });
+    expect(CITY_FIELD_TEXT).toEqual({ label: 'City', placeholder: 'Delhi', noMatch: 'Not in the list. Keep typing the city name.' });
   });
 });
 

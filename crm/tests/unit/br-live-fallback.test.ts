@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   CONNECT_TIMEOUT_MS,
   DEBOUNCE_MS,
-  POLL_INTERVAL_MS,
+  POLL_WAITS_MS,
   startLiveRefresh,
   type ChannelStatus,
   type LiveMode,
@@ -86,17 +86,17 @@ describe('deal live refresh: fallback does not call itself (BR-25)', () => {
     stop();
   });
 
-  it('a dead live connection still ends in polling: catch-up refresh, then every 30 s', () => {
+  it('a dead live connection still ends in polling: catch-up refresh, then after 30 s, 1 min, ...', () => {
     const { channel, refresh, stop } = run();
     channel.handlers!.onStatus('CHANNEL_ERROR');
     vi.advanceTimersByTime(DEBOUNCE_MS);
     expect(refresh).toHaveBeenCalledTimes(1);
-    vi.advanceTimersByTime(POLL_INTERVAL_MS);
+    vi.advanceTimersByTime(POLL_WAITS_MS[0]);
     expect(refresh).toHaveBeenCalledTimes(2);
-    vi.advanceTimersByTime(POLL_INTERVAL_MS);
+    vi.advanceTimersByTime(POLL_WAITS_MS[1]);
     expect(refresh).toHaveBeenCalledTimes(3);
     stop();
-    vi.advanceTimersByTime(POLL_INTERVAL_MS * 3);
+    vi.advanceTimersByTime(POLL_WAITS_MS[3] * 3);
     expect(refresh).toHaveBeenCalledTimes(3);
   });
 

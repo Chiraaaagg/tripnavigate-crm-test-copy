@@ -163,7 +163,7 @@ async function signInAndEnrol(context: BrowserContext, email: string): Promise<P
 
 // Accessible names from luna-batch5-props.md and Mercury DA-300 to DA-314; the results block by its slot
 // (the section "Search results" contains the table region "Deal search results", Echo-B M1).
-const searchBox = (p: Page, noun: 'deals' | 'leads') => p.getByRole('searchbox', { name: `Search ${noun}`, exact: true });
+const searchBox = (p: Page, noun: 'deals' | 'leads') => p.getByRole('searchbox', { name: noun === 'deals' ? 'Search Deals' : 'Search Leads', exact: true });
 const results = (p: Page) => p.locator('[data-slot="search-results"]');
 const resultRows = (p: Page) => results(p).getByRole('row');
 
@@ -226,7 +226,7 @@ test.describe('Batch 5 search across Leads and Deals (real local stack)', () => 
       await search(sales, hidden.reference);
       // The no-result line repeats the typed words, so check rows, never the whole page text.
       await expect(resultRows(sales)).toHaveCount(0);
-      await expect(results(sales)).toContainText('No deal you can see');
+      await expect(results(sales)).toContainText('No Deal you can see');
       await expect(sales.locator('main')).not.toContainText('(head office)');
     });
 
@@ -263,7 +263,7 @@ test.describe('Batch 5 search across Leads and Deals (real local stack)', () => 
     await test.step('Purchase gets no Leads: the no-permission words and no search box', async () => {
       const purchase = await signInAndEnrol(await csp.track(browser, 'purchase'), await runPurchaseUser(tag));
       await purchase.goto('/app/leads');
-      await expect(purchase.getByRole('status').filter({ hasText: 'Leads are not part of your role. Sales handles leads in Bitrix.' })).toBeVisible();
+      await expect(purchase.getByRole('status').filter({ hasText: 'Leads are for Sales, who handle them in Bitrix.' })).toBeVisible();
       await expect(searchBox(purchase, 'leads')).toHaveCount(0);
       await expect(purchase.locator('main')).not.toContainText('BXL-');
       await expect(purchase.getByRole('table')).toHaveCount(0);

@@ -110,7 +110,7 @@ function notFound(): Response {
 }
 
 function unavailable(): Response {
-  return filePage(503, 'File not available right now', 'The file could not be opened right now. Go back and open it again.');
+  return filePage(503, 'File not available', 'The file could not be opened right now. Go back and open it again.');
 }
 
 /** Refusals (permission, missing, not configured, ended session) look alike; anything else is a temporary failure. */

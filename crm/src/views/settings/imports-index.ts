@@ -33,7 +33,7 @@ const LINE: Record<ImportKind | 'rate_sheet', string> = {
   hotel: 'Add or update the stored hotels.',
   customer: 'Add or update the stored customers, for one branch.',
   supplier: 'Add or update the stored suppliers.',
-  rate_sheet: 'Rate contracts from a supplier’s rate sheet; each one starts as a draft for a Manager to approve.',
+  rate_sheet: 'Supplier rate sheet contracts, each starting as a draft for Manager approval.',
 };
 
 export const IMPORTS_INDEX_LABEL = 'All imports';

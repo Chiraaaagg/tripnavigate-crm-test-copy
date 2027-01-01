@@ -116,7 +116,7 @@ export function AccountsSettingsView({
                 rowKey="tally_export"
                 name="Tally export"
                 changeName={`Tally export for ${e.entityName}`}
-                effect="Accounts can create CSV exports on the Tally page. Exporting never marks anything matched."
+                effect="Accounts makes CSV files on the Tally page. Making a file never marks anything matched."
                 more={
                   <p className="m-0">
                     The ledger names each export line uses are on{' '}
@@ -128,8 +128,8 @@ export function AccountsSettingsView({
                 }
                 state={onOffState(e.tallyExportEnabled)}
                 change={switchChange(`Tally export for ${e.entityName}`, e.tallyExportEnabled, actions.setTallyExport, e.entityId, {
-                  on: 'Accounts can create CSV exports on the Tally page.',
-                  off: 'Accounts can no longer create CSV exports. Exports already made stay.',
+                  on: 'Accounts can make CSV files on the Tally page.',
+                  off: 'Accounts can no longer make CSV files, and files already made stay.',
                 })}
                 preview={initial?.tallyExport}
               />
@@ -138,14 +138,14 @@ export function AccountsSettingsView({
                 <ActionSwitchRow
                   id={`acc-${e.entityId}-documents`}
                   rowKey="customer_documents"
-                  name="Customer documents"
-                  changeName={`Customer documents for ${e.entityName}`}
-                  effect="Accounts draft and release Advance Invoices, Invoices and Credit Notes; Sales owners and Managers download them."
-                  more={<p className="m-0">Keep it off until the company’s CA has confirmed the document names and numbering.</p>}
+                  name="Customer bills"
+                  changeName={`Customer bills for ${e.entityName}`}
+                  effect="Accounts drafts and releases bills. Sales owners and Managers download them."
+                  more={<p className="m-0">Keep off until the company’s CA confirms document names and numbering.</p>}
                   state={onOffState(e.customerDocumentsEnabled)}
-                  change={switchChange(`Customer documents for ${e.entityName}`, e.customerDocumentsEnabled ?? null, actions.setCustomerDocuments, e.entityId, {
-                    on: 'Accounts can draft and release Advance Invoices, Invoices and Credit Notes. Keep it off until the CA has confirmed the names and numbering.',
-                    off: 'No new customer documents are drafted or released. Documents already released stay.',
+                  change={switchChange(`Customer bills for ${e.entityName}`, e.customerDocumentsEnabled ?? null, actions.setCustomerDocuments, e.entityId, {
+                    on: 'Accounts can draft and release Advance Invoices, Invoices and Credit Notes. Keep it off until the CA confirms the names and numbering.',
+                    off: 'No new bills are drafted or released, and released bills stay.',
                   })}
                   preview={initial?.documents}
                 />
@@ -156,12 +156,12 @@ export function AccountsSettingsView({
                   rowKey="refunds"
                   name="Refunds"
                   changeName={`Refunds for ${e.entityName}`}
-                  effect="Sales owners ask for customer refunds, a branch Manager approves the amount, Accounts pay out with proof."
+                  effect="The Sales owner asks, the Manager approves the amount, and Accounts pays the refund with proof."
                   more={<p className="m-0">Supplier refunds received can be recorded too.</p>}
                   state={onOffState(e.refundsEnabled)}
                   change={switchChange(`Refunds for ${e.entityName}`, e.refundsEnabled ?? null, actions.setRefunds, e.entityId, {
-                    on: 'Sales owners can ask for customer refunds; a branch Manager approves the exact amount and Accounts pay out with proof.',
-                    off: 'No new refund requests. Refunds already started can still be finished.',
+                    on: 'Sales owners can ask for customer refunds. The Manager approves the exact amount, then Accounts pays with proof.',
+                    off: 'No new refund requests, and refunds already started can still finish.',
                   })}
                   preview={initial?.refunds}
                 />
@@ -185,7 +185,7 @@ export function AccountsSettingsView({
       ))}
       {model.entities.length === 0 && readOnly.length === 0 ? (
         <Notice tone="info">
-          <p>No company here uses the Accounts tools yet, so there is nothing to set.</p>
+          <p>No company uses the Accounts tools yet, so there is nothing to set.</p>
         </Notice>
       ) : null}
       {model.featuresHref ? (
@@ -204,7 +204,7 @@ export function AccountsSettingsView({
 function switchChange(what: string, current: boolean | null, action: ExistingSettingsAction, entityId: string, words: { on: string; off: string }) {
   const target = current ? 'off' : 'on';
   return {
-    confirmLabel: `Turn ${what} ${target}`,
+    confirmLabel: `Switch ${what} ${target}`,
     effect: target === 'on' ? words.on : words.off,
     affected: 'Accounts of this company.',
     tone: target === 'off' ? ('danger' as const) : ('primary' as const),
@@ -226,18 +226,18 @@ function OwnerRow({ entity, action, preview }: { entity: AccountsCompanySettings
       <div id={`${id}-row`} className="flex flex-col gap-2.5 px-4.5 py-3.5 font-sans sm:flex-row sm:items-center sm:justify-between sm:gap-4">
         <div className="min-w-0 flex-1">
           <p id={`${id}-name`} className="m-0 font-semibold text-ink">
-            Tally exception owner
+            Problem owner
           </p>
-          <p className="m-0 text-sm text-copy">Gets the Tally exception notices and runs the daily check. Anyone in Accounts may still match and raise exceptions.</p>
+          <p className="m-0 text-sm text-copy">Gets Tally problem notices and runs the daily check. All Accounts staff can still match and report problems.</p>
         </div>
         <div className="flex shrink-0 flex-wrap items-center gap-3 sm:justify-end">
           <span id={`${id}-state`}>
-            {current ? <Status kind="on" label={current.name} srPrefix="Exception owner: " /> : <Status kind="off" label="Nobody: every Accounts person is told" srPrefix="Exception owner: " />}
+            {current ? <Status kind="on" label={current.name} srPrefix="Problem owner: " /> : <Status kind="off" label="Nobody · all Accounts staff are told" srPrefix="Problem owner: " />}
           </span>
           <ExistingActionChange
-            title={`Tally exception owner for ${entity.entityName}`}
-            confirmLabel="Save exception owner"
-            effect="The person chosen gets the Tally exception notices and runs the daily check."
+            title={`Problem owner for ${entity.entityName}`}
+            confirmLabel="Save owner"
+            effect="This person gets Tally problem notices and runs the daily check."
             affected="Accounts of this company."
             action={action}
             hiddenFields={{ [SETTINGS_FIELD.entityId]: entity.entityId }}
@@ -249,11 +249,11 @@ function OwnerRow({ entity, action, preview }: { entity: AccountsCompanySettings
             fields={(refused) =>
               entity.accountsPeople.length === 0 ? (
                 <Notice tone="info">
-                  <p>No active Accounts person without a Purchase role in this company. Saving keeps “Nobody”.</p>
+                  <p>No active Accounts person without a Purchase role, so “Nobody” stays.</p>
                   <input type="hidden" name={SETTINGS_FIELD.userId} value="" />
                 </Notice>
               ) : (
-                <Field htmlFor={`${uid}-who`} label="Exception owner" error={refused === SETTINGS_FIELD.userId ? 'Choose an active Accounts person of this company.' : null}>
+                <Field htmlFor={`${uid}-who`} label="Problem owner" error={refused === SETTINGS_FIELD.userId ? 'Choose an active Accounts person of this company.' : null}>
                   <Select
                     id={`${uid}-who`}
                     name={SETTINGS_FIELD.userId}

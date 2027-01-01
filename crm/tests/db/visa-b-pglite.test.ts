@@ -14,7 +14,7 @@ import type { RpcClient, RpcError } from '@/modules/fulfilment/commands';
 
 const requireStaff = vi.fn();
 vi.mock('@/modules/identity/server/session', () => ({ requireStaff: () => requireStaff() }));
-vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
+vi.mock('next/cache', () => ({ revalidatePath: vi.fn(), refresh: vi.fn() }));
 const storageUpload = vi.fn();
 vi.mock('@/lib/supabase/admin', () => ({
   createSupabaseAdminClient: () => ({ storage: { from: () => ({ upload: (...args: unknown[]) => storageUpload(...args) }) } }),
@@ -189,7 +189,7 @@ describe('visa wrappers against the Track A commands', () => {
       }));
       expect(withSign).toMatchObject({ ok: false, message: 'Check the highlighted field.' });
       const applied = await actions.applyVisaApplicationsAction(null, form(base));
-      expect(applied).toMatchObject({ ok: true, message: 'Saved as applied for 2 passengers. Waiting for the decision.' });
+      expect(applied).toMatchObject({ ok: true, message: 'Saved as applied for 2 passengers' });
       expect(applied.ok && applied.data.clubId).toBeTruthy();
       expect(applied.ok && applied.data.entryIds.length).toBe(3);
       const fees = await v.owner<{ amount_paise: string; expense_status: string }>(
@@ -363,7 +363,7 @@ describe('visa wrappers against the Track A commands', () => {
       f[visaApplicantField(0, 'reference')] = 'SYN-EV-1';
       f[visaApplicantField(0, 'appliedOn')] = dayFrom(0);
       f[visaApplicantField(0, 'governmentFee')] = '1200';
-      expect(await actions.applyVisaApplicationsAction(null, form(f))).toMatchObject({ ok: true, message: 'Saved as applied. Waiting for the decision.' });
+      expect(await actions.applyVisaApplicationsAction(null, form(f))).toMatchObject({ ok: true, message: 'Saved as applied. Waiting for decision.' });
       const proof = await v.evidence(VISA_A, taskId, 'authority_outcome', a1.id);
       const noEmail = await actions.decideVisaApplicationAction(null, form({
         taskId, applicationId: a1.id, expectedRowVersion: String(await rowVersion(a1.id)), requestId: rid(), decision: 'approved', outcomeEvidenceId: proof,

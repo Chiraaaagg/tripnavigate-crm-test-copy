@@ -60,15 +60,15 @@ describe('8.2 push payload', () => {
 /** Section 8.6 / 12 templates (references only). {BX} = BX-1234. */
 describe('8.6 Release A notice templates (kinds 40-46)', () => {
   const cases: Array<[string, Record<string, unknown>, string]> = [
-    ['bill_held', {}, 'BX-1234: a bill is held — check it'],
-    ['write_off_to_approve', { refNo: 'WO-2026-000001' }, 'Write-off WO-2026-000001 on BX-1234 waiting for your approval'],
+    ['bill_held', {}, 'BX-1234: a bill is held. Check it.'],
+    ['write_off_to_approve', { refNo: 'WO-2026-000001' }, 'Write-off WO-2026-000001 on BX-1234 needs your approval.'],
     ['write_off_decided', { refNo: 'WO-2026-000001', status: 'approved' }, 'Write-off WO-2026-000001 on BX-1234 approved'],
     ['write_off_decided', { refNo: 'WO-2026-000001', status: 'returned' }, 'Write-off WO-2026-000001 on BX-1234 returned'],
     ['write_off_decided', { refNo: 'WO-2026-000001', status: 'undone' }, 'Write-off WO-2026-000001 on BX-1234 undone'],
-    ['message_failed', {}, 'BX-1234: a customer message could not be sent'],
+    ['message_failed', {}, 'BX-1234: a customer message was not sent.'],
     ['whatsapp_stopped', {}, 'BX-1234: the customer stopped WhatsApp messages'],
-    ['boarding_pass_due', {}, 'BX-1234: boarding pass due — flight within 24 hours'],
-    ['timer_stalled', {}, 'Background jobs are late — check the timer'],
+    ['boarding_pass_due', {}, 'BX-1234: boarding pass due. Flight is within 24 hours.'],
+    ['timer_stalled', {}, 'Background jobs are late. Check the timer.'],
   ];
   it('kinds are in the frozen list and render the frozen text', () => {
     for (const [kind, params, want] of cases) {
@@ -82,13 +82,13 @@ describe('12 Release B notice templates (kinds 50-60)', () => {
   // ASSUMPTION: CR / RC references travel in params.refNo, the decision in params.status and
   // the days of notice 60 in params.status (params keys are unchanged, 8.6).
   const cases: Array<[string, Record<string, unknown>, string]> = [
-    ['change_to_approve', { refNo: 'CR-2026-000001' }, 'Change CR-2026-000001 on BX-1234 waiting for your approval'],
+    ['change_to_approve', { refNo: 'CR-2026-000001' }, 'Change CR-2026-000001 on BX-1234 needs your approval.'],
     ['change_decided', { refNo: 'CR-2026-000001', status: 'approved' }, 'Change CR-2026-000001 on BX-1234 approved'],
     ['change_decided', { refNo: 'CR-2026-000001', status: 'returned' }, 'Change CR-2026-000001 on BX-1234 returned'],
-    ['reconfirm_supplier', {}, 'BX-1234: booking changed — reconfirm with the supplier'],
-    ['change_not_possible', {}, 'BX-1234: the supplier could not make the change — the earlier booking stands'],
-    ['reconfirm_undo', {}, 'BX-1234: the change is off — tell the supplier to keep the earlier booking'],
-    ['removal_charges_to_enter', {}, 'BX-1234: a service is being removed — enter the supplier charges'],
+    ['reconfirm_supplier', {}, 'BX-1234: booking changed. Reconfirm with the supplier.'],
+    ['change_not_possible', {}, 'BX-1234: supplier could not make the change. The earlier booking stays.'],
+    ['reconfirm_undo', {}, 'BX-1234: change is off. Tell the supplier to keep the earlier booking.'],
+    ['removal_charges_to_enter', {}, 'BX-1234: a service is being removed. Add the supplier charges.'],
     ['contract_to_approve', { refNo: 'RC-2026-000001' }, 'Rate contract RC-2026-000001 waiting for your approval'],
     ['contract_decided', { refNo: 'RC-2026-000001', status: 'approved' }, 'Rate contract RC-2026-000001 approved'],
     ['contract_decided', { refNo: 'RC-2026-000001', status: 'returned' }, 'Rate contract RC-2026-000001 returned'],

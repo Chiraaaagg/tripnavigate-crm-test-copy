@@ -6,6 +6,7 @@ import { Dialog, DialogBody, DialogClose, DialogContent, DialogDescription, Dial
 import { ErrorSummary, type ErrorSummaryItem } from '@/components/ui/error-summary';
 import { Field, fieldDescribedBy } from '@/components/ui/field';
 import { Notice } from '@/components/ui/notice';
+import { refusalPrefix, refusalTitle } from '@/lib/unknown-outcome';
 import { guard, useRequestId, type DecisionAction, type UiResult } from '@/views/accounts/supplier-forms';
 import { FILE_ACCEPT, FILE_HINT } from './format';
 import { refusalText } from './labels';
@@ -72,7 +73,7 @@ export function ResultNotice({ state, okTitle = 'Saved', failTitle = 'Not saved'
   ) : (
     <Notice tone="danger" role="alert">
       <p>
-        <strong>{failTitle}: </strong>
+        <strong>{refusalPrefix(state, failTitle)}</strong>
         {messageOf(state)}
       </p>
     </Notice>
@@ -83,8 +84,8 @@ export function ResultNotice({ state, okTitle = 'Saved', failTitle = 'Not saved'
 export function RefusalSummary({ state, items, keptFile }: { state: VisaResult | null; items?: ErrorSummaryItem[]; keptFile?: boolean }) {
   if (!state || state.ok) return null;
   return (
-    <ErrorSummary title="Nothing was saved" description={messageOf(state)} items={items}>
-      {keptFile ? <p className="m-0 mt-[0.25rem] text-sm">Your typed details are still here. A file you chose is kept too.</p> : null}
+    <ErrorSummary title={refusalTitle(state, 'Nothing was saved')} description={messageOf(state)} items={items}>
+      {keptFile ? <p className="m-0 mt-[0.25rem] text-sm">Your typed details and chosen file are still here.</p> : null}
     </ErrorSummary>
   );
 }

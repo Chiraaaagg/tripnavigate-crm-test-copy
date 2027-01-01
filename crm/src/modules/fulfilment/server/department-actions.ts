@@ -1,6 +1,6 @@
 'use server';
 
-import { revalidatePath } from 'next/cache';
+import { refresh } from 'next/cache';
 import { createSupabaseAdminClient } from '@/lib/supabase/admin';
 import { requireStaff } from '@/modules/identity/server/session';
 import {
@@ -35,11 +35,9 @@ import { fail, failFrom, isCode } from './b11-results';
 
 type Prev<T> = BookingActionResult<T> | null;
 
-function revalidateTask(taskId: string): void {
-  revalidatePath(`/app/visa/${taskId}`);
-  revalidatePath(`/app/flight/${taskId}`);
-  revalidatePath(`/app/purchase/${taskId}`);
-  revalidatePath('/app/accounts/expenses');
+/** Shows the person their own change; see refreshAfterChange in actions.ts (same folder) for why this is refresh(). */
+function refreshAfterChange(): void {
+  refresh();
 }
 
 /**
@@ -48,7 +46,7 @@ function revalidateTask(taskId: string): void {
  * flight costs with hint flightFares.
  */
 const FLIGHT_COST_REFUSED_TEXT =
-  'Flight costs now come from the fares confirmed with the tickets in the Flight workspace. Nothing was saved here.';
+  'Flight costs now come from fares in the Flight workspace. Nothing saved here.';
 
 function flightCostRefused(error: unknown): BookingActionResult<never> | null {
   if (error instanceof BookingCommandError && error.code === 'invalid_input' && error.hintKeys.includes('flightFares')) {
@@ -78,11 +76,11 @@ export async function saveDepartmentCostAction(
   const v = parsed.value;
   try {
     const result = await departmentCostSave(asRpcClient(staff.supabase), v);
-    revalidateTask(v.taskId);
+    refreshAfterChange();
     const note = v.fields.paidBy === 'company' ? ` ${DEPARTMENT_COST_TEXT.companyFeeNote}` : '';
     return { ok: true, data: result, message: `Cost saved.${note}` };
   } catch (error) {
-    if (isCode(error, 'version_changed') || isCode(error, 'cost_locked')) revalidateTask(v.taskId);
+    if (isCode(error, 'version_changed') || isCode(error, 'cost_locked')) refreshAfterChange();
     return flightCostRefused(error) ?? failFrom(error, COST_HINTS);
   }
 }
@@ -98,10 +96,10 @@ export async function submitExpenseRecordAction(
   const v = parsed.value;
   try {
     const result = await departmentCostSubmit(asRpcClient(staff.supabase), { entryId: v.entryId, expectedRowVersion: v.expectedRowVersion });
-    revalidateTask(v.taskId);
+    refreshAfterChange();
     return { ok: true, data: result, message: DEPARTMENT_COST_TEXT.sentToAccounts };
   } catch (error) {
-    if (isCode(error, 'version_changed') || isCode(error, 'cost_locked')) revalidateTask(v.taskId);
+    if (isCode(error, 'version_changed') || isCode(error, 'cost_locked')) refreshAfterChange();
     return flightCostRefused(error) ?? failFrom(error, COST_HINTS);
   }
 }
@@ -154,7 +152,7 @@ export async function uploadDepartmentEvidenceAction(
   }
   if (!stored) {
     await departmentEvidenceFinish(rpc, begun.evidenceId, false).catch(() => undefined);
-    revalidateTask(taskId);
+    refreshAfterChange();
     return fail('upload_failed');
   }
   let status: string | null;
@@ -164,7 +162,7 @@ export async function uploadDepartmentEvidenceAction(
     // The finish may have committed; never claim an outcome we did not see.
     status = null;
   }
-  revalidateTask(taskId);
+  refreshAfterChange();
   if (status === 'stored') return { ok: true, data: { evidenceId: begun.evidenceId }, message: 'File uploaded.' };
   if (status === 'failed' || status === 'removed') return fail('upload_failed');
   return fail('upload_failed', undefined, UNKNOWN_OUTCOME_TEXT);
@@ -180,7 +178,7 @@ export async function removeDepartmentEvidenceAction(
   if (!taskId || !evidenceId) return fail('invalid_input');
   try {
     const result = await departmentEvidenceRemove(asRpcClient(staff.supabase), evidenceId);
-    revalidateTask(taskId);
+    refreshAfterChange();
     return { ok: true, data: { evidenceId: result.evidenceId }, message: 'File removed.' };
   } catch (error) {
     return failFrom(error);

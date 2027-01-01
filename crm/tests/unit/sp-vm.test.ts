@@ -123,7 +123,7 @@ describe('model 2 for a commercial reader', () => {
 
   it('participants_missing: names the per-person service nobody takes', () => {
     const c = card({ state: 'participants_missing', sellingTotalPaise: null, rows: [row({})] });
-    expect(textOf(build(sales, { card: c, flightPeople: [] }), 'price_missing')).toBe('Choose who takes Flight 1 in Trip & services first');
+    expect(textOf(build(sales, { card: c, flightPeople: [] }), 'price_missing')).toBe('Choose who takes Flight 1 in Trip and services first');
   });
 
   it('below cost: names every service priced below its typed cost', () => {
@@ -152,7 +152,7 @@ describe('privacy and model 1', () => {
   });
 
   it('selling total label by model', () => {
-    expect(sellingTotalLabel(2)).toBe('Deal selling total');
-    expect(sellingTotalLabel(1)).toBe('Package selling total');
+    expect(sellingTotalLabel(2)).toBe('Deal selling price');
+    expect(sellingTotalLabel(1)).toBe('Package selling price');
   });
 });

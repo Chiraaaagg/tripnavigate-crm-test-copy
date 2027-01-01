@@ -68,7 +68,7 @@ export function PartyPicker({ parties, onPick, onAdd, label = 'Find customer' }:
             setQuery('');
             onPick(p);
           }}
-          noMatchText={parties.canCreate ? 'No customer found. Use "Add customer".' : 'No customer found.'}
+          noMatchText={parties.canCreate ? 'No customer found. Use Add customer.' : 'No customer found.'}
           searchIcon
           aria-describedby="bf-party-search-hint"
           footer={
@@ -144,7 +144,7 @@ function AddCustomerForm({ create, dealId, initial, onCreated, onCancel }: { cre
   const refused = result && !result.ok ? ((result as { fields?: string[] }).fields ?? []) : [];
   const err = (field: string) => problems.find((p) => p.field === field)?.text ?? (refused.includes(field) ? (PARTY_ERROR_TEXT[field] ?? 'Check this field.') : null);
   const business = v.type === 'business';
-  const refs: FieldRef[] = [...Object.keys(PARTY_ERROR_TEXT).map((k) => ({ field: k, id: `pc-${k}`, label: PARTY_ERROR_TEXT[k]! })), { field: 'idFile', id: 'pc-idFile', label: 'ID file: PDF, JPG, PNG or WebP up to 4 MB.' }, { field: 'idConsent', id: 'pc-idConsent', label: 'Tick that the customer agreed to share this ID.' }, { field: 'documents', id: 'pc-documents', label: 'Documents: up to 3 PDF, JPG, PNG or WebP files, 4 MB each.' }];
+  const refs: FieldRef[] = [...Object.keys(PARTY_ERROR_TEXT).map((k) => ({ field: k, id: `pc-${k}`, label: PARTY_ERROR_TEXT[k]! })), { field: 'idFile', id: 'pc-idFile', label: 'ID file: PDF, JPG, PNG or WebP up to 4 MB.' }, { field: 'idConsent', id: 'pc-idConsent', label: 'Tick that the customer agreed to share this ID.' }, { field: 'documents', id: 'pc-documents', label: 'Up to 3 PDF, JPG, PNG or WebP files, 4 MB each.' }];
 
   const submit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -156,7 +156,7 @@ function AddCustomerForm({ create, dealId, initial, onCreated, onCancel }: { cre
     const badFile = (f: File) => f.size > FILE_MAX_BYTES || !(EVIDENCE_MIME_TYPES as readonly string[]).includes(f.type);
     if (!business && idFile && badFile(idFile)) found.push({ field: 'idFile', text: 'Use a PDF, JPG, PNG or WebP file up to 4 MB. Nothing was uploaded.' });
     if (!business && idFile && !consent) found.push({ field: 'idConsent', text: 'Tick that the customer agreed to share this ID, or remove the file.' });
-    if (business && (docs.length > DOCUMENTS_MAX || docs.some(badFile))) found.push({ field: 'documents', text: `Up to ${DOCUMENTS_MAX} PDF, JPG, PNG or WebP files, 4 MB each. Nothing was uploaded.` });
+    if (business && (docs.length > DOCUMENTS_MAX || docs.some(badFile))) found.push({ field: 'documents', text: `Nothing was uploaded. Up to ${DOCUMENTS_MAX} PDF, JPG, PNG or WebP files, 4 MB each.` });
     setProblems(found);
     if (found.length > 0) {
       requestAnimationFrame(() => document.getElementById(`pc-${found[0]!.field}`)?.focus());
@@ -197,10 +197,10 @@ function AddCustomerForm({ create, dealId, initial, onCreated, onCancel }: { cre
         />
         <PartyFields v={v} set={set} err={err} idPrefix="pc" />
         {business ? (
-          <FileField id="pc-documents" name="documents" multiple label="Documents" hint={`GST certificate or other papers. Up to ${DOCUMENTS_MAX} files: PDF, JPG, PNG or WebP, 4 MB each.`} error={err('documents')} />
+          <FileField id="pc-documents" name="documents" multiple label="Documents" hint={`GST certificate or other papers. Up to ${DOCUMENTS_MAX} PDF, JPG, PNG or WebP files, 4 MB each.`} error={err('documents')} />
         ) : (
           <div className="flex flex-col gap-2">
-            <FileField id="pc-idFile" name="idFile" label="ID proof" hint="Aadhaar card or another ID, PDF or photo up to 4 MB. Never type the ID number." error={err('idFile')} />
+            <FileField id="pc-idFile" name="idFile" label="ID proof" hint="Upload Aadhaar or another ID, PDF or photo up to 4 MB. Never type the ID number." error={err('idFile')} />
             <div className="flex min-h-11 items-center gap-2.5">
               <input
                 id="pc-idConsent"
@@ -213,7 +213,7 @@ function AddCustomerForm({ create, dealId, initial, onCreated, onCancel }: { cre
                 className="m-0 size-5 min-h-0 shrink-0 cursor-pointer accent-brand-strong outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-strong"
               />
               <label htmlFor="pc-idConsent" className="cursor-pointer text-base text-ink">
-                Customer agreed to share this ID
+                Customer agreed to share ID
               </label>
             </div>
             {err('idConsent') ? (

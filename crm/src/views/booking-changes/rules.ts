@@ -23,7 +23,7 @@ export function liveRequest(view: Pick<DealChangeRequestsView, 'requests'>): Cha
  * blockedBy codes from the database → nothing to change or remove.
  */
 export function requestBlockedReason(view: DealChangeRequestsView, kind: ChangeKind): string | null {
-  if (!view.canRequest) return 'Only the Sales owner or the branch Manager can ask for a change.';
+  if (!view.canRequest) return 'Only the Sales owner or the Manager can ask for a change.';
   const serviceOn = view.serviceChangesEnabled ?? view.enabled;
   if (kind === 'change' && !view.enabled) return BLOCKED_WORD.changes_off!;
   if (kind !== 'change' && !serviceOn) return BLOCKED_WORD.service_changes_off!;
@@ -117,9 +117,9 @@ export function paiseText(p: bigint): string {
  */
 export function overBudgetBlockedReason(roles: { isManager: boolean; worksTask: boolean; canApprove: boolean }): string | null {
   if (roles.canApprove) return null;
-  if (!roles.isManager) return 'The branch Manager approves a cost above budget.';
+  if (!roles.isManager) return 'The Manager approves a cost above budget.';
   if (roles.worksTask) return 'You recorded this answer as the task\u2019s Purchase person. Another Manager approves it.';
-  return 'Another branch Manager approves it: the person who recorded the answer, or a Manager without Purchase approval rights, cannot.';
+  return 'Another Manager must approve this. You recorded the answer or cannot approve Purchase costs.';
 }
 
 /** The next step of a request in plain words (Addendum O2 order), or null for a closed request. */
@@ -127,21 +127,21 @@ export function changeNextStep(r: Pick<ChangeRequestView, 'status' | 'kind' | 'r
   const chargesOpen = r.kind === 'remove_service' && r.removalRoute === 'cancellation' && (r.charges ?? []).some((c) => !c.complete);
   switch (r.status) {
     case 'draft':
-      if (viewer === 'accounts') return 'the Sales owner fills in the change (with the new total and payment plan) and sends it to the branch Manager.';
+      if (viewer === 'accounts') return 'the Sales owner fills in the change and sends it to the Manager. It needs the new total and payment plan.';
       return r.changeVersionId
-        ? 'finish the change in the booking (new total and payment plan included), then press "Send change".'
+        ? 'finish the change in the booking, then press "Send change". Include the new total and payment plan.'
         : 'open the booking in change mode and make the change.';
     case 'requested':
-      if (chargesOpen) return 'the department enters the supplier charges, then the branch Manager approves this exact version.';
-      return 'the branch Manager checks the old and new booking side by side and approves or returns it.';
+      if (chargesOpen) return 'the team adds supplier charges, then the Manager approves this exact version.';
+      return 'the Manager compares old and new booking, then approves or returns it.';
     case 'returned':
       return viewer === 'accounts'
         ? 'the Sales owner fixes the change version and sends it again.'
-        : 'fix the change version in the booking as the Manager asked, then press "Send change" again — or withdraw it.';
+        : 'fix the change as the Manager asked, then resend or withdraw it.';
     case 'approved':
     case 'submitted':
       return r.reconfirmations.some((l) => l.status === 'pending' || (l.status === 'recorded' && l.overBudget))
-        ? 'Purchase asks each supplier and records their answer. The change is applied when every supplier agreed.'
+        ? 'Purchase asks each supplier, and the change applies when all agree.'
         : 'the change is applied once every supplier agreed.';
     default:
       return null;

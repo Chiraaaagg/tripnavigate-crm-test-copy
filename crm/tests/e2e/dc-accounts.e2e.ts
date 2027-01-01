@@ -39,27 +39,27 @@ const STATES = [
 accessibilitySuite('DC4 Accounts: accessibility at 1440, 390 and 200 % zoom', STATES);
 cspSuite('DC4 Accounts: production style policy', STATES);
 
-const tabs = (page: Page) => page.getByRole('navigation', { name: 'Accounts deal sections' });
+const tabs = (page: Page) => page.getByRole('navigation', { name: 'Deal sections' });
 const next = (page: Page) => page.locator('[data-slot="next-step"]');
 const pkgRegion = (page: Page) => page.getByRole('region', { name: 'Package', exact: true });
 const billingRegion = (page: Page) => page.getByRole('region', { name: 'Billing details', exact: true });
-const claimsRegion = (page: Page) => page.getByRole('region', { name: 'Payments reported by Sales' });
+const claimsRegion = (page: Page) => page.getByRole('region', { name: 'Reported payments' });
 
 test.describe('DC4 Packages to approve', () => {
   test('title, one line, the five columns and the hotels each approval covers', async ({ page }) => {
     await open(page, 'dc-accounts-queue');
     const main = page.getByRole('main');
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Packages to approve');
-    await expect(main).toContainText('Approve each package once. That gives the go-ahead for all its hotels.');
+    await expect(main).toContainText('Approve each package once for all its hotels.');
     const table = main.getByRole('table');
     await expect(table.getByRole('columnheader')).toHaveText(['Deal', 'Hotels', 'Customer money in', 'Status', 'Next step']);
     const row = table.getByRole('row').filter({ hasText: 'SYN-DEL-001' });
     await expect(row.getByRole('cell').nth(1)).toHaveText('2');
-    await expect(row).toContainText('Waiting for approval');
+    await expect(row).toContainText('Waiting for Accounts');
     await expect(row).toContainText('Approve or return the package');
     await expect(row.getByRole('link', { name: 'Open package SYN-DEL-001' })).toHaveAttribute('href', /\?tab=package$/);
     // Issues batch 5 (QU5): the search finds part of a reference.
-    await expect(main.getByRole('searchbox', { name: 'Find a deal by its reference' })).toHaveAttribute('placeholder', 'Deal reference, for example 12345');
+    await expect(main.getByRole('searchbox', { name: 'Deal reference' })).toHaveAttribute('placeholder', '12345');
     for (const gone of ['Receipts to verify', 'second Accounts person', 'Why are the amounts separate?']) await expect(main, gone).not.toContainText(gone);
     await pillsHaveIconAndWord(page);
   });
@@ -67,11 +67,11 @@ test.describe('DC4 Packages to approve', () => {
   test('every status in the list; the receipt filter stays reachable by its address', async ({ page }) => {
     await open(page, 'dc-accounts-queue-all');
     const table = page.getByRole('main').getByRole('table');
-    for (const word of ['Waiting for approval', 'Returned to Sales', 'Approved', 'No package submitted yet']) await expect(table, word).toContainText(word);
+    for (const word of ['Waiting for Accounts', 'Returned to Sales', 'Approved', 'No package submitted yet']) await expect(table, word).toContainText(word);
     await expect(table.getByRole('link', { name: 'Open receipts SYN-AMD-005' })).toHaveAttribute('href', /\?tab=receipts$/);
     await open(page, 'dc-accounts-queue-receipts');
     const chips = page.getByRole('navigation', { name: 'Package filters' });
-    await expect(chips.getByRole('link', { name: /^Receipts not checked/ })).toHaveAttribute('aria-current', 'page');
+    await expect(chips.getByRole('link', { name: /^Receipts not verified/ })).toHaveAttribute('aria-current', 'page');
     await expect(page.getByRole('main').getByRole('table').getByRole('link', { name: 'Verify SYN-DEL-004' })).toHaveAttribute('href', /\?tab=receipts$/);
   });
 
@@ -79,7 +79,7 @@ test.describe('DC4 Packages to approve', () => {
     await open(page, 'dc-accounts-queue-switch-off');
     const main = page.getByRole('main');
     await expect(main).toContainText('Approve each package once.');
-    await expect(main).not.toContainText('go-ahead for all its hotels');
+    await expect(main).not.toContainText('for all its hotels');
     const row = main.getByRole('table').getByRole('row').filter({ hasText: 'SYN-DEL-001' });
     await expect(row.getByRole('cell').nth(1)).toHaveText('—');
   });
@@ -94,7 +94,7 @@ test.describe('DC4 Accounts view of a Deal: Package', () => {
     // Billing details come before the package while they are not checked.
     const headings = page.locator('[data-slot="accounts-deal-tab"] h2');
     await expect(headings.first()).toHaveText('Billing details');
-    await expect(billingRegion(page)).toContainText('Billing not checked yet');
+    await expect(billingRegion(page)).toContainText('Billing not checked');
     // No separate check of the billing details (owner answer 5) and no readiness checklist.
     await expect(page.getByRole('button', { name: /Mark as checked|Check billing details/ })).toHaveCount(0);
     const pkg = pkgRegion(page);
@@ -111,7 +111,7 @@ test.describe('DC4 Accounts view of a Deal: Package', () => {
     const dialog = page.getByRole('dialog', { name: 'Approve package version 2?' });
     await expect(dialog).toContainText('Covers every hotel in the package. Marks the billing details as checked.');
     await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeFocused();
-    await expect(dialog.getByRole('button', { name: 'Yes, approve package' })).toBeVisible();
+    await expect(dialog.getByRole('button', { name: 'Approve package' })).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(dialog).toBeHidden();
     await expect(trigger).toBeFocused();
@@ -124,7 +124,7 @@ test.describe('DC4 Accounts view of a Deal: Package', () => {
     const form = page.getByRole('form', { name: 'Return package' });
     await expect(form.getByRole('textbox')).toHaveCount(1);
     const reason = form.getByLabel('Reason');
-    await expect(reason).toHaveAccessibleDescription(/Sales sees it in Book now\. Say what to fix \(10 to 500 characters\)\./);
+    await expect(reason).toHaveAccessibleDescription(/Say what to fix in 10 to 500 characters\. Sales sees it in Book now\./);
     await reason.fill('Too short');
     await form.getByRole('button', { name: 'Return package' }).click();
     await expect(form.getByRole('alert')).toContainText('Check the highlighted fields.');
@@ -136,16 +136,16 @@ test.describe('DC4 Accounts view of a Deal: Package', () => {
     await open(page, 'dc-accounts-package-billing-missing');
     const approve = pkgRegion(page).getByRole('button', { name: 'Approve package' });
     await expect(approve).toHaveAttribute('aria-disabled', 'true');
-    await expect(approve).toHaveAccessibleDescription('This Deal has no billing details yet. Ask Sales to add the Bill To details, then approve the package.');
+    await expect(approve).toHaveAccessibleDescription('This Deal has no Bill To details. Ask Sales to add them, then approve the package.');
     await expect(next(page)).toContainText('Next: add the billing details, then approve the package');
     await expect(next(page).getByRole('button', { name: 'Add billing details' }).or(next(page).getByRole('link', { name: 'Add billing details' }))).toHaveCount(1);
     await expect(billingRegion(page)).toContainText('No billing details yet.');
-    await expect(page.getByRole('main').getByText('Billing not entered yet').first()).toBeVisible();
+    await expect(page.getByRole('main').getByText('Billing not entered').first()).toBeVisible();
   });
 
   test('approved: the go-ahead for every hotel and billing checked; no approve button', async ({ page }) => {
     await open(page, 'dc-accounts-package-approved');
-    await expect(pkgRegion(page)).toContainText('Approved. Purchase has the go-ahead for every hotel in it.');
+    await expect(pkgRegion(page)).toContainText('Package approved for every hotel in it.');
     await expect(pkgRegion(page).getByRole('button', { name: 'Approve package' })).toHaveCount(0);
     await expect(billingRegion(page)).toContainText('Billing checked');
     await expect(next(page)).toContainText('Next: nothing waiting.');
@@ -155,7 +155,7 @@ test.describe('DC4 Accounts view of a Deal: Package', () => {
     await open(page, 'dc-accounts-package-returned');
     await expect(pkgRegion(page)).toContainText('Return reason:');
     await expect(pkgRegion(page)).toContainText('The second hotel’s dates do not match the itinerary.');
-    await expect(next(page)).toContainText('Next: Sales fixes the package and sends it again.');
+    await expect(next(page)).toContainText('Next: Sales fixes the package and resends it.');
   });
 
   test('old addresses open a sensible tab', async ({ page }) => {
@@ -175,17 +175,17 @@ test.describe('DC4 Accounts view of a Deal: Receipts', () => {
   test('one money figure, the receipt words, and the payments reported by Sales', async ({ page }) => {
     await open(page, 'dc-accounts-receipts');
     await expect(tabs(page).getByRole('link', { name: /^Receipts/ })).toHaveAttribute('aria-current', 'page');
-    const money = page.getByRole('region', { name: 'Money for this deal' });
+    const money = page.getByRole('region', { name: 'Deal money' });
     await expect(money).toContainText('Customer money received');
-    await expect(money).toContainText('Cheques waiting for the bank');
-    await expect(money).not.toContainText('Recorded, not checked yet');
+    await expect(money).toContainText('Cheques not cleared');
+    await expect(money).not.toContainText('Recorded, not verified');
     const receipts = page.getByRole('region', { name: 'Receipts', exact: true });
     await expect(receipts).toContainText('Record each payment once the money has arrived.');
-    for (const word of ['Received', 'Cheque waiting for the bank']) await expect(receipts, word).toContainText(word);
+    for (const word of ['Verified', 'Cheque not cleared']) await expect(receipts, word).toContainText(word);
     const claims = claimsRegion(page);
     await expect(claims).toContainText('To check: ₹30,000.00');
     await expect(claims).toContainText('To check');
-    await expect(claims).toContainText('Checked');
+    await expect(claims).toContainText('Verified');
     await expect(claims.getByRole('button', { name: 'Record receipt' })).toHaveCount(1);
     // Nothing waits: "Record receipt" at the top is the one primary action.
     await expect(next(page)).toContainText('Next: nothing waiting.');
@@ -207,7 +207,7 @@ test.describe('DC4 Accounts view of a Deal: Receipts', () => {
     await expect(form).toContainText('It counts as money when the bank clears the cheque.');
     await form.getByRole('radio', { name: /Bank transfer/ }).check();
     await form.getByRole('button', { name: 'Record receipt' }).click();
-    await expect(dialog.getByRole('status').filter({ hasText: 'recorded and checked' })).toContainText('Receipt R-2026-27-000009 recorded and checked. It counts as customer money.');
+    await expect(dialog.getByRole('status').filter({ hasText: 'recorded and verified' })).toContainText('Receipt R-2026-27-000009 recorded and verified. It counts as customer money.');
   });
 
   test('a failed proof upload says the receipt is recorded, not checked yet, and where to finish', async ({ page }) => {
@@ -216,8 +216,8 @@ test.describe('DC4 Accounts view of a Deal: Receipts', () => {
     const dialog = page.getByRole('dialog', { name: 'Record receipt' });
     await dialog.getByLabel('Payer name').fill('Synthetic Payer Q');
     await dialog.getByRole('form', { name: 'Record receipt' }).getByRole('button', { name: 'Record receipt' }).click();
-    const notice = dialog.getByRole('status').filter({ hasText: 'Recorded, not checked yet' });
-    await expect(notice).toContainText('Upload the proof on the receipt, then press Verify.');
+    const notice = dialog.getByRole('status').filter({ hasText: 'Recorded, not verified' });
+    await expect(notice).toContainText('Upload the proof on the receipt, then verify it.');
   });
 
   test('nothing recorded and nothing reported: plain empty state, no reported-payments section', async ({ page }) => {
@@ -232,7 +232,7 @@ test.describe('DC4 Accounts view of a Deal: Documents', () => {
   test('ID proofs and receipt proof files, each once, with the short private note', async ({ page }) => {
     await open(page, 'dc-accounts-receipts--documents');
     const main = page.getByRole('main');
-    await expect(main.getByRole('heading', { name: 'Traveller ID proofs' })).toBeVisible();
+    await expect(main.getByRole('heading', { name: 'Passenger ID proofs' })).toBeVisible();
     await expect(main).toContainText('Private. Every view is recorded. Do not copy or forward.');
     await expect(page.getByRole('region', { name: 'Receipt proof files' })).toContainText('Only Accounts can open them, and every opening is recorded.');
   });
@@ -270,23 +270,23 @@ test.describe('DC4 Customer payments', () => {
     const main = page.getByRole('main');
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Customer payments');
     await expect(main).toContainText('Payments Sales reported, for you to check.');
-    const filters = page.getByRole('navigation', { name: 'Customer payment filters' });
-    await expect(filters.getByRole('link')).toHaveText([/^To check/, /^Checked/, /^Money not found/, /^All/]);
+    const filters = page.getByRole('navigation', { name: 'Payment filters' });
+    await expect(filters.getByRole('link')).toHaveText([/^To check/, /^Receipt linked/, /^Money not found/, /^All/]);
     await expect(filters.getByRole('link', { name: /^To check/ })).toHaveAttribute('aria-current', 'page');
     const table = main.getByRole('table');
     // QU5: a "Waiting on" column between Next step and Reported by.
     await expect(table.getByRole('columnheader')).toHaveText(['Payment', 'Paid on', 'Amount', 'Status', 'Next step', 'Waiting on', 'Reported by']);
     await expect(table.getByRole('link', { name: 'Check the payment on SYN-DEL-001' })).toHaveAttribute('href', /\/app\/accounts\/deals\/.+\?tab=receipts#claim-cl1$/);
     await expect(table).toContainText('To check');
-    const unchecked = page.getByRole('region', { name: 'Receipts left unchecked' });
-    await expect(unchecked).toContainText('Recorded, not checked yet. They count as money once someone presses Verify.');
-    await expect(unchecked.getByRole('link', { name: 'Verify the receipts of SYN-DEL-004' })).toHaveAttribute('href', /\?tab=receipts$/);
+    const unchecked = page.getByRole('region', { name: 'Receipts not verified' });
+    await expect(unchecked).toContainText('Not verified yet. They count as money only after Verify.');
+    await expect(unchecked.getByRole('link', { name: 'Verify receipts of SYN-DEL-004' })).toHaveAttribute('href', /\?tab=receipts$/);
   });
 
   test('nothing to check: plain empty state and no unchecked list', async ({ page }) => {
     await open(page, 'dc-accounts-customer-payments-empty');
     await expect(page.getByRole('heading', { name: 'Nothing to check' })).toBeVisible();
     await expect(page.getByRole('main')).toContainText('A payment appears here when Sales reports one.');
-    await expect(page.getByRole('region', { name: 'Receipts left unchecked' })).toHaveCount(0);
+    await expect(page.getByRole('region', { name: 'Receipts not verified' })).toHaveCount(0);
   });
 });

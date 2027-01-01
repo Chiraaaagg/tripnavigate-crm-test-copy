@@ -11,6 +11,7 @@ import { Input } from '@/components/ui/input';
 import { MoneyInput } from '@/components/ui/money-input';
 import { SegmentedControl } from '@/components/ui/segmented-control';
 import { SuggestMultiSelect, type SuggestItem } from '@/components/ui/suggest-multiselect';
+import { isUnknownOutcome } from '@/lib/unknown-outcome';
 import {
   FLIGHT_PREFERENCE_SUGGESTIONS,
   REQUEST_ITEMS_MAX,
@@ -174,16 +175,16 @@ export function FlightEditor({ env, start }: { env: EditorEnv; start: FlightEdit
   const sameNo = (a: string, b: string) => a.trim().toUpperCase().replace(/\s+/g, ' ') === b.trim().toUpperCase().replace(/\s+/g, ' ');
   const noProblem = !shot && noOut !== '' && !sameNo(noOut, storedNo) && !listedFlightNoOk(airlineOut, noOut);
   const live = useLiveProblem(() => {
-    if (shot) return fileCount === 0 ? 'Attach at least one screenshot, or choose “Type the details”.' : v.who.length === 0 ? 'Choose who flies.' : '';
-    if (!v.from) return 'Pick the departure airport from the list.';
-    if (!v.to) return 'Pick the arrival airport from the list.';
+    if (shot) return fileCount === 0 ? 'Upload at least one screenshot, or choose “Type the details”.' : v.who.length === 0 ? 'Choose who flies.' : '';
+    if (!v.from) return 'Choose the departure airport from the list.';
+    if (!v.to) return 'Choose the arrival airport from the list.';
     if (v.from === v.to) return 'Departure and arrival airports must differ.';
     if (!isIsoDate(v.date)) return 'Add the departure date.';
     if (c.adate && c.adate < c.date) return 'Arrival date cannot be before departure.';
     if (arrivalTimeRefused(leg)) return ARRIVAL_TIME_PROBLEM;
     if (noProblem) return FLIGHT_NO_PROBLEM;
     if (v.who.length === 0) return 'Choose who flies.';
-    if (types.some((k) => v.fare[k].trim() !== '' && rupeesToPaise(v.fare[k]) === undefined)) return 'Enter the fare in rupees, with at most two decimal places.';
+    if (types.some((k) => v.fare[k].trim() !== '' && rupeesToPaise(v.fare[k]) === undefined)) return 'Type the fare in rupees, with at most two decimal places.';
     return '';
   });
 
@@ -191,7 +192,7 @@ export function FlightEditor({ env, start }: { env: EditorEnv; start: FlightEdit
     setFileProblem(null);
     const add: File[] = [];
     for (const x of Array.from(list ?? [])) {
-      const bad = x.size > SERVICE_ITEM_FILE_MAX_BYTES ? `${x.name} is over 4 MB. It was not added.` : !FILE_TYPE.test(x.name) ? `${x.name}: use a PDF, JPG, PNG or WebP file.` : stored.length + newFiles.length + add.length >= SERVICE_ITEM_FILES_PER_ITEM ? 'A flight can have at most 5 screenshots. Remove one first.' : '';
+      const bad = x.size > SERVICE_ITEM_FILE_MAX_BYTES ? `${x.name} is over 4 MB. It was not added.` : !FILE_TYPE.test(x.name) ? `${x.name}: use a PDF, JPG, PNG or WebP file.` : stored.length + newFiles.length + add.length >= SERVICE_ITEM_FILES_PER_ITEM ? 'A flight can have 5 screenshots at most. Remove one first.' : '';
       if (bad) setFileProblem(bad);
       else add.push(x);
     }
@@ -251,7 +252,7 @@ export function FlightEditor({ env, start }: { env: EditorEnv; start: FlightEdit
             { field: 'segmentArriveTime[0]', id: 'svc-seg-1-arriveTime', label: ARRIVAL_TIME_PROBLEM },
             { field: 'segmentFlightNo[0]', id: 'svc-seg-1-flightNo', label: FLIGHT_NO_PROBLEM },
             // Later legs of an older flight are posted as saved and have no box here.
-            ...extraLegs.map((_, j) => ({ field: `segmentArriveTime[${j + 1}]`, id: 'svc-seg-1-arriveTime', label: `Leg ${j + 2} of this flight has the same departure and arrival time. Ask the Flight desk to correct it.` })),
+            ...extraLegs.map((_, j) => ({ field: `segmentArriveTime[${j + 1}]`, id: 'svc-seg-1-arriveTime', label: `Sector ${j + 2} departs and arrives at the same time. Ask Flight to correct it.` })),
           ]),
         );
         return;
@@ -273,7 +274,7 @@ export function FlightEditor({ env, start }: { env: EditorEnv; start: FlightEdit
         fd.set('fileId', fileId);
         if (file?.rowVersion !== undefined) fd.set('fileRowVersion', String(file.rowVersion));
         const rr = await queue.run(() => call(env.fileActions.remove, fd));
-        if (!rr.ok) failed.push(`${file?.fileName ?? 'A screenshot'} was not removed: ${refusalReason(rr)}`);
+        if (!rr.ok) failed.push(`${file?.fileName ?? 'A screenshot'}${isUnknownOutcome(rr) ? '' : ' was not removed'}: ${refusalReason(rr)}`);
       }
       const left: File[] = [];
       for (const file of newFiles) {
@@ -286,7 +287,7 @@ export function FlightEditor({ env, start }: { env: EditorEnv; start: FlightEdit
         fd.set('file', file);
         const rr = await queue.run(() => call(env.fileActions.upload, fd));
         if (!rr.ok) {
-          failed.push(`${file.name} was not attached: ${refusalReason(rr)}`);
+          failed.push(`${file.name}${isUnknownOutcome(rr) ? '' : ' was not uploaded'}: ${refusalReason(rr)}`);
           left.push(file);
         }
       }
@@ -310,7 +311,7 @@ export function FlightEditor({ env, start }: { env: EditorEnv; start: FlightEdit
       {env.copyOf && str(env.copyOf.facts.entryMode) === 'screenshot' ? (
         <div className="flex gap-2.5 rounded-control border border-status-info-line bg-status-info-tint px-3.5 py-3 text-sm text-copy">
           <ImageIcon aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-status-info" />
-          <p className="m-0">Copy of a screenshot flight. Screenshots are not copied: attach them again before you save.</p>
+          <p className="m-0">Screenshots are not copied, so upload them again before you save.</p>
         </div>
       ) : null}
       {start?.banner ? (
@@ -321,14 +322,14 @@ export function FlightEditor({ env, start }: { env: EditorEnv; start: FlightEdit
       ) : null}
       <div className="flex flex-col gap-1.5">
         <span id="svc-entryMode-label" className="font-semibold text-ink">
-          How do you want to add it?
+          How will you add it?
         </span>
         <SegmentedControl<FlightEntryMode>
           id="svc-entryMode"
           labelledBy="svc-entryMode-label"
           options={[
             { value: 'typed', label: 'Type the details' },
-            { value: 'screenshot', label: 'Attach a screenshot' },
+            { value: 'screenshot', label: 'Upload a screenshot' },
           ]}
           value={v.mode}
           onChange={(m) => set('mode', m)}
@@ -342,7 +343,7 @@ export function FlightEditor({ env, start }: { env: EditorEnv; start: FlightEdit
             <label htmlFor="svc-screenshot" className="font-semibold text-ink">
               Flight screenshot
             </label>
-            <p className="-mt-1.5 m-0 text-sm text-quiet">A screenshot of the chosen flight or fare quote is enough. The Flight team books from it, so you do not type the details.</p>
+            <p className="-mt-1.5 m-0 text-sm text-quiet">A screenshot of the flight or fare is enough for Flight.</p>
             {stored.length + newFiles.length > 0 ? (
               <ul className="m-0 flex list-none flex-col gap-1.5 p-0" aria-label="Flight screenshots">
                 {stored.map((x) => (
@@ -365,7 +366,7 @@ export function FlightEditor({ env, start }: { env: EditorEnv; start: FlightEdit
                     <span className="inline-flex min-w-0 items-center gap-1.5 wrap-anywhere">
                       <ImageIcon aria-hidden="true" className="size-4 shrink-0" />
                       {x.name}
-                      <span className="text-quiet">(attached when you save)</span>
+                      <span className="text-quiet">(uploaded when you save)</span>
                     </span>
                     <Button variant="link" size="sm" onClick={() => setNewFiles((n) => n.filter((_, j) => j !== i))}>
                       Remove<span className="sr-only"> {x.name}</span>
@@ -387,7 +388,7 @@ export function FlightEditor({ env, start }: { env: EditorEnv; start: FlightEdit
               />
             ) : null}
             <p id="svc-screenshot-hint" className="m-0 text-sm text-quiet">
-              PDF, JPG, PNG or WebP, up to 4 MB each, up to 5 files. Opened only by Sales on this deal, the branch Manager and the Flight colleague on this task.
+              PDF, JPG, PNG or WebP, up to 4 MB each, up to 5 files. Only Sales on this Deal, the Manager and Flight on this task can open them.
             </p>
             {fileProblem ? (
               <p role="alert" className="m-0 flex items-start gap-1.5 text-sm font-medium text-status-danger">
@@ -396,8 +397,8 @@ export function FlightEditor({ env, start }: { env: EditorEnv; start: FlightEdit
               </p>
             ) : null}
           </div>
-          <Field htmlFor="svc-screenshotNote" label="Note for the Flight team" optional>
-            <Input id="svc-screenshotNote" value={v.note} onChange={(e) => set('note', e.target.value)} maxLength={200} placeholder="For example: book the 08:00 IndiGo option" disabled={!env.editable} />
+          <Field htmlFor="svc-screenshotNote" label="Remarks for Flight" optional>
+            <Input id="svc-screenshotNote" value={v.note} onChange={(e) => set('note', e.target.value)} maxLength={200} placeholder="Book 08:00 IndiGo option" disabled={!env.editable} />
           </Field>
         </div>
       ) : (
@@ -441,7 +442,7 @@ export function FlightEditor({ env, start }: { env: EditorEnv; start: FlightEdit
             />
             <SelectField id="svc-cabin" name="cabin" label="Cabin" value={v.cabin} onChange={(x) => set('cabin', x)} options={[...CABINS, ...(v.cabin && !CABINS.some((c) => c.value === v.cabin) ? [{ value: v.cabin, label: v.cabin }] : [])]} disabled={!env.editable} />
           </div>
-          {extraLegs.length > 0 ? <p className="m-0 text-sm text-quiet">This flight has {extraLegs.length + 1} legs; legs 2–{extraLegs.length + 1} stay as saved.</p> : null}
+          {extraLegs.length > 0 ? <p className="m-0 text-sm text-quiet">This flight has {extraLegs.length + 1} sectors. Sectors 2–{extraLegs.length + 1} stay as saved.</p> : null}
         </div>
       )}
       {env.estimatesVisible ? (
@@ -460,7 +461,7 @@ export function FlightEditor({ env, start }: { env: EditorEnv; start: FlightEdit
             ))}
           </div>
           <p id="svc-fare-hint" className="m-0 text-sm text-quiet">
-            Our cost, not the customer price. One ticket for several flights? Leave blank and type the total under the flights list.
+            Our cost, not the selling price. For one ticket on several flights, leave blank and type the total under the flights.
           </p>
         </div>
       ) : null}
@@ -473,8 +474,8 @@ export function FlightEditor({ env, start }: { env: EditorEnv; start: FlightEdit
       ) : (
       <SuggestMultiSelect
         id="svc-flight-prefs"
-        label="Baggage, seat or meal preferences"
-        hint="Choose from the list or type your own and press Enter. Change “for everyone” to pick one person."
+        label="Baggage, seat, meal"
+        hint="Choose from the list or type your own and press Enter."
         options={OPTIONS}
         items={v.prefs}
         onChange={(x) => set('prefs', x)}
@@ -485,7 +486,7 @@ export function FlightEditor({ env, start }: { env: EditorEnv; start: FlightEdit
       />
       )}
       <WhoChips env={env} label="Passengers flying" value={v.who} onChange={(x) => set('who', x)} />
-      <p className="m-0 text-sm text-quiet">The Flight team books from this and adds the PNR and tickets later.</p>
+      <p className="m-0 text-sm text-quiet">Flight books from this and adds the PNR and tickets later.</p>
     </EditorShell>
   );
 }

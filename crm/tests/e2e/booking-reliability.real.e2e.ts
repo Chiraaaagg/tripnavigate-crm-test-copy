@@ -158,16 +158,16 @@ test.describe('Booking reliability investigation: journey @investigation', () =>
       rec.facts.messageCardShown = (await card.count()) > 0;
       // Declutter (owner answer Q17): the card is hidden on Book now; the WhatsApp number is set on the Deal's Messages tab.
       if (!rec.facts.messageCardShown) return;
-      const same = card.getByLabel('WhatsApp number is the same as mobile');
+      const same = card.getByLabel('WhatsApp same as mobile');
       if (await same.isChecked()) await same.uncheck();
       await card.getByLabel('WhatsApp number', { exact: true }).fill(WHATSAPP);
       await saveMessageSettings(rec, page, 'first save');
       await saveMessageSettings(rec, page, 'second save, no change');
-      await card.getByLabel('WhatsApp number is the same as mobile').check();
+      await card.getByLabel('WhatsApp same as mobile').check();
       await saveMessageSettings(rec, page, 'third save, back to same as mobile');
       await rec.timed('reload step 1', () => page.reload(), () => expect(main.getByLabel('Name', { exact: true })).toBeVisible({ timeout: 30_000 }));
       rec.facts.messagePrefsAfterReload = {
-        sameAsMobileTicked: await page.locator('#book-message-prefs').getByLabel('WhatsApp number is the same as mobile').isChecked().catch(() => null),
+        sameAsMobileTicked: await page.locator('#book-message-prefs').getByLabel('WhatsApp same as mobile').isChecked().catch(() => null),
         db: (await dbSnapshot(deal.id)).messagePrefs,
       };
     });
@@ -198,7 +198,7 @@ test.describe('Booking reliability investigation: journey @investigation', () =>
       await car.getByRole('radio', { name: 'Full trip' }).click();
       await car.getByLabel('Vehicle', { exact: true }).selectOption('Innova');
       await car.getByLabel('Number of vehicles').fill('1');
-      await car.getByLabel(/Our cost per vehicle/).fill('12000');
+      await car.getByLabel(/Our cost \(per vehicle, per day\)/).fill('12000');
       await car.getByLabel('Route', { exact: true }).fill('Jodhpur sightseeing');
       await car.getByLabel('Tour start').fill(TRIP.start);
       await car.getByLabel('Tour end').fill(TRIP.end);
@@ -213,7 +213,7 @@ test.describe('Booking reliability investigation: journey @investigation', () =>
       await main.getByRole('button', { name: 'Add passport details', exact: true }).click();
       const d = page.getByRole('dialog', { name: 'Passport requirements' });
       await expect(d).toBeVisible({ timeout: 30_000 });
-      const group = d.getByRole('group', { name: /Applicant/ });
+      const group = d.getByRole('group', { name: /Passenger/ });
       await group.getByRole('button', { name: names[0]! }).click();
       await group.getByRole('button', { name: names[1]! }).click();
       rec.facts.passportApplicants = {
@@ -228,26 +228,26 @@ test.describe('Booking reliability investigation: journey @investigation', () =>
     });
 
     await rec.run(page, '12 move between steps and back', async () => {
-      await gotoStep(rec, page, /Customer & passengers/, /\/book\/travellers/, 'step 2 → step 1');
-      await gotoStep(rec, page, /Price & Bill To/, /\/book\/finish/, 'step 1 → step 3');
-      await gotoStep(rec, page, /Trip & services/, /\/book\/stay/, 'step 3 → step 2');
-      await gotoStep(rec, page, /Customer & passengers/, /\/book\/travellers/, 'step 2 → step 1');
+      await gotoStep(rec, page, /Customer and passengers/, /\/book\/travellers/, 'step 2 → step 1');
+      await gotoStep(rec, page, /Price and Bill To/, /\/book\/finish/, 'step 1 → step 3');
+      await gotoStep(rec, page, /Trip and services/, /\/book\/stay/, 'step 3 → step 2');
+      await gotoStep(rec, page, /Customer and passengers/, /\/book\/travellers/, 'step 2 → step 1');
       await expect(main.getByLabel('Passenger 1 full name')).toHaveValue(names[0]!, { timeout: 30_000 });
-      await gotoStep(rec, page, /Price & Bill To/, /\/book\/finish/, 'step 1 → step 3 (again)');
+      await gotoStep(rec, page, /Price and Bill To/, /\/book\/finish/, 'step 1 → step 3 (again)');
     });
 
     let totalRupees = 0;
     await rec.run(page, '13 step 3: package price', async () => {
       const price = main.locator('section#price');
-      await price.getByLabel('Adult purchase per person, rupees').fill('20000');
+      await price.getByLabel('Adult cost per person, rupees').fill('20000');
       await price.getByLabel('Adult markup per person, rupees').fill('2000');
       const childBed = price.getByLabel('Child with bed: people');
       if (await childBed.count()) {
         await childBed.fill('1');
-        await price.getByLabel('Child with bed purchase per person, rupees').fill('10000');
+        await price.getByLabel('Child with bed cost per person, rupees').fill('10000');
         await price.getByLabel('Child with bed markup per person, rupees').fill('1000');
       }
-      const infant = price.getByLabel('Infant purchase per person, rupees');
+      const infant = price.getByLabel('Infant cost per person, rupees');
       if (await infant.count()) {
         await infant.fill('0');
         await price.getByLabel('Infant markup per person, rupees').fill('0');
@@ -260,7 +260,7 @@ test.describe('Booking reliability investigation: journey @investigation', () =>
 
     await rec.run(page, '14 step 3: Bill To from the booking contact', async () => {
       const bill = main.locator('section#billTo');
-      await bill.getByRole('button', { name: 'Type the details instead' }).click();
+      await bill.getByRole('button', { name: 'Type details instead' }).click();
       await bill.getByRole('button', { name: 'Use booking contact' }).click();
       await bill.getByLabel('Address', { exact: true }).pressSequentially('1 Synthetic Lane', { delay: 15 });
       await bill.getByLabel('City').fill('Jodhpur');
@@ -289,7 +289,7 @@ test.describe('Booking reliability investigation: journey @investigation', () =>
     await rec.run(page, '16 step 3: acceptance evidence', async () => {
       await rec.timed(
         'choose acceptance file → shown as attached',
-        () => page.getByLabel('Screenshot or PDF of the customer saying yes').setInputFiles({ name: 'synthetic-acceptance.pdf', mimeType: 'application/pdf', buffer: syntheticPdf(`Synthetic acceptance ${tag}`) }),
+        () => page.getByLabel('Customer’s OK (screenshot or PDF)').setInputFiles({ name: 'synthetic-acceptance.pdf', mimeType: 'application/pdf', buffer: syntheticPdf(`Synthetic acceptance ${tag}`) }),
         () => expect(page.locator('section#ok')).toContainText('synthetic-acceptance.pdf', { timeout: 30_000 }),
       );
       rec.facts.readyBeforeIdle = ((await page.locator('#bf-ready').textContent().catch(() => '')) ?? '').replace(/\s+/g, ' ').slice(0, 300);
@@ -312,7 +312,7 @@ test.describe('Booking reliability investigation: journey @investigation', () =>
     });
 
     await rec.run(page, '18 keep editing after the idle', async () => {
-      await gotoStep(rec, page, /Customer & passengers/, /\/book\/travellers/, 'after idle: step 3 → step 1');
+      await gotoStep(rec, page, /Customer and passengers/, /\/book\/travellers/, 'after idle: step 3 → step 1');
       const box = main.getByLabel('Passenger 2 full name');
       await rec.timed(
         'after idle: edit passenger 2 name → footer settles',
@@ -325,12 +325,12 @@ test.describe('Booking reliability investigation: journey @investigation', () =>
       );
       names[1] = `${names[1]!} Later`;
       if (await page.locator('#book-message-prefs').count()) await saveMessageSettings(rec, page, 'after idle');
-      await gotoStep(rec, page, /Trip & services/, /\/book\/stay/, 'after idle: step 1 → step 2');
+      await gotoStep(rec, page, /Trip and services/, /\/book\/stay/, 'after idle: step 1 → step 2');
       await main.getByRole('button', { name: /^Edit hotel/ }).first().click();
       const e = page.getByRole('dialog', { name: 'Edit hotel stay' });
       await e.getByLabel('Rooms: our cost per night').fill('9600');
       await rec.timed('after idle: Save hotel (edit) → dialog closes', () => e.getByRole('button', { name: 'Save hotel' }).click(), () => expect(e).toBeHidden({ timeout: 30_000 }));
-      await gotoStep(rec, page, /Price & Bill To/, /\/book\/finish/, 'after idle: step 2 → step 3');
+      await gotoStep(rec, page, /Price and Bill To/, /\/book\/finish/, 'after idle: step 2 → step 3');
       const paise = await db(async (c) => (await c.query<{ t: string | null }>(`select c.selling_total_paise::text as t from public.booking_version_commercials c join public.booking_versions v on v.id = c.version_id where v.deal_id = $1 and v.status = 'draft'`, [deal.id])).rows[0]?.t ?? null);
       rec.facts.sellingTotalAfterIdle = paise ? Number(paise) / 100 : null;
       rec.facts.readyAfterIdle = ((await page.locator('#bf-ready').textContent().catch(() => '')) ?? '').replace(/\s+/g, ' ').slice(0, 300);
@@ -343,7 +343,7 @@ test.describe('Booking reliability investigation: journey @investigation', () =>
         const ready = page.locator('#bf-ready');
         const before = ((await ready.textContent().catch(() => '')) ?? '').replace(/\s+/g, ' ');
         rec.facts.readinessBeforeFix = before.slice(0, 600);
-        await gotoStep(rec, page, /Customer & passengers/, /\/book\/travellers/, 'readiness fix: step 3 → step 1');
+        await gotoStep(rec, page, /Customer and passengers/, /\/book\/travellers/, 'readiness fix: step 3 → step 1');
         rec.facts.rowsBeforeFix = await rowValues(page);
         const drawer = page.getByRole('dialog', { name: 'Passenger details' });
         const types = await main.locator('ol[aria-label="Passengers"] > li').evaluateAll((els) => els.map((e) => (e.textContent ?? '').replace(/\s+/g, ' ')));
@@ -366,7 +366,7 @@ test.describe('Booking reliability investigation: journey @investigation', () =>
           fixed.push(`ID proof again for passenger ${i + 1}`);
         }
         rec.facts.readinessFixes = fixed;
-        await gotoStep(rec, page, /Price & Bill To/, /\/book\/finish/, 'readiness fix: step 1 → step 3');
+        await gotoStep(rec, page, /Price and Bill To/, /\/book\/finish/, 'readiness fix: step 1 → step 3');
         rec.facts.readinessAfterFix = ((await ready.textContent().catch(() => '')) ?? '').replace(/\s+/g, ' ').slice(0, 600);
       },
       { always: true },

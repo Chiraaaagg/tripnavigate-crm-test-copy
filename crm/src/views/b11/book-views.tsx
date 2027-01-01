@@ -31,7 +31,7 @@ function BackToDeal({ href }: { href: string }) {
     <p className="m-0 mb-3">
       <Link href={href} className={cn('inline-flex min-h-6 items-center gap-1 rounded-chip text-sm font-medium text-brand-strong no-underline hover:text-brand-deep hover:underline', focusRing)}>
         <ChevronLeft aria-hidden="true" className="size-4" />
-        Back to the deal
+        Back to Deal
       </Link>
     </p>
   );
@@ -41,7 +41,7 @@ function StagePill({ stage }: { stage: BookNowView['stage'] }) {
   if (!stage) {
     return (
       <StatusBadge tone="neutral" wrap>
-        <span className="sr-only">Bitrix stage: </span>Test record (not from Bitrix)
+        <span className="sr-only">Bitrix stage: </span>Test record
       </StatusBadge>
     );
   }
@@ -71,7 +71,7 @@ function OwnerLine({ ownerText }: { ownerText: string | null | undefined }) {
   if (ownerText === null) {
     return (
       <StatusBadge tone="warning" icon={Hourglass}>
-        Waiting for owner
+        Waiting for Sales owner
       </StatusBadge>
     );
   }
@@ -79,7 +79,7 @@ function OwnerLine({ ownerText }: { ownerText: string | null | undefined }) {
     <span className="inline-flex max-w-full min-w-0 items-center gap-1.5 text-copy">
       <UserRound aria-hidden="true" className="size-4 shrink-0 text-faint" />
       <span className="min-w-0">
-        Owner: <span className="font-semibold text-ink">{ownerText}</span>
+        Sales owner: <span className="font-semibold text-ink">{ownerText}</span>
       </span>
     </span>
   );
@@ -93,16 +93,16 @@ function OwnerLine({ ownerText }: { ownerText: string | null | undefined }) {
 export function bookNextStep(view: BookNowView): { text: string; actor?: string } {
   const blocking = blockingCount(view.checklist);
   const v = view.version;
-  if (view.dealNotActive) return { text: 'nothing while the deal is lost or rejected in Bitrix' };
-  if (!v) return view.canEdit ? { text: 'start the booking', actor: 'You' } : { text: 'Sales on this deal or the branch Manager starts the booking' };
+  if (view.dealNotActive) return { text: 'nothing while the Deal is lost or rejected in Bitrix' };
+  if (!v) return view.canEdit ? { text: 'start the booking', actor: 'You' } : { text: 'Sales on this Deal or the Manager starts the booking' };
   if (v.status !== 'draft') {
     if (view.accountsReview?.status === 'returned') {
-      return view.canOpenRevision ? { text: 'fix what Accounts asked for', actor: 'You' } : { text: 'Sales on this deal or the branch Manager fixes what Accounts asked for' };
+      return view.canOpenRevision ? { text: 'fix what Accounts asked for', actor: 'You' } : { text: 'Sales on this Deal or the Manager fixes what Accounts asked for' };
     }
     if (view.accountsReview?.status === 'approved') return { text: 'the teams arrange the services. Nothing is booked until the supplier confirms.' };
     return { text: 'Accounts checks the booking' };
   }
-  if (!view.canEdit) return { text: 'Sales on this deal or the branch Manager finishes the booking' };
+  if (!view.canEdit) return { text: 'Sales on this Deal or the Manager finishes the booking' };
   const onlyStage = blocking === 1 && view.checklist.some((i) => i.blocking && i.code === 'stage_not_confirmed');
   if (onlyStage) return { text: 'wait for Won - Payment Received in Bitrix. You can keep preparing.' };
   if (blocking > 0) return { text: `finish ${blocking === 1 ? '1 thing' : `${blocking} things`}`, actor: 'You' };
@@ -155,13 +155,13 @@ export function BookNowHeader({ view, ownerText, dealHref }: { view: BookNowView
           {view.dealNotActive ? (
             // DA-29a: with a booking it stays readable; without one, none can be started (no returned-booking sentence, §14 #10).
             <Notice tone="warning">
-              {v ? 'This deal is lost or rejected in Bitrix. You can read the booking; you cannot change it.' : 'This deal is lost or rejected in Bitrix, so a booking cannot be started.'}
+              {v ? 'Lost or rejected in Bitrix, so the booking is read only.' : 'Lost or rejected in Bitrix, so no booking can start.'}
             </Notice>
           ) : null}
           {!view.canEdit && v?.status === 'draft' ? (
             <p className="m-0 flex gap-2 text-sm text-quiet">
               <Lock aria-hidden="true" className="mt-0.5 size-3.5 shrink-0 text-faint" />
-              <span>You can read this booking draft. The deal owner, assigned Sales or the branch Manager can change it.</span>
+              <span>Only the Sales owner, assigned Sales or Manager can change it.</span>
             </p>
           ) : null}
         </CardBody>
@@ -224,18 +224,18 @@ export function BookNowLanding({ view, ownerText, dealHref, startForm }: { view:
           </CardHeader>
           <CardBody className="flex flex-col gap-4">
             <p className="m-0">
-              Three steps: Customer &amp; passengers · Trip &amp; services · Price &amp; Bill To. Each section saves when you press Save.
+              Each section saves when you press Save.
             </p>
             <Notice tone="info">
               <p>Nothing is booked or paid when you start.</p>
               {view.stage && !view.stage.isTriggerStage ? <p>{BOOK_NOW_TEXT.submitWaitsForWon}</p> : null}
             </Notice>
             {view.dealNotActive ? (
-              <Notice tone="warning">This deal is lost or rejected in Bitrix, so a booking cannot be started.</Notice>
+              <Notice tone="warning">Lost or rejected in Bitrix, so no booking can start.</Notice>
             ) : startForm ? (
               startForm
             ) : (
-              <p className="m-0 text-quiet">Sales on this deal or the branch Manager starts the booking.</p>
+              <p className="m-0 text-quiet">Sales on this Deal or the Manager starts the booking.</p>
             )}
           </CardBody>
         </section>
@@ -294,7 +294,7 @@ export function SubmittedBookingView({
           <Card>
             <section aria-labelledby="book-returned-heading">
               <CardHeader>
-                <CardTitle id="book-returned-heading">Accounts sent this back</CardTitle>
+                <CardTitle id="book-returned-heading">Returned by Accounts</CardTitle>
                 <StatusBadge tone="danger" icon={TriangleAlert}>
                   Returned
                 </StatusBadge>
@@ -303,10 +303,10 @@ export function SubmittedBookingView({
                 {review.reason ? (
                   <blockquote className="m-0 rounded-control border-l-4 border-status-danger-line bg-status-danger-tint px-3.5 py-2.5 text-copy">{review.reason}</blockquote>
                 ) : (
-                  <p className="m-0 text-quiet">{review.reasonHidden ? 'Accounts gave a reason that is kept with Accounts. Ask Accounts what to change.' : 'Accounts did not give a reason here. Ask Accounts what to change.'}</p>
+                  <p className="m-0 text-quiet">{review.reasonHidden ? 'The reason is kept with Accounts. Ask Accounts what to change.' : 'Accounts gave no reason here, so ask Accounts what to change.'}</p>
                 )}
                 <p className="m-0">Fix it and submit again. Teams keep their tasks.</p>
-                {fixForm ?? <p className="m-0 text-quiet">Sales on this deal or the branch Manager can fix it.</p>}
+                {fixForm ?? <p className="m-0 text-quiet">Sales on this Deal or the Manager can fix it.</p>}
               </CardBody>
             </section>
           </Card>
@@ -334,7 +334,7 @@ export function SubmittedBookingView({
                     </p>
                     {item.waitingForLaunch ? (
                       <StatusBadge tone="warning" icon={Hourglass} wrap>
-                        Waiting for the Visa &amp; Passport desk launch · still outstanding
+                        Waiting for Visa
                       </StatusBadge>
                     ) : (
                       <ServiceStatePill item={item} wrap />
@@ -356,8 +356,8 @@ export function SubmittedBookingView({
           <Card>
             <section aria-labelledby="book-id-proofs-heading">
               <CardHeader>
-                <CardTitle id="book-id-proofs-heading">Traveller ID proofs</CardTitle>
-                <CardDescription>Required for every adult. Files can still be attached or replaced after submission; every view is recorded.</CardDescription>
+                <CardTitle id="book-id-proofs-heading">Passenger ID proofs</CardTitle>
+                <CardDescription>Needed for every adult, and files can be replaced after submitting. Every view is recorded.</CardDescription>
               </CardHeader>
               <CardBody className="flex flex-col gap-3">
                 {notLoaded.has('idProofCopies') ? <PartNotLoadedNotice part="idProofCopies" /> : null}
@@ -371,7 +371,7 @@ export function SubmittedBookingView({
           <Card>
             <section aria-labelledby="book-customer-heading">
               <CardHeader>
-                <CardTitle id="book-customer-heading">Customer and travellers</CardTitle>
+                <CardTitle id="book-customer-heading">Customer and passengers</CardTitle>
               </CardHeader>
               <CardBody>
                 <SummaryList>
@@ -383,7 +383,7 @@ export function SubmittedBookingView({
                   <SummaryRow label="Trip">
                     {view.trip.destination ?? <NotEntered />} {view.trip.start ? `· ${dateText(view.trip.start)} to ${dateText(view.trip.end)}` : ''}
                   </SummaryRow>
-                  <SummaryRow label="Travellers">
+                  <SummaryRow label="Passengers">
                     <ul className="m-0 flex list-none flex-col gap-0.5 p-0">
                       {view.travellers.map((t) => (
                         <li key={t.seq}>
@@ -404,7 +404,7 @@ export function SubmittedBookingView({
                 </CardHeader>
                 <CardBody className="flex flex-col gap-4">
                   <SummaryList>
-                    <SummaryRow label="Final selling total" numeric>
+                    <SummaryRow label="Final selling price" numeric>
                       {inr(view.commercials.sellingTotalPaise) ?? <NotEntered />}
                     </SummaryRow>
                     <SummaryRow label="Payment plan">
@@ -457,7 +457,7 @@ export function SubmittedBookingView({
                   label="Booking versions, oldest first"
                   items={view.history.map((h) => ({
                     id: h.versionId,
-                    title: `Version ${h.versionNo} · ${h.status === 'superseded' ? 'replaced by a fixed version' : h.status === 'confirmed' ? 'accepted' : h.status}`,
+                    title: `Version ${h.versionNo} · ${h.status === 'superseded' ? 'replaced by fixed version' : h.status === 'confirmed' ? 'accepted' : h.status}`,
                     meta: [h.confirmedAt ? `Submitted ${dateText(h.confirmedAt)}` : null, h.reviewStatus ? REVIEW_STATUS_LABEL[h.reviewStatus] : null].filter(Boolean).join(' · '),
                     detail:
                       h.changedFields.length > 0 || h.sellingTotalDeltaPaise ? (
@@ -494,7 +494,7 @@ export function BookNowNotAvailableView() {
       <p className="m-0 mt-4">
         <Link href="/app/deals" className={buttonVariants({ variant: 'secondary' })}>
           <ChevronLeft aria-hidden="true" />
-          Back to deals
+          Back to Deals
         </Link>
       </p>
     </div>
@@ -580,7 +580,7 @@ export function DealBookNowCard({
       <>
         <p className="m-0">Starts the booking form. Nothing is booked or paid.</p>
         {state.waitsForWon ? <p className="m-0 text-sm text-quiet">{BOOK_NOW_TEXT.submitWaitsForWon}</p> : null}
-        {state.canStart && startForm ? startForm : <p className="m-0 text-quiet">Sales on this deal or the branch Manager starts the booking.</p>}
+        {state.canStart && startForm ? startForm : <p className="m-0 text-quiet">Sales on this Deal or the Manager starts the booking.</p>}
       </>
     );
   } else if (state.kind === 'draft') {
@@ -597,7 +597,7 @@ export function DealBookNowCard({
         </p>
         <div>
           <Link href={bookHref} className={buttonVariants({ variant: actionVariant ?? 'primary', size: 'lg' })}>
-            {state.revision ? 'Continue the fix' : 'Continue booking'}
+            {state.revision ? 'Continue fix' : 'Continue booking'}
           </Link>
         </div>
       </>
@@ -608,7 +608,7 @@ export function DealBookNowCard({
         <p className="m-0">{state.reviewStatus === 'returned' ? 'Returned by Accounts' : state.reviewStatus === 'approved' ? 'Approved by Accounts' : 'Waiting for Accounts'}</p>
         <div>
           <Link href={bookHref} className={buttonVariants({ variant: actionVariant ?? (state.reviewStatus === 'returned' ? 'primary' : 'secondary'), size: 'lg' })}>
-            {state.reviewStatus === 'returned' ? 'Fix and send again' : 'View booking'}
+            {state.reviewStatus === 'returned' ? 'Fix and resend' : 'Open booking'}
           </Link>
         </div>
       </>
@@ -616,11 +616,11 @@ export function DealBookNowCard({
   } else {
     body = (
       <>
-        <Notice tone="warning">{state.hasBooking ? 'This deal is lost or rejected in Bitrix. You can read the booking; you cannot change it.' : 'This deal is lost or rejected in Bitrix, so a booking cannot be started.'}</Notice>
+        <Notice tone="warning">{state.hasBooking ? 'Lost or rejected in Bitrix, so the booking is read only.' : 'Lost or rejected in Bitrix, so no booking can start.'}</Notice>
         {state.hasBooking ? (
           <div>
             <Link href={bookHref} className={buttonVariants({ variant: 'secondary' })}>
-              View the booking
+              Open booking
             </Link>
           </div>
         ) : null}
@@ -669,7 +669,7 @@ export function DealBookingUnavailable() {
         </CardHeader>
         <CardBody>
           <Notice tone="danger" role="alert">
-            The booking did not load. Nothing was changed. Reload the page. If it keeps happening, tell your admin.
+            Booking did not load and nothing changed. Reload the page.
           </Notice>
         </CardBody>
       </section>

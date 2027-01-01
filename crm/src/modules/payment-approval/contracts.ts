@@ -234,8 +234,8 @@ export type PaFailureCode = PaymentApprovalErrorCode | 'upload_failed' | 'sessio
 /** The shared refusal wording ("others from the shared map"). Screen-specific overrides follow. */
 export const PA_ERROR_TEXT: Readonly<Record<PaFailureCode, string>> = {
   approval_required: 'Payments for this task go through a payment request. Ask for payment above.',
-  switch_dependency: 'Turn on payments made tracking and one approval per package first.',
-  reference_required: 'Enter the bank reference (4 to 120 characters).',
+  switch_dependency: 'Switch on payments made tracking and one approval per package first.',
+  reference_required: 'Type the bank reference (4 to 120 characters).',
   amount_mismatch: 'The approved amount changed. Reload the page.',
   too_many_rows: 'Record at most 50 payments at a time.',
   feature_off: 'New payment requests are switched off.',
@@ -243,13 +243,13 @@ export const PA_ERROR_TEXT: Readonly<Record<PaFailureCode, string>> = {
   not_self_approval: 'Your own request. Another Manager decides.',
   not_found: 'This payment request was not found.',
   invalid_input: 'Check the highlighted fields.',
-  date_invalid: 'Enter the date it was paid: today or earlier.',
+  date_invalid: 'Type the date it was paid: today or earlier.',
   evidence_rejected: 'Upload a PDF, JPG, PNG or WebP file of at most 4 MB.',
   proof_used: 'This proof file belongs to the cancelled payment. Upload the proof again to record this payment.',
   already_decided: 'This payment was already recorded or returned. The page now shows the latest.',
   already_voided: 'This entry is already cancelled.',
   version_changed: 'Someone changed this request. The page now shows the latest.',
-  duplicate_request: 'This was already sent with different details. Please start again.',
+  duplicate_request: 'This was already sent with different details. Start again.',
   bank_details_on_hold: 'This supplier’s bank details are not checked yet.',
   over_agreed_cost: 'This is more than what is left of the agreed cost.',
   not_ready: 'This part cannot be asked for yet. Balance and full payment come after the supplier confirms.',
@@ -259,13 +259,13 @@ export const PA_ERROR_TEXT: Readonly<Record<PaFailureCode, string>> = {
   trip_cancelled: 'The trip was cancelled. Ask the Manager to return this request.',
   change_in_progress: 'A booking change is in progress on this service.',
   service_removed: 'This service was cancelled or removed.',
-  payment_in_progress: 'A payment request is waiting or approved. The final rate cannot change until it is paid or returned.',
+  payment_in_progress: 'A payment request is open. The final rate cannot change until it is paid or returned.',
   task_closed: 'This service was cancelled or removed.',
   environment_unset: 'The CRM is not set up for this yet. Ask the Super Admin.',
   not_configured: 'The CRM is not set up for this yet. Ask the Super Admin.',
-  settings_busy: 'Someone else is changing settings. Please try again.',
-  upload_failed: 'The file did not upload. Please try again.',
-  session: 'Your session ended. Please sign in again.',
+  settings_busy: 'Someone else is changing settings. Try again.',
+  upload_failed: 'The file did not upload. Try again.',
+  session: 'Your session ended. Sign in again.',
 };
 
 /** Purchase "Ask for payment" (8.1): overrides of the shared wording. */
@@ -292,8 +292,8 @@ export const PA_UNKNOWN_OUTCOME_TEXT = 'We could not confirm this. Reload the pa
 
 /** The two setter refusals (section 4), shown by Settings (lead). */
 export const PA_SWITCH_DEPENDENCY_TEXT = {
-  turnOn: 'Turn on payments made tracking and one approval per package first.',
-  turnOff: 'Turn off supplier payment approval first.',
+  turnOn: 'Switch on payments made tracking and one approval per package first.',
+  turnOff: 'Switch off supplier payment approval first.',
 } as const;
 
 // ---------------------------------------------------------------------------
@@ -645,7 +645,7 @@ export const PA_CANNOT_DECIDE_REASONS: readonly PaCannotDecideReason[] = ['own_r
 /** 8.1 Purchase task, Work tab: card "Payment requests". */
 export const PA_TASK_TEXT = {
   title: 'Payment requests',
-  description: 'Ask for each payment. The branch Manager approves it, then Accounts pays the supplier.',
+  description: 'Ask for each payment. The Manager approves it, then Accounts pays the supplier.',
   agreed: 'Agreed cost',
   committed: 'Asked or paid so far',
   left: 'Left to ask for',
@@ -656,25 +656,25 @@ export const PA_TASK_TEXT = {
   part: 'Part',
   amount: 'Amount (₹)',
   payBy: 'Pay by',
-  note: 'Note for the Manager and Accounts',
-  bill: 'Supplier’s bill (optional)',
+  note: 'Remarks for Manager and Accounts',
+  bill: 'Supplier invoice (optional)',
   billHint: 'PDF, JPG, PNG or WebP, at most 4 MB.',
   partHint: 'Balance and full payment can be asked for after the supplier confirms.',
-  submit: 'Send to the branch Manager',
+  submit: 'Send to Manager',
   pending: 'Sending…',
-  footNote: 'Nothing is paid yet. The CRM does not send money.',
+  footNote: 'Nothing is paid yet, and the CRM does not send money.',
   empty: 'No payment asked for yet.',
-  switchedOff: 'New payment requests are switched off. The requests below still finish.',
-  cancel: 'Cancel request',
+  switchedOff: 'New payment requests are off. The requests below still finish.',
+  cancel: 'Withdraw request',
   cancelTitle: 'Cancel this payment request?',
   cancelEffect: 'Nothing was paid.',
-  cancelConfirm: 'Cancel request',
-  goBack: 'Go back',
-  resubmit: 'Change and send again',
-  openSupplier: 'Open the supplier',
-  done: 'Sent to the branch Manager. Nothing is paid yet.',
+  cancelConfirm: 'Withdraw request',
+  goBack: 'Back',
+  resubmit: 'Change and resend',
+  openSupplier: 'Open supplier',
+  done: 'Sent to Manager. Nothing paid yet.',
   cancelled: 'Payment request cancelled. Nothing was paid.',
-  replay: 'This was already sent. Nothing changed.',
+  replay: 'Already sent. Nothing changed.',
 } as const;
 
 /** "<service> · <Deal reference>" under the drawer title. */
@@ -684,15 +684,15 @@ export const PA_CANNOT_ASK_TEXT: Readonly<Record<PaCannotAskReason, string>> = {
   no_final_rate: 'Set the final rate first.',
   task_closed: 'This service was cancelled or removed.',
   trip_cancelled: 'The trip was cancelled.',
-  nothing_left: 'The whole agreed cost is already asked for or paid.',
+  nothing_left: 'The whole agreed cost is already requested or paid.',
 };
 
 /** Row badge and line per status (8.1). Day and name are filled by the screen. */
 export const PA_STATUS_TEXT = {
-  pending: { badge: 'Waiting for the branch Manager', line: (name: string, day: string) => `Asked by ${name} on ${day}.` },
-  approved: { badge: 'Approved, Accounts will pay', line: (name: string, day: string) => `Approved by ${name} on ${day}.` },
+  pending: { badge: 'Waiting for Manager', line: (name: string, day: string) => `Asked by ${name} on ${day}.` },
+  approved: { badge: 'Approved · Accounts will pay', line: (name: string, day: string) => `Approved by ${name} on ${day}.` },
   approvedBankToCheck: {
-    badge: 'Approved, bank details to check',
+    badge: 'Approved · bank details to check',
     line: 'Accounts cannot pay until the supplier’s bank details are checked.',
   },
   paid: { badge: (day: string) => `Paid on ${day}`, line: 'The payment is listed under Payments made.' },
@@ -727,11 +727,11 @@ export const PA_MANAGER_TEXT = {
   cannotDecide: {
     own_request: 'Your own request. Another Manager decides.',
     holds_purchase: 'You also hold Purchase, so another Manager decides.',
-    finance_gate: 'Money actions are not set up for this Deal, so it cannot be decided here yet.',
+    finance_gate: 'Money actions are not set up for this Deal. It cannot be decided here yet.',
     not_branch_manager: 'Only a Manager of this branch decides.',
   },
   cannotDecideOther: 'Another Manager decides.',
-  bill: 'Supplier’s bill',
+  bill: 'Supplier invoice',
   approved: 'Payment approved. Accounts pays the supplier and records it.',
   returned: 'Payment request returned with your reason.',
   nothing: 'supplier payments',
@@ -741,18 +741,18 @@ export const PA_MANAGER_TEXT = {
 export const PA_ACCOUNTS_TEXT = {
   eyebrow: 'Accounts',
   title: 'Supplier payments',
-  description: 'Payments the branch Manager has approved. Pay them from the bank, then record them here. The CRM does not send money.',
-  tabsLabel: 'Supplier payment lists',
+  description: 'Payments the Manager approved. The CRM sends no money, so pay from the bank, then record.',
+  tabsLabel: 'Supplier payments',
   tabToPay: (n: number) => `To pay (${n})`,
   tabPaid: 'Paid',
   search: 'Search',
   searchPlaceholder: 'Deal, request or supplier',
   download: 'Download for Excel',
-  downloadHint: 'A CSV file that opens in Excel. Suppliers whose bank details are not checked, and requests that cannot be paid now, are left out.',
+  downloadHint: 'A CSV file for Excel. It leaves out unchecked bank details and requests that cannot be paid.',
   recordSelected: 'Record payments',
   recordN: (n: number) => (n === 1 ? 'Record 1 payment' : `Record ${n} payments`),
-  columns: { select: 'Select', request: 'Request', deal: 'Deal', supplier: 'Supplier', for: 'For', amount: 'Amount', payBy: 'Pay by', bank: 'Bank details', action: 'Action' },
-  selectRow: (refNo: string) => `Select ${refNo}`,
+  columns: { select: 'Choose', request: 'Request', deal: 'Deal', supplier: 'Supplier', for: 'For', amount: 'Amount', payBy: 'Pay by', bank: 'Bank details', action: 'Action' },
+  selectRow: (refNo: string) => `Choose ${refNo}`,
   accountShort: (n: string) => `A/c ${n}`,
   ifscShort: (c: string) => `IFSC ${c}`,
   bankToCheck: 'Bank details to check',
@@ -763,32 +763,32 @@ export const PA_ACCOUNTS_TEXT = {
   blocked: 'Do not pay',
   blockedLine: {
     trip_cancelled: 'The trip was cancelled after approval. The Manager can return this request.',
-    version_changed: 'The agreed cost or go-ahead changed after approval. The Manager can return this request.',
+    version_changed: 'Agreed cost or package approval changed after approval. The Manager can return this request.',
   },
   recordOne: 'Record payment',
   showDetails: 'Show details',
-  note: 'Note',
+  note: 'Remarks',
   askedBy: 'Asked by',
   approvedBy: 'Approved by',
-  bill: 'Supplier’s bill',
+  bill: 'Supplier invoice',
   bankNotice: (n: number) =>
-    `${n === 1 ? '1 supplier has' : `${n} suppliers have`} bank details to check. Their payments are not in the download and cannot be recorded yet.`,
+    `${n === 1 ? '1 supplier has' : `${n} suppliers have`} bank details to check. Payments held.`,
   emptyTitle: 'Nothing to pay',
-  emptyText: 'Payments approved by the branch Manager appear here.',
+  emptyText: 'Payments approved by the Manager appear here.',
   noMatch: 'No payment matches your search.',
   closedLine: 'Nothing is left to pay, so this page has closed.',
-  closedLink: 'Go to the CRM home page',
+  closedLink: 'Open Home',
 } as const;
 
 /** 8.3 Record payments dialog (single and bulk). */
 export const PA_RECORD_TEXT = {
   titleOne: 'Record payment',
   titleN: (n: number) => (n === 1 ? 'Record payment' : `Record ${n} payments`),
-  intro: 'Record only what has already left the bank. The amount is the approved amount.',
+  intro: 'Record only what has left the bank, at the approved amount.',
   paidOn: 'Paid on',
   paidBy: 'Paid by',
   choose: 'Choose',
-  applyAll: 'Apply to all rows',
+  applyAll: 'Apply to all',
   amount: 'Amount',
   reference: 'Bank reference',
   referenceHint: 'UTR, transaction or cheque number',
@@ -796,17 +796,17 @@ export const PA_RECORD_TEXT = {
   confirmOne: 'Record payment',
   confirmN: (n: number) => (n === 1 ? 'Record payment' : `Record ${n} payments`),
   pending: 'Recording…',
-  cancel: 'Go back',
+  cancel: 'Back',
   rowLegend: (refNo: string, supplier: string) => `${refNo} · ${supplier}`,
   rowError: (n: number, refNo: string, message: string) => `Row ${n} (${refNo}): ${message}`,
-  nothingSaved: 'Nothing was recorded. Fix the row and try again.',
+  nothingSaved: 'Nothing recorded. Fix the row and try again.',
   doneOne: 'Payment recorded.',
   doneN: (n: number) => (n === 1 ? 'Payment recorded.' : `${n} payments recorded.`),
   replay: 'Already recorded. Nothing changed.',
-  dateMissing: 'Enter the date it was paid: today or earlier.',
+  dateMissing: 'Type the date it was paid: today or earlier.',
   modeMissing: 'Choose how it was paid.',
-  referenceMissing: 'Enter the bank reference (4 to 120 characters).',
-  fileTooBig: 'Upload a PDF, JPG, PNG or WebP file of at most 4 MB.',
+  referenceMissing: 'Type the bank reference (4 to 120 characters).',
+  fileTooBig: 'Upload a PDF, JPG, PNG or WebP file, 4 MB at most.',
 } as const;
 
 /** 8.3 Paid tab. */
@@ -816,9 +816,9 @@ export const PA_PAID_TEXT = {
   none: 'None',
   voidTrigger: 'Cancel this entry',
   voidTitle: 'Cancel this recorded payment?',
-  voidEffect: 'Use this only when the payment was recorded by mistake. The request goes back to To pay.',
+  voidEffect: 'For payments recorded by mistake only. The request returns to To pay.',
   voidReason: 'Reason',
-  voidHint: '10 to 300 characters. The entry stays in the list of payments made, marked cancelled.',
+  voidHint: '10 to 300 characters. The entry stays listed, marked cancelled.',
   voidConfirm: 'Cancel entry',
   voided: 'Entry cancelled. The request is back under To pay.',
   subLine: 'Payments recorded in the last 90 days.',
@@ -829,7 +829,7 @@ export const PA_PAID_TEXT = {
 export const PA_BANK_TEXT = {
   title: 'Bank details',
   none: 'No bank details yet.',
-  toCheckBadge: 'To check by Accounts',
+  toCheckBadge: 'Accounts to check',
   typedBy: (name: string, day: string) => `Typed by ${name} on ${day}.`,
   checkedBadge: 'Checked',
   checkedBy: (name: string, day: string) => `Checked by ${name} on ${day}.`,
@@ -845,22 +845,22 @@ export const PA_BANK_TEXT = {
   ifscField: 'IFSC',
   accountField: 'Account number',
   accountAgainField: 'Account number again',
-  formNote: 'Accounts checks new details before any payment. Changing them puts payments to this supplier on hold until they are checked again.',
+  formNote: 'Changing details holds this supplier’s payments until Accounts checks them again.',
   save: 'Save bank details',
   saving: 'Saving…',
-  ifscInvalid: 'Enter a valid IFSC (for example HDFC0001234).',
-  accountInvalid: 'Enter the account number: 6 to 18 digits.',
+  ifscInvalid: 'Type a valid IFSC (for example HDFC0001234).',
+  accountInvalid: 'Type the account number: 6 to 18 digits.',
   accountMismatch: 'The two account numbers do not match.',
-  holderMissing: 'Enter the account holder name.',
-  bankMissing: 'Enter the bank name.',
-  check: 'Mark as checked',
+  holderMissing: 'Type the account holder name.',
+  bankMissing: 'Type the bank name.',
+  check: 'Mark checked',
   checkTitle: 'Mark these bank details as checked?',
   checkEffect: 'Check them against the supplier’s cancelled cheque or bank letter first.',
-  checkConfirm: 'Mark as checked',
-  goBack: 'Go back',
-  typedByYou: 'Typed by you. Another person in Accounts checks them.',
+  checkConfirm: 'Mark checked',
+  goBack: 'Back',
+  typedByYou: 'Typed by you. Another Accounts person checks them.',
   waiting: (n: number) => (n === 1 ? '1 approved payment waits for this check.' : `${n} approved payments wait for this check.`),
-  saved: 'Bank details saved. Accounts will check them.',
+  saved: 'Bank details saved. Waiting for Accounts.',
   checked: 'Bank details checked.',
 } as const;
 
@@ -868,23 +868,23 @@ export const PA_BANK_TEXT = {
 export const PA_FLIGHT_TEXT = {
   ticketDetails: 'Ticket details',
   farePayment: 'Fare payment',
-  foldTitle: 'Fare breakup and supplier invoices',
+  foldTitle: 'Fares and invoices',
   whyPayment: 'Record the fare paid to the supplier under “Fare payment”.',
 } as const;
 
 /** 8.6 Notices wording (implemented in src/modules/notices/contracts.ts). */
 export const PA_NOTICE_TEXT = {
   paymentToApprove: (ref: string) => `Payment request ${ref} waiting for approval`,
-  paymentToRecord: (ref: string) => `Payment request ${ref} approved. Pay the supplier, then record it.`,
+  paymentToRecord: (ref: string) => `Payment request ${ref} approved. Pay, then record.`,
   paymentPaid: (ref: string) => `Payment request ${ref} paid`,
   bankToCheck: 'Supplier bank details to check',
-  bankToCheckOnHold: 'Supplier bank details to check. A payment is waiting.',
+  bankToCheckOnHold: 'Check supplier bank details. Payment waiting.',
 } as const;
 
 /** 8.7 Settings, Features (lead). */
 export const PA_SETTINGS_TEXT = {
   label: 'Supplier payment approval',
-  help: 'Purchase asks for each supplier payment, the branch Manager approves it, then Accounts pays and records it. Flight and Visa keep recording their own payments. Off: each desk records its own payments.',
+  help: 'Purchase asks, the Manager approves, then Accounts pays each supplier. Flight and Visa still record their own payments.',
 } as const;
 
 /** Home rows (lead, 9.2). */
@@ -894,5 +894,5 @@ export const PA_HOME_TEXT = {
   accountsBank: 'Supplier bank details to check',
   accountsBankButton: (n: number) => (n === 1 ? 'Check 1 supplier' : `Check ${n} suppliers`),
   purchaseReturned: 'Payment requests returned to you',
-  purchaseReturnedButton: 'Open the request',
+  purchaseReturnedButton: 'Open request',
 } as const;

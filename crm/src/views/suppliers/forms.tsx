@@ -11,6 +11,7 @@ import { Notice } from '@/components/ui/notice';
 import { SearchCombobox } from '@/components/ui/search-combobox';
 import { Select } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
+import { refusalTitle } from '@/lib/unknown-outcome';
 import type { DecisionAction } from '@/views/accounts/supplier-forms';
 import { DeskDialog, DeskResultLine, refusalMessage, useDeskCommand, useRefusedControl, type DeskResult } from '@/views/accounts-desk/desk-kit';
 import { duplicateText, KIND_LABEL, SERVICE_LABEL } from './labels';
@@ -69,14 +70,14 @@ export function supplierDetailProblems(v: Pick<DetailValues, 'name' | 'serviceTy
   const p: Record<string, string> = {};
   const gstin = v.gstin.trim().toUpperCase();
   const pan = v.pan.trim().toUpperCase();
-  if (!v.name.trim()) p.name = 'Enter the supplier’s name.';
+  if (!v.name.trim()) p.name = 'Type the supplier’s name.';
   if (needServices && v.serviceTypes.length === 0) p.serviceTypes = 'Choose at least one service.';
   if (gstin && !GSTIN_RE.test(gstin)) p.gstin = 'A GSTIN has 15 characters, like 08ABCDE1234F1Z5.';
   if (pan && !PAN_RE.test(pan)) p.pan = 'A PAN has 10 characters, like ABCDE1234F.';
   if (!p.gstin && !p.pan && gstin && pan && gstin.slice(2, 12) !== pan) p.pan = 'This PAN does not match the GSTIN (characters 3 to 12 of the GSTIN).';
   if (!p.gstin && gstin && v.stateCode && gstin.slice(0, 2) !== v.stateCode) p.stateCode = `The GSTIN starts with ${gstin.slice(0, 2)}: choose that state.`;
   if (v.contactPhone.trim() && !PHONE_RE.test(v.contactPhone.trim())) p.contactPhone = 'Digits, spaces, +, ( ) or -; at least 6.';
-  if (v.contactEmail.trim() && !EMAIL_RE.test(v.contactEmail.trim())) p.contactEmail = 'Enter an e-mail address like name@example.com.';
+  if (v.contactEmail.trim() && !EMAIL_RE.test(v.contactEmail.trim())) p.contactEmail = 'Type an email address like name@example.com.';
   return p;
 }
 
@@ -100,7 +101,7 @@ export function DuplicateWarnings({ items, tail, title }: { items: SupplierDupli
           </li>
         ))}
       </ul>
-      <p className="m-0 mt-1.5 text-sm">This is a warning only. Nothing was merged.</p>
+      <p className="m-0 mt-1.5 text-sm">Warning only. Nothing was merged.</p>
     </Notice>
   );
 }
@@ -212,10 +213,10 @@ export function SupplierDetailsForm({
   );
 
   return (
-    <form ref={setForm} noValidate onSubmit={onSubmit} aria-label={mode === 'create' ? 'Add a supplier' : `Edit ${supplier?.name ?? 'supplier'}`} className="flex flex-col gap-4">
+    <form ref={setForm} noValidate onSubmit={onSubmit} aria-label={mode === 'create' ? 'Add supplier' : `Edit ${supplier?.name ?? 'supplier'}`} className="flex flex-col gap-4">
       {refused ? (
         <div id={summaryId}>
-          <ErrorSummary title="Nothing was saved" description={refusalMessage(refused)} focusOnMount={!target} items={target ? [{ fieldId: target.id, text: `Check: ${target.label}` }] : []}>
+          <ErrorSummary title={refusalTitle(refused, 'Nothing was saved')} description={refusalMessage(refused)} focusOnMount={!target} items={target ? [{ fieldId: target.id, text: `Check: ${target.label}` }] : []}>
             <p className="m-0 mt-[0.25rem] text-sm">What you typed is still here.</p>
           </ErrorSummary>
         </div>
@@ -224,7 +225,7 @@ export function SupplierDetailsForm({
       ) : (
         <div role="status" aria-live="polite" className="contents" />
       )}
-      <DuplicateWarnings items={warnings} tail={mode === 'create' ? 'check it is not the same supplier' : 'check it is not the same supplier'} title="Saved, but it looks like a supplier you already have" />
+      <DuplicateWarnings items={warnings} tail={mode === 'create' ? 'check it is not the same supplier' : 'check it is not the same supplier'} title="Saved · possible duplicate" />
       <input type="hidden" name="requestId" value={cmd.requestId} />
       {supplier ? (
         <>
@@ -303,7 +304,7 @@ export function SupplierDetailsForm({
           <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
             {textField('contactName', 'Contact person', { maxLength: 120, optional: true })}
             {textField('contactPhone', 'Phone', { maxLength: 40, optional: true, inputMode: 'tel' })}
-            {textField('contactEmail', 'E-mail', { maxLength: 254, optional: true, inputMode: 'email' })}
+            {textField('contactEmail', 'Email', { maxLength: 254, optional: true, inputMode: 'email' })}
           </div>
         </fieldset>
       ) : (
@@ -380,13 +381,13 @@ export function ContactDialog({
   const base = useId();
   const editing = !!contact;
   return (
-    <DialogButton label={editing ? 'Edit' : 'Add a contact'} srLabel={editing ? contact.name : undefined} icon={editing ? <Pencil aria-hidden="true" /> : <Plus aria-hidden="true" />} variant={editing ? 'ghost' : 'secondary'} initialOpen={initialOpen}>
+    <DialogButton label={editing ? 'Edit' : 'Add contact'} srLabel={editing ? contact.name : undefined} icon={editing ? <Pencil aria-hidden="true" /> : <Plus aria-hidden="true" />} variant={editing ? 'ghost' : 'secondary'} initialOpen={initialOpen}>
       {({ open, setOpen, done, opener }) => (
         <DeskDialog
           open={open}
           onOpenChange={setOpen}
-          title={editing ? `Edit contact ${contact.name}` : 'Add a contact'}
-          description="A phone number or an e-mail address is needed. The primary contact is the one rates and booking e-mails go to."
+          title={editing ? `Edit contact ${contact.name}` : 'Add contact'}
+          description="A phone or email is needed. The primary contact gets rates and booking emails."
           primaryLabel={editing ? 'Save contact' : 'Add contact'}
           pendingLabel="Saving…"
           action={action}
@@ -409,7 +410,7 @@ export function ContactDialog({
               <Field htmlFor={`${base}-phone`} label="Phone" optional>
                 <Input id={`${base}-phone`} name="phone" defaultValue={contact?.phone ?? ''} maxLength={40} inputMode="tel" autoComplete="off" />
               </Field>
-              <Field htmlFor={`${base}-email`} label="E-mail" optional>
+              <Field htmlFor={`${base}-email`} label="Email" optional>
                 <Input id={`${base}-email`} name="email" defaultValue={contact?.email ?? ''} maxLength={254} type="email" autoComplete="off" />
               </Field>
               <PrimaryChoice id={`${base}-isPrimary`} initial={contact?.isPrimary ?? !hasPrimary} lockedOn={!!contact?.isPrimary} />
@@ -460,13 +461,13 @@ export function RemoveContactDialog({ contact, action, isOnlyContact, initialOpe
           description={
             contact.isPrimary
               ? isOnlyContact
-                ? 'This is the only contact. The supplier will have no contact person until you add one.'
-                : 'This is the primary contact. Make another contact primary first, or the supplier will have no primary contact.'
-              : 'The contact stays in the history. Removing cannot be undone; add the person again if needed.'
+                ? 'This is the only contact. The supplier has no contact person until you add one.'
+                : 'Make another contact primary first, or the supplier has none.'
+              : 'Removing cannot be undone. The contact stays in the history, and you can add the person again.'
           }
           primaryLabel="Remove contact"
           pendingLabel="Removing…"
-          cancelLabel="Keep the contact"
+          cancelLabel="Keep contact"
           danger
           action={action}
           initialState={initialState}
@@ -490,13 +491,13 @@ export function RemoveContactDialog({ contact, action, isOnlyContact, initialOpe
 export function LinkHotelDialog({ supplierId, action, searchHotels, initialOpen, initialState }: { supplierId: string; action: DecisionAction; searchHotels: CatalogueHotelSearch; initialOpen?: boolean; initialState?: DeskResult | null }) {
   const base = useId();
   return (
-    <DialogButton label="Link a hotel" icon={<Link2 aria-hidden="true" />} initialOpen={initialOpen}>
+    <DialogButton label="Link hotel" icon={<Link2 aria-hidden="true" />} initialOpen={initialOpen}>
       {({ open, setOpen, done, opener }) => (
         <DeskDialog
           open={open}
           onOpenChange={setOpen}
-          title="Link a hotel this supplier sells"
-          description="Choose the hotel from the hotel list. One hotel can be sold by several suppliers."
+          title="Link hotel"
+          description="Choose from the hotel list. Several suppliers can sell one hotel."
           primaryLabel="Link hotel"
           pendingLabel="Linking…"
           action={action}
@@ -522,7 +523,7 @@ function HotelPick({ id, supplierId, requestId, search }: { id: string; supplier
         <SearchCombobox<CatalogueHotelOption>
           id={id}
           value={text}
-          placeholder="Type 2 letters to search"
+          placeholder="Delhi"
           onValueChange={(x) => {
             setText(x);
             setHotelId('');
@@ -540,7 +541,7 @@ function HotelPick({ id, supplierId, requestId, search }: { id: string; supplier
             setText(h.name);
             setHotelId(h.hotelId);
           }}
-          noMatchText="Not in the hotel list. A Super Admin adds hotels through Settings › Imports."
+          noMatchText="Not in the hotel list. A Super Admin adds hotels in Settings › Imports."
           maxLength={200}
           aria-describedby={`${id}-hint`}
         />
@@ -560,10 +561,10 @@ export function UnlinkHotelDialog({ link, action, initialOpen, initialState }: {
           open={open}
           onOpenChange={setOpen}
           title={`Stop listing ${link.name} for this supplier?`}
-          description="Existing rates and bookings stay as they are. The link stays in the history."
+          description="Rates and bookings stay as they are. The link stays in History."
           primaryLabel="Remove link"
           pendingLabel="Removing…"
-          cancelLabel="Keep the link"
+          cancelLabel="Keep link"
           danger
           action={action}
           initialState={initialState}

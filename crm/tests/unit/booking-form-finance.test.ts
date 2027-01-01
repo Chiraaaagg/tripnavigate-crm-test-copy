@@ -30,7 +30,7 @@ describe('Accounts billing form', () => {
     const ok = parseBillToBusiness({ [F.gstStatus]: 'unregistered', [F.gstReason]: 'Turnover below the limit', [F.gstin]: '' });
     expect(ok.ok && ok.value).toMatchObject({ gstStatus: 'unregistered', gstin: null, gstReason: 'Turnover below the limit' });
     const withGstin = parseBillToBusiness({ [F.gstStatus]: 'unregistered', [F.gstReason]: 'Turnover below the limit', [F.gstin]: '08ABCDE1234F1Z5' });
-    expect(withGstin.ok ? {} : withGstin.fieldErrors[F.gstin]).toMatch(/Clear the GSTIN, or choose GST registered/);
+    expect(withGstin.ok ? {} : withGstin.fieldErrors[F.gstin]).toMatch(/Clear the GSTIN or choose GST registered/);
     const noReason = parseBillToBusiness({ [F.gstStatus]: 'unregistered', [F.gstin]: '' });
     expect(noReason.ok ? {} : noReason.fieldErrors).toHaveProperty(F.gstReason);
     const noGstin = parseBillToBusiness({ [F.gstStatus]: 'registered', [F.gstin]: '' });

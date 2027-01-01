@@ -134,13 +134,13 @@ describe('refusals (contract section 5.6)', () => {
     expect(pretourRefusal('not_ready', 'trip_cancelled')).toEqual({ message: 'This trip is cancelled. Nothing was saved.' });
     expect(pretourRefusal('not_ready', 'no_date')).toEqual({ message: 'This service has no date, so there is no check before travel.' });
     expect(pretourRefusal('not_ready', null)).toEqual({ message: PROCUREMENT_ERROR_TEXT.not_ready });
-    expect(pretourRefusal('version_changed', null)).toEqual({ message: 'Someone else saved this just now. Reload the page to see it. Nothing was saved.' });
+    expect(pretourRefusal('version_changed', null)).toEqual({ message: 'Someone else saved this just now. Your change was not saved. Reload the page.' });
     expect(pretourRefusal('not_authorized', null)).toEqual({ message: 'Only the person holding this task can save this.' });
     expect(pretourRefusal('service_removed', null)).toEqual({ message: PRETOUR_REFUSAL_TEXT.service_removed });
     expect(pretourRefusal('duplicate_request', null)).toEqual({ message: PROCUREMENT_ERROR_TEXT.duplicate_request });
     expect(pretourRefusal('session', null)).toEqual({ message: PROCUREMENT_ERROR_TEXT.session });
-    expect(pretourRefusal('invalid_input', 'driverMobile')).toEqual({ message: 'Enter the driver’s mobile number, 6 to 20 digits.', field: 'driverMobile' });
-    expect(pretourRefusal('invalid_input', 'confirmedWith')).toEqual({ message: 'Enter the name of the person at the hotel who confirmed.', field: 'confirmedWith' });
+    expect(pretourRefusal('invalid_input', 'driverMobile')).toEqual({ message: 'Type the driver’s mobile number, 6 to 20 digits.', field: 'driverMobile' });
+    expect(pretourRefusal('invalid_input', 'confirmedWith')).toEqual({ message: 'Type the name of the person at the hotel who confirmed.', field: 'confirmedWith' });
     expect(pretourRefusal('invalid_input', 'vehicleNumber')).toEqual({ message: PRETOUR_TEXT.fieldErrors.vehicleNumber, field: 'vehicleNumber' });
     expect(pretourRefusal('invalid_input', 'note')).toEqual({ message: 'Keep the note under 300 characters.', field: 'note' });
     expect(pretourRefusal('invalid_input', 'requestId')).toEqual({ message: PROCUREMENT_ERROR_TEXT.invalid_input });

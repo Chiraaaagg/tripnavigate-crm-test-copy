@@ -9,6 +9,7 @@ import { Input } from '@/components/ui/input';
 import { MoneyInput } from '@/components/ui/money-input';
 import { Notice } from '@/components/ui/notice';
 import { Select } from '@/components/ui/select';
+import { refusalPrefix } from '@/lib/unknown-outcome';
 import { guard, Submit, type DecisionAction, type UiResult } from '@/views/accounts/supplier-forms';
 import { todayInIndia } from '@/views/accounts/supplier-kit';
 import { HandForm } from '@/components/hand-form';
@@ -90,10 +91,10 @@ function InvoiceDrawer({ suppliers, actions, dealId }: { suppliers: Array<{ supp
   const run = async () => {
     const errs: Record<string, string> = {};
     if (!supplierId) errs.supplier = 'Choose the supplier.';
-    if (!number.trim()) errs.number = 'Enter the invoice number.';
-    if (!docDate) errs.date = 'Enter the date on the invoice.';
+    if (!number.trim()) errs.number = 'Type the invoice number.';
+    if (!docDate) errs.date = 'Type the date on the invoice.';
     else if (docDate > todayInIndia()) errs.date = 'The date cannot be in the future.';
-    if (!total.trim()) errs.total = 'Enter the invoice total.';
+    if (!total.trim()) errs.total = 'Type the invoice total.';
     if (!(stored && stored.taskId === taskId) && !file.current?.files?.[0]) errs.file = 'Choose the invoice file.';
     setErrors(errs);
     const first = Object.keys(errs)[0];
@@ -116,7 +117,7 @@ function InvoiceDrawer({ suppliers, actions, dealId }: { suppliers: Array<{ supp
       }
       evidenceId = (r as { data?: { evidenceId?: string } }).data?.evidenceId ?? null;
       if (!evidenceId) {
-        setState({ ok: false, code: 'unexpected', message: 'We could not confirm the upload. Reload the page to check before you try again.' });
+        setState({ ok: false, code: 'unexpected', message: 'Upload not confirmed. Reload to check.' });
         return;
       }
       setStored({ evidenceId, taskId });
@@ -157,7 +158,7 @@ function InvoiceDrawer({ suppliers, actions, dealId }: { suppliers: Array<{ supp
       </DrawerTrigger>
       <DrawerContent aria-describedby={`${base}-desc`} className="w-[min(28rem,calc(100vw-1rem))]" closeLabel="Close without uploading">
         <DrawerHeader>
-          <DrawerTitle className="m-0 text-lg font-semibold text-ink">Upload a supplier invoice</DrawerTitle>
+          <DrawerTitle className="m-0 text-lg font-semibold text-ink">Upload supplier invoice</DrawerTitle>
           <DrawerDescription id={`${base}-desc`} className="m-0 text-sm text-quiet">
             Uploading does not pay anyone.
           </DrawerDescription>
@@ -174,12 +175,12 @@ function InvoiceDrawer({ suppliers, actions, dealId }: { suppliers: Array<{ supp
             </div>
           </DrawerBody>
         ) : (
-          <HandForm action={run} noValidate aria-label="Upload a supplier invoice" className="flex flex-1 flex-col">
+          <HandForm action={run} noValidate aria-label="Upload supplier invoice" className="flex flex-1 flex-col">
             <DrawerBody className="flex flex-col gap-4">
               {state && !state.ok ? (
                 <Notice tone="danger" role="alert">
                   <p>
-                    <strong>Not saved: </strong>
+                    <strong>{refusalPrefix(state)}</strong>
                     {messageOf(state)}
                   </p>
                 </Notice>
@@ -210,7 +211,7 @@ function InvoiceDrawer({ suppliers, actions, dealId }: { suppliers: Array<{ supp
               </div>
               <div className="flex flex-col gap-1">
                 <label htmlFor={`${base}-date`} className="text-sm font-semibold text-ink">
-                  Date on the invoice
+                  Invoice date
                 </label>
                 <Input id={`${base}-date`} type="date" max={todayInIndia()} value={docDate} onChange={(e) => setDocDate(e.target.value)} invalid={!!errors.date} aria-describedby={errors.date ? `${base}-date-error` : undefined} />
                 {err('date')}
@@ -224,11 +225,11 @@ function InvoiceDrawer({ suppliers, actions, dealId }: { suppliers: Array<{ supp
               </div>
               <label className="flex items-start gap-2 font-medium text-ink">
                 <input type="checkbox" className="mt-1.5 size-4 accent-brand-strong" checked={gst} onChange={(e) => setGst(e.target.checked)} />
-                The total includes GST
+                Total includes GST
               </label>
               {stored && stored.taskId === taskId ? (
                 <Notice tone="success" role="status">
-                  <p>File stored. Press “Record invoice” again to finish.</p>
+                  <p>File uploaded. Press “Add invoice” again to finish.</p>
                 </Notice>
               ) : (
                 <div className="flex flex-col gap-1">
@@ -244,7 +245,7 @@ function InvoiceDrawer({ suppliers, actions, dealId }: { suppliers: Array<{ supp
               )}
             </DrawerBody>
             <DrawerFooter>
-              <Submit label="Record invoice" pendingLabel="Uploading…" />
+              <Submit label="Add invoice" pendingLabel="Uploading…" />
             </DrawerFooter>
           </HandForm>
         )}

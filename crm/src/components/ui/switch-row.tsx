@@ -99,7 +99,7 @@ export function SwitchRow({
       </div>
       <div className="flex shrink-0 flex-wrap items-center gap-3 sm:justify-end">
         <span id={`${id}-state`}>
-          <Status kind={STATE_KIND[state]} srPrefix="State: " />
+          <Status kind={STATE_KIND[state]} srPrefix="Status: " />
         </span>
         {disabledReason ? (
           <Button size="sm" disabled aria-describedby={switchRowDescribedBy(id)}>

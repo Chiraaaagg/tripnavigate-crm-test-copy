@@ -96,7 +96,7 @@ describe('Features rows', () => {
   });
 
   it('the three change-over rows have plain names and one line each on what changes for staff', () => {
-    expect(DC_KEYS.map((k) => SWITCH_WORDS[k].title)).toEqual(['One approval per package', 'Payments made tracking', 'One-person payment check']);
+    expect(DC_KEYS.map((k) => SWITCH_WORDS[k].title)).toEqual(['One package approval', 'Payments made tracking', 'One-person payment check']);
     const rows = featureRows(workflow(DC_KEYS.map((key) => ({ key, state: 'off' as const, lastChange: null })))).rows;
     for (const key of DC_KEYS) {
       const row = rows.find((r) => r.key === key)!;
@@ -129,7 +129,7 @@ describe('Features rows', () => {
   });
 
   it('the prefill wording is shorter and speaks of bookings only; the Deals filter words match the list chips', () => {
-    expect(SWITCH_WORDS.prefill_auto_fill.title).toBe('Fill new bookings from Bitrix');
+    expect(SWITCH_WORDS.prefill_auto_fill.title).toBe('Fill from Bitrix');
     for (const text of [SWITCH_WORDS.prefill_auto_fill.on, SWITCH_WORDS.prefill_auto_fill.off, SWITCH_WORDS.prefill_auto_fill.detail ?? '', SWITCH_WORDS.bitrix_trip_facts_read.off]) {
       expect(text).not.toMatch(/quotation/i);
     }
@@ -144,7 +144,7 @@ describe('Company and branches', () => {
       { label: 'Bill numbers', value: 'Deal number, service and count, for example 10101-PKG-INV-1' },
       { label: 'Bill title', value: 'Bills are titled Invoice.' },
     ]);
-    expect(COMPANY_TEXT.gstinMissing).toBe('Not given yet. Bill PDFs are blocked.');
+    expect(COMPANY_TEXT.gstinMissing).toBe('Not given yet, so bill PDFs are blocked.');
     for (const text of [...Object.values(COMPANY_TEXT), SETTINGS_TAB_DESCRIPTION.company, SETTINGS_AREA_LINE.company]) {
       expect(text).not.toMatch(/quotation|itinerar|Not a tax invoice/i);
     }

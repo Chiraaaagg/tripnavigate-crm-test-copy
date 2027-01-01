@@ -25,7 +25,7 @@ function Now({ on }: { on: boolean | null }) {
 export function BillSettingsView({ entities, action }: { entities: BillSettingsEntity[]; action: DecisionAction | null }) {
   if (!entities.length) {
     return (
-      <Notice tone="info" title="No company to set up">
+      <Notice tone="info" title="No company">
         <p>Bills settings belong to a company you manage.</p>
       </Notice>
     );
@@ -39,11 +39,11 @@ export function BillSettingsView({ entities, action }: { entities: BillSettingsE
           <Card key={e.entityId}>
             <CardHeader>
               <CardTitle level={2}>Bills · {e.entityName}</CardTitle>
-              <CardDescription>Bills are made when Accounts approves the package and released when the trip work is finished. Hotels, cars and activities share one package bill.</CardDescription>
+              <CardDescription>Bills are made when Accounts approves the package and released when trip work is done. Hotels, cars and activities share one package bill.</CardDescription>
             </CardHeader>
             <CardBody className="flex flex-col gap-5">
               <SummaryList aria-label="Bill switches">
-                <SummaryRow label="Customer documents">
+                <SummaryRow label="Customer bills">
                   <Now on={e.customerDocumentsEnabled} />
                 </SummaryRow>
                 <SummaryRow label="Automatic drafts">
@@ -52,7 +52,7 @@ export function BillSettingsView({ entities, action }: { entities: BillSettingsE
                 <SummaryRow label="Automatic release">
                   <Now on={e.autoBillReleaseEnabled} />
                 </SummaryRow>
-                <SummaryRow label="Branches in the billing pilot">
+                <SummaryRow label="Billing trial branches">
                   {names === null ? <StatusBadge tone="neutral">Not known</StatusBadge> : names.length ? names.join(', ') : 'None'}
                 </SummaryRow>
               </SummaryList>
@@ -60,9 +60,9 @@ export function BillSettingsView({ entities, action }: { entities: BillSettingsE
               {action && pilot !== null ? (
                 <BillPilotBranchesForm action={action} entityId={e.entityId} branches={e.branches} current={pilot} />
               ) : !action ? (
-                <p className="m-0 text-sm text-quiet">Only a finance policy manager can change the pilot branches.</p>
+                <p className="m-0 text-sm text-quiet">Only a Super Admin outside Accounts can change the trial branches.</p>
               ) : (
-                <p className="m-0 text-sm text-quiet">The pilot branches could not be read. Reload the page before changing them.</p>
+                <p className="m-0 text-sm text-quiet">Trial branches did not load. Reload the page before changing them.</p>
               )}
             </CardBody>
           </Card>

@@ -91,7 +91,7 @@ export function SupplierMasterPage({
   const activeContacts = s.contacts.filter((c) => c.status === 'active');
   const canEdit = s.can.edit && !!actions;
   const serviceChoices: SupplierServiceType[] = s.serviceTypes.includes('flight') ? ['flight'] : ['hotel', 'transfer', 'activity'];
-  const backLink = back ?? (viewer === 'flight' ? { href: '/app/flight', label: 'Back to Flight tasks' } : { href: basePath, label: 'Back to suppliers' });
+  const backLink = back ?? (viewer === 'flight' ? { href: '/app/flight', label: 'Back to Flight tasks' } : { href: basePath, label: 'Back to Suppliers' });
   const shown: SupplierTab = tab === 'hotels' && !sellsHotels ? 'details' : tab;
   return (
     <div className="flex flex-col gap-5 font-sans text-base text-copy">
@@ -152,7 +152,7 @@ export function SupplierMasterPage({
             <CardHeader className="max-sm:flex-col max-sm:items-start">
               <div className="min-w-0">
                 <CardTitle id="sup-contacts">Contacts</CardTitle>
-                <CardDescription>The primary contact gets rate requests and booking e-mails.</CardDescription>
+                <CardDescription>The primary contact gets rate requests and booking emails.</CardDescription>
               </div>
               {canEdit && actions?.saveContact ? (
                 <ContactDialog supplierId={s.supplierId} action={actions.saveContact} hasPrimary={activeContacts.some((c) => c.isPrimary)} initialOpen={preview?.contactOpen} initialState={preview?.contactState} />
@@ -187,7 +187,7 @@ export function SupplierMasterPage({
                           {c.email ? (
                             <span className="flex items-center gap-1.5 text-sm wrap-anywhere">
                               <Mail aria-hidden="true" className="size-3.5 text-faint" />
-                              <span className="sr-only">E-mail: </span>
+                              <span className="sr-only">Email: </span>
                               {c.email}
                             </span>
                           ) : null}
@@ -214,17 +214,17 @@ export function SupplierMasterPage({
             <CardHeader className="max-sm:flex-col max-sm:items-start">
               <div className="min-w-0">
                 <CardTitle id="sup-hotels">Hotels sold</CardTitle>
-                <CardDescription>Hotels from the hotel list this supplier sells. A rate for a listed hotel adds the link by itself.</CardDescription>
+                <CardDescription>Hotels this supplier sells. A rate for a listed hotel adds the link by itself.</CardDescription>
               </div>
               {s.can.linkHotel && actions?.linkHotel && searchHotels ? (
                 <LinkHotelDialog supplierId={s.supplierId} action={actions.linkHotel} searchHotels={searchHotels} initialOpen={preview?.linkOpen} initialState={preview?.linkState} />
               ) : !s.can.linkHotel && viewer !== 'flight' ? (
-                <UnavailableAction label="Link a hotel" reason="Only Purchase links hotels to a supplier." />
+                <UnavailableAction label="Link hotel" reason="Only Purchase links hotels to a supplier." />
               ) : null}
             </CardHeader>
             <CardBody>
               {s.hotels.length === 0 ? (
-                <EmptyState icon={Hotel} title="No hotel linked yet" description="Add a rate for a listed hotel, or link one here." />
+                <EmptyState icon={Hotel} title="No hotel linked yet" description="Add a rate or link a hotel." />
               ) : (
                 <ul className="m-0 flex list-none flex-col divide-y divide-line p-0" aria-label="Hotels sold">
                   {s.hotels.map((h) => (
@@ -252,7 +252,7 @@ export function SupplierMasterPage({
             <CardHeader>
               <div className="min-w-0">
                 <CardTitle id="sup-history">History</CardTitle>
-                <CardDescription>The last 100 changes, newest first. Bank changes show the revision only, never account numbers.</CardDescription>
+                <CardDescription>The last 100 changes, newest first. Bank changes never show account numbers.</CardDescription>
               </div>
             </CardHeader>
             {s.history.length === 0 ? (
@@ -328,7 +328,7 @@ function SupplierFacts({ s, states, showLedger }: { s: SupplierMaster; states: R
 export const SUPPLIER_PAYMENTS_TEXT = {
   title: 'Payments made',
   subtitle: 'Recorded on tasks.',
-  listLabel: 'Payments made to this supplier',
+  listLabel: 'Payments to this supplier',
   empty: 'No payments recorded for this supplier yet.',
   loadFailed: 'Payments made could not be loaded. Reload the page to try again.',
 } as const;
@@ -430,8 +430,8 @@ export function SupplierPageError({ backHref = '/app/purchase/suppliers' }: { ba
   return (
     <div className="font-sans text-base text-copy">
       <PageHeader title="Supplier" />
-      <Notice tone="warning" role="status" title="The supplier could not be loaded">
-        <p>Nothing was changed. Reload the page. If it keeps happening, tell your admin.</p>
+      <Notice tone="warning" role="status" title="Supplier did not load">
+        <p>Nothing was changed. Reload the page.</p>
       </Notice>
       <p className="m-0 mt-4">
         <Link href={backHref} className={buttonVariants({ variant: 'secondary' })}>

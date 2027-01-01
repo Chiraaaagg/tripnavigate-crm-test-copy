@@ -27,9 +27,9 @@ export interface RequestDefaults {
 }
 
 const SUMMARY_HINT: Record<ChangeKind, string> = {
-  change: 'What changes, in plain words (10 to 500 characters). Example: "Check-in moves from 12 to 13 Dec; one more room."',
-  add_service: 'Which service to add and for when (10 to 500 characters). You add the details in the booking after the Manager approves.',
-  remove_service: 'What is removed and what the customer was told (10 to 500 characters).',
+  change: 'What changes, in plain words, in 10 to 500 characters.',
+  add_service: 'Which service to add and for when, 10 to 500 characters. You add details after the Manager approves.',
+  remove_service: 'What is removed and what the customer was told, 10 to 500 characters.',
 };
 
 /** G2 / G3 fields for one request kind. */
@@ -54,7 +54,7 @@ export function ChangeRequestFields({
     <div className="flex flex-col gap-4">
       <input type="hidden" name="kind" value={kind} />
       {kind === 'change' ? (
-        <ChoiceGroup id={`${id}-items`} legend="Which confirmed services change?" hint="Tick every service whose details will change (up to 20). A service you do not tick stays as it is.">
+        <ChoiceGroup id={`${id}-items`} legend="Which confirmed services change?" hint="Tick every service that will change, up to 20.">
           {confirmed.map((c) => (
             <Checkbox
               key={c.itemId}
@@ -85,7 +85,7 @@ export function ChangeRequestFields({
         </ChoiceGroup>
       ) : null}
       {kind === 'remove_service' && pickedBooked ? (
-        <Field htmlFor={`${id}-charge`} label="Charge to the customer for dropping it (₹)" hint="What the customer pays for removing this booked service. The Manager sees it before approving. Enter 0 if nothing is charged.">
+        <Field htmlFor={`${id}-charge`} label="Customer charge (₹)" hint="What the customer pays for removing this booked service. The Manager sees it before approving. Type 0 if nothing is charged.">
           <MoneyInput id={`${id}-charge`} name="customerChargeRupees" required defaultValue={defaults.customerChargeRupees} aria-describedby={`${id}-charge-hint`} />
         </Field>
       ) : null}
@@ -95,7 +95,7 @@ export function ChangeRequestFields({
       <Field htmlFor={`${id}-summary`} label={kind === 'add_service' ? 'What to add' : 'What changes'} hint={SUMMARY_HINT[kind]}>
         <Textarea id={`${id}-summary`} name="changeSummary" minLength={10} maxLength={500} required rows={3} defaultValue={defaults.changeSummary} aria-describedby={`${id}-summary-hint`} />
       </Field>
-      <Field htmlFor={`${id}-reason`} label="Why" hint="The customer's reason or the supplier's (10 to 500 characters). The Manager reads it.">
+      <Field htmlFor={`${id}-reason`} label="Reason" hint="Customer's or supplier's reason, 10 to 500 characters. The Manager reads it.">
         <Textarea id={`${id}-reason`} name="reason" minLength={10} maxLength={500} required rows={3} defaultValue={defaults.reason} aria-describedby={`${id}-reason-hint`} />
       </Field>
     </div>
@@ -114,7 +114,7 @@ export function ReconfirmFields({ budgetPaise, proofs, defaults = {} }: { budget
         <Field htmlFor={`${id}-rate`} label="Supplier's new rate (₹)" hint="The whole new price for this service.">
           <MoneyInput id={`${id}-rate`} name="newRateRupees" required value={rate} onChange={(e) => setRate(e.target.value)} aria-describedby={`${id}-rate-hint ${id}-budget`} />
         </Field>
-        <Field htmlFor={`${id}-fee`} label="Supplier's change fee (₹)" hint="Enter 0 when the supplier charges no fee.">
+        <Field htmlFor={`${id}-fee`} label="Supplier's change fee (₹)" hint="Type 0 when the supplier charges no fee.">
           <MoneyInput id={`${id}-fee`} name="supplierFeeRupees" required value={fee} onChange={(e) => setFee(e.target.value)} aria-describedby={`${id}-fee-hint ${id}-budget`} />
         </Field>
       </div>
@@ -122,10 +122,10 @@ export function ReconfirmFields({ budgetPaise, proofs, defaults = {} }: { budget
         {hint === null
           ? `Budget for this service: ${budgetPaise ? paiseText(BigInt(budgetPaise)) : 'none set'}.`
           : hint.over
-            ? `New cost ${paiseText(hint.totalPaise)} is above the budget${budgetPaise ? ` of ${paiseText(BigInt(budgetPaise))}` : ''}. The branch Manager approves it before the change is applied.`
+            ? `New cost ${paiseText(hint.totalPaise)} is above budget${budgetPaise ? ` of ${paiseText(BigInt(budgetPaise))}` : ''}, so the Manager must approve first.`
             : `New cost ${paiseText(hint.totalPaise)} is within the budget of ${paiseText(BigInt(budgetPaise!))}.`}
       </p>
-      <Field htmlFor={`${id}-ref`} label="Supplier's new reference" hint="The confirmation number the supplier gave for the changed booking (up to 120 characters).">
+      <Field htmlFor={`${id}-ref`} label="Supplier's new reference" hint="The supplier's confirmation number for the changed booking, up to 120 characters.">
         <Input id={`${id}-ref`} name="newReference" required maxLength={120} defaultValue={defaults.newReference} aria-describedby={`${id}-ref-hint`} />
       </Field>
       <Field htmlFor={`${id}-proof`} label="Supplier's confirmation (proof)" hint={proofs.length ? 'Pick the file you uploaded after the Manager approved the change.' : 'No confirmation file uploaded since the approval. Upload it under Supplier documents first.'}>
@@ -140,7 +140,7 @@ export function ReconfirmFields({ budgetPaise, proofs, defaults = {} }: { budget
           ))}
         </Select>
       </Field>
-      <Field htmlFor={`${id}-note`} label="Note" optional hint="Anything Purchase should remember (up to 500 characters).">
+      <Field htmlFor={`${id}-note`} label="Remarks" optional hint="Anything Purchase should remember (up to 500 characters).">
         <Textarea id={`${id}-note`} name="note" maxLength={500} rows={2} defaultValue={defaults.note} aria-describedby={`${id}-note-hint`} />
       </Field>
     </div>

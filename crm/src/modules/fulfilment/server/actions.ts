@@ -1,6 +1,7 @@
 'use server';
 
-import { revalidatePath } from 'next/cache';
+import { refresh, revalidatePath } from 'next/cache';
+import { redirect, RedirectType } from 'next/navigation';
 import { createSupabaseAdminClient } from '@/lib/supabase/admin';
 import { requireStaff } from '@/modules/identity/server/session';
 import {
@@ -54,6 +55,19 @@ const dealPath = (dealId: string) => `/app/deals/${dealId}`;
 /** B1: the intake screen shows the same proof list, so evidence changes refresh it too. */
 const intakePath = (dealId: string) => `/app/deals/${dealId}/intake`;
 const PURCHASE_PATH = '/app/purchase';
+
+/**
+ * Shows the person their own change. refresh() re-renders the page they are on
+ * in this action's answer and drops the pages this browser has already
+ * visited, so the next page (queue, Home, Deal, or Back) is read again.
+ * Nothing under /app is cached on the server, so revalidatePath() added only
+ * one thing: it also emptied the browser's prefetches, and every visible link
+ * was prefetched again. Call it wherever the action changed something, or was
+ * refused because someone else did.
+ */
+function refreshAfterChange(): void {
+  refresh();
+}
 
 function fail(code: BookingErrorCode | 'upload_failed' | 'session'): BookingActionResult<never> {
   return { ok: false, code, message: ERROR_TEXT[code] };
@@ -168,8 +182,7 @@ export async function uploadBookingEvidenceAction(
 
   if (!stored) {
     await finishEvidence(rpc, begun.evidenceId, false).catch(() => undefined);
-    revalidatePath(dealPath(dealId));
-    revalidatePath(intakePath(dealId));
+    refreshAfterChange();
     return fail('upload_failed');
   }
 
@@ -184,7 +197,7 @@ export async function uploadBookingEvidenceAction(
     // object whose outcome is unknown (orphan cleanup is a follow-up, A4 L2).
     status = await evidenceStatus(rpc, dealId, begun.evidenceId);
   }
-  revalidatePath(dealPath(dealId));
+  refreshAfterChange();
   if (status === 'stored') return uploaded;
   if (status === 'failed' || status === 'removed') return fail('upload_failed');
   return unknownOutcome('upload_failed');
@@ -210,8 +223,7 @@ export async function removeBookingEvidenceAction(
   if (!dealId || !evidenceId) return fail('invalid_input');
   try {
     const result = await removeEvidence(asRpcClient(staff.supabase), evidenceId);
-    revalidatePath(dealPath(dealId));
-    revalidatePath(intakePath(dealId));
+    refreshAfterChange();
     return { ok: true, data: { evidenceId: result.evidenceId }, message: 'Proof removed.' };
   } catch (error) {
     return failFrom(error);
@@ -240,7 +252,7 @@ export async function confirmBookingAction(
       message:
         result.outcome === 'created'
           ? CONFIRM_SUCCESS_TEXT
-          : 'These booking details were already confirmed. The existing Purchase task is unchanged. The hotel is not booked yet.',
+          : 'Booking details were already submitted. The Purchase task is unchanged and the hotel is not booked.',
     };
   } catch (error) {
     if (error instanceof BookingCommandError && error.code === 'not_ready') {
@@ -257,23 +269,31 @@ export async function confirmBookingAction(
   }
 }
 
+/**
+ * "Take this task" on the task page, and "Take" on a queue row. The row
+ * (views/department/queue-take.tsx) also posts openTask=1: a successful take
+ * then answers with the task's Work tab itself, so the queue is not drawn
+ * again just before the person leaves it. The address is built here, never
+ * read from the form.
+ */
 export async function claimPurchaseTaskAction(_prev: Prev<ClaimTaskResult>, formData: FormData): Promise<BookingActionResult<ClaimTaskResult>> {
   const staff = await requireStaff();
   const taskId = readUuid(formData, FIELD.taskId);
   if (!taskId) return fail('invalid_input');
+  const fromQueue = formData.get('openTask') === '1';
+  let result: ClaimTaskResult;
   try {
-    const result = await claimPurchaseTask(asRpcClient(staff.supabase), taskId);
-    revalidatePath(PURCHASE_PATH);
-    revalidatePath(`${PURCHASE_PATH}/${taskId}`);
-    return {
-      ok: true,
-      data: result,
-      message: result.alreadyYours ? 'This task is already yours.' : 'You have taken this task. It is now in progress.',
-    };
+    result = await claimPurchaseTask(asRpcClient(staff.supabase), taskId);
   } catch (error) {
-    if (error instanceof BookingCommandError && error.code === 'task_conflict') {
-      revalidatePath(`${PURCHASE_PATH}/${taskId}`);
-    }
+    // In the queue a refresh would remove the row, and the refusal shown in it, at once.
+    if (!fromQueue && error instanceof BookingCommandError && error.code === 'task_conflict') refreshAfterChange();
     return failFrom(error);
   }
+  refreshAfterChange();
+  if (fromQueue) redirect(`${PURCHASE_PATH}/${taskId}?tab=work`, RedirectType.push);
+  return {
+    ok: true,
+    data: result,
+    message: result.alreadyYours ? 'This task is already yours.' : 'You have taken this task. It is now in progress.',
+  };
 }

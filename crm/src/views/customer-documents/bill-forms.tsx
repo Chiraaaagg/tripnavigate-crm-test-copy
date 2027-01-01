@@ -92,7 +92,7 @@ export function BillDrawer({ title, description, closeHref, focus, children }: {
     >
       <DrawerContent
         className="w-[min(42rem,calc(100vw-1rem))]"
-        closeLabel="Close the bill"
+        closeLabel="Close bill"
         onOpenAutoFocus={(e) => {
           const el = focus ? document.getElementById(`bill-${focus}`) : null;
           if (el) {
@@ -139,7 +139,7 @@ export function OfficialInvoiceForm({
   const cmp = officialTotalCompare(total, crmTotalPaise);
   const uid = useId();
   return (
-    <form ref={setForm} noValidate onSubmit={(e) => cmd.submit(e)} className="flex flex-col gap-3" aria-label="Add the official invoice number">
+    <form ref={setForm} noValidate onSubmit={(e) => cmd.submit(e)} className="flex flex-col gap-3" aria-label="Add official invoice number">
       <Hidden fields={{ documentId, dealId }} requestId={cmd.requestId} />
       <Field htmlFor="bill-official" label="Official invoice number" hint="As printed on the customer’s invoice, for example DTI/2627/06.">
         <Input id="bill-official" name="invoiceRef" required maxLength={40} autoComplete="off" spellCheck={false} aria-describedby="bill-official-hint" />
@@ -148,12 +148,12 @@ export function OfficialInvoiceForm({
         <Field htmlFor={`${uid}-date`} label="Invoice date">
           <Input id={`${uid}-date`} name="invoiceDate" type="date" required />
         </Field>
-        <Field htmlFor={`${uid}-total`} label="Total on that invoice" optional hint={cmp.state === 'differs' ? `Differs from this bill by ${rupees(cmp.differencePaise)}.` : cmp.state === 'matches' ? 'Matches this bill.' : undefined}>
+        <Field htmlFor={`${uid}-total`} label="Invoice total" optional hint={cmp.state === 'differs' ? `Differs from this bill by ${rupees(cmp.differencePaise)}.` : cmp.state === 'matches' ? 'Matches this bill.' : undefined}>
           <MoneyInput id={`${uid}-total`} name="officialTotal" value={total} onChange={(e) => setTotal(e.target.value)} aria-describedby={cmp.state === 'differs' || cmp.state === 'matches' ? `${uid}-total-hint` : undefined} />
         </Field>
       </div>
       {cmp.state === 'differs' ? (
-        <Field htmlFor={`${uid}-why`} label="Why the totals differ" hint="10 to 300 characters. Accounts and the branch Manager see it; the Pilot check counts it as “Total differs”.">
+        <Field htmlFor={`${uid}-why`} label="Reason for difference" hint="10 to 300 characters. Accounts and the Manager see it, and the Trial check counts it as “Total differs”.">
           <Textarea id={`${uid}-why`} name="differenceReason" required minLength={10} maxLength={300} rows={2} aria-describedby={`${uid}-why-hint`} />
         </Field>
       ) : null}
@@ -194,12 +194,12 @@ export function FlightSplitForm({ action, dealId, batch, initialState = null }: 
   );
   const submit = (e: FormEvent<HTMLFormElement>) => cmd.submit(e);
   return (
-    <form ref={setForm} noValidate onSubmit={submit} className="flex flex-col gap-3" aria-label={`Split ticket cost of ticket confirmation ${batch.batchNo}`}>
+    <form ref={setForm} noValidate onSubmit={submit} className="flex flex-col gap-3" aria-label={`Split cost of ticket confirmation ${batch.batchNo}`}>
       <Hidden fields={{ dealId, batchId: batch.batchId, lines: linesJson }} requestId={cmd.requestId} />
       <ul className="m-0 flex list-none flex-col gap-3 p-0">
         {batch.groups.map((g, i) => (
           <li key={g.billGroupId} className="m-0 grid gap-2 sm:grid-cols-2">
-            <Field htmlFor={`${uid}-cost-${i}`} label={`Cost of flight bill ${g.groupNo}`} hint={g.forText}>
+            <Field htmlFor={`${uid}-cost-${i}`} label={`Bill ${g.groupNo} cost`} hint={g.forText}>
               <MoneyInput
                 id={`${uid}-cost-${i}`}
                 value={costs[i] ?? ''}
@@ -209,7 +209,7 @@ export function FlightSplitForm({ action, dealId, batch, initialState = null }: 
               />
             </Field>
             {flightOnly ? (
-              <Field htmlFor={`${uid}-total-${i}`} label={`Customer total of flight bill ${g.groupNo}`}>
+              <Field htmlFor={`${uid}-total-${i}`} label={`Bill ${g.groupNo} customer total`}>
                 <MoneyInput id={`${uid}-total-${i}`} value={totals[i] ?? ''} onChange={(e) => setTotals((c) => c.map((v, j) => (j === i ? e.target.value : v)))} aria-describedby={`${uid}-tleft`} disabled={g.documentStatus === 'released'} />
               </Field>
             ) : null}
@@ -224,7 +224,7 @@ export function FlightSplitForm({ action, dealId, batch, initialState = null }: 
           Customer total {rupees(batch.customerTotalPaise)}. {leftToSplitText(totalSum.leftPaise)}
         </p>
       ) : null}
-      <Field htmlFor={`${uid}-reason`} label="Reason" hint="10 to 300 characters. Saved with the split and shown in the history.">
+      <Field htmlFor={`${uid}-reason`} label="Reason" hint="10 to 300 characters, saved with the split and shown in History.">
         <Textarea id={`${uid}-reason`} name="reason" required minLength={10} maxLength={300} rows={2} aria-describedby={`${uid}-reason-hint`} />
       </Field>
       <div>
@@ -243,7 +243,7 @@ export function PilotExtraForm({ action, branchId, initialState = null }: { acti
   const { cmd, setForm, resultId } = useInlineForm(action, initialState);
   const uid = useId();
   return (
-    <form ref={setForm} noValidate onSubmit={(e) => cmd.submit(e)} className="flex flex-col gap-3" aria-label="Add an official invoice">
+    <form ref={setForm} noValidate onSubmit={(e) => cmd.submit(e)} className="flex flex-col gap-3" aria-label="Add official invoice">
       <Hidden fields={{ branchId }} requestId={cmd.requestId} />
       <div className="grid gap-3 sm:grid-cols-3">
         <Field htmlFor={`${uid}-no`} label="Official invoice number">
@@ -252,7 +252,7 @@ export function PilotExtraForm({ action, branchId, initialState = null }: { acti
         <Field htmlFor={`${uid}-date`} label="Invoice date">
           <Input id={`${uid}-date`} name="invoiceDate" type="date" required />
         </Field>
-        <Field htmlFor={`${uid}-total`} label="Total on that invoice">
+        <Field htmlFor={`${uid}-total`} label="Invoice total">
           <MoneyInput id={`${uid}-total`} name="officialTotal" required />
         </Field>
       </div>
@@ -269,12 +269,12 @@ export function PilotExtraForm({ action, branchId, initialState = null }: { acti
             ))}
           </Select>
         </Field>
-        <Field htmlFor={`${uid}-note`} label="Note" optional>
+        <Field htmlFor={`${uid}-note`} label="Remarks" optional>
           <Input id={`${uid}-note`} name="note" maxLength={300} autoComplete="off" />
         </Field>
       </div>
       <div>
-        <Submit pending={cmd.pending} label="Add to the list" pendingLabel="Adding…" variant="secondary" />
+        <Submit pending={cmd.pending} label="Add to list" pendingLabel="Adding…" variant="secondary" />
       </div>
       <ResultLine id={resultId} state={cmd.state} okTitle="Added" />
     </form>
@@ -302,18 +302,18 @@ export function BillPilotBranchesForm({
   const { cmd, setForm, resultId } = useInlineForm(action, initialState);
   const uid = useId();
   return (
-    <form ref={setForm} noValidate onSubmit={(e) => cmd.submit(e)} className="flex flex-col gap-4" aria-label="Billing pilot branches">
+    <form ref={setForm} noValidate onSubmit={(e) => cmd.submit(e)} className="flex flex-col gap-4" aria-label="Billing trial branches">
       <Hidden fields={{ entityId }} requestId={cmd.requestId} />
-      <ChoiceGroup id={`${uid}-branches`} legend="Branches in the billing pilot" hint="Bills are made only for these branches. Every other branch keeps the Customer documents it has today.">
+      <ChoiceGroup id={`${uid}-branches`} legend="Billing trial branches" hint="Bills are made only for these branches. Other branches keep the Customer documents they have today.">
         {branches.map((b) => (
           <Checkbox key={b.id} id={`${uid}-b-${b.id}`} name="branchIds" value={b.id} defaultChecked={current.includes(b.id)} label={b.name} />
         ))}
       </ChoiceGroup>
-      <Field htmlFor={`${uid}-reason`} label="Reason" hint="10 to 500 characters. Saved with the change and shown in the history.">
+      <Field htmlFor={`${uid}-reason`} label="Reason" hint="10 to 500 characters, saved and shown in History.">
         <Textarea id={`${uid}-reason`} name="reason" required minLength={10} maxLength={500} rows={2} aria-describedby={`${uid}-reason-hint`} />
       </Field>
       <div>
-        <Submit pending={cmd.pending} label="Save pilot branches" pendingLabel="Saving…" />
+        <Submit pending={cmd.pending} label="Save trial branches" pendingLabel="Saving…" />
       </div>
       <ResultLine id={resultId} state={cmd.state} okTitle="Saved" />
     </form>

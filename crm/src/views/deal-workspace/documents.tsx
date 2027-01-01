@@ -25,7 +25,7 @@ const PURCHASE_FILE_LABEL: Record<string, string> = {
   customer_voucher: 'Hotel voucher',
 };
 const DEPARTMENT_FILE_LABEL: Record<string, string> = { ...DEPARTMENT_EVIDENCE_KIND_LABEL, boarding_pass: 'Boarding pass' };
-const DEPARTMENT_WORD: Record<string, string> = { flight: 'Flight', visa: 'Visa and passport desk', passport: 'Visa and passport desk' };
+const DEPARTMENT_WORD: Record<string, string> = { flight: 'Flight', visa: 'Visa', passport: 'Visa' };
 
 /** A known label, else the code in plain words (never a raw code with underscores). */
 function labelOf(map: Record<string, string>, code: string): string {
@@ -38,7 +38,7 @@ function labelOf(map: Record<string, string>, code: string): string {
 export function documentKindText(row: DealDocumentRow): string {
   switch (row.kind) {
     case 'id_proof':
-      return `ID proof · traveller ${row.context.travellerSeq}`;
+      return `ID proof · passenger ${row.context.travellerSeq}`;
     case 'booking_file': {
       const kind = labelOf(EVIDENCE_KIND_LABEL, row.context.evidenceKind);
       return row.context.versionNo === null ? `Booking file · ${kind}` : `Booking version ${row.context.versionNo} · ${kind}`;
@@ -60,7 +60,7 @@ export function DealDocumentsTab({ documents }: { documents: DealDocumentsVM }) 
           <CardTitle id="deal-documents-heading">Documents</CardTitle>
         </CardHeader>
         {documents.rows.length === 0 ? (
-          <EmptyState icon={FolderOpen} title="No documents you can open yet" description="Files you can open on this deal show here after someone adds them." />
+          <EmptyState icon={FolderOpen} title="No documents you can open yet" description="No files you can open yet." />
         ) : (
           <CardBody>
             <ul className="m-0 flex list-none flex-col divide-y divide-line p-0" aria-label="Documents you can open">

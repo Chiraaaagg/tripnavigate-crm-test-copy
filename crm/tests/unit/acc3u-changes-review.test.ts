@@ -13,14 +13,14 @@ const svc = (id: string, no: number, facts: Array<[string, string | null]>) => (
 describe('O2 status and next step', () => {
   it('draft is a live status with plain words', () => {
     expect(LIVE_STATUSES.has('draft')).toBe(true);
-    expect(STATUS_WORD.draft).toBe('Being prepared — not sent yet');
+    expect(STATUS_WORD.draft).toBe('Being prepared · not sent yet');
   });
   it('the next step follows request → fill → send → Manager → suppliers', () => {
     const r = { kind: 'change' as const, removalRoute: null, charges: [], reconfirmations: [] };
     expect(changeNextStep({ ...r, status: 'draft', changeVersionId: null }, 'sales')).toMatch(/open the booking/);
     expect(changeNextStep({ ...r, status: 'draft', changeVersionId: 'v' }, 'sales')).toMatch(/Send change/);
-    expect(changeNextStep({ ...r, status: 'requested', changeVersionId: 'v' }, 'sales')).toMatch(/side by side/);
-    expect(changeNextStep({ ...r, status: 'returned', changeVersionId: 'v' }, 'sales')).toMatch(/Send change.* again/);
+    expect(changeNextStep({ ...r, status: 'requested', changeVersionId: 'v' }, 'sales')).toMatch(/compares old and new booking/);
+    expect(changeNextStep({ ...r, status: 'returned', changeVersionId: 'v' }, 'sales')).toMatch(/then resend or withdraw it/);
     expect(changeNextStep({ ...r, status: 'approved', changeVersionId: 'v', reconfirmations: [{ taskId: 't', serviceTitle: 'x', status: 'pending', overBudget: false, refusedReason: null }] }, 'sales')).toMatch(/Purchase asks each supplier/);
     expect(changeNextStep({ ...r, status: 'applied', changeVersionId: 'v' }, 'sales')).toBeNull();
   });
@@ -41,9 +41,9 @@ describe('finding 7: facts in words, never raw JSON', () => {
 
 describe('finding 8: over-budget reason from the real cause', () => {
   it('names who approves', () => {
-    expect(overBudgetBlockedReason({ isManager: false, worksTask: true, canApprove: false })).toBe('The branch Manager approves a cost above budget.');
+    expect(overBudgetBlockedReason({ isManager: false, worksTask: true, canApprove: false })).toBe('The Manager approves a cost above budget.');
     expect(overBudgetBlockedReason({ isManager: true, worksTask: true, canApprove: false })).toMatch(/You recorded this answer/);
-    expect(overBudgetBlockedReason({ isManager: true, worksTask: false, canApprove: false })).toMatch(/Another branch Manager/);
+    expect(overBudgetBlockedReason({ isManager: true, worksTask: false, canApprove: false })).toMatch(/Another Manager/);
     expect(overBudgetBlockedReason({ isManager: true, worksTask: false, canApprove: true })).toBeNull();
   });
 });

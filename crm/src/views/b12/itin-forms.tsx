@@ -448,7 +448,7 @@ export function FactsForm({ editor: e, action, reloadHref }: { editor: Itinerary
         <TextField {...common(IFIELD.endDate, 'endDate', x.endDate, (v) => setTop('endDate', 'endDate', v))} label="End date" type="date" min={x.startDate || undefined} />
       </Fieldset>
 
-      <Fieldset legend="Travellers" description="Counts and child ages only; names are never printed on an itinerary." columns={3}>
+      <Fieldset legend="Passengers" description="Counts and child ages only; names are never printed on an itinerary." columns={3}>
         <TextField {...common(IFIELD.adults, 'party.adults', x.adults, (v) => setTop('adults', 'party.adults', v))} label="Adults" type="number" min={0} max={100} />
         <TextField {...common(IFIELD.children, 'party.children', x.children, (v) => setTop('children', 'party.children', v))} label="Children" type="number" min={0} max={100} optional />
         <TextField {...common(IFIELD.childAges, 'party.childAges', x.childAges, (v) => setTop('childAges', 'party.childAges', v), { hint: 'For example: 4, 9.' })} label="Child ages" optional />
@@ -757,7 +757,7 @@ export function RequestRenderForm({ editor: e, kind, action, primary }: { editor
   const allowed = kind === 'final' ? e.canRequestFinal : e.canRequestPreview;
   return (
     <form action={formAction} noValidate className="flex flex-col gap-2">
-      <ItinResultBox result={state} successText="Requested. You can download it here when it is ready." />
+      <ItinResultBox result={state} successText="Requested. Download it here when ready." />
       <input type="hidden" name={IFIELD.documentId} value={e.documentId} />
       <input type="hidden" name={IFIELD.renderKind} value={kind} />
       <div>

@@ -20,6 +20,7 @@ import { ConfirmChange, REASON_LIMITS, type ConfirmAction, type ConfirmResult } 
 import { Field, fieldDescribedBy } from '@/components/ui/field';
 import { Notice } from '@/components/ui/notice';
 import { Textarea } from '@/components/ui/textarea';
+import { refusalTitle } from '@/lib/unknown-outcome';
 import type { SettingKey, SettingReviewVM } from '@/modules/settings/contracts';
 import type { ReasonRule } from '@/modules/settings/reason';
 import type { VisaPreviewModel } from '@/modules/settings/rows';
@@ -258,7 +259,7 @@ function VisaSwitchOn({
             <AlertDialogBody>
               {refused ? (
                 <div ref={refusalRef} tabIndex={-1} className="outline-none">
-                  <Notice tone="danger" role="alert" title="Not changed">
+                  <Notice tone="danger" role="alert" title={refusalTitle(refused, 'Not changed')}>
                     <p>{refused.message}</p>
                     <p>Your typed reason is still in the box.</p>
                   </Notice>
@@ -327,7 +328,7 @@ function VisaSwitchOn({
 /** Any existing settings action (Accounts desk, documents, refunds, write-offs, Tally file, notices). */
 export type ExistingSettingsAction = (prev: never, formData: FormData) => Promise<unknown>;
 
-const UNKNOWN_OUTCOME = 'We could not confirm this was saved. Reload the page to check before you try again. Your typed details are still here.';
+const UNKNOWN_OUTCOME = 'Save not confirmed. Reload the page to check before you try again.';
 
 /**
  * Wraps an existing action for ConfirmChange. A refusal names its field as
@@ -489,7 +490,7 @@ export function ActionSwitchRow({
 }
 
 /** A setting the CRM could not read: Not known, never Off, and no change until it can be read. */
-export const NOT_READ_TEXT = 'The current setting could not be read, so it shows as Not known and cannot be changed from here right now. Reload the page to check again.';
+export const NOT_READ_TEXT = 'This setting did not load, so it shows Not known and cannot change. Reload the page.';
 
 export const onOffState = (v: boolean | null | undefined): SwitchState => (v === true ? 'on' : v === false ? 'off' : 'unknown');
 

@@ -84,7 +84,7 @@ export function AddDocumentPopup({ ctx, a, open, onOpenChange, returnFocusId }: 
         </Field>
       ) : null}
       <Checkbox id={ids('rec')} label="Already received" checked={received} onChange={(e) => setReceived(e.currentTarget.checked)} />
-      <Field htmlFor={ids('remark')} label="Remark" optional>
+      <Field htmlFor={ids('remark')} label="Remarks" optional>
         <Input id={ids('remark')} value={remark} maxLength={300} onChange={(e) => setRemark(e.currentTarget.value)} />
       </Field>
     </VisaPopup>
@@ -156,7 +156,7 @@ export function UploadDocumentPopup({ ctx, a, open, onOpenChange, returnFocusId,
         </Field>
       ) : null}
       <FileField id={ids('file')} label="File" file={file} onFile={setFile} error={problems.find((p) => p.fieldId === ids('file'))?.text as string | undefined} />
-      <p className="m-0 text-sm text-quiet">{editable ? 'Saving marks it received. Every view of the file is recorded.' : 'This passenger is past the document step, so only the file is added.'}</p>
+      <p className="m-0 text-sm text-quiet">{editable ? 'Saving marks it received. Every view of the file is recorded.' : 'Passenger is past the document step, so only the file is added.'}</p>
     </VisaPopup>
   );
 }
@@ -208,7 +208,7 @@ export function FeePopup({ ctx, entryId, open, onOpenChange, returnFocusId }: { 
     const p: ErrorSummaryItem[] = [];
     if (!rupeesToPaise(amount)) p.push({ fieldId: ids('amount'), text: 'Type the amount in rupees, more than ₹0.' });
     const fp = stored ? null : fileProblem(file, !hasReceipt);
-    if (fp) p.push({ fieldId: ids('file'), text: fp === 'Choose the file.' ? 'Attach the fee receipt.' : fp });
+    if (fp) p.push({ fieldId: ids('file'), text: fp === 'Choose the file.' ? 'Upload the fee receipt.' : fp });
     if (remark.trim().length > 300) p.push({ fieldId: ids('remark'), text: 'Use at most 300 characters.' });
     setProblems(p);
     if (p.length) return;
@@ -230,13 +230,13 @@ export function FeePopup({ ctx, entryId, open, onOpenChange, returnFocusId }: { 
     });
   };
   const amountErr = has(ids('amount')) ?? (server.has(VF.amount) ? 'Check the amount.' : null);
-  const fileErr = has(ids('file')) ?? (cmd.state?.ok === false && cmd.state.code === 'receipt_required' ? 'Attach the fee receipt.' : null);
+  const fileErr = has(ids('file')) ?? (cmd.state?.ok === false && cmd.state.code === 'receipt_required' ? 'Upload the fee receipt.' : null);
   return (
     <VisaPopup
       open={open}
       onOpenChange={onOpenChange}
-      title={isDraft ? 'Send fee to Accounts' : 'Fix fee'}
-      description={isDraft ? 'Attach the receipt and send this fee to Accounts for review.' : 'Corrects this fee and sends it back to Accounts.'}
+      title={isDraft ? 'Send fee' : 'Fix fee'}
+      description={isDraft ? 'Upload the receipt and send this fee to Accounts for review.' : 'Corrects this fee and sends it back to Accounts.'}
       formId={ids('form')}
       primaryLabel="Send to Accounts"
       pending={cmd.pending}
@@ -259,7 +259,7 @@ export function FeePopup({ ctx, entryId, open, onOpenChange, returnFocusId }: { 
         <MoneyInput id={ids('amount')} value={amount} invalid={!!amountErr} aria-describedby={fieldDescribedBy(ids('amount'), { error: amountErr })} onChange={(e) => setAmount(e.currentTarget.value)} />
       </Field>
       <FileField id={ids('file')} label={hasReceipt ? 'New fee receipt' : 'Fee receipt'} optional={hasReceipt} file={file} keptName={stored?.fileName} onFile={(f) => { setFile(f); setStored(null); }} error={fileErr} />
-      <Field htmlFor={ids('remark')} label="Remark" optional hint="Accounts reads this." error={has(ids('remark'))}>
+      <Field htmlFor={ids('remark')} label="Remarks" optional hint="Accounts reads this." error={has(ids('remark'))}>
         <Input id={ids('remark')} value={remark} maxLength={300} aria-describedby={fieldDescribedBy(ids('remark'), { hint: true })} onChange={(e) => setRemark(e.currentTarget.value)} />
       </Field>
     </VisaPopup>
@@ -334,7 +334,7 @@ export function OtherCostPopup({ ctx, a, open, onOpenChange, returnFocusId }: Do
     <VisaPopup open={open} onOpenChange={onOpenChange} title="Other visa cost" description={nameOf(a)} formId={ids('form')} primaryLabel="Save cost" pending={cmd.pending} onSubmit={submit} returnFocusId={returnFocusId} result={cmd.state} onDone={ctx.done}>
       <CheckSummary problems={problems} />
       <RefusalSummary state={problems.length ? null : cmd.state} keptFile={!!file} />
-      <p className="m-0 text-sm text-quiet">For a cost of this passenger’s visa other than the government or service fee, for example a courier.</p>
+      <p className="m-0 text-sm text-quiet">Another cost of this passenger’s visa, like a courier.</p>
       <div className="grid gap-3 sm:grid-cols-2">
         <Field htmlFor={ids('amount')} label="Amount" error={err(ids('amount'), VF.amount, 'Check the amount.')}>
           <MoneyInput id={ids('amount')} value={amount} invalid={!!err(ids('amount'), VF.amount, 'x')} onChange={(e) => setAmount(e.currentTarget.value)} />
@@ -349,7 +349,7 @@ export function OtherCostPopup({ ctx, a, open, onOpenChange, returnFocusId }: Do
           </Select>
         </Field>
         {paidBy === 'company' ? (
-          <Field htmlFor={ids('mode')} label="How it was paid" error={err(ids('mode'), VF.paymentMode, 'Choose how it was paid.')}>
+          <Field htmlFor={ids('mode')} label="Payment mode" error={err(ids('mode'), VF.paymentMode, 'Choose how it was paid.')}>
             <Select id={ids('mode')} value={mode} onChange={(e) => setMode(e.currentTarget.value)}>
               <option value="">Choose</option>
               {PAYMENT_MODES.map((m) => (

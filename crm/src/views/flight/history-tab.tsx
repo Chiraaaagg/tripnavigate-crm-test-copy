@@ -15,7 +15,7 @@ import type { FlightWorkspace } from './types';
 export function SectorHistoryCard({ ws }: { ws: FlightWorkspace }) {
   const rows = ws.flights.flatMap((f) => f.sectors.map((s) => ({ f, s, ch: s.changeId ? f.changes.find((c) => c.changeId === s.changeId) : undefined })));
   rows.sort((a, b) => bySchedule(a.s, b.s));
-  const name = (seq: number) => ws.flights.flatMap((f) => f.travellers).find((t) => t.seq === seq)?.fullName ?? `Traveller ${seq}`;
+  const name = (seq: number) => ws.flights.flatMap((f) => f.travellers).find((t) => t.seq === seq)?.fullName ?? `Passenger ${seq}`;
   return (
     <Card>
       <section aria-labelledby="sector-history-heading">
@@ -28,14 +28,14 @@ export function SectorHistoryCard({ ws }: { ws: FlightWorkspace }) {
           {rows.length === 0 ? (
             <p className="m-0 text-copy">No sectors yet.</p>
           ) : (
-            <Table label="Every flight and its outcome" stackOnMobile className="text-sm">
+            <Table label="Flight outcomes" stackOnMobile className="text-sm">
               <TableHeader>
                 <TableRow className="hover:bg-transparent">
                   <TableHead>Flight</TableHead>
                   <TableHead>Route</TableHead>
                   <TableHead>Date and time</TableHead>
-                  <TableHead>Travellers</TableHead>
-                  <TableHead>Remark</TableHead>
+                  <TableHead>Passengers</TableHead>
+                  <TableHead>Remarks</TableHead>
                   <TableHead>Outcome</TableHead>
                   <TableHead>Changed</TableHead>
                 </TableRow>
@@ -51,10 +51,10 @@ export function SectorHistoryCard({ ws }: { ws: FlightWorkspace }) {
                     <TableCell label="Date and time" className="whitespace-nowrap">
                       {shortDate(s.departDate)} · {timeRange(s.departTime, s.arriveTime)}
                     </TableCell>
-                    <TableCell label="Travellers">
+                    <TableCell label="Passengers">
                       {[...s.travellers.map((t) => name(t.seq)), ...s.endedTravellers.map((t) => `${name(t.seq)} (left)`)].join(', ') || '—'}
                     </TableCell>
-                    <TableCell label="Remark">{ch?.remark ?? (s.origin === 'booking' ? 'From the booking' : s.origin === 'screenshot' ? 'Typed from the screenshot' : '—')}</TableCell>
+                    <TableCell label="Remarks">{ch?.remark ?? (s.origin === 'booking' ? 'From the booking' : s.origin === 'screenshot' ? 'Typed from the screenshot' : '—')}</TableCell>
                     <TableCell label="Outcome">
                       {SECTOR_STATE_LABEL[s.displayState]}
                       {ch?.rejectReason ? <span className="block text-quiet">Reason: {ch.rejectReason}</span> : null}

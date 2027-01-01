@@ -71,11 +71,11 @@ export function SupplierImportDetails({ supplier: x }: { supplier: SupplierImpor
           </ul>
         </Notice>
       ) : (
-        <p className="m-0 text-sm text-quiet">No warnings: no similar names, GSTINs, PANs or bank accounts found among existing suppliers.</p>
+        <p className="m-0 text-sm text-quiet">No warnings: no similar names, GSTINs, PANs or bank accounts found.</p>
       )}
       {x.withBankDetails > 0 ? (
         <Notice tone="info" icon={Landmark} title={`${x.withBankDetails.toLocaleString('en-IN')} ${x.withBankDetails === 1 ? 'row has' : 'rows have'} bank details`}>
-          <p>They are saved as new, unverified bank details. Payments to those suppliers stay on hold until a Manager who did not apply this import approves them.</p>
+          <p>Saved as new bank details, not verified. Payments stay on hold until another Manager approves them.</p>
         </Notice>
       ) : null}
       <ul className="m-0 flex max-h-[32rem] list-none flex-col overflow-auto rounded-control border border-line p-0" aria-label="Supplier rows in the file" tabIndex={0}>

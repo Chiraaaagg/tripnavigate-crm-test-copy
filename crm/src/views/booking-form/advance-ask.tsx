@@ -24,11 +24,11 @@ export const ADVANCE_ASK_TEXT = {
   /** {label}: {amount}, due {date}. */
   description: '{label}: {amount}, due {date}.',
   body:
-    'If the customer has already paid it, tell Accounts now and attach the proof. It counts as paid only after Accounts checks it. If not, nothing changes: the plan is saved and the booking can still be submitted without an advance.',
+    'If the customer has paid, tell Accounts with proof. It counts only after Accounts verifies it.',
   yes: 'Yes, tell Accounts',
   no: 'Not yet',
   /** Shown above the report form after "Yes" (role="status"). */
-  prefilled: 'Amount filled in from instalment 1. Check it against what the customer actually paid.',
+  prefilled: 'Filled from instalment 1, so check it against what the customer paid.',
 } as const;
 
 /** sessionStorage key of the "asked once" mark of one draft version. */

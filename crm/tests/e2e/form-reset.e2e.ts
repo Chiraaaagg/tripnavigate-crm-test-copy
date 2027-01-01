@@ -127,7 +127,7 @@ test.describe('choices stay as shown after a reply', () => {
     // Was: the outcome select stayed "Refused" after a refusal (old "Record refused").
     await open(page, 'visa-popup-approve-refused');
     const dialog = page.getByRole('dialog');
-    const method = dialog.getByLabel(/How the passport goes back/);
+    const method = dialog.getByLabel(/Passport handover/);
     const chosen = await chooseOther(method);
     await dialog.getByRole('button', { name: 'Save approval' }).click();
     await expect(dialog.getByRole('alert').first()).toBeVisible();
@@ -136,7 +136,7 @@ test.describe('choices stay as shown after a reply', () => {
     const apply = page.getByRole('dialog');
     const ref = apply.getByLabel(/Reference number/).first();
     await ref.fill('SYN-KEEP-001');
-    await apply.getByRole('button', { name: /^(Confirm applied|Save as applied)$/ }).click();
+    await apply.getByRole('button', { name: /^(Mark as applied|Save as applied)$/ }).click();
     await expect(apply.getByRole('alert').first()).toBeVisible();
     await expect(ref).toHaveValue('SYN-KEEP-001');
   });
@@ -147,7 +147,7 @@ test.describe('choices stay as shown after a reply', () => {
     // Typed input kept after a refusal in the new Confirm tickets popup is covered by flight-screens.e2e.ts.
     await open(page, 'b11-flight-task-cost-over-limit');
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-    await expect(page.getByRole('form', { name: 'Record a cost' })).toHaveCount(0);
+    await expect(page.getByRole('form', { name: 'Add cost' })).toHaveCount(0);
   });
 
   test('Quotation Details: "Domestic or international" stays chosen after a refusal', async ({ page }) => {
@@ -156,7 +156,7 @@ test.describe('choices stay as shown after a reply', () => {
     await section.getByRole('button', { name: /1\. Trip/ }).click();
     const scope = page.locator('#q-details-tripScope');
     const chosen = await chooseOther(scope);
-    const save = section.getByRole('button', { name: 'Save trip and travellers' });
+    const save = section.getByRole('button', { name: 'Save trip and passengers' });
     await pressAndWait(page, save);
     await expect(section.getByRole('alert')).toContainText('Some details are missing or not valid.');
     await expect(scope).toHaveValue(chosen);
@@ -175,7 +175,7 @@ test.describe('choices stay as shown after a reply', () => {
     await perPerson.setChecked(ticked);
     const savePrices = money.getByRole('button', { name: 'Save prices' });
     await savePrices.click();
-    await expect(money.getByRole('status').filter({ hasText: /^Saved:/ })).toBeVisible();
+    await expect(money.getByRole('status').filter({ hasText: /^Saved/ })).toBeVisible();
     await expect(savePrices).toBeEnabled();
     await expect(category).toHaveValue(chosen);
     if (ticked) await expect(perPerson).toBeChecked();
@@ -220,7 +220,7 @@ test.describe('choices stay as shown after a reply', () => {
     const radio = page.locator('#bk-class-customer_material');
     await expect(radio).not.toBeChecked();
     await radio.check();
-    const save = page.getByRole('button', { name: 'Save the change type' });
+    const save = page.getByRole('button', { name: 'Save change type' });
     await pressAndWait(page, save);
     await expect(page.getByText('Change type saved.')).toBeVisible();
     await expect(radio).toBeChecked();
@@ -229,12 +229,12 @@ test.describe('choices stay as shown after a reply', () => {
 
   test('Report a payment: "How they paid" stays chosen after a refusal', async ({ page }) => {
     await open(page, 'b11-submitted-claim-refused');
-    const form = page.getByRole('form', { name: 'Tell Accounts about a payment' });
-    const mode = form.getByLabel('How they paid');
+    const form = page.getByRole('form', { name: 'Report payment' });
+    const mode = form.getByLabel('Payment mode');
     await expect(mode).toHaveValue('bank_transfer');
     await mode.selectOption('cash');
-    await form.getByLabel('Amount ₹').fill('5000');
-    const report = form.getByRole('button', { name: 'Send to Accounts' });
+    await form.getByLabel('Amount (₹)').fill('5000');
+    const report = form.getByRole('button', { name: 'Report payment' });
     await pressAndWait(page, report);
     await expect(form.getByRole('alert').first()).toBeVisible();
     await expect(mode).toHaveValue('cash');
@@ -244,13 +244,13 @@ test.describe('choices stay as shown after a reply', () => {
   test('Accounts: the chosen receipt stays after linking it to a reported payment', async ({ page }) => {
     await open(page, 'b11-accounts-claim-reported');
     // Declutter DC4: the section is "Payments reported by Sales" and the form says "payment", not "claim".
-    const section = page.getByRole('region', { name: 'Payments reported by Sales' });
-    await section.getByRole('button', { name: 'Link an existing receipt' }).click();
-    const form = page.getByRole('form', { name: 'Link an existing receipt to this payment' });
-    const receipt = form.getByLabel('Receipt on this deal');
+    const section = page.getByRole('region', { name: 'Reported payments' });
+    await section.getByRole('button', { name: 'Link receipt' }).click();
+    const form = page.getByRole('form', { name: 'Link receipt to this payment' });
+    const receipt = form.getByLabel('Receipt on Deal');
     const chosen = await chooseOther(receipt);
-    await form.getByLabel(/Reason for the difference/).fill('Synthetic reason: bank charges on top.');
-    const link = form.getByRole('button', { name: 'Link this receipt' });
+    await form.getByLabel(/Reason for difference/).fill('Synthetic reason: bank charges on top.');
+    const link = form.getByRole('button', { name: 'Link receipt' });
     await pressAndWait(page, link);
     await expect(form.getByRole('status')).toContainText('Linked to the existing receipt.');
     await expect(receipt).toHaveValue(chosen);

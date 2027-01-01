@@ -75,7 +75,7 @@ export function TaskStatusBadge({ department, status, wrap = false }: { departme
 const DEPARTMENT_ACTOR: Record<TaskDepartment, string> = {
   purchase: 'Purchase',
   flight: 'Flight',
-  visa: 'the Visa and passport desk',
+  visa: 'Visa',
 };
 
 /**
@@ -92,7 +92,7 @@ export function taskNextText(t: {
   if (t.status === 'supplier_confirmed' || t.status === 'completed') return 'Nothing waiting.';
   if (!t.assignedToYou && !t.assigneeName) return t.canClaim ? 'take this task' : `${DEPARTMENT_ACTOR[t.department]} takes this task`;
   if (t.assignedToYou) {
-    if (t.department === 'purchase') return 'record the supplier’s confirmation';
+    if (t.department === 'purchase') return 'save the supplier’s confirmation';
     if (t.department === 'flight') return 'issue the ticket, then record the fare on the Work tab'; // DA-279
     return 'finish the steps on the Work tab';
   }
@@ -120,7 +120,7 @@ export function TaskNextLine({ text, children }: { text: string; children?: Reac
 /** "Taken by" value for headers and lists. */
 export function takenByText(t: { assignedToYou: boolean; assigneeName: string | null }): string {
   if (t.assignedToYou) return 'You';
-  return t.assigneeName ?? 'Not taken yet';
+  return t.assigneeName ?? 'Not taken';
 }
 
 export function TaskBackLink({ href, children }: { href: string; children: ReactNode }) {
@@ -193,10 +193,10 @@ export const TASK_HISTORY_SUBTITLE = 'Newest first.';
 
 export const TASK_FILES_TEXT = {
   /** DC3: no longer shown under the Files heading (the prototype drops card descriptions); kept for the privacy scans. */
-  note: 'Only files for this task. Customer payment proofs and acceptance messages are never listed here.',
+  note: 'Only this task\'s files. Customer payment proofs and acceptance messages are never listed here.',
   empty: 'No files on this task yet.',
-  idProofsError: 'The ID proofs could not be loaded just now. Reload the page to try again.',
-  idProofsRefused: 'Your session could not show the ID proofs. Sign in again or reload the page to see them.',
+  idProofsError: 'ID proofs did not load. Reload the page.',
+  idProofsRefused: 'ID proofs did not load. Sign in again or reload the page.',
 } as const;
 
 interface FileLine {
@@ -244,7 +244,7 @@ export function TaskFilesPanel({ files }: { files: TaskFilesVM }) {
   const idProofs: FileLine[] =
     proofs && proofs !== 'error' && proofs !== 'refused'
       ? proofs.travellers.flatMap((t) =>
-          t.idProofs.map((f) => ({ key: f.fileId, href: f.downloadHref, name: f.fileName, meta: `ID proof of ${t.fullName || `traveller ${t.seq}`} · ${f.sizeLabel}` })),
+          t.idProofs.map((f) => ({ key: f.fileId, href: f.downloadHref, name: f.fileName, meta: `ID proof of ${t.fullName || `passenger ${t.seq}`} · ${f.sizeLabel}` })),
         )
       : [];
   const total = purchase.length + flight.length + department.length + idProofs.length;
@@ -263,8 +263,8 @@ export function TaskFilesPanel({ files }: { files: TaskFilesVM }) {
           <FileGroup id="task-files-purchase" title="Purchase files" lines={purchase} />
           <FileGroup id="task-files-flight" title="Flight screenshots" lines={flight} />
           <FileGroup id="task-files-department" title="Department files" lines={department} />
-          <FileGroup id="task-files-id" title="Traveller ID proofs" lines={idProofs} />
-          {idProofs.length > 0 ? <InternalTaskLine>Private identity documents for this work. Every view is recorded.</InternalTaskLine> : null}
+          <FileGroup id="task-files-id" title="Passenger ID proofs" lines={idProofs} />
+          {idProofs.length > 0 ? <InternalTaskLine>Private ID documents for this work, and every view is recorded.</InternalTaskLine> : null}
         </CardBody>
       </section>
     </Card>
@@ -349,10 +349,10 @@ export function QueueShowTabs({
 
 /** QU5 (contract 5.1): the words of an empty tab of a non-empty list. All cannot be empty then; it reads as New tasks. */
 export const QUEUE_EMPTY_TEXT: Record<QueueShow, { title: string; description: string }> = {
-  not_taken: { title: 'No new tasks', description: 'Every task has been taken. Open All to see who has each one.' },
-  mine: { title: 'You have no open tasks', description: 'Open New tasks to take one.' },
+  not_taken: { title: 'No new tasks', description: 'Every task is taken. Open All to see who has each one.' },
+  mine: { title: 'No open tasks', description: 'Open New tasks to take one.' },
   completed: { title: 'Nothing completed yet', description: 'Finished tasks appear here.' },
-  all: { title: 'No new tasks', description: 'Every task has been taken. Open All to see who has each one.' },
+  all: { title: 'No new tasks', description: 'Every task is taken. Open All to see who has each one.' },
 };
 
 /** Empty list (DA-273) or an empty tab of a non-empty list. */

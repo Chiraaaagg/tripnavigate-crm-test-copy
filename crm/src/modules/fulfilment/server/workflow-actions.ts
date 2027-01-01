@@ -51,7 +51,7 @@ export async function setWorkflowSettingAction(
       ok: true,
       data: result,
       message: result.changed
-        ? `"${title}" is now ${result.after ? 'on' : 'off'}. The reason is recorded in the audit log.`
+        ? `"${title}" is now ${result.after ? 'on' : 'off'}. The reason is recorded.`
         : `"${title}" was already ${result.after ? 'on' : 'off'}. Nothing changed.`,
     };
   } catch (error) {

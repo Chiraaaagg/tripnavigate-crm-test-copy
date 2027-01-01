@@ -87,7 +87,7 @@ describe('switch_dependency (contract section 4)', () => {
     const r = await post(KEY, 'on');
     expect(rpc).toHaveBeenCalledTimes(1);
     expect(r).toEqual({ ok: false, code: 'switch_dependency', message: PA_SWITCH_DEPENDENCY_TEXT.turnOn });
-    expect(r.message).toBe('Turn on payments made tracking and one approval per package first.');
+    expect(r.message).toBe('Switch on payments made tracking and one approval per package first.');
   });
 
   it.each(['payments_tracking', 'package_single_approval'])('turning %s Off while approval is On: "Turn off supplier payment approval first."', async (key) => {
@@ -97,6 +97,6 @@ describe('switch_dependency (contract section 4)', () => {
 
   it('never says the change may have been saved', async () => {
     const r = await post(KEY, 'on');
-    expect(r.message).not.toMatch(/may have|could not confirm/i);
+    expect(r.message).not.toMatch(/may have|could not confirm|not confirmed/i);
   });
 });

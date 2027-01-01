@@ -162,20 +162,20 @@ test('Sales submits a two-hotel package, Accounts approves it once, Purchase con
     await expect(acc.page.getByRole('heading', { level: 1, name: 'Packages to approve' })).toBeVisible();
     const row = acc.page.getByRole('row').filter({ hasText: REF });
     await expect(row.locator('td[data-label="Hotels"]')).toHaveText('2');
-    await expect(row).toContainText('Waiting for approval');
-    await expect(row).toContainText('Billing not checked yet');
+    await expect(row).toContainText('Waiting for Accounts');
+    await expect(row).toContainText('Billing not checked');
     await row.getByRole('link', { name: `Open package ${REF}` }).click();
     await expect(acc.page).toHaveURL(new RegExp(`/app/accounts/deals/${dealId}\\?tab=package`));
     const pkg = acc.page.getByRole('region', { name: 'Package', exact: true });
     const billing = acc.page.getByRole('region', { name: 'Billing details', exact: true });
-    await expect(billing).toContainText('Billing not checked yet');
+    await expect(billing).toContainText('Billing not checked');
     await expect(pkg).toContainText('1. Hotel');
     await expect(pkg).toContainText('2. Hotel');
     await pkg.getByRole('button', { name: 'Approve package' }).click();
     const dialog = acc.page.getByRole('dialog');
     await expect(dialog).toContainText('Covers every hotel in the package. Marks the billing details as checked.');
-    await dialog.getByRole('form', { name: 'Approve package' }).getByRole('button', { name: 'Yes, approve package' }).click();
-    await expect(pkg).toContainText('Approved. Purchase has the go-ahead for every hotel in it.', { timeout: 30_000 });
+    await dialog.getByRole('form', { name: 'Approve package' }).getByRole('button', { name: 'Approve package' }).click();
+    await expect(pkg).toContainText('Package approved for every hotel in it.', { timeout: 30_000 });
     await expect(billing).toContainText('Billing checked');
     // No second approval: the button is gone.
     await expect(pkg.getByRole('button', { name: 'Approve package' })).toHaveCount(0);
@@ -200,7 +200,7 @@ test('Sales submits a two-hotel package, Accounts approves it once, Purchase con
     // the two hotel notices (and the task notices) of this Deal may sit in that line, so open it first.
     const group = panel.locator('summary', { hasText: `updates on ${REF}` });
     if (await group.count()) await group.first().click();
-    await expect(panel.getByText('Package approved. You may book all 2 hotels.').first()).toBeVisible();
+    await expect(panel.getByText('Package approved. Book all 2 hotels.').first()).toBeVisible();
     for (const task of tasks) {
       expect((await q<{ s: string }>('select authz.purchase_go_ahead_state($1) as s', [task]))[0]!.s).toBe('approved');
       await sendBookingRequest(task);

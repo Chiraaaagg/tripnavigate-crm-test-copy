@@ -56,7 +56,7 @@ import { MoneyOutTabs } from './money-out-tabs';
  */
 
 export const ACCOUNTS_PAYMENT_TABS: readonly AccountsPaymentTab[] = ['to_approve', 'to_record', 'to_verify', 'all'];
-const TAB_LABEL: Record<AccountsPaymentTab, string> = { to_approve: 'To approve', to_record: 'To pay and record', to_verify: 'To verify', all: 'All' };
+const TAB_LABEL: Record<AccountsPaymentTab, string> = { to_approve: 'To approve', to_record: 'To pay', to_verify: 'To verify', all: 'All' };
 
 export function parsePaymentTab(raw: string | string[] | undefined): AccountsPaymentTab {
   return parseTab(raw, ACCOUNTS_PAYMENT_TABS, 'to_approve');
@@ -64,7 +64,7 @@ export function parsePaymentTab(raw: string | string[] | undefined): AccountsPay
 
 /** The ₹50,000 rule for supplier payments, said once on the page. */
 export const PAYMENT_LIMIT_TEXT =
-  'Accounts approves a supplier payment when everything asked for that supplier on that Deal comes to ₹50,000 or less; above that, the branch Manager approves.';
+  'Accounts approves up to ₹50,000 total per supplier on a Deal. Above that, the Manager approves.';
 
 export const PAYMENT_STATUS_LOOK: Record<SupplierPaymentStatus, { tone: StatusTone; icon: LucideIcon }> = {
   pending: { tone: 'warning', icon: Hourglass },
@@ -86,9 +86,9 @@ export interface AccountsPaymentActions {
 
 const EMPTY: Record<AccountsPaymentTab, { title: string; description: string }> = {
   to_approve: { title: 'Nothing to approve', description: 'No supplier payment request is waiting for Accounts.' },
-  to_record: { title: 'Nothing to pay and record', description: 'Approved payments appear here until Accounts records them.' },
+  to_record: { title: 'Nothing to pay', description: 'Approved payments appear here until Accounts records them.' },
   to_verify: { title: 'Nothing to verify', description: 'Payments recorded by a colleague appear here for a second check.' },
-  all: { title: 'No supplier payment requests yet', description: 'Purchase sends payment requests from a task’s Work tab.' },
+  all: { title: 'No payment requests', description: 'Purchase sends payment requests from a task’s Work tab.' },
 };
 
 export function AccountsSupplierPaymentsPage({
@@ -114,7 +114,7 @@ export function AccountsSupplierPaymentsPage({
       <PageHeader
         eyebrow="Accounts"
         title="Supplier payments"
-        description="Approve, pay and verify what Purchase asks to pay suppliers. Approval is not payment; the CRM sends no money. A different Accounts person verifies each recorded payment."
+        description="Approve, pay and verify what Purchase asks to pay suppliers. Approval is not payment, and another Accounts person verifies each payment."
       />
       <MoneyOutTabs viewer={sectionViewer} currentHref="/app/accounts/supplier-payments" />
       <ListTabs
@@ -203,21 +203,21 @@ export function SupplierPaymentItem({
       <Facts
         rows={[
           ['Asked', `${whenText(row.requestedAt)} ${byText(row.requestedByName)}`],
-          !!row.note && [row.department === 'flight' ? 'Flight note' : 'Purchase note', <span key="n" className="whitespace-pre-wrap">{row.note}</span>],
+          !!row.note && [row.department === 'flight' ? 'Flight remarks' : 'Purchase remarks', <span key="n" className="whitespace-pre-wrap">{row.note}</span>],
           !!row.decidedAt && [row.status === 'returned' ? 'Returned' : 'Approved', `${whenText(row.decidedAt)} ${byText(row.decidedByName)}`],
           !!row.returnReason && ['Reason given', <span key="rr" className="whitespace-pre-wrap">{row.returnReason}</span>],
           !!row.paidOn && [
             'Paid',
             `${dateText(row.paidOn)}${row.paymentMode ? ` · ${PAYMENT_MODE_LABEL[row.paymentMode]}` : ''}${row.bankReference ? ` · reference ${row.bankReference}` : ''}${row.recordedAt ? ` · recorded ${whenText(row.recordedAt)} ${byText(row.recordedByName)}` : ''}`,
           ],
-          !managerView && !!row.paymentProofEvidenceId && ['Payment proof', <FileLink key="pp" href={supplierMoneyFileHref(row.paymentProofEvidenceId)}>Open the payment proof</FileLink>],
+          !managerView && !!row.paymentProofEvidenceId && ['Payment proof', <FileLink key="pp" href={supplierMoneyFileHref(row.paymentProofEvidenceId)}>Open payment proof</FileLink>],
           !!row.verifiedAt && ['Verified', `${whenText(row.verifiedAt)} ${byText(row.verifiedByName)}`],
         ]}
       />
       <Fold flat summary={<>Show details<span className="sr-only"> of {row.refNo}</span></>} meta="cost, bank, proforma" className="-mx-4.5">
         <Facts
           rows={[
-            ['Agreed supplier cost', row.costVersionNo === null ? inr(row.agreedCostPaise ?? '0') : row.agreedCostPaise ? `${inr(row.agreedCostPaise)} · rate version ${row.costVersionNo}` : `Rate version ${row.costVersionNo}`],
+            ['Agreed cost', row.costVersionNo === null ? inr(row.agreedCostPaise ?? '0') : row.agreedCostPaise ? `${inr(row.agreedCostPaise)} · rate version ${row.costVersionNo}` : `Rate version ${row.costVersionNo}`],
             ['From customer money', inr(row.customerMoneyPaise)],
             !!row.funding && [
               'Company funding',
@@ -227,8 +227,8 @@ export function SupplierPaymentItem({
             ],
             ['Supplier bank details', <BankLine key="b" bank={row.bankDetails} />],
             row.proformaEvidenceId
-              ? ['Proforma', <FileLink key="p" href={supplierMoneyFileHref(row.proformaEvidenceId)}>Open the supplier’s proforma</FileLink>]
-              : ['Basis', row.department === 'flight' ? 'The confirmed ticket fares (no proforma needed)' : 'No proforma attached'],
+              ? ['Proforma', <FileLink key="p" href={supplierMoneyFileHref(row.proformaEvidenceId)}>Open supplier’s proforma</FileLink>]
+              : ['Basis', row.department === 'flight' ? 'The confirmed ticket fares (no proforma needed)' : 'No proforma uploaded'],
           ]}
         />
       </Fold>
@@ -236,13 +236,13 @@ export function SupplierPaymentItem({
       {!managerView && row.status === 'approved' && actions.record && actions.upload ? (
         row.canRecord && !row.onHold ? (
           <details className="rounded-control border border-line bg-canvas px-4 py-3">
-            <summary className="cursor-pointer font-semibold text-ink">Record the payment</summary>
+            <summary className="cursor-pointer font-semibold text-ink">Record payment</summary>
             <div className="mt-3">
               <RecordPaymentForm paymentId={row.id} taskId={row.taskId} rowVersion={row.rowVersion} recordAction={actions.record} uploadAction={actions.upload} today={today} />
             </div>
           </details>
         ) : (
-          <UnavailableAction label="Record the payment" reason={row.onHold && row.holdReason ? HOLD_REASON_TEXT[row.holdReason] : 'You can’t record this payment.'} />
+          <UnavailableAction label="Record payment" reason={row.onHold && row.holdReason ? HOLD_REASON_TEXT[row.holdReason] : 'You can’t record this payment.'} />
         )
       ) : null}
       {!managerView && row.status === 'paid' && actions.verify ? (
@@ -252,13 +252,13 @@ export function SupplierPaymentItem({
               action={actions.verify}
               label={`Verify payment ${row.refNo}`}
               fields={{ [SM_FIELD.paymentId]: row.id, [SM_FIELD.expectedRowVersion]: row.rowVersion }}
-              submitLabel="Mark payment verified"
+              submitLabel="Verify payment"
               pendingLabel="Verifying…"
               help="Check the proof against the bank statement: amount, date and reference."
             />
           </DecisionPanel>
         ) : (
-          <UnavailableAction label="Mark payment verified" reason="You recorded this payment, so another Accounts person verifies it." />
+          <UnavailableAction label="Verify payment" reason="You recorded this payment, so someone else in Accounts verifies it." />
         )
       ) : null}
     </ItemCard>
@@ -283,10 +283,10 @@ function PaymentDecision({ row, decide, previewReturnOpen }: { row: AccountsSupp
       reasonField={SM_FIELD.reason}
       requestIdField={SM_FIELD.requestId}
       approveLabel="Approve payment"
-      help="Approves paying this amount to this supplier. Accounts then pays and records it; approval is not payment."
+      help="Approves paying this amount to this supplier. Accounts then pays and records it, so approval is not payment."
       ret={{
         title: `Return ${row.refNo} to ${dept}?`,
-        effect: `It goes back to ${row.requestedByName ?? `the ${dept} colleague`} with your reason. Nothing is approved or paid.`,
+        effect: `Returns to ${row.requestedByName ?? `the ${dept} colleague`} with your reason, and nothing is approved or paid.`,
         confirmLabel: `Return to ${dept}`,
       }}
       disabledReason={row.canDecide ? undefined : 'Another Accounts colleague decides this. Nobody approves their own request.'}

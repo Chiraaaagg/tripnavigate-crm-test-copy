@@ -24,7 +24,7 @@ describe('booking-changes adapter (track G DTOs → screens)', () => {
     const v = dealChangesView(dto);
     expect(v.serviceChangesEnabled).toBe(false);
     expect(v.confirmed[0]!.department).toBe('purchase');
-    expect(v.requests[0]!.requestedByName).toBe('A former staff member');
+    expect(v.requests[0]!.requestedByName).toBe('Former staff');
   });
 
   it('fact lines are sorted, labelled and empty values become null', () => {

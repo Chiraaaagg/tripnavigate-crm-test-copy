@@ -33,7 +33,7 @@ if (configured && !isLoopbackDatabaseUrl(databaseUrl)) {
 const ADMIN_EMAIL = 'admin.jodhpur@example.test';
 const ADMIN_ID = 'a0000000-0000-4000-8000-000000000007';
 // Declutter (DC6): Referral drafts has no Features row any more; this journey uses another switch with an optional reason.
-const TITLE = 'Work filters on the Deals list';
+const TITLE = 'Deals list filters';
 const db = <T>(fn: Parameters<typeof withDb<T>>[1]) => withDb(databaseUrl!, fn);
 
 test.describe('R1: a Super Admin changes a Features switch with no reason', () => {
@@ -68,24 +68,24 @@ test.describe('R1: a Super Admin changes a Features switch with no reason', () =
         // The Settings frame's area heading (h1); the page repeats the name as its own section heading (h2).
         await expect(page.getByRole('heading', { level: 1, name: 'Features' })).toBeVisible();
         await expect(row).toContainText(TITLE);
-        await expect(row).toContainText(`State: ${before ? 'On' : 'Off'}`);
+        await expect(row).toContainText(`Status: ${before ? 'On' : 'Off'}`);
       });
 
       await test.step('Change opens one confirm dialog: Cancel first, reason optional', async () => {
         await row.getByRole('button', { name: `Change ${TITLE}` }).click();
-        const dialog = page.getByRole('alertdialog', { name: `Turn ${TITLE} ${target}?` });
+        const dialog = page.getByRole('alertdialog', { name: `Switch ${TITLE} ${target}?` });
         await expect(dialog).toBeVisible();
         await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeFocused();
         await expect(dialog.getByLabel('Why are you changing it?')).toHaveValue('');
         await expect(dialog).toContainText('(optional)');
-        await dialog.getByRole('button', { name: `Turn ${TITLE} ${target}` }).click();
+        await dialog.getByRole('button', { name: `Switch ${TITLE} ${target}` }).click();
         await expect(dialog).toHaveCount(0);
-        await expect(row.getByRole('status')).toContainText(`${TITLE} is now ${target}. Recorded with your name and the time (no reason given).`);
+        await expect(row.getByRole('status')).toContainText(`${TITLE} is now ${target}. Recorded with your name and the time, no reason given.`);
       });
 
       await test.step('the row shows the new state after the page reloads', async () => {
         await page.reload();
-        await expect(row).toContainText(`State: ${target === 'on' ? 'On' : 'Off'}`);
+        await expect(row).toContainText(`Status: ${target === 'on' ? 'On' : 'Off'}`);
         await expect(row).toContainText('by you');
       });
 

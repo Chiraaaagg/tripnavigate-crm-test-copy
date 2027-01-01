@@ -43,7 +43,7 @@ test.describe('Hotel drawer: City search and Room category (items 01 and 03)', (
     const d = page.getByRole('dialog', { name: 'Add hotel stay' });
     await settled(page);
     const city = d.getByRole('combobox', { name: 'City' });
-    await expect(city).toHaveAttribute('placeholder', 'Type 2 letters to search');
+    await expect(city).toHaveAttribute('placeholder', 'Delhi');
     await city.fill('mount');
     const list = d.getByRole('listbox', { name: 'Matches' }).first();
     await expect(list.getByRole('option', { name: 'Mount Abu' })).toBeVisible();

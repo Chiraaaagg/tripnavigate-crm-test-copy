@@ -365,7 +365,7 @@ export interface BookingHealthView {
 // ---------------------------------------------------------------------------
 
 export const BOOKING_STATUS_LABEL: Record<BookingPanelState, string> = {
-  none: 'No booking details yet',
+  none: 'No booking details',
   draft_needs_repair: 'Draft · needs details',
   draft_ready: 'Draft · ready to confirm',
   confirmed: 'Confirmed · Purchase task created',
@@ -373,7 +373,7 @@ export const BOOKING_STATUS_LABEL: Record<BookingPanelState, string> = {
 
 export const PURCHASE_TASK_STATUS_LABEL: Record<PurchaseTaskStatus, string> = {
   // DA-271 (amends DA-44)
-  not_started: 'Waiting to be taken',
+  not_started: 'Not taken',
   in_progress: 'In progress · not booked yet', // DA-278: every Purchase task type (hotel, transfer, activity)
   supplier_confirmed: 'Confirmed by supplier',
 };
@@ -387,74 +387,74 @@ export const ISSUE_TEXT: Record<BookingIssueCode, string> = {
   missing_travellers: 'Add how many adults are travelling.',
   missing_purchase_budget: 'Add the approved Purchase budget.',
   missing_selling_total: 'Add the booking total agreed with the customer.',
-  missing_selling_total_ask_owner: 'The deal owner still needs to add the booking total agreed with the customer.',
+  missing_selling_total_ask_owner: 'The Sales owner still needs to add the booking total agreed with the customer.',
   no_services: 'Add at least one service that was sold.',
-  traveller_missing: 'Add the travellers’ names. The services need more travellers than you’ve listed.',
-  traveller_count_mismatch: 'The services need more travellers than you’ve listed. Add the missing names.',
-  stage_not_confirmed: 'Bitrix hasn’t marked this Deal "Won - Payment Received" yet. You can keep preparing; tasks start after that.',
-  service_facts_invalid: 'A service is missing details or has invalid ones. Open each service and fix the highlighted fields.',
+  traveller_missing: 'Add the passengers’ names. The services need more passengers than you’ve listed.',
+  traveller_count_mismatch: 'The services need more passengers than you’ve listed. Add the missing names.',
+  stage_not_confirmed: 'This Deal is not "Won - Payment Received" in Bitrix yet. You can keep preparing, and tasks start after that.',
+  service_facts_invalid: 'A service has missing or wrong details. Open each service and fix the marked fields.',
   missing_acceptance_proof: 'Upload at least one proof that the customer accepted (for example a message, ticket or bill).',
   evidence_upload_incomplete: 'A proof file did not finish uploading. Remove it or upload it again.',
   source_not_recently_verified:
-    'This deal has not been checked against Bitrix in the last 24 hours. Ask an admin to check Bitrix for updates.',
-  booking_disabled: 'Booking confirmation is turned off for real deals until the pilot is approved.',
-  environment_unset: 'This CRM environment is not set up yet. Ask an admin.',
+    'This Deal had no Bitrix update in 24 hours. Ask a Super Admin to update it.',
+  booking_disabled: 'Booking confirmation is off for real Deals. It starts when the trial is approved.',
+  environment_unset: 'This CRM environment is not set up yet. Ask a Super Admin.',
   // B1.1
-  contact_missing: 'Add the booking contact’s name and a mobile number or email.',
-  contact_not_confirmed: 'Check the mobile or email with the customer, then tick the box.',
+  contact_missing: 'Add the booking contact’s name and a phone number or email.',
+  contact_not_confirmed: 'Check the phone or email with the customer, then tick the box.',
   billing_missing: 'Add the Bill To details: name, address, city, state and PIN code.',
   gstin_missing: 'This business is GST registered. Add the GSTIN.',
   trip_missing: 'Add the destination, whether the trip is domestic or international, and the trip dates.',
   // Booking reliability W10c (fix batch 2, B2-1): a date of birth now counts.
   child_age_missing: 'Add the date of birth, or the age, of every child and infant.',
-  participation_missing: 'Every service needs at least one traveller taking part.',
-  identity_missing: 'Add the date of birth and nationality of each traveller on an international flight, visa or passport service.',
+  participation_missing: 'Every service needs at least one passenger taking part.',
+  identity_missing: 'Add date of birth and nationality for each passenger on international flight, visa or passport services.',
   plan_missing: 'Add the payment plan (at least one instalment).',
   plan_total_mismatch: 'The payment plan must add up exactly to the final selling total.',
-  plan_ask_owner: 'The deal owner still needs to add a payment plan that adds up to the selling total.',
+  plan_ask_owner: 'The payment plan must add up to the selling price. Ask the Sales owner.',
   revision_class_missing: 'Choose what kind of change this is.',
   customer_acceptance_required: 'Upload the customer’s acceptance of the changed booking.',
   no_changes: 'Nothing has changed from the returned version.',
   base_no_longer_returned: 'Accounts has already decided on the returned version.',
   // B1.2 (DEC-38)
-  id_proof_missing: 'Attach an identity proof (Aadhaar card or another ID) for every adult traveller.',
+  id_proof_missing: 'Upload an identity proof (Aadhaar card or another ID) for every adult passenger.',
   // B1.2 (0200)
   // BR-10
   // Declutter (3 December 2026): Book now reads no quotation, so the text names only what to do.
   quote_acceptance_stale: 'The booking changed after the customer’s OK. Upload their new written OK.',
   // Booking form (Mercury money-privacy-copy.md A.8; the screens add names, dates and counts where they know them)
-  pax_missing: 'Enter the total number of passengers (1 to 100).',
-  pax_types_exceeded: 'More passengers are named than the adult, child and infant counts allow. Change the counts or remove a passenger.',
-  price_missing: 'Enter purchase, markup and final sale for every passenger type in the price table.',
-  price_count_mismatch: 'Price counts must add up to the total passengers. Split all children into with bed or without bed.',
-  price_below_purchase: 'Final sale is below purchase for a passenger type. Change the final sale or the purchase. A sale below purchase cannot be submitted.',
+  pax_missing: 'Type the total number of passengers (1 to 100).',
+  pax_types_exceeded: 'More passengers are named than the counts allow. Change the counts or remove a passenger.',
+  price_missing: 'Type cost, markup and selling price for every passenger type in the price table.',
+  price_count_mismatch: 'Price counts must total the passengers. Split all children into with bed or without bed.',
+  price_below_purchase: 'Selling price is below cost for a passenger type. Change either one to submit.',
   hotel_nights_missing: 'Some trip nights have no hotel. Add a hotel for every night.',
   hotel_outside_trip: 'Keep each hotel stay within the trip dates.',
-  hotel_same_day_trip: 'A same-day trip cannot have an overnight hotel stay. Change the return date or remove the hotel.',
-  service_dates_outside_trip: 'Keep car, flight and activity dates within the trip dates. Visa and passport dates may be outside them.',
+  hotel_same_day_trip: 'A same-day trip cannot have a hotel night. Change the return date or remove the hotel.',
+  service_dates_outside_trip: 'Keep car, flight and activity dates within the trip dates. Visa and passport dates can differ.',
   gst_status_missing: 'Choose whether the business is GST registered.',
   gst_reason_missing: 'Record why the business has no GSTIN (10 to 500 characters).',
   billing_contact_missing: 'Add the contact name at the business.',
   billing_reach_missing: 'Add a billing phone number or email.',
   // Book now v2 (the booking form names the flights: "Flight 2: attach ...")
-  flight_screenshot_missing: 'Attach at least one screenshot to each flight added from a screenshot, or type the details.',
-  prices_ask_owner: 'The deal owner still needs to finish the package prices.',
+  flight_screenshot_missing: 'Upload at least one screenshot to each flight added from a screenshot, or type the details.',
+  prices_ask_owner: 'The Sales owner still needs to finish the package prices.',
 };
 
 /** Echo M3: a booking form save that needs the database change, on a database that does not have it yet. Nothing was saved. */
-export const BOOKING_FORM_NOT_INSTALLED_TEXT = 'This form needs the database update; try again in a few minutes. Nothing was saved.';
+export const BOOKING_FORM_NOT_INSTALLED_TEXT = 'This form is not ready yet. Try again in a few minutes. Nothing was saved.';
 
 /** Booking form: the one line an editor without price access sees for every price readiness code (no amounts, no categories). */
-export const PRICE_ASK_OWNER_TEXT = 'The deal owner still needs to finish the package prices.';
+export const PRICE_ASK_OWNER_TEXT = 'The Sales owner still needs to finish the package prices.';
 /** Readiness codes that are masked to PRICE_ASK_OWNER_TEXT for viewers without price access. */
 export const PRICE_ISSUE_CODES = ['price_missing', 'price_count_mismatch', 'price_below_purchase', 'prices_ask_owner'] as const;
 
 /** Next step on the booking panel while the Deal is lost or rejected in Bitrix (Stage 7). */
-export const DEAL_NOT_ACTIVE_NEXT_TEXT = 'Bookings can’t be started on this deal while it is lost or rejected in Bitrix.';
+export const DEAL_NOT_ACTIVE_NEXT_TEXT = 'Bookings cannot start while this Deal is lost or rejected in Bitrix.';
 
 /** Shown when a command's outcome is unknown (e.g. the response was lost). */
 // G-05 (HandForm keeps typed values since PR 37)
-export const UNKNOWN_OUTCOME_TEXT = 'We could not confirm this was saved. Reload the page to check before you try again. Your typed details are still here.';
+export const UNKNOWN_OUTCOME_TEXT = 'Save not confirmed. Reload the page to check before you try again.';
 
 /**
  * Booking reliability fix batch 1: new texts W2 to W9 and W12 (build contract
@@ -464,9 +464,9 @@ export const UNKNOWN_OUTCOME_TEXT = 'We could not confirm this was saved. Reload
  */
 export const BOOK_RELIABILITY_TEXT = {
   /** W2: top of the booking form after a failed refresh. */
-  refreshFailed: 'Could not refresh this page. Your entries are still here.',
+  refreshFailed: 'Could not reload this page. What you typed is still here.',
   /** W2 button. */
-  refreshAgain: 'Refresh again',
+  refreshAgain: 'Reload again',
   /** W3: in place of a part that did not load (the checklist uses checklistNotLoaded). */
   partNotLoaded: {
     claims: 'Payment history did not load.',
@@ -474,38 +474,52 @@ export const BOOK_RELIABILITY_TEXT = {
     idProofCopies: 'ID proof copy status did not load.',
   } satisfies Record<Exclude<BookNowPart, 'checklist'>, string>,
   /** W3: follows each partNotLoaded line. */
-  partNotLoadedTail: 'Your booking is not affected. Refresh to see it.',
+  partNotLoadedTail: 'Your booking is safe. Reload the page to see it.',
   /** W3b: before you submit, when the checklist did not load. */
-  checklistNotLoaded: 'The checklist did not load, so Submit is not available yet. Refresh the page.',
+  checklistNotLoaded: 'Checklist did not load, so you cannot submit yet. Reload the page.',
   /** W4: the "Booking did not load" page (replaces "Nothing was changed"). */
   bookingDidNotLoad:
-    'The booking did not load. Reload the page. If you had just saved something, check it after reloading. If it keeps happening, tell your admin.',
+    'Booking did not load. Reload the page and check your last save. If it happens again, tell your Super Admin.',
   /** W5: passengers card after a lost answer, when the save is found stored. */
-  passengersFoundSaved: 'We could not confirm the last save, so we checked. These passengers are saved. You can carry on.',
+  passengersFoundSaved: 'Checked. These passengers are saved.',
   /** W6a: any card, the save could not be sent. */
   offlineNotSaved: 'You are offline. Not saved yet.',
   /** W6a and W6b button. */
   tryAgain: 'Try again',
   /** W6b: passengers card after a lost answer, when the save is not stored. */
-  passengersNotStored: 'The last save did not go through. Your entries are still here.',
+  passengersNotStored: 'The last save did not work. What you typed is still here.',
   /** W6c: passengers card when the check itself is unclear. */
   passengersCheckUnclear:
-    'We could not check what was saved. Your entries are still here. Reload the page to see the saved passengers before you try again.',
+    'Could not check what was saved. What you typed is still here. Reload to see saved passengers before you try again.',
   /** W8: link shown with ERROR_TEXT.session; opens sign-in in a new tab. */
   signInNewTab: 'Sign in (opens in a new tab)',
   /** W9a: button under a conflict refusal. */
-  loadLatestKeepEntries: 'Load the latest and keep my entries',
+  loadLatestKeepEntries: 'Load latest',
   /** W9b: after a successful re-base. */
-  latestLoadedKeepEntries: 'Latest details loaded. Your entries are kept. Press Save.',
+  latestLoadedKeepEntries: 'Latest details loaded. What you typed is kept. Press Save.',
   /** W9c: when a colleague changed the same item or card. */
   sameItemChanged:
-    'Someone else changed this same part. Your entries cannot be saved over theirs. Note what you typed, then cancel and open it again.',
+    'Someone else changed this part. Note what you typed, then cancel and open it again.',
   /** W12 (proposed, addendum 1, B1-9): confirm before a rename removes that passenger's ID proofs. */
-  renameRemovesIdProofs: 'Changing this name removes the ID proofs attached to this passenger. Change the name?',
+  renameRemovesIdProofs: 'Changing this name removes this passenger\'s ID proofs. Change the name?',
   /** W12 confirm button. */
   renameConfirm: 'Change name',
   /** W12 cancel button. */
-  renameKeep: 'Keep the old name',
+  renameKeep: 'Keep old name',
+  /** Batch 1 release 2: the same confirm while a fix or a change is open (the accepted booking keeps its files until then). */
+  renameRevisingTitle: "Change this passenger's name?",
+  renameInChange:
+    "When the change is approved, this passenger's ID files are replaced. The ID uploaded in this change is removed now. Upload the new ID and check passport details before you send.",
+  renameInFix:
+    "When you submit the fix, this passenger's ID files are replaced. The ID uploaded in this fix is removed now. Upload the new ID and check passport details before you submit.",
+  /** Batch 1 release 2: a passenger Details save whose passenger is no longer the one the form showed. */
+  passengerChanged:
+    'This passenger was changed or removed meanwhile. Reload the page and check before you save.',
+  /** Batch 1 release 2: the remove confirm while a fix or a change is open. */
+  removeInChange:
+    'The passenger stays on the accepted booking until the change is approved. To undo this, withdraw the change. If added again later, they need ID, passport details and visa papers again.',
+  removeInFix:
+    'The passenger stays on the accepted booking until you submit the fix. To undo this, discard the fix. If added again later, they need ID, passport details and visa papers again.',
 } as const;
 
 /**
@@ -515,28 +529,28 @@ export const BOOK_RELIABILITY_TEXT = {
  */
 export const BOOK_BATCH2_TEXT = {
   /** W10a: passenger drawer, date of birth saved. */
-  ageAtTravel: (years: number) => `Age at travel: ${years} (from the date of birth, on the trip start date)`,
+  ageAtTravel: (years: number) => `Age on trip start date: ${years}`,
   /** W10b: passenger drawer, date of birth saved, no trip dates yet. */
   ageAfterTripDates: 'Age at travel is worked out once the trip dates are saved.',
   /** W10d: warning (never a refusal; owner "warn and allow") when a child's or infant's age on the trip start is 18 or more. */
   ageTooHigh:
-    'This date of birth makes the passenger 18 or older on the trip start date. Check the date, or change the passenger type. The booking can still be saved.',
+    'Passenger is 18 or older on the trip start date. Check the date or passenger type. You can still save the booking.',
   /** W10e (proposed, addendum 1, owner Q4 "warn and allow"): never blocks the save. */
   ageTypeMismatch:
-    'This date of birth does not match the passenger type on the trip start date (for example, an infant aged 3). Check the type. The booking can still be saved.',
+    'Date of birth does not match the passenger type on the trip start date. Check the type. You can still save the booking.',
   /** W11a: passport drawer, new service: label of the applicant chips. */
-  applicantsLabel: 'Applicants',
+  applicantsLabel: 'Passengers',
   /** W11b: passport drawer, new service: helper line. */
   applicantsHelp: 'One passport service is added for each person you choose.',
   /** W11c: after a batch add. */
-  passportsAdded: (count: number) => `${count} passport services added, one for each applicant.`,
+  passportsAdded: (count: number) => `${count} passport services added, one for each passenger.`,
   /** W11d: limit refusal (nothing is added). */
-  passportLimit: 'A Deal can hold 20 services. Choose fewer applicants, or remove a service first. Nothing was added.',
+  passportLimit: 'A Deal can hold 20 services. Choose fewer passengers or remove a service first.',
 } as const;
 
 /** Shown instead of the proof list to readers who may not see proof files. */
 export const PROOF_HIDDEN_TEXT =
-  'Proof files are only visible to the Sales owner, assigned Sales and the branch Sales Manager.';
+  'Only the Sales owner, assigned Sales and the Manager can see proof files.';
 
 export const CONFIRM_SUCCESS_TEXT =
   'Booking details confirmed and a Purchase task was created. The hotel is not booked yet.';
@@ -544,69 +558,69 @@ export const CONFIRM_SUCCESS_TEXT =
 /** Batch 1 release 1: a passenger save refused in a change after confirmation, or in the fix of a returned booking. */
 export const PASSENGER_STOP_TEXT = {
   change_draft:
-    'Renaming or removing a passenger in a change is not available yet. Put the name back as it was, or reload the page. You can still add a passenger and edit the other details. Nothing was saved.',
+    'A change cannot rename or remove a passenger yet. Put the name back or reload. You can still add a passenger and change other details.',
   fix_draft:
-    'Removing a passenger here is not available yet. Set the number of passengers back and reload the page. You can correct a name or add a passenger. Nothing was saved.',
+    'A passenger cannot be removed here yet. Set the passenger count back and reload the page. You can still fix a name or add a passenger.',
 } as const;
 
 export const ERROR_TEXT: Record<BookingErrorCode | 'upload_failed' | 'session', string> = {
   service_on_hold: 'Train isn’t handled in the CRM yet. Add the other services only.',
   item_locked: 'This service is already part of an accepted version. Changes come through a new version.',
-  traveller_identity_locked: 'Traveller names are frozen in the accepted version. A change needs the customer to accept again.',
+  traveller_identity_locked: 'Passenger names are frozen in the accepted version. A change needs the customer to accept again.',
   too_many_items: 'More than 20 services on one Deal isn’t supported.',
-  service_items_disabled: 'Service items are switched off for this CRM. An admin can switch them on. Your draft is saved.',
-  not_authorized: 'You can’t do this on this deal. The deal owner or a Sales Manager for this branch can.',
+  service_items_disabled: 'Service items are off. Your draft is saved. Ask a Super Admin to switch them on.',
+  not_authorized: 'You cannot do this on this Deal. Ask the Sales owner or the Manager.',
   not_found: 'We couldn’t find this booking. It may have been removed, or you may not have access.',
-  version_changed: 'Someone changed these booking details after you opened them. Nothing was confirmed. Review the latest details and try again.',
+  version_changed: 'Someone changed these booking details. Nothing was submitted, so review the latest and try again.',
   task_conflict: 'Another Purchase colleague has already taken this task.',
-  booking_disabled: 'Booking confirmation is turned off for real deals until the pilot is approved. Your draft is saved.',
-  not_ready: 'Some details are missing. Nothing was confirmed. Fix the items listed and try again.',
-  environment_unset: 'This CRM environment is not set up yet. Your draft is saved. Ask an admin.',
-  already_confirmed: 'This booking is already confirmed. Changes after confirmation aren’t supported yet — talk to your manager and Purchase.',
+  booking_disabled: 'Booking confirmation is off for real Deals until the trial is approved. Your draft is saved.',
+  not_ready: 'Some details are missing. Nothing was submitted, so fix the listed items and try again.',
+  environment_unset: 'This CRM is not set up yet. Your draft is saved. Ask a Super Admin.',
+  already_confirmed: 'This booking is already confirmed. To change it, talk to your Manager and Purchase.',
   invalid_input: 'Some details aren’t valid. Check the highlighted fields.',
   evidence_rejected: 'This file can’t be used. Upload a PDF, JPG, PNG or WebP up to 4 MB.',
-  deal_removed: 'This deal was removed from the CRM by the Bitrix sync because it no longer matches the import settings (start date, pipeline or stage). New work is paused; recorded money and history stay.',
-  deal_not_active: 'This deal is marked lost or rejected in Bitrix. Bookings can only be started on active deals.',
-  upload_failed: 'The proof was not accepted and does not count. Remove it if it is listed, then upload it again.',
+  deal_removed: 'Bitrix update removed this Deal from the CRM. New work is paused, and recorded money and history stay.',
+  deal_not_active: 'This Deal is lost or rejected in Bitrix. Start bookings only on active Deals.',
+  upload_failed: 'The proof was not accepted and does not count. Remove it if listed, then upload again.',
   // G-06
-  session: 'You were signed out. Sign in again; what you typed is still on this page.',
+  session: 'You were signed out. Sign in again. What you typed is still here.',
   // B1.1 (appendix A §4; revision wording from the Stage 3 contract draft §11)
-  billing_verified: 'Accounts has already verified these billing details, so they can’t be changed here. Ask Accounts to change them. Nothing on this step was saved.',
+  billing_verified: 'Accounts already checked these billing details, so you cannot change them here. Ask Accounts to change them.',
   version_superseded: 'This booking version has been replaced by a newer one. Reload to see the current version.',
-  revision_not_allowed: 'This booking can only be fixed after Accounts returns it. If Accounts has since approved it, discard your changes or ask Accounts to return it.',
+  revision_not_allowed: 'Fix this booking only after Accounts returns it. Ask Accounts to return it, or discard changes.',
   // Visa build (QB3): finished visa and passport work no longer blocks changes.
-  already_committed: 'A supplier has already confirmed a service on this booking, or the flights are already done. Changes after that are not supported yet. Talk to your manager, Purchase and Accounts.',
-  classification_not_allowed: 'This change can’t be marked as a spelling or format fix or as internal only. Changes to dates, rooms, travellers, services or price need the customer to accept again.',
-  revision_items_fixed: 'Services can’t be added or removed while fixing a returned booking. Change the existing services, or talk to your manager.',
+  already_committed: 'A supplier confirmed a service, or flights are done. Changes after that are not possible yet. Talk to your Manager, Purchase and Accounts.',
+  classification_not_allowed: 'This is more than a spelling, format or internal fix. The customer must accept again.',
+  revision_items_fixed: 'No adding or removing services on a returned booking. Change existing services, or ask your Manager.',
   documents_not_checked: 'All required documents must be checked first. Nothing was submitted.',
   outcome_document_required: 'Upload the authority’s outcome document first. A fee receipt or a reference never proves the outcome.',
-  outcome_required: 'Documents can be marked returned only after the visa or passport is issued.',
+  outcome_required: 'Mark documents returned only after the visa or passport is issued.',
   application_closed: 'This application is already closed. Nothing was changed.',
   task_closed: 'This task is already finished, so its files and costs can’t be changed.',
   cost_locked: 'This cost was already sent to Accounts. It can only be changed if Accounts returns it.',
-  receipt_required: 'Upload the fee receipt (or, for a flight, the direct-payment proof) before sending this cost to Accounts.',
-  direct_payment_over_limit: 'Above ₹50,000 per purchase, a company payment goes through a supplier payment request. Record it as "Not yet".',
+  receipt_required: 'Upload the fee receipt, or direct payment proof for a flight, before sending to Accounts.',
+  direct_payment_over_limit: 'Above ₹50,000 per purchase, a company payment needs a payment request. Record it as "Not yet".',
   request_conflict: 'This form was already submitted with different details. Reload the page and try again.',
   wrong_state: 'This is no longer possible in the current state. Reload the page.',
-  id_proof_limit: 'This traveller already has 4 identity-proof files. Remove one first. Nothing was uploaded.',
+  id_proof_limit: 'This passenger already has 4 ID proof files. Remove 1 first.',
   // BI-04
   consent_required: 'Tick the customer’s agreement first. Nothing was uploaded.',
-  prefill_unavailable: 'Bitrix values are not available for this Deal right now. Type the details instead. Nothing was changed.',
-  settings_busy: 'The workflow switches are busy right now. Nothing was changed. Try again in a minute.',
+  prefill_unavailable: 'Bitrix values are not available now, so type the details.',
+  settings_busy: 'The workflow switches are busy. Try again in a minute.',
   // DA-169
-  switch_off: 'Filling from Bitrix is switched off now. Nothing was changed. Reload the page.',
+  switch_off: 'Filling from Bitrix is switched off now. Reload the page.',
   // Payment approval (contract section 4). Settings shows the direction-specific words (settings/text.ts).
   switch_dependency: 'This switch depends on another one. Nothing was changed.',
   // Booking form (Mercury A.8)
-  priced_per_person: 'This booking uses per-person prices. Change the amounts in the price table; the total follows from them. Nothing was saved.',
+  priced_per_person: 'This booking uses per-person prices. Change the amounts in the price table. Nothing was saved.',
   // Issues batch 6 (contract 6.2, 6.3)
   priced_per_service: 'This booking is priced per service. Reload the page and use the Price per service card.',
-  item_file_limit: 'A flight can have at most 5 screenshots. Remove one first. Nothing was uploaded.',
+  item_file_limit: 'A flight can have at most 5 screenshots. Remove one first.',
   // Book now v2: "Refresh from Bitrix now" (generic fallbacks; the action sends its own message)
-  refresh_too_soon: 'This Deal was refreshed a moment ago. Try again shortly.',
-  refresh_switched_off: 'Reading trip facts from Bitrix is switched off, so this Deal cannot be refreshed now. Ask an admin.',
-  refresh_not_bitrix_deal: 'This Deal did not come from Bitrix, so there is nothing to refresh.',
-  bitrix_unavailable: 'Bitrix did not answer just now. Nothing was changed. Try again in a minute.',
+  refresh_too_soon: 'This Deal was updated a moment ago. Try again shortly.',
+  refresh_switched_off: 'Reading trip details from Bitrix is switched off. Ask a Super Admin.',
+  refresh_not_bitrix_deal: 'This Deal did not come from Bitrix, so there is nothing to update.',
+  bitrix_unavailable: 'Bitrix did not answer. Nothing was changed. Try again in a minute.',
   bitrix_deal_not_found: 'Bitrix cannot find this Deal any more. Nothing was changed here.',
   // Visa build (contract 6.1, frozen)
   traveller_seq_reused: 'Someone changed the passengers meanwhile. Reload the page.',
@@ -624,11 +638,11 @@ export const EVIDENCE_KIND_LABEL: Record<EvidenceKind, string> = {
 export const CONFIRM_DIALOG_TEXT = {
   title: 'Confirm this booking and create a Purchase task?',
   body: [
-    'This locks version {versionNo} of the hotel booking. It can’t be edited afterwards.',
-    'It creates one internal task for the Purchase team with the hotel details and approved budget.',
-    'It does not book the hotel, contact the customer, raise an invoice or change Bitrix. Purchase arranges the hotel afterwards.',
+    'This locks version {versionNo} of the hotel booking. It cannot be edited afterwards.',
+    'It creates 1 Purchase task with the hotel details and budget.',
+    'It does not book the hotel, message the customer, make a bill or change Bitrix.',
   ],
-  confirmLabel: 'Confirm and create Purchase task',
+  confirmLabel: 'Confirm booking',
   cancelLabel: 'Go back',
 } as const;
 
@@ -714,8 +728,8 @@ export interface HotelServiceFacts {
 /** B1.2 hotel extras (Atlas 0200, DEC-33): limits and labels for the quotation and Book now hotel forms. */
 export const HOTEL_EXTRA_LIMITS = { extraBeds: { min: 0, max: 20 }, childrenWithoutBed: { min: 0, max: 20 }, bedRemarks: 300 } as const;
 export const HOTEL_EXTRA_LABEL = {
-  extraBeds: { label: 'Extra beds', hint: 'Count only. Any charge is a separate price line chosen by staff.' },
-  childrenWithoutBed: { label: 'Children sharing without a bed', hint: 'Count only; no ages needed.' },
+  extraBeds: { label: 'Extra beds', hint: 'Count only. Staff add any charge as a separate price line.' },
+  childrenWithoutBed: { label: 'Children without bed', hint: 'Count only; no ages needed.' },
   bedRemarks: { label: 'Bed remarks', hint: 'For example: extra bed for a 9-year-old; hotel charges per night.' },
 } as const;
 
@@ -889,8 +903,8 @@ export const SERVICE_TYPE_LABEL: Record<ServiceType, string> = {
 };
 export const SERVICE_DEPARTMENT_LABEL: Record<ServiceDepartment, string> = {
   purchase: 'Purchase',
-  flight: 'Flight team',
-  visa: 'Visa & Passport desk',
+  flight: 'Flight',
+  visa: 'Visa',
 };
 
 // ---------------------------------------------------------------------------
@@ -994,80 +1008,80 @@ export const WORKFLOW_SETTING_LABEL: Record<WorkflowSettingKey, { title: string;
   // S-03 / DA-257 (copy-catalogue §16.13): plain names, also used in APPROVAL NEEDED messages.
   service_items_enabled: {
     title: 'Book now (service list)',
-    detail: 'On: new bookings list each sold service; submitting creates one task per service. Off: new bookings use the older single hotel booking. Bookings and tasks already made stay readable.',
+    detail: 'On makes new bookings list each sold service, with 1 task per service. Off uses the old single hotel booking.',
   },
   intake_prompt_enabled: {
-    title: 'Count of won deals with no booking (on Home)',
-    detail: 'On: Sales and branch Managers see on Home how many deals reached “Won - Payment Received” in Bitrix but have no booking yet. Count only; nothing is created. Off: the count is hidden.',
+    title: 'Count of won Deals with no booking (on Home)',
+    detail: 'Home shows Sales and Managers how many won Deals have no booking.',
   },
   // DA-258
   visa_passport_tasks_enabled: {
     title: 'Visa and passport tasks',
-    detail: 'On: each sold visa or passport service gets one task for the Visa and passport desk. Off: those services are saved and wait; no task is created or deleted.',
+    detail: 'On gives each sold visa or passport service 1 Visa task. Off keeps those services saved and makes or deletes no task.',
   },
   // money-privacy-settings §6 "Referral drafts" review text (provisional; Mercury confirms).
   referral_drafts: {
     title: 'Referral drafts',
     // DA-239 (copy-catalogue §16.12).
     detail:
-      'On: Sales and branch Managers can start quotations and itineraries for customers not in Bitrix yet. Until a draft is linked to a Bitrix lead or deal, only its owner and the branch Manager can open it; a booking starts only from a linked, confirmed deal. A draft with no changes for 90 days (India time) closes on its own, unless a quotation from it is already tied to a deal; it stays readable and can be reopened, and nothing is deleted. Off: no new referral drafts, and nothing closes on its own; existing drafts keep working (change, link, close, reopen). Turning it on again starts the 90 days again for every open draft. The Quotations and Itineraries lists work either way.',
+      'Lets Sales and Managers start quotations for customers not in Bitrix yet. Only the owner and the Manager can open a draft until it is linked. A draft unchanged for 90 days closes, and nothing is deleted.',
   },
   // Redesign leftovers item 1 (plan section 3.1).
   deals_work_filters: {
-    title: 'Work filters on the Deals list',
+    title: 'Deals list filters',
     detail:
-      'On: Sales and branch Managers see the filters Needs booking, Drafts, Missing details and Returned on the Deals list, each showing exactly the deals behind the same number on Home, longest waiting first. The Home rows for those numbers open the Deals list with that filter. Needs booking shows only while “Count of won deals with no booking (on Home)” is on. Other roles see the list as before. Off: the Deals list shows All, Mine and Assigned to you as before, and the Home rows open the full list. Nothing is created, changed or deleted either way.',
+      'On gives Sales and Managers the filters Needs booking, Drafts, Missing details and Returned on the Deals list. Off shows only All, Mine and Assigned to you.',
   },
   // Redesign leftovers item 2 (phone-search-contract.md section 9, ST-1 to ST-3).
   phone_search: {
-    title: 'Search by mobile number',
+    title: 'Search by mobile',
     detail:
-      "On: everyone can find a Deal or Lead by typing a customer's full 10-digit mobile number. A person only gets records they can already open, and the number is never shown. Lead numbers are checked in Bitrix at search time (read only). Each person can make 30 such searches an hour. Searches are counted, never the number. Off: search works by reference, Bitrix number and Customer and trip only, as before.",
+      "On lets staff find records they can open by full 10-digit mobile number. Each person gets 30 searches an hour, and the number never shows. Off leaves search by reference, Bitrix number, and Customer and trip.",
   },
   // Redesign leftovers item 3 (plan section 5; the tour words are in src/modules/walkthrough/tours.ts).
   staff_walkthrough: {
     title: 'Staff walkthrough',
     detail:
-      'On: Each person sees a short tour of their own screens by itself, once: the shared tour on Home and one tour per role on that role’s main page. It can be skipped at any step and opened again from “Show me around” in the account menu. A tour closed by clicking elsewhere is offered once more at the next sign-in. The CRM keeps only whether each person finished, skipped or put off each tour. Off: No tour shows and “Show me around” is hidden. What each person finished or skipped is kept for when it is turned on again. Nothing else changes.',
+      'On shows each person a short tour of their screens once.',
   },
   // Declutter change-over switches (build contract section 1: titles). Words written by the build; the owner
   // approves them with the switch release. Owner decision 4 Dec 2026: Off is not a way back after the release; the owner's
   // sentence starts with "Off", so it follows the On text without an "Off:" label (review 3 R3-09).
   package_single_approval: {
-    title: 'One approval per package',
+    title: 'One package approval',
     detail:
-      'On: Accounts approves each package once. That approval is the go-ahead for every hotel of the package and also marks its billing details as checked; Purchase sends a hotel booking request only after it. Off is not a way back after this release. Turning it Off does not bring back the old screens; going back means deploying the previous version.',
+      'On makes Accounts approve each package once. Switching off does not bring back the old screens. Going back needs the previous version of the CRM.',
   },
   payments_tracking: {
     title: 'Payments made tracking',
     detail:
-      'On: Purchase, Flight and Visa record the payments they make to suppliers, each with a proof file or a payment reference. New supplier payment requests and company funding requests can no longer be started. Off is not a way back after this release. Turning it Off does not bring back the old screens; going back means deploying the previous version.',
+      'On makes desks record supplier payments with proof, not payment requests. Switching off does not bring back the old screens. Going back needs the previous version of the CRM.',
   },
   receipt_one_person: {
     title: 'One-person payment check',
     detail:
-      "On: the Accounts person who records a customer payment may also check it, reverse it and mark its cheque cleared. The Deal's own Sales person never checks that Deal's money. Off is not a way back after this release. Turning it Off does not bring back the old screens; going back means deploying the previous version.",
+      "On lets Accounts verify customer payments they recorded themselves. Switching off does not bring back the old screens. Going back needs the previous version of the CRM.",
   },
   // Payment approval (issues batch 3, contract 8.7).
   supplier_payment_approval: {
     title: 'Supplier payment approval',
     detail:
-      'Purchase asks for each supplier payment, the branch Manager approves it, then Accounts pays and records it. Flight and Visa keep recording their own payments. Off: each desk records its own payments.',
+      'Purchase asks, the Manager approves, then Accounts pays each supplier. Flight and Visa still record their own payments.',
   },
   // Issues batch 6 (contract 4 and 10.5).
   service_prices: {
     title: 'Price per service',
-    detail: 'New bookings are priced service by service. Bookings already started keep the Package price card.',
+    detail: 'New bookings are priced service by service. Started ones keep the Package price card.',
   },
   sales_sends_voucher: {
-    title: 'Sales sends hotel voucher',
-    detail: "Purchase makes the voucher available; the Deal's Sales person sends it when the Deal is fully paid.",
+    title: 'Hotel voucher',
+    detail: "Purchase makes the voucher ready. The Sales owner sends it once the Deal is fully paid.",
   },
   // DA-171 / DA-172 (copy-catalogue §16.11). Declutter (3 Dec 2026): bookings only, title as on Settings (SWITCH_WORDS).
   prefill_auto_fill: {
-    title: 'Fill new bookings from Bitrix',
+    title: 'Fill from Bitrix',
     detail:
-      'On: when staff start a booking, empty fields get the Bitrix dates and contact details once, marked “From Bitrix”. Nothing is filled later, on reload, or over what staff typed or cleared. Billing, GSTIN, ID consent and the contact check are never filled. On also changes checking: one “I checked these Bitrix details” per section replaces the per-field buttons, a section saved without a check shows “saved, not checked”, and ticking the customer contact check also marks the mobile and email from Bitrix as checked. Older drafts get a “Fill empty fields from Bitrix” button. Off: staff use the “Use Bitrix value” buttons as before. Switching fills no existing draft, and values already filled stay. Needs “Read trip facts from Bitrix” on.',
+      'On fills empty booking fields from Bitrix once, marked “From Bitrix”. Billing, GSTIN and ID consent are never filled. Needs “Bitrix trip details” on.',
   },
 };
 
@@ -1211,15 +1225,15 @@ export interface IntakeChecklist {
   canConfirm: boolean;
 }
 export const CHECKLIST_TEXT: Record<IntakeChecklistCode, string> = {
-  stage_not_confirmed: 'Bitrix hasn’t marked this Deal "Won - Payment Received" yet. You can keep preparing; tasks start after that.',
+  stage_not_confirmed: 'This Deal is not "Won - Payment Received" in Bitrix yet. You can keep preparing, and tasks start after that.',
   no_services: 'Add at least one service that was sold.',
   acceptance_missing: 'Upload the customer’s acceptance message.',
-  traveller_missing: 'The services need more travellers than you’ve listed. Add the missing names.',
-  traveller_name_incomplete: 'Every traveller needs a full name.',
+  traveller_missing: 'Services need more passengers than you listed. Add the missing names.',
+  traveller_name_incomplete: 'Every passenger needs a full name.',
   service_facts_invalid: 'A service is missing details. Open it and fill the highlighted fields.',
-  dates_outside_trip: 'A service date is more than a day outside the other services’ dates. Check it.',
-  budget_missing: 'A service has no Purchase budget yet. Tasks can still be created; Purchase will ask.',
-  visa_mentioned: 'Visa, passport or train is mentioned. Those are on hold: no CRM task is created for them.',
+  dates_outside_trip: 'A service date is more than 1 day outside the other services\' dates. Check it.',
+  budget_missing: 'A service has no Purchase budget yet. Tasks can still be made, and Purchase will ask.',
+  visa_mentioned: 'Visa, passport or train is mentioned. These are on hold, so no task is made.',
   // B1.1
   contact_missing: ISSUE_TEXT.contact_missing,
   contact_not_confirmed: ISSUE_TEXT.contact_not_confirmed,
@@ -1234,18 +1248,18 @@ export const CHECKLIST_TEXT: Record<IntakeChecklistCode, string> = {
   selling_total_missing: ISSUE_TEXT.missing_selling_total,
   selling_total_ask_owner: ISSUE_TEXT.missing_selling_total_ask_owner,
   plan_ask_owner: ISSUE_TEXT.plan_ask_owner,
-  participation_count_mismatch: 'A service has a different number of travellers taking part than its details say. Check it.',
+  participation_count_mismatch: 'A service has a different passenger count than its details say. Check it.',
   passport_details_later: 'Passport number and expiry can be added later, before ticketing or filing.',
   passport_expiry_before_trip_end: 'A passport expires before the trip ends. Check it with the customer.',
-  visa_waiting_for_launch: 'Visa and passport services are recorded and wait for the Visa & Passport desk launch. They still count as outstanding.',
+  visa_waiting_for_launch: 'Visa and passport services wait until the Visa desk starts. They still count as open.',
   id_proof_missing: ISSUE_TEXT.id_proof_missing,
-  id_proof_missing_child: 'No identity proof is attached for this child or infant yet. Attach it when the customer sends it.',
+  id_proof_missing_child: 'No ID proof for this child or infant yet. Upload it when the customer sends it.',
   quote_acceptance_stale: ISSUE_TEXT.quote_acceptance_stale,
-  quote_details_changed: 'Extra beds, children without a bed, bed remarks or meals changed after the customer’s OK. Check with the customer if needed.',
+  quote_details_changed: 'Beds or meals changed after the customer’s OK. Check with the customer if needed.',
   // Booking form (Echo review A L3): also when the passenger counts differ (readiness then adds quote_acceptance_stale).
-  quote_party_differs: 'Passenger counts changed after the customer’s OK. Get fresh written acceptance.',
-  prefill_unchecked: 'Some details were filled from Bitrix and nobody has checked them yet. Check them, then mark them checked.',
-  billing_unverified: 'Accounts still needs to check the Bill To details. You can submit; Accounts checks them in the booking review.',
+  quote_party_differs: 'Passenger counts changed after the customer\'s OK. Get written acceptance again.',
+  prefill_unchecked: 'Some details came from Bitrix and nobody checked them. Check them, then mark them checked.',
+  billing_unverified: 'Accounts still needs to check the Bill To details. You can submit now.',
   pax_missing: ISSUE_TEXT.pax_missing,
   pax_types_exceeded: ISSUE_TEXT.pax_types_exceeded,
   price_missing: ISSUE_TEXT.price_missing,
@@ -1282,21 +1296,21 @@ export type ServiceNextStep =
 export const SERVICE_NEXT_STEP_TEXT: Record<ServiceNextStep, string> = {
   // D-13 (copy-catalogue; seen by departments on the Deal too)
   confirm_version: 'In draft',
-  take_task: 'Waiting for the department to take it',
+  take_task: 'Not taken',
   supplier_confirmation: 'Being arranged (not booked yet)',
   done: 'Confirmed by supplier',
-  waiting_for_desk_launch: 'Waiting for the Visa desk to start',
-  visa_processing: 'With the Visa desk',
+  waiting_for_desk_launch: 'Waiting for Visa',
+  visa_processing: 'With Visa',
 };
 /**
  * Visa build (contract 8): the Deal page "Next step" words of a visa or passport item, matching the
  * desk's status words (never the hotel "supplier" steps). Read by serviceNextStepText for department 'visa'.
  */
 export const VISA_NEXT_STEP_TEXT: Partial<Record<ServiceNextStep, string>> = {
-  take_task: 'Not taken by the Visa desk yet',
-  visa_processing: 'With the Visa desk',
+  take_task: 'Not taken by Visa',
+  visa_processing: 'With Visa',
   supplier_confirmation: 'With the Visa desk',
-  done: 'Completed',
+  done: 'Done',
 };
 /** D-13 with the department named ("Waiting for Purchase"); {department} = Purchase / Flight / the Visa desk. */
 export const SERVICE_NEXT_STEP_DEPARTMENT_TEXT = 'Waiting for {department}';
@@ -1413,14 +1427,14 @@ export const MY_WORK_LABEL: Record<keyof MyWorkCounts, string> = {
   waitingForMe: 'Waiting for me',
   returnedToMe: 'Returned by Accounts',
   missingDetails: 'Missing details',
-  intakeNeeded: 'Confirmed bookings needing intake',
+  intakeNeeded: 'Confirmed Deals needing a booking',
   receiptsToVerify: 'Receipts to verify',
   requestsToApprove: 'Requests to approve',
   // A-20
   claimsToProcess: 'Reported payments to check',
-  expensesToReview: 'Department costs to review',
-  visaTasksWaiting: 'Visa & Passport tasks waiting',
-  draftsToContinue: 'Booking drafts to continue',
+  expensesToReview: 'Desk costs to review',
+  visaTasksWaiting: 'Visa and passport tasks waiting',
+  draftsToContinue: 'Booking drafts to finish',
   quotationDraftsToFinish: 'Quotation drafts to finish',
   acceptedQuotesToLink: 'Accepted quotations to link',
   purchaseTasksNew: 'New Purchase tasks',
@@ -1525,18 +1539,18 @@ export function progressText(p: DealProgress): string {
   if (p.byState.notStarted > 0) parts.push(`${p.byState.notStarted} not started`);
   if (p.byState.planned > 0) parts.push(`${p.byState.planned} planned`);
   const waiting = p.byState.waitingForLaunch ?? 0;
-  if (waiting > 0) parts.push(`${waiting} waiting for desk launch`);
+  if (waiting > 0) parts.push(`${waiting} waiting for desk`);
   return parts.join(' · ');
 }
 
 export const INTAKE_CONFIRM_DIALOG_TEXT = {
   title: 'Save the accepted version and create tasks?',
   body: [
-    'This locks version {versionNo} of this Deal’s accepted services and travellers. It can’t be edited afterwards.',
-    'It creates {taskCount} internal {taskNoun}: one per sold service, for the Purchase team and the Flight team.',
-    'It does not book anything, pay anyone, contact the customer, raise an invoice or change Bitrix.',
+    'This locks version {versionNo}, and it cannot be edited after.',
+    'It creates {taskCount} {taskNoun}, 1 per sold service, for Purchase and Flight.',
+    'It does not book, pay, message the customer, make a bill or change Bitrix.',
   ],
-  confirmLabel: 'Save accepted version and create tasks',
+  confirmLabel: 'Create tasks',
   cancelLabel: 'Go back',
 } as const;
 
@@ -1544,10 +1558,10 @@ export const INTAKE_CONFIRM_SUCCESS_TEXT = 'Accepted version saved and {taskCoun
 export const INTAKE_CONFIRM_EXISTING_TEXT = 'Tasks already exist for this version. Nothing was created twice.';
 /** B1.1: accepted version saved, no task yet (visa/passport waiting for the Visa & Passport desk launch). */
 export const INTAKE_CONFIRM_NO_TASK_TEXT =
-  'Accepted version saved. No task was created yet: the visa and passport services wait for the Visa & Passport desk launch. Nothing is booked or paid.';
-export const INTAKE_DISABLED_TEXT = 'Service items are switched off for this CRM. The hotel booking on the Deal page works as before.';
+  'Accepted version saved. No visa or passport task yet, and nothing is booked or paid.';
+export const INTAKE_DISABLED_TEXT = 'Service items are off for this CRM. Hotel booking on the Deal page works as before.';
 export const BITRIX_SOURCE_BADGE_TEXT = 'From Bitrix';
-export const CRM_SOURCE_BADGE_TEXT = 'Typed in the CRM';
+export const CRM_SOURCE_BADGE_TEXT = 'Typed in CRM';
 
 export const FLIGHT_TASK_STATUS_LABEL: Record<PurchaseTaskStatus, string> & { completed: string } = {
   // Flight build (contract 7, frozen words; supersedes DA-271/DA-280/DA-318 for flights). Flight never
@@ -1576,7 +1590,7 @@ export type HotelMode = 'specific' | 'preferences';
 export const HOTEL_MODES = ['specific', 'preferences'] as const satisfies readonly HotelMode[];
 export const HOTEL_MODE_LABEL: Record<HotelMode, string> = {
   specific: 'A specific hotel',
-  preferences: 'Preferences (acceptable options)',
+  preferences: 'Preferences',
 };
 
 export type FlightTripType = 'one_way' | 'return' | 'multi_city';
@@ -1663,9 +1677,9 @@ export const BOOK_STEPS = ['travellers', 'stay', 'finish'] as const satisfies re
 export const BOOK_STEP_LABEL: Record<BookStep, string> = {
   // DA-150 (copy-catalogue §16.11): staff words; the address keys stay travellers / stay / finish.
   // Booking form (owner-approved preview, 22 October 2026; booking-form-contract.ts BOOKING_FORM_STEP_LABEL).
-  travellers: 'Customer & passengers',
-  stay: 'Trip & services',
-  finish: 'Price & Bill To',
+  travellers: 'Customer and passengers',
+  stay: 'Trip and services',
+  finish: 'Price and Bill To',
 };
 
 /** Sections in page order. The section key is also the anchor id on its step page. */
@@ -1695,11 +1709,11 @@ export const BOOK_SECTION_STEP: Record<BookSection, BookStep> = {
 export const BOOK_SECTION_LABEL: Record<BookSection, string> = {
   customer: 'Customer and billing',
   // DA-151
-  passengers: 'Travellers',
+  passengers: 'Passengers',
   trip: 'Destinations and dates',
   hotels: 'Hotels',
-  services: 'Cabs, flights and other services',
-  identity: 'Passport and ID details',
+  services: 'Other services',
+  identity: 'Passport and ID',
   price: 'Selling price',
   payment: 'Payment plan',
   review: 'Review and submit',
@@ -1868,9 +1882,9 @@ export interface TravellerDetails extends Traveller {
 export type IdentityStatus = 'not_needed' | 'missing' | 'partial' | 'complete';
 export const IDENTITY_STATUS_LABEL: Record<IdentityStatus, string> = {
   not_needed: 'Not needed',
-  missing: 'Identity details missing',
-  partial: 'Identity details incomplete',
-  complete: 'Identity details complete',
+  missing: 'ID details missing',
+  partial: 'ID details incomplete',
+  complete: 'ID details complete',
 };
 
 /** deal_services travellers (full scope): B1 fields plus B1.1 details; never identity values. */
@@ -2188,7 +2202,7 @@ export const BOOK_VERSION_STATUSES = ['draft', 'confirmed', 'superseded', 'disca
 export const BOOK_VERSION_STATUS_LABEL: Record<BookVersionStatus, string> = {
   draft: 'Draft',
   confirmed: 'Submitted · accepted version',
-  superseded: 'Replaced by a newer version',
+  superseded: 'Old version',
   discarded: 'Discarded',
 };
 
@@ -2196,16 +2210,16 @@ export type ChangeClass = 'format_only' | 'internal_only' | 'customer_material';
 export const CHANGE_CLASSES = ['format_only', 'internal_only', 'customer_material'] as const satisfies readonly ChangeClass[];
 export const CHANGE_CLASS_LABEL: Record<ChangeClass, { title: string; rule: string }> = {
   format_only: {
-    title: 'Spelling or layout only',
+    title: 'Spelling or layout',
     rule: 'Only spelling or formatting of free text changed. The customer’s earlier acceptance still applies.',
   },
   customer_material: {
     title: 'Change the customer will notice (needs a new OK from the customer)',
-    rule: 'Dates, services, travellers, rooms, price, plan or anything the customer agreed to changed. Upload the customer’s acceptance of the changed booking.',
+    rule: 'Upload the customer’s acceptance of the changed booking.',
   },
   internal_only: {
-    title: 'Internal budget only (the customer never sees it)',
-    rule: 'Only the internal Purchase or Flight budget changed. The customer never sees it, so no fresh acceptance is needed.',
+    title: 'Internal budget only',
+    rule: 'Only the Purchase or Flight budget changed. The customer never sees it, so they need not accept again.',
   },
 };
 
@@ -2277,11 +2291,11 @@ export interface BookingVersionHistoryEntry {
 /** Labels for the top-level groups of changed field keys (items.<no>.<key>, travellers.<seq>.identity, …). */
 export const CHANGED_FIELD_GROUP_LABEL: Record<string, string> = {
   items: 'Service',
-  sellingTotal: 'Final selling total',
+  sellingTotal: 'Final selling price',
   listPrice: 'List price',
   discount: 'Discount',
   plan: 'Payment plan',
-  travellers: 'Travellers',
+  travellers: 'Passengers',
   participation: 'Who takes part',
   contacts: 'Booking contact',
   trip: 'Trip',
@@ -2291,11 +2305,11 @@ export const REVISION_CONFIRM_DIALOG_TEXT = {
   // BS-05
   title: 'Save fixed booking?',
   body: ['Replaces version {baseVersionNo} (kept in history).', 'Accounts checks it again.', 'No new tasks are created.'],
-  confirmLabel: 'Save the fixed booking',
+  confirmLabel: 'Save booking',
   cancelLabel: 'Go back',
 } as const;
-export const REVISION_CONFIRM_SUCCESS_TEXT = 'The fixed booking replaced version {baseVersionNo}. Accounts will check it. No new task was created.';
-export const REVISION_DISCARD_SUCCESS_TEXT = 'The fix was discarded. The returned version stays as it was.';
+export const REVISION_CONFIRM_SUCCESS_TEXT = 'Fixed booking replaced version {baseVersionNo}. Accounts will check it, and no new task was created.';
+export const REVISION_DISCARD_SUCCESS_TEXT = 'Fix discarded. Returned version unchanged.';
 
 // ---------------------------------------------------------------------------
 // The Book now view (appendix D §5.2, adjusted to booking_form_get keys)
@@ -2451,31 +2465,31 @@ export interface BookingQuotationSource {
 }
 
 export const BOOK_NOW_TEXT = {
-  notAvailable: 'This booking is not available to you. It may not exist, or you may not have access.',
+  notAvailable: 'No access to this booking, or it does not exist.',
   savedNothingBooked: 'Saved. Nothing has been booked or paid.',
   // B0-04 (BF A.1)
   submitWaitsForWon: 'Waiting for Won - Payment Received in Bitrix. You can keep preparing.',
   // DA-289
-  lockedNote: 'Submitted details are locked. To change them, Accounts must return the booking; then use Fix and send again.',
-  sellingTotalCallout: 'One selling total for the whole booking (one bill). Purchase, Flight and the Visa & Passport desk never see it.',
-  identityCallout: 'Private identity details: visible only to Sales on this deal, the branch Manager, and the assigned Flight or Visa & Passport colleague.',
-  domesticNoIdentity: 'No date of birth, passport or ID document is asked for this booking.',
-  visaWaitingCallout: 'Recorded now. While the Visa & Passport desk is not launched, this service waits and still counts as outstanding.',
-  submitCallout: 'Submitting freezes this accepted version and creates one task per service, once. It does not book anything or approve spending.',
-  billingVerifiedNote: 'Accounts verified these billing details. Ask Accounts to change them.',
+  lockedNote: 'Submitted details are locked. Accounts must return the booking before you fix and resend.',
+  sellingTotalCallout: 'One selling price and 1 bill for the whole booking. Purchase, Flight and Visa never see it.',
+  identityCallout: 'Only this Deal\'s Sales, Manager and assigned Flight or Visa see these.',
+  domesticNoIdentity: 'No date of birth, passport or ID is needed for this booking.',
+  visaWaitingCallout: 'Saved now, but waits until the Visa desk starts. It still counts as open.',
+  submitCallout: 'Submitting locks this version and creates 1 task per service. It does not book anything or approve spending.',
+  billingVerifiedNote: 'Accounts checked these billing details. Ask Accounts to change them.',
   // B0-16
   notInstalled: 'Booking is not switched on here yet.',
   // G-09
-  conflict: 'Not saved: {name} changed this at {time}. What you typed is still here. Copy what you need, then load the latest version.',
-  conflictUnknown: 'Not saved. Someone saved this draft after you opened it. Your typed values are still on screen; copy what you need, then load the latest draft.',
+  conflict: 'Not saved. {name} changed this at {time}. Copy what you typed, then load the latest version.',
+  conflictUnknown: 'Not saved. Someone else changed this draft. Copy what you typed, then load the latest draft.',
   // B1.2 three steps (freeze note §2.1)
-  unsavedInSections: 'You have unsaved changes in: {sections}. Save or undo them first.',
+  unsavedInSections: 'Save or undo changes in: {sections}.',
   sectionSaveReport: 'Saved: {saved}. Not saved: {refused}. Not tried: {skipped}.',
-  noHotelYet: 'No hotel yet. Add a hotel, or continue if this booking has no hotel.',
+  noHotelYet: 'No hotel yet. Add one, or continue without a hotel.',
   /** {reference} {versionNo} {date}: the booking came from an accepted quotation. */
   // BR-09
   acceptanceFromQuotation: 'Customer said yes to quotation {reference}, version {versionNo}, on {date}.',
-  acceptanceFromQuotationFile: 'Open the written OK',
+  acceptanceFromQuotationFile: 'Open written OK',
   identityAskedLater: 'Passport details are asked in step 3.',
 } as const;
 
@@ -2486,7 +2500,7 @@ export const BOOK_NOW_TEXT = {
 export const BOOK_SUBMIT_DIALOG_TEXT = {
   title: 'Submit this booking?',
   body: ['The details lock and each team gets a task for its service.', 'Nothing is booked or paid yet, and the customer is not contacted.'],
-  confirmLabel: 'Submit booking and create tasks',
+  confirmLabel: 'Submit booking',
   cancelLabel: 'Go back',
 } as const;
 
@@ -2512,7 +2526,7 @@ export type IdProofStatus = 'pending_upload' | 'stored' | 'failed';
 export const ID_PROOF_STATUSES = ['pending_upload', 'stored', 'failed'] as const satisfies readonly IdProofStatus[];
 export const ID_PROOF_STATUS_LABEL: Record<IdProofStatus, string> = {
   pending_upload: 'Uploading',
-  stored: 'Attached',
+  stored: 'Uploaded',
   failed: 'Upload failed: remove it and upload again',
 };
 
@@ -2555,12 +2569,12 @@ export const ID_PROOF_COPY_STATUSES = ['pending', 'unknown', 'sent', 'failed', '
 export type IdProofCopyStatus = (typeof ID_PROOF_COPY_STATUSES)[number];
 
 export const ID_PROOF_COPY_STATUS_TEXT: Record<IdProofCopyStatus, string> = {
-  pending: 'Waiting to be copied to the Bitrix deal.',
-  unknown: 'Bitrix did not answer clearly. The CRM checks the Bitrix deal before it tries again, so nothing is copied twice.',
-  sent: 'Copied to the Bitrix deal.',
-  failed: 'Not copied to the Bitrix deal.',
-  cancelled: 'Not copied: the proof was removed, or the deal left the Bitrix sync before it was sent.',
-  needs_manual_check: 'The CRM could not tell five times in a row whether the file reached the Bitrix deal, so it stopped trying. The Super Admin checks the deal in Bitrix and tries again.',
+  pending: 'Waiting to be copied to the Bitrix Deal.',
+  unknown: 'Bitrix did not answer clearly, so the CRM checks before trying again.',
+  sent: 'Copied to the Bitrix Deal.',
+  failed: 'Not copied to the Bitrix Deal.',
+  cancelled: 'Not copied because the proof or the Deal was removed first.',
+  needs_manual_check: 'The CRM stopped after 5 tries. The Super Admin checks Bitrix and tries again.',
 };
 
 /** BI-08: short status chips for staff on the booking; the full ID_PROOF_COPY_STATUS_TEXT stays for the Super Admin (Bitrix connection → ID-proof copies). */
@@ -2570,35 +2584,35 @@ export const ID_PROOF_COPY_CHIP_TEXT: Record<IdProofCopyStatus, string> = {
   sent: 'Copied to Bitrix',
   failed: 'Not copied to Bitrix',
   cancelled: 'Not copied to Bitrix',
-  needs_manual_check: 'Needs an admin check',
+  needs_manual_check: 'Needs Super Admin check',
 };
 
 /** Why a copy is not done yet (job codes, worker codes). Unknown codes fall back by prefix, then to a general line. */
 export const ID_PROOF_COPY_REASON_TEXT: Record<string, string> = {
-  prior_files_lost: 'Files that were on the Bitrix deal before are gone. Copying stopped for safety; the Super Admin must check Bitrix first.',
+  prior_files_lost: 'Files on the Bitrix Deal are gone, so copying stopped. Super Admin must check Bitrix first.',
   bitrix_auth_failed: 'Bitrix refused the CRM’s sign-in for copying. The Super Admin must check the Bitrix connection.',
   rate_limited: 'Bitrix asked the CRM to slow down. It tries again on its own.',
-  deal_not_found: 'The Bitrix deal could not be found.',
+  deal_not_found: 'The Bitrix Deal was not found.',
   file_unavailable: 'The stored proof could not be read. It tries again on its own.',
-  file_changed: 'The stored proof no longer matches the uploaded file. Upload it again.',
-  file_facts_unavailable: 'A new file is on the Bitrix deal, but the CRM could not open it to confirm it is this proof. The CRM checks again and never sends it twice.',
-  new_file_not_matched: 'A new file is on the Bitrix deal, but its content did not match this proof (it may be another upload, or Bitrix sent something else). The CRM will not send it again. The Super Admin should open the Bitrix deal and check; if this proof is not there, add it in Bitrix by hand, because Try again only checks again.',
-  not_found_on_read_back: 'The file was not on the Bitrix deal after the last try. It tries again.',
-  not_visible_after_send: 'The file was sent, but Bitrix did not show it yet. The CRM checks again.',
-  read_back_not_found: 'The Bitrix deal could not be read after sending. The CRM checks again.',
-  read_back_failed: 'The Bitrix deal could not be read after sending. The CRM checks again.',
-  answer_unexpected: 'Bitrix gave an unexpected answer. The CRM checks the deal before trying again.',
+  file_changed: 'Saved proof no longer matches the uploaded file. Upload it again.',
+  file_facts_unavailable: 'The CRM could not check the new Bitrix file. It checks again and never sends twice.',
+  new_file_not_matched: 'A new Bitrix Deal file does not match this proof. Super Admin must check Bitrix. If the proof is missing, add it in Bitrix by hand.',
+  not_found_on_read_back: 'File was not on the Bitrix Deal after the last try. It tries again.',
+  not_visible_after_send: 'File was sent, but Bitrix does not show it yet. The CRM checks again.',
+  read_back_not_found: 'Bitrix Deal could not be read after sending. The CRM checks again.',
+  read_back_failed: 'The Bitrix Deal could not be read after sending. The CRM checks again.',
+  answer_unexpected: 'Bitrix gave an unclear answer. The CRM checks the Deal before trying again.',
   bitrix_refused: 'Bitrix refused the file.',
-  body_invalid: 'The copy was stopped before sending because the deal field did not look as expected.',
-  bitrix_target_invalid: 'The Bitrix deal field for ID proofs is not set up as expected. The Super Admin must check it.',
+  body_invalid: 'The copy was stopped before sending because the Deal field did not look as expected.',
+  bitrix_target_invalid: 'The Bitrix ID proof field is not set up right. The Super Admin must check it.',
   write_credential_missing: 'The Bitrix connection for copying is not set up.',
   config_unavailable: 'The copy settings could not be read. It tries again on its own.',
 };
 const ID_PROOF_COPY_REASON_PREFIX_TEXT: Record<string, string> = {
-  read_: 'The Bitrix deal could not be read. It tries again on its own.',
-  answer_: 'Bitrix did not answer clearly. The CRM checks the Bitrix deal before it tries again.',
+  read_: 'Bitrix Deal could not be read. It tries again on its own.',
+  answer_: 'Bitrix did not answer clearly. The CRM checks the Bitrix Deal before trying again.',
 };
-const ID_PROOF_COPY_REASON_FALLBACK = 'The copy did not finish. Try again, or ask the Super Admin.';
+const ID_PROOF_COPY_REASON_FALLBACK = 'Copy did not finish. Try again or ask the Super Admin.';
 
 /** Plain words for a job's last code; null when there is none. Never echoes the code itself. */
 export function idProofCopyReasonText(code: string | null): string | null {
@@ -2660,16 +2674,16 @@ export interface IdProofCopyAlertsView {
 export const ID_PROOF_COPY_TEXT = {
   title: 'Bitrix copy', // DA-284
   retry: 'Try again',
-  retried: 'The copy will be tried again shortly. Nothing else changed.',
-  retriedChecking: 'The CRM will check the Bitrix deal first, then copy only if the file is not there.',
+  retried: 'Copy will be tried again soon',
+  retriedChecking: 'CRM checks Bitrix first, then copies if the file is missing.',
   askSuperAdmin: 'Only the Super Admin can try this copy again.',
-  switchOff: 'Copying to Bitrix is switched off. The Super Admin switches it on again after checking Bitrix.',
+  switchOff: 'Copying to Bitrix is off until the Super Admin checks Bitrix.',
   alertsTitle: 'Bitrix copy stopped',
   /** Super Admin: what to do with an open alert. */
-  alertsHelp: 'Copying stopped on its own because files on a Bitrix deal went missing. Check that Deal in Bitrix, then switch copying on again with a reason.',
+  alertsHelp: 'Copying stopped because files went missing in Bitrix, so check that Deal.',
   noAlerts: 'No automatic stops.',
-  manualChecksTitle: 'Copies to check by hand',
-  manualChecksHelp: 'Open the Bitrix deal and look at the "Aadhar and Passports" field. Then press Try again: the CRM reads the deal first and sends the file only if it is not there.',
+  manualChecksTitle: 'Copies to check',
+  manualChecksHelp: 'Check the "Aadhar and Passports" field in Bitrix, then press Try again.',
   noManualChecks: 'Nothing to check by hand.',
 } as const;
 
@@ -2686,20 +2700,26 @@ export interface TravellerIdProofRemoveResult {
 
 export const ID_PROOF_TEXT = {
   // BI-01
-  callout: 'Attach a photo or PDF of an ID for each adult (Aadhaar or another ID). Do not type ID numbers.',
-  uploaded: 'Identity proof attached. Only the people who need it can open it.',
-  alreadyUploaded: 'This file was already attached.',
-  removed: 'Identity proof removed for this traveller.',
+  callout: 'Upload an ID photo or PDF for each adult. Do not type ID numbers.',
+  uploaded: 'ID proof uploaded. Only the people who need it can open it.',
+  alreadyUploaded: 'This file was already uploaded.',
+  removed: 'ID proof removed for this passenger.',
   rejected: 'File not accepted: PDF, JPG, PNG or WebP up to 4 MB.',
-  limit: 'This traveller already has 4 identity-proof files. Remove one first.',
-  travellerChanged: 'This traveller was changed or removed after the page loaded. Nothing was uploaded. Reload the page and attach the file again.',
-  stillUploading: 'This file is still uploading from your earlier click. Reload the page in a moment to see it.',
-  dealRemoved: 'This Deal was removed in Bitrix; files can’t be changed.',
+  limit: 'This passenger already has 4 ID proof files. Remove one first.',
+  travellerChanged: 'This passenger was changed or removed meanwhile. Reload the page and upload the file again.',
+  stillUploading: 'This file is still uploading. Reload the page soon to see it.',
+  dealRemoved: 'This Deal was removed in Bitrix, so files cannot change.',
   /** D3-3: after a passengers save, for a traveller whose name changed (the database detaches its proofs). {name} = the new name. */
-  detachedOnRename: 'ID proof removed because the name changed — attach it again for {name}.',
+  detachedOnRename: 'ID proof removed because the name changed. Upload it again for {name}.',
+  /** Batch 1 release 2: the same note while a fix or a change is open. {name} = the new name. */
+  replacedWhenApproved:
+    'Accepted booking ID files stay until approval. The ID uploaded before the name change was removed. Upload the new ID for {name}.',
+  /** Batch 1 release 2: "Remove" on a file of the accepted booking while a fix or a change is open. */
+  acceptedFileKept:
+    'This ID file stays until this is approved or submitted. Upload the new ID here first.',
   consentLabel: 'Customer agreed to share this ID for this booking',
   // BI-04
-  consentRequired: 'Tick the customer’s agreement first. Nothing was uploaded.',
+  consentRequired: 'Tick the customer\'s agreement first. Nothing was uploaded.',
 } as const;
 
 /** One traveller of a department task with its stored identity proofs (traveller_id_proofs_for_task). */
@@ -2766,7 +2786,7 @@ export const VISA_APPLICATION_STATES = [
   'withdrawn',
 ] as const satisfies readonly VisaApplicationState[];
 export const VISA_APPLICATION_STATE_LABEL: Record<VisaApplicationState, string> = {
-  docs_pending: 'Documents pending',
+  docs_pending: 'Waiting for documents',
   submitted: 'Submitted (reference recorded)',
   decision_pending: 'Waiting for decision',
   issued: 'Issued',
@@ -2814,7 +2834,7 @@ export const DEPARTMENT_EVIDENCE_KINDS = [
   'e_ticket',
 ] as const satisfies readonly DepartmentEvidenceKind[];
 export const DEPARTMENT_EVIDENCE_KIND_LABEL: Record<DepartmentEvidenceKind, string> = {
-  applicant_document: 'Applicant document',
+  applicant_document: 'Passenger document',
   fee_receipt: 'Fee receipt',
   authority_outcome: 'Authority outcome document',
   direct_payment_proof: 'Direct payment proof',
@@ -2906,17 +2926,17 @@ export const VISA_TASK_STATUS_LABEL: Record<DepartmentTaskStatus, string> = {
   not_started: 'Not taken',
   in_progress: 'In progress',
   supplier_confirmed: 'Confirmed',
-  completed: 'Completed',
+  completed: 'Done',
 };
 
 export const VISA_TEXT = {
   // V-01
-  notLaunched: 'The Visa desk is not started yet. Tasks appear once it is switched on.',
+  notLaunched: 'The Visa desk has not started yet. Tasks show once it is switched on.',
   /** Batch 4 (DA-255 pattern): the desk switch could not be read; never shown as "not started". */
-  launchUnknown: 'The CRM could not read whether the Visa desk is switched on, so it shows as Unknown. Unknown is not Off. Tasks already made are listed below. Reload the page; if it stays Unknown, tell your admin.', // DA-285
-  privateDocuments: 'Private applicant documents: Visa & Passport desk and branch Manager only.',
-  outcomeNeedsDocument: 'A fee receipt or reference never proves issue. Upload the authority’s outcome document.',
-  notVisible: 'This task is not available to you. It may not exist, or you may not have access.',
+  launchUnknown: 'Visa desk status is not known. That is not Off. Reload the page, or tell your Super Admin.', // DA-285
+  privateDocuments: 'Private passenger documents: Visa and Manager only.',
+  outcomeNeedsDocument: 'Upload the authority’s outcome document. A fee receipt never proves issue.',
+  notVisible: 'No access to this task, or it does not exist.',
 } as const;
 
 /** visa_application_update / visa_application_set_state result. */
@@ -2974,7 +2994,7 @@ export const EXPENSE_STATUS_LABEL: Record<ExpenseStatus, string> = {
   draft: 'Draft',
   submitted: 'Sent to Accounts',
   // A-21
-  accepted: 'Accepted (recorded only; not approved for payment)',
+  accepted: 'Accepted · not approved for payment',
   returned: 'Returned by Accounts',
 };
 
@@ -3041,9 +3061,9 @@ export interface DepartmentCostSaveResult {
 export const DEPARTMENT_COST_TEXT = {
   // P-05, F-01 (§14 #7: no batch codes)
   purchasePlaceholder: 'Costs are recorded in the supplier work.',
-  flightOverLimit: 'Company can pay directly up to ₹50,000 per purchase. Above that, choose “Not yet”: it goes through a supplier payment request.',
-  companyFeeNote: 'This is an expense record for Accounts review. It does not approve or make a payment.',
-  sentToAccounts: 'Sent to Accounts. A different Accounts person reviews it. This is not a payment approval.',
+  flightOverLimit: 'Company can pay directly up to ₹50,000 per purchase. Above that, choose "Not yet" to send a payment request.',
+  companyFeeNote: 'An expense record for Accounts. It does not approve or make a payment.',
+  sentToAccounts: 'Sent to Accounts for review. This is not a payment approval.',
 } as const;
 
 // ---------------------------------------------------------------------------
@@ -3192,12 +3212,12 @@ export const PREFILL_FIELD_LABEL: Record<PrefillFieldCode, string> = {
 };
 
 export const PREFILL_MARK_STATE_TEXT: Record<PrefillMarkState, string> = {
-  from_bitrix: 'From Bitrix, not checked yet',
+  from_bitrix: 'From Bitrix · not checked',
   // DA-161: one wording per state, in the panel and the inline details.
-  kept: 'From Bitrix, saved, not checked',
+  kept: 'From Bitrix · saved, not checked',
   checked: 'From Bitrix, checked',
-  changed: 'Changed by staff after filling from Bitrix',
-  replaced_by_quotation: 'Replaced by the accepted quotation',
+  changed: 'Changed by staff',
+  replaced_by_quotation: 'Replaced by quotation',
 };
 
 export const PREFILL_SKIP_TEXT: Record<PrefillSkipReason, string> = {
@@ -3205,11 +3225,11 @@ export const PREFILL_SKIP_TEXT: Record<PrefillSkipReason, string> = {
   date_order: 'The end date would be before the start date.',
   mobile_format: 'The Bitrix mobile is not a 10-digit Indian mobile number.',
   contact_name_missing: 'A contact name is needed first.',
-  contact_needs_mobile_or_email: 'A contact needs a mobile number or an email.',
+  contact_needs_mobile_or_email: 'A contact needs a phone number or an email.',
   not_allowed: 'Only staff who can see the price can copy Booking Notes.',
   // DA-166 (shown after "{field} not filled:" or "{field}:").
   cleared_by_staff: 'Someone cleared it on purpose.',
-  not_provable: 'The CRM cannot tell if someone cleared it on purpose. Type it in if needed.',
+  not_provable: 'It may have been cleared on purpose. Type it if needed.',
   accepted_quotation: 'The accepted quotation sets this value.',
   fill_failed: 'Bitrix details could not be filled. Type them in.',
 };
@@ -3225,11 +3245,11 @@ export const PREFILL_TEXT = {
   use: 'Use Bitrix value',
   useAll: 'Use Bitrix values',
   markChecked: 'Mark checked',
-  unavailable: 'Bitrix values are not available for this Deal yet. Type the details instead.',
-  notesReference: 'Booking Notes from Bitrix, for reference. They are not copied into the booking.',
-  notesHidden: 'Booking Notes from Bitrix are shown only to staff who can see the price.',
+  unavailable: 'Bitrix values are not available yet, so type the details.',
+  notesReference: 'Bitrix Booking Notes are for reference and not copied into the booking.',
+  notesHidden: 'Only staff who can see the price see Bitrix Booking Notes.',
   /** DEC-45: any known Bitrix Customer Type means a business booking. */
-  customerTypeNote: 'Bitrix has a Customer Type for this customer, so "Booking for" can be filled as a business. Check it before you continue.',
+  customerTypeNote: 'Bitrix has a Customer Type, so check "Booking for" before you continue.',
   contactUnconfirmed: 'A contact filled from Bitrix stays unconfirmed until you confirm it with the customer.',
   appliedNone: 'Nothing was filled from Bitrix.',
   /** {fields}: the applied field labels. */
@@ -3253,26 +3273,26 @@ export type B12SwitchKey = (typeof B12_SWITCH_KEYS)[number];
 
 export const B12_SWITCH_TEXT: Record<B12SwitchKey, { title: string; detail: string; onNote: string; offNote: string }> = {
   bitrix_trip_facts_read: {
-    title: 'Read trip facts from Bitrix',
+    title: 'Bitrix trip details',
     // DA-174
-    detail: 'Reads Booking Notes, traveller count, tour dates, Customer Type and the linked contact from Bitrix for bookings. Read only: nothing is written to Bitrix. “Fill new bookings from Bitrix” needs this switch on.',
+    detail: 'Reads Booking Notes, passenger count, tour dates, Customer Type and contact from Bitrix. Nothing is written to Bitrix. “Fill from Bitrix” needs this on.',
     // S-12 / DA-257: "Staff still choose" is false while the fill switch is on.
-    onNote: 'Reads Bitrix trip facts from now on. Nothing is written to Bitrix.',
-    offNote: 'Bitrix trip facts are no longer read. Values already used stay as they are.',
+    onNote: 'Reads Bitrix trip details from now on and writes nothing to Bitrix.',
+    offNote: 'Bitrix trip details are no longer read. Values already used stay.',
   },
   lead_intake_unowned: {
     // S-13 / DA-257
-    title: 'Bring in leads whose Bitrix owner is not a CRM salesperson',
-    detail: 'Leads whose Bitrix owner is not a CRM salesperson come into the CRM and wait for an owner. Off: they are skipped.',
-    onNote: 'Leads whose Bitrix owner is not a CRM salesperson now come in and wait for an owner.',
-    offNote: 'New leads without a CRM salesperson are skipped again. Leads already in the CRM stay.',
+    title: 'Bring in Leads whose Bitrix owner is not a CRM salesperson',
+    detail: 'On brings in Leads whose Bitrix owner is not a CRM salesperson. They wait for a Sales owner. Off skips them.',
+    onNote: 'Leads whose Bitrix owner is not in the CRM now come in.',
+    offNote: 'New Leads with no Sales owner are skipped, and existing Leads stay.',
   },
   bitrix_id_proof_copy: {
     // S-14 / DA-257
-    title: 'Copy ID proofs to the Bitrix deal',
-    detail: 'Adds each ID proof stored from now on to the “Aadhar and Passports” field of the linked Bitrix deal. It only adds files; it never deletes or replaces files in Bitrix. Proofs stored earlier are not copied. Switching on closes any open automatic stops, with your reason.',
-    onNote: 'ID proofs stored from now on are copied to the Bitrix deal. Any open automatic stops are now closed with your reason.',
-    offNote: 'Copying is off. Nothing more is sent to Bitrix; files already there stay.',
+    title: 'Copy ID proofs',
+    detail: 'Copies each new ID proof to the “Aadhar and Passports” field of the Bitrix Deal. It only adds files. Older proofs are not copied. Switching on closes any open automatic stops.',
+    onNote: 'New ID proofs are now copied to the Bitrix Deal. Any open automatic stops are now closed.',
+    offNote: 'Copying is off. Nothing more goes to Bitrix, and files already there stay.',
   },
 };
 
@@ -3326,9 +3346,9 @@ export const B12_SWITCH_LIMITS = { reason: { min: 10, max: 500 } } as const;
 
 export const B12_SWITCH_ACTION_TEXT = {
   unchanged: 'It was already {state}. Nothing changed.',
-  reasonHint: 'Say why, in 10 to 500 characters. It is kept in the audit log.',
+  reasonHint: 'Say why in 10 to 500 characters. It is kept on record.',
   approvalNote: 'Switching this on in the live CRM needs the owner\'s approval first.',
-  requeued: '{requeued} Leads were handed back to the sync; {notRequeued} more will be picked up by the next full Lead check.',
+  requeued: '{requeued} Leads sent back for a Bitrix update. {notRequeued} more come in the next full Lead check.',
 } as const;
 
 // Issues batch 6 (contract 6.1): the pricing model of a booking (1 = package, 2 = price per service).

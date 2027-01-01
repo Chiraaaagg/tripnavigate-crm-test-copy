@@ -11,6 +11,7 @@ import { Input } from '@/components/ui/input';
 import { Notice } from '@/components/ui/notice';
 import { Select } from '@/components/ui/select';
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { VISA_TEXT } from '@/modules/visa/contracts';
 import { formOf, VF, type VisaWorkActions } from './actions';
 import { applicantChips, Chips } from './bits';
 import { normalisePassport, PASSPORT_PATTERN, whenText } from './format';
@@ -99,7 +100,7 @@ function PassportLine({ a, working }: { a: VisaApplicant; working: boolean }) {
   if (a.passport) {
     return <span className="font-mono text-[0.8125rem] tracking-wide text-copy">{a.passport.number ? `Passport ${a.passport.number}` : 'Passport no. not recorded'}</span>;
   }
-  return <span className="text-[0.8125rem] text-quiet">{working ? 'Passport no. not recorded' : 'Passport shown to the assigned executive'}</span>;
+  return <span className="text-[0.8125rem] text-quiet">{working ? 'Passport no. not recorded' : VISA_TEXT.passportHidden}</span>;
 }
 
 /*
@@ -114,13 +115,13 @@ function TravellerChanged({ ctx, a }: { ctx: WorkCtx; a: VisaApplicant }) {
     <div className="mt-[0.25rem] flex flex-col gap-1.5">
       <Notice tone="warning" role="none" className="px-2.5 py-2 text-sm">
         <p>
-          The booking changed this traveller: {a.travellerChanged.was ?? 'no name'} → {a.travellerChanged.now ?? 'no name'}. Check the documents before applying.
+          Booking changed this passenger from {a.travellerChanged.was ?? 'no name'} to {a.travellerChanged.now ?? 'no name'}, so check documents first.
         </p>
       </Notice>
       {a.can.confirmTraveller ? (
         <div>
           <Button size="sm" loading={cmd.pending} onClick={() => cmd.send((rid) => formOf(appTarget(ctx.ws, a), rid))}>
-            OK, checked<span className="sr-only"> for {nameOf(a)}</span>
+            Mark checked<span className="sr-only"> for {nameOf(a)}</span>
           </Button>
         </div>
       ) : null}
@@ -197,7 +198,7 @@ function ReadRow({ ctx, a, onEdit, editingOther }: { ctx: WorkCtx; a: VisaApplic
                     Edit details
                   </DropdownMenuItem>
                 ) : null}
-                {canOther ? <DropdownMenuItem onSelect={() => ctx.open({ kind: 'otherCost', id: a.applicationId }, pencilId(a))}>Add other visa cost</DropdownMenuItem> : null}
+                {canOther ? <DropdownMenuItem onSelect={() => ctx.open({ kind: 'otherCost', id: a.applicationId }, pencilId(a))}>Add other cost</DropdownMenuItem> : null}
                 {canWithdraw ? <DropdownMenuItem onSelect={() => ctx.open({ kind: 'withdraw', id: a.applicationId }, pencilId(a))}>Withdrawn by customer</DropdownMenuItem> : null}
               </DropdownMenuContent>
             </DropdownMenu>
@@ -362,7 +363,7 @@ function EditRow({ ctx, a, draft, setDraft, onClose }: { ctx: WorkCtx; a: VisaAp
               {draft.jurisdiction === 'yes' ? (
                 <>
                   <label htmlFor={id('place')} className="text-sm font-semibold text-ink">
-                    Where the passport must be sent
+                    Send passport to
                   </label>
                   <Input
                     id={id('place')}
@@ -407,10 +408,10 @@ function EditRow({ ctx, a, draft, setDraft, onClose }: { ctx: WorkCtx; a: VisaAp
         </span>
       </TableCell>
       <TableCell className="align-top text-sm">
-        {got.length ? <ul className="m-0 flex list-none flex-col gap-1 p-0" aria-label={`Received documents of ${who}`}>{got.map(tick)}</ul> : <span className="text-quiet">{a.documents.length ? 'None yet' : 'No document list set'}</span>}
+        {got.length ? <ul className="m-0 flex list-none flex-col gap-1 p-0" aria-label={`Documents received of ${who}`}>{got.map(tick)}</ul> : <span className="text-quiet">{a.documents.length ? 'None yet' : 'No document list set'}</span>}
       </TableCell>
       <TableCell className="align-top text-sm">
-        {missing.length ? <ul className="m-0 flex list-none flex-col gap-1 p-0" aria-label={`Not received documents of ${who}`}>{missing.map(tick)}</ul> : <span className="text-quiet">{a.documents.length ? 'None' : 'Add the documents'}</span>}
+        {missing.length ? <ul className="m-0 flex list-none flex-col gap-1 p-0" aria-label={`Documents missing for ${who}`}>{missing.map(tick)}</ul> : <span className="text-quiet">{a.documents.length ? 'None' : 'Add the documents'}</span>}
         <span className="mt-1.5 flex gap-3">
           <Button id={id('upload')} variant="link" size="sm" onClick={() => ctx.open({ kind: 'uploadDoc', id: a.applicationId }, id('upload'))}>
             Upload<span className="sr-only"> a document for {who}</span>
@@ -426,7 +427,7 @@ function EditRow({ ctx, a, draft, setDraft, onClose }: { ctx: WorkCtx; a: VisaAp
           className={small}
           value={draft.remark}
           maxLength={300}
-          aria-label={`Remark for ${who}`}
+          aria-label={`Remarks for ${who}`}
           invalid={!!err('remark', 'Use at most 300 characters.')}
           onChange={(e) => set({ remark: e.currentTarget.value })}
         />
@@ -490,7 +491,7 @@ export function PassengersCard({ ctx, rows, initialEditId = null }: { ctx: WorkC
           <div className="min-w-0">
             <CardTitle id={`visa-pax-${ctx.ws.taskId}`}>Passengers and documents</CardTitle>
             <CardDescription>
-              {isPassportTask(ctx.ws) ? 'Documents, appointment date and passport number for each applicant.' : 'Documents, appointment date and passport number for each passenger.'}
+              {isPassportTask(ctx.ws) ? 'Documents, appointment date and passport number for each passenger.' : 'Documents, appointment date and passport number for each passenger.'}
               {ctx.working ? ' Use Edit to change a row. Ready passengers are copied to Appointment.' : ''}
             </CardDescription>
           </div>
@@ -502,15 +503,15 @@ export function PassengersCard({ ctx, rows, initialEditId = null }: { ctx: WorkC
         ) : null}
         {editing ? (
           <p id={`pax-one-${ctx.ws.taskId}`} className="sr-only">
-            Another passenger is being edited. Opening this one closes it without saving.
+            Opening this one closes the other passenger without saving.
           </p>
         ) : null}
         {rows.length === 0 ? (
           <div className="px-4.5 pb-4">
-            <Notice tone="warning">No passengers came with this task. Ask Sales to check the booking.</Notice>
+            <Notice tone="warning">No passengers. Ask Sales to check.</Notice>
           </div>
         ) : (
-          <Table label="Passengers and documents table, scrolls sideways on small screens" wrapperClassName="rounded-b-card" className="min-w-[56rem] table-fixed">
+          <Table label="Passengers and documents table, scrolls sideways" wrapperClassName="rounded-b-card" className="min-w-[56rem] table-fixed">
             <TableCaption className="caption-top border-b border-line py-3 text-left font-medium text-copy">
               {plural(rows.length, 'passenger')} · {ready} ready for Appointment
             </TableCaption>
@@ -518,9 +519,9 @@ export function PassengersCard({ ctx, rows, initialEditId = null }: { ctx: WorkC
               <TableRow className="hover:bg-transparent">
                 <TableHead className="w-[22%]">Passenger</TableHead>
                 <TableHead className="w-40">Appointment date</TableHead>
-                <TableHead className="w-[19%]">Received documents</TableHead>
-                <TableHead className="w-[19%]">Not received documents</TableHead>
-                <TableHead>Remark</TableHead>
+                <TableHead className="w-[19%]">Documents received</TableHead>
+                <TableHead className="w-[19%]">Documents missing</TableHead>
+                <TableHead>Remarks</TableHead>
                 <TableHead className="w-32 text-center">Edit</TableHead>
               </TableRow>
             </TableHeader>

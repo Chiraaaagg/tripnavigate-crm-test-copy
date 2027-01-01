@@ -9,20 +9,19 @@ export default async function SessionExpiredPage() {
   // Rendered per request so the CSP nonce is applied.
   await connection();
   return (
-    <AuthCard title="Your session has ended">
+    <AuthCard title="Session ended">
       <div className="message info" role="status">
-        Your session has expired or was ended. No CRM data is available to it.
+        Your session ended. Sign in again.
       </div>
       <p>Sessions end for security when:</p>
       <ul>
-        <li>you have been inactive for a while, or the session reached its maximum length, even while active;</li>
-        <li>you, on any device, chose “Sign out of all devices”;</li>
-        <li>your administrator started authenticator recovery for your account;</li>
+        <li>you were inactive, or the session reached its time limit;</li>
+        <li>you, on any device, chose “Sign out everywhere”;</li>
+        <li>your Super Admin started an authenticator reset for your account;</li>
         <li>your account was deactivated.</li>
       </ul>
       <p>
-        Any change you had not saved was not recorded. Sign in again with your password and authenticator app to
-        continue. If your account is under recovery or deactivated, you will see what to do next after signing in.
+        Unsaved changes were not kept, so sign in again to continue.
       </p>
       <Link className="button" href="/sign-in">
         Sign in again

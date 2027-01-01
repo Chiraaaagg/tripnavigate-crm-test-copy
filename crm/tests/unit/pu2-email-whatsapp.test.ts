@@ -12,7 +12,7 @@ import { buildSupplierEmailDraft, draftAsText, draftAsWhatsApp, nightRatesLine }
 
 vi.mock('@/modules/identity/server/session', () => ({ requireStaff: vi.fn() }));
 vi.mock('@/lib/supabase/admin', () => ({ createSupabaseAdminClient: () => ({}) }));
-vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
+vi.mock('next/cache', () => ({ revalidatePath: vi.fn(), refresh: vi.fn() }));
 
 const { initialSupplierId, recordBlockedReason, senderLine } = await import('@/views/purchase/email-drawer');
 
@@ -77,7 +77,7 @@ describe('sender line', () => {
 
   it('switch Off: send from your own e-mail, then "Mark as sent"; what happens when sending is on', () => {
     expect(senderLine(false, MAILBOX, REPLY_TO)).toBe(
-      `E-mails are not sent from the CRM yet. Send it from your own e-mail, then press “Mark as sent”. When sending is switched on, the CRM sends from ${MAILBOX} and replies come to ${REPLY_TO}.`,
+      `Send it from your own email, then mark it as sent. When switched on, the CRM sends from ${MAILBOX} with replies to ${REPLY_TO}.`,
     );
     expect(senderLine(false, MAILBOX, REPLY_TO)).not.toContain('—');
   });

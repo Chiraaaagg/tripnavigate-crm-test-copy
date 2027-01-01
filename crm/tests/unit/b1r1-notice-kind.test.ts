@@ -22,14 +22,14 @@ describe('task_moved_away', () => {
 
   it('names the service', () => {
     expect(text({ dealReference: 'SYN-JOD-001', department: 'purchase', serviceType: 'hotel', serviceName: 'Example Lake Hotel' })).toBe(
-      'Example Lake Hotel was moved to another person by the Manager.',
+      'Manager moved Example Lake Hotel to someone else.',
     );
   });
 
   it('without a service name it names the Deal and the work', () => {
-    expect(text({ dealReference: 'SYN-JOD-001', department: 'purchase' })).toBe('SYN-JOD-001 purchase work was moved to another person by the Manager.');
-    expect(text({ dealReference: 'SYN-JOD-001', department: 'purchase', serviceName: '   ' })).toBe('SYN-JOD-001 purchase work was moved to another person by the Manager.');
-    expect(text({ dealReference: 'SYN-JOD-001' }, null)).toBe('SYN-JOD-001 work was moved to another person by the Manager.');
+    expect(text({ dealReference: 'SYN-JOD-001', department: 'purchase' })).toBe('Manager moved SYN-JOD-001 purchase work to someone else.');
+    expect(text({ dealReference: 'SYN-JOD-001', department: 'purchase', serviceName: '   ' })).toBe('Manager moved SYN-JOD-001 purchase work to someone else.');
+    expect(text({ dealReference: 'SYN-JOD-001' }, null)).toBe('Manager moved SYN-JOD-001 work to someone else.');
   });
 
   it('no migration of the release names the kind or writes a notice', () => {

@@ -12,7 +12,7 @@ import type { ChangeDepartment, ChangeHistoryView, ChangeModeView, ChangeRequest
 
 const DEPARTMENTS: readonly ChangeDepartment[] = ['purchase', 'flight', 'visa', 'sales', 'accounts'];
 const department = (d: string): ChangeDepartment => ((DEPARTMENTS as readonly string[]).includes(d) ? (d as ChangeDepartment) : 'purchase');
-const who = (name: string | null) => name ?? 'A former staff member';
+const who = (name: string | null) => name ?? 'Former staff';
 
 export function dealChangesView(d: DealChangeRequests): DealChangeRequestsView {
   return {

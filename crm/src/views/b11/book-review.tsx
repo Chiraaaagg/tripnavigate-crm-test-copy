@@ -76,7 +76,7 @@ function ChecklistLines({ items, stepHrefs, tone }: { items: BookChecklistItem[]
                 <span className="sr-only"> ({BOOK_STEP_LABEL[item.step]})</span>
               </a>
               {': '}
-              {item.travellerSeqs.length > 0 ? `traveller ${item.travellerSeqs.join(', ')}: ` : ''}
+              {item.travellerSeqs.length > 0 ? `passenger ${item.travellerSeqs.join(', ')}: ` : ''}
               {item.text}
             </span>
           </li>
@@ -109,13 +109,13 @@ export function ReviewStep({
   const submitBlockedReason = !version
     ? 'Start the booking draft first.'
     : view.dealNotActive
-      ? 'This deal is lost or rejected in Bitrix, so the booking cannot be submitted.'
+      ? 'This Deal is lost or rejected in Bitrix, so the booking cannot be submitted.'
       : stageWaiting && blocking.length === 1
         ? 'Submission waits for the Bitrix stage “Won - Payment Received”. You can keep preparing.'
         : blocking.length > 0
           ? `${blocking.length} ${blocking.length === 1 ? 'item still blocks' : 'items still block'} submission. Fix them first.`
           : !view.canSubmit
-            ? (view.submitBlockedReason ?? 'Only the deal owner or the branch Manager can submit this booking.')
+            ? (view.submitBlockedReason ?? 'Only the Sales owner or the Manager can submit this booking.')
             : null;
   const evidence = view.evidence.filter((e) => e.status !== 'removed');
   const items = [...view.items].sort((a, b) => a.itemNo - b.itemNo);
@@ -124,14 +124,14 @@ export function ReviewStep({
       <Notice tone="info">
         <p>
           {revision
-            ? 'Saving the fixed booking replaces the returned version. Accounts checks it again; departments keep their tasks. Nothing is booked or paid.'
-            : 'Submitting freezes this accepted version and creates one task per service, once. It does not book any hotel, flight, cab, activity, visa or passport, and it does not approve spending. Accounts still reviews the booking and verifies money.'}
+            ? 'The fixed booking replaces the returned one, and Accounts checks it again. Nothing is booked or paid.'
+            : 'Submitting locks this version and creates 1 task per service. It books nothing and approves no spending.'}
         </p>
       </Notice>
 
       <section aria-labelledby="review-blockers-heading" className="flex flex-col gap-3">
         <h4 id="review-blockers-heading" className="m-0 flex flex-wrap items-center gap-2 text-lg font-semibold text-ink">
-          Before you can submit <span className="font-normal text-quiet">({blocking.length})</span>
+          Before you submit <span className="font-normal text-quiet">({blocking.length})</span>
         </h4>
         {blocking.length === 0 ? (
           <p className="m-0 flex items-center gap-2 text-copy">
@@ -161,7 +161,7 @@ export function ReviewStep({
           <SummaryRow label="Trip">
             {view.trip.destination ? `${view.trip.destination} · ${dateText(view.trip.start) ?? '?'} to ${dateText(view.trip.end) ?? '?'} · ${view.trip.scope === 'international' ? 'International' : 'Domestic'}` : <NotEntered />}
           </SummaryRow>
-          <SummaryRow label="Travellers">{view.travellers.length > 0 ? `${view.travellers.length} (${view.travellers.map((t) => t.fullName).join(', ')})` : <NotEntered />}</SummaryRow>
+          <SummaryRow label="Passengers">{view.travellers.length > 0 ? `${view.travellers.length} (${view.travellers.map((t) => t.fullName).join(', ')})` : <NotEntered />}</SummaryRow>
           <SummaryRow label="Services">
             {items.length > 0 ? (
               <ul className="m-0 flex list-none flex-col gap-1 p-0">
@@ -176,7 +176,7 @@ export function ReviewStep({
             )}
           </SummaryRow>
           {view.commercials ? (
-            <SummaryRow label="Final selling total" numeric>
+            <SummaryRow label="Final selling price" numeric>
               {inr(view.commercials.sellingTotalPaise) ?? <NotEntered />}
             </SummaryRow>
           ) : null}
@@ -186,7 +186,7 @@ export function ReviewStep({
             </SummaryRow>
           ) : null}
           {view.claims ? (
-            <SummaryRow label="Payments reported to Accounts" numeric>
+            <SummaryRow label="Reported payments" numeric>
               {view.claims.claims.length > 0 ? `${inr(view.claims.reportedPaise)} (not money until Accounts verifies)` : 'None reported'}
             </SummaryRow>
           ) : null}
@@ -197,12 +197,12 @@ export function ReviewStep({
 
       <section aria-labelledby="review-proof-heading" className="flex flex-col gap-3">
         <h4 id="review-proof-heading" className="m-0 text-lg font-semibold text-ink">
-          Customer acceptance of this exact version
+          Customer acceptance
         </h4>
-        <p className="m-0 text-quiet">A Bitrix stage is never acceptance proof. If anything above changes after the upload, the proof must match the new details.</p>
+        <p className="m-0 text-quiet">A Bitrix stage is never acceptance proof. If details change after upload, the proof must match them.</p>
         <QuotationSourceNote source={view.quotationSource} stale={view.checklist.some((i) => i.code === 'quote_acceptance_stale')} />
         {!view.evidenceVisible ? (
-          <Notice tone="locked">Proof files are only visible to the Sales owner, assigned Sales and the branch Manager.</Notice>
+          <Notice tone="locked">Only the Sales owner, assigned Sales and the Manager see proof files.</Notice>
         ) : evidence.length === 0 ? (
           view.quotationSource && !view.checklist.some((i) => i.code === 'quote_acceptance_stale') ? null : <p className="m-0 text-copy">No acceptance uploaded yet.</p>
         ) : (
@@ -254,7 +254,7 @@ export function ProofRow({ item, dealId, editable, action }: { item: EvidenceIte
       <div className="min-w-48 flex-1">
         <p className="m-0 font-medium wrap-anywhere text-ink">{item.fileName}</p>
         <p className={cn('m-0 text-sm', problem ? 'text-status-danger' : 'text-quiet')}>
-          {EVIDENCE_KIND_LABEL[item.kind]} · {item.sizeLabel} · {problem ? 'Upload did not finish: not stored. Remove it or upload it again.' : 'Stored'}
+          {EVIDENCE_KIND_LABEL[item.kind]} · {item.sizeLabel} · {problem ? 'Upload did not finish and nothing was stored. Remove it or upload it again.' : 'Stored'}
           {item.uploadedByYou ? ' · uploaded by you' : ''}
         </p>
       </div>
@@ -282,18 +282,18 @@ export function ProofRow({ item, dealId, editable, action }: { item: EvidenceIte
 export function AcceptanceUploadForm({ dealId, versionId, fileCount, action, initialState }: { dealId: string; versionId: string; fileCount: number; action: B11Action; initialState?: UiResult | null }) {
   const [state, formAction] = useB11Action(action, { initialState });
   if (fileCount >= EVIDENCE_MAX_FILES) {
-    return <Notice tone="info">You have uploaded the maximum of {EVIDENCE_MAX_FILES} files. Remove one to add another.</Notice>;
+    return <Notice tone="info">Maximum {EVIDENCE_MAX_FILES} files. Remove one first.</Notice>;
   }
   return (
-    <form action={formAction} noValidate aria-label="Upload the customer’s acceptance" className="flex flex-col gap-3 rounded-card border border-line bg-card px-4 py-4">
+    <form action={formAction} noValidate aria-label="Upload customer acceptance" className="flex flex-col gap-3 rounded-card border border-line bg-card px-4 py-4">
       <ResultBox
-        result={state && !state.ok && state.code === 'upload_failed' ? { ...state, message: 'The upload did not finish. The file is not stored and the form is unchanged. Try again.' } : state}
+        result={state && !state.ok && state.code === 'upload_failed' ? { ...state, message: 'Upload did not finish and nothing was stored. Try again.' } : state}
         successText="Acceptance proof stored for this version."
       />
       <input type="hidden" name="dealId" value={dealId} />
       <input type="hidden" name="versionId" value={versionId} />
       <input type="hidden" name="kind" value="acceptance_message" />
-      <Field htmlFor="bk-proof-file" label="Acceptance file" hint="Screenshot or PDF of the customer saying yes. PDF, JPG, PNG or WebP, up to 4 MB.">
+      <Field htmlFor="bk-proof-file" label="Acceptance file" hint="Customer’s yes as PDF, JPG, PNG or WebP, up to 4 MB.">
         <input
           id="bk-proof-file"
           name="file"
@@ -420,7 +420,7 @@ export function ChangeClassForm({ view, action, initialState, reloadHref }: { vi
         What kind of change is this?
       </h4>
       {version.changedFields.length > 0 ? (
-        <p className="m-0 text-copy">Changed since version {version.revisesVersionNo}: {version.changedFields.length} {version.changedFields.length === 1 ? 'field' : 'fields'}. Each changed field shows “Was:” on its step.</p>
+        <p className="m-0 text-copy">Changed since version {version.revisesVersionNo}: {version.changedFields.length} {version.changedFields.length === 1 ? 'field' : 'fields'}, each marked “Was:”.</p>
       ) : null}
       <HandForm action={formAction} noValidate className="flex flex-col gap-3">
         <ResultBox result={state} reloadHref={reloadHref} successText="Change type saved. Saving any field again clears it." />
@@ -452,7 +452,7 @@ export function ChangeClassForm({ view, action, initialState, reloadHref }: { vi
         </fieldset>
         <div>
           <PendingButton pendingLabel="Saving…" variant="secondary" disabled={!value}>
-            Save the change type
+            Save change type
           </PendingButton>
         </div>
       </HandForm>
@@ -466,7 +466,7 @@ export function DiscardRevisionForm({ view, action }: { view: BookNowView; actio
   const version = view.version!;
   return (
     <form action={formAction} noValidate className="flex flex-col gap-2">
-      <ResultBox result={state} successText="Your changes were discarded. The returned version stays as it was." />
+      <ResultBox result={state} successText="Changes discarded. The returned version stays." />
       <input type="hidden" name="dealId" value={view.dealId} />
       <input type="hidden" name="versionId" value={version.versionId} />
       <input type="hidden" name="rowVersion" value={version.rowVersion} />
@@ -474,7 +474,7 @@ export function DiscardRevisionForm({ view, action }: { view: BookNowView; actio
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-copy">Discard all changes in this fix?</span>
           <PendingButton pendingLabel="Discarding…" variant="danger">
-            Yes, discard my changes
+            Discard changes
           </PendingButton>
           <Button variant="ghost" onClick={() => setConfirming(false)}>
             Keep editing
@@ -482,7 +482,7 @@ export function DiscardRevisionForm({ view, action }: { view: BookNowView; actio
         </div>
       ) : (
         <Button variant="secondary" size="lg" className="min-h-11" onClick={() => setConfirming(true)}>
-          Discard this fix
+          Discard fix
         </Button>
       )}
     </form>

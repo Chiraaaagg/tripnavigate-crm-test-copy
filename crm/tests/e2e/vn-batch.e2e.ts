@@ -69,7 +69,7 @@ test.describe('Customer & trip from the Bitrix Deal (items 1 and 2)', () => {
     }
     await expect(card.locator('[data-slot="deal-fields-note"]')).toHaveText('Grey fields come from the Deal. To change them, change the Deal. Changes made on the Deal show here within a few minutes.');
     await expect(card.getByRole('button', { name: 'Correct' })).toHaveCount(0);
-    await expect(page.getByRole('button', { name: 'Refresh from Bitrix now' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Refresh from Bitrix' })).toHaveCount(0);
   });
 
   test('only missing values are asked; an unclassified destination asks Domestic or International', async ({ page }) => {
@@ -82,7 +82,7 @@ test.describe('Customer & trip from the Bitrix Deal (items 1 and 2)', () => {
     await expect(card.getByLabel('Trip type', { exact: true })).not.toHaveAttribute('readonly', '');
     // The Deal gave a total but no split: the counts are asked, the total stays the Deal's.
     await expect(card.getByRole('spinbutton', { name: 'Adults' })).toBeVisible();
-    await expect(card.locator('#bf-pax-total')).toContainText('Total: 4 (from the Deal)');
+    await expect(card.locator('#bf-pax-total')).toContainText('Total: 4 from the Deal.');
   });
 
   test('a split that does not add up is refused in words and the typed counts stay', async ({ page }) => {
@@ -94,7 +94,7 @@ test.describe('Customer & trip from the Bitrix Deal (items 1 and 2)', () => {
     await expect(card).toContainText('Adults, children and infants add up to 5, but the trip has 4 passengers.');
     await expect(page.locator('#pill-customer')).toHaveAttribute('data-state', 'fix');
     await expect(adults).toHaveValue('4');
-    await expect(main(page)).toContainText(/Not saved: Customer & trip/);
+    await expect(main(page)).toContainText(/Not saved: Customer and trip/);
     await adults.fill('3');
     await expect(card).not.toContainText('add up to 5');
     await expect(page.locator('#pill-customer')).not.toHaveAttribute('data-state', 'fix');
@@ -106,8 +106,8 @@ test.describe('Customer & trip from the Bitrix Deal (items 1 and 2)', () => {
     await card.getByLabel('Name', { exact: true }).fill('Sample Contact Only');
     await card.getByLabel('Phone', { exact: true }).fill('9876500031');
     await expect(page.locator('#pill-customer')).toHaveAttribute('data-state', 'fix');
-    await expect(card).toContainText('Enter the destination.');
-    await expect(card).not.toContainText('Enter the total number of passengers first.');
+    await expect(card).toContainText('Type the destination.');
+    await expect(card).not.toContainText('Type the total number of passengers first.');
     await expect(card.getByLabel('Adults', { exact: true })).not.toHaveAttribute('aria-invalid', 'true');
   });
 
@@ -161,25 +161,25 @@ test.describe('Passenger slots and details (items 2 and 3)', () => {
 
   test('"Attach ID proof" is on every row and opens the private upload with the consent tick', async ({ page }) => {
     await open(page, 'bookform-vn-deal--travellers');
-    await main(page).getByRole('button', { name: 'Attach ID proof for Sample Traveller A' }).click();
+    await main(page).getByRole('button', { name: 'Upload ID proof for Sample Traveller A' }).click();
     const dialog = page.getByRole('dialog', { name: /ID proof · Sample Traveller A/ });
     await expect(dialog.getByLabel('ID proof file')).toBeVisible();
     // Owner, 24 November 2026: the consent box comes pre-ticked; unticked, nothing is sent.
     await expect(dialog.getByRole('checkbox', { name: /Customer agreed/ })).toBeChecked();
     await dialog.getByRole('checkbox', { name: /Customer agreed/ }).uncheck();
-    await dialog.getByRole('button', { name: 'Attach ID proof for Sample Traveller A' }).click();
+    await dialog.getByRole('button', { name: 'Upload ID proof for Sample Traveller A' }).click();
     await expect(dialog.getByRole('alert')).toBeVisible();
     await dialog.getByRole('button', { name: 'Done' }).click();
-    await expect(main(page).getByRole('button', { name: 'Attach ID proof for Sample Traveller A' })).toBeFocused();
+    await expect(main(page).getByRole('button', { name: 'Upload ID proof for Sample Traveller A' })).toBeFocused();
   });
 
   test('an empty slot asks for the name before attaching', async ({ page }) => {
     await open(page, 'bookform-vn-gaps--travellers');
     await main(page).locator('section#customer').getByRole('spinbutton', { name: 'Adults' }).fill('3');
-    const attach = main(page).getByRole('button', { name: 'Attach ID proof for passenger 3' });
+    const attach = main(page).getByRole('button', { name: 'Upload ID proof for passenger 3' });
     await expect(attach).toHaveAttribute('aria-disabled', 'true');
     await attach.click({ force: true });
-    await expect(page.getByText('Enter the name first, then attach the ID proof.')).toBeVisible();
+    await expect(page.getByText('Type the name first, then upload the ID proof.')).toBeVisible();
     await expect(page.getByRole('dialog')).toHaveCount(0);
   });
 
@@ -219,7 +219,7 @@ test.describe('Hotel, car and flight editors (items 4, 6, 7, 8)', () => {
     await expect(drawer.getByLabel(/budget/i)).toHaveCount(0);
     await expect(drawer.getByRole('group', { name: 'Who stays here' })).toBeVisible();
     await expect(drawer).toContainText('4 people · 1 room');
-    for (const label of ['Room category', 'Meal plan', 'Inclusions, exclusions or other notes']) await expect(drawer.getByLabel(label, { exact: false }).first()).toBeVisible();
+    for (const label of ['Room category', 'Meal plan', 'Inclusions, exclusions, remarks']) await expect(drawer.getByLabel(label, { exact: false }).first()).toBeVisible();
     await expect(drawer.getByRole('combobox', { name: /Special requests/ })).toBeVisible();
     const hotel = drawer.getByRole('combobox', { name: 'Hotel' });
     await hotel.fill('Sample P');
@@ -242,7 +242,7 @@ test.describe('Hotel, car and flight editors (items 4, 6, 7, 8)', () => {
     await expect(vehicle.locator('xpath=following-sibling::*[local-name()="svg"]')).toHaveCount(1);
     await vehicle.selectOption('other');
     // Book now v2: the car type comes first; Full trip asks the route, the others pickup and drop.
-    await expect(drawer.getByRole('radiogroup', { name: 'Type of car booking' })).toBeVisible();
+    await expect(drawer.getByRole('radiogroup', { name: 'Car booking type' })).toBeVisible();
     const other = drawer.getByLabel('Other vehicle');
     await expect(other).toBeFocused();
     await expect(other).toHaveAttribute('maxlength', '60');
@@ -274,7 +274,7 @@ test.describe('Hotel, car and flight editors (items 4, 6, 7, 8)', () => {
     await expect(drawer.getByRole('button', { name: /Attach ticket screenshot|Save and attach screenshot/ })).toHaveCount(0);
     // Declutter (fixes-booknow.md "Flights"): the subtitle is gone; one footer line says who books it.
     await expect(drawer).not.toContainText('Requested flight, not an issued ticket.');
-    await expect(drawer).toContainText('The Flight team books from this and adds the PNR and tickets later.');
+    await expect(drawer).toContainText('Flight books from this and adds the PNR and tickets later.');
   });
 
   test('new flight: nobody chosen is refused in words; the picked airports stay', async ({ page }) => {
@@ -373,10 +373,10 @@ test.describe('Bill To: search first, Add customer (item 9)', () => {
     await dialog.getByLabel('PIN code').fill('110001');
     await dialog.getByLabel('ID proof').setInputFiles({ name: 'id.png', mimeType: 'image/png', buffer: Buffer.from([137, 80, 78, 71]) });
     // Owner, 24 November 2026: the consent box comes pre-ticked; unticked, nothing is sent.
-    await expect(dialog.getByRole('checkbox', { name: 'Customer agreed to share this ID' })).toBeChecked();
-    await dialog.getByRole('checkbox', { name: 'Customer agreed to share this ID' }).uncheck();
+    await expect(dialog.getByRole('checkbox', { name: 'Customer agreed to share ID' })).toBeChecked();
+    await dialog.getByRole('checkbox', { name: 'Customer agreed to share ID' }).uncheck();
     await dialog.getByRole('button', { name: 'Save customer' }).click();
-    await expect(dialog.getByRole('checkbox', { name: 'Customer agreed to share this ID' })).toBeFocused();
+    await expect(dialog.getByRole('checkbox', { name: 'Customer agreed to share ID' })).toBeFocused();
     await expect(dialog).toContainText('Tick that the customer agreed');
   });
 });
@@ -385,7 +385,7 @@ test.describe('Accounts customer check (item 10)', () => {
   test('list with status in words; open a customer; mark as checked', async ({ page }) => {
     await open(page, 'vn-customers');
     await pillsHaveIconAndWord(page);
-    await expect(main(page).getByRole('navigation', { name: 'Customer check status' })).toBeVisible();
+    await expect(main(page).getByRole('navigation', { name: 'Check status' })).toBeVisible();
     await main(page).getByRole('link', { name: /Sample Travels Pvt Ltd/ }).click();
     await expect(page).toHaveURL(/vn-customer-check$/);
     await page.getByRole('button', { name: 'Mark as checked' }).click();
@@ -394,7 +394,7 @@ test.describe('Accounts customer check (item 10)', () => {
 
   test('return needs a reason of 10 to 500 characters; the typed reason stays after a refusal', async ({ page }) => {
     await open(page, 'vn-customer-check-refused');
-    await page.getByRole('button', { name: 'Return with reason' }).click();
+    await page.getByRole('button', { name: 'Return' }).click();
     const dialog = page.getByRole('dialog', { name: /Return Sample Travels Pvt Ltd/ });
     await dialog.getByRole('button', { name: 'Return to Sales' }).click();
     await expect(dialog.getByLabel('Reason')).toBeFocused();
@@ -407,7 +407,7 @@ test.describe('Accounts customer check (item 10)', () => {
   test('edit warns that saving sets the customer back to Not checked', async ({ page }) => {
     await open(page, 'vn-customer-check');
     await page.getByRole('button', { name: 'Edit details' }).click();
-    await expect(main(page)).toContainText('Saving changes sets this customer back to Not checked.');
+    await expect(main(page)).toContainText('Saving sets this customer back to Not checked.');
     await expect(main(page).getByLabel('Company name')).toHaveValue('Sample Travels Pvt Ltd');
   });
 
@@ -419,7 +419,7 @@ test.describe('Accounts customer check (item 10)', () => {
 
   test('a list that could not be read is never shown as empty', async ({ page }) => {
     await open(page, 'vn-customers-error');
-    await expect(main(page)).toContainText('The customer list could not be read');
+    await expect(main(page)).toContainText('Customers did not load');
     await expect(main(page)).not.toContainText('No customers to check');
   });
 });
@@ -447,7 +447,7 @@ test.describe('Imports and destination classes (item 5)', () => {
 
   test('rows with assumed values are counted and listed, not hidden', async ({ page }) => {
     await open(page, 'vn-import-hotel-summary');
-    const assumed = main(page).getByText(/2 rows with assumed values/);
+    const assumed = main(page).getByText(/2 rows assumed/);
     await assumed.click();
     await expect(main(page)).toContainText('GST status assumed as registered');
   });
@@ -483,7 +483,7 @@ test.describe('Fix round (Echo-B M2, L1, L2, L5; Echo-A M1, L6)', () => {
     await open(page, 'bookform-vn-billto-searchfail--finish');
     const bill = main(page).locator('section#billTo');
     await bill.getByRole('combobox', { name: 'Find customer' }).fill('Sample');
-    await expect(bill).toContainText('Search did not work. Try again, or type the details.');
+    await expect(bill).toContainText('Search did not work. Try again or type the details.');
     await expect(bill.getByText('Searching…')).toHaveCount(0);
     await expect(bill.getByRole('status').filter({ hasText: 'Search did not work' })).toHaveCount(1);
   });
@@ -503,7 +503,7 @@ test.describe('Fix round (Echo-B M2, L1, L2, L5; Echo-A M1, L6)', () => {
     const drawer = page.getByRole('dialog', { name: 'Add car' });
     await settled(page);
     await drawer.getByRole('button', { name: 'One vehicle more' }).click();
-    await expect(drawer.getByRole('status').filter({ hasText: 'Number of vehicles: 2' })).toHaveCount(1);
+    await expect(drawer.getByRole('status').filter({ hasText: 'Number of vehicles 2' })).toHaveCount(1);
   });
 
   test('L5: a sum error marks only the count that was changed', async ({ page }) => {
@@ -523,6 +523,9 @@ test.describe('Fix round (Echo-B M2, L1, L2, L5; Echo-A M1, L6)', () => {
     await page.getByRole('button', { name: 'Check file' }).click();
     await expect(main(page)).toContainText('Choose the branch the customers belong to, or Whole company.');
     await expect(page.getByLabel('Customers belong to')).toBeFocused();
+    // The message points at the branch, never at the file.
+    await expect(main(page).getByRole('alert').getByRole('link')).toHaveCount(1);
+    await expect(main(page).getByRole('alert').getByRole('link', { name: 'Branch' })).toHaveAttribute('href', '#import-branch');
     await page.getByLabel('Customers belong to').selectOption('company');
     await page.getByRole('button', { name: 'Check file' }).click();
     await expect(main(page)).toContainText('For the whole company (every branch)');
@@ -532,7 +535,7 @@ test.describe('Fix round (Echo-B M2, L1, L2, L5; Echo-A M1, L6)', () => {
 
   test('Echo-A L6: the check says which rows will clear stored values', async ({ page }) => {
     await open(page, 'vn-import-hotel-summary');
-    await main(page).getByText(/1 row will clear stored values/).click();
+    await main(page).getByText(/1 row will clear saved values/).click();
     await expect(main(page)).toContainText('Will clear the stored area');
   });
 });
@@ -542,14 +545,14 @@ test.describe('Bitrix trip details switch (owner answer 3)', () => {
     await open(page, 'vn-trip-details-off');
     await pillsHaveIconAndWord(page);
     const card = main(page).locator('section').filter({ hasText: 'Bitrix trip details' });
-    await expect(card).toContainText('Read trip details from Bitrix (destination, adults, children, infants).');
+    await expect(card).toContainText('Reads destination, adults, children and infants from Bitrix.');
     await expect(card.locator('[data-slot="status-badge"]')).toContainText('Off');
-    await card.getByRole('button', { name: 'Change Bitrix trip details setting' }).click();
-    const dialog = page.getByRole('alertdialog', { name: 'Turn Bitrix trip details on?' });
+    await card.getByRole('button', { name: 'Change Bitrix trip details' }).click();
+    const dialog = page.getByRole('alertdialog', { name: 'Switch Bitrix trip details on?' });
     await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeFocused();
-    await expect(dialog.getByLabel('Why are you changing it?')).toHaveAccessibleDescription(/Leave it empty, or write 10 to 500 characters/);
-    await dialog.getByLabel('Why are you changing it?').fill('Owner approved trip details on 24 Oct.');
-    await dialog.getByRole('button', { name: 'Turn Bitrix trip details on' }).click();
+    await expect(dialog.getByLabel('Reason for change')).toHaveAccessibleDescription(/Leave empty, or write 10 to 500 characters/);
+    await dialog.getByLabel('Reason for change').fill('Owner approved trip details on 24 Oct.');
+    await dialog.getByRole('button', { name: 'Switch Bitrix trip details on' }).click();
     await expect(dialog).toHaveCount(0);
     await expect(card.locator('[data-slot="trip-details-result"]')).toContainText('The reason is recorded');
   });
@@ -557,9 +560,9 @@ test.describe('Bitrix trip details switch (owner answer 3)', () => {
   test('a state that could not be read is Unknown, never Off; no change control without the right', async ({ page }) => {
     await open(page, 'vn-trip-details-unknown');
     const badge = main(page).locator('[data-slot="status-badge"]');
-    await expect(badge).toContainText('Unknown');
+    await expect(badge).toContainText('Bitrix trip details: Not known');
     await expect(badge).not.toContainText('Off');
-    await expect(main(page)).toContainText('shown as Unknown, not as Off');
+    await expect(main(page)).toContainText('shown as Not known, not as Off');
     await open(page, 'vn-trip-details-viewer');
     await expect(main(page).getByRole('button', { name: /Change Bitrix trip details/ })).toHaveCount(0);
     await expect(main(page)).toContainText('Only a Super Admin can change this setting.');

@@ -108,7 +108,7 @@ describe('receipt form', () => {
   it('one money rule (D4): a typed rupee sign is refused on the amount, with the field named', () => {
     for (const typed of ['₹25,000', '2,5,000', '25000.001']) {
       const parsed = parseReceiptForm(form({ ...BANK, [F.amountRupees]: typed }), TODAY);
-      expect(parsed, typed).toEqual({ ok: false, fieldErrors: { [F.amountRupees]: 'Enter the amount in rupees, with at most two decimals.' } });
+      expect(parsed, typed).toEqual({ ok: false, fieldErrors: { [F.amountRupees]: 'Type the amount in rupees, with at most two decimals.' } });
     }
   });
 
@@ -135,10 +135,10 @@ describe('receipt form', () => {
     const none = parseReceiptForm(form(cash), TODAY, { cashProof: true });
     expect(!none.ok && none.fieldErrors[F.file]).toBe('Add a proof file or a payment reference.');
     const bad = parseReceiptForm(form({ ...cash, [F.reference]: 'ab' }), TODAY, { cashProof: true });
-    expect(!bad.ok && bad.fieldErrors[F.reference]).toBe('Enter the payment reference: 6 to 40 letters, digits, / or -.');
+    expect(!bad.ok && bad.fieldErrors[F.reference]).toBe('Type the payment reference: 6 to 40 letters, digits, / or -.');
     // The database needs at least one letter or digit (d8e1ad64).
     const noLetter = parseReceiptForm(form({ ...cash, [F.reference]: '------' }), TODAY, { cashProof: true });
-    expect(!noLetter.ok && noLetter.fieldErrors[F.reference]).toBe('Enter the payment reference: 6 to 40 letters, digits, / or -.');
+    expect(!noLetter.ok && noLetter.fieldErrors[F.reference]).toBe('Type the payment reference: 6 to 40 letters, digits, / or -.');
     const withRef = parseReceiptForm(form({ ...cash, [F.reference]: 'CASH-0042' }), TODAY, { cashProof: true });
     expect(withRef.ok && withRef.value.fields.reference).toBe('CASH-0042');
     const fd = form(cash);
@@ -156,7 +156,7 @@ describe('receipt form', () => {
   it('one-step refusals with a hint go on their field', () => {
     expect(checkedReceiptFieldRefusal('evidence_required', 'proof', 'cash')).toEqual({ code: 'evidence_required', field: F.file, text: 'Add a proof file or a payment reference.' });
     expect(checkedReceiptFieldRefusal('evidence_required', 'proof', 'upi')).toEqual({ code: 'evidence_required', field: F.file, text: 'Upload the required proof first.' });
-    expect(checkedReceiptFieldRefusal('invalid_input', 'reference', 'cash')).toEqual({ code: 'invalid_input', field: F.reference, text: 'Enter the payment reference: 6 to 40 letters, digits, / or -.' });
+    expect(checkedReceiptFieldRefusal('invalid_input', 'reference', 'cash')).toEqual({ code: 'invalid_input', field: F.reference, text: 'Type the payment reference: 6 to 40 letters, digits, / or -.' });
     expect(checkedReceiptFieldRefusal('evidence_required', null, 'cash')).toBeNull();
     expect(checkedReceiptFieldRefusal('invalid_input', null, 'cash')).toBeNull();
   });
@@ -171,7 +171,7 @@ describe('receipt form', () => {
   });
 
   it('Verify on a cash receipt without proof has its own words; other refusals keep the standard text', () => {
-    expect(verifyRefusalText('evidence_required', 'proof')).toBe('This cash receipt has no proof, so it cannot be checked. Reject it as “Details entered wrongly”, then use “Record a correction” with proof.');
+    expect(verifyRefusalText('evidence_required', 'proof')).toBe('Cash receipt has no proof. Reject it as "Details typed wrongly", then use "Add correction" with proof.');
     expect(verifyRefusalText('evidence_required', null)).toBeNull();
     expect(verifyRefusalText('deal_conflict', null)).toBeNull();
     expect(verifyRefusalText(null, 'proof')).toBeNull();
@@ -189,7 +189,7 @@ describe('receipt form', () => {
   });
 
   it('review 3: a plain record step refusing cash for its proof tells the person to reload', () => {
-    expect(plainRecordRefusalText('evidence_required', 'proof', 'cash')).toBe('Cash now needs a proof file or a payment reference. Reload the page to add one.');
+    expect(plainRecordRefusalText('evidence_required', 'proof', 'cash')).toBe('Cash now needs a proof file or payment reference. Reload the page to add one.');
     expect(plainRecordRefusalText('evidence_required', 'proof', 'upi')).toBeNull();
     expect(plainRecordRefusalText('evidence_required', null, 'cash')).toBeNull();
     expect(plainRecordRefusalText('wrong_state', null, 'cash')).toBeNull();
@@ -209,7 +209,7 @@ describe('receipt form', () => {
   });
 
   it('review 3: a cash receipt blocked for its proof says to reject it and record it again', () => {
-    const text = 'This cash receipt has no proof, so it cannot be checked. Reject it as “Details entered wrongly”, then use “Record a correction” with proof.';
+    const text = 'Cash receipt has no proof. Reject it as "Details typed wrongly", then use "Add correction" with proof.';
     expect(receiptBlockText('evidence_required', 'cash')).toBe(text);
     expect(receiptBlockText('evidence_required', 'cash', 'verify')).toBe(text);
     expect(receiptBlockText('evidence_required', 'upi', 'verify')).toBe('Upload the required proof first.');
@@ -304,7 +304,7 @@ describe('receipt form', () => {
     it('refuses a cash reference outside the bank-reference pattern, on the reference field', () => {
       for (const bad of ['CASH1', 'CASH 0001', 'CASH_0001', 'X'.repeat(41)]) {
         const parsed = parseReceiptForm(form({ ...CASH, [F.reference]: bad }), TODAY, { cashProof: true });
-        expect(parsed, bad).toEqual({ ok: false, fieldErrors: { [F.reference]: 'Enter the payment reference: 6 to 40 letters, digits, / or -.' } });
+        expect(parsed, bad).toEqual({ ok: false, fieldErrors: { [F.reference]: 'Type the payment reference: 6 to 40 letters, digits, / or -.' } });
       }
     });
 

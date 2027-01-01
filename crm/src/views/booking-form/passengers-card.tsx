@@ -2,7 +2,7 @@
 
 import { CircleAlert, CircleCheck, Clock, MoreHorizontal, Paperclip, Trash2, TriangleAlert, Users } from 'lucide-react';
 import { useRouter } from 'next/navigation';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/components/ui/cn';
 import { Input } from '@/components/ui/input';
@@ -12,7 +12,7 @@ import { SaveStatus } from '@/components/ui/save-status';
 import { BOOK_RELIABILITY_TEXT, ERROR_TEXT, ID_PROOF_TEXT, type BookTravellerView, type SavedTravellersRead, type TravellerType } from '@/modules/fulfilment/contracts';
 import { adoptSavedNumbers, checkLostTravellersSave, renamesThatDetachProofs, travellerNameKey, travellersRetryStep, type TravellerAnswerRow } from '@/modules/fulfilment/passenger-slots';
 import { PartNotLoadedNotice } from '../b11/book-views';
-import { TRAVELLER_SEQ_FIELD, TRAVELLER_SEQ_MAX_FIELD } from '@/modules/fulfilment/b11-forms';
+import { ID_PROOF_FIELD, SHOWN_NAME_FIELD, TRAVELLER_SEQ_FIELD, TRAVELLER_SEQ_MAX_FIELD } from '@/modules/fulfilment/b11-forms';
 import { guard } from '../booking-forms';
 import { idProofsDetachedByRename, travellerSeqHighWater } from '../b11/book-fields';
 import { useSectionForm } from '../b11/draft-sync';
@@ -20,6 +20,7 @@ import { normaliseResult, type FieldRef, type UiResult } from '../b11/form-kit';
 import type { B11Action, BookNowView } from '../b11/shapes';
 import type { BookingFormActions } from './types';
 import { cardStateOf, reasonRole, refusalReason, SaveRecovery, useAutosave, useCardLatest, useSaveQueue, type SendOutcome } from './autosave-queue';
+import { useChangeMode } from './change-mode-context';
 import { ConfirmDialog } from './confirm-dialog';
 import { HiddenDraftInputs, editableOf, useShownRefusal } from './form-helpers';
 import { useFormToast } from './form-toast';
@@ -118,6 +119,9 @@ export function PassengersCard({
   });
   const [renameBase, setRenameBase] = useState<Pick<BookNowView, 'travellers'> | null>(null);
   const [detached, setDetached] = useState<Array<{ seq: number; fullName: string }>>([]);
+  // Batch 1 release 2: in a change or a fix the accepted booking keeps its passengers and ID files until it is settled.
+  const changeMode = useChangeMode();
+  const revising = changeMode !== null ? 'change' : view.version?.revisesVersionId ? 'fix' : null;
   if (renameBase && renameBase.travellers !== view.travellers) {
     setDetached(idProofsDetachedByRename(renameBase, view));
     setRenameBase(null);
@@ -201,6 +205,31 @@ export function PassengersCard({
   useEffect(() => {
     fRef.current = f;
   });
+
+  /**
+   * Batch 1 release 2: a Details save and an ID upload carry the name this
+   * form holds for the passenger, so the database can refuse them when the
+   * number holds someone else by then.
+   */
+  const nameShown = useCallback((formData: FormData, seqField: string) => {
+    const seq = Number(formData.get(seqField));
+    const name = fRef.current.values.travellers.find((t) => t.seq === seq)?.name.trim();
+    if (name) formData.set(SHOWN_NAME_FIELD, name);
+  }, []);
+  const namedActions = useMemo<PassengerActions>(
+    () => ({
+      ...actions,
+      saveIdentity: (prev, formData) => {
+        nameShown(formData, 'seq');
+        return actions.saveIdentity(prev, formData);
+      },
+      uploadIdProof: (prev, formData) => {
+        nameShown(formData, ID_PROOF_FIELD.travellerSeq);
+        return actions.uploadIdProof(prev, formData);
+      },
+    }),
+    [actions, nameShown],
+  );
 
   /**
    * B1-4 (c): a save whose answer was lost. One read (never a send) tells
@@ -345,7 +374,7 @@ export function PassengersCard({
     const row = d.row;
     const name = row?.name.trim() ?? '';
     if (!name) {
-      toast('Enter the name first, then attach the ID proof.');
+      toast('Type the name first, then upload the ID proof.');
       return;
     }
     setRowNote(null);
@@ -356,7 +385,7 @@ export function PassengersCard({
     const known = view.travellers.map((t) => t.seq);
     const ok = await saveNow();
     if (!ok) {
-      setRowNote({ key: d.key, text: 'The passengers were not saved, so the ID proof cannot be attached yet. The reason is shown under the card.' });
+      setRowNote({ key: d.key, text: 'Passengers must be saved before the ID proof can be uploaded. See the reason under the card.' });
       return;
     }
     if (row && row.seq !== null) setProofFor(row.seq);
@@ -422,7 +451,7 @@ export function PassengersCard({
             <Notice tone="warning" role="status">
               <ul className="m-0 flex list-none flex-col gap-1 p-0">
                 {detached.map((d) => (
-                  <li key={d.seq}>{ID_PROOF_TEXT.detachedOnRename.replace('{name}', d.fullName || `passenger ${d.seq}`)}</li>
+                  <li key={d.seq}>{(revising ? ID_PROOF_TEXT.replacedWhenApproved : ID_PROOF_TEXT.detachedOnRename).replace('{name}', d.fullName || `passenger ${d.seq}`)}</li>
                 ))}
               </ul>
             </Notice>
@@ -430,7 +459,7 @@ export function PassengersCard({
         ) : null}
         {over.length > 0 ? (
           <div className="px-5 pt-4 max-sm:px-4">
-            <Notice tone="warning" role="status" title="More passengers than the counts">
+            <Notice tone="warning" role="status" title="Too many passengers">
               <ul className="m-0 flex list-none flex-col gap-1 p-0">
                 {over.map((o) => (
                   <li key={o.type}>
@@ -467,7 +496,7 @@ export function PassengersCard({
                     id={nameId}
                     name="travellerName"
                     aria-label={`Passenger ${i + 1} full name`}
-                    placeholder="Full name as on the ID"
+                    placeholder="Name as on ID"
                     maxLength={120}
                     value={r?.name ?? ''}
                     invalid={Boolean(err)}
@@ -489,7 +518,7 @@ export function PassengersCard({
                       {storedProofs.length > 0 ? (
                         <>
                           <CircleCheck aria-hidden="true" className="size-3.25 text-status-success" />
-                          <span>ID proof attached{storedProofs.length > 1 ? ` (${storedProofs.length} files)` : ''}</span> <CopyState proofs={storedProofs} dealId={view.dealId} retry={actions.retryIdProofCopy} />
+                          <span>ID proof uploaded{storedProofs.length > 1 ? ` (${storedProofs.length} files)` : ''}</span> <CopyState proofs={storedProofs} dealId={view.dealId} retry={actions.retryIdProofCopy} />
                         </>
                       ) : d.type === 'adult' && idProofRequired ? (
                         <>
@@ -515,13 +544,13 @@ export function PassengersCard({
                       id={`passengers-${i + 1}-idproof-open`}
                       variant="secondary"
                       size="sm"
-                      aria-label={`Attach ID proof for ${who}`}
+                      aria-label={`Upload ID proof for ${who}`}
                       aria-disabled={hasName ? undefined : true}
-                      title={hasName ? undefined : 'Enter the name first'}
+                      title={hasName ? undefined : 'Name missing'}
                       onClick={() => void attachProof(d)}
                     >
                       <Paperclip aria-hidden="true" />
-                      Attach ID proof
+                      Upload ID proof
                     </Button>
                   ) : null}
                   <Button id={`passengers-${i + 1}-details`} variant="ghost" size="sm" aria-label={`Details for passenger ${i + 1}`} onClick={() => setOpenKey(d.key)}>
@@ -544,7 +573,7 @@ export function PassengersCard({
           <p id="warn-passengers" className="m-0 flex items-start gap-1.5 px-5 pb-3 text-sm font-medium text-status-warning max-sm:px-4">
             <TriangleAlert aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
             <span>
-              {unnamedCount === 1 ? '1 traveller' : `${unnamedCount} travellers`} not named yet
+              {unnamedCount === 1 ? '1 passenger' : `${unnamedCount} passengers`} not named yet
             </span>
           </p>
         ) : null}
@@ -565,7 +594,7 @@ export function PassengersCard({
           row={openRow.row ?? { seq: null, name: '', type: openRow.type, age: '', needs: '', requests: [] }}
           traveller={openRow.row && openRow.row.seq !== null ? (saved.get(openRow.row.seq) ?? null) : null}
           editable={editable}
-          actions={actions}
+          actions={namedActions}
           passengersResult={f.state}
           passengerRefs={refs}
           onSave={(row) => {
@@ -583,7 +612,7 @@ export function PassengersCard({
         <IdProofDialog
           view={view}
           traveller={proofTraveller}
-          actions={actions}
+          actions={namedActions}
           copiesToBitrix={copyApplies}
           onClose={() => {
             const at = shown.findIndex((d) => d.row?.seq === proofTraveller.seq);
@@ -597,9 +626,10 @@ export function PassengersCard({
         onOpenChange={(o) => {
           if (!o) answerRename(false);
         }}
-        title={BOOK_RELIABILITY_TEXT.renameRemovesIdProofs}
+        title={revising ? BOOK_RELIABILITY_TEXT.renameRevisingTitle : BOOK_RELIABILITY_TEXT.renameRemovesIdProofs}
         description={
           <span className="flex flex-col gap-0.5">
+            {revising ? <span>{revising === 'change' ? BOOK_RELIABILITY_TEXT.renameInChange : BOOK_RELIABILITY_TEXT.renameInFix}</span> : null}
             {(renameAsk?.renames ?? []).map((r) => (
               <span key={r.seq}>
                 {r.from} → {r.to}
@@ -617,7 +647,13 @@ export function PassengersCard({
           if (!o) setRemoveKey(null);
         }}
         title={`Remove ${removing?.row?.name.trim() || `passenger ${removeIndex + 1}`} from this booking?`}
-        description="The passenger is removed from this booking draft. Their ID proof files go with them."
+        description={
+          revising === 'change'
+            ? BOOK_RELIABILITY_TEXT.removeInChange
+            : revising === 'fix'
+              ? BOOK_RELIABILITY_TEXT.removeInFix
+              : 'The passenger is removed from this booking draft. Their ID proof files go with them.'
+        }
         confirmLabel="Remove passenger"
         cancelLabel="Keep passenger"
         onConfirm={() => {
@@ -633,7 +669,7 @@ export function PassengersCard({
 
 /** "2 adults still need ID proof. Type the name first, then attach it." */
 export function idProofStillNeededText(n: number): string {
-  return `${n} ${n === 1 ? 'adult still needs' : 'adults still need'} ID proof. Type the name first, then attach it.`;
+  return `${n} ${n === 1 ? 'adult still needs' : 'adults still need'} ID proof. Type the name first, then upload it.`;
 }
 
 /** Change 10: the newest proof's copy to the Bitrix Deal, shown only while saving or when it failed. */

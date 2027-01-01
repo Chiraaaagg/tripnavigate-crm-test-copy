@@ -249,11 +249,11 @@ function ShareLine({ version: v, backHref, canShare }: { version: QuoteVersionVi
       <p className="m-0 flex items-start gap-2 text-sm text-copy">
         <Lock aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-quiet" />
         <span>
-          Not ready to share yet. Press “Check and mark ready” on{' '}
+          Not ready to share. Press “Mark ready” on{' '}
           <Link href={backHref} className={draftLink}>
             the quotation
           </Link>{' '}
-          first; then you can mark it as shared here.
+          first.
         </span>
       </p>
     );

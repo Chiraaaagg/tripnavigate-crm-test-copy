@@ -27,25 +27,25 @@ export type { UiResult };
 
 /** Extra words for refusal codes that B1 does not know yet (B1.1 tokens). */
 export const B11_ERROR_TEXT: Record<string, string> = {
-  billing_verified: 'Accounts has already verified the billing details, so they cannot be changed here. Ask Accounts to change them. Nothing else was saved.',
+  billing_verified: 'Accounts verified the billing details, so ask Accounts to change them. Nothing else was saved.',
   version_superseded: 'This booking version has been replaced by a newer one. Reload to see the current version.',
-  revision_not_allowed: 'This booking can only be fixed after Accounts returns it. If Accounts has since approved it, discard your changes or ask Accounts to return it.',
-  already_committed: 'Part of this booking is already booked with a supplier or the visa work is finished. Changes after that are not supported yet. Talk to your manager, the department and Accounts.',
-  classification_not_allowed: 'This change cannot be marked as a spelling or format fix. Changes to dates, services, travellers, price or plan need the customer to accept again.',
+  revision_not_allowed: 'Fix this booking only after Accounts returns it. Ask Accounts to return it, or discard changes.',
+  already_committed: 'Part of this booking is already booked or done. Changes after that are not possible yet. Ask your Manager, the desk and Accounts.',
+  classification_not_allowed: 'This is more than a spelling or format fix. The customer must accept again.',
   revision_items_fixed: 'While fixing a returned booking you can change services but not add or remove them.',
   documents_not_checked: 'All required documents must be checked before the application is marked submitted.',
-  outcome_document_required: 'Upload the authority’s document (approval or refusal letter) first. A fee receipt or reference never proves the outcome.',
+  outcome_document_required: 'Upload the authority’s approval or refusal letter first. A fee receipt never proves the outcome.',
   outcome_required: 'Record the authority’s outcome first.',
   application_closed: 'This application is already closed.',
   task_closed: 'This task is already closed.',
   cost_locked: 'This cost was already sent to Accounts. Wait for Accounts to accept or return it.',
   receipt_required: 'Upload the payment receipt before sending this cost to Accounts.',
-  direct_payment_over_limit: 'Above ₹50,000 per purchase, a company payment goes through a supplier payment request. Record it as “Not yet”.',
-  duplicate_claim: 'This payment reference is already reported on this deal. Check the payments listed below before reporting it again.',
-  claim_over_total: 'The amount is more than the final selling total. Check the amount or the total.',
-  receipt_already_linked: 'That receipt already backs another claim. One receipt can back only one claim.',
+  direct_payment_over_limit: 'Above ₹50,000 per purchase, a company payment needs a payment request. Record it as “Not yet”.',
+  duplicate_claim: 'This payment reference is already reported on this Deal. Check the payments below first.',
+  claim_over_total: 'The amount is more than the final selling price. Check the amount or the total.',
+  receipt_already_linked: 'That receipt already backs another reported payment. One receipt backs only one.',
   wrong_state: 'This was already handled by someone else. Reload the page.',
-  not_self_approval: 'You reported or recorded this yourself, or you sell this deal, so another Accounts person must handle it.',
+  not_self_approval: 'You reported or recorded this, or you sell this Deal. Another Accounts person must handle it.',
   request_conflict: 'This request was already used for different details. Reload the page and try again.',
 };
 
@@ -186,7 +186,7 @@ export function ResultBox({
       <ErrorSummary
         className={className}
         title={conflictText ?? errorText(result)}
-        description={named.length > 0 ? 'Check the fields marked below. What you typed is still here.' : conflictText ? undefined : 'What you typed is still here.'}
+        description={named.length > 0 ? 'Check the marked fields. What you typed is still here.' : conflictText ? undefined : 'What you typed is still here.'}
         items={named}
       >
         {result.issues && result.issues.length > 0 ? (
@@ -205,7 +205,7 @@ export function ResultBox({
         {conflictText && reloadHref ? (
           <p className="m-0 mt-1.5">
             <a href={reloadHref} className={cn('rounded-chip font-medium text-brand-strong underline underline-offset-4', focusRing)}>
-              Load the latest version (replaces what you typed)
+              Load latest version (replaces what you typed)
             </a>
           </p>
         ) : null}
@@ -258,7 +258,7 @@ export function useUnsavedGuard(dirty: boolean) {
       if (!link || link.getAttribute('href')?.startsWith('#')) return;
       // A link that opens a new tab (for example "Sign in (opens in a new tab)") does not leave this page.
       if (link.getAttribute('target') === '_blank') return;
-      if (!window.confirm('You have unsaved changes. Leave this page without saving them?')) {
+      if (!window.confirm('Leave this page without saving your changes?')) {
         e.preventDefault();
         e.stopPropagation();
       }

@@ -36,10 +36,10 @@ export function NameFillSection({
     <section aria-labelledby="name-fill-heading" className="flex flex-col gap-3 rounded-control border border-status-warning-line bg-status-warning-tint px-3.5 py-3">
       <h3 id="name-fill-heading" className="m-0 flex items-center gap-2 text-base font-semibold text-ink">
         <UserPlus aria-hidden="true" className="size-4" />
-        Fill in the missing traveller names
+        Missing passenger names
       </h3>
       <p className="m-0 text-sm text-copy">
-        Only a missing name can be added here, so the Flight team can book that traveller. Names already in the booking cannot be changed here.
+        Add only a missing name here. Names already in the booking cannot be changed here.
       </p>
       <ul className="m-0 flex list-none flex-col gap-3 p-0">
         {slots.map((s, i) => (
@@ -57,18 +57,18 @@ function NameFillForm({ dealId, versionId, seq, type, action, initialState }: { 
   const [name, setName] = useState('');
   const [pax, setPax] = useState<PaxType | ''>(type ?? '');
   const [errors, setErrors] = useState<{ name?: string; type?: string }>({});
-  const label = `Traveller ${seq}${type ? ` (${PAX_LABEL[type].toLowerCase()})` : ''}`;
+  const label = `Passenger ${seq}${type ? ` (${PAX_LABEL[type].toLowerCase()})` : ''}`;
   return (
     <ActionForm
       action={action}
       fields={{ dealId, versionId, seq, fullName: name.trim(), travellerType: pax }}
-      label={`Fill in the name of ${label}`}
+      label={`Name of ${label}`}
       initialState={initialState}
       className="flex flex-col gap-2"
       onSubmit={(e) => {
         const errs: typeof errors = {};
         const n = name.trim();
-        if (n.length < 1) errs.name = 'Type the traveller’s full name as on their ID.';
+        if (n.length < 1) errs.name = 'Type the passenger’s full name as on their ID.';
         else if (n.length > 120) errs.name = 'Keep the name under 120 characters.';
         if (!pax) errs.type = 'Choose adult, child or infant.';
         setErrors(errs);
@@ -103,7 +103,7 @@ function NameFillForm({ dealId, versionId, seq, type, action, initialState }: { 
             {type === null ? (
               <div className="flex flex-col gap-1">
                 <label htmlFor={`${base}-type`} className="text-sm font-semibold text-ink">
-                  Traveller type
+                  Passenger type
                 </label>
                 <Select
                   id={`${base}-type`}
@@ -126,7 +126,7 @@ function NameFillForm({ dealId, versionId, seq, type, action, initialState }: { 
                 ) : null}
               </div>
             ) : null}
-            <Submit label="Save the name" pendingLabel="Saving…" variant="secondary" />
+            <Submit label="Save name" pendingLabel="Saving…" variant="secondary" />
           </div>
         )
       }

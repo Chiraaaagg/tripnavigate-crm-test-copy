@@ -15,7 +15,7 @@ function TakeButton({ describedBy }: { describedBy: string }) {
   const { pending } = useFormStatus();
   return (
     <Button type="submit" variant="primary" size="lg" loading={pending} aria-describedby={describedBy} className="min-h-11">
-      {pending ? 'Taking the task…' : 'Take this task'}
+      {pending ? 'Taking task…' : 'Take task'}
     </Button>
   );
 }
@@ -41,7 +41,7 @@ export function ClaimFlightTaskForm({
       {canTake ? (
         <>
           <p id="flight-claim-help" className="m-0 text-sm text-quiet">
-            Shows colleagues you are handling it. It does not issue a ticket.
+            Shows colleagues you have it. It does not issue a ticket.
           </p>
           <TakeButton describedBy="flight-claim-help" />
         </>

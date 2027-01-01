@@ -37,7 +37,7 @@ import { TOURS } from '@/modules/walkthrough/tours';
  *     Take button; flight.3 drops "Payment needed"; visa.4 drops the Accounts
  *     fee review. Manager, Accounts and Purchase are at version 3, Flight and
  *     Visa at version 2.
- *   - The notes' variants: "Find a Deal", "Needs booking" off, work filters
+ *   - The notes' variants: "Find Deal", "Needs booking" off, work filters
  *     off, Manager step 4 left out for a person who also holds Sales.
  *   - Tours per role and role combination (roles from the session).
  *   - Due rules: first time, new version, offered once more after 'later',
@@ -49,42 +49,42 @@ import { TOURS } from '@/modules/walkthrough/tours';
 
 /** [step id, title, text] of walkthrough-wording.md sections 3 to 10, in order. */
 const APPROVED: ReadonlyArray<readonly [string, string, string]> = [
-  ['everyone.1', 'Welcome to TripNavigate', 'Here is a quick look around. It takes about a minute, and you can skip it and open it again later.'],
-  ['everyone.2', 'Your menu', 'Everything you work on is here, in groups. A number beside an item shows how much is waiting for you.'],
-  ['everyone.3', 'Find a Deal or Lead', 'Type a reference, Bitrix number, customer and trip, or a full mobile number. You see only what you may already open; numbers stay hidden.'],
-  ['everyone.4', 'What needs you', 'This is your waiting work, counted. The button on each row says what to do and opens exactly those items.'],
-  ['everyone.5', 'Notices', 'The bell tells you when something new needs you. Urgent notices stay until you open them or mark them Done.'],
+  ['everyone.1', 'Welcome to TripNavigate', 'A quick look around takes about one minute. You can skip it and open it again later.'],
+  ['everyone.2', 'Your menu', 'All your work is here, in groups. A number beside an item shows how much is waiting.'],
+  ['everyone.3', 'Find Deal or Lead', 'Type a reference, Bitrix number, customer and trip, or full mobile number. You see only what you can open, and numbers stay hidden.'],
+  ['everyone.4', 'What needs you', 'This is your waiting work, counted. The button on each row opens exactly those items.'],
+  ['everyone.5', 'Notices', 'The bell shows when something new needs you. Urgent notices stay until you open them or mark them done.'],
   ['everyone.6', 'Your account', 'Your roles, My access and Sign out are here. Choose Show me around to see this tour again.'],
-  ['sales.1', 'Pick what to work on', 'Tap Needs booking, Drafts, Missing details or Returned to see only those Deals, one at a time. All brings everything back.'],
-  ['sales.2', 'Search the list', 'Search by reference, Bitrix number, customer and trip, or a customer\'s full mobile number.'],
-  ['sales.3', 'Open a Deal', 'Click the customer name to open the Deal. At the top, the Next: line tells you what to do, with one button such as Start booking.'],
-  ['sales.4', 'Inside a Deal', 'Each Deal has tabs: Overview, Services and tasks, Money, Documents, Messages and History. Team tasks, payments and customer messages are there.'],
-  ['manager.1', 'Approvals', 'Everything that waits for your yes or no is on this page. The number in the menu shows how many.'],
-  ['manager.2', 'What you approve', 'The page is in sections: Costs above budget, Trip cancellation charges and Changes after confirmation. Open one to decide.'],
-  ['manager.3', 'Deals for your branch', 'The Deals list shows every Deal of your branch. Use Mine or Assigned to you to narrow it.'],
-  ['manager.4', 'Bookings that are stuck', 'On the Deals list, Needs booking, Drafts, Missing details and Returned show bookings that need a push. One filter at a time.'],
-  ['accounts.1', 'Your Accounts menu', 'Two places: Packages to approve and Customer payments. Numbers show what is waiting.'],
-  ['accounts.2', 'Start with Packages to approve', 'Waiting for approval is your daily list. Returned to Sales and All show the rest.'],
-  ['purchase.1', 'Your task list', 'New tasks shows tasks nobody has picked up yet. My tasks shows yours that are still open. Completed shows finished ones. All shows who has each task.'],
-  ['purchase.2', 'Take a task', 'The Next step column says what to do. Take picks a task up; Continue goes straight to your work.'],
-  ['purchase.3', 'The task page', 'A task you hold opens on the Work tab, where you do the booking. Details, Files and History are beside it.'],
+  ['sales.1', 'Choose your work', 'Tap Needs booking, Drafts, Missing details or Returned for only those Deals. All brings everything back.'],
+  ['sales.2', 'Search the list', 'Search by reference, Bitrix number, customer and trip, or full mobile number.'],
+  ['sales.3', 'Open a Deal', 'Click the customer name to open the Deal. The Next line at the top says what to do, with one button.'],
+  ['sales.4', 'Inside a Deal', 'Deal tabs are Overview, Services and tasks, Money, Documents, Messages and History. Team tasks, payments and customer messages are there.'],
+  ['manager.1', 'Approvals', 'Everything waiting for your yes or no is on this page. The menu number shows how many.'],
+  ['manager.2', 'What you approve', 'Sections are Costs above budget, Trip cancellation charges and Changes after confirmation. Open one to decide.'],
+  ['manager.3', 'Your branch Deals', 'The Deals list shows every Deal of your branch. Use Mine or Assigned to you to see fewer.'],
+  ['manager.4', 'Stuck bookings', 'Needs booking, Drafts, Missing details and Returned show bookings needing a push. Use one filter at a time.'],
+  ['accounts.1', 'Your Accounts menu', 'Packages to approve and Customer payments show numbers for what is waiting.'],
+  ['accounts.2', 'Start with Packages to approve', 'Waiting for Accounts is your daily list. Returned to Sales and All show the rest.'],
+  ['purchase.1', 'Your task list', 'New tasks shows tasks not taken. My tasks shows your open ones. Completed shows done tasks. All shows who has each task.'],
+  ['purchase.2', 'Take a task', 'The Next step column says what to do. Take task picks it up. Continue opens your work.'],
+  ['purchase.3', 'The task page', 'Your task opens on the Work tab, where you do the booking. Details, Files and History are beside it.'],
   ['purchase.5', 'Suppliers', 'Add a supplier and keep its details up to date under Suppliers.'],
-  ['flight.1', 'Your flight list', 'New tasks shows flights nobody has picked up yet. My tasks shows yours that are still open. Completed shows finished ones. All shows who has each one.'],
-  ['flight.2', 'Take the flights', 'The Next step column says what to do. Take picks up the flights; Continue goes straight to your work.'],
-  ['flight.3', 'What needs you first', 'Labels such as Booking changed and Ready to mark done show which flights need you first.'],
-  ['flight.4', 'The task page', 'A task you hold opens on Work. It has two steps: Itinerary and flight changes, then Cost and payment.'],
-  ['flight.5', 'Find a flight task', 'Search by Deal, route, branch or colleague. To find a Deal by the customer\'s mobile number, use the find box in the menu.'],
-  ['visa.1', 'Your task list', 'New tasks shows tasks nobody has picked up yet. My tasks shows yours that are still open. Completed shows finished ones. All shows who has each task.'],
-  ['visa.2', 'Take a task', 'The Next step column says what to do. Take picks a task up; Continue goes straight to your work.'],
-  ['visa.3', 'The task page', 'A task you hold opens on Work, where you handle each traveller\'s application. Details, Files and History are beside it.'],
-  ['visa.4', 'Fees and results', 'On Work, record the government fee and service fee for each traveller, then the result.'],
-  ['visa.5', 'Find a task', 'Search by Deal, country, branch or colleague. To find a Deal by the customer\'s mobile number, use the find box in the menu.'],
-  ['super_admin.1', 'Settings areas', 'Settings is in areas: People and access, Company and branches, Money rules, Bitrix connection, Features, Customer messages, Imports and System health.'],
-  ['super_admin.2', 'Overview at a glance', 'Each row shows one area and whether it is All set or Needs attention. Open a row to go to that area.'],
-  ['super_admin.3', 'People and access', 'Staff, Extra access and Roles and branches are here. Use Invite staff to add a new person.'],
-  ['super_admin.4', 'Features', 'Switches turn CRM features on or off for every branch. Change opens one box to confirm; you can add a reason.'],
-  ['super_admin.5', 'Customer messages', 'The booking messages customers get by e-mail and WhatsApp, and their switches, are in this area.'],
-  ['super_admin.6', 'System health', 'Bookings, PDFs, e-mail alerts and Bitrix updates at a glance. Look here first when staff report a problem.'],];
+  ['flight.1', 'Your flight list', 'New tasks shows flights not taken. My tasks shows your open ones. Completed shows done ones. All shows who has each one.'],
+  ['flight.2', 'Take the flights', 'The Next step column says what to do. Take task picks up the flights. Continue opens your work.'],
+  ['flight.3', 'What needs you first', 'Labels show which flights need you first. Examples are Booking changed and Ready to mark done.'],
+  ['flight.4', 'The task page', 'Your task opens on Work, with two steps. Flight changes come first, then Cost and payment.'],
+  ['flight.5', 'Find flight task', 'Search by Deal, route, branch or colleague. To search by customer mobile number, use the find box in the menu.'],
+  ['visa.1', 'Your task list', 'New tasks shows tasks not taken. My tasks shows your open ones. Completed shows done tasks. All shows who has each task.'],
+  ['visa.2', 'Take a task', 'The Next step column says what to do. Take task picks it up. Continue opens your work.'],
+  ['visa.3', 'The task page', "Your task opens on Work, where you handle each passenger's application. Details, Files and History are beside it."],
+  ['visa.4', 'Fees and results', 'On Work, record government fee, service fee and result for each passenger.'],
+  ['visa.5', 'Find a task', 'Search by Deal, country, branch or colleague. To search by customer mobile number, use the find box in the menu.'],
+  ['super_admin.1', 'Settings areas', 'Settings is split into areas, such as People and access and Features.'],
+  ['super_admin.2', 'Overview', 'Each row shows one area as All set or Needs attention. Open a row to go there.'],
+  ['super_admin.3', 'People and access', 'Staff, Extra access and Roles and branches are here. Use Invite staff to add a person.'],
+  ['super_admin.4', 'Features', 'Switch CRM features on or off for every branch here. Change opens a box to confirm, and you can add a reason.'],
+  ['super_admin.5', 'Customer messages', 'Customer booking messages by email and WhatsApp, with their switches, are here.'],
+  ['super_admin.6', 'System health', 'Bookings, PDFs, email alerts and Bitrix updates at a glance. Look here first when staff report a problem.'],];
 
 /** Context in which every step of every tour shows (Manager steps need a person without Sales). */
 function ctx(roles: string[], opts: Partial<Omit<TourContext, 'roleCodes'>> = {}): TourContext {
@@ -177,9 +177,9 @@ describe('wording: every card equals the approved text', () => {
 });
 
 describe('wording variants from the notes', () => {
-  it('Everyone 3: "Find a Deal" for a person who may not open Leads; same text', () => {
+  it('Everyone 3: "Find Deal" for a person who may not open Leads; same text', () => {
     const step = resolved('everyone', ctx(['purchase'], { canSeeLeads: false })).steps.find((s) => s.id === 'everyone.3')!;
-    expect(step.title).toBe('Find a Deal');
+    expect(step.title).toBe('Find Deal');
     expect(step.text).toBe(APPROVED.find(([id]) => id === 'everyone.3')![2]);
   });
 
@@ -187,8 +187,8 @@ describe('wording variants from the notes', () => {
     const step = resolved('sales', ctx(['sales'], { workFilters: ['drafts', 'missing_details', 'returned'] })).steps[0]!;
     expect(step).toMatchObject({
       id: 'sales.1',
-      title: 'Pick what to work on',
-      text: 'Tap Drafts, Missing details or Returned to see only those Deals, one at a time. All brings everything back.',
+      title: 'Choose your work',
+      text: 'Tap Drafts, Missing details or Returned to see only those Deals. All brings everything back.',
     });
   });
 
@@ -208,7 +208,7 @@ describe('wording variants from the notes', () => {
     const off = (key: TourKey, roles: string[] = ROLE_OF[key], o: Partial<Omit<TourContext, 'roleCodes'>> = {}) =>
       resolved(key, ctx(roles, { ...o, phoneSearch: false }));
     const changed: Record<string, string> = {
-      'everyone.3': 'Type a reference, Bitrix number, customer and trip. You see only what you may already open; numbers stay hidden.',
+      'everyone.3': 'Type a reference, Bitrix number, or customer and trip. You see only what you can open, and numbers stay hidden.',
       'sales.2': 'Search by reference, Bitrix number, customer and trip.',
       'flight.5': 'Search by Deal, route, branch or colleague.',
       'visa.5': 'Search by Deal, country, branch or colleague.',
@@ -221,9 +221,9 @@ describe('wording variants from the notes', () => {
       expect(text, id).toBe(changed[id] ?? approved[2]);
       expect(text, id).not.toMatch(/mobile/);
     }
-    // Both variants of Everyone 3 together: "Find a Deal" and the text without the number.
+    // Both variants of Everyone 3 together: "Find Deal" and the text without the number.
     expect(off('everyone', ['purchase'], { canSeeLeads: false }).steps.find((s) => s.id === 'everyone.3')).toMatchObject({
-      title: 'Find a Deal',
+      title: 'Find Deal',
       text: changed['everyone.3'],
     });
   });

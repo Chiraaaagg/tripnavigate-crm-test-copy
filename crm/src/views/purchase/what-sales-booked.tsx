@@ -121,12 +121,12 @@ export function BookedFacts({ task, idPrefix = 'booked', withSpecialRequest = tr
       </section>
       <section aria-labelledby={budgetId} className="border-t border-line pt-3">
         <h3 id={budgetId} className={subHeadingClass}>
-          Travellers and budget
+          Passengers and budget
         </h3>
         <dl className={dlClass}>
-          <dt className={dtClass}>Travellers</dt>
+          <dt className={dtClass}>Passengers</dt>
           <dd className={ddClass}>{travellersText(task.travellers)}</dd>
-          <dt className={cn(dtClass, 'font-semibold text-ink')}>Approved budget</dt>
+          <dt className={cn(dtClass, 'font-semibold text-ink')}>Budget</dt>
           <dd className={cn(ddClass, 'font-semibold tabular-nums')}>
             {budgetText(task.purchaseBudgetPaise)}
             {breakup?.perNightPaise && breakup.totalPaise === task.purchaseBudgetPaise ? (
@@ -168,7 +168,7 @@ export function bookedLineText(task: PurchaseTaskView): string {
   }
   parts.push(travellersText(task.travellers));
   const budget = budgetText(task.purchaseBudgetPaise);
-  parts.push(budget === 'Budget not set' ? budget : `Approved budget ${budget}`);
+  parts.push(budget === 'Budget not set' ? budget : `Budget ${budget}`);
   return parts.join(' · ');
 }
 
@@ -180,7 +180,7 @@ export function WhatSalesBookedCard({ task, id = 'task-booked', actions }: { tas
       <section aria-labelledby={id}>
         <CardHeader>
           <div className="min-w-0">
-            <CardTitle id={id}>What Sales booked for {what}</CardTitle>
+            <CardTitle id={id}>Sales booked for {what}</CardTitle>
             <CardDescription>
               Entered by {task.confirmedByName} in Book now.
             </CardDescription>

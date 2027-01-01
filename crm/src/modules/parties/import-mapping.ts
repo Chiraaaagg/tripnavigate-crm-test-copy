@@ -234,7 +234,7 @@ export function fieldLabel(kind: AnyImportKind, key: string): string {
 export function mappingBlockers(kind: AnyImportKind, m: MappingResult): string[] {
   const out: string[] = [];
   if (m.missingRequired.length > 0) out.push(`Add a column for: ${m.missingRequired.map((k) => fieldLabel(kind, k)).join(', ')}.`);
-  if (m.duplicateTargets.length > 0) out.push(`Two columns are used for: ${m.duplicateTargets.map((k) => fieldLabel(kind, k)).join(', ')}. Rename or delete one of them.`);
+  if (m.duplicateTargets.length > 0) out.push(`2 columns are used for ${m.duplicateTargets.map((k) => fieldLabel(kind, k)).join(', ')}. Rename or delete one of them.`);
   if (m.invalidChoices.length > 0) out.push('Some column choices do not match this file. Choose the columns again.');
   return out;
 }
@@ -350,7 +350,7 @@ export function supplierKindWord(v: string): string {
 
 export function formulaRowsText(rows: readonly number[]): string {
   const shown = rows.slice(0, 10).join(', ');
-  return `Some cells start like a spreadsheet formula (=, + or @), in ${rows.length === 1 ? 'row' : 'rows'} ${shown}${rows.length > 10 ? ' and more' : ''}. Remove that sign in Excel, save as CSV again and choose the file again. Nothing was imported.`;
+  return `Cells in ${rows.length === 1 ? 'row' : 'rows'} ${shown}${rows.length > 10 ? ' and more' : ''} start with =, + or @. Remove it and choose the CSV again.`;
 }
 
 // ---------------------------------------------------------------------------
@@ -386,14 +386,14 @@ export const IMPORT_REASON_TEXT: Record<string, string> = {
   duplicate_in_file: 'This ID appears more than once in the file.',
   // Accounts phase 2 (contract 13.3): supplier rows.
   name_required: 'Supplier name is empty.',
-  name_exists: 'A supplier with this exact name already exists (or the name is used twice in the file). Nothing is merged by name.',
+  name_exists: 'Supplier name already exists or is twice in the file. Nothing is merged by name.',
   kind_invalid: 'Kind must be direct, or agent or booking channel.',
-  service_types_invalid: 'Services must be one to four of hotel, transfer, activity, flight (separated by ;). A new supplier needs at least one.',
+  service_types_invalid: 'Use 1 to 4 of hotel, transfer, activity, flight, separated by ;. New suppliers need 1.',
   pan_invalid: 'PAN shape is wrong (for example ABCDE1234F).',
   state_invalid: 'State is not an Indian state name or GST state code.',
   gstin_pan_mismatch: 'PAN is not the PAN inside the GSTIN (characters 3 to 12).',
-  contact_invalid: 'Contact name, phone or e-mail is not valid.',
-  bank_incomplete: 'Bank details need all four: account holder, bank name, IFSC and account number.',
+  contact_invalid: 'Contact name, phone or email is not valid.',
+  bank_incomplete: 'Bank details need all 4: account holder, bank name, IFSC and account number.',
   ifsc_invalid: 'IFSC shape is wrong (11 characters, the fifth is 0).',
   account_invalid: 'Bank account number must be 6 to 18 digits.',
   formula_cell: 'A cell starts like a spreadsheet formula (=, + or @).',
@@ -404,16 +404,16 @@ export const IMPORT_REASON_TEXT: Record<string, string> = {
 
 /** Supplier import warning words (contract 5.6); warnings never block. */
 export const SUPPLIER_IMPORT_WARNING_TEXT: Record<string, string> = {
-  similar_name_city: 'Similar name in the same city as a stored supplier',
+  similar_name_city: 'Similar supplier in the same city.',
   same_gstin: 'Same GSTIN as a stored supplier',
   same_pan: 'Same PAN as a stored supplier',
-  same_bank: 'Same bank account (IFSC and last 4 digits) as a stored supplier',
-  hotel_not_found: 'Hotel ID not found in the hotel list (no link is made)',
+  same_bank: 'Same bank account as another supplier.',
+  hotel_not_found: 'Hotel ID not found. No link is made.',
 };
 
 export const DUPLICATE_KIND_TEXT = {
-  in_file: 'This ID appears more than once in the file. These rows are not imported.',
-  same_name: 'Same name as a stored record. Kept separate; nothing is merged by name.',
+  in_file: 'This ID repeats in the file, so these rows are not imported.',
+  same_name: 'Same name as a saved record, kept separate and not merged.',
 } as const;
 
 /** import_batch_validate answer (Atlas shapes v1 §h), as Atlas's wrapper returns it. */
@@ -551,7 +551,7 @@ export function importSummaryView(input: {
     .map((o) => ({ rowNo: o.rowNo, action: o.outcome as 'create' | 'update', name: nameOf(o.rowNo), changes: [] as string[] }));
   const blockers = mappingBlockers(kind, mapping);
   if (status === 'applied') blockers.push('This file was already imported.');
-  else if (status === 'expired') blockers.push('This check is no longer current. Check the file again.');
+  else if (status === 'expired') blockers.push('This check is old. Check the file again.');
   else if (blockers.length === 0 && v.proposed.create + v.proposed.update === 0) blockers.push('Nothing to import: every row is invalid, unchanged or already checked.');
   return {
     batchId: v.batchId,

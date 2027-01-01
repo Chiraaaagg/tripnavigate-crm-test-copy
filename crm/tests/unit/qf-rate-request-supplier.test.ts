@@ -16,10 +16,11 @@ import { parseRateRequestForm, rateRequestRefusedField } from '@/modules/procure
 const requireStaff = vi.fn();
 const rpc = vi.fn();
 const revalidatePath = vi.fn();
+const refresh = vi.fn();
 
 vi.mock('@/modules/identity/server/session', () => ({ requireStaff: () => requireStaff() }));
 vi.mock('@/lib/supabase/admin', () => ({ createSupabaseAdminClient: () => ({}) }));
-vi.mock('next/cache', () => ({ revalidatePath: (p: string) => revalidatePath(p) }));
+vi.mock('next/cache', () => ({ revalidatePath: (p: string) => revalidatePath(p), refresh: () => refresh() }));
 
 const actions = await import('@/modules/procurement/server/actions');
 const { initialSupplierId, recordBlockedReason, RecordButton, NoSupplierNotice, OnlySupplierRefusedNotice } = await import('@/views/purchase/email-drawer');

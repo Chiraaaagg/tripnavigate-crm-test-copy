@@ -192,9 +192,9 @@ test.describe('Booking form on a real local stack', () => {
       await expect(customerPill).toHaveAttribute('data-state', 'fix', { timeout: 30_000 });
       await expect(main).toContainText('Choose domestic or international.');
       await expect(main.getByLabel('I confirmed the contact details with the customer')).toHaveCount(0);
-      await steps.getByRole('button', { name: /Price & Bill To/ }).click();
+      await steps.getByRole('button', { name: /Price and Bill To/ }).click();
       await expect(sales).toHaveURL(/\/book\/finish$/);
-      await steps.getByRole('button', { name: /Customer & passengers/ }).click();
+      await steps.getByRole('button', { name: /Customer and passengers/ }).click();
       await expect(main.getByLabel('Destination', { exact: true })).toHaveValue('Udaipur');
       await expect(main.getByRole('spinbutton', { name: 'Adults' })).toHaveValue('2');
       expect((await draftRow())?.destination ?? null).toBeNull();
@@ -218,7 +218,7 @@ test.describe('Booking form on a real local stack', () => {
     await test.step('a wrong phone is not saved and stays as typed; the corrected one saves', async () => {
       await main.getByLabel('Phone', { exact: true }).first().fill('12345');
       await expect(customerPill).toHaveAttribute('data-state', 'fix', { timeout: 30_000 });
-      await expect(main).toContainText('Mobile number: 10 digits starting with 6 to 9.');
+      await expect(main).toContainText('Phone: 10 digits starting with 6 to 9.');
       await expect(main.getByLabel('Phone', { exact: true }).first()).toHaveValue('12345');
       expect((await draftRow())?.phone).toBe('9876500077');
       await main.getByLabel('Phone', { exact: true }).first().fill('9876500078');
@@ -237,7 +237,7 @@ test.describe('Booking form on a real local stack', () => {
     await test.step('step 2: two stays leave one night uncovered; a third stay covers it (an unsaved step-1 value is typed first)', async () => {
       // Echo B-H2: type on step 1; the hotel saves below must not wipe it (the card saves it itself).
       await main.getByLabel('Destination', { exact: true }).fill('Udaipur and Kumbhalgarh');
-      await steps.getByRole('button', { name: /Trip & services/ }).click();
+      await steps.getByRole('button', { name: /Trip and services/ }).click();
       await main.getByRole('group', { name: 'Choose services' }).getByRole('button', { name: /Hotels/ }).click();
       const addStay = async (checkIn: string, nights: string, hotel: string, rate: string) => {
         await main.getByRole('button', { name: 'Add hotel', exact: true }).click();
@@ -260,7 +260,7 @@ test.describe('Booking form on a real local stack', () => {
     });
 
     await test.step('after the hotel saves, the step-1 value is still there and stored; the footer moves on', async () => {
-      await steps.getByRole('button', { name: /Customer & passengers/ }).click();
+      await steps.getByRole('button', { name: /Customer and passengers/ }).click();
       await expect(main.getByLabel('Destination', { exact: true })).toHaveValue('Udaipur and Kumbhalgarh');
       await expect.poll(async () => (await draftRow())?.destination, { timeout: 30_000 }).toBe('Udaipur and Kumbhalgarh');
       await expect(main).toContainText('All changes saved', { timeout: 30_000 });
@@ -280,7 +280,7 @@ test.describe('Booking form on a real local stack', () => {
       await car.getByRole('radio', { name: 'Full trip' }).click();
       await car.getByLabel('Vehicle', { exact: true }).selectOption('Innova');
       await car.getByLabel('Number of vehicles').fill('2');
-      await car.getByLabel(/Our cost per vehicle/).fill('25000');
+      await car.getByLabel(/Our cost \(per vehicle, per day\)/).fill('25000');
       await car.getByLabel('Route', { exact: true }).fill('Udaipur sightseeing');
       await car.getByLabel('Tour start').fill('2026-12-01');
       await car.getByLabel('Tour end').fill('2026-12-07');
@@ -306,7 +306,7 @@ test.describe('Booking form on a real local stack', () => {
       // Change 19: a flight added from a screenshot saves and uploads in one step.
       await main.getByRole('button', { name: 'Add flight', exact: true }).click();
       const shot = sales.getByRole('dialog', { name: 'Add flight' });
-      await shot.getByRole('radio', { name: 'Attach a screenshot' }).click();
+      await shot.getByRole('radio', { name: 'Upload a screenshot' }).click();
       await shot.locator('#svc-screenshot').setInputFiles({ name: 'synthetic-flight.pdf', mimeType: 'application/pdf', buffer: syntheticPdf(`Synthetic flight ${ref}`) });
       await shot.locator('#svc-screenshotNote').fill('Book the 08:00 option');
       await shot.getByRole('button', { name: 'Save flight' }).click();
@@ -324,16 +324,16 @@ test.describe('Booking form on a real local stack', () => {
     });
 
     await test.step('step 3: per-person prices in three directions save themselves in whole paise; reload shows them', async () => {
-      await steps.getByRole('button', { name: /Price & Bill To/ }).click();
+      await steps.getByRole('button', { name: /Price and Bill To/ }).click();
       const price = main.locator('section#price');
       await price.getByLabel('Child with bed: people').fill('1');
-      await price.getByLabel('Adult purchase per person, rupees').fill('20000');
+      await price.getByLabel('Adult cost per person, rupees').fill('20000');
       await price.getByLabel('Adult markup per person, rupees').fill('1234.56');
-      await expect(price.getByLabel('Adult final sale per person, rupees')).toHaveValue('21234.56');
-      await price.getByLabel('Child with bed purchase per person, rupees').fill('10000');
-      await price.getByLabel('Child with bed final sale per person, rupees').fill('12000');
+      await expect(price.getByLabel('Adult selling price per person, rupees')).toHaveValue('21234.56');
+      await price.getByLabel('Child with bed cost per person, rupees').fill('10000');
+      await price.getByLabel('Child with bed selling price per person, rupees').fill('12000');
       await expect(price.getByLabel('Child with bed markup per person, rupees')).toHaveValue('2000.00');
-      await price.getByLabel('Infant purchase per person, rupees').fill('0');
+      await price.getByLabel('Infant cost per person, rupees').fill('0');
       await price.getByLabel('Infant markup per person, rupees').fill('0');
       await expect(price).toContainText('₹54,469.12');
       const sellingTotal = () => db(async (client) => (await client.query<{ t: string | null }>(
@@ -342,16 +342,16 @@ test.describe('Booking form on a real local stack', () => {
       await expect(sales.locator('#pill-price')).toHaveAttribute('data-state', 'saved', { timeout: 30_000 });
       // Echo B-H1: change one amount; it saves again without a reload.
       await price.getByLabel('Adult markup per person, rupees').fill('1300');
-      await expect(price.getByLabel('Adult final sale per person, rupees')).toHaveValue('21300.00');
+      await expect(price.getByLabel('Adult selling price per person, rupees')).toHaveValue('21300.00');
       await expect.poll(sellingTotal, { timeout: 30_000 }).toBe('5460000');
       await sales.reload();
-      await expect(main.locator('section#price').getByLabel('Adult final sale per person, rupees')).toHaveValue(/^21300(\.00)?$/);
+      await expect(main.locator('section#price').getByLabel('Adult selling price per person, rupees')).toHaveValue(/^21300(\.00)?$/);
     });
 
     await test.step('step 3: Bill To business without GST, with a reason; saved and reloaded', async () => {
       const bill = main.locator('section#billTo');
       // Bill To is search first; the typed form opens with "Type the details instead".
-      await bill.getByRole('button', { name: 'Type the details instead' }).click();
+      await bill.getByRole('button', { name: 'Type details instead' }).click();
       await bill.getByRole('radio', { name: 'Business' }).click();
       await bill.getByLabel('Company name').fill('Synthetic Small Firm');
       await bill.getByLabel('Contact name').fill('Synthetic Contact');
@@ -428,10 +428,10 @@ test.describe('Booking form on a real local stack', () => {
       await sales.goto(`/app/deals/${dealId}`);
       await sales.getByRole('button', { name: 'Start booking', exact: true }).click();
       await expect(sales).toHaveURL(new RegExp(`/app/deals/${dealId}/book/travellers`), { timeout: 60_000 });
-      await main.getByRole('navigation', { name: 'Booking steps' }).getByRole('button', { name: /Price & Bill To/ }).click();
+      await main.getByRole('navigation', { name: 'Booking steps' }).getByRole('button', { name: /Price and Bill To/ }).click();
       const bill = main.locator('section#billTo');
       // Voice-note batch: Bill To is search first; the typed form opens with "Type the details instead".
-      await bill.getByRole('button', { name: 'Type the details instead' }).click();
+      await bill.getByRole('button', { name: 'Type details instead' }).click();
       await bill.getByRole('radio', { name: 'Business' }).click();
       await bill.getByLabel('Company name').fill('Synthetic Growing Firm');
       await bill.getByLabel('Contact name').fill('Synthetic Contact');
@@ -479,7 +479,7 @@ test.describe('Booking form on a real local stack', () => {
         'select package_single_approval as "on" from public.workflow_settings where id')).rows[0]!.on);
       expect(on, 'package_single_approval must be On for this journey (CI seed)').toBe(true);
       const section = a.getByRole('region', { name: 'Billing details' });
-      await expect(section).toContainText('Billing not checked yet');
+      await expect(section).toContainText('Billing not checked');
       await expect(a.getByRole('form', { name: 'Check billing details' })).toHaveCount(0);
       await expect(a.getByRole('button', { name: 'Check billing details' })).toHaveCount(0);
       const rv = await db(async (client) => (await client.query<{ rv: number }>(
@@ -492,7 +492,7 @@ test.describe('Booking form on a real local stack', () => {
     await test.step('Sales: the checked Bill To is locked with words and shows what Accounts saved', async () => {
       await sales.goto(`/app/deals/${dealId}/book/finish`);
       const bill = main.locator('section#billTo');
-      await expect(bill).toContainText('Billing checked by Accounts. Ask Accounts to change it.', { timeout: 30_000 });
+      await expect(bill).toContainText('Billing checked by Accounts · ask Accounts to change it', { timeout: 30_000 });
       await expect(bill).toContainText(`GST registered · ${GSTIN}`);
       await expect(bill.locator('input, select, textarea')).toHaveCount(0);
     });

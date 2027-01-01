@@ -1,4 +1,5 @@
 import 'server-only';
+import { cache } from 'react';
 import { z } from 'zod';
 import { asRpcClient } from '@/modules/fulfilment/commands';
 import type { StaffContext } from '@/modules/identity/server/session';
@@ -111,12 +112,12 @@ export async function loadManagerApprovals(staff: Staff): Promise<ManagerApprova
   }
 }
 
-/** Supplier money Home rows (null keys = not applicable to this viewer). */
-export async function loadSupplierMoneyHomeCounts(staff: Staff): Promise<SupplierMoneyHomeCounts | null> {
+/** Supplier money Home rows (null keys = not applicable to this viewer). Cached per request: the menu and Home share one read. */
+export const loadSupplierMoneyHomeCounts = cache(async (staff: Staff): Promise<SupplierMoneyHomeCounts | null> => {
   try {
     return toHomeCounts(await supplierMoneyHomeCounts(asRpcClient(staff.supabase)));
   } catch (error) {
     if (isRefusal(error)) return null;
     throw new Error('Could not load your work. Please retry.');
   }
-}
+});

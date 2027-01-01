@@ -54,7 +54,7 @@ export function DuesPageView({
   /** R4 (D5): the Money in tab strip, rendered under the header. */
   sectionTabs?: ReactNode;
 }) {
-  const scope = viewer.kind === 'accounts' ? `${viewer.entityName} · all branches` : viewer.kind === 'manager' ? `${viewer.branchNames.join(', ')} · view only` : 'Your deals';
+  const scope = viewer.kind === 'accounts' ? `${viewer.entityName} · all branches` : viewer.kind === 'manager' ? `${viewer.branchNames.join(', ')} · view only` : 'Your Deals';
   const statusSet = new Set(filter.status ?? []);
   const toggle = (s: DuesStatus) => duesToggleHref(filter, s);
   return (
@@ -73,7 +73,7 @@ export function DuesPageView({
       />
       {sectionTabs}
       <p className="m-0 mb-4 max-w-prose text-copy">
-        Dues follow the booking version Accounts approved and count only verified money. A reported payment is not money until Accounts records and verifies it. Overdue means the day after the due date.
+        Dues follow the approved booking and count only verified money. Reported payments are not money, and overdue starts after the due date.
       </p>
       <nav aria-label="Filter by status" className="mb-3">
         <ul className="m-0 flex list-none flex-wrap gap-2 p-0">
@@ -88,7 +88,7 @@ export function DuesPageView({
               <Link href={toggle(s)} aria-current={statusSet.has(s) ? 'true' : undefined} className={chip(statusSet.has(s))}>
                 {statusSet.has(s) ? <Check aria-hidden="true" className="size-3.5" /> : null}
                 {DUES_LABEL[s]}
-                <span className="sr-only">{statusSet.has(s) ? ' (shown; press to remove)' : ' (press to add)'}</span>
+                <span className="sr-only">{statusSet.has(s) ? ' (press to remove)' : ' (press to add)'}</span>
               </Link>
             </li>
           ))}
@@ -133,7 +133,7 @@ export function DuesPageView({
         ) : null}
         {viewer.kind !== 'sales' && owners.length > 0 ? (
           <div className="flex min-w-0 flex-col gap-1.5">
-            <Label htmlFor="dues-owner">Deal owner</Label>
+            <Label htmlFor="dues-owner">Sales owner</Label>
             <Select id="dues-owner" name="owner" defaultValue={filter.ownerUserId ?? ''}>
               <option value="">Anyone</option>
               {owners.map((o) => (
@@ -157,8 +157,8 @@ export function DuesPageView({
         </button>
       </form>
       {page === 'error' ? (
-        <Notice tone="warning" role="alert" title="Dues could not be loaded">
-          <p>Nothing was changed. Reload the page to try again.</p>
+        <Notice tone="warning" role="alert" title="Dues did not load">
+          <p>Nothing changed, so reload the page to try again.</p>
         </Notice>
       ) : page.items.length === 0 ? (
         defaulted ? (
@@ -174,15 +174,15 @@ export function DuesPageView({
             }
           />
         ) : (
-          <EmptyState headingLevel={2} icon={CalendarClock} title="No deals match" description={Object.keys(filter).length ? 'Remove a filter above to see more deals.' : 'Deals with a confirmed booking show here.'} />
+          <EmptyState headingLevel={2} icon={CalendarClock} title="No Deals match" description={Object.keys(filter).length ? 'Remove a filter above to see more Deals.' : 'Deals with a confirmed booking show here.'} />
         )
       ) : (
         <>
           {after ? (
             <p className="m-0 mb-2 text-sm text-quiet">
-              Showing later deals.{' '}
+              Showing later Deals.{' '}
               <Link href={duesHref(filter)} className={cn('rounded-chip font-medium text-brand-strong underline underline-offset-4', focusRing)}>
-                Back to the start
+                Back to first page
               </Link>
             </p>
           ) : null}
@@ -221,7 +221,7 @@ export function DuesFlags({
     <span className="flex flex-wrap gap-1.5">
       {row.basis.kind === 'awaiting_review' && !hideProvisional ? (
         <StatusBadge tone="warning" icon={FlagTriangleRight} wrap>
-          Provisional
+          Not final
         </StatusBadge>
       ) : null}
       {BigInt(row.reportedPaise) > 0n && !hideReported ? (
@@ -240,7 +240,7 @@ export function DuesFlags({
 
 function DuesTable({ rows, showOwner }: { rows: DuesRow[]; showOwner: boolean }) {
   return (
-    <Table label="Dues by deal" stackOnMobile wrapperClassName="rounded-card border border-line bg-card">
+    <Table label="Dues by Deal" stackOnMobile wrapperClassName="rounded-card border border-line bg-card">
       <TableHeader>
         <TableRow>
           <TableHead>Deal</TableHead>
@@ -249,7 +249,7 @@ function DuesTable({ rows, showOwner }: { rows: DuesRow[]; showOwner: boolean })
           <TableHead numeric>Overdue</TableHead>
           <TableHead numeric>Total</TableHead>
           <TableHead numeric>Received (verified)</TableHead>
-          <TableHead numeric>Still to pay</TableHead>
+          <TableHead numeric>Dues</TableHead>
         </TableRow>
       </TableHeader>
       <TableBody>
@@ -294,9 +294,9 @@ function DuesTable({ rows, showOwner }: { rows: DuesRow[]; showOwner: boolean })
             </TableCell>
             <TableCell label="Received" numeric className="align-top">
               {inr(r.verifiedPaise)}
-              {BigInt(r.awaitingVerificationPaise) > 0n ? <span className="block text-xs font-normal text-quiet">{inr(r.awaitingVerificationPaise)} waiting to be verified</span> : null}
+              {BigInt(r.awaitingVerificationPaise) > 0n ? <span className="block text-xs font-normal text-quiet">{inr(r.awaitingVerificationPaise)} not verified</span> : null}
             </TableCell>
-            <TableCell label="Still to pay" numeric className="align-top">
+            <TableCell label="Dues" numeric className="align-top">
               {inr(r.balancePaise)}
             </TableCell>
           </TableRow>
@@ -322,8 +322,8 @@ export function DuesNoAccess() {
   return (
     <div className="font-sans text-base text-copy">
       <PageHeader title="Dues" />
-      <Notice tone="restricted" title="Not available for your role">
-        <p>Dues are for Accounts, branch Managers and the Sales owner of each deal. Purchase, Flight and Visa never see customer money.</p>
+      <Notice tone="restricted" title="No access">
+        <p>Dues are for Accounts, Managers and each Deal&apos;s Sales owner. Purchase, Flight and Visa never see customer money.</p>
       </Notice>
     </div>
   );

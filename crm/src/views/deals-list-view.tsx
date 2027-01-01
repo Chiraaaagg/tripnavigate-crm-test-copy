@@ -65,7 +65,7 @@ export function dealsHref(page: number, sort: DealsPaging['sort'] = 'id_desc'): 
  * deals…" line, the toolbar row (search, chips, order) and table rows.
  */
 export function DealsListLoading() {
-  return <ListLoading title="Deals" noun="deals" withOrder />;
+  return <ListLoading title="Deals" noun="Deals" withOrder />;
 }
 
 // ===========================================================================
@@ -154,7 +154,7 @@ export function shortProgressText(p: DealProgress): string {
 }
 
 /** DL-10. */
-export const SERVICES_DID_NOT_LOAD_TEXT = 'Services did not load. The deal list itself is fine. Reload to try again.';
+export const SERVICES_DID_NOT_LOAD_TEXT = 'Services did not load. The Deal list is fine. Reload to try again.';
 
 /** "Newest first" / "Oldest first" (DL-06): two links, so each order is a real address; page reset to 1, filter kept. */
 function DealsOrderToggle({ sort }: { sort: DealsListScreenProps['sort'] }) {
@@ -163,7 +163,7 @@ function DealsOrderToggle({ sort }: { sort: DealsListScreenProps['sort'] }) {
     { value: 'id_asc', label: 'Oldest first', href: sort.oldestHref },
   ] as const;
   return (
-    <div role="group" aria-label="Order of deals" className="flex flex-wrap items-center gap-2">
+    <div role="group" aria-label="Order of Deals" className="flex flex-wrap items-center gap-2">
       <span className="text-sm text-quiet">Order:</span>
       <span className="inline-flex gap-0.5 rounded-control border border-line bg-wash p-0.5">
         {options.map((option) =>
@@ -208,11 +208,11 @@ function DealsEmpty({ filters, pager, emptyFor, workList }: Pick<DealsListScreen
           <EmptyState
             icon={Hourglass}
             headingLevel={2}
-            title="No more waiting deals"
-            description="The deals after this point have moved on since the list was opened."
+            title="No more waiting Deals"
+            description="These Deals moved since the list opened."
             action={
               <Link href={workList.startHref} className={buttonVariants({ variant: 'secondary' })}>
-                Back to the start
+                Back to first page
               </Link>
             }
           />
@@ -225,8 +225,8 @@ function DealsEmpty({ filters, pager, emptyFor, workList }: Pick<DealsListScreen
           icon={Hourglass}
           headingLevel={2}
           title={NOTHING_WAITING_TEXT}
-          description={`No deal is in ${current.label} for you right now.`}
-          action={back('Show all deals')}
+          description={`No Deal is in ${current.label} for you right now.`}
+          action={back('Show all Deals')}
         />
       </Card>
     );
@@ -234,29 +234,29 @@ function DealsEmpty({ filters, pager, emptyFor, workList }: Pick<DealsListScreen
   if (pager.previousHref) {
     return (
       <Card role="status">
-        <EmptyState icon={Briefcase} headingLevel={2} title="That was the last page" description="There are no more deals you can see after this point." action={back('Back to first page')} />
+        <EmptyState icon={Briefcase} headingLevel={2} title="That was the last page" description="No more Deals you can see." action={back('Back to first page')} />
       </Card>
     );
   }
   if (current && current.filter !== 'all') {
     return (
       <Card role="status">
-        <EmptyState icon={Briefcase} headingLevel={2} title="Nothing matches this filter" description="No deal you can see matches this filter." action={back('Clear filters')} />
+        <EmptyState icon={Briefcase} headingLevel={2} title="Nothing matches this filter" description="No Deal you can see matches this filter." action={back('Clear filters')} />
       </Card>
     );
   }
   const description =
     emptyFor === 'accounts'
-      ? 'No deal is visible to you here. Your Deal work is in Accounts.'
+      ? 'No Deals here, as your Deal work is in Accounts.'
       : emptyFor === 'super_admin'
-        ? 'No deal is visible to you. Deals show here only when you are given access to them.'
-        : 'No deal is visible to you. Ask your manager if you expected to see one.';
+        ? 'No Deals yet, as you see only Deals you have access to.'
+        : 'No Deals to show, so ask your Manager if that is wrong.';
   return (
     <Card role="status">
       <EmptyState
         icon={Briefcase}
         headingLevel={2}
-        title="No deals to show"
+        title="No Deals to show"
         description={description}
         action={
           emptyFor === 'accounts' ? (
@@ -279,20 +279,20 @@ function WorkListFooter({ shown, workList }: { shown: number; workList: NonNulla
   // 44 px touch targets on phones, as the pager (Echo M9).
   const button = cn(buttonVariants({ variant: 'secondary', size: 'sm' }), 'max-sm:h-11 max-sm:px-3.5');
   return (
-    <nav aria-label="More waiting deals" className="flex flex-wrap items-center justify-between gap-3 border-t border-line px-4.5 py-3 font-sans" data-slot="work-list-more">
+    <nav aria-label="More waiting Deals" className="flex flex-wrap items-center justify-between gap-3 border-t border-line px-4.5 py-3 font-sans" data-slot="work-list-more">
       {workList.startHref ? (
         <Link href={workList.startHref} className={button}>
           <ChevronLeft aria-hidden="true" />
-          Back to the start
+          Back to first page
         </Link>
       ) : (
         <span aria-hidden="true" />
       )}
-      <span className="text-sm text-quiet tabular-nums">{`${plural(shown, 'deal')} shown, ${WORK_ORDER_TEXT.toLowerCase()}`}</span>
+      <span className="text-sm text-quiet tabular-nums">{`${plural(shown, 'Deal')} shown, ${WORK_ORDER_TEXT.toLowerCase()}`}</span>
       {workList.moreHref ? (
         <Link href={workList.moreHref} className={button} data-slot="work-list-show-more">
           Show more
-          <span className="sr-only"> waiting deals</span>
+          <span className="sr-only"> waiting Deals</span>
           <ChevronDown aria-hidden="true" />
         </Link>
       ) : (
@@ -332,9 +332,9 @@ export function DealsListScreen({
   ) : null;
   const chips =
     chipRow === 'pills' ? (
-      <ChipFilter filters={filters} label="Filter deals" srSuffix={DEAL_FILTER_SR_SUFFIX} tour="deals-chips" />
+      <ChipFilter filters={filters} label="Filter Deals" srSuffix={DEAL_FILTER_SR_SUFFIX} tour="deals-chips" />
     ) : (
-      <FilterChips filters={filters} label="Filter deals" srSuffix={{ assigned: ', owned by someone else' }} tour="deals-chips" />
+      <FilterChips filters={filters} label="Filter Deals" srSuffix={{ assigned: ', owned by someone else' }} tour="deals-chips" />
     );
   const order = workList ? (
     <p className="m-0 inline-flex items-center gap-1.5 text-sm text-quiet" data-slot="work-order">
@@ -349,14 +349,14 @@ export function DealsListScreen({
       <>
         <DealsEmpty filters={filters} pager={pager} emptyFor={emptyFor} workList={workList} />
         {!workList && (pager.previousHref || pager.nextHref) ? (
-          <ListPager pager={pager} noun="deals" label="Deal pages" className="mt-3 rounded-card border border-line bg-card" />
+          <ListPager pager={pager} noun="Deals" label="Deal pages" className="mt-3 rounded-card border border-line bg-card" />
         ) : null}
       </>
     ) : (
       <Card>
         <Table stackOnMobile label="Deals table" wrapperClassName="rounded-card" id="deals-table">
           <TableCaption className="sr-only">
-            {workList ? `${plural(rows.length, 'deal')} shown, ${WORK_ORDER_TEXT.toLowerCase()}` : pagerRangeText(pager, 'deals')}
+            {workList ? `${plural(rows.length, 'Deal')} shown, ${WORK_ORDER_TEXT.toLowerCase()}` : pagerRangeText(pager, 'Deals')}
           </TableCaption>
           <DealsTableHeader showServices={showServices} />
           {/* Staff walkthrough: the first row is the target, picked by data-tour-at so the row markup stays the shared list row. */}
@@ -384,7 +384,7 @@ export function DealsListScreen({
             })}
           </TableBody>
         </Table>
-        {workList ? <WorkListFooter shown={rows.length} workList={workList} /> : <ListPager pager={pager} noun="deals" label="Deal pages" />}
+        {workList ? <WorkListFooter shown={rows.length} workList={workList} /> : <ListPager pager={pager} noun="Deals" label="Deal pages" />}
       </Card>
     );
   return (

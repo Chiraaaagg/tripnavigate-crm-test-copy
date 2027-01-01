@@ -37,7 +37,7 @@ const PROOF_ACCEPT = 'application/pdf,image/jpeg,image/png,image/webp';
 /** When an old manual fare record already paid part of the batch, the amount is what is still to pay; say so. */
 function legacyNote(ctx: FlightPaymentContext): string {
   if (!ctx.legacyPaidPaise || BigInt(ctx.legacyPaidPaise) <= 0n) return '';
-  return ` (still to pay: supplier cost ${inr(ctx.supplierCostPaise)} less ${inr(ctx.legacyPaidPaise)} paid earlier through an old fare record)`;
+  return ` (still to pay: supplier cost ${inr(ctx.supplierCostPaise)} less ${inr(ctx.legacyPaidPaise)} paid earlier on an old fare record)`;
 }
 
 function Lbl({ id, children }: { id: string; children: React.ReactNode }) {
@@ -57,21 +57,21 @@ export function DirectPaymentDrawer({ batch, ctx, actions }: { batch: MoneyBatch
   const [proofs, setProofs] = useState(ctx?.proofs ?? []);
   const [proofId, setProofId] = useState(ctx?.proofs.at(-1)?.evidenceId ?? '');
   const [errors, setErrors] = useState<Record<string, string>>({});
-  if (!ctx) return <UnavailableAction label="Record direct payment" reason="The payment details did not load. Reload the page." />;
+  if (!ctx) return <UnavailableAction label="Record direct payment" reason="Payment details did not load. Reload the page." />;
   if (!ctx.directAllowed) {
-    return <UnavailableAction label="Record direct payment" reason="Above ₹50,000 for this supplier on this Deal: raise a payment request." />;
+    return <UnavailableAction label="Record direct payment" reason="Above ₹50,000 for this supplier on this Deal: request payment." />;
   }
   const returned = batch.payment.state === 'direct_returned';
   return (
     <Drawer open={open} onOpenChange={setOpen}>
       <DrawerTrigger asChild>
-        <Button variant="secondary">{returned ? 'Fix and send the payment again' : 'Record direct payment'}</Button>
+        <Button variant="secondary">{returned ? 'Fix and resend' : 'Record direct payment'}</Button>
       </DrawerTrigger>
       <DrawerContent aria-describedby={`${base}-desc`} className="w-[min(28rem,calc(100vw-1rem))]">
         <DrawerHeader>
           <DrawerTitle className="m-0 text-lg font-semibold text-ink">Record direct payment · batch {batch.batchNo}</DrawerTitle>
           <DrawerDescription id={`${base}-desc`} className="m-0 text-sm text-quiet">
-            You paid {ctx.supplierName} {inr(ctx.amountPaise)}{legacyNote(ctx)}. Accounts checks it afterwards. The CRM sends no money.
+            You paid {ctx.supplierName} {inr(ctx.amountPaise)}{legacyNote(ctx)}. Accounts checks it later, and the CRM sends no money.
           </DrawerDescription>
         </DrawerHeader>
         <ActionForm
@@ -87,9 +87,9 @@ export function DirectPaymentDrawer({ batch, ctx, actions }: { batch: MoneyBatch
           onSubmit={(e) => {
             const errs: Record<string, string> = {};
             if (!mode) errs.mode = 'Choose how you paid.';
-            if (!paidOn) errs.paidOn = 'Enter the date you paid.';
+            if (!paidOn) errs.paidOn = 'Type the date you paid.';
             else if (paidOn > todayInIndia()) errs.paidOn = 'The date cannot be in the future.';
-            if (!proofId) errs.proof = 'Attach the payment proof first.';
+            if (!proofId) errs.proof = 'Upload the payment proof first.';
             setErrors(errs);
             const first = Object.keys(errs)[0];
             if (first) {
@@ -100,7 +100,7 @@ export function DirectPaymentDrawer({ batch, ctx, actions }: { batch: MoneyBatch
         >
           <DrawerBody className="flex flex-col gap-4">
             <Notice tone="info">
-              <p>Within ₹50,000 for this supplier on this Deal: pay directly. So far for this supplier: {inr(ctx.runningTotalPaise)}.</p>
+              <p>Within ₹50,000 for this supplier on this Deal, so pay directly. So far for this supplier: {inr(ctx.runningTotalPaise)}.</p>
             </Notice>
             {batch.payment.returnReason ? (
               <Notice tone="danger" title="Accounts returned it">
@@ -177,7 +177,7 @@ function ProofPicker({
     const f = file.current?.files?.[0];
     if (!f || pending) return;
     if (f.size > 4 * 1024 * 1024) {
-      setState({ ok: false, code: 'invalid_input', message: 'The file is larger than 4 MB.' });
+      setState({ ok: false, code: 'invalid_input', message: 'File is over 4 MB.' });
       return;
     }
     setPending(true);
@@ -195,7 +195,7 @@ function ProofPicker({
         if (file.current) file.current.value = '';
       }
     } catch {
-      setState({ ok: false, code: 'unexpected', message: 'We could not confirm the upload. Reload the page to see what was saved.' });
+      setState({ ok: false, code: 'unexpected', message: 'We could not check the upload. Reload the page to see what was saved.' });
     } finally {
       setPending(false);
     }
@@ -213,15 +213,15 @@ function ProofPicker({
           ))}
         </Select>
       ) : (
-        <p className="m-0 text-sm text-quiet">No proof attached yet.</p>
+        <p className="m-0 text-sm text-quiet">No proof uploaded yet.</p>
       )}
       <label htmlFor={`${idBase}-file`} className="text-sm text-copy">
-        Attach a new proof (PDF, JPG, PNG or WebP, up to 4 MB)
+        New proof (PDF, JPG, PNG or WebP, up to 4 MB)
       </label>
       <input id={`${idBase}-file`} ref={file} type="file" accept={PROOF_ACCEPT} className="text-sm" />
       <div>
         <Button size="sm" variant="secondary" onClick={send} aria-disabled={pending || undefined}>
-          {pending ? 'Attaching…' : 'Attach proof'}
+          {pending ? 'Uploading…' : 'Upload proof'}
         </Button>
       </div>
       {state ? (
@@ -245,7 +245,7 @@ export function PaymentRequestDrawer({ batch, ctx, actions }: { batch: MoneyBatc
   return (
     <Drawer open={open} onOpenChange={setOpen}>
       <DrawerTrigger asChild>
-        <Button variant={ctx.directAllowed ? 'ghost' : 'secondary'}>Raise payment request</Button>
+        <Button variant={ctx.directAllowed ? 'ghost' : 'secondary'}>Request payment</Button>
       </DrawerTrigger>
       <DrawerContent aria-describedby={`${base}-desc`} className="w-[min(28rem,calc(100vw-1rem))]">
         <DrawerHeader>
@@ -257,7 +257,7 @@ export function PaymentRequestDrawer({ batch, ctx, actions }: { batch: MoneyBatc
         <ActionForm
           action={actions.createPaymentRequest}
           fields={{ [FF.batchId]: batch.batchId, [FF.payload]: JSON.stringify({ dueDate: dueDate || null, note: note.trim() || null, proformaEvidenceId: null }) }}
-          label="Raise payment request"
+          label="Request payment"
           className="flex flex-1 flex-col"
           onDone={() => setOpen(false)}
           onSubmit={(e) => {
@@ -274,7 +274,7 @@ export function PaymentRequestDrawer({ batch, ctx, actions }: { batch: MoneyBatc
         >
           <DrawerBody className="flex flex-col gap-4">
             <Notice tone={toManager ? 'warning' : 'info'}>
-              <p>{toManager ? 'Goes to the branch Manager (above ₹50,000 for this supplier on this Deal).' : 'Goes to Accounts.'}</p>
+              <p>{toManager ? 'Goes to the Manager (above ₹50,000 for this supplier on this Deal).' : 'Goes to Accounts.'}</p>
             </Notice>
             <div className="flex flex-col gap-1">
               <Lbl id={`${base}-due`}>Pay by</Lbl>
@@ -282,14 +282,14 @@ export function PaymentRequestDrawer({ batch, ctx, actions }: { batch: MoneyBatc
               {errors.due ? <span className="text-sm font-medium text-status-danger">{errors.due}</span> : null}
             </div>
             <div className="flex flex-col gap-1">
-              <Lbl id={`${base}-note`}>Note for the approver (optional)</Lbl>
+              <Lbl id={`${base}-note`}>Remarks for the approver (optional)</Lbl>
               <Textarea id={`${base}-note`} rows={3} maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} invalid={!!errors.note} />
               {errors.note ? <span className="text-sm font-medium text-status-danger">{errors.note}</span> : null}
             </div>
-            <p className="m-0 text-sm text-quiet">The confirmed fare breakup is the basis; a supplier document is optional.</p>
+            <p className="m-0 text-sm text-quiet">The confirmed fare breakup is the basis, and a supplier document is optional.</p>
           </DrawerBody>
           <DrawerFooter>
-            <Submit label="Send payment request" pendingLabel="Sending…" />
+            <Submit label="Send request" pendingLabel="Sending…" />
           </DrawerFooter>
         </ActionForm>
       </DrawerContent>

@@ -132,7 +132,8 @@ describe('DC1 Deal Overview', () => {
   it('a test record names itself in the Source row; Team keeps kind words, never staff names', () => {
     const overview = ws({ tab: 'overview', deal: { ...salesDeal, source: undefined, assignments: [{ kind: 'purchase', isYou: false }] } }).overview!;
     const html = renderToStaticMarkup(createElement(DealOverviewTab, { overview }));
-    expect(html).toContain('Test record (not from Bitrix)');
+    expect(html).toContain('Test record');
+    expect(html).not.toContain('not from Bitrix');
     expect(html).toContain('a colleague');
   });
 });
@@ -152,8 +153,8 @@ describe('DC1 Money tab', () => {
     const zero = buildDealMoney(salesDeal, view({ claims: { ...view().claims!, reportedPaise: '0', claims: [] } }))!;
     expect(zero.claims?.reportedIsZero).toBe(true);
     const html = renderToStaticMarkup(createElement(DealMoneyTab, { money: zero }));
-    expect(html).not.toContain('Reported, not checked yet');
-    expect(html).not.toContain('Reported, waiting for Accounts');
+    expect(html).not.toContain('Reported, not verified');
+    expect(html).not.toContain('Reported payments');
   });
 
   it('receipts parser: exactly the allowlisted keys, the amount formatted from paise; anything malformed is "error", never empty', () => {
@@ -168,17 +169,17 @@ describe('DC1 Money tab', () => {
 
   it('receipts render with words (sr-only status), an honest empty line, and a could-not-load line in a status', () => {
     const list = renderToStaticMarkup(createElement(DealMoneyTab, { money: { receipts: toDealCheckedReceipts([RECEIPT_ROW]) } }));
-    expect(list).toContain('Receipts checked by Accounts');
+    expect(list).toContain('Verified receipts');
     expect(list).toContain('RCPT-2026-0901');
     expect(list).toContain('Bank transfer');
-    expect(list).toContain('<span class="sr-only">Receipt status: </span>Checked by Accounts');
+    expect(list).toContain('<span class="sr-only">Receipt status: </span>Verified by Accounts');
     expect(list).not.toMatch(/proof|secret|Synthetic Bank/i);
     const failed = renderToStaticMarkup(createElement(DealMoneyTab, { money: { booking: { finalSellingTotal: '₹1.00', plan: null }, receipts: 'error' } }));
-    expect(failed).toMatch(/<p [^>]*role="status"[^>]*>Receipts could not be loaded\. Nothing was changed\. Reload the page to try again\.<\/p>/);
-    expect(failed).not.toContain('No receipt checked by Accounts yet.');
+    expect(failed).toMatch(/<p [^>]*role="status"[^>]*>Receipts did not load\. Nothing was changed\. Reload the page\.<\/p>/);
+    expect(failed).not.toContain('No receipt verified by Accounts yet.');
     const empty = renderToStaticMarkup(createElement(DealMoneyTab, { money: { booking: { finalSellingTotal: '₹1.00', plan: null }, receipts: [] } }));
-    expect(empty).toContain('No receipt checked by Accounts yet.');
-    expect(renderToStaticMarkup(createElement(DealMoneyTab, { money: {} }))).toContain('No selling total yet. It shows here once the booking has a price.');
+    expect(empty).toContain('No receipt verified by Accounts yet.');
+    expect(renderToStaticMarkup(createElement(DealMoneyTab, { money: {} }))).toContain('No selling price yet. It shows here once the booking has a price.');
   });
 
   it('Money is never listed for a desk-only viewer or a viewer without the price, so no receipts model is built', () => {
@@ -230,14 +231,14 @@ describe('DC1 Services and tasks', () => {
       item({ itemId: 'i3', itemNo: 3, serviceType: 'flight', department: 'flight', title: 'COK → DEL', purchaseBudgetPaise: undefined }),
     ];
     const waiting = renderToStaticMarkup(createElement(DealServicesCard, { services: services(rows), packageApprovalPending: true }));
-    expect(waiting.match(/Waiting for package approval/g)).toHaveLength(1);
+    expect(waiting.match(/Waiting for Accounts/g)).toHaveLength(1);
     expect(waiting).toContain('Package approval');
     const approved = renderToStaticMarkup(createElement(DealServicesCard, { services: services(rows) }));
     expect(approved).not.toContain('Package approval');
   });
 
   it('the review words (contract section 5)', () => {
-    expect(DEAL_REVIEW_WORD).toEqual({ pending: 'Waiting for package approval', returned: 'Returned by Accounts', approved: 'Package approved by Accounts' });
+    expect(DEAL_REVIEW_WORD).toEqual({ pending: 'Waiting for Accounts', returned: 'Returned by Accounts', approved: 'Package approved by Accounts' });
   });
 });
 

@@ -38,9 +38,24 @@ const KIND_WORD: Record<ImportKind, { one: string; many: string; owner: string }
 const STATUS_LOOK: Record<ImportStatus, { word: string; tone: StatusTone }> = {
   validated: { word: 'Checked, not applied', tone: 'warning' },
   applied: { word: 'Applied', tone: 'success' },
-  expired: { word: 'Out of date: check the file again', tone: 'neutral' },
+  expired: { word: 'Out of date · check file again', tone: 'neutral' },
 };
 const FILE_MAX = '2 MB';
+const IMPORT_FIELD_ID = { file: 'import-file', branchId: 'import-branch' } as const;
+
+export interface ImportCheckProblem {
+  /** The field the problem belongs to: the one to mark and focus. */
+  field: keyof typeof IMPORT_FIELD_ID;
+  message: string;
+}
+
+/** What stops "Check file" before anything is sent, or null. */
+export function importCheckProblem(fileName: string | null, branchMissing: boolean): ImportCheckProblem | null {
+  if (!fileName) return { field: 'file', message: 'Choose the CSV file first.' };
+  if (!/\.csv$/i.test(fileName)) return { field: 'file', message: 'Use a CSV file (in Excel: File, Save As, CSV UTF-8).' };
+  if (branchMissing) return { field: 'branchId', message: 'Choose the branch the customers belong to, or Whole company.' };
+  return null;
+}
 
 export function ImportView({
   kind,
@@ -71,7 +86,7 @@ export function ImportView({
   const w = KIND_WORD[kind];
   const [validateState, validateAction] = useB11Action(actions.validate);
   const [checking, startCheck] = useTransition();
-  const [local, setLocal] = useState<string | null>(null);
+  const [local, setLocal] = useState<ImportCheckProblem | null>(null);
   const [applying, setApplying] = useState(!!previewApply);
   const [applyText, setApplyText] = useState<string | null>(null);
   const fromAction = validateState?.ok ? ((validateState as { data?: { summary?: ImportSummaryView } }).data?.summary ?? null) : null;
@@ -82,19 +97,10 @@ export function ImportView({
   const onCheck = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const file = (e.currentTarget.elements.namedItem('file') as HTMLInputElement | null)?.files?.[0];
-    if (!file) {
-      setLocal('Choose the CSV file first.');
-      requestAnimationFrame(() => document.getElementById('import-file')?.focus());
-      return;
-    }
-    if (!/\.csv$/i.test(file.name)) {
-      setLocal('Use a CSV file (in Excel: File, Save As, CSV UTF-8).');
-      requestAnimationFrame(() => document.getElementById('import-file')?.focus());
-      return;
-    }
-    if (kind === 'customer' && branchChoice && !branch) {
-      setLocal('Choose the branch the customers belong to, or Whole company.');
-      requestAnimationFrame(() => document.getElementById('import-branch')?.focus());
+    const problem = importCheckProblem(file?.name ?? null, kind === 'customer' && !!branchChoice && !branch);
+    if (problem) {
+      setLocal(problem);
+      requestAnimationFrame(() => document.getElementById(IMPORT_FIELD_ID[problem.field])?.focus());
       return;
     }
     setLocal(null);
@@ -107,21 +113,21 @@ export function ImportView({
   const canApplyNow = canApply && summary?.status === 'validated' && !summary.applyBlockedReason && summary.counts.creates + summary.counts.updates > 0;
   return (
     <div className="flex flex-col gap-5 font-sans text-base text-copy">
-      {heading ? <SettingsSectionHeading description={`Add or update the stored ${w.many} from a CSV file. Nothing is saved until you apply.`}>Import {w.many}</SettingsSectionHeading> : null}
-      {kindLinks.length > 1 ? <Tabs label="What to import" variant="pill" items={kindLinks.map((k) => ({ href: k.href, label: k.label, current: k.current }))} /> : null}
+      {heading ? <SettingsSectionHeading description={`Add or update ${w.many} from a CSV file. Nothing is saved until you apply.`}>Import {w.many}</SettingsSectionHeading> : null}
+      {kindLinks.length > 1 ? <Tabs label="Import type" variant="pill" items={kindLinks.map((k) => ({ href: k.href, label: k.label, current: k.current }))} /> : null}
 
       <Card>
         <CardHeader>
-          <CardTitle>1. Check the file</CardTitle>
-          <CardDescription>CSV saved from Excel (CSV UTF-8), up to 5,000 rows and {FILE_MAX}. The first row holds the column names.</CardDescription>
+          <CardTitle>1. Check file</CardTitle>
+          <CardDescription>CSV UTF-8 from Excel, up to 5,000 rows and {FILE_MAX}. The first row holds the column names.</CardDescription>
         </CardHeader>
         <CardBody>
-          <form onSubmit={onCheck} noValidate aria-label={`Check a ${w.one} file`} className="flex flex-col gap-3">
+          <form onSubmit={onCheck} noValidate aria-label={`Check ${w.one} file`} className="flex flex-col gap-3">
             <ResultBox
-              result={local ? ({ ok: false, code: 'invalid_input', message: local, fields: [local.startsWith('Choose the branch') ? 'branchId' : 'file'] } as UiResult) : validateState && !validateState.ok ? validateState : null}
+              result={local ? ({ ok: false, code: 'invalid_input', message: local.message, fields: [local.field] } as UiResult) : validateState && !validateState.ok ? validateState : null}
               fields={[
-                { field: 'file', id: 'import-file', label: 'CSV file' },
-                { field: 'branchId', id: 'import-branch', label: 'Branch' },
+                { field: 'file', id: IMPORT_FIELD_ID.file, label: 'CSV file' },
+                { field: 'branchId', id: IMPORT_FIELD_ID.branchId, label: 'Branch' },
               ]}
             />
             <input type="hidden" name="kind" value={kind} />
@@ -131,7 +137,7 @@ export function ImportView({
                   id="import-branch"
                   name="branchChoice"
                   label="Customers belong to"
-                  hint="Sales and Managers of this branch can find them. Whole company: every branch can."
+                  hint="Sales and Managers of this branch can find them. Whole company means every branch can."
                   value={branch}
                   onChange={setBranch}
                   options={[{ value: '', label: 'Choose' }, ...branchChoice.options.map((b) => ({ value: b.branchId, label: b.name })), { value: 'company', label: 'Whole company (every branch)' }]}
@@ -188,7 +194,7 @@ export function ImportView({
         </CardHeader>
         <CardBody>
           {history === null ? (
-            <Notice tone="warning">The list of earlier files could not be read. Nothing was changed.</Notice>
+            <Notice tone="warning">Earlier files did not load.</Notice>
           ) : history.length === 0 ? (
             <p className="m-0 text-quiet">No {w.one} files yet.</p>
           ) : (
@@ -257,8 +263,8 @@ function SummaryCard({ summary: s, canApply, canApplyNow, onApply, applyText }: 
   const look = STATUS_LOOK[s.status];
   const ignored = s.mapping.filter((m) => m.field === null);
   // In-file duplicate IDs are not imported; same-name rows are imported and never merged: listed apart.
-  const inFileRows = s.duplicateRows.filter((r) => r.text.startsWith('This ID appears more than once'));
-  const sameNameRows = s.duplicateRows.filter((r) => !r.text.startsWith('This ID appears more than once'));
+  const inFileRows = s.duplicateRows.filter((r) => r.text.startsWith('This ID repeats in the file'));
+  const sameNameRows = s.duplicateRows.filter((r) => !r.text.startsWith('This ID repeats in the file'));
   return (
     <Card>
       <section aria-labelledby="import-summary-heading">
@@ -296,7 +302,7 @@ function SummaryCard({ summary: s, canApply, canApplyNow, onApply, applyText }: 
 
           <details className="group/map">
             <summary className="w-fit cursor-pointer rounded-chip text-sm font-medium text-brand-strong">
-              Columns used ({s.mapping.length - ignored.length} of {s.mapping.length}){ignored.length ? ` · ${ignored.length} not imported` : ''}
+              Columns ({s.mapping.length - ignored.length} of {s.mapping.length}){ignored.length ? ` · ${ignored.length} not imported` : ''}
             </summary>
             <ul className="m-0 mt-2.5 flex list-none flex-col gap-1 p-0 text-sm">
               {s.mapping.map((m) => (
@@ -310,21 +316,21 @@ function SummaryCard({ summary: s, canApply, canApplyNow, onApply, applyText }: 
           {s.invalidRows.length > 0 ? (
             <RowList title={`Invalid rows (${c.invalid})`} more={c.invalid - s.invalidRows.length} items={s.invalidRows.map((r) => ({ rowNo: r.rowNo, text: r.reasons.join('; ') }))} />
           ) : null}
-          {inFileRows.length > 0 ? <RowList title={`Same ID twice in the file (${inFileRows.length}) · not imported`} more={0} items={inFileRows} /> : null}
-          {sameNameRows.length > 0 ? <RowList title={`Possible duplicates by name (${sameNameRows.length}) · never merged`} more={Math.max(0, c.duplicates - s.duplicateRows.length)} items={sameNameRows} /> : null}
+          {inFileRows.length > 0 ? <RowList title={`Duplicate IDs (${inFileRows.length}) · not imported`} more={0} items={inFileRows} /> : null}
+          {sameNameRows.length > 0 ? <RowList title={`Possible duplicates (${sameNameRows.length}) · never merged`} more={Math.max(0, c.duplicates - s.duplicateRows.length)} items={sameNameRows} /> : null}
           {s.kind === 'supplier' && s.supplier ? <SupplierImportDetails supplier={s.supplier} /> : null}
           {(s.assumedRows ?? 0) + (s.clearingRows ?? 0) > 0 ? (
             <details className="group/assumed">
               <summary className="w-fit cursor-pointer rounded-chip text-sm font-medium text-brand-strong">
                 {[
-                  (s.assumedRows ?? 0) > 0 ? `${s.assumedRows} ${s.assumedRows === 1 ? 'row' : 'rows'} with assumed values` : null,
-                  (s.clearingRows ?? 0) > 0 ? `${s.clearingRows} ${s.clearingRows === 1 ? 'row' : 'rows'} will clear stored values` : null,
+                  (s.assumedRows ?? 0) > 0 ? `${s.assumedRows} ${s.assumedRows === 1 ? 'row' : 'rows'} assumed` : null,
+                  (s.clearingRows ?? 0) > 0 ? `${s.clearingRows} ${s.clearingRows === 1 ? 'row' : 'rows'} will clear saved values` : null,
                 ]
                   .filter(Boolean)
                   .join(' · ')}
               </summary>
               <div className="mt-2.5">
-                <RowList title="Row notes (check them before you import)" more={Math.max(0, (s.assumedRows ?? 0) + (s.clearingRows ?? 0) - new Set((s.rowNotes ?? []).map((r) => r.rowNo)).size)} items={s.rowNotes ?? []} />
+                <RowList title="Row remarks" more={Math.max(0, (s.assumedRows ?? 0) + (s.clearingRows ?? 0) - new Set((s.rowNotes ?? []).map((r) => r.rowNo)).size)} items={s.rowNotes ?? []} />
               </div>
             </details>
           ) : null}
@@ -339,8 +345,8 @@ function SummaryCard({ summary: s, canApply, canApplyNow, onApply, applyText }: 
           {s.status === 'validated' ? (
             <div className="flex flex-col gap-2 border-t border-line pt-4">
               <p className="m-0 text-sm text-quiet">
-                Applied {w.many} start Not checked. Invalid rows are left out.
-                {s.kind === 'supplier' ? ' Verified suppliers are never overwritten; rows match existing suppliers by the ID column only, never by name.' : ''}
+                Applied {w.many} start as Not checked. Invalid rows are left out.
+                {s.kind === 'supplier' ? ' Checked suppliers are never overwritten. Rows match suppliers by the ID column only, never by name.' : ''}
               </p>
               {s.applyBlockedReason ? <Notice tone="warning">{s.applyBlockedReason}</Notice> : null}
               {canApply ? (
@@ -444,7 +450,7 @@ function ApplyDialog({ summary: s, action, onClose, initialState }: { summary: I
             <DialogTitle>Apply this import?</DialogTitle>
             <DialogDescription>
               {s.counts.creates} new {s.counts.creates === 1 ? w.one : w.many} and {s.counts.updates} {s.counts.updates === 1 ? 'update' : 'updates'} from {s.fileName}. Invalid rows and checked records are left as they are.
-              {s.kind === 'supplier' && (s.supplier?.withBankDetails ?? 0) > 0 ? ` Bank details from ${s.supplier!.withBankDetails} ${s.supplier!.withBankDetails === 1 ? 'row are' : 'rows are'} saved unverified: payments stay on hold until a Manager who is not you approves them.` : ''}
+              {s.kind === 'supplier' && (s.supplier?.withBankDetails ?? 0) > 0 ? ` Bank details from ${s.supplier!.withBankDetails} ${s.supplier!.withBankDetails === 1 ? 'row are' : 'rows are'} saved as not verified. Payments stay on hold until another Manager approves them.` : ''}
             </DialogDescription>
           </DialogHeader>
           <DialogBody className="flex flex-col gap-3">
@@ -452,8 +458,8 @@ function ApplyDialog({ summary: s, action, onClose, initialState }: { summary: I
             {needsFile ? (
               <Field
                 htmlFor="import-apply-file"
-                label="The same CSV file"
-                hint="Bank account numbers are not kept after the check, so choose the file you checked again. Nothing else changes."
+                label="Same CSV file"
+                hint="Bank numbers are not kept, so choose the checked file again."
                 error={fileLocal ?? (fileRefused && state && !state.ok ? state.message : null)}
               >
                 <input
@@ -490,8 +496,8 @@ function ApplyDialog({ summary: s, action, onClose, initialState }: { summary: I
 export function RateSheetImportFrame({ kindLinks, children }: { kindLinks: Array<{ kind: string; label: string; href: string; current: boolean }>; children: ReactNode }) {
   return (
     <div className="flex flex-col gap-5 font-sans text-base text-copy">
-      <SettingsSectionHeading description="Rate contracts from a supplier's rate sheet. Nothing is saved until you import, and every contract starts as a draft for a Manager to approve.">Import rate sheets</SettingsSectionHeading>
-      {kindLinks.length > 1 ? <Tabs label="What to import" variant="pill" items={kindLinks.map((k) => ({ href: k.href, label: k.label, current: k.current }))} /> : null}
+      <SettingsSectionHeading description="Rate contracts from a supplier's rate sheet. Each stays a draft until a Manager approves.">Import rate sheets</SettingsSectionHeading>
+      {kindLinks.length > 1 ? <Tabs label="Import type" variant="pill" items={kindLinks.map((k) => ({ href: k.href, label: k.label, current: k.current }))} /> : null}
       {children}
     </div>
   );
@@ -506,7 +512,7 @@ export function RateSheetImportFrame({ kindLinks, children }: { kindLinks: Array
 export function ImportsIndexView({ entries }: { entries: ImportIndexRow[] }) {
   return (
     <div className="flex flex-col gap-5 font-sans text-base text-copy">
-      <SettingsSectionHeading description="Lists from a CSV file saved in Excel: check the file first, then import with a reason. Nothing is saved until you import.">Imports</SettingsSectionHeading>
+      <SettingsSectionHeading description="Check the CSV file first, then import with a reason. Nothing is saved until you import.">Imports</SettingsSectionHeading>
       <Card>
         <ul className="m-0 flex list-none flex-col p-0" aria-label="What you can import">
           {entries.map((e) => (
@@ -530,7 +536,7 @@ export function ImportsIndexView({ entries }: { entries: ImportIndexRow[] }) {
                     ) : (
                       <>
                         <CircleCheck aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
-                        You can import this list.
+                        Ready to import
                       </>
                     )}
                   </span>

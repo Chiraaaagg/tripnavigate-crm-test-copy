@@ -329,7 +329,7 @@ export const REFUND_ERROR_TEXT: Record<RefundErrorCode | 'session' | 'file_rejec
   refunds_off: 'Refunds are not switched on yet.',
   refund_open_exists: 'This Deal already has a refund in progress. Finish or withdraw it first.',
   refund_exceeds_money: 'The refund is more than the verified money held minus the customer charge.',
-  charge_below_approved: 'The customer charge cannot be lower than the charge already approved. Ask the Manager to withdraw that approval first.',
+  charge_below_approved: 'Customer charge is below the approved charge. Ask the Manager to withdraw that approval.',
   evidence_missing: 'Upload the payment proof first.',
   over_expected: 'This is more than the refund expected. Give a reason.',
   duplicate_file: 'This file is already uploaded. Choose the right proof.',
@@ -341,18 +341,18 @@ export const REFUND_ERROR_TEXT: Record<RefundErrorCode | 'session' | 'file_rejec
   not_authorized: 'You cannot do this here.',
   not_found: 'This item is no longer available. Reload the page.',
   request_conflict: 'This was already sent with different details. Reload the page and try again.',
-  environment_unset: 'This CRM environment is not set up yet. Ask an admin.',
-  not_configured: 'Accounts work is not switched on for this company yet. Ask an admin.',
-  session: 'You were signed out. Sign in again; what you typed is still on this page.',
-  file_rejected: 'This file cannot be used. Upload a PDF, JPG, PNG or WEBP file up to 4 MB.',
+  environment_unset: 'This CRM environment is not set up yet. Ask a Super Admin.',
+  not_configured: 'Accounts work is not switched on for this company yet. Ask a Super Admin.',
+  session: 'You were signed out. Sign in again. What you typed is still here.',
+  file_rejected: 'This file cannot be used. Upload PDF, JPG, PNG or WEBP up to 4 MB.',
   upload_failed: 'The file did not upload. Try again.',
 };
 
 export const REFUND_UNKNOWN_OUTCOME_TEXT =
-  'We could not confirm this was saved. Reload the page to check before you try again. Your typed details are still here.';
+  'Save not confirmed. Reload the page to check before you try again.';
 
 export const REFUND_DONE_TEXT = {
-  requested: 'Refund request sent to the branch Manager.',
+  requested: 'Refund request sent to the Manager.',
   resubmitted: 'Refund request sent again.',
   withdrawn: 'Refund request withdrawn.',
   approved: 'Refund approved.',

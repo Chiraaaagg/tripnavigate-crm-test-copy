@@ -75,7 +75,7 @@ export function RecordsWorkspace(p: RecordsWorkspaceProps) {
           readOnly ? (
             <span className="inline-flex items-center gap-1.5 text-sm font-medium text-quiet">
               <Eye aria-hidden="true" className="size-4" />
-              View only: you can see every record of your branch. Accounts make the changes.
+              View only. You see every record of your branch, and Accounts makes the changes.
             </span>
           ) : undefined
         }
@@ -105,12 +105,12 @@ export function RecordsWorkspace(p: RecordsWorkspaceProps) {
         </div>
         {p.totals !== undefined && p.totals !== null ? <TotalsCard totals={p.totals} filter={filter} /> : null}
         {page === 'error' && p.invalidField !== undefined ? (
-          <Notice tone="warning" role="alert" title="One of the filters is not valid">
-            <p>Check the {p.invalidField ? `“${p.invalidField}” filter` : 'filters'} above, or clear them all. Your other choices are kept.</p>
+          <Notice tone="warning" role="alert" title="Filter not valid">
+            <p>Check the {p.invalidField ? `“${p.invalidField}” filter` : 'filters'} above or clear them all. Your other choices stay.</p>
           </Notice>
         ) : page === 'error' ? (
-          <Notice tone="warning" role="alert" title="The records could not be loaded">
-            <p>Nothing was changed. Reload the page to try again.</p>
+          <Notice tone="warning" role="alert" title="Records did not load">
+            <p>Nothing changed, so reload the page to try again.</p>
           </Notice>
         ) : page.items.length === 0 ? (
           <NoRecords filter={filter} />
@@ -120,7 +120,7 @@ export function RecordsWorkspace(p: RecordsWorkspaceProps) {
               <p className="m-0 text-sm text-quiet">
                 Showing older records.{' '}
                 <Link href={recordsHref(filter)} className={cn('rounded-chip font-medium text-brand-strong underline underline-offset-4', focusRing)}>
-                  Back to the newest
+                  Back to first page
                 </Link>
               </p>
             ) : null}
@@ -147,10 +147,10 @@ function NoRecords({ filter }: { filter: RecordsFilter }) {
       <EmptyState
         icon={SearchX}
         title={`Nothing has the reference “${filter.q}”`}
-        description="Search finds exact references only: receipt (R-…), supplier payment (SP-…), deal (BX-…), invoice number, PNR, ticket number, visa or GST invoice reference. Check the spelling, or clear the search."
+        description="Search finds exact references only. Check the spelling or clear the search."
         action={
           <Link href={RECORDS_PATH} className={buttonVariants({ variant: 'secondary' })}>
-            Clear the search
+            Clear search
           </Link>
         }
       />
@@ -164,52 +164,52 @@ function NoRecords({ filter }: { filter: RecordsFilter }) {
         description="Remove a filter above, or clear them all."
         action={
           <Link href={RECORDS_PATH} className={buttonVariants({ variant: 'secondary' })}>
-            Clear all filters
+            Clear filters
           </Link>
         }
       />
     );
   }
-  return <EmptyState icon={Inbox} title="No money records yet" description="Receipts, supplier payments, bills and the rest appear here as soon as they are recorded." />;
+  return <EmptyState icon={Inbox} title="No money records yet" description="Receipts, payments and bills show here once recorded." />;
 }
 
 /* ---------- Daily check (contract 8.2) ---------- */
 
 function DailyCheckCard({ daily }: { daily: DailyCheck | 'error' }) {
   const waiting = daily === 'error' ? null : dailyCheckWaiting(daily);
-  const meta = waiting === null ? 'Could not be loaded' : waiting === 0 ? 'Nothing waiting' : `${waiting} to look at`;
+  const meta = waiting === null ? 'Did not load' : waiting === 0 ? 'Nothing waiting' : `${waiting} to look at`;
   return (
     <section aria-label="Daily check" className="mb-5">
       <Fold id="daily-check" summary="Daily check" meta={meta} open={waiting !== 0}>
         <div className="flex flex-col gap-3">
           {daily === 'error' ? (
-            <p className="m-0 text-copy">The daily check could not be loaded. The list below is not affected.</p>
+            <p className="m-0 text-copy">The daily check did not load, but the list below is fine.</p>
           ) : (
             <>
               <p className="m-0 text-copy">
-                <span className="font-medium text-quiet">Exception owner: </span>
+                <span className="font-medium text-quiet">Problem owner: </span>
                 {daily.exceptionOwner.set ? (
                   <>
                     <strong className="text-ink">{daily.exceptionOwner.isYou ? 'You' : (daily.exceptionOwner.name ?? 'An Accounts colleague')}</strong>
-                    {daily.exceptionOwner.isYou ? ' — you get the Tally exception notices and run this check.' : ' gets the Tally exception notices and runs this check.'}
+                    {daily.exceptionOwner.isYou ? ' : you get the Tally problem notices and run this check.' : ' gets the Tally exception notices and runs this check.'}
                   </>
                 ) : (
                   <>
-                    <strong className="text-ink">No exception owner set.</strong> Every Accounts person gets the Tally exception notices. A Super Admin sets the owner in Settings · Accounts.
+                    <strong className="text-ink">No problem owner is set.</strong> All Accounts staff get Tally problem notices. A Super Admin sets the owner in Settings · Accounts.
                   </>
                 )}
               </p>
               <p className="m-0 text-sm text-quiet">Each count opens the matching records.</p>
               <ul className="m-0 grid list-none grid-cols-1 gap-2 p-0 sm:grid-cols-2 lg:grid-cols-3" aria-label="Daily check counts">
-                <CheckItem n={daily.exceptionsOpen.count} text="Tally exceptions open" href={recordsHref(daily.filters?.exceptionsOpen ?? { tallyStatus: 'exception' })} extra={daily.exceptionsOpen.oldestAt ? `oldest ${dayText(daily.exceptionsOpen.oldestAt)}` : undefined} />
+                <CheckItem n={daily.exceptionsOpen.count} text="Tally problems open" href={recordsHref(daily.filters?.exceptionsOpen ?? { tallyStatus: 'exception' })} extra={daily.exceptionsOpen.oldestAt ? `oldest ${dayText(daily.exceptionsOpen.oldestAt)}` : undefined} />
                 <CheckItem n={daily.changedAfterExport} text="Changed after export" href={recordsHref(daily.filters?.changedAfterExport ?? { changedSinceExport: true })} />
                 <CheckItem n={daily.originalsMissing} text="Originals missing" href={recordsHref(daily.filters?.originalsMissing ?? MISSING_ORIGINALS_FILTER)} />
-                <CheckItem n={daily.receiptsAwaitingVerificationOverOneWorkingDay} text="Receipts waiting over one working day to be verified" href={recordsHref(daily.filters?.receiptsAwaitingVerificationOverOneWorkingDay ?? { overdueCheck: 'receipts_unverified' })} />
+                <CheckItem n={daily.receiptsAwaitingVerificationOverOneWorkingDay} text="Receipts not verified for over one working day" href={recordsHref(daily.filters?.receiptsAwaitingVerificationOverOneWorkingDay ?? { overdueCheck: 'receipts_unverified' })} />
                 <CheckItem n={daily.paymentsApprovedNotRecordedOverOneWorkingDay} text="Supplier payments approved but not recorded for over one working day" href={recordsHref(daily.filters?.paymentsApprovedNotRecordedOverOneWorkingDay ?? { overdueCheck: 'payments_unrecorded' })} />
                 {/* Accounts phase 2 (contract 13): shown when the database sends them. */}
                 {daily.documentsToRelease !== undefined ? <CheckItem n={daily.documentsToRelease} text="Customer documents to release" href="/app/accounts/documents?toRelease=1" /> : null}
                 {daily.pdfFailed !== undefined ? <CheckItem n={daily.pdfFailed} text="Document PDFs that failed" href="/app/accounts/documents?pdf=failed" /> : null}
-                {daily.refundPayoutsDueOverOneWorkingDay !== undefined ? <CheckItem n={daily.refundPayoutsDueOverOneWorkingDay} text="Approved refunds not paid out for over one working day" href="/app/accounts/refunds#rf-payouts" /> : null}
+                {daily.refundPayoutsDueOverOneWorkingDay !== undefined ? <CheckItem n={daily.refundPayoutsDueOverOneWorkingDay} text="Approved refunds not paid for over one working day" href="/app/accounts/refunds#rf-payouts" /> : null}
                 {daily.supplierRefundsDue !== undefined ? <CheckItem n={daily.supplierRefundsDue} text="Cancellations with supplier refunds still expected" href="/app/accounts/refunds#rf-supplier" /> : null}
                 {/* Accounts phase 3 (contract 6.5): held bills, failed messages, unmatched Tally file entries, write-offs, queue age. */}
                 <Acc3DailyCheckItems extra={daily} />
@@ -280,7 +280,7 @@ function SearchBox({ filter }: { filter: RecordsFilter }) {
           </button>
         </div>
         <p id="records-q-hint" className="m-0 text-sm text-quiet">
-          {hint ? `${hint}. ` : ''}Exact references only, not names. A search ignores the filters below.
+          {hint ? `${hint}. ` : ''}Exact references only, not names. Search ignores the filters below.
         </p>
       </form>
     </search>
@@ -307,7 +307,7 @@ function FilterBar({ filter, suppliers, branches, showBranch }: { filter: Record
           <FilterField id="f-to" label="To">
             <Input id="f-to" name="to" type="date" defaultValue={filter.to ?? ''} />
           </FilterField>
-          <FilterField id="f-dept" label="Department">
+          <FilterField id="f-dept" label="Team">
             <Select id="f-dept" name="department" defaultValue={filter.department ?? ''}>
               <option value="">Any</option>
               {(Object.keys(DEPARTMENT_LABEL) as Array<keyof typeof DEPARTMENT_LABEL>).map((d) => (
@@ -402,7 +402,7 @@ function FilterBar({ filter, suppliers, branches, showBranch }: { filter: Record
         </fieldset>
         <label className="inline-flex min-h-9 cursor-pointer items-center gap-2 text-sm text-copy">
           <input type="checkbox" name="changed" value="yes" defaultChecked={!!filter.changedSinceExport} className="size-4 accent-brand-strong" />
-          Only records changed since their last export
+          Only changed after export
         </label>
         <div className="flex flex-wrap gap-2">
           <button type="submit" className={buttonVariants({ variant: 'secondary' })}>
@@ -436,10 +436,10 @@ function ActiveChips({ filter, suppliers, branches }: { filter: RecordsFilter; s
   for (const k of filter.kinds ?? []) chips.push({ key: `kind-${k}`, text: KIND_LABEL[k], href: without({ kinds: (filter.kinds ?? []).filter((x) => x !== k) }) });
   if (filter.department) chips.push({ key: 'dept', text: DEPARTMENT_LABEL[filter.department], href: without({ department: undefined }) });
   if (filter.supplierId) chips.push({ key: 'sup', text: `Supplier: ${suppliers.find((s) => s.id === filter.supplierId)?.name ?? 'chosen supplier'}`, href: without({ supplierId: undefined }) });
-  if (filter.stage) chips.push({ key: 'stage', text: `Stage: ${STAGE_LABEL[filter.stage]}`, href: without({ stage: undefined }) });
+  if (filter.stage) chips.push({ key: 'stage', text: `Status: ${STAGE_LABEL[filter.stage]}`, href: without({ stage: undefined }) });
   if (filter.reviewStatus) chips.push({ key: 'review', text: `Review: ${REVIEW_LABEL[filter.reviewStatus]}`, href: without({ reviewStatus: undefined }) });
   if (filter.tallyStatus) chips.push({ key: 'tally', text: `Tally: ${TALLY_LABEL[filter.tallyStatus]}`, href: without({ tallyStatus: undefined }) });
-  if (filter.changedSinceExport) chips.push({ key: 'changed', text: 'Changed since export', href: without({ changedSinceExport: undefined }) });
+  if (filter.changedSinceExport) chips.push({ key: 'changed', text: 'Changed after export', href: without({ changedSinceExport: undefined }) });
   if (filter.originals) chips.push({ key: 'orig', text: filter.originals === 'any' ? 'Originals missing or expected' : `Originals ${filter.originals}`, href: without({ originals: undefined }) });
   if (filter.amountMin) chips.push({ key: 'min', text: `From ${inr(filter.amountMin)}`, href: without({ amountMin: undefined }) });
   if (filter.amountMax) chips.push({ key: 'max', text: `Up to ${inr(filter.amountMax)}`, href: without({ amountMax: undefined }) });
@@ -454,13 +454,13 @@ function ActiveChips({ filter, suppliers, branches }: { filter: RecordsFilter; s
             <Link href={c.href} className={cn('inline-flex min-h-9 items-center gap-1.5 rounded-control border border-brand-line bg-brand-tint px-3 py-1 text-sm font-medium text-brand-strong no-underline hover:bg-brand-tint-2', focusRing)}>
               {c.text}
               <X aria-hidden="true" className="size-3.5" />
-              <span className="sr-only">: remove this filter</span>
+              <span className="sr-only">: remove filter</span>
             </Link>
           </li>
         ))}
         <li className="m-0">
           <Link href={RECORDS_PATH} className={cn('inline-flex min-h-9 items-center rounded-chip px-2 text-sm font-semibold text-brand-strong underline underline-offset-4', focusRing)}>
-            Clear all
+            Clear filters
           </Link>
         </li>
       </ul>
@@ -472,7 +472,7 @@ function TotalsCard({ totals, filter }: { totals: RecordsTotals | 'error'; filte
   if (totals === 'error') {
     return (
       <Notice tone="warning" role="status">
-        <p>The totals could not be worked out just now. The list is not affected.</p>
+        <p>Totals did not load, but the list is fine.</p>
       </Notice>
     );
   }
@@ -481,7 +481,7 @@ function TotalsCard({ totals, filter }: { totals: RecordsTotals | 'error'; filte
       <section aria-labelledby="totals-heading">
         <CardHeader>
           <CardTitle id="totals-heading" level={3}>
-            Totals for these filters: {totals.count} {totals.count === 1 ? 'record' : 'records'}
+            Totals: {totals.count} {totals.count === 1 ? 'record' : 'records'}
           </CardTitle>
           <Link href={recordsHref(filter)} className={cn('rounded-chip text-sm font-medium text-brand-strong underline underline-offset-4', focusRing)} scroll={false}>
             Hide totals
@@ -513,7 +513,7 @@ function TotalsCard({ totals, filter }: { totals: RecordsTotals | 'error'; filte
             ))}
           </TableBody>
         </Table>
-        <p className="m-0 px-4.5 py-3 text-sm text-quiet">Reported payments are not money and are never counted in money in. Bills and credit notes are not money out.</p>
+        <p className="m-0 px-4.5 py-3 text-sm text-quiet">Reported payments are not money and never count in money in. Bills and credit notes are not money out.</p>
       </section>
     </Card>
   );
@@ -537,8 +537,8 @@ export function RecordsNoAccess() {
   return (
     <div className="font-sans text-base text-copy">
       <PageHeader title="Documents and money" />
-      <Notice tone="restricted" title="Not available for your role">
-        <p>Documents and money is for Accounts and for branch Managers (view only). Purchase, Flight and Visa work shows on their own task pages.</p>
+      <Notice tone="restricted" title="No access">
+        <p>Documents and money is for Accounts, and Managers can view only. Purchase, Flight and Visa work shows on their task pages.</p>
       </Notice>
     </div>
   );

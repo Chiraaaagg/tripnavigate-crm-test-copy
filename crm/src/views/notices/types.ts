@@ -51,8 +51,6 @@ export interface NoticeRealtime {
   supabaseUrl: string;
   supabasePublishableKey: string;
   userId: string;
-  /** Optional override; default GET /api/realtime-token (feed-client fetchRealtimeToken), never a Server Action. */
-  getToken?: () => Promise<string | null>;
 }
 
 export interface NoticesConfig {

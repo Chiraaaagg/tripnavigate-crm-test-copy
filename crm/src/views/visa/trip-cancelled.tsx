@@ -59,8 +59,8 @@ export function VisaTripCancelledPanel({
   if (!c) return null;
   if (!c.approved) {
     return (
-      <Notice tone="warning" title="Trip cancellation in progress" role="status">
-        <p>The branch Manager is deciding the trip cancellation. You can keep working for now. Once it is approved, new fees, applications and payments stop, and you decide what happens to each submitted application.</p>
+      <Notice tone="warning" title="Trip cancellation" role="status">
+        <p>You can keep working until the Manager approves the cancellation.</p>
       </Notice>
     );
   }
@@ -78,11 +78,11 @@ export function VisaTripCancelledPanel({
         <CardHeader>
           <div className="min-w-0">
             <CardTitle id={`${base}-title`}>Trip cancelled</CardTitle>
-            <CardDescription>The branch Manager approved the trip cancellation.</CardDescription>
+            <CardDescription>The Manager approved the trip cancellation.</CardDescription>
           </div>
           {open > 0 ? (
             <StatusBadge tone="warning" icon={TriangleAlert} wrap>
-              {open === 1 ? '1 application to decide' : `${open} applications to decide`}
+              {open === 1 ? '1 to decide' : `${open} applications to decide`}
             </StatusBadge>
           ) : (
             <StatusBadge tone="success" icon={CircleCheck} wrap>
@@ -115,7 +115,7 @@ export function VisaTripCancelledPanel({
 
           <section aria-labelledby={`${base}-fees`} className="flex flex-col gap-2">
             <h3 id={`${base}-fees`} className="m-0 text-base font-semibold text-ink">
-              Fees the company paid
+              Fees we paid
             </h3>
             {fees.length === 0 ? (
               <p className="m-0 text-copy">No fee was paid by the company on this task.</p>
@@ -126,7 +126,7 @@ export function VisaTripCancelledPanel({
                 ))}
               </ul>
             )}
-            <p className="m-0 text-sm text-quiet">A fee without a refund expected is treated as not refundable. Accounts records what is actually received.</p>
+            <p className="m-0 text-sm text-quiet">A fee with no expected refund is treated as not refundable. Accounts records what is received.</p>
           </section>
         </CardBody>
       </section>
@@ -173,7 +173,7 @@ function ApplicationChoice({
         </StatusBadge>
       ) : action && a.canChooseCancellation ? (
         <>
-          <Button ref={opener} type="button" variant="secondary" onClick={() => setOpen(true)} aria-label={`Decide the application of ${name}`}>
+          <Button ref={opener} type="button" variant="secondary" onClick={() => setOpen(true)} aria-label={`Decide application of ${name}`}>
             Decide
           </Button>
           {open ? (
@@ -181,8 +181,8 @@ function ApplicationChoice({
               open={open}
               onOpenChange={setOpen}
               title={`Application of ${name}`}
-              description="The trip is cancelled. Withdraw the application now, or let the embassy finish it (its fees are already paid)."
-              primaryLabel="Save the choice"
+              description="The trip is cancelled. Withdraw the application now, or let the embassy finish it."
+              primaryLabel="Save choice"
               pendingLabel="Saving…"
               action={action}
               initialState={initialState}
@@ -201,7 +201,7 @@ function ApplicationChoice({
                   <input type="hidden" name="requestId" value={requestId} />
                   <ChoiceGroup id={`${id}-choice`} legend="What happens to this application?">
                     <Radio id={`${id}-withdraw`} name="choice" value="withdraw" defaultChecked label="Withdraw the application" description="Same as withdrawing it on the Passengers card: the passport handover follows." />
-                    <Radio id={`${id}-finish`} name="choice" value="finish" label="Let it finish" description="The embassy decides as usual; you record the decision later." />
+                    <Radio id={`${id}-finish`} name="choice" value="finish" label="Let it finish" description="The embassy decides as usual, and you save the decision later." />
                   </ChoiceGroup>
                   <Field htmlFor={`${id}-reason`} label="Reason" hint="10 to 300 characters, for example what the customer asked for.">
                     <Textarea id={`${id}-reason`} name="reason" rows={3} maxLength={300} aria-describedby={`${id}-reason-hint`} />
@@ -213,7 +213,7 @@ function ApplicationChoice({
         </>
       ) : (
         <StatusBadge tone="warning" icon={TriangleAlert} wrap>
-          Choice needed · the Visa person on this task decides
+          Choice needed · Visa decides
         </StatusBadge>
       )}
     </li>
@@ -248,21 +248,21 @@ function FeeRefund({
       <div className="flex min-w-0 flex-col gap-1">
         <span className="font-semibold wrap-anywhere text-ink">{what}</span>
         <span className="text-sm text-quiet tabular-nums">
-          Paid {inr(f.amountPaise)} · Refund expected {has ? inr(f.refundExpectedPaise) : 'not entered (not refundable)'}
+          Paid {inr(f.amountPaise)} · Expected refund {has ? inr(f.refundExpectedPaise) : 'not typed (not refundable)'}
         </span>
       </div>
       {action ? (
         <>
-          <Button ref={opener} type="button" variant="secondary" onClick={() => setOpen(true)} aria-label={`${has ? 'Change' : 'Set'} refund expected for ${what}`}>
-            {has ? 'Change refund expected' : 'Set refund expected'}
+          <Button ref={opener} type="button" variant="secondary" onClick={() => setOpen(true)} aria-label={`${has ? 'Change' : 'Set'} expected refund for ${what}`}>
+            {has ? 'Change expected refund' : 'Set expected refund'}
           </Button>
           {open ? (
             <DeskDialog
               open={open}
               onOpenChange={setOpen}
               title={`Refund expected · ${what}`}
-              description={`The company paid ${inr(f.amountPaise)}. Enter what the embassy or service provider will refund. Enter 0 when nothing comes back.`}
-              primaryLabel="Save refund expected"
+              description={`The company paid ${inr(f.amountPaise)}. Type what will be refunded, or 0 if nothing comes back.`}
+              primaryLabel="Save expected refund"
               pendingLabel="Saving…"
               action={action}
               initialState={initialState}
@@ -279,10 +279,10 @@ function FeeRefund({
                   <input type="hidden" name="entryId" value={f.entryId} />
                   <input type="hidden" name="expectedRevision" value={String(f.revisionNo)} />
                   <input type="hidden" name="requestId" value={requestId} />
-                  <Field htmlFor={`${id}-amount`} label="Refund expected (₹)" hint={`Up to ${inr(f.amountPaise)}.`}>
+                  <Field htmlFor={`${id}-amount`} label="Expected refund (₹)" hint={`Up to ${inr(f.amountPaise)}.`}>
                     <MoneyInput id={`${id}-amount`} name="refundExpectedRupees" defaultValue={paiseToRupees(f.refundExpectedPaise)} aria-describedby={`${id}-amount-hint`} />
                   </Field>
-                  <Field htmlFor={`${id}-note`} label="Note" optional hint="Up to 500 characters, for example the embassy's refund rule.">
+                  <Field htmlFor={`${id}-note`} label="Remarks" optional hint="Up to 500 characters, for example the embassy's refund rule.">
                     <Textarea id={`${id}-note`} name="note" rows={2} maxLength={500} aria-describedby={`${id}-note-hint`} />
                   </Field>
                 </>

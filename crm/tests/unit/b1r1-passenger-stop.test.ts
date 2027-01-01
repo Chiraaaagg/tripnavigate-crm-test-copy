@@ -79,10 +79,10 @@ describe('passengerStopFailure', () => {
 
   it('the sentences are the approved words', () => {
     expect(PASSENGER_STOP_TEXT.change_draft).toBe(
-      'Renaming or removing a passenger in a change is not available yet. Put the name back as it was, or reload the page. You can still add a passenger and edit the other details. Nothing was saved.',
+      'A change cannot rename or remove a passenger yet. Put the name back or reload. You can still add a passenger and change other details.',
     );
     expect(PASSENGER_STOP_TEXT.fix_draft).toBe(
-      'Removing a passenger here is not available yet. Set the number of passengers back and reload the page. You can correct a name or add a passenger. Nothing was saved.',
+      'A passenger cannot be removed here yet. Set the passenger count back and reload the page. You can still fix a name or add a passenger.',
     );
   });
 });

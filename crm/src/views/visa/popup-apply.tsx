@@ -174,10 +174,10 @@ export function ApplyPopup({ ctx, list, open, onOpenChange, returnFocusId, seed 
     <VisaPopup
       open={open}
       onOpenChange={onOpenChange}
-      title={many ? 'Confirm applied' : 'Mark as applied'}
+      title="Mark as applied"
       description={many ? `${plural(list.length, 'passenger')} applied together` : nameOf(list[0]!)}
       formId={ids('form')}
-      primaryLabel={many ? 'Confirm applied' : 'Save as applied'}
+      primaryLabel={many ? 'Mark as applied' : 'Save as applied'}
       pending={cmd.pending}
       wide={many}
       onSubmit={submit}
@@ -189,7 +189,7 @@ export function ApplyPopup({ ctx, list, open, onOpenChange, returnFocusId, seed 
       <RefusalSummary state={problems.length ? null : cmd.state} keptFile={!!file} />
       {lineProblems.length ? (
         <ul className="m-0 list-disc pl-5 text-sm text-status-danger">
-          {lineProblems.map(([i]) => (list[i] ? <li key={i}>{nameOf(list[i]!)} is not ready to apply. Close this popup and check the passenger.</li> : null))}
+          {lineProblems.map(([i]) => (list[i] ? <li key={i}>{nameOf(list[i]!)} is not ready to apply. Close this box and check the passenger.</li> : null))}
         </ul>
       ) : null}
       {!many ? (
@@ -241,7 +241,7 @@ export function ApplyPopup({ ctx, list, open, onOpenChange, returnFocusId, seed 
               </Select>
             </Field>
           ) : null}
-          {kinds.every((k) => k === 'e_visa') && !passport ? <p className="m-0 text-sm text-quiet sm:col-span-2">E-visa: the passport is not collected. Only a photo of the passport is needed.</p> : null}
+          {kinds.every((k) => k === 'e_visa') && !passport ? <p className="m-0 text-sm text-quiet sm:col-span-2">E-visa: no passport collected, only a photo of it.</p> : null}
           {showJur ? (
             <>
               <Field htmlFor={ids('jur')} label="Jurisdiction passport?" hint="Sales did not set this on the booking." optional>
@@ -252,7 +252,7 @@ export function ApplyPopup({ ctx, list, open, onOpenChange, returnFocusId, seed 
                 </Select>
               </Field>
               {jur === 'yes' ? (
-                <Field htmlFor={ids('place')} label="Where the passport must be sent" error={problems.some((p) => p.fieldId === ids('place')) || server.has(VF.jurisdictionPlace) ? 'Add the jurisdiction place.' : null}>
+                <Field htmlFor={ids('place')} label="Send passport to" error={problems.some((p) => p.fieldId === ids('place')) || server.has(VF.jurisdictionPlace) ? 'Add the jurisdiction place.' : null}>
                   <Input id={ids('place')} value={place} maxLength={120} invalid={server.has(VF.jurisdictionPlace)} onChange={(ev) => setPlace(ev.currentTarget.value)} />
                 </Field>
               ) : null}
@@ -283,7 +283,7 @@ export function ApplyPopup({ ctx, list, open, onOpenChange, returnFocusId, seed 
                   ) : (
                     <MoneyInput id={fid(a, k)} value={l[key]} aria-label={label} placeholder={key === 'gov' ? 'Govt. fee' : 'Service fee'} invalid={!!err} aria-describedby={err ? `${fid(a, k)}-error` : undefined} onChange={(ev) => setLine(a, key, ev.currentTarget.value)} />
                   );
-                const shortLabel = { reference: 'Reference number', appliedOn: 'Applied date', gov: 'Government fee ₹', svc: 'Service fee ₹ (optional)' }[key];
+                const shortLabel = { reference: 'Reference number', appliedOn: 'Applied date', gov: 'Government fee (₹)', svc: 'Service fee (₹, optional)' }[key];
                 return (
                   <div className={key === 'appliedOn' ? 'col-span-2 min-w-0 sm:col-span-1' : 'min-w-0'}>
                     {/* Phones: the column headings are hidden, so each box keeps a visible label (its name includes it). */}
@@ -309,7 +309,7 @@ export function ApplyPopup({ ctx, list, open, onOpenChange, returnFocusId, seed 
               );
             })}
           </ul>
-          <p className="m-0 mt-[0.5rem] text-sm text-quiet">Applied dates are filled from each passenger’s appointment date. Fees typed for the first passenger fill the empty fee boxes below it. Change any of them.</p>
+          <p className="m-0 mt-[0.5rem] text-sm text-quiet">Dates come from appointments, and the first passenger’s fees fill the empty ones. Change any of them.</p>
         </Fieldset>
       ) : null}
       <Fieldset legend="Fee details" columns={1}>
@@ -331,7 +331,7 @@ export function ApplyPopup({ ctx, list, open, onOpenChange, returnFocusId, seed 
             </Select>
           </Field>
           {paidBy === 'company' ? (
-            <Field htmlFor={ids('mode')} label="How it was paid" error={problems.some((p) => p.fieldId === ids('mode')) || server.has(VF.paymentMode) ? 'Choose how the fee was paid.' : null}>
+            <Field htmlFor={ids('mode')} label="Payment mode" error={problems.some((p) => p.fieldId === ids('mode')) || server.has(VF.paymentMode) ? 'Choose how the fee was paid.' : null}>
               <Select id={ids('mode')} value={mode} invalid={server.has(VF.paymentMode) || problems.some((p) => p.fieldId === ids('mode'))} onChange={(ev) => setMode(ev.currentTarget.value)}>
                 <option value="">Choose</option>
                 {PAYMENT_MODES.map((m) => (
@@ -358,7 +358,7 @@ export function ApplyPopup({ ctx, list, open, onOpenChange, returnFocusId, seed 
           </div>
         </div>
       </Fieldset>
-      <Field htmlFor={ids('remark')} label="Remark" optional>
+      <Field htmlFor={ids('remark')} label="Remarks" optional>
         <Input id={ids('remark')} value={remark} maxLength={300} onChange={(ev) => setRemark(ev.currentTarget.value)} />
       </Field>
     </VisaPopup>

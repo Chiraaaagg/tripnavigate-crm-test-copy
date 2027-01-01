@@ -119,15 +119,15 @@ test.describe('Settings frame: area list, one heading per area', () => {
 test.describe('Overview landing (N7)', () => {
   test('one row per area with its state in words and a link; Overview itself is not a row', async ({ page }) => {
     await open(page, 'settings-overview');
-    const table = page.getByRole('region', { name: 'Settings areas and their state' });
+    const table = page.getByRole('region', { name: 'Settings areas and status' });
     const rows = table.getByRole('row');
     await expect(rows).toHaveCount(OWNER_AREAS.length); // header row + nine areas (Accounts open again, issues batch 6)
     await expect(table.getByRole('link', { name: 'People and access' })).toHaveAttribute('href', '/app/admin/staff');
     await expect(table.getByRole('row', { name: /People and access/ })).toContainText('Needs attention');
     await expect(table.getByRole('row', { name: /People and access/ })).toContainText('2 invitations not accepted yet');
     await expect(table.getByRole('row', { name: /Company and branches/ })).toContainText('Ahmedabad and Delhi have no GSTIN yet');
-    await expect(table.getByRole('row', { name: /Customer messages/ })).toContainText('4 of 16 on · pilot list on (2 Deals)'); // eight messages by two channels: Refund paid is hidden (DC6)
-    await expect(table.getByRole('row', { name: /System health/ })).toContainText('Real bookings off');
+    await expect(table.getByRole('row', { name: /Customer messages/ })).toContainText('4 of 16 on · trial list on (2 Deals)'); // eight messages by two channels: Refund paid is hidden (DC6)
+    await expect(table.getByRole('row', { name: /System health/ })).toContainText('Bookings off');
     await expect(table.getByRole('link', { name: 'Overview' })).toHaveCount(0);
     await pillsHaveIconAndWord(page);
     await expect(page.locator('main').getByRole('button')).toHaveCount(0);
@@ -136,11 +136,11 @@ test.describe('Overview landing (N7)', () => {
 
   test('a failed read is "Not known" on its own row, never Off or 0', async ({ page }) => {
     await open(page, 'settings-overview-unknown');
-    const table = page.getByRole('region', { name: 'Settings areas and their state' });
+    const table = page.getByRole('region', { name: 'Settings areas and status' });
     for (const area of ['People and access', 'Company and branches', 'Money rules', 'Features', 'System health']) {
       const row = table.getByRole('row', { name: new RegExp(area) });
       await expect(row, area).toContainText('Not known');
-      await expect(row, area).toContainText('this is not the same as Off');
+      await expect(row, area).toContainText('Not known is not Off');
     }
   });
 
@@ -166,7 +166,7 @@ test.describe('Overview landing (N7)', () => {
     const page = await context.newPage();
     await open(page, 'settings-staff');
     await open(page, 'settings-overview');
-    await expect(page.getByRole('region', { name: 'Settings areas and their state' })).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Settings areas and status' })).toBeVisible();
     await expect(page.locator('[data-slot="settings-last-area"]')).toHaveCount(0);
     await context.close();
   });
@@ -176,7 +176,7 @@ test.describe('People and access › Staff (S9, S10)', () => {
   test('list first as a queue: sub-sections, search, status chips with counts, Invite staff as the one primary button', async ({ page }) => {
     await open(page, 'settings-staff');
     const main = page.locator('main');
-    const sub = page.getByRole('navigation', { name: 'People and access sections' });
+    const sub = page.getByRole('navigation', { name: 'People and access' });
     await expect(sub.getByRole('link')).toHaveText(['Staff', 'Extra access', 'Roles and branches']);
     await expect(sub.getByRole('link', { name: 'Staff' })).toHaveAttribute('aria-current', 'page');
     await expect(sub.getByRole('link', { name: 'Roles and branches' })).toHaveAttribute('href', '/app/admin/staff?tab=roles');
@@ -186,7 +186,7 @@ test.describe('People and access › Staff (S9, S10)', () => {
     // The list comes before any form: no invite field on the page until the drawer opens.
     await expect(main.getByLabel('Full name')).toHaveCount(0);
     await expect(main.getByRole('button', { name: 'Invite staff' })).toBeVisible();
-    const list = main.getByRole('list', { name: 'Staff in your entities' });
+    const list = main.getByRole('list', { name: 'Staff in your companies' });
     await expect(list.locator('[data-slot="staff-row"]')).toHaveCount(5);
     await pillsHaveIconAndWord(page);
     // R1 review: the search filters in the browser; names and e-mails never go into the address.
@@ -206,7 +206,7 @@ test.describe('People and access › Staff (S9, S10)', () => {
     await open(page, 'settings-staff');
     const row = page.locator('[data-slot="staff-row"]').filter({ hasText: 'Synthetic Recovery Failed' });
     await expect(row).toContainText('Failed: The mail service refused the message.');
-    await expect(row).toContainText('Last error: The sign-in service was not available. Retry in a few minutes.');
+    await expect(row).toContainText('Last error: The sign-in service was not available. Try again in a few minutes.');
     await expect(row.getByText('smtp_rejected')).toBeHidden();
     for (const summary of await row.locator('summary').all()) await summary.click();
     await expect(row.getByText('smtp_rejected')).toBeVisible();
@@ -238,7 +238,7 @@ test.describe('People and access › Staff (S9, S10)', () => {
     await trigger.focus();
     await page.keyboard.press('Enter');
     const menu = page.getByRole('menu');
-    await expect(menu.getByRole('menuitem')).toHaveText(['Send password reset email', 'Start authenticator recovery', 'Deactivate']);
+    await expect(menu.getByRole('menuitem')).toHaveText(['Send reset email', 'Start authenticator reset', 'Deactivate']);
     await page.keyboard.press('ArrowDown');
     await page.keyboard.press('Escape');
     await expect(menu).toHaveCount(0);
@@ -261,15 +261,15 @@ test.describe('People and access › Staff (S9, S10)', () => {
     await expect(drawer).toBeVisible();
     await expect(drawer.getByLabel('Reason for deactivation')).toHaveAttribute('name', 'reason');
     await expect(drawer.locator('input[type="hidden"][name="userId"]')).toHaveValue('s-sales');
-    await expect(drawer.getByRole('button', { name: 'Deactivate staff member' })).toBeVisible();
+    await expect(drawer.getByRole('button', { name: 'Deactivate staff' })).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(drawer).toHaveCount(0);
     await expect(trigger).toBeFocused();
 
     await page.getByRole('button', { name: 'Actions for Synthetic Recovery Failed' }).click();
-    await page.getByRole('menuitem', { name: 'Retry the authenticator recovery' }).click();
-    const recovery = page.getByRole('dialog', { name: 'Authenticator recovery for Synthetic Recovery Failed' });
-    await expect(recovery.getByRole('button', { name: /Retry removing the old authenticator/ })).toHaveAccessibleDescription(/does not start a new one/);
+    await page.getByRole('menuitem', { name: 'Try authenticator reset again' }).click();
+    const recovery = page.getByRole('dialog', { name: 'Authenticator reset for Synthetic Recovery Failed' });
+    await expect(recovery.getByRole('button', { name: /Try removal again/ })).toHaveAccessibleDescription(/continues the same reset/);
     await page.keyboard.press('Escape');
   });
 
@@ -280,7 +280,7 @@ test.describe('People and access › Staff (S9, S10)', () => {
     await page.keyboard.press('Enter');
     const drawer = page.getByRole('dialog', { name: 'Invite staff' });
     await expect(drawer).toBeVisible();
-    await expect(drawer).toHaveAccessibleDescription(/must set up an authenticator before seeing any data/);
+    await expect(drawer).toHaveAccessibleDescription(/then sets a password and an authenticator/);
     expect(await drawer.evaluate((el) => el.contains(document.activeElement))).toBe(true);
     for (const [label, name] of [['Full name', 'displayName'], ['Work email', 'email'], ['Branch', 'branchId'], ['Role', 'roleCode']] as const) {
       await expect(drawer.getByLabel(label, { exact: true }), label).toHaveAttribute('name', name);
@@ -304,7 +304,7 @@ test.describe('People and access › Staff (S9, S10)', () => {
 
   test('a staff admin who may not grant access sees Staff and Roles and branches only', async ({ page }) => {
     await open(page, 'settings-staff-only-admin');
-    await expect(page.getByRole('navigation', { name: 'People and access sections' }).getByRole('link')).toHaveText(['Staff', 'Roles and branches']);
+    await expect(page.getByRole('navigation', { name: 'People and access' }).getByRole('link')).toHaveText(['Staff', 'Roles and branches']);
   });
 });
 
@@ -312,9 +312,9 @@ test.describe('Roles and branches (D8 deferred: read only)', () => {
   test('every active or invited person with each role and branch; no way to give or remove a role', async ({ page }) => {
     await open(page, 'settings-staff-roles');
     const main = page.locator('main');
-    await expect(page.getByRole('navigation', { name: 'People and access sections' }).getByRole('link', { name: 'Roles and branches' })).toHaveAttribute('aria-current', 'page');
-    await expect(main).toContainText('Changing roles and branches is coming in a later release.');
-    const table = main.getByRole('region', { name: 'Roles and branches of each staff member' });
+    await expect(page.getByRole('navigation', { name: 'People and access' }).getByRole('link', { name: 'Roles and branches' })).toHaveAttribute('aria-current', 'page');
+    await expect(main).toContainText('Changing roles and branches comes later.');
+    const table = main.getByRole('region', { name: 'Staff roles and branches' });
     await expect(table.getByRole('row', { name: /Synthetic Sales Delhi A/ })).toContainText('Sales, Delhi');
     await expect(table.getByRole('row', { name: /Synthetic Sales Delhi A/ })).toContainText('Manager, Delhi');
     await expect(table).not.toContainText('Synthetic Former Staff');
@@ -328,19 +328,19 @@ test.describe('People and access › Extra access', () => {
   test('list first; "Give extra access" opens the same form in a drawer; Revoke asks for a reason in a dialog', async ({ page }) => {
     await open(page, 'settings-access');
     const main = page.locator('main');
-    await expect(main.getByLabel('Business reason')).toHaveCount(0);
+    await expect(main.getByLabel('Reason')).toHaveCount(0);
     await expect(main.getByRole('region', { name: 'Extra access now' }).getByRole('row', { name: /Synthetic Manager Delhi/ })).toContainText('Delhi branch');
     await main.getByRole('button', { name: 'Give extra access' }).click();
     const drawer = page.getByRole('dialog', { name: 'Give extra access' });
-    for (const [label, name] of [['Staff member', 'userId'], ['Access', 'permission'], ['Legal entity', 'legalEntityId'], ['Branch', 'branchId'], ['Expires on (optional)', 'expiresAt'], ['Business reason', 'reason']] as const) {
+    for (const [label, name] of [['Staff', 'userId'], ['Access', 'permission'], ['Company', 'legalEntityId'], ['Branch', 'branchId'], ['Expires on (optional)', 'expiresAt'], ['Reason', 'reason']] as const) {
       await expect(drawer.getByLabel(label, { exact: true }), label).toHaveAttribute('name', name);
     }
     await page.keyboard.press('Escape');
     await expect(main.getByRole('button', { name: 'Give extra access' })).toBeFocused();
 
-    const revoke = main.getByRole('button', { name: 'Revoke View deals for Synthetic Manager Delhi' });
+    const revoke = main.getByRole('button', { name: 'Remove View deals for Synthetic Manager Delhi' });
     await revoke.click();
-    const dialog = page.getByRole('dialog', { name: /Revoke View deals for Synthetic Manager Delhi/ });
+    const dialog = page.getByRole('dialog', { name: /Remove View deals for Synthetic Manager Delhi/ });
     await expect(dialog.getByLabel('Reason')).toHaveAttribute('name', 'reason');
     await expect(dialog.locator('input[type="hidden"][name="grantId"]')).toHaveValue('g1');
     await dialog.getByRole('button', { name: 'Cancel' }).click();
@@ -349,7 +349,7 @@ test.describe('People and access › Extra access', () => {
 
   test('nobody has extra access: an honest empty state, the button still offered', async ({ page }) => {
     await open(page, 'settings-access-empty');
-    await expect(page.locator('main')).toContainText('No one has extra access now');
+    await expect(page.locator('main')).toContainText('No extra access');
     await expect(page.getByRole('button', { name: 'Give extra access' })).toBeVisible();
   });
 });
@@ -359,10 +359,10 @@ test.describe('Company and branches: read-only line', () => {
     await open(page, 'settings-company');
     const main = page.locator('main');
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Company and branches');
-    await expect(main.locator('[data-slot="read-only"]')).toContainText('You can view these details. The CRM team changes them');
+    await expect(main.locator('[data-slot="read-only"]')).toContainText('You can view these details. Changed by the CRM team');
     await expect(main.getByRole('heading', { level: 2, name: 'Company details' })).toBeVisible();
     await expect(main.getByRole('heading', { level: 2, name: 'Branches' })).toBeVisible();
-    await expect(main.getByRole('region', { name: 'Branches' }).getByRole('row', { name: /Jodhpur/ })).toContainText('Pilot branch');
+    await expect(main.getByRole('region', { name: 'Branches' }).getByRole('row', { name: /Jodhpur/ })).toContainText('Trial branch');
     await expect(main.getByRole('button')).toHaveCount(0);
     await expect(main.locator(PAGE_CONTROLS)).toHaveCount(0);
   });

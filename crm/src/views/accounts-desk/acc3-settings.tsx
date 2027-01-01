@@ -71,7 +71,7 @@ export function Acc3SettingRows({ e, actions, initial }: { e: Acc3AccountsSettin
   const effect = releaseEffect({ documents: e.customerDocumentsEnabled ?? null, drafts: e.autoBillsEnabled ?? null, release: e.autoBillReleaseEnabled ?? null });
   const docsLine =
     e.customerDocumentsEnabled === true ? null : (
-      <p className="m-0 mt-1">Customer documents are {e.customerDocumentsEnabled === false ? 'off' : 'not known'} for this company, so nothing is drafted or released until they are switched on.</p>
+      <p className="m-0 mt-1">Customer documents are {e.customerDocumentsEnabled === false ? 'off' : 'not known'} here, so nothing is drafted or released.</p>
     );
   const bothKnown = e.autoBillsEnabled !== null && e.autoBillReleaseEnabled !== null;
   return (
@@ -82,18 +82,18 @@ export function Acc3SettingRows({ e, actions, initial }: { e: Acc3AccountsSettin
           rowKey="auto_drafts"
           name="Automatic drafts"
       changeName={`Automatic drafts for ${e.entityName}`}
-          effect="The CRM makes and checks bill drafts: Advance Invoice when a payment is verified, Invoice when Accounts approve the booking, Credit Note when a refund is settled."
+          effect="The CRM makes and checks Advance Invoice, Invoice and Credit Note drafts."
           more={
             <>
-              <p className="m-0">A draft that fails a check is held for Accounts with the reason (Accounts › Bills to check). Off: Accounts make drafts by hand.</p>
+              <p className="m-0">A failed draft is held for Accounts with the reason.</p>
               {docsLine}
             </>
           }
           state={onOffState(e.autoBillsEnabled)}
           readOnlyReason={bothKnown ? undefined : NOT_READ_TEXT}
           change={{
-            confirmLabel: `Turn automatic drafts for ${e.entityName} ${e.autoBillsEnabled ? 'off' : 'on'}`,
-            effect: e.autoBillsEnabled ? 'Accounts make bill drafts by hand again. Drafts already made stay.' : 'The CRM makes and checks bill drafts. Released bills are never sent to customers.',
+            confirmLabel: `Switch automatic drafts for ${e.entityName} ${e.autoBillsEnabled ? 'off' : 'on'}`,
+            effect: e.autoBillsEnabled ? 'Accounts makes bill drafts by hand again, and existing drafts stay.' : 'The CRM makes and checks bill drafts. Released bills are never sent to customers.',
             affected: 'Accounts of this company.',
             tone: e.autoBillsEnabled ? 'danger' : 'primary',
             action: actions.setAutoBills,
@@ -109,18 +109,18 @@ export function Acc3SettingRows({ e, actions, initial }: { e: Acc3AccountsSettin
           rowKey="auto_release"
           name="Automatic release"
       changeName={`Automatic release for ${e.entityName}`}
-          effect={effect === 'no_effect' ? 'Release has no effect yet: it acts only while customer documents and automatic drafts are both on.' : 'Drafts that pass every check get their number without a click. Released bills are never sent to customers.'}
+          effect={effect === 'no_effect' ? 'Release works only while customer documents and automatic drafts are both on.' : 'Drafts that pass every check get their number without a click. Released bills are never sent to customers.'}
           more={
             <>
-              <p className="m-0">On by default. It has effect only when customer documents and automatic drafts are both on. Off: ready drafts wait for Accounts.</p>
+              <p className="m-0">Works only when customer documents and automatic drafts are both on.</p>
               {docsLine}
             </>
           }
           state={onOffState(e.autoBillReleaseEnabled)}
           readOnlyReason={bothKnown ? undefined : NOT_READ_TEXT}
           change={{
-            confirmLabel: `Turn automatic release for ${e.entityName} ${e.autoBillReleaseEnabled ? 'off' : 'on'}`,
-            effect: e.autoBillReleaseEnabled ? 'Ready drafts wait for Accounts to release them.' : 'Drafts that pass every check are released without a click (only while customer documents and automatic drafts are on).',
+            confirmLabel: `Switch automatic release for ${e.entityName} ${e.autoBillReleaseEnabled ? 'off' : 'on'}`,
+            effect: e.autoBillReleaseEnabled ? 'Ready drafts wait for Accounts to release them.' : 'Drafts that pass every check are released without a click.',
             affected: 'Accounts of this company.',
             tone: e.autoBillReleaseEnabled ? 'danger' : 'primary',
             action: actions.setAutoBills,
@@ -156,13 +156,13 @@ function WriteOffRow({ e, action, id, preview }: { e: Acc3AccountsSettingsEntity
       rowKey="write_off"
       name="Write-offs of small balances"
       changeName={`Write-offs of small balances for ${e.entityName}`}
-      effect={`Accounts propose writing off a small remaining balance after the trip; the branch Manager approves. Limit per Deal: ${e.writeOffLimitPaise ? inr(e.writeOffLimitPaise) : 'Not known'}.`}
-      more={<p className="m-0">A write-off is always the whole remaining balance (a small amount still owed, or a small overpayment kept). The Manager can undo it with a reason. No money moves.</p>}
+      effect={`Accounts proposes a small write-off and the Manager approves. Limit per Deal: ${e.writeOffLimitPaise ? inr(e.writeOffLimitPaise) : 'Not known'}.`}
+      more={<p className="m-0">A write-off is always the whole remaining balance. The Manager can undo it, and no money moves.</p>}
       state={onOffState(e.writeOffEnabled)}
       change={{
         confirmLabel: 'Save write-offs',
         effect: 'Sets whether Accounts can propose write-offs, and the limit per Deal.',
-        affected: 'Accounts and branch Managers of this company.',
+        affected: 'Accounts and Managers of this company.',
         action,
         hiddenFields: { [ACC3_SETTINGS_FIELD.entityId]: e.entityId },
         reasonRule: 'required',
@@ -198,22 +198,22 @@ function TallyXmlRow({ e, action, id, preview }: { e: Acc3AccountsSettingsEntity
       rowKey="tally_xml"
       name="Tally import file"
       changeName={`Tally import file for ${e.entityName}`}
-      effect={`Accounts make a TallyPrime import file of money entries and match Tally’s voucher list back. Tally company: ${e.tallyCompanyName ?? 'Not set'}.`}
-      more={<p className="m-0">The CRM never connects to Tally. Turning it on needs the company name exactly as it is in Tally.</p>}
+      effect={`Accounts makes a Tally file and matches vouchers. Tally company: ${e.tallyCompanyName ?? 'Not set'}.`}
+      more={<p className="m-0">The CRM never connects to Tally. Switching on needs the company name exactly as in Tally.</p>}
       state={onOffState(e.tallyXmlEnabled)}
       change={{
         confirmLabel: 'Save Tally file',
-        effect: 'Sets whether Accounts can make the Tally import file, and the company name in Tally.',
+        effect: 'Lets Accounts make the Tally file and sets the company name.',
         affected: 'Accounts of this company.',
         action,
         hiddenFields: { [ACC3_SETTINGS_FIELD.entityId]: e.entityId },
         reasonRule: 'required',
         fields: (refused) => (
           <>
-            <OnOffChoice uid={uid} legend={`Tally import file for ${e.entityName}`} current={!!e.tallyXmlEnabled} onLabel="On" offLabel="Off" />
+            <OnOffChoice uid={uid} legend={`Tally file for ${e.entityName}`} current={!!e.tallyXmlEnabled} onLabel="On" offLabel="Off" />
             <Field
               htmlFor={`${uid}-company`}
-              label="Company name in Tally"
+              label="Tally company name"
               hint="Needed to switch on. Up to 100 characters, exactly as Tally shows it."
               error={nameRefused(refused) ? 'Type the Tally company name exactly as it appears in TallyPrime (1 to 100 characters).' : null}
             >
@@ -266,7 +266,7 @@ export function Acc3AccountsSettings({
                 </Notice>
               </div>
             ) : null}
-            <ul className="m-0 list-none border-t border-line p-0" aria-label={`Automatic bills, write-offs and the Tally file for ${e.entityName}`}>
+            <ul className="m-0 list-none border-t border-line p-0" aria-label={`Bills and Tally for ${e.entityName}`}>
               <Acc3SettingRows e={e} actions={actions} initial={initial} />
             </ul>
           </section>

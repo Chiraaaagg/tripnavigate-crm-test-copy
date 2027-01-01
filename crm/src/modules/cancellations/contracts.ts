@@ -135,7 +135,7 @@ export const CANCELLATION_ERROR_STATES: Record<CancellationErrorCode, string | r
 
 export const CANCELLATION_ERROR_TEXT: Record<CancellationErrorCode | 'session', string> = {
   trip_cancelled: 'The trip is cancelled. New fees, applications and payments are stopped.',
-  not_ready: 'This step is not available yet. The trip cancellation must be open (or approved, for visa choices).',
+  not_ready: 'Step not available yet. The trip cancellation must be open, or approved for visa choices.',
   already_decided: 'The cancellation is approved. Only the refund the airline reported can still change.',
   already_recorded: 'This is already recorded.',
   version_changed: 'Someone changed this meanwhile. Reload and try again.',
@@ -145,12 +145,12 @@ export const CANCELLATION_ERROR_TEXT: Record<CancellationErrorCode | 'session', 
   duplicate_request: 'This was already sent with different details. Reload the page and try again.',
   application_closed: 'This application is already closed.',
   task_closed: 'This task is already completed.',
-  environment_unset: 'This CRM environment is not set up yet. Ask an admin.',
-  session: 'You were signed out. Sign in again; what you typed is still on this page.',
+  environment_unset: 'This CRM environment is not set up yet. Ask a Super Admin.',
+  session: 'You were signed out. Sign in again. What you typed is still here.',
 };
 
 export const CANCELLATION_UNKNOWN_OUTCOME_TEXT =
-  'We could not confirm this was saved. Reload the page to check before you try again. Your typed details are still here.';
+  'Save not confirmed. Reload the page to check before you try again.';
 
 export const CANCELLATION_DONE_TEXT = {
   flightCharge: 'Airline charges saved.',

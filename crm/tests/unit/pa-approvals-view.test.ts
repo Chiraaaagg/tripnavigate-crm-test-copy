@@ -175,8 +175,8 @@ describe('Manager · Approvals: Supplier payments group', () => {
     const html = render({ counts: { ...NONE, supplierPayments: 1, total: 1 }, rows: [row({ billEvidenceId: uuid(40), note: 'Deposit to hold two rooms.' })] });
     // Lead integration: the bill opens through the Purchase file route, which the Manager may use.
     expect(html).toContain(`href="/app/purchase/files/supplier-money/${uuid(40)}"`);
-    expect(html).toContain('Supplier’s bill');
-    expect(html).toContain('Note: Deposit to hold two rooms.');
+    expect(html).toContain('Supplier invoice');
+    expect(html).toContain('Remarks: Deposit to hold two rooms.');
   });
 
   it('approval On and nothing waiting: the closing line and the empty state name supplier payments', () => {

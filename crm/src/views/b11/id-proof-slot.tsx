@@ -54,7 +54,7 @@ export interface IdProofSlotProps {
 const mb = (bytes: number) => `${Math.round((bytes / (1024 * 1024)) * 10) / 10} MB`;
 
 export function TravellerIdProofSlot(p: IdProofSlotProps) {
-  const who = p.name.trim() || `Traveller ${p.rowNo}`;
+  const who = p.name.trim() || `Passenger ${p.rowNo}`;
   const required = p.required !== false;
   const adult = p.type === 'adult' && required;
   const stored = p.proofs.filter((f) => f.status === 'stored');
@@ -73,10 +73,10 @@ export function TravellerIdProofSlot(p: IdProofSlotProps) {
         <Lock aria-hidden="true" className="mt-0.5 size-3.5 shrink-0 text-faint" />
         <div className="min-w-0">
           {/* Copy BI-02: one short line; the full list behind "Why?". */}
-          <p className="m-0">Private. Opened only by staff working on this booking; each view is recorded.</p>
+          <p className="m-0">Private. Only staff on this booking open it, and each view is recorded.</p>
           <details className="mt-0.5">
             <summary className="cursor-pointer font-medium text-brand-strong">Why?</summary>
-            <p className="m-0 mt-1.5">The salesperson, the branch Manager, Accounts, and the Purchase, Flight or Visa &amp; Passport colleague with a task on this deal can open it.</p>
+            <p className="m-0 mt-1.5">Sales owner, Manager, Accounts and desks with a task can open it.</p>
           </details>
         </div>
       </div>
@@ -89,7 +89,7 @@ export function TravellerIdProofSlot(p: IdProofSlotProps) {
         ) : (
           <p className="m-0 flex gap-2 text-sm text-copy">
             <TriangleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-status-warning" />
-            {required ? `No ID proof attached for ${who} (optional for a child).` : `No ID proof attached for ${who} (not needed for flight-only bookings).`}
+            {required ? `No ID proof uploaded for ${who} (optional for a child).` : `No ID proof uploaded for ${who} (not needed for flight-only bookings).`}
           </p>
         )
       ) : null}
@@ -101,9 +101,9 @@ export function TravellerIdProofSlot(p: IdProofSlotProps) {
         </ul>
       ) : null}
       {p.seq === null ? (
-        <p className="m-0 text-sm text-quiet">Save the passengers first, then attach this traveller’s ID proof.</p>
+        <p className="m-0 text-sm text-quiet">Save the passengers first, then upload this passenger’s ID proof.</p>
       ) : !p.canEdit ? (
-        <p className="m-0 text-sm text-quiet">{p.canRemove ? 'Attaching is paused for this booking. A wrong file can still be removed.' : 'Attaching and removing ID proof is paused for this booking.'}</p>
+        <p className="m-0 text-sm text-quiet">{p.canRemove ? 'Upload is paused for this booking. A wrong file can still be removed.' : 'Attaching and removing ID proof is paused for this booking.'}</p>
       ) : left === 0 ? (
         <p className="m-0 text-sm text-copy">{ID_PROOF_TEXT.limit}</p>
       ) : (
@@ -140,7 +140,7 @@ function ProofFile({ dealId, file, canRemove, removeAction, retryCopyAction }: {
             noValidate
             onSubmit={(e) => {
               // Soft removal (the stored file is kept for the record), but still ask first.
-              if (!window.confirm(`Remove ${file.fileName} from this traveller’s ID proof?`)) e.preventDefault();
+              if (!window.confirm(`Remove ${file.fileName} from this passenger’s ID proof?`)) e.preventDefault();
             }}
           >
             <input type="hidden" name="dealId" value={dealId} />
@@ -173,7 +173,7 @@ function UploadForm({ dealId, seq, rowNo, who, hint, maxBytes, action }: { dealI
       setConsent(true);
     },
   });
-  useTrackedDirty(`passengers-idproof-${seq}`, 'passengers', `ID proof of ${who} (chosen, not attached)`, 25 + rowNo / 100, chosen, `passengers-${rowNo}-idproof-file`);
+  useTrackedDirty(`passengers-idproof-${seq}`, 'passengers', `ID proof of ${who} (chosen, not uploaded)`, 25 + rowNo / 100, chosen, `passengers-${rowNo}-idproof-file`);
   const id = `passengers-${rowNo}-idproof`;
   const [pending, startSend] = useTransition();
   const onSubmit = (e: FormEvent<HTMLFormElement>) => {
@@ -211,7 +211,7 @@ function UploadForm({ dealId, seq, rowNo, who, hint, maxBytes, action }: { dealI
     ? { ok: false, code: localRefusal === ID_PROOF_TEXT.consentRequired ? 'consent_required' : 'evidence_rejected', message: localRefusal, fields: [localRefusal === ID_PROOF_TEXT.consentRequired ? 'consent' : 'file'] }
     : state;
   return (
-    <form onSubmit={onSubmit} noValidate aria-label={`Attach ID proof for ${who}`} className="flex flex-col gap-3">
+    <form onSubmit={onSubmit} noValidate aria-label={`Upload ID proof for ${who}`} className="flex flex-col gap-3">
       <ResultBox
         result={shown}
         fields={[
@@ -260,7 +260,7 @@ function UploadForm({ dealId, seq, rowNo, who, hint, maxBytes, action }: { dealI
       </div>
       <div>
         <Button type="submit" variant="secondary" size="lg" loading={pending} className="h-auto min-h-11 py-2 whitespace-normal">
-          {pending ? 'Attaching…' : `Attach ID proof for ${who}`}
+          {pending ? 'Uploading…' : `Upload ID proof for ${who}`}
         </Button>
       </div>
     </form>

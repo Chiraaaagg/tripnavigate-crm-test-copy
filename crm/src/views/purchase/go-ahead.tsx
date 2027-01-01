@@ -14,11 +14,11 @@ import type { GoAheadState } from '@/modules/procurement/contracts';
 
 export type { GoAheadState };
 
-export const PACKAGE_WAITING_TEXT = 'Waiting for package approval';
+export const PACKAGE_WAITING_TEXT = 'Waiting for Accounts';
 export const PACKAGE_APPROVED_TEXT = 'Package approved';
 
 /** The refusal and the blocked "Send booking request" reason (contract section 5, `go_ahead_missing`). */
-export const GO_AHEAD_MISSING_TEXT = 'Waiting for package approval. Accounts approves the package once; then you can book.';
+export const GO_AHEAD_MISSING_TEXT = 'Waiting for Accounts to approve the package, then you can book.';
 
 /** Screen words per state; not_needed has none on screen (transfers and activities). */
 export const GO_AHEAD_LABEL: Record<GoAheadState, string> = {

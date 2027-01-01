@@ -34,17 +34,17 @@ export const NOT_READY_TEXT: Record<VisaNotReadyToken, string> = VISA_NOT_READY_
 
 /** Contract 8: task status words by first unfinished step. */
 export const STEP_STATUS_TEXT: Record<VisaOpenStep, string> = {
-  ready: 'Documents and date pending',
+  ready: 'Waiting for documents and date',
   applied: 'Not applied yet',
   decision: 'Waiting for decision',
-  handover: 'Handover pending',
+  handover: 'Handover not done',
 };
 
 /** HTML visaNext (H:15055): the "Next:" line for the assignee by current step. */
 export const STEP_NEXT_TEXT: Record<VisaOpenStep, string> = {
   ready: 'receive each passenger’s documents and set the appointment date',
-  applied: 'record each passenger’s application',
-  decision: 'record the decision from the visa department',
+  applied: 'save each passenger’s application',
+  decision: 'save the decision from the visa department',
   handover: 'finish the handover',
 };
 
@@ -72,7 +72,7 @@ export const PAYMENT_MODE_LABEL: Record<VisaPaymentMode, string> = { bank_transf
 export const PAYMENT_MODES: VisaPaymentMode[] = ['bank_transfer', 'upi', 'card', 'cash', 'other'];
 
 export const EXPENSE_STATUS_LABEL: Record<VisaExpenseStatus, string> = {
-  draft: 'Waiting for a receipt',
+  draft: 'Waiting for receipt',
   submitted: 'With Accounts',
   accepted: 'Accepted by Accounts',
   returned: 'Returned by Accounts',
@@ -94,7 +94,7 @@ export function defaultPaidBy(ws: VisaWorkspace): VisaPaidBy {
 }
 
 export function nameOf(a: Pick<VisaApplicant, 'fullName' | 'seq'>): string {
-  return a.fullName?.trim() || `Traveller ${a.seq}`;
+  return a.fullName?.trim() || `Passenger ${a.seq}`;
 }
 
 export function plural(n: number, word: string, many = `${word}s`): string {

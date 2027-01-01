@@ -48,7 +48,7 @@ import { InlineNote, SectionBody, SectionCard } from './parts';
 
 const REFS: FieldRef[] = [
   { field: 'billToType', id: F.billToType, label: 'Choose Personal or Business.' },
-  { field: 'billingName', id: F.billingName, label: 'Enter the Bill To name.' },
+  { field: 'billingName', id: F.billingName, label: 'Type the Bill To name.' },
   { field: 'contactPerson', id: F.contactPerson, label: 'Add the contact name at the business.' },
   { field: 'billingPhone', id: F.billingPhone, label: 'Check the billing phone number.' },
   { field: 'billingEmail', id: F.billingEmail, label: 'Check the billing email.' },
@@ -56,7 +56,7 @@ const REFS: FieldRef[] = [
   { field: 'addressLine2', id: F.addressLine2, label: 'Address line 2: up to 200 characters.' },
   { field: 'billingCity', id: F.billingCity, label: 'Add the city.' },
   { field: 'stateCode', id: F.stateCode, label: 'Choose the state.' },
-  { field: 'postalCode', id: F.postalCode, label: 'Enter a six-digit PIN code that does not start with 0.' },
+  { field: 'postalCode', id: F.postalCode, label: 'Type a six-digit PIN code that does not start with 0.' },
   { field: 'gstStatus', id: F.gstStatus, label: 'Choose whether the business is GST registered.' },
   { field: 'gstin', id: F.gstin, label: 'Check the GSTIN. Its first two digits must match the state.' },
   { field: 'gstReason', id: F.gstReason, label: 'Record why the business has no GSTIN (10 to 500 characters).' },
@@ -200,7 +200,7 @@ export function BillToCard({
     return (
       <SectionCard id="billTo" title="Bill To" icon={UserRound}>
         <SectionBody className="flex flex-col gap-4">
-          <Notice tone="locked" title="Billing checked by Accounts. Ask Accounts to change it.">
+          <Notice tone="locked" title="Billing checked by Accounts · ask Accounts to change it">
             {billTo.verifiedByName ? (
               <p>
                 Checked by {billTo.verifiedByName}
@@ -321,7 +321,7 @@ export function BillToCard({
                 No customer chosen yet.{' '}
                 {editable ? (
                   <Button variant="link" size="sm" onClick={() => setEditing(true)}>
-                    Type the details instead
+                    Type details instead
                   </Button>
                 ) : null}
               </p>
@@ -371,7 +371,7 @@ export function BillToCard({
               label="State"
               value={b.stateCode}
               onChange={(x) => set('stateCode', x)}
-              options={[{ value: '', label: 'Choose the state' }, ...GST_STATES.map((s) => ({ value: s.code, label: `${s.name} (${s.code})` }))]}
+              options={[{ value: '', label: 'Choose state' }, ...GST_STATES.map((s) => ({ value: s.code, label: `${s.name} (${s.code})` }))]}
               error={err('stateCode')}
               disabled={!editable}
             />
@@ -445,7 +445,7 @@ function ClientLookup({ onPick, selection, onClear }: { onPick: (entry: Customer
   return (
     <div className="flex flex-col gap-2">
       <div className="flex items-end gap-3 max-sm:flex-col max-sm:items-stretch">
-        <Field htmlFor="bf-client-search" label="Find an existing client" className="min-w-0 flex-1">
+        <Field htmlFor="bf-client-search" label="Find customer" className="min-w-0 flex-1">
           <div className="relative">
             <Search aria-hidden="true" className="pointer-events-none absolute top-1/2 left-2.75 size-4 -translate-y-1/2 text-quiet" />
             <Input
@@ -472,10 +472,10 @@ function ClientLookup({ onPick, selection, onClear }: { onPick: (entry: Customer
         <input ref={fileRef} type="file" accept="application/json,.json" className="sr-only" tabIndex={-1} aria-hidden="true" onChange={load} />
       </div>
       <p role={message?.tone === 'alert' ? 'alert' : 'status'} className={cn('m-0 text-sm', message?.tone === 'alert' ? 'font-medium text-status-danger' : 'text-quiet')}>
-        {message ? message.text : list.length === 0 ? 'No customer list open. Open one, or enter the details below.' : ''}
+        {message ? message.text : list.length === 0 ? 'No customer list open. Open one, or type the details below.' : ''}
       </p>
       {showResults ? (
-        <div id="bf-client-results" aria-label="Matching clients" role="group" className="max-h-65 overflow-auto rounded-control border border-line-strong">
+        <div id="bf-client-results" aria-label="Matching customers" role="group" className="max-h-65 overflow-auto rounded-control border border-line-strong">
           {result.total === 0 ? (
             <p className="m-0 p-3 text-quiet">{CUSTOMER_LIST_TEXT.noMatch}</p>
           ) : (
@@ -505,7 +505,7 @@ function ClientLookup({ onPick, selection, onClear }: { onPick: (entry: Customer
       {selection ? (
         <div className="mt-[0.25rem] flex items-center justify-between gap-3 rounded-chip bg-brand-tint px-3 py-2 text-sm wrap-anywhere" role="status">
           <span>{selection.edited ? `Client details edited for this booking · ${selection.id}` : `Client selected · ${selection.id}`}</span>
-          <Button variant="ghost" size="sm" aria-label="Clear selected client" onClick={onClear}>
+          <Button variant="ghost" size="sm" aria-label="Clear selected customer" onClick={onClear}>
             <X aria-hidden="true" />
           </Button>
         </div>
@@ -517,13 +517,13 @@ function ClientLookup({ onPick, selection, onClear }: { onPick: (entry: Customer
 /** The card's checks before it saves (prototype billIssues, live CRM wording). */
 export function billToIssues(b: BillToInput): string[] {
   const o: string[] = [];
-  if (!b.name.trim()) o.push('Enter the Bill To name.');
+  if (!b.name.trim()) o.push('Type the Bill To name.');
   if (b.type === 'business' && !b.contactPerson.trim()) o.push('Add the contact name at the business.');
   if (!b.phone.trim()) o.push('Check the billing phone number.');
   if (!b.addressLine1.trim()) o.push('Add the billing address.');
   if (!b.city.trim()) o.push('Add the city.');
   if (!b.stateCode.trim()) o.push('Choose the state.');
-  if (!/^[1-9]\d{5}$/.test(b.postalCode.replace(/\s/g, ''))) o.push('Enter a six-digit PIN code that does not start with 0.');
+  if (!/^[1-9]\d{5}$/.test(b.postalCode.replace(/\s/g, ''))) o.push('Type a six-digit PIN code that does not start with 0.');
   if (b.type === 'business' && !b.gstStatus) o.push('Choose whether the business is GST registered.');
   return o;
 }

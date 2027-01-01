@@ -23,12 +23,12 @@ import { FLIGHT_HISTORY_TITLE } from '../flight/labels';
 
 /** Accounts review words on the Deal History (build contract section 5: package approval). */
 export const DEAL_REVIEW_WORD: Record<AccountsReviewStatus, string> = {
-  pending: 'Waiting for package approval',
+  pending: 'Waiting for Accounts',
   returned: 'Returned by Accounts',
   approved: 'Package approved by Accounts',
 };
 
-export const HISTORY_EMPTY_TEXT = 'No history you can see on this deal yet.';
+export const HISTORY_EMPTY_TEXT = 'No history you can see yet.';
 
 function when(at: string | null): string {
   return at ? formatIst(at) : 'Time not recorded';

@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { AcceptEmailLinkView, parseEmailLink } from '@/views/link-views';
 
-export const metadata: Metadata = { title: 'Continue from email link' };
+export const metadata: Metadata = { title: 'Continue from email' };
 
 /** GET target of email links (via /auth/confirm 303). Never spends the token; Continue POSTs it. */
 export default async function AcceptEmailLinkPage({

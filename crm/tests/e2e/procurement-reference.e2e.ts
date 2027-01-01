@@ -11,7 +11,7 @@ import { expect, type Page, test } from '@playwright/test';
 async function openDialog(page: Page, state: string) {
   await page.goto(`/preview/${state}`);
   await page.waitForLoadState('networkidle');
-  await page.getByRole('button', { name: 'Record supplier confirmation' }).click();
+  await page.getByRole('button', { name: 'Add supplier confirmation' }).click();
   const dialog = page.getByRole('dialog', { name: 'Record that the supplier confirmed this hotel?' });
   await expect(dialog).toBeVisible();
   return dialog;
@@ -22,18 +22,18 @@ test.describe('supplier confirmation reference', () => {
     const dialog = await openDialog(page, 'procurement-confirm-reference');
     const field = dialog.getByLabel('Supplier confirmation reference');
     await field.fill('SYN-CONF-4471');
-    await dialog.getByRole('button', { name: 'Record supplier confirmation' }).click();
+    await dialog.getByRole('button', { name: 'Add supplier confirmation' }).click();
     await expect(dialog.getByRole('alert')).toContainText('Someone changed this after you opened it.');
     await expect(dialog).toContainText('Your reference is still in the field.');
     await expect(field).toHaveValue('SYN-CONF-4471');
 
     // A second refusal still keeps it.
-    await dialog.getByRole('button', { name: 'Record supplier confirmation' }).click();
+    await dialog.getByRole('button', { name: 'Add supplier confirmation' }).click();
     await expect(dialog.getByRole('alert')).toBeVisible();
     await expect(field).toHaveValue('SYN-CONF-4471');
 
     await field.fill('SYN-CONF-4471-OK');
-    await dialog.getByRole('button', { name: 'Record supplier confirmation' }).click();
+    await dialog.getByRole('button', { name: 'Add supplier confirmation' }).click();
     await expect(dialog.getByRole('status').filter({ hasText: 'Done:' })).toBeVisible();
     await expect(field).toHaveValue('');
     await expect(dialog).not.toContainText('Your reference is still in the field.');
@@ -43,8 +43,8 @@ test.describe('supplier confirmation reference', () => {
     const dialog = await openDialog(page, 'procurement-confirm-reference-lost');
     const field = dialog.getByLabel('Supplier confirmation reference');
     await field.fill('SYN-CONF-9001');
-    await dialog.getByRole('button', { name: 'Record supplier confirmation' }).click();
-    await expect(dialog.getByRole('alert')).toContainText('Your typed details are still here.');
+    await dialog.getByRole('button', { name: 'Add supplier confirmation' }).click();
+    await expect(dialog.getByRole('alert')).toContainText('Save not confirmed.');
     await expect(field).toHaveValue('SYN-CONF-9001');
   });
 
@@ -53,7 +53,7 @@ test.describe('supplier confirmation reference', () => {
       await page.setViewportSize({ width, height: 844 });
       const dialog = await openDialog(page, 'procurement-confirm-reference');
       await dialog.getByLabel('Supplier confirmation reference').fill('SYN-CONF-4471');
-      await dialog.getByRole('button', { name: 'Record supplier confirmation' }).click();
+      await dialog.getByRole('button', { name: 'Add supplier confirmation' }).click();
       await expect(dialog.getByRole('alert')).toBeVisible();
       // Same as the other axe suites: measure after the dialog's entry animation
       // settles, so colour contrast is not read mid-fade.

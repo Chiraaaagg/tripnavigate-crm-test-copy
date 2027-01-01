@@ -42,7 +42,7 @@ export const QUOTE_PART_LABEL: Record<QuotePartKey, string> = {
   details: 'Trip',
   contact: 'Customer',
   services: 'Services',
-  narrative: 'Day plan and terms',
+  narrative: 'Day-by-day and terms',
   money: 'Prices',
   plan: 'Payment plan',
 };
@@ -198,7 +198,7 @@ export function quoteStatusWord(v: V, versions: readonly QuotationVersionSummary
     case 'superseded': {
       const n = latestNo(versions, v);
       // DA-185: the version list normally names the newer version; without it, no guessed number.
-      return n === null ? 'Replaced by a newer version' : `Replaced by v${n}`;
+      return n === null ? 'Old version' : `Old version · v${n} is newer`;
     }
     case 'discarded':
       return 'Discarded';
@@ -251,16 +251,16 @@ export function quoteValidityText(v: Pick<V, 'validUntil'>): string {
 function nextLine(v: V, primary: QuotePrimary, untouched: boolean): string {
   // Batch 3: a closed referral draft is read-only until someone reopens it (DA-75).
   if (v.referral?.status === 'closed') return 'Next: reopen the referral draft to make changes';
-  if (!v.canEdit && (v.status === 'draft' || v.status === 'ready')) return 'Next: Sales or the branch Manager finishes this quotation';
+  if (!v.canEdit && (v.status === 'draft' || v.status === 'ready')) return 'Next: Sales or the Manager finishes this quotation';
   switch (primary) {
     case 'check_and_mark_ready':
-      return untouched ? 'Next: start with the trip details' : 'Next: finish the parts, then press “Check and mark ready”';
+      return untouched ? 'Next: start with the trip details' : 'Next: finish the parts, then press “Mark ready”';
     case 'mark_as_shared':
-      return 'Next: check the customer copy, share it yourself, then mark it as shared';
+      return 'Next: check the customer copy, share it, then mark it shared';
     case 'record_answer':
       return `Next: wait for the customer’s written answer (${v.validUntil ? `valid until ${dateText(v.validUntil)}` : `valid for ${QUOTATION_DEFAULT_VALID_DAYS} days after the quotation was made`})`;
     case 'link_deal':
-      return 'Next: link the deal Bitrix made from this lead';
+      return 'Next: link the Deal Bitrix made from this Lead';
     case 'start_booking':
       return 'Next: start the booking from this quotation';
     case 'continue_booking':
@@ -270,9 +270,9 @@ function nextLine(v: V, primary: QuotePrimary, untouched: boolean): string {
     case 'open_version':
       return 'Next: open the latest version';
     case null:
-      if (v.status === 'accepted' && !v.linkedDealId && v.subject.kind === 'lead') return 'Next: convert the lead to a deal in Bitrix, then link it here';
+      if (v.status === 'accepted' && !v.linkedDealId && v.subject.kind === 'lead') return 'Next: convert the Lead to a Deal in Bitrix, then link it';
       // Batch 3 (DA-70): a referral quotation books only after the draft is linked to the confirmed deal.
-      if (v.status === 'accepted' && !v.linkedDealId && !v.conversion && v.subject.kind === 'referral') return 'Next: link the referral draft to the confirmed Bitrix deal';
+      if (v.status === 'accepted' && !v.linkedDealId && !v.conversion && v.subject.kind === 'referral') return 'Next: link the referral draft to the confirmed Bitrix Deal';
       return 'Nothing waiting.';
   }
 }
@@ -325,7 +325,7 @@ export const QUOTE_ISSUE_TARGETS: QuoteIssueTargets = {
 
 /** Said once to staff; both codes still run on the server (QE-07). */
 const SAME_LINE: Partial<Record<QuotationChecklistCode, QuotationChecklistCode>> = { traveller_count_missing: 'pax_missing' };
-const MERGED_PAX_TEXT = 'Add the number of travellers (at least one adult).';
+const MERGED_PAX_TEXT = 'Add the number of passengers (at least one adult).';
 
 const INTERNAL = new Set<QuotationChecklistCode>(['cost_incomplete', 'margin_negative']);
 
@@ -360,7 +360,7 @@ export function warningLines(v: V): Array<{ code: QuotationChecklistCode; text: 
 export const QUOTE_MARKED_READY_TEXT = QUOTATION_TEXT.markedReady;
 
 /** DA-183 summary title. */
-export const QUOTE_CHECK_TITLE = (n: number) => `To finish before sharing (${n})`;
+export const QUOTE_CHECK_TITLE = (n: number) => `To finish (${n})`;
 
 /**
  * Step 1 of "Check and mark ready": with unsaved parts, the summary lists
@@ -380,7 +380,7 @@ export function unsavedCheckSummary(v: V, unsaved: ReadonlyArray<{ part: QuotePa
 }
 
 /** DA-194: one line for an editor without price access instead of links to fields they cannot see. */
-export const QUOTE_PRICES_BY_SALES_TEXT = 'Prices: Sales on this deal fills the prices and totals.';
+export const QUOTE_PRICES_BY_SALES_TEXT = 'Prices: the Sales owner types the prices and totals.';
 
 function withPriceAccess(items: ErrorSummaryItem[], priceAccess: boolean): ErrorSummaryItem[] {
   if (priceAccess) return items;

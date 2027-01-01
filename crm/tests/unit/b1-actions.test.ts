@@ -15,9 +15,10 @@ import {
 const requireStaff = vi.fn();
 const rpc = vi.fn();
 const revalidatePath = vi.fn();
+const refresh = vi.fn();
 
 vi.mock('@/modules/identity/server/session', () => ({ requireStaff: () => requireStaff() }));
-vi.mock('next/cache', () => ({ revalidatePath: (p: string) => revalidatePath(p) }));
+vi.mock('next/cache', () => ({ revalidatePath: (p: string) => revalidatePath(p), refresh: () => refresh() }));
 
 const intake = await import('@/modules/fulfilment/server/intake-actions');
 const flight = await import('@/modules/fulfilment/server/flight-actions');
@@ -164,7 +165,7 @@ describe('saveTravellersAction', () => {
   it('sends the traveller set with seq and maps traveller_identity_locked', async () => {
     rpcReplies({ deal_travellers_save: { data: { rowVersion: 6, contentHash: HASH } } });
     const result = await intake.saveTravellersAction(null, form({ dealId: DEAL, rowVersion: '5', travellerName: ['Synthetic Adult', 'Synthetic Child'], travellerType: ['adult', 'child'] }));
-    expect(result).toEqual({ ok: true, data: { rowVersion: 6, contentHash: HASH }, message: '2 travellers saved.' });
+    expect(result).toEqual({ ok: true, data: { rowVersion: 6, contentHash: HASH }, message: '2 passengers saved.' });
     expect(rpc).toHaveBeenCalledWith('deal_travellers_save', {
       p_deal_id: DEAL,
       p_expected_row_version: 5,
@@ -237,8 +238,9 @@ describe('claimFlightTaskAction', () => {
     const result = await flight.claimFlightTaskAction(null, form({ taskId: TASK }));
     expect(result).toMatchObject({ ok: true, message: expect.stringContaining('No ticket is issued yet') });
     expect(rpc).toHaveBeenCalledWith('flight_task_claim', { p_task_id: TASK });
-    expect(revalidatePath).toHaveBeenCalledWith('/app/flight');
-    expect(revalidatePath).toHaveBeenCalledWith(`/app/flight/${TASK}`);
+    // Speed part F: a claim shows itself with refresh(), not revalidatePath (spd-cache-refresh.test.ts).
+    expect(refresh).toHaveBeenCalledTimes(1);
+    expect(revalidatePath).not.toHaveBeenCalled();
     rpcReplies({ flight_task_claim: { error: { code: '40001', message: 'task_conflict' } } });
     await expect(flight.claimFlightTaskAction(null, form({ taskId: TASK }))).resolves.toEqual({ ok: false, code: 'task_conflict', message: ERROR_TEXT.task_conflict });
     await expect(flight.claimFlightTaskAction(null, form({ taskId: 'x' }))).resolves.toMatchObject({ code: 'invalid_input' });

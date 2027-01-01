@@ -76,9 +76,9 @@ describe('Manager · Approvals page', () => {
 
   it('a group the route could not read is shown with a warning, never as 0 waiting rows', () => {
     const html = render({ cancellations: 'error', changes: 'error' });
-    expect(html).toContain('Trip cancellation charges could not be loaded');
-    expect(html).toContain('Changes after confirmation could not be loaded');
-    expect(html).toContain('Nothing was changed. Reload the page.');
+    expect(html).toContain('Trip cancellation charges did not load');
+    expect(html).toContain('Changes after confirmation did not load');
+    expect(html).toContain('Nothing changed, so reload the page.');
     expect(html).not.toContain('Nothing to approve');
   });
 
@@ -97,7 +97,7 @@ describe('Manager · Approvals page', () => {
 
   it('own request: the actions are shown disabled with the reason (the database refuses it anyway)', () => {
     const html = render({ costs: [cost({ canApprove: false })] });
-    expect(html).toContain('You can’t approve your own price. Another Manager decides.');
+    expect(html).toContain('You cannot approve your own price. Another Manager decides.');
     // Issues batch 5 (QU5): the page now has a search form above the list, so look for Approve inside any one form.
     expect(html).not.toMatch(/<form[^>]*>(?:(?!<\/form>)[^])*?Approve/);
     // Review P3-6: shown disabled but still focusable (aria-disabled, in no form), so keyboard users reach the reason.
@@ -111,7 +111,7 @@ describe('Manager · Approvals page', () => {
     expect(html).not.toContain('name="decision"');
     expect(html).toMatch(/Approve<span class="sr-only"> Synthetic Lake Hotel, Udaipur, rate version 7<\/span>/);
     // There is no return command for a cost above budget.
-    expect(html).not.toContain('Return with reason');
+    expect(html).not.toContain('Return');
     expect(html).toContain('₹2,400.00 above budget');
   });
 
@@ -172,7 +172,7 @@ describe('confirm steps kept from before the redesign', () => {
     const html = renderToStaticMarkup(
       createElement(ChangeRequestsApprovals, { viewer: 'manager', page: { items: [CF.ROW_CHANGE], nextAfter: null, hasMore: false }, reviews: { [CF.ROW_CHANGE.id]: CF.REVIEW_CHANGE }, actions: { decide: noop } }),
     );
-    expect(html).toContain('Approve this version');
+    expect(html).toContain('Approve version');
     expect(html).toContain('aria-haspopup="dialog"');
     expect(html).not.toContain('name="decision" value="approve"');
     expect(html).toContain('data-slot="decision-footer"');

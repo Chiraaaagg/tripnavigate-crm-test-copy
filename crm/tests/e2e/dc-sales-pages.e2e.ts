@@ -79,12 +79,12 @@ test.describe('DC1 Home', () => {
     await open(page, 'home-sales');
     await expect(page.locator('main header')).toContainText('2 lists have work waiting for you.');
     await expect(needs(page).locator('tbody tr td:first-child')).toHaveText(['Booking drafts to finish', 'Returned by Accounts']);
-    await expect(main(page)).not.toContainText('(your deals');
+    await expect(main(page)).not.toContainText(/\(your deals/i);
     await expect(main(page)).not.toContainText(/quotation/i);
     await expect(page.getByText('What this CRM does not do yet')).toHaveCount(0);
     await open(page, 'home-accounts');
-    await expect(needs(page).locator('tbody tr td:first-child')).toHaveText(['Packages to approve', 'Customer payments to check', 'Receipts left unchecked']);
-    await expect(main(page)).not.toContainText('Department costs');
+    await expect(needs(page).locator('tbody tr td:first-child')).toHaveText(['Packages to approve', 'Reported payments to check', 'Receipts to verify']);
+    await expect(main(page)).not.toContainText('Desk costs');
     for (const href of await main(page).getByRole('link').evaluateAll((as) => as.map((a) => a.getAttribute('href') ?? ''))) {
       expect(href).not.toMatch(/^\/app\/(quotations|itineraries|accounts\/(go-ahead|supplier-payments|funding|expenses|dues))/);
     }
@@ -105,7 +105,7 @@ test.describe('DC1 Home', () => {
   test('nothing waiting: the header button is the one primary', async ({ page }) => {
     await open(page, 'home-nothing');
     await expect(page.locator('main header')).toContainText('Nothing needs you right now.');
-    expect(await primaryActions(main(page))).toEqual(['Go to deals']);
+    expect(await primaryActions(main(page))).toEqual(['Open Deals']);
   });
 });
 
@@ -114,10 +114,10 @@ test.describe('DC1 Leads list and Lead page', () => {
     await open(page, 'p6-leads-sales');
     await expect(page.locator('[data-slot="page-header"]')).toHaveText('Leads');
     await expect(main(page).locator('[data-slot="freshness"]')).toHaveCount(0);
-    const chips = main(page).getByRole('navigation', { name: 'Filter leads' }).getByRole('link');
+    const chips = main(page).getByRole('navigation', { name: 'Filter Leads' }).getByRole('link');
     await expect(chips.nth(0)).toContainText(/^All/);
     await expect(chips.nth(1)).toContainText(/^Mine/);
-    const table = page.getByRole('table', { name: '1–2 of 2 leads' });
+    const table = page.getByRole('table', { name: '1–2 of 2 Leads' });
     await expect(table.getByRole('columnheader')).toHaveText(['Customer and trip', 'Status', 'Source', 'Owner', 'Branch', 'Created']);
     await expect(table.locator('summary')).toHaveCount(0);
     await expect(table).toContainText('Status not recognised (Bitrix code NEW)');
@@ -129,9 +129,9 @@ test.describe('DC1 Leads list and Lead page', () => {
     await expect(main(page).getByRole('navigation', { name: 'Lead sections' })).toHaveCount(0);
     await expect(main(page).getByRole('link', { name: 'New quotation' })).toHaveCount(0);
     await expect(main(page).locator('details')).toHaveCount(0);
-    await expect(main(page).locator('[data-slot="summary-list"] dt')).toHaveText(['Source', 'Created', 'Branch', 'Bitrix lead']);
+    await expect(main(page).locator('[data-slot="summary-list"] dt')).toHaveText(['Source', 'Created', 'Branch', 'Bitrix Lead']);
     expect(await primaryActions(main(page))).toEqual([]);
-    const back = page.getByRole('link', { name: 'Back to leads' });
+    const back = page.getByRole('link', { name: 'Back to Leads' });
     for (let i = 0; i < 40; i++) {
       await page.keyboard.press('Tab');
       if (await back.evaluate((el) => el === document.activeElement)) break;
@@ -153,10 +153,10 @@ test.describe('DC1 Deals list', () => {
     await expect(page.locator('[data-slot="page-header"]')).not.toContainText('Deals from Bitrix');
     await expect(main(page).locator('[data-slot="freshness"]')).toHaveCount(0);
     await expect(page.getByText(/Live updates/)).toBeHidden();
-    const chips = main(page).getByRole('navigation', { name: 'Filter deals' });
+    const chips = main(page).getByRole('navigation', { name: 'Filter Deals' });
     await expect(chips.getByRole('link', { name: /^All \(107\)/ })).toHaveAttribute('aria-current', 'page');
     await expect(chips.getByRole('link', { name: /^Mine \(12\)/ })).toHaveAttribute('href', '/app/deals?filter=owned');
-    const table = page.getByRole('table', { name: '1–5 of 107 deals' });
+    const table = page.getByRole('table', { name: '1–5 of 107 Deals' });
     await expect(table.getByRole('columnheader')).toHaveText(['Reference', 'Customer and trip', 'Stage', 'Owner']);
     await expect(table.locator('summary')).toHaveCount(0);
     await expect(table).toContainText('Stage not recognised (Bitrix code C1:UC_SYN7)');
@@ -215,7 +215,7 @@ test.describe('DC1 Deal page', () => {
     await expect(header(page).locator('[data-slot="deal-next"]')).toHaveText(/^Next: [A-Z].*\.$/);
     // The live refresh stays mounted inside a hidden wrapper, so its words are in textContent; check
     // the text a person sees or hears (innerText skips the hidden wrapper) and that the wrapper is hidden.
-    await expect.poll(() => header(page).innerText()).not.toMatch(/· You|Stage|From lead|Details|Starts the booking form|Live updates/);
+    await expect.poll(() => header(page).innerText()).not.toMatch(/· You|Stage|[Ff]rom [Ll]ead|Details|Starts the booking form|Live updates/);
     await expect(header(page).locator('details')).toHaveCount(0);
     await expect(header(page).locator('[data-slot="deal-live"]')).toHaveCount(1);
     await expect(header(page).locator('[data-slot="deal-live"]')).toBeHidden();
@@ -242,7 +242,7 @@ test.describe('DC1 Deal page', () => {
 
   test('keyboard: back link, the primary, the tabs, then the Overview links in reading order', async ({ page }) => {
     await open(page, 'ws-deal-sales');
-    await main(page).getByRole('link', { name: 'Back to deals' }).focus();
+    await main(page).getByRole('link', { name: 'Back to Deals' }).focus();
     await page.keyboard.press('Tab');
     await expect(page.getByRole('link', { name: 'Continue booking' })).toBeFocused();
     await page.keyboard.press('Tab');
@@ -261,7 +261,7 @@ test.describe('DC1 Deal page', () => {
     const services = page.getByRole('region', { name: 'Services sold' });
     await expect(services.getByRole('term').filter({ hasText: /^With$/ }).first()).toBeVisible();
     await expect(services).not.toContainText('Next step');
-    await expect(services.locator('[data-slot="status-badge"]').filter({ hasText: 'Waiting for package approval' }).first()).toBeVisible();
+    await expect(services.locator('[data-slot="status-badge"]').filter({ hasText: 'Waiting for Accounts' }).first()).toBeVisible();
     await open(page, 'ws-deal-sales-services-full');
     await expect(page.getByRole('region', { name: 'Services sold' })).not.toContainText('Package approval');
   });
@@ -269,16 +269,16 @@ test.describe('DC1 Deal page', () => {
   test('Money: Booking, Payments and receipts checked by Accounts, no proof files; the failed read says so', async ({ page }) => {
     await open(page, 'ws-deal-sales-money');
     const money = page.getByRole('region', { name: 'Money', exact: true });
-    await expect(money.getByRole('heading', { level: 3 })).toHaveText(['Booking', 'Payments', 'Receipts checked by Accounts']);
-    const receipts = page.getByRole('region', { name: 'Receipts checked by Accounts' });
+    await expect(money.getByRole('heading', { level: 3 })).toHaveText(['Booking', 'Payments', 'Verified receipts']);
+    const receipts = page.getByRole('region', { name: 'Verified receipts' });
     await expect(receipts.getByRole('listitem')).toHaveCount(2);
     await expect(receipts.getByRole('link')).toHaveCount(0);
     await expect(money).not.toContainText(/Deal value|margin|Customer dues|Refund|Tally|proof/i);
     // "Tell Accounts about a payment" is secondary: the header's action stays the one primary.
     expect(await primaryActions(main(page))).toEqual(['Continue booking']);
     await open(page, 'ws-deal-error-receipts');
-    await expect(page.getByRole('region', { name: 'Receipts checked by Accounts' }).getByRole('status')).toHaveText(
-      'Receipts could not be loaded. Nothing was changed. Reload the page to try again.',
+    await expect(page.getByRole('region', { name: 'Verified receipts' }).getByRole('status')).toHaveText(
+      'Receipts did not load. Nothing was changed. Reload the page.',
     );
   });
 
@@ -288,7 +288,7 @@ test.describe('DC1 Deal page', () => {
       await expect(page.getByRole('navigation', { name: 'Deal sections' }).getByRole('link', { name: 'Money' }), state).toHaveCount(0);
       await expect(main(page), state).not.toContainText(/receipt|₹/i);
       const html = await (await page.request.get(`/preview/${state}`)).text();
-      expect(html, state).not.toMatch(/₹|RCPT-|Receipts checked by Accounts/);
+      expect(html, state).not.toMatch(/₹|RCPT-|Receipts checked by Accounts|Verified receipts|Receipts verified by Accounts/);
     }
   });
 

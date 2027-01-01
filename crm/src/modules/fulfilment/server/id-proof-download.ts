@@ -57,7 +57,7 @@ export async function idProofDownloadResponse(rawFileId: string): Promise<Respon
   }
   const expectedOrigin = new URL(getAppConfig().supabaseUrl).origin;
   if (!signedUrl || new URL(signedUrl, expectedOrigin).origin !== expectedOrigin) {
-    return new Response('This file is not available right now. Please retry.', {
+    return new Response('File is not ready now. Try again.', {
       status: 503,
       headers: { ...NO_STORE, 'Content-Type': 'text/plain; charset=utf-8' },
     });

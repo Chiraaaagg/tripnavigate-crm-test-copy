@@ -136,22 +136,22 @@ export const FINANCE_ERROR_STATES: Record<FinanceErrorCode, string | readonly st
  */
 export const CASH_PROOF_TEXT = {
   rule: 'Add a proof file or a payment reference.',
-  reference: 'Enter the payment reference: 6 to 40 letters, digits, / or -.',
+  reference: 'Type the payment reference: 6 to 40 letters, digits, / or -.',
   /** The cash proof file did not upload and no reference was typed: nothing is recorded. */
-  uploadFailed: 'The proof file could not be uploaded. Try again, or enter the payment reference instead.',
+  uploadFailed: 'The proof file did not upload. Try again, or type the payment reference instead.',
   /** The cash proof file did not upload, but the typed reference proves the receipt. Follows the checked line. */
-  referenceOnly: 'The proof file could not be uploaded, so the payment reference is the proof.',
+  referenceOnly: 'Proof did not upload, so the payment reference is the proof.',
   /**
    * Verify on a cash receipt without proof (b6ae7373): the reason under the unavailable "Verify receipt"
    * (review 3 R3-02) and the refusal from a stale screen. No proof can be added to a recorded cash receipt.
    */
   // Review 3 re-check N1: a correction, not a fresh receipt, so the amount does not count twice against the cash caps.
-  verify: 'This cash receipt has no proof, so it cannot be checked. Reject it as “Details entered wrongly”, then use “Record a correction” with proof.',
+  verify: 'Cash receipt has no proof. Reject it as "Details typed wrongly", then use "Add correction" with proof.',
   /**
    * A cash receipt sent through a plain record step (a screen loaded before receipt_one_person was turned
    * On) has no proof fields; the database refuses it (evidence_required, hint 'proof'; d8e1ad64).
    */
-  reload: 'Cash now needs a proof file or a payment reference. Reload the page to add one.',
+  reload: 'Cash now needs a proof file or payment reference. Reload the page to add one.',
   /** A payment reference is the proof (CI 47336579313): the receipt list's proof cell and the details line. */
   referenceGiven: 'Payment reference given',
 } as const;
@@ -193,35 +193,35 @@ export function isDefinitiveAnswer(result: { status: string; code?: string | nul
 
 export const FINANCE_ERROR_TEXT: Record<FinanceErrorCode, string> = {
   not_authorized: 'You do not have Accounts access for this record.',
-  not_self_approval: 'Another Accounts person must do this step. You cannot approve or verify your own work or your own deal.',
+  not_self_approval: 'Another Accounts person must do this. You cannot approve or verify your own work or Deal.',
   environment_unset: 'Finance is switched off in this environment.',
   not_configured: 'Finance is not set up for this company yet.',
-  mode_not_live: 'This payment mode is not live yet. The owner turns it on after the CA confirms the rules.',
+  mode_not_live: 'This payment mode is not on yet. The owner switches it on after the CA confirms.',
   invalid_input: 'Some details are missing or not in the expected format. Check the highlighted fields.',
-  duplicate_reference: 'This bank, UPI or cheque reference is already recorded. Check the existing receipt before recording it again.',
+  duplicate_reference: 'This bank, UPI or cheque reference is already recorded. Check the existing receipt first.',
   request_conflict: 'This form was already submitted with different details. Reload the page and try again.',
   version_changed: 'Someone else changed this record. Reload the page to see the latest version.',
   wrong_state: 'This receipt is no longer in a state where that action is possible. Reload the page.',
-  cash_cap_exceeded: 'This cash amount is over the company cash limit for this payer or trip. Ask for a bank transfer, UPI or cheque instead.',
+  cash_cap_exceeded: 'Cash is over the company limit for this payer or trip. Ask for a bank transfer, UPI or cheque.',
   evidence_required: 'Upload the required proof first.',
-  billing_not_verified: 'Verify the customer billing details before approving the review.',
+  billing_not_verified: 'Check the customer billing details before approving the review.',
   destination_changed:
-    'The company account you chose is no longer the approved current one (it was replaced or retired). Nothing was recorded. The list now shows the accounts in use; choose again.',
-  deal_removed: 'This deal was removed from the CRM by the Bitrix sync because it no longer matches the import settings (start date, pipeline or stage). New receipts are paused; recorded money, verification, reversals and cash or cheque settlement continue.',
+    'That company account is no longer in use. Nothing was recorded. Choose again from the list.',
+  deal_removed: 'Bitrix update removed this Deal from the CRM. New receipts are paused, and other money work continues.',
   not_found: 'This record was not found or you cannot see it.',
-  duplicate_claim: 'This payment reference is already reported on this deal. Check the claims listed below before reporting it again.',
-  receipt_already_linked: 'That receipt already backs another claim. One receipt can back only one claim.',
+  duplicate_claim: 'This payment reference is already reported on this Deal. Check the reported payments below first.',
+  receipt_already_linked: 'That receipt is already linked to another reported payment. One receipt links to only one.',
   claim_over_total: 'The amount is more than the final selling total. Check the amount or the total.',
   service_items_disabled: 'Book now is switched off, so payments cannot be reported here yet.',
-  deal_not_active: 'This deal is lost or rejected in Bitrix, so new booking work is paused.',
-  receipt_required: 'The fee receipt (or, for a flight, the direct-payment proof) must be stored before this expense record can be accepted.',
+  deal_not_active: 'This Deal is lost or rejected in Bitrix, so new booking work is paused.',
+  receipt_required: 'Upload the fee receipt, or direct payment proof for a flight, before this expense is accepted.',
   version_superseded: 'This booking version was replaced by a newer one. Reload to see the current version.',
   // Accounts phase (contract 5.2, owner answer H6)
   review_return_committed:
-    'This booking cannot be returned: a supplier has already confirmed it. To stop or change the trip, ask the branch Manager to start a cancellation.',
+    'This booking cannot be returned after a supplier confirmed. Ask the Manager to start a cancellation.',
   // Declutter DC4
-  feature_off: 'This action is switched off. Ask the owner to turn it on.',
-  billing_missing: 'This Deal has no billing details yet. Ask Sales to add the Bill To details, then approve the package.',
+  feature_off: 'This action is switched off. Ask the owner to switch it on.',
+  billing_missing: 'This Deal has no Bill To details. Ask Sales to add them, then approve the package.',
   // Batch 4 (BN3)
   evidence_rejected: 'Use a PDF, JPG, PNG or WebP file up to 4 MB. Nothing was uploaded.',
 };
@@ -249,9 +249,9 @@ export const RECEIPT_MODE_LABEL: Record<ReceiptMode, string> = {
 };
 
 export const RECEIPT_STATUS_LABEL: Record<ReceiptStatus, string> = {
-  recorded: 'Awaiting verification',
+  recorded: 'Not verified',
   verified: 'Verified',
-  pending_clearance: 'Cheque awaiting bank clearance',
+  pending_clearance: 'Cheque not cleared',
   cleared: 'Cleared',
   bounced: 'Cheque bounced',
   stopped: 'Cheque stopped',
@@ -264,15 +264,15 @@ export const ACTION_BLOCK_TEXT: Record<Exclude<ActionBlock, null>, string> = {
   own_record: 'You recorded this receipt. Another Accounts person must do this step.',
   own_verification: 'You verified this receipt. Another Accounts person must reverse it.',
   own_clearance: 'You recorded the bank clearance. Another Accounts person must reverse it.',
-  deal_conflict: 'You own or sell this deal, so another Accounts person must do this step.',
+  deal_conflict: 'You own or sell this Deal. Another Accounts person must do this step.',
   wrong_state: 'Not possible in the current state.',
   evidence_required: 'Upload the required proof first.',
   mode_not_live: 'This payment mode is not live yet.',
-  in_unverified_deposit: 'This cash is in a deposit awaiting verification. Verify or reject the deposit first.',
+  in_unverified_deposit: 'This cash is in a deposit that is not verified. Verify or reject the deposit first.',
 };
 
 // A-13
-export const FINANCE_DISCLAIMER = 'Receipt numbers are internal. They are not tax invoices.';
+export const FINANCE_DISCLAIMER = 'Receipt numbers are internal and are not tax invoices.';
 
 // ---------------------------------------------------------------------------
 // RPC result shapes
@@ -735,7 +735,7 @@ export const DESTINATION_STATE_LABEL: Record<DestinationState, string> = {
   submitted: 'Waiting for approval',
   returned: 'Returned for correction',
   approved: 'Approved, in use',
-  retired: 'Retired',
+  retired: 'Closed',
 };
 
 export const DESTINATION_VERSION_STATUS_LABEL: Record<DestinationVersionStatus, string> = {
@@ -966,15 +966,15 @@ export interface ReceiptFromClaimFields {
 
 export const CLAIM_DISPLAY_STATUS_LABEL: Record<PaymentClaimDisplayStatus, { sales: string; accounts: string }> = {
   // DA-291: Sales words match the summary ("Reported, not checked" / "Checked by Accounts"); Accounts words stay.
-  reported: { sales: 'Reported, not checked yet', accounts: 'Reported by Sales: record or link the receipt' },
-  recorded: { sales: 'Receipt recorded, waiting for a second Accounts check', accounts: 'Receipt recorded, awaiting verification' },
-  verified: { sales: 'Checked by Accounts', accounts: 'Verified' },
-  pending_clearance: { sales: 'Cheque waiting for bank clearance (not counted yet)', accounts: 'Cheque awaiting bank clearance' },
+  reported: { sales: 'Reported · not verified', accounts: 'Reported by Sales · record or link receipt' },
+  recorded: { sales: 'Receipt recorded · needs second check', accounts: 'Receipt recorded · not verified' },
+  verified: { sales: 'Verified by Accounts', accounts: 'Verified' },
+  pending_clearance: { sales: 'Cheque not cleared · not counted yet', accounts: 'Cheque not cleared' },
   cleared: { sales: 'Cheque cleared', accounts: 'Cleared' },
-  bounced: { sales: 'Cheque not paid (bounced, stopped or cancelled)', accounts: 'Cheque not paid' },
-  rejected: { sales: 'Accounts could not confirm this payment', accounts: 'Receipt rejected' },
-  reversed: { sales: 'Payment reversed by Accounts', accounts: 'Receipt reversed' },
-  not_received: { sales: 'Accounts did not find this money', accounts: 'Money not found' },
+  bounced: { sales: 'Cheque not paid', accounts: 'Cheque not paid' },
+  rejected: { sales: 'Rejected by Accounts', accounts: 'Receipt rejected' },
+  reversed: { sales: 'Payment reversed', accounts: 'Receipt reversed' },
+  not_received: { sales: 'Money not found', accounts: 'Money not found' },
   withdrawn: { sales: 'Withdrawn by Sales', accounts: 'Withdrawn by Sales' },
 };
 
@@ -984,28 +984,28 @@ export const CLAIM_DISPLAY_STATUS_LABEL: Record<PaymentClaimDisplayStatus, { sal
  * words change are listed; switch Off keeps CLAIM_DISPLAY_STATUS_LABEL as it is.
  */
 export const CLAIM_SALES_LABEL_ONE_PERSON: Partial<Record<PaymentClaimDisplayStatus, string>> = {
-  recorded: 'Receipt recorded, not checked yet',
+  recorded: 'Receipt not verified',
 };
 
 export const CLAIM_ACTION_BLOCK_TEXT: Record<Exclude<ClaimActionBlock, null>, string> = {
-  own_record: 'You reported this payment or you sell this deal, so another Accounts person must handle it.',
-  deal_conflict: 'You own or sell this deal, so another Accounts person must handle it.',
-  wrong_state: 'This claim was already handled. Reload the page.',
-  mode_not_live: 'This payment mode is not live yet, so a receipt cannot be recorded.',
-  deal_removed: 'This deal was removed from the CRM by the Bitrix sync. New receipts are paused.',
+  own_record: 'You reported this payment or sell this Deal. Another Accounts person must handle it.',
+  deal_conflict: 'You own or sell this Deal. Another Accounts person must handle it.',
+  wrong_state: 'This reported payment was already handled. Reload the page.',
+  mode_not_live: 'This payment mode is not on yet. A receipt cannot be recorded.',
+  deal_removed: 'A Bitrix update removed this Deal from the CRM. New receipts are paused.',
 };
 
 export const CLAIM_REPORT_BLOCK_TEXT: Record<Exclude<ClaimReportBlock, null>, string> = {
   service_items_disabled: 'Book now is switched off, so payments cannot be reported here yet.',
-  deal_not_active: 'This deal is lost or rejected in Bitrix, so new booking work is paused.',
-  finance_not_ready: 'Finance is not set up for this company yet, so payments cannot be reported.',
-  no_booking: 'Start the booking first. A payment can be reported once a draft or accepted booking exists.',
+  deal_not_active: 'This Deal is lost or rejected in Bitrix. New booking work is paused.',
+  finance_not_ready: 'Money rules are not set up for this company. Payments cannot be reported.',
+  no_booking: 'Start the booking first. Report a payment once a draft or accepted booking exists.',
 };
 
 /** Claim-context overrides of FINANCE_ERROR_TEXT. */
 export const CLAIM_ERROR_TEXT: Partial<Record<FinanceErrorCode, string>> = {
-  wrong_state: 'This claim was already handled. Reload the page.',
-  not_self_approval: 'You reported this payment or you sell this deal, so another Accounts person must handle it.',
+  wrong_state: 'This reported payment was already handled. Reload the page.',
+  not_self_approval: 'You reported this payment or you sell this Deal, so another Accounts person must handle it.',
   evidence_rejected: 'Use a PDF, JPG, PNG or WebP file up to 4 MB. Nothing was uploaded.',
 };
 
@@ -1040,43 +1040,43 @@ export const claimProofHref = (proofId: string) => `/app/bookings/claim-proof/${
 
 /** Contract 4.6, exact words. {file} and {name} are replaced by the caller. */
 export const CLAIM_PROOF_TEXT = {
-  fileLabel: 'Proof of payment',
+  fileLabel: 'Payment proof',
   fileHint:
-    'Screenshot or PDF of the transfer, UPI payment or deposit slip. PDF, JPG, PNG or WebP, up to 4 MB. Only Sales on this deal, the branch Manager and Accounts can open it.',
+    'PDF, JPG, PNG or WebP, up to 4 MB. Only Sales on this Deal, the Manager and Accounts can open it.',
   fileRefused: 'Use a PDF, JPG, PNG or WebP file up to 4 MB. Nothing was uploaded.',
-  sentWithProof: 'Sent to Accounts with the proof. It is not money until Accounts checks it.',
-  sentProofFailed: 'Sent to Accounts. The proof file did not upload. Attach it again on the payment below.',
-  sentNoProof: 'Sent to Accounts. It is not money until Accounts checks it.',
+  sentWithProof: 'Sent to Accounts with proof. It is not money until Accounts verifies it.',
+  sentProofFailed: 'Sent to Accounts, but the proof did not upload. Upload it again on the payment below.',
+  sentNoProof: 'Sent to Accounts. It is not money until Accounts verifies it.',
   /** On a reported payment row: "Proof: {file name}" (link), then Remove. */
   proofPrefix: 'Proof:',
   remove: 'Remove',
   notFinished: '{file}: upload did not finish, not stored',
-  attach: 'Attach proof',
+  attach: 'Upload proof',
   uploading: 'Uploading…',
   tooMany: 'This payment already has 3 proof files. Remove one first.',
   /** Review: the 20-row cap (every upload attempt counts, removed and failed ones included). */
-  tooManyAttempts: 'This payment has had too many proof uploads. Ask Accounts to check the proofs it already has.',
+  tooManyAttempts: 'Too many proof uploads for this payment. Ask Accounts to check the proofs it has.',
   /** Review: the proof was removed (another tab) while its file was uploading. */
-  removedWhileUploading: 'This proof was removed while it was uploading, so it was not kept.',
+  removedWhileUploading: 'Proof was removed while uploading, so it was not kept.',
   handled: 'Accounts has already handled this payment, so its proof cannot change.',
   accountsLabel: 'Proof from Sales',
-  accountsNone: 'None attached',
-  attachedBy: 'attached by {name}',
+  accountsNone: 'None uploaded',
+  attachedBy: 'uploaded by {name}',
 } as const;
 
 export const CLAIM_TEXT = {
   // A-19
-  disclaimer: 'Reported by Sales. Not money until a receipt is recorded and checked by a second Accounts person.',
+  disclaimer: 'Reported by Sales, not money yet. A second Accounts person must verify the receipt first.',
   // Declutter: the same line while receipt_one_person is On (brief: "Not money until Accounts records and checks a receipt.").
-  disclaimerOnePerson: 'Reported by Sales. Not money until Accounts records and checks a receipt.',
+  disclaimerOnePerson: 'Reported by Sales. Not money until Accounts records and verifies a receipt.',
   accountsCallout:
-    'Reported by Sales. Not money until a receipt is recorded and checked by a second Accounts person. Record the real receipt from it, or link a receipt already recorded.',
-  reportedNotMoney: 'Reported by Sales (not money)',
+    'Reported by Sales. Not money until a second Accounts person verifies the receipt. Record the receipt from it, or link one already recorded.',
+  reportedNotMoney: 'Reported by Sales, not money',
   // BC-04
-  reportLabel: 'Send to Accounts',
+  reportLabel: 'Report payment',
   withdrawLabel: 'Withdraw report',
-  recordLabel: 'Record receipt from this claim',
-  linkLabel: 'Link an existing receipt',
+  recordLabel: 'Record receipt',
+  linkLabel: 'Link receipt',
   notReceivedLabel: 'Money not found',
   notReceivedReasonNote: 'Sales will read this reason.',
 } as const;
@@ -1138,22 +1138,22 @@ export interface AccountsExpenseRecordsPage {
 
 export const EXPENSE_RECORD_STATUS_LABEL: Record<ExpenseRecordStatus, string> = {
   draft: 'Draft',
-  submitted: 'Waiting for Accounts review',
+  submitted: 'Waiting for Accounts',
   // A-21
-  accepted: 'Accepted (recorded only; not approved for payment)',
+  accepted: 'Accepted · not approved for payment',
   returned: 'Returned by Accounts',
 };
 
 export const EXPENSE_ACTION_BLOCK_TEXT: Record<Exclude<ExpenseActionBlock, null>, string> = {
-  own_submission: 'You recorded or sent this cost, so another Accounts person must review it.',
-  deal_conflict: 'You own or sell this deal, so another Accounts person must review it.',
+  own_submission: 'You recorded or sent this cost. Another Accounts person must review it.',
+  deal_conflict: 'You own or sell this Deal. Another Accounts person must review it.',
   wrong_state: 'This expense record was already reviewed. Reload the page.',
-  receipt_required: 'The fee receipt (or direct-payment proof) is not stored yet.',
+  receipt_required: 'The fee receipt or direct payment proof is not stored yet.',
 };
 
 export const EXPENSE_TEXT = {
   callout:
-    'An expense record is what a department paid or will pay. Accepting it records it for Accounts only: it never approves, makes or schedules a payment.',
-  acceptLabel: 'Accept expense record',
-  returnLabel: 'Return to the department',
+    'An expense record shows what a team paid or will pay. Accepting it never approves, makes or plans a payment.',
+  acceptLabel: 'Accept expense',
+  returnLabel: 'Return to desk',
 } as const;

@@ -69,7 +69,7 @@ import { pretourChipMatches, pretourRowText } from './purchase/pretour-vm';
  * List (design plan 1.2, C2; declutter DC3; QU5): pill tabs New tasks · My tasks · Completed · All
  * (no Payment requests tab: supplier payments are recorded on each task), one
  * toolbar row (search, status chips, sort "Soonest travel first"), one row per
- * task: What · Dates · Approved budget · Status (one badge + one plain fact) ·
+ * task: What · Dates · Budget · Status (one badge + one plain fact) ·
  * Next step (words + one row button; "Take" takes the task in the row) · Who ·
  * Deal. Search, chips and sort work only on the rows the database already
  * returned (`?show=&q=&chip=&sort=`).
@@ -117,7 +117,7 @@ export const PURCHASE_CHIP_LABEL: Record<PurchaseQueueChip, string> = {
  */
 export const PURCHASE_OFFERED_CHIPS: readonly PurchaseQueueChip[] = PURCHASE_QUEUE_CHIPS.filter((c) => c !== 'confirmed');
 
-export const PURCHASE_SEARCH_PLACEHOLDER = 'Deal, hotel, supplier or place';
+export const PURCHASE_SEARCH_PLACEHOLDER = 'Deal, hotel, supplier, place';
 
 type Flags = Record<string, PurchaseQueueFlags>;
 
@@ -266,12 +266,12 @@ function purchaseRowNextFor(t: PurchaseTaskSummary, flags: Flags, canTakeTasks: 
   if (t.status === 'supplier_confirmed') return { text: 'Nothing waiting' };
   if (!t.assignedToYou && !t.assigneeName) {
     // DC3: "Take" takes the task from the row; the fallback link opens the task (where the header takes it).
-    return canTakeTasks ? { text: 'Take this task', take: true, button: { label: 'Take', href, primary: true } } : { text: 'Purchase takes this task' };
+    return canTakeTasks ? { text: 'Take task', take: true, button: { label: 'Take task', href, primary: true } } : { text: 'Purchase takes this task' };
   }
   if (!t.assignedToYou) return { text: `${t.assigneeName} works on it` };
   const work = { label: 'Continue', href: `${href}?tab=work` };
-  if (flags[t.taskId]?.tripCancelled) return { text: 'Enter what the supplier keeps and refunds', button: work };
-  if (purchaseOverBudgetWaiting(t, flags)) return { text: 'Wait for the branch Manager to approve the final rate', button: work };
+  if (flags[t.taskId]?.tripCancelled) return { text: 'Type what the supplier keeps and refunds', button: work };
+  if (purchaseOverBudgetWaiting(t, flags)) return { text: 'Wait for Manager to approve the final rate', button: work };
   if (t.serviceType === 'hotel' && bookingWaitsForPackage(goAheadFor(t, flags))) return { text: 'Wait for Accounts to approve the package, then send the booking request', button: work };
   return { text: 'Continue on the Work tab', button: work };
 }
@@ -374,7 +374,7 @@ export function PurchaseQueuePage({
                 <TableHead className="px-3">What</TableHead>
                 <TableHead className="px-3">Dates</TableHead>
                 <TableHead className="px-3" numeric>
-                  Approved budget
+                  Budget
                 </TableHead>
                 <TableHead className="min-w-40 px-3" data-tour="queue-status" data-tour-fallback="queue-first-row">
                   Status
@@ -397,7 +397,7 @@ export function PurchaseQueuePage({
                         <ServiceTypePill type={t.serviceType} />
                         <Link href={`/app/purchase/${t.taskId}`} className={linkClass}>
                           {t.itemTitle}
-                          <span className="sr-only"> — open task</span>
+                          <span className="sr-only"> : open task</span>
                         </Link>
                         {t.serviceType !== 'hotel' ? <span className="block text-sm text-quiet">{factsSummary(t.facts)}</span> : null}
                       </span>
@@ -405,7 +405,7 @@ export function PurchaseQueuePage({
                     <TableCell label="Dates" className="px-3 align-top">
                       <DatesCell t={t} />
                     </TableCell>
-                    <TableCell label="Approved budget" numeric className="px-3 align-top whitespace-nowrap tabular-nums">
+                    <TableCell label="Budget" numeric className="px-3 align-top whitespace-nowrap tabular-nums">
                       {budgetText(t.purchaseBudgetPaise)}
                     </TableCell>
                     <TableCell label="Status" className="min-w-40 px-3 align-top">
@@ -469,16 +469,16 @@ export function taskHandoff(task: PurchaseTaskView): TimelineItem[] {
   const taken = task.assignedToYou || !!task.assigneeName;
   const confirmed = task.status === 'supplier_confirmed';
   return [
-    { id: 'sales', title: 'Booking details confirmed by Sales', meta: `By ${task.confirmedByName}`, state: 'done' },
+    { id: 'sales', title: 'Booking details', meta: `By ${task.confirmedByName}`, state: 'done' },
     {
       id: 'take',
       title: 'Take the task',
-      meta: taken ? `Taken by ${task.assignedToYou ? 'you' : task.assigneeName}` : 'Not taken yet',
+      meta: taken ? `Taken by ${task.assignedToYou ? 'you' : task.assigneeName}` : 'Not taken',
       state: taken ? 'done' : 'current',
     },
     {
       id: 'confirm',
-      title: 'Supplier confirms the hotel',
+      title: 'Supplier confirmation',
       meta: confirmed
         ? `Confirmed${task.supplierConfirmedAt ? ` ${formatIst(task.supplierConfirmedAt)}` : ''}`
         : 'Offers, agreed cost and the supplier’s confirmation are recorded by Purchase.',
@@ -494,7 +494,7 @@ function PurchaseDetails({ task, idProofs }: { task: PurchaseTaskView; idProofs?
     <div className="flex flex-col gap-5">
       <WhatSalesBookedCard task={task} />
       {idProofs ? <div>{idProofs}</div> : null}
-      <FactsCard id="task-origin" title="Where this came from">
+      <FactsCard id="task-origin" title="Source">
         <dl className={dlClass}>
           <dt className={dtClass}>Deal</dt>
           <dd className={ddClass}>{task.dealReference}</dd>
@@ -525,11 +525,11 @@ export function purchaseNextTargetId(step: PurchaseNextStep): string {
 
 /** Visible label of the header button per step (the control's own words). */
 export const PURCHASE_NEXT_LABEL: Record<PurchaseNextStep, string> = {
-  charges: 'Enter the charges',
-  'add-rate': 'Add a rate',
-  'final-rate': 'Choose the final rate',
+  charges: 'Add charges',
+  'add-rate': 'Add rate',
+  'final-rate': 'Choose final rate',
   'booking-request': 'Send booking request',
-  confirmation: 'Record supplier confirmation',
+  confirmation: 'Add supplier confirmation',
 };
 
 /**
@@ -539,11 +539,11 @@ export const PURCHASE_NEXT_LABEL: Record<PurchaseNextStep, string> = {
  * map to none, so they get no button.
  */
 const STEP_BY_TEXT: Readonly<Record<string, PurchaseNextStep>> = {
-  'enter what the supplier keeps and refunds': 'charges',
+  'type what the supplier keeps and refunds': 'charges',
   'ask the supplier for rates, then add each rate you get': 'add-rate',
   'choose the final rate': 'final-rate',
-  'send the booking request from the final rate, then record the supplier’s confirmation': 'booking-request',
-  'record the supplier’s confirmation': 'confirmation',
+  'send the booking request from the final rate, then save the supplier’s confirmation': 'booking-request',
+  'save the supplier’s confirmation': 'confirmation',
 };
 
 export function purchaseNextStep(text: string): PurchaseNextStep | null {
@@ -620,9 +620,9 @@ export function PurchaseTaskPage({
   const someoneElse = isSomeoneElseNext(text);
   const statusOnly = !!tabs && tabs.tabs.length === 0;
   const readOnly = managerReadOnly
-    ? `You can view this but not change it. Purchase in ${task.branchName} works on it.`
+    ? `View only. Purchase in ${task.branchName} works on it.`
     : statusOnly
-      ? `You can view this. Purchase in ${task.branchName} can change it.`
+      ? `View only. Purchase in ${task.branchName} can change it.`
       : undefined;
   return (
     <div className="font-sans text-base text-copy">

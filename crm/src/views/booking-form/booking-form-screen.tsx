@@ -15,7 +15,7 @@ import { BOOK_RELIABILITY_TEXT } from '@/modules/fulfilment/contracts';
 import { dateText } from '../b11/book-fields';
 import { DraftSyncProvider, SaveRulesProvider, useDraftSync, useSectionForm, type SaveRules } from '../b11/draft-sync';
 import { PrefillInlineProvider } from '../b11/prefill-inline';
-import { AUTOSAVE_LABEL, AUTOSAVE_TARGET, SaveQueueProvider, useKeepFocus, useSaveQueue, type AutosaveKey } from './autosave-queue';
+import { AUTOSAVE_LABEL, AUTOSAVE_TARGET, SaveQueueProvider, useKeepFocus, unsavedCardsText, useSaveQueue, type AutosaveKey } from './autosave-queue';
 import { ClaimCard, OkCard, PlanCard, ReviewCard, SUBMIT_TRIGGER_ID, SubmitCard } from './before-submit';
 import { BillToCard } from './bill-to-card';
 import { countsOf, CustomerTripCard, customerInitial, customerIssues, travellersText, type CustomerValues } from './customer-trip-card';
@@ -202,7 +202,7 @@ function ScreenBody({ vm, view, actions, links, ownerText, vn, refreshFailed = f
     // counts as missing what the server says is fine; the screen adds only a card that is saving or needs a fix.
     // As the prototype: nothing to prove before anyone travels (the server decides the rest).
     // Accounts phase 0 (contract 11.6): flight-only bookings need no adult ID proof; shown done with the reason.
-    'id-proofs': vm.idProofRequired ? { done: slots > 0, why: slots > 0 ? 'Attach ID proof on step 1' : 'Add the passengers first' } : { done: true, why: null, doneNote: ID_PROOF_NOT_NEEDED_TEXT },
+    'id-proofs': vm.idProofRequired ? { done: slots > 0, why: slots > 0 ? 'Upload ID proof on step 1' : 'Add the passengers first' } : { done: true, why: null, doneNote: ID_PROOF_NOT_NEEDED_TEXT },
     services: { done: svcIssues.length === 0, why: svcIssues[0] ?? null },
     ...(perService
       ? {
@@ -213,7 +213,7 @@ function ScreenBody({ vm, view, actions, links, ownerText, vn, refreshFailed = f
             ...(servicePrices ? {} : { label: READY_LABEL['package-price'] }),
           },
         }
-      : { 'package-price': { done: !vm.prices || (liveTotal.settled && total !== null && cards.price?.state !== 'fix'), why: liveTotal.gap ?? (!countsSaved ? 'Finish step 1 first' : 'Type the final sale per person') } }),
+      : { 'package-price': { done: !vm.prices || (liveTotal.settled && total !== null && cards.price?.state !== 'fix'), why: liveTotal.gap ?? (!countsSaved ? 'Finish step 1 first' : 'Type the selling price per person') } }),
     'bill-to': { done: cards.billTo?.state !== 'fix' && cards.billTo?.state !== 'saving', why: cards.billTo?.reason ?? 'Choose who gets the bill' },
     'payment-plan': { done: cards.plan?.state !== 'fix' && cards.plan?.state !== 'saving', why: cards.plan?.reason ?? 'Instalments must add up to the total' },
     'customer-ok': { done: true, why: 'Upload the customer’s yes' },
@@ -240,9 +240,10 @@ function ScreenBody({ vm, view, actions, links, ownerText, vn, refreshFailed = f
   };
 
   // Footer: what is not saved, in words, with a link to the first card to fix.
-  const fixes = (Object.entries(cards) as Array<[AutosaveKey, { state: string }]>).filter(([, s]) => s.state === 'fix');
+  const fixes = (Object.entries(cards) as Array<[AutosaveKey, { state: string; reason: string | null }]>).filter(([, s]) => s.state === 'fix');
   // The footer names the price card the page shows ("Price per service" on a booking priced per service).
   const cardLabel = (k: AutosaveKey) => (k === 'price' && perService ? SP_TEXT.title : AUTOSAVE_LABEL[k]);
+  const fixesText = unsavedCardsText(fixes.map(([k, s]) => ({ label: cardLabel(k), reason: s.reason })));
   const saving = queue.pending > 0 || Object.values(cards).some((s) => s?.state === 'saving');
   const goFix = (key: AutosaveKey) => {
     const target = AUTOSAVE_TARGET[key];
@@ -273,14 +274,14 @@ function ScreenBody({ vm, view, actions, links, ownerText, vn, refreshFailed = f
   // sees "Draft" (nothing saves for them).
   const revision = Boolean(view.version?.revisesVersionId);
   const returned = revision && view.accountsReview?.status === 'returned' ? view.accountsReview : null;
-  const draftText = returned ? 'Sent back by Accounts, being fixed' : editable ? 'Draft, saves as you type' : 'Draft';
+  const draftText = returned ? 'Returned by Accounts, being fixed' : editable ? 'Draft, saves as you type' : 'Draft';
   const stateText = view.version?.status === 'draft' ? draftText : vm.statusLine.state;
-  const statusLine = [stateText, vm.statusLine.owner ?? (ownerText ? `Owner: ${ownerText}` : null)].filter(Boolean).join(' · ');
+  const statusLine = [stateText, vm.statusLine.owner ?? (ownerText ? `Sales owner: ${ownerText}` : null)].filter(Boolean).join(' · ');
 
   const stepBox = (key: FormStep, children: ReactNode) => (
     <section key={key} data-form-step={key} aria-labelledby={stepHeadingId(key)} hidden={step !== key} className={cn('flex min-w-0 flex-col gap-4.5', step !== key && 'hidden')}>
       <h2 id={stepHeadingId(key)} tabIndex={-1} className="sr-only">
-        Step {FORM_STEPS.indexOf(key) + 1} of 3: {BOOKING_FORM_STEP_LABEL[key]}
+        Step {FORM_STEPS.indexOf(key) + 1}: {BOOKING_FORM_STEP_LABEL[key]}
       </h2>
       {children}
     </section>
@@ -290,7 +291,7 @@ function ScreenBody({ vm, view, actions, links, ownerText, vn, refreshFailed = f
     <div className="font-sans text-base text-copy">
       <Link href={links.deal} className={cn('mb-3 inline-flex items-center gap-1 rounded-chip font-semibold text-brand-strong no-underline hover:underline', focusRing)}>
         <ChevronLeft aria-hidden="true" className="size-4" />
-        Back to the deal
+        Back to Deal
       </Link>
       <h1 id="book-heading" tabIndex={-1} className="m-0 text-2xl font-semibold tracking-[-0.02em] wrap-anywhere text-ink outline-none max-sm:text-xl">
         Book now{name ? ` · ${name}` : ''}
@@ -303,18 +304,18 @@ function ScreenBody({ vm, view, actions, links, ownerText, vn, refreshFailed = f
       {returned ? (
         <Notice tone="danger" className="mt-[0.5rem]">
           <p>
-            <b>Accounts sent this back.</b> {returned.reason ? `${returned.reason} ` : ''}Fix it and submit again. Teams keep their tasks.
+            <b>Returned by Accounts.</b> {returned.reason ? `${returned.reason} ` : ''}Fix it and submit again. Teams keep their tasks.
           </p>
         </Notice>
       ) : null}
       {view.dealNotActive ? (
         <Notice tone="warning" className="mt-[0.5rem]">
-          This deal is lost or rejected in Bitrix, so the booking cannot change.
+          Lost or rejected in Bitrix, so the booking cannot change.
         </Notice>
       ) : !view.canEdit ? (
         <p className="m-0 mt-[0.25rem] flex gap-2 text-sm text-quiet">
           <Lock aria-hidden="true" className="mt-0.5 size-3.5 shrink-0 text-faint" />
-          View only. The deal owner, assigned Sales or branch Manager can change it.
+          Only the Sales owner, assigned Sales or Manager can change it.
         </p>
       ) : null}
       {/* W2 is announced from a live region that is always in the page (rule 12, review P2-4). */}
@@ -386,7 +387,7 @@ function ScreenBody({ vm, view, actions, links, ownerText, vn, refreshFailed = f
           <SummaryItem icon={CalendarDays} label="Travel date" value={customer.start ? `${dateText(customer.start)}${nights !== null ? ` · ${nights} ${nights === 1 ? 'night' : 'nights'}` : ''}` : 'Not entered'} />
           <SummaryItem icon={Users} label="Passengers" value={travellers ?? 'Not entered'} />
           {serviceCounts.length > 0 ? <SummaryItem icon={Compass} label="Services" value={serviceCounts.map((c) => `${c.n} ${SINGULAR[c.type]![c.n === 1 ? 0 : 1]}`).join(' · ')} /> : null}
-          {step === 'finish' && vm.prices ? <SummaryItem icon={ReceiptText} label="Package selling total" value={total ? formatInr(total) : 'Not worked out yet'} /> : null}
+          {step === 'finish' && vm.prices ? <SummaryItem icon={ReceiptText} label="Package selling price" value={total ? formatInr(total) : 'Not worked out yet'} /> : null}
           {step === 'finish' && servicePrices ? <SummaryItem icon={ReceiptText} label={SP_TEXT.dealTotal} value={total ? formatInr(total) : SP_TEXT.notWorkedOut} /> : null}
         </aside>
       </div>
@@ -396,7 +397,7 @@ function ScreenBody({ vm, view, actions, links, ownerText, vn, refreshFailed = f
       <div data-slot="step-footer" className="fixed inset-x-0 bottom-0 z-40 flex items-center justify-between gap-4 border-t border-line bg-card/97 px-8 py-3 max-lg:px-5 max-sm:flex-col max-sm:items-stretch max-sm:gap-2 max-sm:px-3.5 max-sm:py-2.5 lg:left-64">
         {/* Only the save state is announced, when it changes (not every keystroke). */}
         <span className="sr-only" aria-live="polite">
-          {!editable ? '' : fixes.length > 0 ? `Not saved: ${fixes.map(([k]) => cardLabel(k)).join(', ')}` : saving ? '' : 'All changes saved'}
+          {!editable ? '' : fixes.length > 0 ? fixesText : saving ? '' : 'All changes saved'}
         </span>
         <p className="m-0 min-w-0 text-sm text-quiet">
           Step {stepIndex + 1} of 3 ·{' '}
@@ -404,7 +405,7 @@ function ScreenBody({ vm, view, actions, links, ownerText, vn, refreshFailed = f
             'View only'
           ) : fixes.length > 0 ? (
             <>
-              Not saved: {fixes.map(([k]) => cardLabel(k)).join(', ')} ·{' '}
+              {fixesText} ·{' '}
               <button type="button" onClick={() => goFix(fixes[0]![0])} className={cn('cursor-pointer border-0 bg-transparent p-0 font-semibold text-brand-strong hover:underline', focusRing)}>
                 Go to fix
               </button>

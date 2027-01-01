@@ -90,7 +90,7 @@ export async function reportPaymentClaimAction(_prev: Prev, formData: FormData):
   revalidateAccounts(null);
   if (!proofFile) {
     // DA-291 status word.
-    return done('Payment reported to Accounts. It shows as "Reported, not checked yet" until a second Accounts person checks the receipt.', result);
+    return done('Payment reported to Accounts. It is not money until a second Accounts person verifies the receipt.', result);
   }
   const stored = await storeClaimProof(staff, { claimId: result.id, requestId: claimProofRequestId(parsed.value.requestId), file: proofFile });
   revalidateAccounts(parsed.value.dealId);
@@ -98,9 +98,9 @@ export async function reportPaymentClaimAction(_prev: Prev, formData: FormData):
 }
 
 // Batch 4 (BN3): answers of "Attach proof" and "Remove" (the row itself shows the file after the refresh).
-const PROOF_ATTACHED = 'Proof attached. It is not money until Accounts checks it.';
+const PROOF_ATTACHED = 'Proof uploaded. Not money until Accounts verifies it.';
 const PROOF_REMOVED = 'Proof removed.';
-const PROOF_UPLOAD_FAILED = 'The proof file did not upload. Attach it again.';
+const PROOF_UPLOAD_FAILED = 'The proof file did not upload. Upload it again.';
 
 /** Batch 4 (BN3): the words for a proof that was not stored. */
 function proofRefusal(stored: Exclude<StoreClaimProofResult, { ok: true }>): FinanceActionState {
@@ -167,7 +167,7 @@ export async function withdrawPaymentClaimAction(_prev: Prev, formData: FormData
     const result = await paymentClaimWithdraw(asRpcClient(staff.supabase), parsed.value);
     revalidateSales(parsed.value.dealId);
     revalidateAccounts(parsed.value.dealId);
-    return done('Report withdrawn. Accounts no longer needs to check it.', result);
+    return done('Reported payment withdrawn', result);
   } catch (error) {
     return refused(error, 'claim');
   }
@@ -183,7 +183,7 @@ export async function recordReceiptFromClaimAction(_prev: Prev, formData: FormDa
     revalidateAccounts(parsed.value.dealId);
     revalidateSales(parsed.value.dealId);
     const no = result.receiptNo ? ` ${result.receiptNo}` : '';
-    return done(`Receipt${no} recorded from the claim. Another Accounts person must verify it before it counts as money.`, result);
+    return done(`Receipt${no} recorded from the reported payment. Another Accounts person must verify it before it counts as money.`, result);
   } catch (error) {
     // Cash from a screen loaded before the switch was turned On: the database asks for proof this form lacks.
     const stale = error instanceof FinanceCommandError ? plainRecordRefusalText(error.code, error.hint, parsed.value.fields.mode) : null;
@@ -192,9 +192,9 @@ export async function recordReceiptFromClaimAction(_prev: Prev, formData: FormDa
   }
 }
 
-const FILE_REJECTED = 'Choose a PDF, JPEG, PNG or WebP file of at most 4 MB whose content matches its type.';
+const FILE_REJECTED = 'Choose a PDF, JPEG, PNG or WebP up to 4 MB. Content must match its type.';
 const PROOF_NOT_UPLOADED =
-  'The proof file could not be uploaded, so the receipt is not checked yet. Upload the proof on the receipt, then press Verify.';
+  'Proof did not upload, so the receipt is not verified. Upload the proof on the receipt, then verify it.';
 
 /**
  * Declutter DC4 (receipt_one_person): "Record receipt" on a payment Sales
@@ -234,7 +234,7 @@ export async function recordCheckedReceiptFromClaimAction(_prev: Prev, formData:
         revalidateAccounts(dealId);
         revalidateSales(dealId);
         const no = result.receiptNo ? ` ${result.receiptNo}` : '';
-        return { status: 'ok', code: 'upload_failed', message: `Receipt${no} recorded from the claim. ${PROOF_NOT_UPLOADED}` };
+        return { status: 'ok', code: 'upload_failed', message: `Receipt${no} recorded from the reported payment. ${PROOF_NOT_UPLOADED}` };
       } catch (error) {
         return refused(error, 'claim');
       }
@@ -260,8 +260,8 @@ export async function recordCheckedReceiptFromClaimAction(_prev: Prev, formData:
     const no = result.receiptNo ? ` ${result.receiptNo}` : '';
     const line =
       result.status === 'pending_clearance'
-        ? `Cheque receipt${no} recorded from the claim and checked. It counts as money when the bank clears the cheque.`
-        : `Receipt${no} recorded from the claim and checked. It counts as customer money.`;
+        ? `Cheque receipt${no} recorded and verified. It counts as money when the bank clears the cheque.`
+        : `Receipt${no} recorded and verified. It counts as customer money.`;
     return done(referenceOnly ? `${line} ${CASH_PROOF_TEXT.referenceOnly}` : line, result);
   } catch (error) {
     if (proofEvidenceId) await discardFinanceEvidence(rpc, proofEvidenceId);
@@ -280,7 +280,7 @@ export async function linkClaimReceiptAction(_prev: Prev, formData: FormData): P
     const result = await paymentClaimLinkReceipt(asRpcClient(staff.supabase), parsed.value);
     revalidateAccounts(parsed.value.dealId);
     revalidateSales(parsed.value.dealId);
-    return done('Receipt linked to the claim. No new receipt was created.', result);
+    return done('Receipt linked to the reported payment. No new receipt was made.', result);
   } catch (error) {
     return refused(error, 'claim');
   }
@@ -295,7 +295,7 @@ export async function markClaimNotReceivedAction(_prev: Prev, formData: FormData
     const result = await paymentClaimMarkNotReceived(asRpcClient(staff.supabase), parsed.value);
     revalidateAccounts(parsed.value.dealId);
     revalidateSales(parsed.value.dealId);
-    return done('Marked as money not found. Sales sees your reason and may report the payment again.', result);
+    return done('Marked as money not found. Sales sees your reason and can report again.', result);
   } catch (error) {
     return refused(error, 'claim');
   }

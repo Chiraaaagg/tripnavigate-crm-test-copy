@@ -53,7 +53,7 @@ test.describe('Flight drawer: airline and flight number (item 07)', () => {
     await page.locator('#ap-to').press('Enter');
     await page.locator('#svc-seg-1-date').fill('2026-10-25');
     const airline = d.getByRole('combobox', { name: 'Airline' });
-    await expect(airline).toHaveAttribute('placeholder', 'Type the airline or its code');
+    await expect(airline).toHaveAttribute('placeholder', 'IndiGo or 6E');
     await airline.fill('air india');
     const list = d.getByRole('listbox').first();
     await expect(list.getByRole('option').first()).toContainText('Air India');
@@ -98,7 +98,7 @@ test.describe('Flight drawer: airline and flight number (item 07)', () => {
     await settled(page);
     const no = page.locator('#svc-seg-1-flightNo');
     await expect(no).toHaveValue('211');
-    await expect(d.getByText('Saved earlier in another format. It stays as it is unless you change it.')).toBeVisible();
+    await expect(d.getByText('Saved earlier in another format, and stays unless you change it.')).toBeVisible();
     await no.fill('');
     const digits = d.getByRole('textbox', { name: 'Flight number, digits after 6E' });
     await expect(digits).toBeVisible();
@@ -127,10 +127,10 @@ test.describe('Full trip car priced per day (item 05)', () => {
     await main(page).getByRole('button', { name: 'Edit car 3' }).click();
     const d = drawer(page);
     await settled(page);
-    await expect(d.getByLabel(/Our cost per vehicle, per day/)).toBeVisible();
+    await expect(d.getByLabel(/Our cost \(per vehicle, per day\)/)).toBeVisible();
     await expect(d.getByText('Days count the first and the last day.')).toBeVisible();
     await expect(d.getByText(/^2 days × 1 vehicle × .*3,500 = .*7,000$/)).toBeVisible();
-    await d.getByLabel(/Our cost per vehicle, per day/).fill('4000');
+    await d.getByLabel(/Our cost \(per vehicle, per day\)/).fill('4000');
     await expect(d.getByText(/^2 days × 1 vehicle × .*4,000 = .*8,000$/)).toBeVisible();
     const bodies = actionBodies(page);
     await d.getByRole('button', { name: 'Save car' }).click();
@@ -142,10 +142,10 @@ test.describe('Full trip car priced per day (item 05)', () => {
     await main(page).getByRole('button', { name: 'Edit car 2' }).click();
     const d = drawer(page);
     await settled(page);
-    await expect(d.getByLabel(/Our cost per vehicle, whole trip/)).toBeVisible();
+    await expect(d.getByLabel(/Our cost \(per vehicle, whole trip\)/)).toBeVisible();
     await expect(d.getByText('Saved as one amount for the whole trip.')).toBeVisible();
-    await d.getByRole('button', { name: 'Enter a rate per day instead' }).click();
-    const rate = d.getByLabel(/Our cost per vehicle, per day/);
+    await d.getByRole('button', { name: 'Use day rate' }).click();
+    const rate = d.getByLabel(/Our cost \(per vehicle, per day\)/);
     await expect(rate).toBeFocused();
     await expect(rate).toHaveValue('');
     await expect(d.getByText('Add the tour dates and the rate to see the total.')).toBeVisible();
@@ -162,11 +162,11 @@ test.describe('Full trip car priced per day (item 05)', () => {
     await settled(page);
     await d.getByRole('radio', { name: 'Full trip' }).click();
     await page.locator('#svc-endDate').fill('');
-    await d.getByLabel(/Our cost per vehicle, per day/).fill('3500');
+    await d.getByLabel(/Our cost \(per vehicle, per day\)/).fill('3500');
     await d.getByLabel('Route').fill('Synthetic City sightseeing');
     await page.locator('#svc-vehicleType').selectOption('Sedan');
     await d.getByRole('button', { name: 'Save car' }).click();
-    await expect(d.getByText('Add the tour end date. The cost is worked out per day.')).toBeVisible();
+    await expect(d.getByText('Add the tour end date, as cost is counted per day.')).toBeVisible();
   });
 });
 
@@ -181,7 +181,7 @@ test.describe('Airport pickup and drop from the flight (item 04)', () => {
     await expect(page.locator('#svc-drop')).toHaveValue('Sample Palace Hotel, Jodhpur');
     await expect(page.locator('#svc-date')).toHaveValue('2026-10-25');
     await expect(page.locator('#svc-pickupTime')).toHaveValue('11:30');
-    await expect(page.getByText('Filled from flight 1 and the hotel. Check and change if needed.')).toBeVisible();
+    await expect(page.getByText('Filled from flight 1 and the hotel. Change if needed.')).toBeVisible();
     // Every field stays editable.
     await page.locator('#svc-pickup').fill('Synthetic gate 2');
     await expect(page.locator('#svc-pickup')).toHaveValue('Synthetic gate 2');
@@ -223,7 +223,7 @@ test.describe('Airport pickup and drop from the flight (item 04)', () => {
     await d.getByRole('button', { name: 'Update from flight' }).click();
     await expect(page.locator('#svc-date')).toHaveValue('2026-10-25');
     await expect(page.locator('#svc-pickupTime')).toHaveValue('11:30');
-    await expect(page.getByText('Updated from the flight. Check and change if needed.')).toBeVisible();
+    await expect(page.getByText('Updated from the flight. Change if needed.')).toBeVisible();
     await expect(d.getByRole('button', { name: 'Update from flight' })).toHaveCount(0);
   });
 
@@ -234,7 +234,7 @@ test.describe('Airport pickup and drop from the flight (item 04)', () => {
     const d = drawer(page);
     await settled(page);
     await d.getByRole('radio', { name: 'Airport pickup' }).click();
-    await expect(d.getByText('Add the flights first and this fills itself. Or type below. For a train, choose Point to point and type the station, date and time.')).toBeVisible();
+    await expect(d.getByText('Add flights first to fill this, or type below. For a train, choose Point to point.')).toBeVisible();
     await expect(page.locator('#svc-pickup')).toHaveValue('');
   });
 });

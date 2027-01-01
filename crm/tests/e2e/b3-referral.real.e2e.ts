@@ -231,7 +231,7 @@ test.describe('Batch 3 referral journey, referral hidden (real local stack)', ()
         // Not vacuous: the Deal is open and the Documents tab is the current one.
         await expect(sales.locator('main')).toContainText(`BX-${sourceDealId}`);
         await expect(sales.getByRole('navigation', { name: 'Deal sections' }).getByRole('link', { name: 'Documents' })).toHaveAttribute('aria-current', 'page');
-        await expect(sales.getByRole('region', { name: 'Referral drafts for this deal' })).toHaveCount(0);
+        await expect(sales.getByRole('region', { name: 'Referral drafts' })).toHaveCount(0);
         await expect(sales.locator('main')).not.toContainText('Referral draft');
         await expect(sales.locator('main a[href^="/app/quotations"]')).toHaveCount(0);
       }

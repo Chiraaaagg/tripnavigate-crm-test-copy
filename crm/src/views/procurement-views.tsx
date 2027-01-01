@@ -68,7 +68,7 @@ export function SupplierListPage({ suppliers, entities }: { suppliers: SupplierS
   return (
     <div className="font-sans text-base text-copy">
       <TaskBackLink href="/app/purchase">Back to Purchase tasks</TaskBackLink>
-      <PageHeader eyebrow="Purchase" title="Suppliers" description="Supplier details are recorded by Purchase and stay marked “not verified” until a manager verifies them; any later change by Purchase marks them not verified again." />
+      <PageHeader eyebrow="Purchase" title="Suppliers" description="Details stay “not verified” until a Manager verifies them. Any later Purchase change marks them not verified again." />
       <Card>
         {suppliers.length === 0 ? (
           <EmptyState icon={Building2} headingLevel={2} title="No suppliers yet" description={canAdd ? 'Add the first supplier below.' : 'Purchase colleagues add suppliers here.'} />
@@ -113,7 +113,7 @@ export function SupplierListPage({ suppliers, entities }: { suppliers: SupplierS
         )}
       </Card>
       {canAdd ? (
-        <SectionCard id="supplier-add" title="Add a supplier">
+        <SectionCard id="supplier-add" title="Add supplier">
           <CreateSupplierForm entities={entities} />
         </SectionCard>
       ) : null}
@@ -134,7 +134,8 @@ export function SupplierDetailPage({ supplier, justCreated }: { supplier: Suppli
             <VerificationPill status={supplier.verificationStatus} />
             {supplier.verificationStatus === 'verified' && supplier.verifiedAt ? (
               <span className="text-copy">
-                Verified{supplier.verifiedByName ? ` by ${supplier.verifiedByName}` : ''} · {formatIst(supplier.verifiedAt)}. A change of details by Purchase marks it not verified again.
+                Verified{supplier.verifiedByName ? ` by ${supplier.verifiedByName}` : ''} · {formatIst(supplier.verifiedAt)}. If Purchase changes the details, it goes back to not
+                  verified.
               </span>
             ) : null}
           </>
@@ -143,7 +144,7 @@ export function SupplierDetailPage({ supplier, justCreated }: { supplier: Suppli
       />
       {justCreated ? (
         <Notice tone="success" role="status">
-          <strong>Done: </strong>Supplier added. Details are marked not verified.
+          <strong>Done: </strong>Supplier added, not verified.
         </Notice>
       ) : null}
       <SectionCard id="supplier-edit" title="Details" description={`Last changed ${formatIst(supplier.updatedAt)}.`}>
@@ -163,7 +164,7 @@ export function SupplierBankSection({ supplier }: { supplier: SupplierDetailView
     <SectionCard id="supplier-bank" title="Bank details">
       <div className="flex flex-col gap-4">
         {supplier.beneficiaries[0] && supplier.beneficiaries[0].status !== 'approved' ? (
-          <Notice tone="warning" title="Payments to this supplier are on hold">
+          <Notice tone="warning" title="Supplier payments on hold">
             <p>{HOLD_REASON_TEXT.bank_details_on_hold}</p>
           </Notice>
         ) : null}
@@ -171,7 +172,7 @@ export function SupplierBankSection({ supplier }: { supplier: SupplierDetailView
         {supplier.beneficiaries.length === 0 ? (
           <p className="m-0 text-quiet">No bank details recorded.</p>
         ) : (
-          <ul className="m-0 flex list-none flex-col gap-3 p-0" aria-label="Bank detail revisions, newest first">
+          <ul className="m-0 flex list-none flex-col gap-3 p-0" aria-label="Bank detail versions, newest first">
             {supplier.beneficiaries.map((b) => (
               <li key={b.revisionNo} className="m-0 flex gap-3 rounded-control border border-line bg-canvas px-3.5 py-3">
                 <Landmark aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-faint" />
@@ -203,7 +204,7 @@ export function SupplierBankSection({ supplier }: { supplier: SupplierDetailView
           <details className="form-section work-form">
             {/* The supplier page header's "Record bank details" jumps here (opens the fold and focuses it). */}
             <summary id="supplier-bank-record">
-              <span className="form-section-title">Record new bank details</span>
+              <span className="form-section-title">Add bank details</span>
             </summary>
             <AddBeneficiaryForm supplierId={supplier.supplierId} />
           </details>
@@ -250,7 +251,7 @@ export function SupplierNotFoundView() {
     <div className="font-sans text-base text-copy">
       <PageHeader title="Supplier not available" />
       <Notice tone="locked" role="status">
-        We couldn’t find this supplier, or you may not have access.
+        Supplier not found, or no access.
       </Notice>
       <p className="m-0 mt-4">
         <Link href="/app/purchase/suppliers" className={buttonVariants({ variant: 'secondary' })}>

@@ -65,8 +65,8 @@ export type QuoteStatusWord =
   | 'Accepted'
   | 'Declined'
   | 'Expired'
-  | `Replaced by v${number}`
-  | 'Replaced by a newer version'
+  | `Old version · v${number} is newer`
+  | 'Old version'
   | 'Discarded'
   | 'Booking started';
 

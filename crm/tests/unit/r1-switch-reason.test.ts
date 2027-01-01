@@ -163,7 +163,7 @@ describe('Features and Bitrix switches (changeSettingSwitchAction)', () => {
   it('a save without a reason says so in the result line', async () => {
     rpc.mockImplementation(async () => ({ data: { key: 'referral_drafts', changed: true, before: false, after: true, updatedAt: '2026-11-17T10:00:00Z' }, error: null }));
     const r = await post('referral_drafts', '');
-    expect(r).toMatchObject({ ok: true, message: 'Referral drafts is now on. Recorded with your name and the time (no reason given).' });
+    expect(r).toMatchObject({ ok: true, message: 'Referral drafts is now on. Recorded with your name and the time, no reason given.' });
   });
 
   it('the review step is still required', async () => {
@@ -295,7 +295,7 @@ describe('Declutter DC0: the Tally exception owner and the Tally import file swi
 
   it.each(closed)('%s: refused as not available whatever the reason, with no database call', async (_name, run, fields) => {
     for (const reason of ['', ' \n  ', 'Owner approved on 17 Nov (synthetic)']) {
-      expect(await run(form({ ...fields, reason })), reason).toEqual({ ok: false, code: 'not_authorized', message: 'This part of the CRM is not available.' });
+      expect(await run(form({ ...fields, reason })), reason).toEqual({ ok: false, code: 'not_authorized', message: 'This part is not available.' });
     }
     expect(rpc).not.toHaveBeenCalled();
   });

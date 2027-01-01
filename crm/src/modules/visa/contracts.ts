@@ -229,7 +229,7 @@ export const VISA_ERROR_TEXT: Record<VisaFailureCode, string> = {
   wrong_state: 'This step is already done for this passenger. Reload the page.',
   not_ready: 'Not ready to apply yet: {reason}.',
   applicant_removed: 'This passenger was removed from the booking. Only the decision, handover or withdrawal can be recorded.',
-  traveller_changed: 'The traveller’s name changed in the booking. Check it and press "OK, checked" first.',
+  traveller_changed: 'The passenger’s name changed in the booking. Check it and press "Mark checked" first.',
   duplicate_reference: 'This reference is already used on this task.',
   applied_date_in_future: 'The applied date cannot be after today.',
   delivered_date_in_future: 'The delivery date cannot be after today.',
@@ -238,12 +238,12 @@ export const VISA_ERROR_TEXT: Record<VisaFailureCode, string> = {
   document_received: 'A received document cannot be removed.',
   outcome_document_required: 'Upload the visa or refusal document first.',
   already_recorded: 'This handover is already recorded.',
-  receipt_required: 'Attach the fee receipt first.',
+  receipt_required: 'Upload the fee receipt first.',
   cost_locked: 'This fee is with Accounts and cannot be changed now.',
   evidence_rejected: ERROR_TEXT.evidence_rejected,
   trip_cancelled: 'The trip is cancelled. New fees, applications and payments are stopped.',
-  upload_failed: 'The file could not be uploaded. Nothing was saved. Please try again.',
-  session: 'You were signed out. Sign in again; what you typed is still on this page.',
+  upload_failed: 'File did not upload. Nothing was saved. Try again.',
+  session: 'You were signed out. Sign in again. What you typed is still here.',
 };
 
 /** The {reason} of not_ready, per notReady token (section 6.1). */
@@ -251,7 +251,7 @@ export const VISA_NOT_READY_REASON: Record<VisaNotReadyToken, string> = {
   removed: 'removed from the booking',
   superseded: 'this application was replaced by a new one',
   wrong_state: 'already applied',
-  traveller_changed: 'the traveller changed in the booking',
+  traveller_changed: 'the passenger changed in the booking',
   no_documents: 'no document list yet',
   documents_missing: 'documents not received',
   appointment_missing: 'no appointment date',
@@ -266,7 +266,7 @@ export function visaNotReadyText(token: string | null | undefined): string {
 
 /** The command may have committed before the failure: never claim "nothing changed". */
 export const VISA_UNKNOWN_OUTCOME_TEXT =
-  'We could not confirm this was saved. Reload the page to check before you try again. Your typed details are still here.';
+  'Save not confirmed. Reload the page to check before you try again.';
 
 // ---------------------------------------------------------------------------
 // Status words (section 8, frozen)
@@ -275,11 +275,11 @@ export const VISA_UNKNOWN_OUTCOME_TEXT =
 /** Task status words (queue, header, Deal summary): not_taken, the first unfinished step, completed. */
 export const VISA_TASK_STATUS_WORD = {
   not_taken: 'Not taken',
-  ready: 'Documents and date pending',
+  ready: 'Waiting for documents and date',
   applied: 'Not applied yet',
   decision: 'Waiting for decision',
-  handover: 'Handover pending',
-  completed: 'Completed',
+  handover: 'Handover not done',
+  completed: 'Done',
 } as const satisfies Record<'not_taken' | VisaTaskStep | 'completed', string>;
 
 export const VISA_STEP_LABEL: Record<VisaStepKey, string> = {
@@ -291,7 +291,7 @@ export const VISA_STEP_LABEL: Record<VisaStepKey, string> = {
 };
 
 /** Step bar words of a step that is not the current one (the current one shows "x of y" or "Now"). */
-export const VISA_STEP_WORD = { done: 'Completed', pending: 'Pending', now: 'Now', progress: '{x} of {y}' } as const;
+export const VISA_STEP_WORD = { done: 'Done', pending: 'Not started', now: 'Now', progress: '{x} of {y}' } as const;
 
 /** Applicant words (section 8). */
 export const VISA_APPLICANT_WORD = {
@@ -303,7 +303,7 @@ export const VISA_APPLICANT_WORD = {
   rejected: 'Rejected',
   withdrawn: 'Withdrawn',
   removed: 'Removed from the booking',
-  travellerChanged: 'Traveller changed',
+  travellerChanged: 'Passenger changed',
   closed: 'Closed',
   secondApplication: 'Second application',
 } as const;
@@ -340,7 +340,7 @@ export const VISA_HANDOVER_TEXT = {
   setHandover: 'Set handover',
   legacyReturned: 'Returned {date}',
   notRecorded: 'Not recorded',
-  recordHandover: 'Record handover',
+  recordHandover: 'Save handover',
   customerTold: 'Customer told',
 } as const;
 
@@ -373,33 +373,37 @@ export const VISA_COST_KIND_LABEL: Record<VisaCostKind, string> = {
 };
 
 export const VISA_TEXT = {
-  managerBanner: 'View only. The Visa desk does this work.',
-  passportHidden: 'Passport shown to the assigned executive',
-  applicantsAfterTake: 'Applicants appear when the task is taken.',
-  addedAfterCompletion: '{n} travellers added after completion have no visa application',
+  managerBanner: 'View only. Visa does this work.',
+  passportHidden: 'Passport shown to the colleague who took the task',
+  applicantsAfterTake: 'Passengers appear when the task is taken.',
+  oneAddedAfterCompletion: '1 passenger added after completion has no visa application',
+  addedAfterCompletion: '{n} passengers added after completion have no visa application',
   bookingChanged: 'Booking version {n} changed this task',
   salesBlankHint: 'Sales did not set this on the booking.',
   evisaEmailHint: 'Record where you sent the e-visa. The CRM does not send it.',
   rejectEvisaHint: 'Saving records that the customer was told.',
-  feeToAccounts: 'Company-paid fees go to Accounts for review once the receipt is attached.',
+  feeToAccounts: 'Company-paid fees go to Accounts for review once the receipt is uploaded.',
   uploadMarksReceived: 'Saving marks it received.',
-  costSummaryTitle: 'Visa costs per traveller',
-  costSummaryText: 'Fees recorded per traveller for Accounts. These are costs, not the customer’s price.',
+  costSummaryTitle: 'Visa costs',
+  costSummaryText: 'Fees per passenger for Accounts. These are costs, not the customer\'s price.',
   taskLevelFees: 'Task-level fees (recorded before per-passenger fees)',
   reasonNotRecorded: 'Reason not recorded',
   feePaidByAccountsReview: '(recorded for Accounts review)',
-  notAvailable: 'This task is not available to you. It may not exist, or you may not have access.',
-  appliedTogether: 'Applied together: {n} travellers',
+  notAvailable: 'No access to this task, or it does not exist.',
+  appliedTogether: 'Applied together: {n} passengers',
   reapplyConfirm: 'Start a new application for {name}? The rejected one stays in History.',
+  /** Batch 1 release 2: a row Save while the open booking draft renames or removes this passenger. */
+  passengerNameChange:
+    "Sales is changing or removing this passenger. Put the old passport number back and save. Save the new number after Sales has finished.",
 } as const;
 
 /** Home rows (section 8). */
 export const VISA_HOME_ROW_LABEL = {
-  visaApplicantsWaitingResult: 'Travellers waiting for a visa result',
+  visaApplicantsWaitingResult: 'Passengers waiting for a visa result',
   visaHandoverPending: 'Visa handovers to finish',
   visaFeesReturned: 'Visa fees returned by Accounts',
   visaFeesWithoutReceipt: 'Visa fees waiting for a receipt',
-  visaTravellerChanged: 'Travellers changed in the booking',
+  visaTravellerChanged: 'Passengers changed in the booking',
   salesVisaResultsToSee: 'Visa results to see',
 } as const;
 
@@ -410,7 +414,7 @@ export const VISA_DEAL_HISTORY_TITLE: Record<VisaDealHistoryKind, string> = {
   approved: 'Visa approved',
   rejected: 'Visa rejected',
   withdrawn: 'Withdrawn by customer',
-  evisa_sent: 'E-visa sent to the customer',
+  evisa_sent: 'E-visa sent',
   handed_over: 'Passport handover recorded',
   delivered: 'Passport delivered',
   reapplied: 'Applied again',
@@ -421,8 +425,8 @@ export const VISA_DEAL_HISTORY_TITLE: Record<VisaDealHistoryKind, string> = {
 export const VISA_NOTICE_TEXT = {
   approved: 'Visa approved for {name}',
   rejected: 'Visa rejected for {name}',
-  unnamed: 'the traveller',
-  ack: 'OK, seen',
+  unnamed: 'the passenger',
+  ack: 'Mark seen',
 } as const;
 
 // ---------------------------------------------------------------------------
@@ -513,30 +517,30 @@ export type VisaActionResult<T> =
 
 /** Success messages of the Visa actions. */
 export const VISA_DONE_TEXT = {
-  claimed: 'You have taken this task. Fill each passenger’s documents and date next.',
+  claimed: 'Task taken. Fill passenger documents next.',
   claimedExisting: 'This task is already yours.',
   rowSaved: 'Passenger saved.',
   rowSavedReady: 'Passenger saved. Ready for Appointment.',
   documentAdded: 'Document added.',
   documentRemoved: 'Document removed from the list.',
-  appliedOne: 'Saved as applied. Waiting for the decision.',
-  appliedMany: 'Saved as applied for {n} passengers. Waiting for the decision.',
+  appliedOne: 'Saved as applied. Waiting for decision.',
+  appliedMany: 'Saved as applied for {n} passengers',
   approved: 'Approval saved.',
   rejected: 'Rejection saved.',
   handoverSaved: 'Handover saved.',
   delivered: 'Delivery saved.',
   withdrawn: 'Withdrawal saved.',
   reapplied: 'New application started. The rejected one stays in History.',
-  travellerConfirmed: 'Traveller change checked.',
+  travellerConfirmed: 'Passenger change checked.',
   feeSent: 'Fee sent to Accounts.',
   otherCostSaved: 'Cost saved.',
-  otherCostSavedDraft: 'Cost saved. Attach the receipt and send it to Accounts.',
+  otherCostSavedDraft: 'Cost saved. Upload the receipt and send to Accounts.',
   noticeSeen: 'Noted.',
   fileStored: 'File uploaded.',
-  fileStoredReceived: 'File uploaded and the document marked received.',
-  fileStoredNotMarked: 'File uploaded. The document is not marked received yet: {reason} Tick it in the row.',
+  fileStoredReceived: 'File uploaded. Document marked received.',
+  fileStoredNotMarked: 'Uploaded. Not marked received: {reason}',
   closedSuffix: ' This passenger is closed.',
-  completedSuffix: ' Every passenger is closed, so the task is completed.',
+  completedSuffix: ' All passengers closed. Task done.',
 } as const;
 
 export const VISA_EVIDENCE_BUCKET = 'department-evidence';

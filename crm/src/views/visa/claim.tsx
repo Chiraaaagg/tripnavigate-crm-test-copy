@@ -15,7 +15,7 @@ export function ClaimTaskForm({ taskId, dealId, action, initialState = null }: {
   return (
     <div className="flex flex-col items-start gap-2 sm:items-end">
       <Button variant="primary" size="lg" loading={cmd.pending} aria-disabled={cmd.pending || undefined} onClick={() => cmd.send((rid) => formOf({ [VF.taskId]: taskId, [VF.dealId]: dealId }, rid))}>
-        {cmd.pending ? 'Taking…' : 'Take this task'}
+        {cmd.pending ? 'Taking…' : 'Take task'}
       </Button>
       <div className="max-w-sm">
         <ResultNotice state={cmd.state} okTitle="Taken" failTitle="Not taken" />

@@ -4,6 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { Button } from '@/components/ui/button';
 import { cn, focusRing } from '@/components/ui/cn';
 import type { SaveState } from '@/components/ui/save-status';
+import { isUnknownOutcomeText, UNKNOWN_SAVE_WORD } from '@/lib/unknown-outcome';
 import { BOOK_RELIABILITY_TEXT, ERROR_TEXT, UNKNOWN_OUTCOME_TEXT } from '@/modules/fulfilment/contracts';
 import { ROUTES } from '@/modules/identity/contracts';
 import type { LatestOutcome } from '../b11/draft-sync';
@@ -48,13 +49,24 @@ export interface CardSaveState {
 export type SendOutcome = UiResult & { card?: CardSaveState };
 
 export const AUTOSAVE_LABEL: Record<AutosaveKey, string> = {
-  customer: 'Customer & trip',
+  customer: 'Customer and trip',
   passengers: 'Passengers',
   fares: 'Total fare per person',
   price: 'Package price',
   billTo: 'Bill To',
   plan: 'Payment plan',
 };
+
+/**
+ * The footer's words for the cards that need a look (pure, unit-tested). A card whose
+ * last save has no known outcome may be stored, so it is never called "Not saved".
+ */
+export function unsavedCardsText(cards: ReadonlyArray<{ label: string; reason: string | null }>): string {
+  const unknown = cards.filter((c) => isUnknownOutcomeText(c.reason));
+  const notSaved = cards.filter((c) => !unknown.includes(c));
+  const line = (word: string, list: ReadonlyArray<{ label: string }>) => (list.length > 0 ? `${word}: ${list.map((c) => c.label).join(', ')}` : '');
+  return [line('Not saved', notSaved), line(UNKNOWN_SAVE_WORD, unknown)].filter(Boolean).join(' · ');
+}
 
 /** The card each key scrolls to ("Go to fix"). */
 export const AUTOSAVE_TARGET: Record<AutosaveKey, string> = {
@@ -338,7 +350,7 @@ export const CARD_LATEST_TEXT = {
   /** W9b on a card. */
   rebased: 'The latest version is loaded and your changes are kept. Press Try again to save them.',
   /** W9c on a card. */
-  changed: 'Someone changed this part after you opened it. Reload the page to see the latest; your typed changes here will be lost.',
+  changed: 'Someone changed this part after you opened it. Reload to see it. What you typed here will be lost.',
 } as const;
 
 /**

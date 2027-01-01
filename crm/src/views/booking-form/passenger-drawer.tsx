@@ -172,12 +172,12 @@ export function draftVersionMove(result: unknown): { from: number; to: number } 
 const IDENTITY_REFS: FieldRef[] = [
   { field: 'dateOfBirth', id: 'pax-dob', label: 'Date of birth: a real date on or before travel.' },
   { field: 'dateOfMarriage', id: 'pax-dom', label: 'Date of marriage: a real date, not before the date of birth.' },
-  { field: 'passengerPhone', id: 'pax-phone', label: 'Phone: 10 digits starting with 6 to 9, or + and the country code.' },
+  { field: 'passengerPhone', id: 'pax-phone', label: '10 digits starting with 6 to 9, or + and country code.' },
   { field: 'passengerEmail', id: 'pax-email', label: 'Check the email address.' },
   { field: 'nationality', id: 'pax-nationality', label: 'Nationality' },
   { field: 'passportNumber', id: 'pax-passport', label: 'Passport number: 6 to 15 letters and digits.' },
   { field: 'passportExpiry', id: 'pax-expiry', label: 'Passport expiry date' },
-  { field: 'passengerPhoneExtra', id: 'pax-phone-extra-1', label: 'Other phones: 10 digits starting with 6 to 9, or + and the country code.' },
+  { field: 'passengerPhoneExtra', id: 'pax-phone-extra-1', label: 'Each phone: 10 digits starting with 6 to 9, or + and country code.' },
 ];
 
 export function PassengerDrawer({
@@ -251,7 +251,7 @@ export function PassengerDrawer({
   }
   async function submitOnce() {
     if (!p.name.trim()) {
-      setNameError('Enter the passenger’s name.');
+      setNameError('Type the passenger’s name.');
       requestAnimationFrame(() => document.getElementById('pax-name')?.focus());
       return;
     }
@@ -287,7 +287,7 @@ export function PassengerDrawer({
         // A partial save ("… save after the database update.") stays on screen so it is read.
         if ('message' in r && typeof r.message === 'string' && /database update/i.test(r.message)) return;
       }
-      toast('Passenger details saved. They are visible only to the people who need them.');
+      toast('Passenger details saved. Only the people who need them can see them.');
       onClose();
     } finally {
       setBusy(false);
@@ -305,7 +305,7 @@ export function PassengerDrawer({
       <DrawerContent className="w-[min(42.5rem,100vw)] max-sm:rounded-none" closeLabel="Close without saving" onEscapeKeyDown={escapeClosesListFirst}>
         <DrawerHeader>
           <DrawerTitle className="m-0 text-lg font-semibold text-ink">Passenger details</DrawerTitle>
-          <DrawerDescription className="sr-only">Edit passenger {rowNo}. Private details are shown only to the people who need them.</DrawerDescription>
+          <DrawerDescription className="sr-only">Edit passenger {rowNo}. Private details show only to the people who need them.</DrawerDescription>
         </DrawerHeader>
         <DrawerBody className="flex flex-col gap-4">
           <form
@@ -320,7 +320,7 @@ export function PassengerDrawer({
           >
             <div className="grid grid-cols-1 gap-4 min-[381px]:grid-cols-2">
               <TextField id="pax-name" name="name" label="Full name" value={p.name} onChange={(x) => setP((s) => ({ ...s, name: x }))} error={nameError} maxLength={120} disabled={!editable} />
-              <Field htmlFor="pax-type" label="Passenger type" hint="Set by the traveller counts.">
+              <Field htmlFor="pax-type" label="Passenger type" hint="Set by the passenger counts.">
                 <Input id="pax-type" readOnly value={TYPE_TEXT[p.type]} aria-describedby={fieldDescribedBy('pax-type', { hint: true })} className="bg-wash text-quiet" />
               </Field>
             </div>
@@ -351,7 +351,7 @@ export function PassengerDrawer({
                 <p className="m-0">
                   {identityLocked
                     ? 'Save the passenger first to add these details.'
-                    : 'Only the people who work on this booking and need them can see these.'}
+                    : 'Only people on this booking who need them can see these.'}
                 </p>
               </div>
               <div className="grid grid-cols-1 gap-4 min-[381px]:grid-cols-2">

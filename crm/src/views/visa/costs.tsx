@@ -30,29 +30,29 @@ export function VisaCostsCard({ ws }: { ws: VisaWorkspace }) {
   const others = cs.travellers.some((t) => otherCostsOf(t));
   const passport = ws.serviceType === 'passport';
   const kind = 'visa' in ws.facts ? `${ws.facts.visa.country} · ${ws.facts.visa.purpose}` : 'Passport';
-  const title = passport ? 'Passport costs per applicant' : 'Visa costs per traveller';
+  const title = passport ? 'Passport costs' : 'Visa costs';
   return (
     <Card>
       <section aria-labelledby={`visa-costs-${ws.taskId}`}>
         <CardHeader>
           <div className="min-w-0">
             <CardTitle id={`visa-costs-${ws.taskId}`}>{title}</CardTitle>
-            <CardDescription>Fees recorded per {passport ? 'applicant' : 'traveller'}. These are costs, not the customer’s price.</CardDescription>
+            <CardDescription>Fees per passenger. These are costs, not the customer’s price.</CardDescription>
           </div>
           <FileText aria-hidden="true" className="size-4 text-faint" />
         </CardHeader>
         {cs.travellers.length === 0 ? (
           <CardBody>
-            <p className="m-0 text-quiet">No fees recorded yet. Fees are recorded when a passenger is marked applied.</p>
+            <p className="m-0 text-quiet">No fees yet. They are added when a passenger is marked applied.</p>
           </CardBody>
         ) : (
           <Table label={`${title} table`} stackOnMobile wrapperClassName="rounded-b-card">
             <TableCaption className="caption-top border-b border-line py-3 text-left font-medium text-copy max-sm:block">
-              {plural(cs.travellers.length, passport ? 'applicant' : 'traveller')} · Company paid {inr(cs.companyTotalPaise, '₹0.00')} · Customer paid directly {inr(cs.customerDirectTotalPaise, '₹0.00')}
+              {plural(cs.travellers.length, 'name')} on record · Company paid {inr(cs.companyTotalPaise, '₹0.00')} · Customer paid directly {inr(cs.customerDirectTotalPaise, '₹0.00')}
             </TableCaption>
             <TableHeader>
               <TableRow className="hover:bg-transparent">
-                <TableHead>{passport ? 'Applicant' : 'Traveller'}</TableHead>
+                <TableHead>Passenger</TableHead>
                 <TableHead>{passport ? 'Service' : 'Visa'}</TableHead>
                 <TableHead numeric>Government fee</TableHead>
                 <TableHead numeric>Service fee</TableHead>
@@ -65,7 +65,7 @@ export function VisaCostsCard({ ws }: { ws: VisaWorkspace }) {
               {cs.travellers.map((t) => (
                 <TableRow key={t.seq}>
                   <TableCell>
-                    <span className="font-semibold wrap-anywhere text-ink">{t.name ?? `Traveller ${t.seq}`}</span>
+                    <span className="font-semibold wrap-anywhere text-ink">{t.name ?? `Passenger ${t.seq}`}</span>
                   </TableCell>
                   <TableCell label={passport ? 'Service' : 'Visa'} className="text-sm">
                     {kind}
@@ -90,7 +90,7 @@ export function VisaCostsCard({ ws }: { ws: VisaWorkspace }) {
         )}
         {cs.taskLevel.length > 0 ? (
           <CardBody className="border-t border-line">
-            <h3 className="m-0 mb-2 text-base font-semibold text-ink">Task-level fees (recorded before per-passenger fees)</h3>
+            <h3 className="m-0 mb-2 text-base font-semibold text-ink">Task fees</h3>
             <ul className="m-0 flex list-none flex-col gap-1 p-0 text-sm">
               {cs.taskLevel.map((f) => (
                 <li key={f.entryId} className="m-0">

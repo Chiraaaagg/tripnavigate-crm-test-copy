@@ -99,9 +99,9 @@ test.describe('Fix batch 1: journey to a stored Submit and the Accounts queue @b
 
     let totalRupees = 0;
     await test.step('step 3: price, Bill To, payment plan, acceptance', async () => {
-      await gotoStep(rec, page, /Price & Bill To/, /\/book\/finish/, 'step 2 → step 3');
+      await gotoStep(rec, page, /Price and Bill To/, /\/book\/finish/, 'step 2 → step 3');
       const price = main.locator('section#price');
-      await price.getByLabel('Adult purchase per person, rupees').fill('20000');
+      await price.getByLabel('Adult cost per person, rupees').fill('20000');
       await price.getByLabel('Adult markup per person, rupees').fill('2000');
       await pillIs(page, 'pill-price', /^saved$/, 30_000);
       const paise = await db(async (c) => (await c.query<{ t: string | null }>(`select c.selling_total_paise::text as t from public.booking_version_commercials c join public.booking_versions v on v.id = c.version_id where v.deal_id = $1 and v.status = 'draft'`, [deal.id])).rows[0]?.t ?? null);
@@ -109,7 +109,7 @@ test.describe('Fix batch 1: journey to a stored Submit and the Accounts queue @b
       expect(totalRupees, 'selling total stored').toBeGreaterThan(0);
 
       const bill = main.locator('section#billTo');
-      await bill.getByRole('button', { name: 'Type the details instead' }).click();
+      await bill.getByRole('button', { name: 'Type details instead' }).click();
       await bill.getByRole('button', { name: 'Use booking contact' }).click();
       await bill.getByLabel('Address', { exact: true }).pressSequentially('1 Synthetic Lane', { delay: 15 });
       await bill.getByLabel('City').fill('Jodhpur');
@@ -133,7 +133,7 @@ test.describe('Fix batch 1: journey to a stored Submit and the Accounts queue @b
         await expect(advanceAsk).toBeHidden();
       }
 
-      await page.getByLabel('Screenshot or PDF of the customer saying yes').setInputFiles({ name: 'synthetic-acceptance.pdf', mimeType: 'application/pdf', buffer: syntheticPdf(`Synthetic acceptance ${tag}`) });
+      await page.getByLabel('Customer’s OK (screenshot or PDF)').setInputFiles({ name: 'synthetic-acceptance.pdf', mimeType: 'application/pdf', buffer: syntheticPdf(`Synthetic acceptance ${tag}`) });
       await expect(page.locator('section#ok')).toContainText('synthetic-acceptance.pdf', { timeout: 30_000 });
       await footerSettled(page);
       rec.facts.readyBeforeSubmit = ((await page.locator('#bf-ready').textContent().catch(() => '')) ?? '').replace(/\s+/g, ' ').slice(0, 600);

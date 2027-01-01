@@ -56,7 +56,7 @@ export type BitrixTab = (typeof BITRIX_TABS)[number];
 
 export const BITRIX_TAB_LABEL: Record<BitrixTab, string> = {
   status: 'Status',
-  deals: 'Which deals come in',
+  deals: 'Incoming Deals',
   switches: 'Switches',
   cleanup: 'Clean-up',
 };
@@ -75,7 +75,7 @@ export function IntegrationNoPermissionView() {
   return (
     <>
       <SettingsSectionHeading>Bitrix connection</SettingsSectionHeading>
-      <p role="status">Only staff who manage the Bitrix connection, and who hold no Purchase role, can open this page.</p>
+      <p role="status">Only Bitrix connection staff with no Purchase role can open this.</p>
     </>
   );
 }
@@ -83,7 +83,7 @@ export function IntegrationNoPermissionView() {
 /** Short words for the one-line summary (the long labels stay on the list and the rows). */
 const COUNT_WORD: Partial<Record<InboxStatus, string>> = {
   pending: 'waiting',
-  processing: 'processing',
+  processing: 'in progress',
   needs_review: 'to review',
   failed: 'failed',
   dead_letter: 'stopped',
@@ -94,7 +94,7 @@ function OpenSyncWork({ status }: { status: IntegrationStatusView }) {
   const counts = STATUS_ORDER.map((s) => ({ status: s, n: status.counts[s] ?? 0 }));
   return (
     <section className="panel" aria-labelledby="counts-heading">
-      <h2 id="counts-heading">Open sync work</h2>
+      <h2 id="counts-heading">Bitrix updates waiting</h2>
       {counts.every((c) => c.n === 0) ? (
         <p className="mb-0" data-slot="open-sync-work-line">
           Nothing open: {counts.map((c) => `${c.n} ${COUNT_WORD[c.status] ?? STATUS_LABEL[c.status].toLowerCase()}`).join(', ')}.
@@ -119,7 +119,7 @@ function AttentionTable({ status, retryInitialState }: { status: IntegrationStat
       <h2 id="attention-heading">Needs attention</h2>
       {status.attention.length === 0 ? (
         <p className="panel" role="status">
-          Nothing needs attention. Deals waiting for review, failed deals and deals that ran out of retries appear here.
+          Nothing needs attention now.
         </p>
       ) : (
         <table className="stack-table attention-table">
@@ -130,7 +130,7 @@ function AttentionTable({ status, retryInitialState }: { status: IntegrationStat
             <tr>
               <th scope="col">Bitrix record</th>
               <th scope="col">Status</th>
-              <th scope="col">What happened and who fixes it</th>
+              <th scope="col">Problem and fix</th>
               <th scope="col">Attempts</th>
               <th scope="col">Received</th>
               <th scope="col">Action</th>
@@ -208,24 +208,23 @@ function ConnectionPanel({
           <strong>Error: </strong>
           {errorCopyFor(providerFailure.lastErrorCode!).sentence} Last failure at {formatIst(providerFailure.lastErrorAt!)}.
           {providerFailure.lastErrorCode === 'provider_auth_failed'
-            ? 'Retries keep failing until an admin replaces the credential; see What needs fixing above.'
-            : `Affected deals are retried automatically; those that run out of retries are listed ${tabbed ? 'on the Clean-up tab' : 'below'}.`}
+            ? 'Tries keep failing until a Super Admin replaces the credential. See What needs fixing above.'
+            : `Affected Deals are tried again automatically. Those that run out of tries are listed ${tabbed ? 'on the Clean-up tab' : 'below'}.`}
         </div>
       ) : null}
       {quiet ? (
         <p className="message info" role="status">
-          The worker is running, but no Bitrix deal has been processed for over {STALE_SYNC_HOURS_PROPOSED} hours. If
-          deals were created in Bitrix since then, check for missed deals.
+          No Bitrix Deal has come in for over {STALE_SYNC_HOURS_PROPOSED} hours. Check
+          for missed Deals.
         </p>
       ) : null}
 
       {!status.configured ? (
         <p>
-          Bitrix events are refused and no deals are created until intake is configured. Setup is done on the server by
-          an administrator; it cannot be changed from this page.
+          No Deals come in until the CRM team sets up Incoming Deals.
         </p>
       ) : health.tone !== 'ok' ? (
-        <p>Deals are not confirmed to be arriving. Each check under Details says what is wrong.</p>
+        <p>Deals may not be arriving. Each check under Details says what is wrong.</p>
       ) : null}
       <SyncAtAGlance status={status} now={now} emailAlertsConfigured={emailAlertsConfigured} />
       <FullCheck check={status.fullCheck} crmDeals={status.crmDeals} />
@@ -236,7 +235,7 @@ function ConnectionPanel({
         {/* S-25: the technical cause (it can name a raw error code) stays under its own closed fold for the CRM team. */}
         {health.detail ? (
           <details>
-            <summary>Details for the CRM team</summary>
+            <summary>Technical details</summary>
             <p className="mb-0">{health.detail}</p>
           </details>
         ) : null}
@@ -245,12 +244,12 @@ function ConnectionPanel({
           <dt>Environment</dt>
           <dd>{ENVIRONMENT_LABEL[status.environment]}</dd>
           <dt>Bitrix portal</dt>
-          <dd>{status.portalDomain ?? 'Not configured'}</dd>
-          <dt>Pilot branch</dt>
-          <dd>{status.pilotBranchName ?? 'Not configured'}</dd>
-          <dt>Bring in deals created on or after</dt>
-          <dd>{status.cutoffAt ? `${formatIst(status.cutoffAt)} (from 00:00 India time)` : 'Not configured'}</dd>
-          <dt>Last deal processed</dt>
+          <dd>{status.portalDomain ?? 'Not set up'}</dd>
+          <dt>Trial branch</dt>
+          <dd>{status.pilotBranchName ?? 'Not set up'}</dd>
+          <dt>Deals created from</dt>
+          <dd>{status.cutoffAt ? `${formatIst(status.cutoffAt)} (from 00:00 India time)` : 'Not set up'}</dd>
+          <dt>Last Deal updated</dt>
           <dd>{status.lastProcessedAt ? formatIst(status.lastProcessedAt) : 'Nothing processed yet'}</dd>
           <dt>Last background update</dt>
           <dd>
@@ -280,7 +279,7 @@ function CleanupPointer({ status }: { status: IntegrationStatusView }) {
   if (rows === 0 && waiting === 0) return null;
   const parts = [
     rows > 0 ? `${rows} ${rows === 1 ? 'item needs' : 'items need'} attention` : null,
-    waiting > 0 ? `${waiting} ${waiting === 1 ? 'deal is' : 'deals are'} waiting for an owner` : null,
+    waiting > 0 ? `${waiting} ${waiting === 1 ? 'Deal is' : 'Deals are'} waiting for a Sales owner` : null,
   ].filter(Boolean);
   return (
     <p className="mb-0" data-slot="bitrix-cleanup-pointer">
@@ -357,13 +356,13 @@ export function IntegrationAdminView({
 
   return (
     <>
-      <SettingsSectionHeading description="New eligible deals created in Bitrix come into this CRM. Bitrix stays the owner of title, stage and salesperson. Nothing is written back to Bitrix and no amounts are brought in.">
+      <SettingsSectionHeading description="New Bitrix Deals come in, and nothing is written back to Bitrix.">
         Bitrix connection
       </SettingsSectionHeading>
 
       {tabbed ? (
         <Tabs
-          label="Bitrix connection sections"
+          label="Bitrix connection"
           variant="pill"
           items={BITRIX_TABS.map((t) => ({
             href: bitrixTabHref(t),
@@ -384,7 +383,7 @@ export function IntegrationAdminView({
 
       {show('deals') ? (
         <>
-          {scope ? <p>Leads from Bitrix come in only when they are on the approved import list below; they are never stored as deals.</p> : null}
+          {scope ? <p>Bitrix Leads come in only from the import list, never as Deals.</p> : null}
           {scope ? <IntakeScopePanel scope={scope} configured={status.configured} now={now} /> : null}
           {scope === null ? <IntakeScopeUnavailable /> : null}
           <SyncScopeSection
@@ -406,7 +405,7 @@ export function IntegrationAdminView({
             <SettingsSectionView
               id="bitrix-switches"
               title="Bitrix switches"
-              description="What the CRM reads from Bitrix, and the one setting that writes to it."
+              description="What the CRM reads from Bitrix, and what writes to it."
               section={switches}
               actions={switchActions}
               // With sub-tabs, "Bring in deals only when won" is shown once: its own card on Which deals come in.
@@ -425,8 +424,8 @@ export function IntegrationAdminView({
           <WaitingForOwner status={status} users={bitrixUsers} />
           {tabbed ? (
             <p className="hint mb-0">
-              Removing deals that are not won is part of “Bring in deals only when won”, on the{' '}
-              <a href={bitrixTabHref('deals')}>Which deals come in</a> tab.
+              Removing Deals that are not won is on the{' '}
+              <a href={bitrixTabHref('deals')}>Incoming Deals</a> tab.
             </p>
           ) : null}
         </>

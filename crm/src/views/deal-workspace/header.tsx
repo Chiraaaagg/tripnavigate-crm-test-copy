@@ -49,11 +49,11 @@ const STATUS_LOOK: Record<DealStatusWord, { tone: StatusTone; icon: LucideIcon }
   'Hotel booking': { tone: 'neutral', icon: Hotel },
   'Could not load': { tone: 'danger', icon: RefreshCw },
   // DA-44 words of the viewer's own task (department roles), and "Booking submitted".
-  'Waiting to be taken': { tone: 'neutral', icon: Hourglass },
+  'Not taken': { tone: 'neutral', icon: Hourglass },
   'In progress': { tone: 'info', icon: PencilLine },
   'Confirmed by supplier': { tone: 'success', icon: CircleCheck },
-  Completed: { tone: 'success', icon: CircleCheck },
-  'Waiting for the Visa desk to start': { tone: 'neutral', icon: Hourglass },
+  Done: { tone: 'success', icon: CircleCheck },
+  'Waiting for Visa': { tone: 'neutral', icon: Hourglass },
   'Booking submitted': { tone: 'neutral', icon: Send },
 };
 
@@ -105,7 +105,7 @@ export function DealWorkspaceHeader({
   startBookingForm?: ReactNode;
   live?: ReactNode;
   currentTab?: DealTab;
-  /** Issues batch 6 (contract 10.5): the "Completed" chip, after the status badge (absent = nothing). */
+  /** Issues batch 6 (contract 10.5): the "Done" chip, after the status badge (absent = nothing). */
   statusExtra?: ReactNode;
 }) {
   const primary = header.primary;
@@ -116,7 +116,7 @@ export function DealWorkspaceHeader({
     <div className="mb-4" data-slot="deal-header">
       <RecordHeader
         className="mb-0"
-        back={{ href: '/app/deals', label: 'Back to deals' }}
+        back={{ href: '/app/deals', label: 'Back to Deals' }}
         recordId={<span className="wrap-anywhere">{header.reference}</span>}
         title={<span className="block wrap-anywhere">{header.title}</span>}
         owner={owner ?? undefined}
@@ -132,7 +132,7 @@ export function DealWorkspaceHeader({
             ) : null}
             {header.testRecord ? (
               <StatusBadge tone="warning" icon={FlaskConical}>
-                Test record (not from Bitrix)
+                Test record
               </StatusBadge>
             ) : null}
             {/* Waiting for an owner is a status word with an icon (never a name). */}
@@ -170,7 +170,7 @@ export function DealWorkspaceHeader({
                 Reason: <span className="wrap-break-word">{header.returnNotice.reason}</span>
               </p>
             ) : header.returnNotice.reasonHidden ? (
-              <p>Accounts did not share the reason for this return with Sales. Ask Accounts what to fix.</p>
+              <p>Accounts gave Sales no reason for this return. Ask Accounts what to fix.</p>
             ) : null}
           </Notice>
         ) : null}
@@ -179,8 +179,8 @@ export function DealWorkspaceHeader({
             {/* DA-29a: with a booking it stays readable; without one, none can be started. */}
             <p>
               {primary?.kind === 'view_booking'
-                ? 'This deal is lost or rejected in Bitrix. You can read the booking; you cannot change it.'
-                : 'This deal is lost or rejected in Bitrix, so a booking cannot be started.'}
+                ? 'Lost or rejected in Bitrix, so the booking is read only.'
+                : 'Lost or rejected in Bitrix, so no booking can start.'}
             </p>
           </Notice>
         ) : null}

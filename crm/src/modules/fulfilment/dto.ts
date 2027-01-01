@@ -119,7 +119,7 @@ function toEvidenceItems(record: BookingPanelRecord): EvidenceItemView[] {
 }
 
 export function toBookingPanelView(viewer: ViewerAccess, deal: BookingDealFacts, record: BookingPanelRecord): BookingPanelView {
-  if (record.dealId !== deal.id) throw new BookingShapeError('booking panel does not belong to this deal');
+  if (record.dealId !== deal.id) throw new BookingShapeError('booking panel does not belong to this Deal');
   const version = record.version;
   if (version?.status === 'confirmed' && (!record.task || !version.confirmedAt)) {
     // Confirmation and task creation are one transaction (§5.1); anything else is not shown as confirmed.
@@ -171,7 +171,7 @@ export function toBookingPanelView(viewer: ViewerAccess, deal: BookingDealFacts,
       state === 'confirmed' && record.task && version?.confirmedAt
         ? {
             at: version.confirmedAt,
-            byName: version.confirmedByName ?? 'Unknown colleague',
+            byName: version.confirmedByName ?? 'Staff not known',
             taskId: record.task.taskId,
             taskStatus: record.task.status,
             taskAssigneeName: record.task.assigneeName,
@@ -598,7 +598,7 @@ function copyChecklist(checklist: IntakeChecklist): IntakeChecklist {
  */
 export function toIntakeView(input: IntakeInputs): IntakeView {
   const { viewer, deal, settings, panel, services, checklist } = input;
-  if (panel.dealId !== deal.id || services.dealId !== deal.id) throw new BookingShapeError('intake reads do not belong to this deal');
+  if (panel.dealId !== deal.id || services.dealId !== deal.id) throw new BookingShapeError('intake reads do not belong to this Deal');
   const version = services.version;
   const isDraft = version?.status === 'draft';
   const canEdit = services.canEdit && isDraft;

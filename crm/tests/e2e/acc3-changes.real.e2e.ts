@@ -82,18 +82,18 @@ test('7. change after confirmation: request → Manager approves → Sales edits
   // Sales owner asks on the Deal page ("Request a change"); the Manager approves (the only approval).
   const so = await session(browser, 'sales', secrets);
   await so.page.goto(ROUTES.deal(dealId, 'services'));
-  await expect(so.page.getByRole('button', { name: 'Request a change' }).first()).toBeVisible();
+  await expect(so.page.getByRole('button', { name: 'Request change' }).first()).toBeVisible();
   const id = await request(dealId, 'change', [v.itemIds[0]!]);
   expect((await crRow(id)).status).toBe('draft');
   await so.page.goto(ROUTES.deal(dealId, 'services'));
-  await expect(so.page.getByRole('button', { name: /^Start the change in the booking for / }).first()).toBeVisible();
+  await expect(so.page.getByRole('button', { name: /^Start change / }).first()).toBeVisible();
 
   // O2: Sales fills the change version (booking form in change mode) and sends it.
   const changeVersion = await openVersion(id);
   await asUser(USERS.sales.id, 'select public.service_item_save($1, $2, $3, $4::jsonb, $5::bigint) as r', [v.itemIds[0], changeVersion, await rvOf(changeVersion),
     JSON.stringify({ ...HOTEL, checkIn: dayFromToday(31), checkOut: dayFromToday(34) }), '400000']);
   await so.page.goto(ROUTES.deal(dealId, 'services'));
-  await expect(so.page.getByRole('link', { name: 'Fill in and send the change' }).first()).toBeVisible();
+  await expect(so.page.getByRole('link', { name: 'Finish change' }).first()).toBeVisible();
   await submit(id, changeVersion, [v.itemIds[0]!]);
   expect((await crRow(id)).status).toBe('requested');
   expect(await reconOf(id)).toEqual([]);
@@ -196,7 +196,7 @@ test('8. add and remove: add a transfer → new task; remove an unbooked activit
   // Add a transfer ("Add a service"): Manager approves; Sales adds it in the change version with the new total and plan; applied → one new task.
   const so = await session(browser, 'sales', secrets);
   await so.page.goto(ROUTES.deal(dealId, 'services'));
-  await expect(so.page.getByRole('button', { name: 'Add a service' }).first()).toBeVisible();
+  await expect(so.page.getByRole('button', { name: 'Add service' }).first()).toBeVisible();
   const add = await request(dealId, 'add_service', [], { changeSummary: 'Synthetic: add an airport transfer' });
   const cvAdd = await openVersion(add);
   const added = await asUser<{ itemId: string; rowVersion: number }>(USERS.sales.id,

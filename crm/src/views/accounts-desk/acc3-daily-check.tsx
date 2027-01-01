@@ -58,7 +58,7 @@ export function Acc3DailyCheckItems({ extra }: { extra: Acc3DailyCheckExtra | nu
     <>
       {extra.billsHeldOverOneWorkingDay !== undefined ? <Item n={extra.billsHeldOverOneWorkingDay} text="Bills held for over one working day" href={BILLS_TO_CHECK_PATH} /> : null}
       {extra.customerMessagesFailedOverOneWorkingDay != null ? (
-        <Item n={extra.customerMessagesFailedOverOneWorkingDay} text="Customer messages failed for over one working day (Sales owners are told on the Deal)" />
+        <Item n={extra.customerMessagesFailedOverOneWorkingDay} text="Customer messages failed for over 1 working day. Sales owners see it on the Deal." />
       ) : null}
       {extra.tallyFileUnmatchedOverOneWorkingDay != null ? <Item n={extra.tallyFileUnmatchedOverOneWorkingDay} text="Tally file entries not matched for over one working day" href="/app/accounts/tally" /> : null}
       {extra.writeOffsToReview !== undefined ? <Item n={extra.writeOffsToReview} text="Write-offs to review" href="/app/accounts/small-balances?preset=needs_review" /> : null}
@@ -68,7 +68,7 @@ export function Acc3DailyCheckItems({ extra }: { extra: Acc3DailyCheckExtra | nu
             <span className="text-sm text-copy">Oldest customer message waiting to send</span>
             <span className="text-lg font-semibold text-ink tabular-nums">
               {queueAgeText(age)}
-              {late ? <span className="ml-1.5 text-sm font-semibold text-status-danger-strong">(late — background jobs may be stuck)</span> : null}
+              {late ? <span className="ml-1.5 text-sm font-semibold text-status-danger-strong">(late, background jobs may be stuck)</span> : null}
             </span>
           </div>
         </li>

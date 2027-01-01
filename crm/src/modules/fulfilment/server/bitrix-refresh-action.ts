@@ -20,24 +20,24 @@ import { type BookingActionResult, type BookingErrorCode, ERROR_TEXT } from '../
 const DealId = z.uuid();
 
 const REFRESH_TEXT = {
-  updated: 'Updated from Bitrix. The trip facts now match the Deal.',
-  unchanged: 'Checked Bitrix. Nothing has changed on this Deal yet. If you have just edited it, wait a few seconds and try again.',
+  updated: 'Updated from Bitrix',
+  unchanged: 'Checked Bitrix. Nothing changed on this Deal. If you just changed it, wait a few seconds and try again.',
   unchangedOutsideSync:
-    'Checked Bitrix, but this Deal is outside what the CRM copies from Bitrix, so nothing was brought in.',
-  tooSoon: 'This Deal was refreshed a moment ago. Try again in {seconds} seconds.',
-  staffLimit: 'You have refreshed from Bitrix 10 times in the last minute. Try again in {seconds} seconds.',
-  syncPaused: 'Bitrix updates are paused by an admin, so this Deal cannot be refreshed now.',
-  switchedOff: 'Reading trip facts from Bitrix is switched off, so this Deal cannot be refreshed now. Ask an admin.',
-  notBitrixDeal: 'This Deal did not come from Bitrix, so there is nothing to refresh.',
-  dealRemoved: 'This Deal is no longer copied from Bitrix, so it cannot be refreshed.',
-  dealNotFound: 'Bitrix cannot find this Deal any more. It may have been deleted, or the CRM may no longer have access. Nothing was changed here.',
-  provider: 'Bitrix did not answer just now. Nothing was changed. Try again in a minute.',
+    'Checked Bitrix. This Deal is outside what the CRM copies, so nothing came in.',
+  tooSoon: 'This Deal was updated a moment ago. Try again in {seconds} seconds.',
+  staffLimit: 'You updated from Bitrix 10 times in the last minute. Try again in {seconds} seconds.',
+  syncPaused: 'A Super Admin paused Bitrix updates, so this Deal cannot update now.',
+  switchedOff: 'Reading trip details from Bitrix is switched off. Ask a Super Admin.',
+  notBitrixDeal: 'This Deal did not come from Bitrix, so there is nothing to update.',
+  dealRemoved: 'This Deal is no longer copied from Bitrix, so it cannot update.',
+  dealNotFound: 'Bitrix cannot find this Deal. It may be deleted, or the CRM has no access.',
+  provider: 'Bitrix did not answer. Try again in a minute.',
   partial:
-    'Bitrix stopped answering part-way, so some details may not be up to date yet. Try again in a minute.',
+    'Bitrix stopped answering, so some details may be old. Try again in a minute.',
   notApplied:
-    'Bitrix answered, but the CRM could not take these details. The Bitrix sync admin can see why. Nothing was changed here.',
-  notConfigured: 'The Bitrix connection is not set up on this server, so nothing was read. Ask an admin.',
-  unconfirmed: 'We could not confirm the refresh. Reload the page to see the latest details.',
+    'Bitrix answered, but the CRM could not use the details. Ask a Super Admin why.',
+  notConfigured: 'Bitrix connection is not set up on this server. Ask a Super Admin.',
+  unconfirmed: 'We could not confirm the Bitrix update. Reload the page to see the latest details.',
 } as const;
 
 function refusal(code: BitrixRefreshRefusal, message: string): BookingActionResult<BitrixRefreshResult> {

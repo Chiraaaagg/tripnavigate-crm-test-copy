@@ -206,7 +206,7 @@ describe('rows per kind keep their existing command and fields', () => {
     expect(r.amount.lines).toEqual(['₹8,400.00 above budget']);
     const own = fareApprovalRow(fareItem({ canApprove: false }), noop);
     expect(own.decidable).toBe(false);
-    expect(own.decision.disabledReason).toMatch(/another Manager decides/);
+    expect(own.decision.disabledReason).toMatch(/Another Manager decides/);
   });
 
   it('trip cancellation charges: cancellationId, rowVersion, decision, reason and requestId; charges kept as the amount', () => {
@@ -219,15 +219,15 @@ describe('rows per kind keep their existing command and fields', () => {
     expect(r.request.sub).toBe('1 service');
     const own = cancellationApprovalRow(cancellation({ canDecide: false }), noop);
     expect(own.decidable).toBe(false);
-    expect(own.decision.disabledReason).toBe('You entered a charge on this trip, so another Manager decides.');
+    expect(own.decision.disabledReason).toBe('You typed a charge on this trip, so another Manager decides.');
   });
 
   it('change after confirmation: changeRequestId and expectedRowVersion, confirm before approve, a note kept on approve', () => {
     const r = changeApprovalRow(CF.ROW_CHANGE, noop, CF.REVIEW_CHANGE);
     expect(r.key).toBe(`change-${CF.ROW_CHANGE.id}`);
     expect(r.decision.fields).toEqual({ changeRequestId: CF.ROW_CHANGE.id, expectedRowVersion: CF.ROW_CHANGE.rowVersion });
-    expect(r.decision.approveConfirm?.confirmLabel).toBe('Approve this version');
-    expect(r.decision.ret?.confirmLabel).toBe('Return to the Sales owner');
+    expect(r.decision.approveConfirm?.confirmLabel).toBe('Approve version');
+    expect(r.decision.ret?.confirmLabel).toBe('Return to Sales');
     expect(r.decision.noteOnApprove).toBe(true);
     expect(r.decidable).toBe(true);
     const own = changeApprovalRow(CF.ROW_SELF, noop);
@@ -289,6 +289,6 @@ describe('Manager · Approvals page (DC5)', () => {
 
   it('the Note words of the Details drawer', () => {
     expect(APPROVAL_TEXT.noteLabel).toBe('Note');
-    expect(APPROVAL_TEXT.noteHint).toBe('Needed to return it (10 to 500 characters). Optional to approve.');
+    expect(APPROVAL_TEXT.noteHint).toBe('Needed to return it, optional to approve. 10 to 500 characters.');
   });
 });

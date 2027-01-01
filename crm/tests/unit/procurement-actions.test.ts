@@ -22,11 +22,13 @@ const rpc = vi.fn();
 const upload = vi.fn();
 const remove = vi.fn();
 const adminFactory = vi.fn();
+// Speed part F: these actions show the change with refresh(), not revalidatePath (spd-cache-refresh.test.ts).
 const revalidatePath = vi.fn();
+const refresh = vi.fn();
 
 vi.mock('@/modules/identity/server/session', () => ({ requireStaff: () => requireStaff() }));
 vi.mock('@/lib/supabase/admin', () => ({ createSupabaseAdminClient: () => adminFactory() }));
-vi.mock('next/cache', () => ({ revalidatePath: (p: string) => revalidatePath(p) }));
+vi.mock('next/cache', () => ({ revalidatePath: (p: string) => revalidatePath(p), refresh: () => refresh() }));
 vi.mock('next/navigation', () => ({
   redirect: (url: string) => {
     throw new Error(`NEXT_REDIRECT ${url}`);
@@ -250,8 +252,8 @@ describe('confirmSupplierAction (retry after a lost response)', () => {
     const result = await actions.confirmSupplierAction(null, form(confirmFields('  SYN-CONF-0001  ')));
     expect(result).toEqual({ ok: true, data: { outcome: 'created' }, message: SUPPLIER_CONFIRM_SUCCESS_TEXT });
     expect(rpc).toHaveBeenCalledWith('purchase_supplier_confirm', { p_task_id: TASK, p_expected_version_no: 1, p_reference: 'SYN-CONF-0001' });
-    expect(revalidatePath).toHaveBeenCalledWith(`/app/purchase/${TASK}`);
-    expect(revalidatePath).toHaveBeenCalledWith('/app/purchase');
+    expect(refresh).toHaveBeenCalledTimes(1);
+    expect(revalidatePath).not.toHaveBeenCalled();
   });
 
   it('a lost response is an unknown outcome (never success, never a database message); the retry answers existing', async () => {
@@ -260,7 +262,7 @@ describe('confirmSupplierAction (retry after a lost response)', () => {
     });
     await expect(actions.confirmSupplierAction(null, form(confirmFields()))).rejects.toThrow(PROCUREMENT_UNKNOWN_OUTCOME_TEXT);
     const retry = await actions.confirmSupplierAction(null, form(confirmFields()));
-    expect(retry).toEqual({ ok: true, data: { outcome: 'existing' }, message: 'The supplier confirmation was already recorded. Nothing changed.' });
+    expect(retry).toEqual({ ok: true, data: { outcome: 'existing' }, message: 'The supplier confirmation was already added. Nothing changed.' });
     expect(rpc).toHaveBeenCalledTimes(2);
     expect(rpc.mock.calls[1]).toEqual(rpc.mock.calls[0]);
   });
@@ -276,12 +278,13 @@ describe('confirmSupplierAction (retry after a lost response)', () => {
     ['not_ready', '55000', true],
     ['over_budget', '55000', false],
     ['procurement_disabled', '55000', false],
-  ] as const)('%s maps to its frozen wording', async (code, state, revalidates) => {
+  ] as const)('%s maps to its frozen wording', async (code, state, refreshes) => {
     rpcReplies({ purchase_supplier_confirm: { error: { code: state, message: code } } });
     const result = await actions.confirmSupplierAction(null, form(confirmFields()));
     // The typed reference comes back so the dialog can show it again (review fix 2).
     expect(result).toEqual({ ok: false, code, message: PROCUREMENT_ERROR_TEXT[code], values: { reference: 'SYN-CONF-0001' } });
-    expect(revalidatePath.mock.calls.length > 0).toBe(revalidates);
+    expect(refresh).toHaveBeenCalledTimes(refreshes ? 1 : 0);
+    expect(revalidatePath).not.toHaveBeenCalled();
   });
 
   it('returns the typed reference on a permission refusal, never other fields', async () => {
@@ -362,8 +365,10 @@ describe('amendment A1 actions (manager decisions, release, reassignment)', () =
     expect(await actions.reassignTaskAction(null, form({ taskId: TASK, expectedAssigneeId: USER, toUserId: TO }))).toMatchObject({
       message: A1_TEXT.reassignDone,
     });
-    expect(rpc).toHaveBeenCalledWith('purchase_task_reassign', { p_task_id: TASK, p_expected_assignee: USER, p_to_user_id: TO });
-    expect(revalidatePath).toHaveBeenCalledWith('/app/purchase');
+    expect(rpc).toHaveBeenCalledWith('purchase_task_reassign', { p_task_id: TASK, p_expected_assignee: USER, p_to_user_id: TO, p_reason: null });
+    // Each of the six answers above refreshes once.
+    expect(refresh).toHaveBeenCalledTimes(6);
+    expect(revalidatePath).not.toHaveBeenCalled();
   });
 
   it('refuses malformed ids and versions without calling the database', async () => {
@@ -393,7 +398,7 @@ describe('amendment A1 actions (manager decisions, release, reassignment)', () =
     expect(await actions.reassignTaskAction(null, form({ taskId: TASK, expectedAssigneeId: USER, toUserId: TO }))).toMatchObject({
       code: 'task_conflict',
     });
-    expect(revalidatePath).toHaveBeenCalledWith(`/app/purchase/${TASK}`);
+    expect(refresh).toHaveBeenCalledTimes(1);
     await expect(actions.releaseTaskAction(null, form({ taskId: TASK }))).rejects.toThrow(PROCUREMENT_UNKNOWN_OUTCOME_TEXT);
   });
 });
@@ -422,8 +427,8 @@ describe('moveFinishedTaskAction (Batch 1 release 1): a booked task moves with a
     rpcReplies({ purchase_task_reassign: [{ data: { taskId: TASK, outcome: 'created' } }, { data: { taskId: TASK, outcome: 'existing' } }] });
     expect(await run({ reason: `  ${REASON}  ` })).toEqual({ ok: true, data: { outcome: 'created' }, message: A1_TEXT.moveDone });
     expect(rpc).toHaveBeenCalledWith('purchase_task_reassign', { p_task_id: TASK, p_expected_assignee: USER, p_to_user_id: TO, p_reason: REASON });
-    expect(revalidatePath).toHaveBeenCalledWith(`/app/purchase/${TASK}`);
-    expect(revalidatePath).toHaveBeenCalledWith('/app/purchase');
+    expect(refresh).toHaveBeenCalledTimes(1);
+    expect(revalidatePath).not.toHaveBeenCalled();
     expect(await run()).toEqual({ ok: true, data: { outcome: 'existing' }, message: A1_TEXT.moveExisting });
   });
 
@@ -441,8 +446,7 @@ describe('moveFinishedTaskAction (Batch 1 release 1): a booked task moves with a
   ] as const)('%s is answered with its own sentence', async (code, sqlState) => {
     rpcReplies({ purchase_task_reassign: { error: { code: sqlState, message: code } } });
     expect(await run()).toMatchObject({ ok: false, code, message: PROCUREMENT_ERROR_TEXT[code] });
-    if (code === 'task_conflict') expect(revalidatePath).toHaveBeenCalledWith(`/app/purchase/${TASK}`);
-    else expect(revalidatePath).not.toHaveBeenCalled();
+    expect(refresh).toHaveBeenCalledTimes(code === 'task_conflict' ? 1 : 0);
   });
 
   it('a lost answer is reported as unknown', async () => {
@@ -465,7 +469,7 @@ describe('the supplier confirmation while an approved change waits (Batch 1 rele
       message: CHANGE_WAITING_TEXT,
       values: { reference: 'SYN-CONF-0001' },
     });
-    expect(revalidatePath).toHaveBeenCalledWith(`/app/purchase/${TASK}`);
+    expect(refresh).toHaveBeenCalledTimes(1);
     expect(await actions.confirmSupplierAction(null, form(confirmFields()))).toMatchObject({ ok: false, code: 'not_ready', message: PROCUREMENT_ERROR_TEXT.not_ready });
   });
 });

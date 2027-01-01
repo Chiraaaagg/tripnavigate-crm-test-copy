@@ -10,6 +10,7 @@ import { BlockedButton, CommandButton, DialogAction } from '@/views/accounts-des
 import type { DeskResult } from '@/views/accounts-desk/desk-kit';
 import { whenText } from '@/views/accounts-desk/labels';
 import { CHANNEL_LABEL, SEND_STATE_WORD, boardingPassDue } from './labels';
+import { flightPassengerName } from '@/modules/flight/status';
 import { BOARDING_PASS_NOT_LINKED_TEXT, VOUCHER_READY_TEXT } from '@/modules/customer-messages/contracts';
 import type { TaskCustomerFiles } from '@/modules/customer-messages/dto';
 import type { BoardingPassSlot, ChannelSendState, TaskCustomerMessageStatus, VoucherFile } from './types';
@@ -37,13 +38,13 @@ import type { BoardingPassSlot, ChannelSendState, TaskCustomerMessageStatus, Vou
 /** Panel words per state of the `sales_sends_voucher` switch (contract 10.4). */
 export const VOUCHER_PANEL_TEXT = {
   off: {
-    description: 'The hotel voucher the customer receives by e-mail and WhatsApp. Upload it, check it, then press “Ready for customer”. The CRM sends it; you see only whether it went.',
-    fold: 'The file is private. It goes to the customer only after you press “Ready for customer”.',
-    okTitle: 'Queued for the customer',
+    description: 'Upload the voucher, check it, then press “Ready for customer”.',
+    fold: 'Private file, sent to the customer only after “Ready for customer”.',
+    okTitle: 'Waiting to send',
   },
   on: {
-    description: 'The hotel voucher Sales sends to the customer once the Deal is fully paid. Upload it, check it, then press “Ready for customer”.',
-    fold: 'The file is private. Sales sends it to the customer after you press “Ready for customer”.',
+    description: 'Upload the hotel voucher, check it, then press “Ready for customer”.',
+    fold: 'Private file. Sales sends it to the customer after “Ready for customer”.',
     /** The whole success line, exactly once (contract 10.4; review M2): no title, no server message. */
     okText: VOUCHER_READY_TEXT.salesSends,
   },
@@ -126,7 +127,7 @@ export function CustomerVoucherPanel({
   preview?: { uploadOpen?: boolean; uploadState?: DeskResult | null; ready?: { evidenceId: string; state: DeskResult } };
 }) {
   const words = salesSends ? VOUCHER_PANEL_TEXT.on : VOUCHER_PANEL_TEXT.off;
-  const block = !supplierConfirmed ? 'Available once the supplier has confirmed this booking.' : !canWork ? 'Only the Purchase person on this task can add the voucher.' : null;
+  const block = !supplierConfirmed ? 'Available once the supplier has confirmed this booking.' : !canWork ? 'Only the Purchase staff on this task can add the voucher.' : null;
   const readyCount = files.filter((f) => f.readyAt).length;
   return (
     <Panel
@@ -138,7 +139,7 @@ export function CustomerVoucherPanel({
       <p className="m-0 text-copy">{words.description}</p>
       {status === 'error' ? (
         <Notice tone="warning" role="status">
-          <p>The send state could not be loaded just now. Reload the page.</p>
+          <p>Send status did not load. Reload the page.</p>
         </Notice>
       ) : null}
       {files.length > 0 ? (
@@ -153,7 +154,7 @@ export function CustomerVoucherPanel({
               {f.readyAt ? (
                 <>
                   <p className="m-0 text-sm text-quiet">
-                    Ready for customer — marked by {f.readyByName ?? 'a Purchase person'} on {whenText(f.readyAt)}
+                    Ready for customer: marked by {f.readyByName ?? 'a Purchase person'} on {whenText(f.readyAt)}
                   </p>
                   <SendState status={status === 'error' ? null : status} evidenceId={f.evidenceId} />
                   {!salesSends && heldForSales.includes(f.evidenceId) && voucherReadyNotSent(f, status) ? (
@@ -196,7 +197,7 @@ export function CustomerVoucherPanel({
         buttonLabel="Upload customer voucher"
         buttonVariant={files.length === 0 ? 'primary' : 'secondary'}
         blockedReason={block}
-        title="Upload the customer voucher"
+        title="Upload customer voucher"
         description={words.fold}
         primaryLabel="Upload"
         pendingLabel="Uploading…"
@@ -240,7 +241,7 @@ export function BoardingPassPanel({
 }) {
   const nowDate = new Date(now);
   const due = slots.filter((s) => boardingPassDue(s.departureAt, s.file !== null, nowDate));
-  const block = !hasTicketBatch ? 'Upload boarding passes after the tickets are confirmed.' : !canWork ? 'Only the Flight person on this task can upload.' : null;
+  const block = !hasTicketBatch ? 'Upload boarding passes after the tickets are confirmed.' : !canWork ? 'Only the Flight staff on this task can upload.' : null;
   const stored = slots.filter((s) => s.file).length;
   return (
     <Panel
@@ -250,14 +251,14 @@ export function BoardingPassPanel({
       description={slots.length === 0 ? 'No flights on this task' : `${stored} of ${slots.length} uploaded`}
     >
       {due.length > 0 ? (
-        <Notice tone="danger" title="Boarding pass due — flight within 24 hours" role="status">
+        <Notice tone="danger" title="Boarding pass due · flight within 24 hours" role="status">
           <p>{due.map((s) => `${s.passengerLabel}, ${s.sectorLabel}`).join('; ')}.</p>
         </Notice>
       ) : null}
-      <p className="m-0 text-copy">Upload each passenger’s boarding pass after web check-in. The CRM sends it to the customer by e-mail and WhatsApp; you see only whether it went.</p>
+      <p className="m-0 text-copy">Upload each passenger’s boarding pass for the CRM to send.</p>
       {status === 'error' ? (
         <Notice tone="warning" role="status">
-          <p>The send state could not be loaded just now. Reload the page.</p>
+          <p>Send status did not load. Reload the page.</p>
         </Notice>
       ) : null}
       {slots.length === 0 ? (
@@ -291,8 +292,8 @@ export function BoardingPassPanel({
                     buttonLabel="Upload boarding pass"
                     buttonVariant={isDue ? 'primary' : 'secondary'}
                     ariaLabel={`Upload boarding pass: ${s.passengerLabel}, ${s.sectorLabel}`}
-                    title={`Boarding pass — ${s.passengerLabel}`}
-                    description={`${s.sectorLabel}. It goes to the customer as soon as it is stored.`}
+                    title={`Boarding pass: ${s.passengerLabel}`}
+                    description={`${s.sectorLabel}. It goes to the customer as soon as it is saved.`}
                     primaryLabel="Upload and send"
                     pendingLabel="Uploading…"
                     action={actions?.upload}
@@ -342,7 +343,7 @@ function TaskFileLine({ f }: { f: TaskFile }) {
     <p className="m-0 flex flex-wrap items-center gap-x-2 text-sm">
       <FileCheck aria-hidden="true" className="size-4 shrink-0 text-faint" />
       <span className="font-medium wrap-anywhere text-ink">{f.fileName}</span>
-      <span className="text-quiet">{f.status === 'stored' && f.storedAt ? `Uploaded ${whenText(f.storedAt)}` : f.status === 'failed' ? 'Upload failed — upload it again' : 'Still uploading'}</span>
+      <span className="text-quiet">{f.status === 'stored' && f.storedAt ? `Uploaded ${whenText(f.storedAt)}` : f.status === 'failed' ? 'Upload failed: upload it again' : 'Still uploading'}</span>
     </p>
   );
 }
@@ -365,25 +366,25 @@ export function TaskBoardingPassPanel({ data, upload, preview }: { data: TaskCus
     return (
       <Panel id="boarding-passes-error" title="Boarding passes" icon={<Plane aria-hidden="true" className="size-4 text-faint" />} description="Could not load">
         <Notice tone="warning" role="status">
-          <p>The boarding passes could not be loaded just now. Nothing was changed. Reload the page.</p>
+          <p>Boarding passes did not load. Nothing was changed. Reload the page.</p>
         </Notice>
       </Panel>
     );
   const byId = new Map(data.files.map((f) => [f.evidenceId, f]));
   const whole = data.files.filter((f) => f.sectorId === null);
   const filled = data.slots.filter((s) => s.evidenceId !== null).length;
-  const block = !data.taskConfirmed ? 'Upload boarding passes after the tickets are confirmed.' : !data.can.upload ? 'Only the Flight person on this task can upload.' : !upload ? 'Not available to you.' : null;
+  const block = !data.taskConfirmed ? 'Upload boarding passes after the tickets are confirmed.' : !data.can.upload ? 'Only the Flight staff on this task can upload.' : !upload ? 'No access.' : null;
   const description =
     data.slots.length > 0 ? `${String(filled)} of ${String(data.slots.length)} uploaded` : whole.filter((f) => f.status === 'stored').length === 0 ? 'None uploaded yet' : `${String(whole.filter((f) => f.status === 'stored').length)} uploaded`;
   const wholeOpen = preview?.open && !preview.slot;
   return (
     <Panel id={`boarding-passes-${data.taskId}`} title="Boarding passes" icon={<Plane aria-hidden="true" className="size-4 text-faint" />} description={description}>
       {data.due ? (
-        <Notice tone="danger" title="Boarding pass due — flight within 24 hours" role="status">
-          <p>Upload the boarding passes after web check-in. The customer is waiting for them.</p>
+        <Notice tone="danger" title="Boarding pass due · flight within 24 hours" role="status">
+          <p>Upload boarding passes after web check-in. The customer is waiting for them.</p>
         </Notice>
       ) : null}
-      <p className="m-0 text-copy">Upload each passenger’s boarding pass after web check-in. The CRM sends it to the customer by e-mail and WhatsApp; you see only whether it went.</p>
+      <p className="m-0 text-copy">Upload each passenger’s boarding pass for the CRM to send.</p>
       {data.slots.length > 0 ? (
         <ul className="m-0 flex list-none flex-col divide-y divide-line p-0" aria-label="Boarding passes per passenger and flight">
           {data.slots.map((s) => {
@@ -392,7 +393,7 @@ export function TaskBoardingPassPanel({ data, upload, preview }: { data: TaskCus
             return (
               <li key={key} className="m-0 flex flex-col gap-2 py-3 first:pt-0">
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                  <p className="m-0 font-semibold wrap-anywhere text-ink">{s.passengerName}</p>
+                  <p className="m-0 font-semibold wrap-anywhere text-ink">{flightPassengerName(s.passengerName)}</p>
                   <p className="m-0 text-sm text-quiet">{s.sectorLabel}</p>
                   {s.evidenceId === null ? <StatusBadge tone="neutral">Not uploaded</StatusBadge> : null}
                 </div>
@@ -402,14 +403,14 @@ export function TaskBoardingPassPanel({ data, upload, preview }: { data: TaskCus
                     <ChannelStates taskId={data.taskId} evidenceId={s.evidenceId} email={s.email} whatsapp={s.whatsapp} />
                   </>
                 ) : block ? (
-                  <BlockedButton label="Upload boarding pass" reason={block} ariaLabel={`Upload boarding pass: ${s.passengerName}, ${s.sectorLabel}`} />
+                  <BlockedButton label="Upload boarding pass" reason={block} ariaLabel={`Upload boarding pass: ${flightPassengerName(s.passengerName)}, ${s.sectorLabel}`} />
                 ) : (
                   <DialogAction
                     buttonLabel="Upload boarding pass"
                     buttonVariant={data.due ? 'primary' : 'secondary'}
-                    ariaLabel={`Upload boarding pass: ${s.passengerName}, ${s.sectorLabel}`}
-                    title={`Boarding pass — ${s.passengerName}`}
-                    description={`${s.sectorLabel}. It goes to the customer as soon as it is stored.`}
+                    ariaLabel={`Upload boarding pass: ${flightPassengerName(s.passengerName)}, ${s.sectorLabel}`}
+                    title={`Boarding pass: ${flightPassengerName(s.passengerName)}`}
+                    description={`${s.sectorLabel}. It goes to the customer as soon as it is saved.`}
                     primaryLabel="Upload and send"
                     pendingLabel="Uploading…"
                     action={upload}
@@ -430,7 +431,7 @@ export function TaskBoardingPassPanel({ data, upload, preview }: { data: TaskCus
       {whole.length > 0 ? (
         <section aria-labelledby={`bp-whole-${data.taskId}`} className="flex flex-col gap-2">
           <h3 id={`bp-whole-${data.taskId}`} className="m-0 text-sm font-semibold text-ink">
-            {data.slots.length > 0 ? 'Files for the whole flight' : 'Boarding passes uploaded'}
+            {data.slots.length > 0 ? 'Whole flight files' : 'Boarding passes uploaded'}
           </h3>
           <ul className="m-0 flex list-none flex-col divide-y divide-line p-0">
             {whole.map((f) => (
@@ -443,13 +444,13 @@ export function TaskBoardingPassPanel({ data, upload, preview }: { data: TaskCus
         </section>
       ) : null}
       {block ? (
-        data.slots.length > 0 ? null : <BlockedButton label="Upload a boarding pass" reason={block} />
+        data.slots.length > 0 ? null : <BlockedButton label="Upload boarding pass" reason={block} />
       ) : (
         <DialogAction
-          buttonLabel={data.slots.length > 0 ? 'Upload one file for the whole flight' : 'Upload a boarding pass'}
+          buttonLabel={data.slots.length > 0 ? 'Upload one file' : 'Upload boarding pass'}
           buttonVariant={data.slots.length > 0 ? 'ghost' : data.due ? 'primary' : 'secondary'}
-          title={data.slots.length > 0 ? 'One file for the whole flight' : 'Upload a boarding pass'}
-          description={data.slots.length > 0 ? 'Use this only when the airline gives one file for every passenger. It goes to the customer as soon as it is stored.' : 'One passenger’s boarding pass. It goes to the customer as soon as it is stored.'}
+          title={data.slots.length > 0 ? 'One file' : 'Upload boarding pass'}
+          description={data.slots.length > 0 ? 'Use only when the airline gives one file for all passengers. It goes to the customer once saved.' : 'One passenger’s boarding pass. It goes to the customer once saved.'}
           primaryLabel="Upload and send"
           pendingLabel="Uploading…"
           action={upload}

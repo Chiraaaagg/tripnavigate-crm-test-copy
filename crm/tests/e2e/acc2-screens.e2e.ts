@@ -54,7 +54,7 @@ async function noHorizontalScroll(page: Page, label: string) {
   expect(sw, `${label}: scrollWidth ${sw} > clientWidth ${cw}`).toBeLessThanOrEqual(cw);
 }
 const pageText = async (page: Page) => (await page.locator('body').innerText()).replace(/\s+/g, ' ');
-const ACCOUNTS_ACTIONS = [/^Release/, /^Pay out/, /^Discard/, /^Cancel document/, /^Replace/, /^Link GST invoice/, /^Record supplier refund/];
+const ACCOUNTS_ACTIONS = [/^Release/, /^Pay (out|and verify)/, /^Discard/, /^Cancel document/, /^Replace/, /^Link GST invoice/, /^Record supplier refund/];
 
 test.describe('Accounts Phase 2 preview states', () => {
   test.skip(STATES.length === 0, 'Track E has not added the acc2-* preview states yet');
@@ -124,7 +124,7 @@ test.describe('Accounts Phase 2 preview states', () => {
       }
     };
     await check(/^acc2-docs-deal-billing-missing$/, /Billing details missing/);
-    await check(/^acc2-docs-deal-flags$/, /Replaced by|Booking changed since release|Payment reversed/);
+    await check(/^acc2-docs-deal-flags$/, /Replaced by|Booking changed|Payment reversed/);
     await check(/^acc2-docs-deal-stale$/, /Refresh/);
     await check(/^acc2-docs-deal-off$/, /not switched on/i);
     await check(/^acc2-refund-deal-off$/, /not switched on/i);

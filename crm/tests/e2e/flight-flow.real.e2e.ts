@@ -502,7 +502,7 @@ test.describe('Flight department: real end-to-end flow (Flight build)', () => {
         // Declutter DC3: the queue row takes the Deal's flights in one press and opens the Work tab
         // (the flight-only Deal in step 9 is taken from the workspace header instead).
         await expect(row).not.toContainText('Payment needed');
-        await row.getByRole('button', { name: `Take flights of ${pkg.dealRef}` }).click();
+        await row.getByRole('button', { name: `Take task flights of ${pkg.dealRef}` }).click();
         await expect(page).toHaveURL(new RegExp(`/app/flight/deals/${pkg.dealId}\\?tab=work`), { timeout: 30_000 });
         await expect.poll(async () => db(async (c) => (await c.query<{ n: number }>(
           `select count(*)::int as n from public.fulfilment_tasks where deal_id = $1 and department = 'flight' and status = 'in_progress' and assignee_user_id = $2`,
@@ -519,7 +519,7 @@ test.describe('Flight department: real end-to-end flow (Flight build)', () => {
       await stepRun('2 · type the return sectors from the screenshot; fill the missing onward flight number', async () => {
         const page = F.page;
         await page.goto(workspace(pkg.dealId));
-        const shotRegion = page.getByRole('region', { name: /^Sectors from the screenshot/ }).first();
+        const shotRegion = page.getByRole('region', { name: /^Sectors · / }).first();
         // The grid opens with one empty sector row (wait for it rather than adding a second one).
         await expect(shotRegion.getByLabel('Date', { exact: true }).first()).toBeVisible();
         await shotRegion.getByLabel('Date', { exact: true }).first().fill('15 Dec 26');
@@ -550,11 +550,11 @@ test.describe('Flight department: real end-to-end flow (Flight build)', () => {
         await details.getByLabel('Dep time', { exact: true }).fill('18:20');
         await details.getByLabel('Arr time', { exact: true }).fill('19:35');
         // Prototype bug fixed (FV:2252): the passenger choice is part of the form.
-        const who = page.getByRole('group', { name: /^Travellers who move/ });
+        const who = page.getByRole('group', { name: /^Passengers who move/ });
         await expect(who.getByRole('checkbox')).not.toHaveCount(0);
         await who.getByRole('checkbox', { name: new RegExp(`^${traveller}`) }).check();
-        await page.getByLabel('Remark', { exact: true }).fill('Synthetic: customer asked for the evening flight');
-        await page.getByRole('button', { name: 'Send to Sales for approval' }).click();
+        await page.getByLabel('Remarks', { exact: true }).fill('Synthetic: customer asked for the evening flight');
+        await page.getByRole('button', { name: 'Send to Sales' }).click();
         await expect.poll(async () => db(async (c) => (await c.query<{ n: number }>(
           `select count(*)::int as n from public.flight_sectors where deal_id = $1 and flight_no = $2 and status = 'pending'`, [pkg.dealId, flightNo])).rows[0]!.n),
         { timeout: 30_000 }).toBe(1);
@@ -589,16 +589,16 @@ test.describe('Flight department: real end-to-end flow (Flight build)', () => {
       await stepRun('4 · passenger itinerary for traveller 3 -> approved', async () => {
         const page = F.page;
         await page.goto(workspace(pkg.dealId));
-        await page.getByRole('button', { name: 'New itinerary for one traveller' }).first().click();
+        await page.getByRole('button', { name: 'New itinerary' }).first().click();
         const dialog = page.getByRole('dialog');
-        await dialog.getByLabel('Traveller', { exact: true }).selectOption({ index: await optionIndex(dialog.getByLabel('Traveller', { exact: true }), 'Synthetic Traveller Three') });
+        await dialog.getByLabel('Passenger', { exact: true }).selectOption({ index: await optionIndex(dialog.getByLabel('Passenger', { exact: true }), 'Synthetic Traveller Three') });
         // The new itinerary starts from the traveller's current flights: keep one row and retype it.
-        await expect(dialog.getByLabel('From', { exact: true }).or(dialog.getByRole('button', { name: 'Add a flight' })).first()).toBeVisible();
-        if ((await dialog.getByLabel('From', { exact: true }).count()) === 0) await dialog.getByRole('button', { name: 'Add a flight' }).click();
+        await expect(dialog.getByLabel('From', { exact: true }).or(dialog.getByRole('button', { name: 'Add flight' })).first()).toBeVisible();
+        if ((await dialog.getByLabel('From', { exact: true }).count()) === 0) await dialog.getByRole('button', { name: 'Add flight' }).click();
         while ((await dialog.getByRole('button', { name: /^Remove flight \d+$/ }).count()) > 1) {
           await dialog.getByRole('button', { name: /^Remove flight \d+$/ }).last().click();
         }
-        const row = dialog.getByRole('group', { name: 'Flight 1 of the new itinerary' });
+        const row = dialog.getByRole('group', { name: 'Flight 1' });
         await row.getByLabel('Date', { exact: true }).fill('10 Dec 26');
         await row.getByLabel('Flight no.', { exact: true }).fill('6E 505');
         await row.getByLabel('From', { exact: true }).fill('JDH');
@@ -606,8 +606,8 @@ test.describe('Flight department: real end-to-end flow (Flight build)', () => {
         // 12.3: the time box takes "07:05 pm" (8 characters).
         await row.getByLabel('Dep time', { exact: true }).fill('07:05 pm');
         await row.getByLabel('Arr time', { exact: true }).fill('09:15 pm');
-        await dialog.getByLabel('Remark', { exact: true }).fill('Synthetic: direct flight for traveller three');
-        await dialog.getByRole('button', { name: 'Send to Sales for approval' }).click();
+        await dialog.getByLabel('Remarks', { exact: true }).fill('Synthetic: direct flight for traveller three');
+        await dialog.getByRole('button', { name: 'Send to Sales' }).click();
         await expect.poll(async () => db(async (c) => (await c.query<{ s: string }>(
           `select status as s from public.flight_changes where deal_id = $1 and kind = 'passenger_itinerary'`, [pkg.dealId])).rows[0]?.s), { timeout: 30_000 }).toBe('pending');
         // Pending passenger itinerary is reflected in "x of y" (12.3).
@@ -642,7 +642,7 @@ test.describe('Flight department: real end-to-end flow (Flight build)', () => {
         await page.goto(workspace(pkg.dealId));
         // Traveller 1 is on AI 470 and AI 883; traveller 2 on AI 472 (approved) and AI 883: tick the three flights.
         for (const flightNo of ['AI 470', 'AI 472', 'AI 883']) {
-          await page.getByRole('checkbox', { name: new RegExp(`^Select .*${flightNo}.* for Confirm tickets$`) }).first().check();
+          await page.getByRole('checkbox', { name: new RegExp(`^Choose .*${flightNo}.* for Confirm tickets$`) }).first().check();
         }
         const open = page.locator('main').getByRole('button', { name: /^Confirm tickets/ }).first();
         await dialogKeyboard(page, open, 'Confirm tickets popup');
@@ -659,7 +659,7 @@ test.describe('Flight department: real end-to-end flow (Flight build)', () => {
         // The popup opens with one line per traveller still to ticket; remove line 2 and use "+" to copy line 1
         // (same PNRs, next ticket number, next traveller).
         await popup.getByRole('button', { name: 'Remove line 2' }).click();
-        await popup.getByRole('button', { name: 'Copy line 1 for the next passenger' }).click();
+        await popup.getByRole('button', { name: 'Copy line 1 to next passenger' }).click();
         await expect(popup.getByLabel('Ticket number', { exact: true }).nth(1)).toHaveValue(TICKET_2);
         const second = popup.getByLabel('Passenger', { exact: true }).nth(1);
         if (!(await second.locator('option:checked').innerText()).includes('Synthetic Traveller Two')) {
@@ -669,9 +669,9 @@ test.describe('Flight department: real end-to-end flow (Flight build)', () => {
         // Package Deal: no Markup / Discount fields (D4).
         await expect(popup.getByLabel('Markup', { exact: true })).toHaveCount(0);
         await expect(popup.getByLabel('Discount', { exact: true })).toHaveCount(0);
-        await expect(popup.getByRole('region', { name: 'Budget check' })).toContainText(/Above the approved budget by ₹/, { timeout: 20_000 });
+        await expect(popup.getByRole('region', { name: 'Budget check' })).toContainText(/Above budget by ₹/, { timeout: 20_000 });
         await a11yBothWidths(page, 'Confirm tickets popup', { include: '[role="dialog"]', shotName: 'popup-over-budget' });
-        await popup.getByRole('button', { name: 'Ask the Manager to approve' }).click();
+        await popup.getByRole('button', { name: 'Send to Manager' }).click();
         await expect.poll(async () => db(async (c) => (await c.query<{ s: string }>(
           `select status as s from public.flight_fare_approvals where deal_id = $1 order by approval_no desc limit 1`, [pkg.dealId])).rows[0]?.s), { timeout: 30_000 }).toBe('pending');
         M = await signIn(browser, 'manager', secrets.manager);
@@ -682,20 +682,20 @@ test.describe('Flight department: real end-to-end flow (Flight build)', () => {
         const costs = M.page.locator('main section[data-group="costs"]');
         const fares = costs.getByRole('row').filter({ hasText: pkg.dealRef }).filter({ hasText: 'Flight fares' }).first();
         await expect(fares).toBeVisible();
-        await expect(fares).toContainText(/above budget/);
+        await expect(fares).toContainText(/above budget/i);
         await a11yBothWidths(M.page, 'Manager Approvals', { shotName: 'manager-approvals' });
         await fares.getByRole('button', { name: `Approve flight fares for ${pkg.dealRef}` }).click();
         await expect.poll(async () => db(async (c) => (await c.query<{ s: string }>(
           `select status as s from public.flight_fare_approvals where deal_id = $1 order by approval_no desc limit 1`, [pkg.dealId])).rows[0]?.s), { timeout: 30_000 }).toBe('approved');
         // The popup reopens with the approved fares; the ticket identifiers are typed again (not part of the approval).
         await page.goto(workspace(pkg.dealId));
-        await page.getByRole('button', { name: /^Confirm with the approved fares/ }).click();
+        await page.getByRole('button', { name: /^Use approved fares/ }).click();
         const again = page.getByRole('dialog');
         await expect(again.getByLabel('Passenger', { exact: true })).toHaveCount(2);
         await fillLine(again, 0, 'Synthetic Traveller One', { crs: 'Amadeus', crsPnr: 'CRS123', pnr: PNR.toLowerCase(), ticket: TICKET_1 });
         await fillLine(again, 1, 'Synthetic Traveller Two', { crs: 'Amadeus', crsPnr: 'CRS123', pnr: PNR.toLowerCase(), ticket: TICKET_2 });
         // Wait for the live budget check to recognise the approval (the fare preview is asynchronous).
-        await expect(again.getByRole('region', { name: 'Budget check' })).toContainText('The Manager approved these fares', { timeout: 20_000 });
+        await expect(again.getByRole('region', { name: 'Budget check' })).toContainText('Fares approved by Manager', { timeout: 20_000 });
         await again.getByRole('button', { name: 'Confirm tickets' }).click();
         await expect.poll(async () => db(async (c) => (await c.query<{ n: number }>(
           'select count(*)::int as n from public.flight_ticket_batches where deal_id = $1', [pkg.dealId])).rows[0]!.n), { timeout: 30_000 }).toBe(1);
@@ -714,16 +714,16 @@ test.describe('Flight department: real end-to-end flow (Flight build)', () => {
         // Issues batch 3, item 24: the "Fare payment" section of "Finish this flight".
         const card = page.getByRole('region', { name: 'Fare payment' });
         await expect(card).toBeVisible();
-        await expect(card).toContainText('Approved budget');
-        await expect(page.locator('main').getByRole('button', { name: /^(Record direct payment|Raise payment request)/ })).toHaveCount(0);
+        await expect(card).toContainText('Budget');
+        await expect(page.locator('main').getByRole('button', { name: /^(Record direct payment|Request payment)/ })).toHaveCount(0);
         const flightPaid = async () => db(async (c) => (await c.query<{ live: number; voided: number }>(
           `select count(*) filter (where voided_at is null)::int as live, count(*) filter (where voided_at is not null)::int as voided
            from public.supplier_payments_made where deal_id = $1 and department = 'flight'`, [pkg.dealId])).rows[0]!);
         const record = async (opts: { proofFile?: string; reference?: string; how: string; shotName?: string }) => {
-          const open = card.getByRole('button', { name: 'Record a payment made' });
+          const open = card.getByRole('button', { name: 'Record payment made' });
           if (opts.shotName) await dialogKeyboard(page, open, 'Payments made drawer');
           await open.click();
-          const drawer = page.getByRole('dialog', { name: 'Record a payment made' });
+          const drawer = page.getByRole('dialog', { name: 'Record payment made' });
           await expect(drawer).toBeVisible();
           // "Paid to" starts on the supplier of the ticket batch.
           await expect(drawer.getByLabel('Paid to')).toHaveValue(/[0-9a-f-]{36}/);
@@ -756,10 +756,10 @@ test.describe('Flight department: real end-to-end flow (Flight build)', () => {
         expect(salesOpen.status(), 'Sales owner cannot open the payment proof').toBe(404);
         expect(salesOpen.headers()['location']).toBeUndefined();
         // Cancel the entry with a reason (10 to 300 characters): it stays in the list, marked cancelled.
-        await card.locator('summary', { hasText: 'Cancel this entry' }).first().click();
-        const voidForm = card.getByRole('form', { name: /^Cancel this entry:/ }).first();
+        await card.locator('summary', { hasText: 'Cancel entry' }).first().click();
+        const voidForm = card.getByRole('form', { name: /^Cancel entry:/ }).first();
         await voidForm.getByLabel('Why is this entry cancelled?').fill('Synthetic: recorded against the wrong card');
-        await voidForm.getByRole('button', { name: 'Cancel this entry' }).click();
+        await voidForm.getByRole('button', { name: 'Cancel entry' }).click();
         await expect.poll(flightPaid, { timeout: 30_000 }).toEqual({ live: 0, voided: 1 });
         await page.reload();
         await expect(card).toContainText('Cancelled');
@@ -811,7 +811,7 @@ test.describe('Flight department: real end-to-end flow (Flight build)', () => {
           [pkg.dealId])).rows[0]!.n);
         for (let i = 0; i < 3 && (await lagging()) > 0; i += 1) {
           const n = await lagging();
-          await page.getByRole('button', { name: 'Apply the new booking' }).first().click();
+          await page.getByRole('button', { name: 'Apply new booking' }).first().click();
           await expect.poll(lagging, { timeout: 30_000 }).toBeLessThan(n);
           await page.reload();
         }
@@ -840,7 +840,7 @@ test.describe('Flight department: real end-to-end flow (Flight build)', () => {
         // E-tickets.
         await page.goto(workspace(pkg.dealId));
         await page.locator('#eticket input[type="file"]').setInputFiles(pdf('e-ticket'));
-        await page.getByRole('button', { name: 'Attach selected files' }).click();
+        await page.getByRole('button', { name: 'Upload selected files' }).click();
         await expect.poll(async () => db(async (c) => (await c.query<{ n: number }>(
           `select count(*)::int as n from public.department_evidence where task_id = any($1::uuid[]) and kind = 'e_ticket' and status = 'stored'`, [pkg.flightTasks])).rows[0]!.n),
         { timeout: 30_000 }).toBeGreaterThan(0);
@@ -851,7 +851,7 @@ test.describe('Flight department: real end-to-end flow (Flight build)', () => {
           const confirmDialog = page.getByRole('dialog');
           // Lead UI review (5 Nov 2026): the dialog opens on Cancel.
           await expect(confirmDialog.getByRole('button', { name: 'Cancel' })).toBeFocused();
-          await expect(confirmDialog).toContainText('Sales and Accounts see that the tickets are issued. Ticket details stay correctable with a reason.');
+          await expect(confirmDialog).toContainText('Sales and Accounts see that the tickets are issued.');
           await expect(confirmDialog).not.toContainText(/Sector \d/);
           await confirmDialog.getByRole('button', { name: 'Mark flight done' }).click();
           await expect(page.locator('main')).toContainText('Done · ticket issued', { timeout: 30_000 });
@@ -877,21 +877,21 @@ test.describe('Flight department: real end-to-end flow (Flight build)', () => {
       await stepRun('9 · flight-only Deal: markup/discount, Save and apply, payment made recorded under "Payments made"', async () => {
         const page = F.page;
         await page.goto(workspace(fo.dealId, 'details'));
-        await page.getByRole('button', { name: 'Take these flights' }).click();
+        await page.getByRole('button', { name: 'Take task' }).click();
         await expect.poll(async () => db(async (c) => (await c.query<{ n: number }>(
           `select count(*)::int as n from public.fulfilment_tasks where deal_id = $1 and department = 'flight' and status = 'in_progress'`, [fo.dealId])).rows[0]!.n),
         { timeout: 30_000 }).toBe(1);
         await page.goto(workspace(fo.dealId));
         await page.getByRole('button', { name: /^Alternate .*AI 470/ }).first().click();
-        await page.getByRole('group', { name: /^Travellers who move/ }).getByRole('checkbox', { name: /^Synthetic Traveller One/ }).check();
+        await page.getByRole('group', { name: /^Passengers who move/ }).getByRole('checkbox', { name: /^Synthetic Traveller One/ }).check();
         await page.getByRole('group', { name: 'New flight details' }).getByLabel('Flight no.', { exact: true }).fill('AI 476');
-        await page.getByLabel('Remark', { exact: true }).fill('Synthetic: earlier connection');
+        await page.getByLabel('Remarks', { exact: true }).fill('Synthetic: earlier connection');
         await page.getByRole('button', { name: 'Save and apply' }).click();
         await expect.poll(async () => db(async (c) => (await c.query<{ s: string; k: string }>(
           `select status as s, decider_kind as k from public.flight_changes where deal_id = $1`, [fo.dealId])).rows[0]), { timeout: 30_000 })
           .toEqual({ s: 'approved', k: 'flight_owner' });
         await page.goto(workspace(fo.dealId));
-        await page.getByRole('checkbox', { name: /^Select .*AI 476.* for Confirm tickets$/ }).first().check();
+        await page.getByRole('checkbox', { name: /^Choose .*AI 476.* for Confirm tickets$/ }).first().check();
         await page.locator('main').getByRole('button', { name: /^Confirm tickets/ }).first().click();
         const popup = page.getByRole('dialog');
         const supplier = popup.getByLabel('Paid to (airline or consolidator)');
@@ -904,13 +904,13 @@ test.describe('Flight department: real end-to-end flow (Flight build)', () => {
         { timeout: 30_000 }).toBe(1);
         await page.reload();
         // Declutter DC3: no direct payment or payment request any more; the fare paid is recorded under "Payments made".
-        await expect(page.locator('main').getByRole('button', { name: /^(Record direct payment|Raise payment request)/ })).toHaveCount(0);
+        await expect(page.locator('main').getByRole('button', { name: /^(Record direct payment|Request payment)/ })).toHaveCount(0);
         // Issues batch 3, item 24: the "Fare payment" section of "Finish this flight".
         const card = page.getByRole('region', { name: 'Fare payment' });
-        await expect(card).toContainText('Approved budget');
+        await expect(card).toContainText('Budget');
         await expect(card).toContainText('Nothing paid yet');
-        await card.getByRole('button', { name: 'Record a payment made' }).click();
-        const drawer = page.getByRole('dialog', { name: 'Record a payment made' });
+        await card.getByRole('button', { name: 'Record payment made' }).click();
+        const drawer = page.getByRole('dialog', { name: 'Record payment made' });
         await expect(drawer.getByLabel('Paid to')).toHaveValue(/[0-9a-f-]{36}/);
         await drawer.getByLabel('Amount (₹)').fill('2500');
         await drawer.getByLabel('Paid on').fill(istToday());

@@ -86,10 +86,10 @@ describe('step 2 rules', () => {
   });
   it('chips list named passengers only, with the unnamed line (D4)', () => {
     expect(chipPeople([...travellers, { seq: 4, fullName: ' ', type: 'adult' as const }]).map((p) => p.label)).toEqual(['Traveller A', 'Traveller B', 'Child C']);
-    expect(unnamedLine(5, 3)).toBe('2 travellers not named yet. Name them in step 1.');
+    expect(unnamedLine(5, 3)).toBe('2 passengers not named yet. Name them in step 1.');
     expect(unnamedLine(3, 3)).toBeNull();
-    expect(travText([1, 2, 3], 3)).toBe('All 3 travellers');
-    expect(travText([1], 3)).toBe('1 traveller');
+    expect(travText([1, 2, 3], 3)).toBe('All 3 passengers');
+    expect(travText([1], 3)).toBe('1 passenger');
   });
   it('requests read "for <name>" and fall back to the stored text', () => {
     expect(requestText({ requestItems: [{ text: 'Baby cot', forSeq: 3 }, { text: 'Early check-in', forSeq: null }] }, 'specialRequests', travellers)).toBe('Baby cot (Child C), Early check-in');
@@ -151,13 +151,13 @@ describe('cards that save themselves: their checks', () => {
     expect(customerIssues(customer(), null)).toEqual([]);
     // DC2 (owner 24 Nov): the contact tick is gone, so a filled card has no tick issue.
     expect(customerIssues(customer(), null).some((t) => /tick/i.test(t))).toBe(false);
-    expect(customerIssues(customer({ adults: '' }), null)[0]).toBe('Enter the number of adults.');
-    expect(customerIssues(customer({ mobile: '', email: '' }), null)[0]).toBe('Enter a mobile number or email.');
+    expect(customerIssues(customer({ adults: '' }), null)[0]).toBe('Type the number of adults.');
+    expect(customerIssues(customer({ mobile: '', email: '' }), null)[0]).toBe('Type a phone number or email.');
     expect(postedTotal(customer(), null)).toBe('3');
   });
   it('price card is blocked until step 1 is saved and children are split (change 8)', () => {
     const party = { total: 3, children: 1, infants: 0, adults: 2 };
-    expect(priceBlock(party, false, [])).toBe('Save step 1 first. Prices follow the saved traveller counts.');
+    expect(priceBlock(party, false, [])).toBe('Save step 1 first, as prices follow the saved passenger counts.');
     expect(priceBlock(party, true, [{ category: 'child_bed', quantity: '0', purchase: '', markup: '', sale: '' }])).toBe('Split all 1 child into with bed or without bed.');
     expect(priceBlock(party, true, [{ category: 'child_bed', quantity: '1', purchase: '', markup: '', sale: '' }])).toBeNull();
   });

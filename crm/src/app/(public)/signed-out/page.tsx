@@ -17,7 +17,7 @@ export default async function SignedOutPage({
     return (
       <AuthCard title="Sign-out not confirmed">
         <div className="message error" role="alert">
-          <strong>Error: </strong>The sign-in service could not confirm signing you out, so this browser may still be
+          <strong>Error: </strong>Sign-out was not confirmed. This browser may still be
           signed in.
           <ul className="mb-0">
             <li>Go back and use “Sign out” again, or</li>
@@ -25,33 +25,32 @@ export default async function SignedOutPage({
           </ul>
         </div>
         <Link className="button secondary" href="/app">
-          Back to the CRM
+          Back to Home
         </Link>
       </AuthCard>
     );
   }
   return (
-    <AuthCard title="You have signed out">
+    <AuthCard title="Signed out">
       {providerFailed ? (
         <div className="message error" role="alert">
-          <strong>Error: </strong>Database access to CRM data was revoked for all of your sessions, but the sign-in
-          service could not confirm signing out your other devices.
+          <strong>Error: </strong>CRM access is closed on all your devices. Sign-out on your other
+          devices was not confirmed.
           <ul className="mb-0">
-            <li>Sign in again and use “Sign out of all devices” again, or</li>
-            <li>contact your administrator.</li>
+            <li>Sign in again and use “Sign out everywhere” again, or</li>
+            <li>contact a Super Admin.</li>
           </ul>
         </div>
       ) : (
         <div className="message success" role="status">
           {global
-            ? 'You have been signed out here and on every other device.'
-            : 'You have been signed out on this device.'}
+            ? 'Signed out on every device.'
+            : 'Signed out on this device.'}
         </div>
       )}
       {global ? (
         <p>
-          Other devices lose access to CRM data at their next request and must sign in again with your password and
-          authenticator app.
+          Other devices lose CRM access and must sign in again.
         </p>
       ) : null}
       <p>If you use a shared computer, close the browser window as well.</p>

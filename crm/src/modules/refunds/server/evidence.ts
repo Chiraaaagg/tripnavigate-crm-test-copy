@@ -102,7 +102,7 @@ function filePage(status: 404 | 503, title: string, text: string): Response {
 }
 
 const notFound = () => filePage(404, 'File not available', 'This file does not exist or you cannot open it.');
-const unavailable = () => filePage(503, 'File not available right now', 'The file could not be opened right now. Go back and open it again.');
+const unavailable = () => filePage(503, 'File not available', 'The file could not be opened right now. Go back and open it again.');
 
 const REFUSAL_STATES = new Set(['42501', 'P0002', '55000']);
 

@@ -17,7 +17,7 @@ import { requireStaff } from '@/modules/identity/server/session';
 import { dealOwnerText } from '@/views/deal-labels';
 import { IntakeNotAvailableView, IntakeScreen } from '@/views/intake-views';
 
-export const metadata: Metadata = { title: 'Confirmed booking intake' };
+export const metadata: Metadata = { title: 'Booking details' };
 
 /**
  * SCR-INTAKE (B1; B1.1 redirects editors to Book now). The intake read and the deal read run together under the
@@ -43,7 +43,7 @@ export default async function IntakePage({ params }: { params: Promise<{ id: str
     ? view
     : { ...view, canEdit: false, canConfirm: false, confirmBlockedReason: INTAKE_DISABLED_TEXT, services: { ...view.services, canEdit: false, canConfirm: false } };
   return (
-    <WorkErrorBoundary title="Confirmed booking intake">
+    <WorkErrorBoundary title="Booking details">
       <IntakeScreen
         view={shown}
         ownerText={dealOwnerText(deal)}

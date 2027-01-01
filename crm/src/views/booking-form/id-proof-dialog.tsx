@@ -6,6 +6,7 @@ import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { cn, focusRing } from '@/components/ui/cn';
 import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { isUnknownOutcome } from '@/lib/unknown-outcome';
 import { EVIDENCE_MIME_TYPES, ID_PROOF_TEXT, type BookTravellerView } from '@/modules/fulfilment/contracts';
 import { ID_PROOF_FIELD } from '@/modules/fulfilment/b11-forms';
 import { guard } from '../booking-forms';
@@ -73,7 +74,7 @@ export function IdProofDialog({
   const attach = async () => {
     if (busy) return;
     if (!agree) {
-      setProblem('Tick the customer’s agreement first. Nothing was uploaded.');
+      setProblem('Tick the customer\'s agreement first. Nothing was uploaded.');
       requestAnimationFrame(() => document.getElementById('idp-agree')?.focus());
       return;
     }
@@ -88,7 +89,7 @@ export function IdProofDialog({
       return;
     }
     if (files.length > left) {
-      setProblem(`${left} of ${max} files left. Choose fewer files. Nothing was uploaded.`);
+      setProblem(`${left} of ${max} files left. Nothing was uploaded, so choose fewer files.`);
       return;
     }
     setBusy(true);
@@ -106,8 +107,10 @@ export function IdProofDialog({
         if (!r.ok) {
           // Say exactly what happened to each file; the failed and untried files stay chosen.
           const untried = files.slice(i + 1).map((x) => x.name);
+          // A lost answer is not a refusal: the file may be stored, so nothing says "not uploaded".
+          const unknown = isUnknownOutcome(r);
           setProblem(
-            [attached.length > 0 ? `Attached: ${attached.join(', ')}.` : 'Nothing was attached.', `Not attached: ${file.name} (${refusalReason(r)})`, untried.length > 0 ? `Not tried yet: ${untried.join(', ')}.` : '', 'The files not attached are still chosen: fix the problem and attach again.']
+            [attached.length > 0 ? `Uploaded: ${attached.join(', ')}.` : unknown ? '' : 'Nothing was uploaded.', unknown ? `${file.name}: ${refusalReason(r)}` : `Not uploaded: ${file.name} (${refusalReason(r)})`, untried.length > 0 ? `Not tried yet: ${untried.join(', ')}.` : '', unknown ? '' : 'Files not uploaded are still chosen. Fix the problem and upload again.']
               .filter(Boolean)
               .join(' '),
           );
@@ -119,7 +122,7 @@ export function IdProofDialog({
       }
       setFiles([]);
       if (!serverRefreshes) router.refresh();
-      toast('ID proof attached.');
+      toast('ID proof uploaded.');
       onClose();
     } finally {
       setBusy(false);
@@ -173,7 +176,7 @@ export function IdProofDialog({
                 className={cn('block w-full text-base text-ink file:mr-3 file:cursor-pointer file:rounded-control file:border file:border-line-strong file:bg-card file:px-3 file:py-1.5 file:font-semibold file:text-ink', focusRing)}
               />
               {files.length > 0 ? (
-                <ul className="m-0 flex list-none flex-col gap-1 p-0 text-sm text-copy" aria-label="Chosen files, not attached yet">
+                <ul className="m-0 flex list-none flex-col gap-1 p-0 text-sm text-copy" aria-label="Chosen files, not uploaded yet">
                   {files.map((x, i) => (
                     <li key={`${x.name}-${i}`} className="flex items-center justify-between gap-2">
                       <span className="wrap-anywhere">{x.name}</span>
@@ -185,7 +188,7 @@ export function IdProofDialog({
                 </ul>
               ) : null}
               <p id="idp-file-hint" className="m-0 text-sm text-quiet">
-                PDF, JPG, PNG or WebP, up to {mb(maxBytes)} each. {left} of {max} files left. Front and back can be separate files.
+                PDF, JPG, PNG or WebP, up to {mb(maxBytes)} each. {left} of {max} files left.
               </p>
               <label htmlFor="idp-agree" className="flex cursor-pointer items-start gap-2.5">
                 <input id="idp-agree" type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} className={cn('m-0 mt-0.5 size-4 shrink-0 cursor-pointer accent-brand-strong', focusRing)} />
@@ -199,7 +202,7 @@ export function IdProofDialog({
               ) : null}
             </div>
           ) : (
-            <p className="m-0 text-sm text-quiet">{view.idProofCanRemove ? 'Attaching is paused for this booking. A wrong file can still be removed.' : 'Attaching and removing ID proof is paused for this booking.'}</p>
+            <p className="m-0 text-sm text-quiet">{view.idProofCanRemove ? 'Upload is paused for this booking. A wrong file can still be removed.' : 'Attaching and removing ID proof is paused for this booking.'}</p>
           )}
         </DialogBody>
         <DialogFooter>
@@ -209,7 +212,7 @@ export function IdProofDialog({
           {canEdit ? (
             <Button variant="primary" loading={busy} onClick={() => void attach()} className="h-auto min-h-10 py-2 whitespace-normal">
               {busy ? null : <Paperclip aria-hidden="true" />}
-              {busy ? 'Attaching…' : `Attach ID proof for ${name}`}
+              {busy ? 'Uploading…' : `Upload ID proof for ${name}`}
             </Button>
           ) : null}
         </DialogFooter>
@@ -226,7 +229,7 @@ function ProofLine({ dealId, file, canRemove, removeAction }: { dealId: string; 
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const remove = async () => {
-    if (busy || !window.confirm(`Remove ${file.fileName} from this traveller’s ID proof?`)) return;
+    if (busy || !window.confirm(`Remove ${file.fileName} from this passenger’s ID proof?`)) return;
     setBusy(true);
     const fd = new FormData();
     fd.set('dealId', dealId);

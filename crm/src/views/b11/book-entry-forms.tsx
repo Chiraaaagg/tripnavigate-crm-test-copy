@@ -25,7 +25,7 @@ export function StartBookNowForm({
   label?: string;
 }) {
   const [requestId] = useState(() => newRequestId());
-  const [state, formAction] = useB11Action(action, { initialState, continueHref, savedText: 'Booking draft started. Nothing has been booked or paid.' });
+  const [state, formAction] = useB11Action(action, { initialState, continueHref, savedText: 'Draft started. Nothing is booked or paid.' });
   return (
     <form action={formAction} noValidate className="flex flex-col gap-3">
       <ResultBox result={state && !state.ok ? state : null} />
@@ -55,7 +55,7 @@ export function FixBookingForm({
   initialState?: UiResult | null;
 }) {
   const [requestId] = useState(() => newRequestId());
-  const [state, formAction] = useB11Action(action, { initialState, continueHref, savedText: 'Fix started. Change what Accounts asked for, then save the fixed booking.' });
+  const [state, formAction] = useB11Action(action, { initialState, continueHref, savedText: 'Fix started. Change what Accounts asked for.' });
   return (
     <form action={formAction} noValidate className="flex flex-col gap-3">
       <ResultBox result={state && !state.ok ? state : null} />
@@ -65,7 +65,7 @@ export function FixBookingForm({
       <input type="hidden" name="intent" value="continue" />
       <div>
         <PendingButton pendingLabel="Opening…" variant="primary">
-          Fix and send again
+          Fix and resend
         </PendingButton>
       </div>
     </form>

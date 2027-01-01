@@ -109,9 +109,9 @@ export interface HoldFixLinks {
 export function holdFix(code: string, links: HoldFixLinks = {}): { href: string; label: string } | null {
   switch (code) {
     case 'billing_not_verified':
-      return links.billingHref ? { href: links.billingHref, label: 'Verify the billing details' } : null;
+      return links.billingHref ? { href: links.billingHref, label: 'Check billing details' } : null;
     case 'newer_version_waiting':
-      return links.reviewHref ? { href: links.reviewHref, label: 'Open the Accounts review' } : null;
+      return links.reviewHref ? { href: links.reviewHref, label: 'Open package approval' } : null;
     default:
       return null;
   }
@@ -121,7 +121,7 @@ export function holdFix(code: string, links: HoldFixLinks = {}): { href: string;
 export function autoStateWords(d: Pick<AutoBillFields, 'autoState' | 'holdReasons'>): string | null {
   if (d.autoState === 'held') {
     const n = d.holdReasons?.length ?? 0;
-    return n > 1 ? `Held — ${n} checks to fix` : 'Held — check to fix';
+    return n > 1 ? `Held · ${n} checks to fix` : 'Held · 1 check to fix';
   }
   if (d.autoState === 'ready') return 'Checks passed';
   return null;

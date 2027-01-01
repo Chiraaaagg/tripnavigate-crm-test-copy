@@ -1,9 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 /**
- * requireStaff() asks the database (my_session_status) for the single session
- * decision; sign-out-everywhere moves the database barrier before the provider
- * sign-out; "Forgot password?" is generic, allow-listed and writes nothing.
+ * requireStaff() asks the database (my_session_status, through my_staff_access)
+ * for the single session decision; sign-out-everywhere moves the database
+ * barrier before the provider sign-out; "Forgot password?" is generic, allow-listed and writes nothing.
  */
 
 const calls: string[] = [];
@@ -18,14 +18,6 @@ const enroll = vi.fn();
 const unenroll = vi.fn();
 const createClient = vi.fn();
 const updateUser = vi.fn();
-
-function chain(result: unknown) {
-  const c: Record<string, unknown> = {};
-  for (const m of ['select', 'eq', 'is', 'order']) c[m] = () => c;
-  c.maybeSingle = async () => result;
-  c.then = (resolve: (v: unknown) => unknown) => resolve(result);
-  return c;
-}
 
 const serverClient = {
   rpc,
@@ -55,7 +47,7 @@ vi.mock('@/lib/config', async (importOriginal) => {
   return { ...original, getAppConfig: () => config };
 });
 
-const { requireStaff, getMySessionStatus } = await import('@/modules/identity/server/session');
+const { requireStaff, getMySession, getMySessionStatus } = await import('@/modules/identity/server/session');
 const { requestPasswordResetAction, setInitialPasswordAction, signOutEverywhereAction, signOutAction, startTotpEnrollmentAction } = await import(
   '@/modules/identity/server/actions'
 );
@@ -63,6 +55,26 @@ const { requestPasswordResetAction, setInitialPasswordAction, signOutEverywhereA
 const USER = 'a0000000-0000-4000-8000-000000000001';
 const status = (state: string, extra: Record<string, unknown> = {}) => ({
   data: { state, sessionMaxAgeSeconds: 43200, policyStatus: 'proposed', ...extra },
+  error: null,
+});
+
+/** The my_staff_access() answer: the session decision, plus the access lists only when it is ok. */
+const access = (state: string) => ({
+  data: {
+    userId: USER,
+    session: status(state).data,
+    ...(state === 'ok'
+      ? {
+          profile: { display_name: 'Synthetic', work_email: 's@example.test', status: 'active' },
+          memberships: [{ legal_entity_id: 'e1', branch_id: 'b1', role_code: 'sales' }],
+          branches: [],
+          legalEntities: [],
+          roles: [],
+          rolePermissions: [],
+          accessGrants: [],
+        }
+      : {}),
+  },
   error: null,
 });
 
@@ -88,15 +100,15 @@ describe('requireStaff uses my_session_status as the single decision', () => {
     ['inactive', '/access-inactive'],
     ['no_membership', '/access-inactive'],
     ['mfa_required', '/mfa/challenge'],
-  ])('%s -> %s, before reading any table', async (state, route) => {
-    rpc.mockResolvedValue(status(state));
+  ])('%s -> %s, without reading any table', async (state, route) => {
+    rpc.mockResolvedValue(access(state));
     await expect(requireStaff()).rejects.toThrow(`NEXT_REDIRECT ${route}`);
-    expect(rpc).toHaveBeenCalledWith('my_session_status');
+    expect(rpc).toHaveBeenCalledWith('my_staff_access');
     expect(fromQuery).not.toHaveBeenCalled();
   });
 
   it('mfa_required without a verified factor goes to enrolment', async () => {
-    rpc.mockResolvedValue(status('mfa_required'));
+    rpc.mockResolvedValue(access('mfa_required'));
     getAal.mockResolvedValue({ data: { currentLevel: 'aal1', nextLevel: 'aal1' } });
     await expect(requireStaff()).rejects.toThrow('NEXT_REDIRECT /mfa/enroll');
   });
@@ -110,23 +122,13 @@ describe('requireStaff uses my_session_status as the single decision', () => {
   it('fails closed on an RPC error or an unexpected payload', async () => {
     rpc.mockResolvedValue({ data: null, error: { code: '42501' } });
     await expect(requireStaff()).rejects.toThrow(/Could not verify your session/);
-    rpc.mockResolvedValue({ data: { state: 'allowed' }, error: null });
+    rpc.mockResolvedValue(access('allowed'));
     await expect(requireStaff()).rejects.toThrow(/Could not verify your session/);
     expect(fromQuery).not.toHaveBeenCalled();
   });
 
   it('loads the staff context only after state ok', async () => {
-    rpc.mockResolvedValue(status('ok'));
-    fromQuery.mockImplementation((table: string) => {
-      switch (table) {
-        case 'staff_profiles':
-          return chain({ data: { display_name: 'Synthetic', work_email: 's@example.test', status: 'active' }, error: null });
-        case 'memberships':
-          return chain({ data: [{ legal_entity_id: 'e1', branch_id: 'b1', role_code: 'sales' }], error: null });
-        default:
-          return chain({ data: [], error: null });
-      }
-    });
+    rpc.mockResolvedValue(access('ok'));
     const staff = await requireStaff();
     expect(staff.userId).toBe(USER);
     expect(staff.memberships).toHaveLength(1);
@@ -136,17 +138,7 @@ describe('requireStaff uses my_session_status as the single decision', () => {
 
   it('carries the session_id of the verified claims (input to the walkthrough sign-in tag only)', async () => {
     getClaims.mockResolvedValue({ data: { claims: { sub: USER, aal: 'aal2', session_id: 'c0000000-0000-4000-8000-0000000000a1' } } });
-    rpc.mockResolvedValue(status('ok'));
-    fromQuery.mockImplementation((table: string) => {
-      switch (table) {
-        case 'staff_profiles':
-          return chain({ data: { display_name: 'Synthetic', work_email: 's@example.test', status: 'active' }, error: null });
-        case 'memberships':
-          return chain({ data: [{ legal_entity_id: 'e1', branch_id: 'b1', role_code: 'sales' }], error: null });
-        default:
-          return chain({ data: [], error: null });
-      }
-    });
+    rpc.mockResolvedValue(access('ok'));
     expect((await requireStaff()).sessionId).toBe('c0000000-0000-4000-8000-0000000000a1');
   });
 
@@ -156,6 +148,35 @@ describe('requireStaff uses my_session_status as the single decision', () => {
     getClaims.mockResolvedValue({ data: null });
     expect((await getMySessionStatus()).state).toBe('no_session');
     expect(calls.some((c) => c.startsWith('redirect'))).toBe(false);
+  });
+
+  it('getMySession gives the same answer with the verified person; each makes one getClaims() call', async () => {
+    for (const state of ['ok', 'mfa_required', 'session_expired', 'inactive']) {
+      rpc.mockResolvedValue(status(state));
+      getClaims.mockClear();
+      rpc.mockClear();
+      const answer = await getMySessionStatus();
+      expect(answer.state).toBe(state);
+      expect(getClaims).toHaveBeenCalledTimes(1);
+      expect(rpc.mock.calls.map((c) => c[0])).toEqual(['my_session_status']);
+      expect(await getMySession()).toEqual({ status: answer, userId: USER });
+      expect(getClaims).toHaveBeenCalledTimes(2);
+    }
+  });
+
+  it('getMySession names nobody without verified claims or a valid id, and an unexpected answer still throws', async () => {
+    rpc.mockResolvedValue(status('ok'));
+    rpc.mockClear();
+    getClaims.mockResolvedValue({ data: null });
+    expect(await getMySession()).toMatchObject({ status: { state: 'no_session' }, userId: null });
+    expect(rpc).not.toHaveBeenCalled();
+    for (const sub of ['not-an-id', `${USER} `, 7]) {
+      getClaims.mockResolvedValue({ data: { claims: { sub } } });
+      expect(await getMySession()).toMatchObject({ status: { state: 'ok' }, userId: null });
+    }
+    getClaims.mockResolvedValue({ data: { claims: { sub: USER } } });
+    rpc.mockResolvedValue({ data: null, error: { code: '42501' } });
+    await expect(getMySessionStatus()).rejects.toThrow('Could not verify your session');
   });
 });
 
@@ -330,7 +351,7 @@ describe('setInitialPasswordAction (AUDIT-013, Milestone A section 5)', () => {
       listFactors.mockImplementation(impl);
       const result = await submit();
       expect(result.status).toBe('error');
-      expect(result.message).toMatch(/password was not changed/);
+      expect(result.message).toMatch(/password did not change/);
       expect(updateUser).not.toHaveBeenCalled();
     }
   });

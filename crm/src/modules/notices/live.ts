@@ -12,17 +12,27 @@ import type { NoticeInboxDTO, NoticeItemDTO } from './contracts';
  *   Realtime event (debounced 1 s)                   -> read after latestSeq;
  *       when that brings no new rows the event was a read / done / resolve
  *       elsewhere, so a full first-page read follows
- *   every 30 s while running (fallback, also when live) -> read after latestSeq
- *   Realtime closed / error / not subscribed in 10 s -> polling mode (the 30 s
- *       poll keeps running; a full read catches up)
+ *   live -> events drive the reads. A link can be confirmed and still deliver
+ *       nothing (stalled change stream, session no longer valid), so there is one
+ *       full safety read when 5 min passed without any read: in a visible tab,
+ *       and among hidden tabs only in the one that leads the sound
+ *   Realtime closed / error / not subscribed in 10 s -> polling mode: a full
+ *       read catches up, then a read after latestSeq every 30 s while the tab
+ *       is visible. The link is opened again after 5 s, 15 s, 1 min, 2 min,
+ *       then every 5 min; when it is back, mode 'live' and a full read
+ *   polling mode in a hidden tab -> only the tab that leads the sound and the
+ *       pop-ups reads, once per 2 min, and only that tab opens the link again.
+ *       news() (another tab saw new notices) makes it read at once. Every other
+ *       hidden tab waits until it is visible
  *   a failed read keeps the last list, sets `stale` ("Notices may be out of
  *       date — retrying") and retries after 5 s, 15 s, 60 s, then every 60 s;
- *       any success clears it
+ *       any success clears it. In a hidden tab only the three early retries
+ *       run everywhere; after them only the leader tries, once per 2 min
  * Reads never overlap: a read requested while one runs is queued (the full
  * kind wins).
- *   notices switched off (a read answers enabled: false) -> the 30 s poll stops;
+ *   notices switched off (a read answers enabled: false) -> the timed reads stop;
  *       only a Realtime event, a (re)subscribe, focus / visible or refresh()
- *       reads again, and a read that answers enabled: true restarts the poll
+ *       reads again, and a read that answers enabled: true restarts them
  *
  * Session ended (S4 contract 2.6 item 9). The reader throws NoticeSessionEnded
  * when the server refuses the read because the session is over (401).
@@ -37,14 +47,21 @@ import type { NoticeInboxDTO, NoticeItemDTO } from './contracts';
  *       that, then every hour, plus one on focus() / refresh() when at least
  *       10 s have passed since the last probe. A failed probe changes nothing
  *       shown (the ended state is announced once).
+ *   an ended tab gives the sound / pop-up lead to another tab and asks for it
+ *       again when a probe succeeds
  *   a probe that succeeds -> the result is shown, the poll restarts and the
  *       channel is opened again (mode 'connecting', fresh 10 s connect timeout)
  *   another tab read notices successfully (sessionOk(), fed by the cross-tab
  *       signal below) -> probe at once, or 10 s after the last probe when one
  *       was that recent. Review 10b finding 1: the person signed in again in
- *       another tab, and this tab may hold the sound / pop-up lead, so it must
- *       not wait for its hourly probe. A truly signed-out set of tabs never
+ *       another tab, so this tab must not wait for its hourly probe. A truly signed-out set of tabs never
  *       reads successfully, so the signal adds no requests there.
+ *
+ * Another person signed in (NoticeSessionEnded with otherPerson). That is no
+ * cookie race, so one refusal is enough: mode 'ended' with `otherPerson`, and
+ * the notices shown are dropped. There are no timed probes and sessionOk() is
+ * ignored (it tells of the other person's reads); only focus() / refresh()
+ * asks again, so the tab is back when its own person is.
  */
 
 export const NOTICE_DEBOUNCE_MS = 1_000;
@@ -52,6 +69,17 @@ export const NOTICE_POLL_MS = 30_000;
 export const NOTICE_CONNECT_TIMEOUT_MS = 10_000;
 export const NOTICE_RETRY_MS = [5_000, 15_000, 60_000] as const;
 export const NOTICE_RETRY_STEADY_MS = 60_000;
+/** Polling mode in a hidden tab: the leader tab reads this often, the others not at all. */
+export const NOTICE_HIDDEN_POLL_MS = 120_000;
+/** Live mode: a full read when nothing was read for this long. */
+export const NOTICE_LIVE_READ_MS = 300_000;
+/** Waits before the Realtime link is opened again, then every NOTICE_LINK_RETRY_STEADY_MS. */
+export const NOTICE_LINK_RETRY_MS = [5_000, 15_000, 60_000, 120_000] as const;
+export const NOTICE_LINK_RETRY_STEADY_MS = 300_000;
+/** A link that was up this long starts the waits from the beginning when it drops. */
+export const NOTICE_LINK_STABLE_MS = 60_000;
+/** Coming back to a visible tab opens the link again at once, at most this often. */
+export const NOTICE_LINK_FOCUS_MIN_MS = 10_000;
 /** Items kept in memory (first page plus incremental arrivals). */
 export const NOTICE_KEEP = 100;
 /** A second session refusal enters ended mode only this long after the first. */
@@ -72,7 +100,8 @@ export type NoticeChannelStatus = 'SUBSCRIBED' | 'TIMED_OUT' | 'CLOSED' | 'CHANN
 
 /** Thrown by NoticeLiveOptions.read when the server refused the read because the session ended. */
 export class NoticeSessionEnded extends Error {
-  constructor() {
+  /** otherPerson: the session belongs to somebody else than the person the page was made for. */
+  constructor(readonly otherPerson = false) {
     super('session ended');
     this.name = 'NoticeSessionEnded';
   }
@@ -83,6 +112,8 @@ export interface NoticeLiveState {
   /** The last read failed; the list shown is the last good one. */
   stale: boolean;
   inbox: NoticeInboxDTO | null;
+  /** Ended because somebody else is signed in now; `inbox` then holds no notices. */
+  otherPerson: boolean;
 }
 
 export interface NoticeTimers {
@@ -102,8 +133,19 @@ export interface NoticeLiveOptions {
   /** Opens the Realtime channel; returns an unsubscribe function. May throw (treated as unavailable). */
   subscribe: (handlers: { onChange: () => void; onStatus: (status: NoticeChannelStatus) => void }) => () => void;
   timers?: NoticeTimers;
-  /** Milliseconds clock (default Date.now); used for the 5 s confirmation and the 10 s probe spacing. */
+  /** Milliseconds clock (default Date.now); used for the 5 s confirmation, the probe spacing and the hidden-tab waits. */
   now?: () => number;
+  /** True while the tab is hidden (default: never). */
+  isHidden?: () => boolean;
+  /** True in the one tab that plays the sound and shows the pop-ups (default: no). */
+  isLeader?: () => boolean;
+  /**
+   * Asks to be that tab: at the start and when an ended session is back. Settles when isLeader() is known, and
+   * never rejects. The notices of the first read after a recovery wait for it, or nobody would sound them.
+   */
+  takeLead?: () => Promise<void>;
+  /** Gives the lead to another tab: on stop() and while the session is ended. */
+  leaveLead?: () => void;
 }
 
 export interface NoticeLiveHandle {
@@ -113,6 +155,8 @@ export interface NoticeLiveHandle {
   refresh(): void;
   /** Another tab read notices successfully: while ended, probe now (or once the 10 s spacing allows). */
   sessionOk(): void;
+  /** Another tab just saw new notices: a hidden leader without the live link reads now instead of at its 2-minute read. */
+  news(): void;
   stop(): void;
 }
 
@@ -138,6 +182,11 @@ export function retryDelay(failures: number): number {
   return failures <= NOTICE_RETRY_MS.length ? NOTICE_RETRY_MS[failures - 1]! : NOTICE_RETRY_STEADY_MS;
 }
 
+/** Wait before the n-th attempt (1-based) to open the Realtime link again. */
+export function linkRetryDelay(attempt: number): number {
+  return attempt <= NOTICE_LINK_RETRY_MS.length ? NOTICE_LINK_RETRY_MS[attempt - 1]! : NOTICE_LINK_RETRY_STEADY_MS;
+}
+
 /** Delay before the n-th probe while ended (1-based): 5 min, then 15 min, then every hour. */
 export function endedProbeDelay(probe: number): number {
   return probe <= NOTICE_ENDED_PROBE_MS.length ? NOTICE_ENDED_PROBE_MS[probe - 1]! : NOTICE_ENDED_PROBE_STEADY_MS;
@@ -150,9 +199,12 @@ function isSessionEnded(error: unknown): boolean {
 export function startNoticeLive(options: NoticeLiveOptions): NoticeLiveHandle {
   const timers = options.timers ?? defaultTimers;
   const now = options.now ?? (() => Date.now());
-  let state: NoticeLiveState = { mode: 'connecting', stale: false, inbox: null };
+  const isHidden = options.isHidden ?? (() => false);
+  const isLeader = options.isLeader ?? (() => false);
+  let state: NoticeLiveState = { mode: 'connecting', stale: false, inbox: null, otherPerson: false };
   let stopped = false;
-  let running = false;
+  let running: 'full' | 'after' | null = null;
+  let lastReadAt = 0;
   let queued: 'full' | 'after' | null = null;
   let failures = 0;
   let retry: unknown = null;
@@ -161,10 +213,15 @@ export function startNoticeLive(options: NoticeLiveOptions): NoticeLiveHandle {
   // True while the debounced read was caused by a Realtime event (not a poll).
   let pendingChange = false;
   let poll: unknown = null;
+  // False once a read answers enabled: false (notices switched off).
+  let noticesOn = true;
   let connectTimer: unknown = null;
-  // Each opened channel gets its own generation; callbacks of a channel removed on
-  // entering ended mode are ignored after it has been opened again.
+  // Each opened channel gets its own generation; callbacks of a removed channel are ignored.
   let generation = 0;
+  let linkTimer: unknown = null;
+  let linkAttempts = 0;
+  let linkTriedAt = 0;
+  let liveSince: number | null = null;
   // Session ended: time of the first of two consecutive session refusals (null = none pending).
   let sessionRefusalAt: number | null = null;
   let probeTimer: unknown = null;
@@ -173,10 +230,22 @@ export function startNoticeLive(options: NoticeLiveOptions): NoticeLiveHandle {
   // sessionOk() while a probe is too recent: one probe as soon as the 10 s spacing allows.
   let soonTimer: unknown = null;
 
-  // The 30 s poll runs only while notices are on (and until the first read says otherwise).
-  function setPolling(on: boolean) {
-    if (stopped) return;
-    if (on && poll === null) poll = timers.setInterval(() => schedule('after'), NOTICE_POLL_MS);
+  // Timers are never exact: half a tick of slack, so a read is not put off by a whole tick.
+  const unreadFor = (ms: number) => now() - lastReadAt >= ms - NOTICE_POLL_MS / 2;
+  // Without the link a hidden tab reads on its own only when it leads the sound, and then once per 2 min.
+  const hiddenReadDue = () => isLeader() && unreadFor(NOTICE_HIDDEN_POLL_MS);
+
+  function pollTick() {
+    if (state.mode === 'live') {
+      if ((!isHidden() || isLeader()) && unreadFor(NOTICE_LIVE_READ_MS)) schedule('full');
+    } else if (!isHidden() || hiddenReadDue()) schedule('after');
+  }
+
+  // The timer runs with and without the live link while notices are on; a tick
+  // makes a request only when one is due.
+  function updatePoll() {
+    const on = !stopped && (state.mode === 'polling' || state.mode === 'live') && noticesOn;
+    if (on && poll === null) poll = timers.setInterval(pollTick, NOTICE_POLL_MS);
     if (!on && poll !== null) {
       timers.clearInterval(poll);
       poll = null;
@@ -202,32 +271,79 @@ export function startNoticeLive(options: NoticeLiveOptions): NoticeLiveHandle {
     if (handle !== null) timers.clearTimeout(handle);
   };
 
-  function enterEnded() {
+  /** The list without any notice; the switches (sound, pop-ups) stay as they were. */
+  const emptied = (): Partial<NoticeLiveState> => ({
+    otherPerson: true,
+    inbox: state.inbox && { ...state.inbox, items: [], unreadCount: 0, urgentCount: 0, latestSeq: null },
+  });
+
+  function stopProbes() {
+    clearTimer(probeTimer);
+    probeTimer = null;
+    clearTimer(soonTimer);
+    soonTimer = null;
+  }
+
+  function enterEnded(otherPerson: boolean) {
     sessionRefusalAt = null;
     failures = 0;
     queued = null;
     pendingChange = false;
-    setPolling(false);
     clearTimer(retry);
     retry = null;
     clearTimer(debounce);
     debounce = null;
+    clearTimer(linkTimer);
+    linkTimer = null;
+    linkAttempts = 0;
+    liveSince = null;
+    emit({ mode: 'ended', stale: true, ...(otherPerson ? emptied() : {}) });
+    updatePoll();
+    lastProbeAt = now();
+    probeCount = 0;
+    if (!otherPerson) armProbe();
+    closeChannel();
+    options.leaveLead?.();
+  }
+
+  // Removing the channel reports CLOSED synchronously. The generation moves on first,
+  // so that call finds nothing to do instead of recursing (BR-25).
+  function closeChannel() {
     clearTimer(connectTimer);
     connectTimer = null;
-    // As in fallBack: detach and switch mode first, because removing the channel
-    // reports CLOSED synchronously and that call must find nothing to do (BR-25).
     generation += 1;
     const unsubscribeChannel = unsubscribe;
     unsubscribe = null;
-    emit({ mode: 'ended', stale: true });
-    lastProbeAt = now();
-    probeCount = 0;
-    armProbe();
     try {
       unsubscribeChannel?.();
     } catch {
       /* the channel is gone either way */
     }
+  }
+
+  // After a failed read. A hidden tab wakes up but makes no request unless it is due.
+  function armRetry() {
+    clearTimer(retry);
+    retry = timers.setTimeout(() => {
+      retry = null;
+      if (!isHidden() || failures <= NOTICE_RETRY_MS.length || hiddenReadDue()) schedule('full');
+      else armRetry();
+    }, retryDelay(failures));
+  }
+
+  // Opens the link again after a growing wait. A hidden tab does so only when it leads
+  // the sound; the others keep the wait going and try as soon as they are visible.
+  function armLinkRetry() {
+    clearTimer(linkTimer);
+    linkTimer = timers.setTimeout(() => {
+      linkTimer = null;
+      if (isHidden() && !isLeader()) {
+        armLinkRetry();
+        return;
+      }
+      linkAttempts += 1;
+      openChannel();
+    }, linkRetryDelay(linkAttempts + 1));
   }
 
   function armProbe() {
@@ -250,7 +366,7 @@ export function startNoticeLive(options: NoticeLiveOptions): NoticeLiveHandle {
 
   // A probe now, or one deferred to 10 s after the last probe (never dropped, never two pending).
   function probeSoon() {
-    if (stopped || state.mode !== 'ended' || soonTimer !== null) return;
+    if (stopped || state.mode !== 'ended' || state.otherPerson || soonTimer !== null) return;
     const wait = Math.max(0, NOTICE_ENDED_FOCUS_MIN_MS - (now() - lastProbeAt));
     if (wait === 0 && !running) {
       probe();
@@ -263,14 +379,17 @@ export function startNoticeLive(options: NoticeLiveOptions): NoticeLiveHandle {
   }
 
   function openChannel() {
+    clearTimer(linkTimer);
+    linkTimer = null;
     clearTimer(connectTimer);
     connectTimer = timers.setTimeout(() => {
       connectTimer = null;
-      if (state.mode === 'connecting') fallBack();
+      fallBack();
     }, NOTICE_CONNECT_TIMEOUT_MS);
+    linkTriedAt = now();
     const gen = generation;
     try {
-      unsubscribe = options.subscribe({
+      const close = options.subscribe({
         onChange: () => {
           if (gen === generation) onChange();
         },
@@ -278,32 +397,36 @@ export function startNoticeLive(options: NoticeLiveOptions): NoticeLiveHandle {
           if (gen === generation) onStatus(status);
         },
       });
+      // Failed while it was being opened: nothing else holds it.
+      if (gen === generation) unsubscribe = close;
+      else close();
     } catch {
       fallBack();
     }
   }
 
   async function runRead(kind: 'full' | 'after'): Promise<void> {
-    running = true;
+    lastReadAt = now();
     const probing = state.mode === 'ended';
     const afterSeq = kind === 'after' ? (state.inbox?.latestSeq ?? null) : null;
     const effective: 'full' | 'after' = afterSeq === null ? 'full' : kind;
+    running = effective;
     let followUp: 'full' | null = null;
     try {
       const result = await options.read(effective === 'full' ? null : afterSeq);
       if (stopped) return;
+      if (probing) {
+        await options.takeLead?.();
+        if (stopped) return;
+      }
       failures = 0;
       sessionRefusalAt = null;
       clearTimer(retry);
       retry = null;
-      if (probing) {
-        clearTimer(probeTimer);
-        probeTimer = null;
-        clearTimer(soonTimer);
-        soonTimer = null;
-      }
-      setPolling(result === null || result.enabled);
-      const mode: Partial<NoticeLiveState> = probing ? { mode: 'connecting' } : {};
+      if (probing) stopProbes();
+      noticesOn = result === null || result.enabled;
+      updatePoll();
+      const mode: Partial<NoticeLiveState> = probing ? { mode: 'connecting', otherPerson: false } : {};
       if (result === null) {
         emit({ ...mode, stale: false, inbox: null });
       } else if (effective === 'full') {
@@ -318,12 +441,23 @@ export function startNoticeLive(options: NoticeLiveOptions): NoticeLiveHandle {
       if (probing) openChannel();
     } catch (error) {
       if (stopped) return;
-      // A failed probe changes nothing shown; the next probe is already armed.
-      if (probing) return;
+      const otherPerson = isSessionEnded(error) && (error as Partial<NoticeSessionEnded>).otherPerson === true;
+      // A failed probe changes nothing shown (the next one is already armed), unless it finds somebody else.
+      if (probing) {
+        if (otherPerson && !state.otherPerson) {
+          stopProbes();
+          emit(emptied());
+        }
+        return;
+      }
+      if (otherPerson) {
+        enterEnded(true);
+        return;
+      }
       if (isSessionEnded(error)) {
         const at = now();
         if (sessionRefusalAt !== null && at - sessionRefusalAt >= NOTICE_ENDED_CONFIRM_MS) {
-          enterEnded();
+          enterEnded(false);
           return;
         }
         if (sessionRefusalAt === null) sessionRefusalAt = at;
@@ -333,13 +467,9 @@ export function startNoticeLive(options: NoticeLiveOptions): NoticeLiveHandle {
       }
       failures += 1;
       emit({ stale: true });
-      clearTimer(retry);
-      retry = timers.setTimeout(() => {
-        retry = null;
-        schedule('full');
-      }, retryDelay(failures));
+      armRetry();
     } finally {
-      running = false;
+      running = null;
     }
     const next = followUp ?? queued;
     queued = null;
@@ -356,18 +486,18 @@ export function startNoticeLive(options: NoticeLiveOptions): NoticeLiveHandle {
     }, NOTICE_DEBOUNCE_MS);
   };
 
+  // The link is down: first time (connecting or live) or another failed attempt (polling).
   const fallBack = () => {
-    if (stopped || state.mode === 'polling' || state.mode === 'ended') return;
-    clearTimer(connectTimer);
-    connectTimer = null;
-    // Removing the channel reports a status (CLOSED) synchronously, which calls
-    // onStatus -> fallBack again. Detach and switch to polling first, so that
-    // re-entrant call returns at the guard above instead of recursing (BR-25).
-    const unsubscribeChannel = unsubscribe;
-    unsubscribe = null;
+    if (stopped || state.mode === 'ended') return;
+    const dropped = state.mode !== 'polling';
+    if (liveSince !== null && now() - liveSince >= NOTICE_LINK_STABLE_MS) linkAttempts = 0;
+    liveSince = null;
+    closeChannel();
+    armLinkRetry();
+    if (!dropped) return;
     emit({ mode: 'polling' });
-    unsubscribeChannel?.();
-    schedule('full');
+    updatePoll();
+    if (!isHidden() || isLeader()) schedule('full');
   };
 
   const onStatus = (status: NoticeChannelStatus) => {
@@ -375,7 +505,11 @@ export function startNoticeLive(options: NoticeLiveOptions): NoticeLiveHandle {
     if (status === 'SUBSCRIBED') {
       clearTimer(connectTimer);
       connectTimer = null;
-      if (state.mode !== 'live') emit({ mode: 'live' });
+      if (state.mode !== 'live') {
+        liveSince = now();
+        emit({ mode: 'live' });
+        updatePoll();
+      }
       // Every (re)subscribe catches up with a full read.
       schedule('full');
       return;
@@ -392,20 +526,30 @@ export function startNoticeLive(options: NoticeLiveOptions): NoticeLiveHandle {
     if (now() - lastProbeAt >= NOTICE_ENDED_FOCUS_MIN_MS) probe();
   };
 
+  const focus = () => {
+    // Window focus and "visible" arrive together: the full read already on its way serves both.
+    if (!stopped && !(state.mode !== 'ended' && running === 'full')) readNow();
+    // No link and no attempt running: try it now instead of waiting out the delay.
+    if (state.mode === 'polling' && linkTimer !== null && now() - linkTriedAt >= NOTICE_LINK_FOCUS_MIN_MS) openChannel();
+  };
+
+  void options.takeLead?.();
   options.onState(state);
-  setPolling(true);
   schedule('full');
   openChannel();
 
   return {
-    focus: readNow,
+    focus,
     refresh: readNow,
     sessionOk: probeSoon,
+    news: () => {
+      if (!stopped && state.mode === 'polling' && isHidden() && isLeader()) schedule('after');
+    },
     stop: () => {
       if (stopped) return;
       stopped = true;
-      clearTimer(connectTimer);
-      connectTimer = null;
+      clearTimer(linkTimer);
+      linkTimer = null;
       if (poll !== null) timers.clearInterval(poll);
       clearTimer(debounce);
       clearTimer(retry);
@@ -413,8 +557,8 @@ export function startNoticeLive(options: NoticeLiveOptions): NoticeLiveHandle {
       probeTimer = null;
       clearTimer(soonTimer);
       soonTimer = null;
-      unsubscribe?.();
-      unsubscribe = null;
+      closeChannel();
+      options.leaveLead?.();
     },
   };
 }
@@ -431,6 +575,9 @@ export function startNoticeLive(options: NoticeLiveOptions): NoticeLiveHandle {
 export const NOTICE_READ_OK_CHANNEL = 'tn-notices-read-ok';
 export const NOTICE_READ_OK_KEY = 'tn-notices-read-ok-at';
 export const NOTICE_READ_OK_MESSAGE = 'read-ok';
+/** "This tab just saw new notices" (no data): see NoticeLiveHandle.news(). */
+export const NOTICE_NEWS_MESSAGE = 'news';
+export const NOTICE_NEWS_KEY = 'tn-notices-news-at';
 
 export interface NoticeSignalChannel {
   postMessage(message: unknown): void;
@@ -448,6 +595,7 @@ export interface NoticeReadOkEnv {
 
 export interface NoticeReadOkSignal {
   post(): void;
+  postNews(): void;
   stop(): void;
 }
 
@@ -472,7 +620,7 @@ function browserReadOkEnv(): NoticeReadOkEnv {
   };
 }
 
-export function startNoticeReadOkSignal(onOk: () => void, env: NoticeReadOkEnv = browserReadOkEnv()): NoticeReadOkSignal {
+export function startNoticeReadOkSignal(onOk: () => void, env: NoticeReadOkEnv = browserReadOkEnv(), onNews: () => void = () => undefined): NoticeReadOkSignal {
   const now = env.now ?? (() => Date.now());
   let stopped = false;
   let channel: NoticeSignalChannel | null = null;
@@ -484,27 +632,33 @@ export function startNoticeReadOkSignal(onOk: () => void, env: NoticeReadOkEnv =
   let unlisten: (() => void) | null = null;
   if (channel) {
     channel.onmessage = (event) => {
-      if (!stopped && event.data === NOTICE_READ_OK_MESSAGE) onOk();
+      if (stopped) return;
+      if (event.data === NOTICE_READ_OK_MESSAGE) onOk();
+      if (event.data === NOTICE_NEWS_MESSAGE) onNews();
     };
   } else if (env.listenStorage) {
     try {
       unlisten = env.listenStorage((key) => {
-        if (!stopped && key === NOTICE_READ_OK_KEY) onOk();
+        if (stopped) return;
+        if (key === NOTICE_READ_OK_KEY) onOk();
+        if (key === NOTICE_NEWS_KEY) onNews();
       });
     } catch {
       unlisten = null;
     }
   }
+  const send = (message: string, key: string) => {
+    if (stopped) return;
+    try {
+      if (channel) channel.postMessage(message);
+      else env.storage?.()?.setItem(key, String(now()));
+    } catch {
+      /* no signal this time */
+    }
+  };
   return {
-    post: () => {
-      if (stopped) return;
-      try {
-        if (channel) channel.postMessage(NOTICE_READ_OK_MESSAGE);
-        else env.storage?.()?.setItem(NOTICE_READ_OK_KEY, String(now()));
-      } catch {
-        /* no signal this time */
-      }
-    },
+    post: () => send(NOTICE_READ_OK_MESSAGE, NOTICE_READ_OK_KEY),
+    postNews: () => send(NOTICE_NEWS_MESSAGE, NOTICE_NEWS_KEY),
     stop: () => {
       if (stopped) return;
       stopped = true;

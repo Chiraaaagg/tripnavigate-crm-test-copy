@@ -5,6 +5,7 @@ import { redirect } from 'next/navigation';
 import { z } from 'zod';
 import { type FormState, fieldValue } from '@/lib/forms';
 import { createSupabaseAdminClient } from '@/lib/supabase/admin';
+import { UNKNOWN_RESULT_TEXT } from '@/lib/unknown-outcome';
 import type { RecoveryCase } from '../contracts';
 import { ROUTES } from '../session-policy';
 import { requireSignedIn, requireStaff } from './session';
@@ -28,7 +29,7 @@ import { requireSignedIn, requireStaff } from './session';
  *      the staff member registered, and records that outcome.
  */
 
-const DENIED = 'You do not have permission to do that for this staff member.';
+const DENIED = 'You do not have permission to do that for this person.';
 const STAFF_PAGE = '/app/admin/staff';
 
 function dbMessage(error: { code?: string; message?: string }): string {
@@ -38,9 +39,9 @@ function dbMessage(error: { code?: string; message?: string }): string {
     case '22023':
       return error.message ?? 'The request is not valid in the current state.';
     case '54000':
-      return error.message ?? 'Too many attempts. Please wait and try again.';
+      return error.message ?? 'Too many attempts. Wait and try again.';
     default:
-      return 'The request could not be completed. Please retry.';
+      return UNKNOWN_RESULT_TEXT;
   }
 }
 
@@ -119,7 +120,7 @@ export async function beginMfaRecoveryAction(_prev: FormState, formData: FormDat
   });
   if (error) return { status: 'error', message: dbMessage(error) };
   const recovery = asRecoveryCase(data);
-  if (!recovery) return { status: 'error', message: 'The request could not be completed. Please retry.' };
+  if (!recovery) return { status: 'error', message: UNKNOWN_RESULT_TEXT };
   return runProviderStep(recovery);
 }
 
@@ -131,18 +132,18 @@ export async function beginMfaRecoveryAction(_prev: FormState, formData: FormDat
 export async function resumeMfaRecoveryProviderAction(_prev: FormState, formData: FormData): Promise<FormState> {
   const staff = await requireStaff();
   const caseId = z.uuid().safeParse(fieldValue(formData, 'caseId'));
-  if (!caseId.success) return { status: 'error', message: 'Reload the Staff page and retry.' };
+  if (!caseId.success) return { status: 'error', message: 'Reload the Staff page and try again.' };
   const { data, error } = await staff.supabase.rpc('resume_mfa_recovery_provider', { p_case_id: caseId.data });
   if (error) {
     if (error.code === '22023' && /moved on/.test(error.message ?? '')) {
       revalidatePath(STAFF_PAGE);
-      return { status: 'error', message: 'This recovery has moved on since the page loaded. Nothing was changed. Reload the Staff page.' };
+      return { status: 'error', message: 'This authenticator reset has moved on. Reload the Staff page.' };
     }
     return { status: 'error', message: dbMessage(error) };
   }
   const recovery = asRecoveryCase(data);
   if (!recovery || recovery.caseId !== caseId.data) {
-    return { status: 'error', message: 'The request could not be completed. Reload the Staff page.' };
+    return { status: 'error', message: 'Result not known. Reload the Staff page to check.' };
   }
   return runProviderStep(recovery);
 }
@@ -155,8 +156,8 @@ async function runProviderStep(recovery: RecoveryCase): Promise<FormState> {
       status: 'success',
       message:
         recovery.status === 'completed'
-          ? 'Recovery confirmation is recorded. Reload the Staff page to check cleanup status.'
-          : 'Recovery is already in progress. The staff member must sign in, set up a new authenticator and read you their confirmation code.',
+          ? 'Reset confirmation is saved. Reload the Staff page to check.'
+          : 'Authenticator reset already started. The person must sign in, set up a new authenticator and read you the code.',
     };
   }
 
@@ -172,8 +173,8 @@ async function runProviderStep(recovery: RecoveryCase): Promise<FormState> {
     return {
       status: 'error',
       message:
-        "The person's sessions are blocked, but the result of removing their old authenticator could not be recorded, " +
-        'so the outcome is unknown. Reload the Staff page and use "Check and finish removing the old authenticator".',
+        "The person is blocked, but removing the old authenticator was not recorded, " +
+        'so the result is not known. Reload the Staff page and use "Finish removal".',
     };
   }
   if (failure !== null) {
@@ -181,14 +182,14 @@ async function runProviderStep(recovery: RecoveryCase): Promise<FormState> {
       status: 'error',
       message:
         `All of this person's existing sessions are blocked, but removing their old authenticator failed (${failure}). ` +
-        'They stay blocked until recovery finishes. Use "Retry removing the old authenticator" on the Staff page.',
+        'They stay blocked until the reset finishes. You can try again: use "Try removal again" on the Staff page.',
     };
   }
   return {
     status: 'success',
     message:
-      'Recovery started: existing sessions are blocked and the old authenticator was removed. ' +
-      'Ask the staff member to sign in, set up a new authenticator and read you the confirmation code shown to them.',
+      'Authenticator reset started. Existing sessions are blocked and the old authenticator was removed. ' +
+      'Ask them to sign in, set up a new authenticator and read you the code.',
   };
 }
 
@@ -198,7 +199,7 @@ const ConfirmInput = z.object({
   confirmationCode: z
     .string()
     .transform((v) => v.replace(/\s/g, '').toUpperCase())
-    .pipe(z.string().regex(/^[0-9A-Z]{6}$/, 'Enter the 6-character code the staff member reads to you.')),
+    .pipe(z.string().regex(/^[0-9A-Z]{6}$/, 'Type the 6-character code the person reads to you.')),
   note: z.string().trim().max(500).optional(),
 });
 
@@ -225,7 +226,7 @@ export async function confirmMfaRecoveryAction(_prev: FormState, formData: FormD
     revalidatePath(STAFF_PAGE);
     return {
       status: 'error',
-      message: 'The code did not match. Nothing was changed. Ask the staff member to read the code on their screen again.',
+      message: 'Code did not match, so nothing changed. Ask them to read it again.',
     };
   }
 
@@ -236,7 +237,7 @@ export async function confirmMfaRecoveryAction(_prev: FormState, formData: FormD
 export async function retryMfaRecoveryCleanupAction(_prev: FormState, formData: FormData): Promise<FormState> {
   const staff = await requireStaff();
   const caseId = z.uuid().safeParse(fieldValue(formData, 'caseId'));
-  if (!caseId.success) return { status: 'error', message: 'Reload the Staff page and retry.' };
+  if (!caseId.success) return { status: 'error', message: 'Reload the Staff page and try again.' };
   const { data, error } = await staff.supabase.rpc('retry_mfa_recovery_cleanup', { p_case_id: caseId.data });
   if (error) return { status: 'error', message: dbMessage(error) };
   const recovery = asRecoveryCase(data);
@@ -254,20 +255,20 @@ async function finishRecoveryCleanup(caseId: string): Promise<FormState> {
   if (!recorded) {
     return {
       status: 'error',
-      message: 'The result of removing the other authenticators could not be recorded, so the outcome is unknown. ' +
-        'Access is not confirmed and the person may still be blocked. Reload the Staff page to see the recorded state.',
+      message: 'Removing the other authenticators was not recorded, so the result is not known. ' +
+        'Access is not confirmed and the person may still be blocked. Reload the Staff page.',
     };
   }
   if (failure !== null) {
     return {
       status: 'error',
-      message: `Recovery confirmed, but removing the person's other authenticators failed (${failure}). ` +
-        'Access is not confirmed: the person stays blocked. Use "Retry removing other authenticators" on the Staff page.',
+      message: `Reset confirmed, but removing the person's other authenticators failed (${failure}). ` +
+        'Access is not confirmed, so they stay blocked. You can try again: use "Try removal again" on the Staff page.',
     };
   }
   return {
     status: 'success',
-    message: 'Recovery confirmed. The staff member must sign in again with their new authenticator; all earlier sessions have ended.',
+    message: 'Reset confirmed. They must sign in again with the new authenticator.',
   };
 }
 
@@ -281,7 +282,7 @@ export async function registerRecoveryFactorAction(_prev: FormState, _formData: 
   const { data, error } = await supabase.rpc('register_my_recovery_factor');
   if (error) {
     if (error.code === '42501') {
-      return { status: 'error', message: 'Sign in again and complete the authenticator step, then retry.' };
+      return { status: 'error', message: 'Sign in again and complete the authenticator step, then try again.' };
     }
     return { status: 'error', message: dbMessage(error) };
   }
@@ -291,15 +292,15 @@ export async function registerRecoveryFactorAction(_prev: FormState, _formData: 
       status: 'error',
       message:
         'More than one new authenticator was set up on this account, so no code was issued. ' +
-        'Tell your administrator; this attempt has been recorded.',
+        'Tell a Super Admin. This attempt has been recorded.',
     };
   }
   const code = result?.confirmation_code;
   if (typeof code !== 'string') {
-    return { status: 'error', message: 'The request could not be completed. Please retry.' };
+    return { status: 'error', message: UNKNOWN_RESULT_TEXT };
   }
   return {
     status: 'success',
-    message: `Your confirmation code is ${code}. Read it to your administrator by phone or in person. Never send it by email or chat.`,
+    message: `Your code is ${code}. Read it to your Super Admin by phone or in person only.`,
   };
 }

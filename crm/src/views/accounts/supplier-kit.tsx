@@ -54,7 +54,7 @@ export function NeedsManager({ who = 'Accounts cannot approve this request.' }: 
     <p className="m-0 flex items-start gap-1.5 text-sm text-quiet" data-slot="needs-manager">
       <Lock aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
       <span>
-        <strong className="font-semibold text-ink">Needs the branch Manager.</strong> {who}
+        <strong className="font-semibold text-ink">Needs the Manager.</strong> {who}
       </span>
     </p>
   );
@@ -150,7 +150,7 @@ export function BankLine({ bank }: { bank: BankDetailsSummary | null }) {
           <span aria-hidden="true">•••• </span>
           {bank.accountLast4}
         </span>{' '}
-        · revision {bank.revisionNo} · {bank.status === 'approved' ? 'approved by the Manager' : 'not approved yet'}
+        · version {bank.revisionNo} · {bank.status === 'approved' ? 'approved by the Manager' : 'not approved yet'}
       </span>
     </span>
   );

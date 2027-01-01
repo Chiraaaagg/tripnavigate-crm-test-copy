@@ -397,21 +397,21 @@ function OtherEditor({ env, type }: { env: EditorEnv; type: 'activity' | 'visa' 
         {type === 'activity' ? (
           <>
             <TextField id="svc-name" name="name" label="Activity" value={v.name} onChange={(x) => set('name', x)} maxLength={200} disabled={!env.editable} />
-            <TextField id="svc-city" name="city" label="City / location" value={v.city} onChange={(x) => set('city', x)} maxLength={120} disabled={!env.editable} />
-            <TextField id="svc-date" name="date" label="Required date" type="date" value={v.date} onChange={(x) => set('date', x)} disabled={!env.editable} />
+            <TextField id="svc-city" name="city" label="City or location" value={v.city} onChange={(x) => set('city', x)} maxLength={120} disabled={!env.editable} />
+            <TextField id="svc-date" name="date" label="Needed by" type="date" value={v.date} onChange={(x) => set('date', x)} disabled={!env.editable} />
           </>
         ) : type === 'visa' ? (
           <>
             <SelectField id="svc-purpose" name="purpose" label="Visa type" value={v.purpose} onChange={(x) => set('purpose', x)} options={[...PURPOSES, ...(PURPOSES.includes(v.purpose) ? [] : [v.purpose])].map((p) => ({ value: p, label: p }))} disabled={!env.editable} />
             <TextField id="svc-country" name="country" label="Country" value={v.country} onChange={(x) => set('country', x)} maxLength={120} disabled={!env.editable} />
             <TextField id="svc-travelDate" name="travelDate" label="Planned travel date" type="date" value={v.date} onChange={(x) => set('date', x)} disabled={!env.editable} />
-            <SelectField id="svc-feePaidBy" name="feePaidBy" label="Government fee paid by" value={v.feePaidBy} onChange={(x) => set('feePaidBy', x)} options={FEE_OPTIONS} disabled={!env.editable} />
+            <SelectField id="svc-feePaidBy" name="feePaidBy" label="Government fee payer" value={v.feePaidBy} onChange={(x) => set('feePaidBy', x)} options={FEE_OPTIONS} disabled={!env.editable} />
             <SelectField id="svc-visaKind" name="visaKind" label="E-visa or sticker visa" value={v.visaKind} onChange={(x) => set('visaKind', x)} options={VISA_KIND_OPTIONS} disabled={!env.editable} />
             <SelectField
               id="svc-jurisdiction"
               name="jurisdiction"
               label="Jurisdiction passport"
-              hint="Yes when the passport must go to a set place, for example Gujarat to Mumbai."
+              hint="Yes when the passport must go to a set place."
               value={v.jurisdiction}
               onChange={(x) => set('jurisdiction', x)}
               options={JURISDICTION_OPTIONS}
@@ -433,7 +433,7 @@ function OtherEditor({ env, type }: { env: EditorEnv; type: 'activity' | 'visa' 
         ) : (
           <>
             <SelectField id="svc-applicationType" name="applicationType" label="Application type" value={v.applicationType} onChange={(x) => set('applicationType', x)} options={APPLICATION_TYPES} disabled={!env.editable} />
-            <TextField id="svc-officeCity" name="officeCity" label="City / location" hint="The passport office city." value={v.city} onChange={(x) => set('city', x)} maxLength={120} disabled={!env.editable} />
+            <TextField id="svc-officeCity" name="officeCity" label="City or location" hint="The passport office city." value={v.city} onChange={(x) => set('city', x)} maxLength={120} disabled={!env.editable} />
           </>
         )}
       </div>
@@ -441,7 +441,7 @@ function OtherEditor({ env, type }: { env: EditorEnv; type: 'activity' | 'visa' 
         <SuggestMultiSelect
           id="svc-documentsNeeded"
           label="Documents needed"
-          hint="Pick from the list or type your own. The Visa desk gets these on every passenger’s checklist."
+          hint="Choose from the list or type your own. Added to every passenger’s checklist."
           options={VISA_DOCUMENT_OPTIONS}
           items={v.documents}
           onChange={(x) => set('documents', x)}
@@ -453,7 +453,7 @@ function OtherEditor({ env, type }: { env: EditorEnv; type: 'activity' | 'visa' 
       ) : null}
       <WhoChips
         env={env}
-        label={severalApplicants ? BOOK_BATCH2_TEXT.applicantsLabel : type === 'passport' ? 'Applicant' : type === 'activity' ? 'Who takes part' : 'Who needs a visa'}
+        label={severalApplicants ? BOOK_BATCH2_TEXT.applicantsLabel : type === 'passport' ? 'Passenger' : type === 'activity' ? 'Who takes part' : 'Who needs a visa'}
         help={severalApplicants ? BOOK_BATCH2_TEXT.applicantsHelp : null}
         value={v.who}
         onChange={(x) => set('who', x)}

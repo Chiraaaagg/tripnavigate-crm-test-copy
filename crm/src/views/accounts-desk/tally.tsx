@@ -69,12 +69,12 @@ export function TallyPage({
     <div className="font-sans text-base text-copy">
       <PageHeader
         title="Tally"
-        description="Send checked money records to Tally and keep track of matching. Tally stays the official accounts; the CRM never connects to it."
+        description="Send verified money records to Tally and track matching. Tally stays the official accounts, and the CRM never connects to it."
         actions={
           // Accounts phase 2 (contract 8.1, 11.11): the ledger names each line carries.
           <Link href={TALLY_MAPPING_HREF} className={buttonVariants({ variant: 'secondary' })}>
             <TableProperties aria-hidden="true" />
-            Tally ledger mapping
+            Tally mapping
           </Link>
         }
       />
@@ -84,7 +84,7 @@ export function TallyPage({
           <Tabs variant="pill" label="Tally method" items={methods.map((m) => ({ href: tallyMethodHref(m), label: TALLY_METHOD_LABEL[m], current: m === method }))} />
         ) : null}
         {method === null ? (
-          <StateBlock kind="off" title="The Tally file and the CSV export are both switched off" text="A Super Admin switches one of them on in Settings · Accounts. Files made earlier are below." />
+          <StateBlock kind="off" title="Tally exports off" text="A Super Admin switches one of them on in Settings · Accounts. Files made earlier are below." />
         ) : null}
         {method === 'file' ? fileSections : null}
         {method === 'csv' ? (
@@ -101,7 +101,7 @@ export function TallyPage({
                 </CardHeader>
                 {view.exports.length === 0 ? (
                   <CardBody>
-                    <EmptyState icon={FileSpreadsheet} title="No exports yet" description="Each export appears here with its rows, so the same file can be downloaded again." />
+                    <EmptyState icon={FileSpreadsheet} title="No exports yet" description="Each file shows here to download again." />
                   </CardBody>
                 ) : (
                   <PastExportsTable exports={view.exports} />
@@ -116,7 +116,7 @@ export function TallyPage({
           </Fold>
         ) : null}
         {!on.csv && view.exports.length > 0 ? (
-          <Fold summary="Earlier CSV exports" meta="CSV export is switched off" bodyClassName="px-0 py-0">
+          <Fold summary="Earlier CSV files" meta="CSV file is switched off" bodyClassName="px-0 py-0">
             <PastExportsTable exports={view.exports} />
           </Fold>
         ) : null}
@@ -186,13 +186,13 @@ function ExceptionsLine({ daily }: { daily: TallyCsvView['daily'] }) {
       <p className="m-0 text-copy">
         {typeof count === 'number' && count === 0 ? 'No open exceptions. ' : 'Exceptions are worked in Documents and money. '}
         <Link href={href} className={cn('rounded-chip font-medium text-brand-strong underline underline-offset-4', focusRing)}>
-          {typeof count === 'number' && count === 0 ? 'Open Documents and money' : 'Open the exceptions'}
+          {typeof count === 'number' && count === 0 ? 'Open Documents and money' : 'Open problems'}
         </Link>
       </p>
       <p className="m-0 text-sm text-quiet">
         {owner?.set ? (
           <>
-            Exception owner: <strong className="text-ink">{owner.isYou ? 'you' : (owner.name ?? 'an Accounts colleague')}</strong>.
+            Problem owner: <strong className="text-ink">{owner.isYou ? 'you' : (owner.name ?? 'an Accounts colleague')}</strong>.
           </>
         ) : (
           <>No exception owner set: every Accounts person gets the exception notices.</>

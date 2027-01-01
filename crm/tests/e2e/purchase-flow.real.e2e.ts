@@ -130,7 +130,7 @@ const FORBIDDEN: Array<{ what: string; patterns: RegExp[] }> = [
   { what: 'selling total', patterns: moneyPatterns(SELLING_PAISE) },
   { what: 'margin', patterns: moneyPatterns(MARGIN_PAISE) },
   { what: 'customer receipt amount', patterns: moneyPatterns(RECEIPT_PAISE) },
-  { what: 'customer money signal', patterns: [/customer money has not arrived/i, /ask for company funding/i] },
+  { what: 'customer money signal', patterns: [/customer money (has not arrived|not received)/i, /ask for company funding/i] },
 ];
 
 // ---------------------------------------------------------------------------
@@ -494,7 +494,7 @@ async function stepRun(name: string, fn: () => Promise<void>) {
 
 /** The fixture super admin (Synthetic Admin Jodhpur) turns notices on through the audited command. */
 const SUPER_ID = 'a0000000-0000-4000-8000-000000000007';
-const GO_AHEAD_MISSING = 'Waiting for package approval. Accounts approves the package once; then you can book.';
+const GO_AHEAD_MISSING = 'Waiting for Accounts to approve the package, then you can book.';
 
 /** A hidden area (build contract section 2): the "Page not found" screen, never a sign-in redirect. */
 async function expectNotFound(page: Page, path: string) {
@@ -580,7 +580,7 @@ test.describe('Purchase department: real end-to-end flow (Purchase build, declut
         await expect(page.getByText(/Taken by: you/i).first()).toBeVisible();
         await page.reload();
         await expect(page.getByText(/Taken by: you/i)).toBeVisible();
-        await expect(page.getByRole('button', { name: 'Take this task' })).toHaveCount(0);
+        await expect(page.getByRole('button', { name: 'Take task' })).toHaveCount(0);
         const t = await db(async (c) => (await c.query<{ status: string; assignee: string | null }>(
           'select status, assignee_user_id as assignee from public.fulfilment_tasks where id = $1', [seeded.taskId])).rows[0]!);
         expect(t).toEqual({ status: 'in_progress', assignee: USERS.purchase.id });
@@ -609,7 +609,7 @@ test.describe('Purchase department: real end-to-end flow (Purchase build, declut
         await expect(ask).toBeVisible();
         await drawerKeyboard(page, ask, 'Ask for rates drawer');
         await ask.click();
-        const dlg = page.getByRole('dialog', { name: 'Ask the supplier for rates' });
+        const dlg = page.getByRole('dialog', { name: 'Ask for rates' });
         await expect(dlg).toBeVisible();
         const supplierSelect = dlg.getByLabel('Supplier', { exact: true });
         // Issues batch 2 (PU2, item 13): the drawer's supplier is a type-ahead; type the name and pick the option.
@@ -621,7 +621,7 @@ test.describe('Purchase department: real end-to-end flow (Purchase build, declut
         await dlg.getByLabel('Cc (optional)', { exact: true }).fill('e2e.cc.one@example.test, e2e.cc.two@example.test');
         await expect(dlg.getByLabel('Subject', { exact: true })).toHaveValue(new RegExp(`Rate request · ${seeded.dealRef}`));
         await expect(dlg.getByRole('button', { name: 'Copy draft' })).toBeVisible();
-        await expect(dlg.getByRole('link', { name: 'Open in e-mail app' })).toHaveAttribute('href', /^mailto:/);
+        await expect(dlg.getByRole('link', { name: 'Open email app' })).toHaveAttribute('href', /^mailto:/);
         await shot(page, 'purchase-ask-for-rates-drawer');
         await dlg.getByRole('button', { name: 'Mark as sent' }).click();
         await expect(dlg.getByRole('button', { name: 'Close', exact: true })).toBeVisible();
@@ -636,21 +636,21 @@ test.describe('Purchase department: real end-to-end flow (Purchase build, declut
       await stepRun('2d · Purchase: two rates added, one used as the final rate', async () => {
         const page = P.page;
         await page.goto(workUrl(seeded.taskId));
-        const form = page.getByRole('form', { name: 'Add a rate' });
+        const form = page.getByRole('form', { name: 'Add rate' });
         for (const [s, amount] of [[seeded.supplierA, RATE_A], [seeded.supplierB, RATE_B]] as const) {
           // Issues batch 2 (PU2, items 13 and 14): type-ahead "Supplier or hotel"; one amount for the stay.
           await form.getByLabel('Supplier or hotel', { exact: true }).fill(s.name);
           await form.getByRole('option', { name: new RegExp(`^${s.name.replace(/[.*+?^$(){}|[\]\\]/g, '\\$&')}, `) }).first().click();
-          const lump = form.getByRole('button', { name: 'The hotel gave one amount', exact: true });
+          const lump = form.getByRole('button', { name: 'Use one amount', exact: true });
           if (await lump.count()) await lump.click();
-          await form.getByLabel('Amount for the whole stay (₹)', { exact: true }).fill(String(amount));
-          await form.getByLabel('Note (optional)', { exact: true }).fill(`Synthetic rate from ${s.name}`);
+          await form.getByLabel('Whole stay amount (₹)', { exact: true }).fill(String(amount));
+          await form.getByLabel('Remarks (optional)', { exact: true }).fill(`Synthetic rate from ${s.name}`);
           await form.getByRole('button', { name: 'Add rate' }).click();
           await expect(page.getByRole('list', { name: 'Rates from suppliers' }).getByRole('listitem', { name: s.name })).toBeVisible();
         }
         const tiles = page.getByRole('list', { name: 'Rates from suppliers' }).getByRole('listitem');
         await expect(tiles).toHaveCount(2);
-        await page.getByRole('listitem', { name: seeded.supplierB.name }).getByRole('button', { name: 'Use as final rate' }).click();
+        await page.getByRole('listitem', { name: seeded.supplierB.name }).getByRole('button', { name: 'Set final rate' }).click();
         const finalTile = page.getByRole('listitem', { name: `${seeded.supplierB.name}, final rate` });
         await expect(finalTile).toBeVisible();
         await expect(finalTile).toContainText('68,000');
@@ -663,17 +663,17 @@ test.describe('Purchase department: real end-to-end flow (Purchase build, declut
         const page = P.page;
         await page.goto(workUrl(seeded.taskId));
         const main = page.locator('main');
-        await expect(main).toContainText('Waiting for package approval');
+        await expect(main).toContainText('Waiting for Accounts');
         await expect(main).toContainText('wait for Accounts to approve the package, then send the booking request');
         const finalTile = page.getByRole('listitem', { name: `${seeded.supplierB.name}, final rate` });
         const send = finalTile.getByRole('button', { name: 'Send booking request', exact: true });
         await expect(send).toHaveAttribute('aria-disabled', 'true');
         expect(await describedBy(send), 'booking request shows the package reason').toBe(GO_AHEAD_MISSING);
         await send.click({ force: true });
-        await expect(page.getByRole('dialog', { name: 'Send the booking request' })).toHaveCount(0);
-        await expect(page.getByRole('button', { name: 'Record supplier confirmation' })).toHaveCount(0);
+        await expect(page.getByRole('dialog', { name: 'Send booking request' })).toHaveCount(0);
+        await expect(page.getByRole('button', { name: 'Add supplier confirmation' })).toHaveCount(0);
         const confirmStep = page.getByRole('list', { name: 'Purchase progress' }).getByRole('listitem').filter({ hasText: 'Booking confirmed' });
-        await expect(confirmStep).toContainText('Waiting for package approval');
+        await expect(confirmStep).toContainText('Waiting for Accounts');
         // Payments made are tracked from the start: nothing paid yet, the final rate is the agreed cost.
         const card = paymentsCard(page);
         await expect(card).toContainText('Nothing paid yet');
@@ -711,20 +711,20 @@ test.describe('Purchase department: real end-to-end flow (Purchase build, declut
         const row = page.getByRole('row').filter({ hasText: seeded.dealRef });
         await expect(row).toHaveCount(1);
         await expect(row.locator('td[data-label="Hotels"]')).toHaveText('1');
-        await expect(row).toContainText('Waiting for approval');
-        await expect(row).toContainText('Billing not checked yet');
+        await expect(row).toContainText('Waiting for Accounts');
+        await expect(row).toContainText('Billing not checked');
         await a11yBothWidths(page, 'Accounts Packages to approve', { shotName: 'accounts-packages' });
         await row.getByRole('link', { name: `Open package ${seeded.dealRef}` }).click();
         await expect(page).toHaveURL(new RegExp(`/app/accounts/deals/${seeded.dealId}\\?tab=package`));
         const pkg = page.getByRole('region', { name: 'Package', exact: true });
         const billing = page.getByRole('region', { name: 'Billing details', exact: true });
-        await expect(billing).toContainText('Billing not checked yet');
+        await expect(billing).toContainText('Billing not checked');
         await a11yBothWidths(page, 'Accounts package page', { shotName: 'accounts-package' });
         await pkg.getByRole('button', { name: 'Approve package' }).click();
         const dialog = page.getByRole('dialog');
         await expect(dialog).toContainText('Covers every hotel in the package. Marks the billing details as checked.');
-        await dialog.getByRole('form', { name: 'Approve package' }).getByRole('button', { name: 'Yes, approve package' }).click();
-        await expect(pkg).toContainText('Approved. Purchase has the go-ahead for every hotel in it.', { timeout: 30_000 });
+        await dialog.getByRole('form', { name: 'Approve package' }).getByRole('button', { name: 'Approve package' }).click();
+        await expect(pkg).toContainText('Package approved for every hotel in it.', { timeout: 30_000 });
         await expect(billing).toContainText('Billing checked');
         await expect(pkg.getByRole('button', { name: 'Approve package' })).toHaveCount(0);
         await shot(page, 'accounts-package-approved');
@@ -765,7 +765,7 @@ test.describe('Purchase department: real end-to-end flow (Purchase build, declut
         // Normal notices of one Deal close together collapse into "{n} updates on {BX}": open that line first.
         const group = panel.locator('summary', { hasText: `updates on ${seeded.dealRef}` });
         if (await group.count()) await group.first().click();
-        await expect(panel.getByText('Package approved. You may book the hotel.').first()).toBeVisible();
+        await expect(panel.getByText('Package approved. Book the hotel.').first()).toBeVisible();
         const panelHtml = await panel.innerHTML();
         expect(leaksIn(panelHtml), 'notice panel carries no selling/margin/receipt value').toEqual([]);
         expect(panelHtml, 'notice carries no rate either').not.toMatch(/68,000|6800000/);
@@ -777,12 +777,12 @@ test.describe('Purchase department: real end-to-end flow (Purchase build, declut
         const page = P.page;
         await page.goto(workUrl(seeded.taskId));
         await expect(page.getByText('Package approved').first()).toBeVisible();
-        await expect(page.locator('main')).not.toContainText('Waiting for package approval');
+        await expect(page.locator('main')).not.toContainText('Waiting for Accounts');
         const finalTile = page.getByRole('listitem', { name: `${seeded.supplierB.name}, final rate` });
         const send = finalTile.getByRole('button', { name: 'Send booking request', exact: true });
         await expect(send).not.toHaveAttribute('aria-disabled', 'true');
         await send.click();
-        const dlg = page.getByRole('dialog', { name: 'Send the booking request' });
+        const dlg = page.getByRole('dialog', { name: 'Send booking request' });
         await expect(dlg).toBeVisible();
         await expect(dlg.getByLabel('To', { exact: true })).toHaveValue(seeded.supplierB.email);
         await expect(dlg.getByLabel('Subject', { exact: true })).toHaveValue(new RegExp(`Booking request · ${seeded.dealRef}`));
@@ -790,12 +790,12 @@ test.describe('Purchase department: real end-to-end flow (Purchase build, declut
         await dlg.getByRole('button', { name: 'Mark as sent' }).click();
         // The success line may sit in the drawer or, after the tile re-renders, at page level.
         await expect(page.getByText(/Booking request recorded/).first()).toBeVisible({ timeout: 30_000 });
-        await expect(page.getByText(/Accounts will review the go-ahead/)).toHaveCount(0);
+        await expect(page.getByText(/Accounts reviews the package approval/)).toHaveCount(0);
         const closeBtn = dlg.getByRole('button', { name: 'Close', exact: true });
         if (await closeBtn.isVisible()) await closeBtn.click();
         await page.reload();
-        await expect(page.getByRole('button', { name: 'Record supplier confirmation' })).toBeVisible();
-        await expect(page.getByRole('button', { name: 'Record supplier confirmation' })).not.toHaveAttribute('aria-disabled', 'true');
+        await expect(page.getByRole('button', { name: 'Add supplier confirmation' })).toBeVisible();
+        await expect(page.getByRole('button', { name: 'Add supplier confirmation' })).not.toHaveAttribute('aria-disabled', 'true');
         await shot(page, 'purchase-booking-request-sent');
         expect(await db(async (c) => (await c.query('select 1 from public.purchase_go_ahead_requests where task_id = $1', [seeded.taskId])).rows),
           'the booking request makes no go-ahead request').toEqual([]);
@@ -809,16 +809,16 @@ test.describe('Purchase department: real end-to-end flow (Purchase build, declut
       await stepRun('4b · Purchase: confirmation file + reference -> Record supplier confirmation -> locked; reload persists', async () => {
         const page = P.page;
         await page.goto(workUrl(seeded.taskId));
-        const up = page.getByRole('form', { name: 'Upload a Purchase file' });
+        const up = page.getByRole('form', { name: 'Upload Purchase file' });
         await up.getByLabel('What is this file?', { exact: true }).selectOption('supplier_confirmation');
         await up.getByLabel('File', { exact: true }).setInputFiles(pdf('supplier-confirmation'));
         await up.getByRole('button', { name: 'Upload file' }).click();
         await expect(page.getByRole('list', { name: 'Purchase files' })).toContainText('Stored', { timeout: 30_000 });
         await page.reload();
-        await page.getByRole('button', { name: 'Record supplier confirmation' }).click();
+        await page.getByRole('button', { name: 'Add supplier confirmation' }).click();
         const dlg = page.getByRole('dialog');
         await dlg.getByLabel('Supplier confirmation reference', { exact: true }).fill(`CNF-${stamp}`);
-        await dlg.getByRole('button', { name: 'Record supplier confirmation' }).click();
+        await dlg.getByRole('button', { name: 'Add supplier confirmation' }).click();
         const confirmation = page.getByRole('region', { name: 'Supplier confirmation', exact: true });
         await expect(page.locator('main')).toContainText('Booked and confirmed', { timeout: 30_000 });
         await expect(confirmation).toContainText(`CNF-${stamp}`, { timeout: 30_000 });
@@ -827,10 +827,10 @@ test.describe('Purchase department: real end-to-end flow (Purchase build, declut
         await expect(confirmation).toContainText(`CNF-${stamp}`);
         await expect(confirmation).toContainText('The confirmation locked the final rate.');
         await expect(page.getByText('Confirmed by supplier').first()).toBeVisible();
-        await expect(page.getByRole('form', { name: 'Add a rate' })).toHaveCount(0);
-        await expect(page.getByRole('button', { name: 'Use as final rate' })).toHaveCount(0);
-        await expect(page.getByRole('form', { name: 'Upload a Purchase file' })).toHaveCount(0);
-        await expect(page.getByRole('button', { name: 'Send booking request again' })).toHaveCount(0);
+        await expect(page.getByRole('form', { name: 'Add rate' })).toHaveCount(0);
+        await expect(page.getByRole('button', { name: 'Set final rate' })).toHaveCount(0);
+        await expect(page.getByRole('form', { name: 'Upload Purchase file' })).toHaveCount(0);
+        await expect(page.getByRole('button', { name: 'Resend booking request' })).toHaveCount(0);
         await shot(page, 'purchase-confirmed-locked');
         const t = await db(async (c) => (await c.query<{ status: string; ref: string }>(
           'select status, supplier_reference as ref from public.fulfilment_tasks where id = $1', [seeded.taskId])).rows[0]!);
@@ -845,12 +845,12 @@ test.describe('Purchase department: real end-to-end flow (Purchase build, declut
         await expect(card).toContainText('Nothing paid yet');
         await expect(card).toContainText('Agreed cost');
         await expect(card).toContainText('68,000');
-        const trigger = card.getByRole('button', { name: 'Record a payment made' });
+        const trigger = card.getByRole('button', { name: 'Record payment made' });
         await expect(trigger).toBeVisible();
         await expect(trigger).not.toHaveAttribute('aria-disabled', 'true');
         await drawerKeyboard(page, trigger, 'Payments made drawer');
         await trigger.click();
-        const dlg = page.getByRole('dialog', { name: 'Record a payment made' });
+        const dlg = page.getByRole('dialog', { name: 'Record payment made' });
         await expect(dlg).toBeVisible();
         await a11yBothWidths(page, 'Payments made drawer', { include: '[role="dialog"]', shotName: 'purchase-payment-made-drawer' });
         if (!(await dlg.isVisible())) {
@@ -865,7 +865,7 @@ test.describe('Purchase department: real end-to-end flow (Purchase build, declut
         await dlg.getByLabel('Paid on').fill(istToday());
         await dlg.getByLabel('How it was paid').selectOption({ label: 'Bank transfer' });
         await dlg.getByLabel('Reference').fill(`UTRPM${stamp}`);
-        await dlg.getByLabel('Proof of payment').setInputFiles(pdf('payment-proof'));
+        await dlg.getByLabel('Payment proof').setInputFiles(pdf('payment-proof'));
         await dlg.getByRole('button', { name: 'Save payment' }).click();
         await expect(dlg.getByRole('status')).toContainText('Payment recorded.', { timeout: 30_000 });
         await noLeakOnPage(page, 'Payments made drawer after save');
@@ -909,8 +909,8 @@ test.describe('Purchase department: real end-to-end flow (Purchase build, declut
       await stepRun('5b · Purchase: a wrong entry is cancelled with a reason; it stays in the list, marked cancelled', async () => {
         const page = P.page;
         const card = paymentsCard(page);
-        await card.getByRole('button', { name: 'Record a payment made' }).click();
-        const dlg = page.getByRole('dialog', { name: 'Record a payment made' });
+        await card.getByRole('button', { name: 'Record payment made' }).click();
+        const dlg = page.getByRole('dialog', { name: 'Record payment made' });
         await dlg.getByLabel('Amount (₹)').fill(String(WRONG));
         await dlg.getByLabel('Paid on').fill(istToday());
         await dlg.getByLabel('How it was paid').selectOption({ label: 'UPI' });
@@ -921,10 +921,10 @@ test.describe('Purchase department: real end-to-end flow (Purchase build, declut
         await page.reload();
         const wrong = card.getByRole('list', { name: 'Payments made' }).getByRole('listitem').filter({ hasText: `SYNUPIW${stamp}` });
         await expect(wrong).toHaveCount(1);
-        await wrong.locator('summary', { hasText: 'Cancel this entry' }).click();
-        const form = wrong.getByRole('form', { name: /^Cancel this entry:/ });
+        await wrong.locator('summary', { hasText: 'Cancel entry' }).click();
+        const form = wrong.getByRole('form', { name: /^Cancel entry:/ });
         await form.getByLabel('Why is this entry cancelled?').fill('Synthetic: recorded on the wrong amount.');
-        await form.getByRole('button', { name: 'Cancel this entry' }).click();
+        await form.getByRole('button', { name: 'Cancel entry' }).click();
         // The form unmounts once the entry is cancelled (the page revalidates), so wait on the record.
         await expect.poll(async () => db(async (c) => (await c.query<{ n: string }>(
           'select count(*)::text as n from public.supplier_payments_made where task_id = $1 and voided_at is not null', [seeded.taskId])).rows[0]?.n),
@@ -943,8 +943,8 @@ test.describe('Purchase department: real end-to-end flow (Purchase build, declut
       await stepRun('5c · Purchase: the balance with a reference -> Paid in full; nothing is requested, approved or paid through the CRM', async () => {
         const page = P.page;
         const card = paymentsCard(page);
-        await card.getByRole('button', { name: 'Record a payment made' }).click();
-        const dlg = page.getByRole('dialog', { name: 'Record a payment made' });
+        await card.getByRole('button', { name: 'Record payment made' }).click();
+        const dlg = page.getByRole('dialog', { name: 'Record payment made' });
         await expect(dlg).toContainText('Still to pay: ₹38,000');
         await dlg.getByLabel('Amount (₹)').fill(String(BALANCE));
         await dlg.getByLabel('Paid on').fill(istToday());
@@ -959,7 +959,7 @@ test.describe('Purchase department: real end-to-end flow (Purchase build, declut
         // Prototype 40-purchase.js paymentsMadeCard: paid in full still shows "Still to pay" at zero.
         await expect(card).toContainText(/Still to pay\s*₹0\.00/);
         const payStep = page.getByRole('list', { name: 'Purchase progress' }).getByRole('listitem').filter({ hasText: 'Payment' });
-        await expect(payStep).toContainText('Completed');
+        await expect(payStep).toContainText('Done');
         await shot(page, 'purchase-paid-in-full');
         await noLeakOnPage(page, 'Work tab paid in full');
         const paid = await db(async (c) => (await c.query<{ sum: string }>(

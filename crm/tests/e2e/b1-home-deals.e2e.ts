@@ -67,13 +67,13 @@ test.describe('B1 Home: What needs you (the My work counts)', () => {
   test('Sales sees three rows first, each with one button named for the count to an existing address', async ({ page }) => {
     await open(page, 'home-my-work-sales');
     // Declutter: short row names; "missing details" is part of the one drafts row.
-    await expect(rowLabels(page)).toHaveText(['Booking drafts to finish', 'Returned by Accounts', 'Confirmed deals needing a booking']);
+    await expect(rowLabels(page)).toHaveText(['Booking drafts to finish', 'Returned by Accounts', 'Confirmed Deals needing a booking']);
     await expect(rowCounts(page)).toHaveText(['3', '1', '4']);
     // Visible words named for the count, then the screen-reader-only row label (text content reads both).
     await expect(needs(page).getByRole('link')).toHaveText([
       'Open 3 drafts: Booking drafts to finish',
       'Fix 1 booking: Returned by Accounts',
-      'Start 4 bookings: Confirmed deals needing a booking',
+      'Start 4 bookings: Confirmed Deals needing a booking',
     ]);
     for (const href of await needs(page).getByRole('link').evaluateAll((links) => links.map((a) => a.getAttribute('href')))) {
       expect(href).toBe('/app/deals');
@@ -85,7 +85,7 @@ test.describe('B1 Home: What needs you (the My work counts)', () => {
 
   test('Accounts gets "Receipts left unchecked" and no Sales-only rows; Purchase gets only its own queue', async ({ page }) => {
     await open(page, 'home-my-work-accounts');
-    await expect(rowLabels(page)).toHaveText(['Packages to approve', 'Receipts left unchecked']);
+    await expect(rowLabels(page)).toHaveText(['Packages to approve', 'Receipts to verify']);
     await expect(rowLabels(page)).not.toContainText(['Requests to approve']);
     await expect(needs(page)).not.toContainText('Returned by Accounts');
     await expect(needs(page)).not.toContainText('missing details');
@@ -96,7 +96,7 @@ test.describe('B1 Home: What needs you (the My work counts)', () => {
 
   test('a failed read says counts are unavailable instead of showing zeros', async ({ page }) => {
     await open(page, 'home-my-work-unavailable');
-    await expect(needs(page).getByRole('status')).toContainText('Counts unavailable. Reload; nothing is affected.');
+    await expect(needs(page).getByRole('status')).toContainText('Counts did not load. Reload the page. Nothing else is affected.');
     await expect(needs(page).locator('tbody tr')).toHaveCount(0);
     await expect(needs(page)).not.toContainText('Nothing waiting');
     await expect(needs(page)).not.toContainText('Nothing needs you');
@@ -108,7 +108,7 @@ test.describe('B1 Deals list: services and progress', () => {
   test('two extra columns with chips and short progress words (Batch 1 DL-09); declutter: no row Details', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await open(page, 'deals-list-progress');
-    const table = page.getByRole('table', { name: '1–4 of 4 deals' });
+    const table = page.getByRole('table', { name: '1–4 of 4 Deals' });
     await expect(table.getByRole('columnheader')).toHaveText(['Reference', 'Customer and trip', 'Stage', 'Owner', 'Services', 'Progress']);
     const rows = table.getByRole('row');
     await expect(rows.nth(1).getByRole('cell').filter({ hasText: /^1 of 4 confirmed$/ })).toHaveAttribute('data-label', 'Progress');
@@ -120,7 +120,7 @@ test.describe('B1 Deals list: services and progress', () => {
     await expect(rows.nth(3).getByRole('list', { name: 'Services sold' })).toContainText('×2');
     await expect(rows.nth(4)).toContainText('No services yet');
     await expect(rows.nth(1).locator('[data-slot="service-type-pill"]')).toHaveCount(4);
-    await expect(page.getByRole('group', { name: 'Order of deals' })).toBeVisible();
+    await expect(page.getByRole('group', { name: 'Order of Deals' })).toBeVisible();
   });
 
   test('phone: the new columns become labelled lines in each card', async ({ page }) => {
@@ -134,9 +134,9 @@ test.describe('B1 Deals list: services and progress', () => {
   test('when the projection fails the columns are omitted and one notice line is shown', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await open(page, 'deals-list-progress-unavailable');
-    const table = page.getByRole('table', { name: '1–4 of 4 deals' });
+    const table = page.getByRole('table', { name: '1–4 of 4 Deals' });
     await expect(table.getByRole('columnheader')).toHaveText(['Reference', 'Customer and trip', 'Stage', 'Owner']);
-    await expect(page.locator('main').getByRole('status').filter({ hasText: 'Services did not load. The deal list itself is fine.' })).toHaveCount(1);
+    await expect(page.locator('main').getByRole('status').filter({ hasText: 'Services did not load. The Deal list is fine.' })).toHaveCount(1);
     await expect(page.locator('main')).not.toContainText('No services yet');
   });
 });

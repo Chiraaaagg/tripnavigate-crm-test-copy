@@ -79,9 +79,9 @@ test.describe('Milestone A §2: cash states', () => {
 test.describe('Milestone A §3: Accounts queue pages', () => {
   test('a partial page says "Showing N of TOTAL" and links to the next page keeping the filter', async ({ page }) => {
     await open(page, 'finance-queue-truncated');
-    await expect(page.getByRole('status').filter({ hasText: 'Showing 4 of 137 deals under “All”' })).toBeVisible();
-    await expect(page.getByRole('table')).toContainText('Showing 4 of 137 deals');
-    const pager = page.getByRole('navigation', { name: 'Accounts queue pages' });
+    await expect(page.getByRole('status').filter({ hasText: 'Showing 4 of 137 Deals under “All”' })).toBeVisible();
+    await expect(page.getByRole('table')).toContainText('Showing 4 of 137 Deals');
+    const pager = page.getByRole('navigation', { name: 'Accounts list pages' });
     await expect(pager.getByRole('link', { name: 'Next page' })).toHaveAttribute(
       'href',
       `/app/accounts?filter=all&after=${encodeURIComponent('d5000000-0000-4000-8000-000000000005:SYN-AMD-005')}`,
@@ -92,8 +92,8 @@ test.describe('Milestone A §3: Accounts queue pages', () => {
   test('a later page offers the first page, keeps the filter and still shows the total', async ({ page }) => {
     await open(page, 'finance-queue-later-page');
     // Declutter DC4: the default filter of Packages to approve is "Waiting for approval" (was "Booking reviews").
-    await expect(page.getByRole('table')).toContainText('Showing 2 of 52 deals · Waiting for approval');
-    const pager = page.getByRole('navigation', { name: 'Accounts queue pages' });
+    await expect(page.getByRole('table')).toContainText('Showing 2 of 52 Deals · Waiting for Accounts');
+    const pager = page.getByRole('navigation', { name: 'Accounts list pages' });
     // Waiting for approval is the default filter, so its first page is the bare address.
     await expect(pager.getByRole('link', { name: 'First page' })).toHaveAttribute('href', '/app/accounts');
     await expect(pager.getByRole('link', { name: 'Next page' })).toHaveCount(0);
@@ -101,15 +101,15 @@ test.describe('Milestone A §3: Accounts queue pages', () => {
 
   test('past the end: an honest message, not an empty queue', async ({ page }) => {
     await open(page, 'finance-queue-end');
-    await expect(page.getByRole('heading', { name: 'No more deals after this point' })).toBeVisible();
-    await expect(page.getByRole('main')).not.toContainText('Nothing in the Accounts queue');
+    await expect(page.getByRole('heading', { name: 'No more Deals after this point' })).toBeVisible();
+    await expect(page.getByRole('main')).not.toContainText('Nothing in the Accounts list');
     await expect(page.getByRole('main')).not.toContainText('Nothing to check');
   });
 
   test('a complete queue shows no pager', async ({ page }) => {
     await open(page, 'finance-queue');
-    await expect(page.getByRole('navigation', { name: 'Accounts queue pages' })).toHaveCount(0);
-    await expect(page.getByRole('table')).toContainText('4 deals · All');
+    await expect(page.getByRole('navigation', { name: 'Accounts list pages' })).toHaveCount(0);
+    await expect(page.getByRole('table')).toContainText('4 Deals · All');
   });
 
   test('loading state announces itself and shows no figures', async ({ page }) => {
@@ -125,7 +125,7 @@ test.describe('Milestone A §4: deal list pages (numbered by Bitrix deal ID sinc
   test('more deals: the caption counts every visible deal and a next-page link exists', async ({ page }) => {
     await open(page, 'deals-list-more');
     // Batch 1 true pager: the range counts every visible deal (caption and pager).
-    await expect(page.getByRole('table', { name: '1–50 of 107 deals' })).toBeVisible();
+    await expect(page.getByRole('table', { name: '1–50 of 107 Deals' })).toBeVisible();
     const next = page.getByRole('navigation', { name: 'Deal pages' }).getByRole('link', { name: 'Next page' });
     await expect(next).toHaveAttribute('href', '/app/deals?page=2');
   });
@@ -135,12 +135,12 @@ test.describe('Milestone A §4: deal list pages (numbered by Bitrix deal ID sinc
     const pager = page.getByRole('navigation', { name: 'Deal pages' });
     await expect(pager.getByRole('link', { name: 'Previous page' })).toHaveAttribute('href', '/app/deals?page=2');
     await expect(pager.getByRole('link', { name: /^Next/ })).toHaveCount(0);
-    await expect(pager).toContainText('101–107 of 107 deals');
+    await expect(pager).toContainText('101–107 of 107 Deals');
   });
 
   test('no visible deals says so', async ({ page }) => {
     await open(page, 'deals-list-end');
-    await expect(page.getByRole('heading', { name: 'No deals to show' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'No Deals to show' })).toBeVisible();
   });
 
   for (const state of dealStates) {

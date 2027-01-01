@@ -27,7 +27,7 @@ import { DealHotelVoucherSendResultSchema } from '@/modules/customer-messages/dt
  * 16 December 2026): the pure helpers behind the Deal page "Hotel vouchers"
  * card, the Purchase "Customer voucher" panel words per state of the
  * `sales_sends_voucher` switch, the read-only price-per-service table and the
- * "Completed" chip. Synthetic values only.
+ * "Done" chip. Synthetic values only.
  */
 
 const hotel = (over: Partial<DealHotelVoucherRow> = {}): DealHotelVoucherRow => ({
@@ -48,7 +48,7 @@ describe('Hotel vouchers card: frozen words (contract 10.3)', () => {
   it('has one closed-button reason per gate code, matching the database hint text', () => {
     expect(Object.keys(HV_GATE_TEXT).sort()).toEqual([...HV_GATE_CODES].sort());
     for (const code of HV_GATE_CODES) expect(HV_GATE_TEXT[code]).toBe(NOT_READY_HINT_TEXT[code]);
-    expect(HV_GATE_TEXT.balance_due).toBe('Balance still due. The voucher can be sent when the Deal is fully paid.');
+    expect(HV_GATE_TEXT.balance_due).toBe('Voucher can be sent once the Deal is fully paid.');
     expect(HV_GATE_TEXT.payment_to_check).toBe('A payment is waiting for Accounts to check.');
     expect(HV_GATE_TEXT.cheque_not_cleared).toBe('A cheque has not cleared yet.');
     expect(HV_GATE_TEXT.not_approved).toBe('Accounts has not approved this package yet.');
@@ -61,14 +61,14 @@ describe('Hotel vouchers card: frozen words (contract 10.3)', () => {
     expect(HV_CARD_TEXT.confirmYes).toBe('Send');
     expect(HV_CARD_TEXT.confirmNo).toBe('Not now');
     expect(HV_CARD_TEXT.notUploaded).toBe('Purchase has not uploaded the voucher yet');
-    expect(HV_CARD_TEXT.messageOff).toBe('The hotel voucher message is switched Off in Settings. Nothing was sent.');
-    expect(HV_CARD_TEXT.quietHours).toBe('Queued. It goes out at 8:00 in the morning.');
-    expect(hvConfirmTitle(2)).toBe('Send 2 hotel vouchers to the customer by e-mail and WhatsApp?');
-    expect(hvConfirmTitle(1)).toBe('Send 1 hotel voucher to the customer by e-mail and WhatsApp?');
+    expect(HV_CARD_TEXT.messageOff).toBe('Voucher message is off in Settings. Nothing was sent.');
+    expect(HV_CARD_TEXT.quietHours).toBe('Waiting to send. It goes at 8:00 in the morning.');
+    expect(hvConfirmTitle(2)).toBe('Send 2 hotel vouchers to the customer by email and WhatsApp?');
+    expect(hvConfirmTitle(1)).toBe('Send 1 hotel voucher to the customer by email and WhatsApp?');
   });
 
   it('carries no amount or money word', () => {
-    const words = [...Object.values(HV_CARD_TEXT), ...Object.values(HV_GATE_TEXT).filter((t) => !t.startsWith('Balance'))].join(' ');
+    const words = [...Object.values(HV_CARD_TEXT), ...Object.values(HV_GATE_TEXT).filter((t) => !t.startsWith('Voucher can be sent once'))].join(' ');
     // "Rs" as a word only: without the boundary the pattern matched the end of "vouchers " and "others ".
     expect(words).not.toMatch(/₹|\bRs\.?\s|selling|margin|markup|cost/i);
   });
@@ -125,7 +125,7 @@ describe('Hotel vouchers card: what "Send to customer" sends', () => {
 
   it('open only for a sender, with no gate and something to send', () => {
     expect(hvClosedReason(card())).toBeNull();
-    expect(hvClosedReason(card({ canSend: false }))).toBe('Only the Deal’s Sales person or the branch Manager sends vouchers.');
+    expect(hvClosedReason(card({ canSend: false }))).toBe('Only the Sales owner or Manager sends vouchers.');
     for (const gate of HV_GATE_CODES) expect(hvClosedReason(card({ gate }))).toBe(HV_GATE_TEXT[gate]);
     expect(hvClosedReason(card({ hotels: [hotel({ voucher: null, message: null })] }))).toBe('Purchase has not marked a voucher ready yet.');
     expect(hvClosedReason(card({ hotels: [hotel({ message: { email: 'sent', whatsapp: 'sent' } })] }))).toBe('Every voucher that is ready has been sent.');
@@ -135,9 +135,9 @@ describe('Hotel vouchers card: what "Send to customer" sends', () => {
     const failed = hotel({ message: { email: 'failed', whatsapp: 'failed' } });
     const sent = hotel({ taskId: 't2', message: { email: 'sent', whatsapp: 'sent' } });
     const none = hotel({ taskId: 't3', voucher: null, message: null });
-    expect(hvClosedReason(card({ hotels: [failed, sent, none] }))).toBe('The last send failed. Use “Send again” on the Messages to customer card.');
+    expect(hvClosedReason(card({ hotels: [failed, sent, none] }))).toBe('The last send failed. Use “Resend” on the Messages to customer card.');
     expect(hvClosedReason(card({ hotels: [hotel({ message: { email: 'sent', whatsapp: 'failed' } })] }))).toBe(HV_CARD_TEXT.sendFailed);
-    expect(hvClosedReason(card({ hotels: [hotel({ taskStatus: 'in_progress' }), none] }))).toBe('Purchase reopened this hotel booking. The voucher can be sent once the supplier confirms it again.');
+    expect(hvClosedReason(card({ hotels: [hotel({ taskStatus: 'in_progress' }), none] }))).toBe('Purchase reopened this hotel booking. The voucher can be sent once the supplier confirms again.');
     expect(hvClosedReason(card({ hotels: [hotel({ taskStatus: 'in_progress', message: { email: 'sent', whatsapp: 'sent' } }), none] }))).toBe(HV_CARD_TEXT.allSent);
     // A sendable voucher opens the button whatever the other rows say.
     expect(hvClosedReason(card({ hotels: [failed, hotel({ taskId: 't4' })] }))).toBeNull();
@@ -147,7 +147,7 @@ describe('Hotel vouchers card: what "Send to customer" sends', () => {
     const day = new Date('2026-12-19T05:12:00Z');
     const night = new Date('2026-12-19T17:00:00Z');
     expect(hvOutcomeLine({ outcome: 'queued', queued: 2, reason: null }, day)).toEqual({ tone: 'success', text: HV_CARD_TEXT.queued });
-    expect(hvOutcomeLine({ outcome: 'queued', queued: 2, reason: null }, night)).toEqual({ tone: 'success', text: 'Queued. It goes out at 8:00 in the morning.' });
+    expect(hvOutcomeLine({ outcome: 'queued', queued: 2, reason: null }, night)).toEqual({ tone: 'success', text: 'Waiting to send. It goes at 8:00 in the morning.' });
     expect(hvOutcomeLine({ outcome: 'nothing_queued', queued: 0, reason: 'message_off' }, day)).toEqual({ tone: 'warning', text: HV_CARD_TEXT.messageOff });
     expect(hvOutcomeLine({ outcome: 'nothing_queued', queued: 0, reason: 'already_sent' }, day)).toEqual({ tone: 'warning', text: HV_CARD_TEXT.alreadySent });
   });
@@ -156,8 +156,8 @@ describe('Hotel vouchers card: what "Send to customer" sends', () => {
     const day = new Date('2026-12-19T05:12:00Z');
     const notDeliverable = { outcome: 'nothing_queued', queued: 0, skipped: 1, stopped: 1, reason: 'not_deliverable' } as const;
     const failed = { outcome: 'nothing_queued', queued: 0, skipped: 0, stopped: 0, reason: 'failed' } as const;
-    expect(VOUCHER_SEND_TEXT.not_deliverable).toBe('Not sent: the customer has no usable email or WhatsApp, or has opted out.');
-    expect(VOUCHER_SEND_TEXT.failed).toBe('Not sent: the message could not be queued. Try again.');
+    expect(VOUCHER_SEND_TEXT.not_deliverable).toBe('Not sent. Customer has no working email or WhatsApp, or has opted out.');
+    expect(VOUCHER_SEND_TEXT.failed).toBe('Message not sent. Try again.');
     // The action's message.
     expect(voucherSendMessage({ queued: 2, reason: null })).toBe('Sent to the customer.');
     expect(voucherSendMessage(notDeliverable)).toBe(VOUCHER_SEND_TEXT.not_deliverable);
@@ -175,9 +175,9 @@ describe('Hotel vouchers card: what "Send to customer" sends', () => {
 
 describe('Purchase "Customer voucher" panel (contract 10.4)', () => {
   it('switch On words say Sales sends it', () => {
-    expect(VOUCHER_PANEL_TEXT.on.description).toBe('The hotel voucher Sales sends to the customer once the Deal is fully paid. Upload it, check it, then press “Ready for customer”.');
-    expect(VOUCHER_PANEL_TEXT.on.fold).toBe('The file is private. Sales sends it to the customer after you press “Ready for customer”.');
-    expect(VOUCHER_PANEL_TEXT.on.okText).toBe('Voucher marked ready. Sales will send it.');
+    expect(VOUCHER_PANEL_TEXT.on.description).toBe('Upload the hotel voucher, check it, then press “Ready for customer”.');
+    expect(VOUCHER_PANEL_TEXT.on.fold).toBe('Private file. Sales sends it to the customer after “Ready for customer”.');
+    expect(VOUCHER_PANEL_TEXT.on.okText).toBe('Voucher ready for Sales to send');
   });
 
   it('review M2: switch On, a press shows the frozen line exactly once (no title, no server message)', () => {
@@ -188,10 +188,10 @@ describe('Purchase "Customer voucher" panel (contract 10.4)', () => {
       preview: { ready: { evidenceId: 'e2', state: { ok: true, message: VOUCHER_READY_TEXT.created } as never } },
     }));
     const text = html.replace(/<[^>]+>/g, '');
-    expect(text).toContain('Voucher marked ready. Sales will send it.');
-    expect(text.split('Voucher marked ready').length - 1).toBe(1);
+    expect(text).toContain('Voucher ready for Sales to send');
+    expect(text.split('Voucher ready for Sales to send').length - 1).toBe(1);
     expect(text).not.toContain(VOUCHER_READY_TEXT.created);
-    expect(text).not.toContain('Queued for the customer');
+    expect(text).not.toContain('Waiting to send');
   });
 
   it('review M2: switch Off keeps today’s line; the drain says it is queued, without a doubled title', () => {
@@ -206,15 +206,15 @@ describe('Purchase "Customer voucher" panel (contract 10.4)', () => {
         taskId: 't1', supplierConfirmed: true, canWork: true, files, status, actions: { markReady } as never, heldForSales: ['e1'],
         preview: { ready: { evidenceId, state: { ok: true, message } as never } },
       })).replace(/<[^>]+>/g, '');
-    expect(panel('e2', VOUCHER_READY_TEXT.created)).toContain('Queued for the customer: Voucher marked ready for the customer.');
+    expect(panel('e2', VOUCHER_READY_TEXT.created)).toContain('Waiting to send: Voucher marked ready for the customer.');
     const drained = panel('e1', VOUCHER_READY_TEXT.drained);
-    expect(drained).toContain('Queued for the customer.');
-    expect(drained).not.toContain('Queued for the customer: ');
+    expect(drained).toContain('Waiting to send to the customer.');
+    expect(drained).not.toContain('Waiting to send: ');
   });
 
   it('switch Off keeps today’s words', () => {
-    expect(VOUCHER_PANEL_TEXT.off.description).toMatch(/^The hotel voucher the customer receives by e-mail and WhatsApp\./);
-    expect(VOUCHER_PANEL_TEXT.off.okTitle).toBe('Queued for the customer');
+    expect(VOUCHER_PANEL_TEXT.off.description).toMatch(/^Upload the voucher, check it, then press “Ready for customer”\./);
+    expect(VOUCHER_PANEL_TEXT.off.okTitle).toBe('Waiting to send');
   });
 
   it('Off drain: a ready file with no message on either channel is "Ready, not sent"', () => {
@@ -280,8 +280,8 @@ describe('Price per service table and Completed chip', () => {
     expect(serviceShortName('Sample cab')).toBe('Sample cab');
   });
 
-  it('writes the completed date, or just "Completed"', () => {
-    expect(completedText({ completedAt: '2026-12-26T09:00:00Z' })).toMatch(/^Completed on .*26.*Dec/);
-    expect(completedText({ completedAt: null })).toBe('Completed');
+  it('writes the completed date, or just "Done"', () => {
+    expect(completedText({ completedAt: '2026-12-26T09:00:00Z' })).toMatch(/^Done on .*26.*Dec/);
+    expect(completedText({ completedAt: null })).toBe('Done');
   });
 });

@@ -40,13 +40,13 @@ export function chipPeople(travellers: readonly Pick<BookTravellerView, 'seq' | 
 export function unnamedLine(partyTotal: number | null, named: number): string | null {
   const n = (partyTotal ?? 0) - named;
   if (n <= 0) return null;
-  return `${plural(n, 'traveller')} not named yet. Name them in step 1.`;
+  return `${plural(n, 'passenger')} not named yet. Name them in step 1.`;
 }
 
-/** "All 4 travellers" / "2 travellers" (prototype travText). */
+/** "All 4 passengers" / "2 passengers" (prototype travText). */
 export function travText(ids: readonly number[] | null | undefined, all: number): string {
   if (!ids) return '';
-  return ids.length === all && all > 0 ? `All ${all} travellers` : plural(ids.length, 'traveller');
+  return ids.length === all && all > 0 ? `All ${all} passengers` : plural(ids.length, 'passenger');
 }
 
 export interface RequestItemFact {

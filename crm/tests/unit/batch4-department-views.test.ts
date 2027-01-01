@@ -108,7 +108,7 @@ describe('department list tabs (QU5: New tasks · My tasks · Completed · All)'
 
   it('empty list and empty tab say why, honestly', () => {
     expect(render(PurchaseQueuePage, { queue: { tasks: [] }, canTakeTasks: true })).toContain('Tasks appear after Sales submits a booking with a hotel, transfer or activity.');
-    expect(render(PurchaseQueuePage, { queue: { tasks: [summary()] }, canTakeTasks: true, show: 'mine' })).toContain('You have no open tasks');
+    expect(render(PurchaseQueuePage, { queue: { tasks: [summary()] }, canTakeTasks: true, show: 'mine' })).toContain('No open tasks');
   });
 });
 
@@ -130,7 +130,7 @@ describe('department task tabs (Details · Work · Files · History)', () => {
     expect(currentIn(files, 'Task sections')).toBe('/app/purchase/f0000000-0000-4000-8000-000000000001?tab=files');
     expect(files).toContain('href="/app/purchase/f0000000-0000-4000-8000-000000000001"');
     expect(files).not.toMatch(/>Money</);
-    expect(files).not.toContain('What Sales booked');
+    expect(files).not.toContain('Sales booked for');
     expect(files).toContain('/app/purchase/files/p1');
     // DC3: the Files card has no description any more (prototype filesTab).
     expect(files).not.toContain('Customer payment proofs and acceptance messages are never listed here.');
@@ -174,13 +174,13 @@ describe('department task tabs (Details · Work · Files · History)', () => {
   it('no tabs prop keeps the one long page (older callers)', () => {
     const html = render(PurchaseTaskPage, { task: view(), work: 'WORK-SLOT' });
     expect(html).not.toContain('Task sections');
-    expect(html).toContain('What Sales booked for this hotel');
+    expect(html).toContain('Sales booked for this hotel');
     expect(html).toContain('WORK-SLOT');
   });
 
   it('branch Manager reads Purchase read-only (DA-272)', () => {
     const html = render(PurchaseTaskPage, { task: view({ status: 'in_progress', assigneeName: 'Synthetic Purchase Colleague' }), tabs: tabsOf('details'), managerReadOnly: true });
-    expect(html).toContain('You can view this but not change it. Purchase in Delhi works on it.');
+    expect(html).toContain('View only. Purchase in Delhi works on it.');
     expect(html).toContain('Synthetic Purchase Colleague works on this task');
   });
 });
@@ -190,8 +190,8 @@ describe('DA-272 Next lines', () => {
   it('names the next step for each state', () => {
     expect(taskNextText({ ...base, department: 'purchase', status: 'not_started', canClaim: true })).toBe('take this task');
     expect(taskNextText({ ...base, department: 'purchase', status: 'not_started' })).toBe('Purchase takes this task');
-    expect(taskNextText({ ...base, department: 'visa', status: 'not_started' })).toBe('the Visa and passport desk takes this task');
-    expect(taskNextText({ ...base, department: 'purchase', status: 'in_progress', assignedToYou: true })).toBe('record the supplier’s confirmation');
+    expect(taskNextText({ ...base, department: 'visa', status: 'not_started' })).toBe('Visa takes this task');
+    expect(taskNextText({ ...base, department: 'purchase', status: 'in_progress', assignedToYou: true })).toBe('save the supplier’s confirmation');
     expect(taskNextText({ ...base, department: 'visa', status: 'in_progress', assignedToYou: true })).toBe('finish the steps on the Work tab');
     expect(taskNextText({ ...base, department: 'flight', status: 'in_progress', assigneeName: 'Synthetic Flight Colleague' })).toBe('Synthetic Flight Colleague works on this task');
     expect(taskNextText({ ...base, department: 'flight', status: 'supplier_confirmed' })).toBe('Nothing waiting.');
@@ -224,7 +224,7 @@ describe('task History (DA-270, T-B4-05)', () => {
     const vm = toTaskHistoryVM(rec([ev({ byYou: true }), ev({ byName: 'Synthetic Purchase Colleague' }), ev({}), ev({ kind: 'created' })]), 'purchase');
     expect(vm?.state).toBe('ok');
     const events = vm && vm.state === 'ok' ? vm.events : [];
-    expect(events.map((e) => e.byText)).toEqual(['You', 'Synthetic Purchase Colleague', 'Another staff member', null]);
+    expect(events.map((e) => e.byText)).toEqual(['You', 'Synthetic Purchase Colleague', 'Someone else', null]);
   });
 
   it('a failed read is never "no history"; a refused read has no tab', () => {
@@ -237,7 +237,7 @@ describe('task History (DA-270, T-B4-05)', () => {
   it('department words per kind, no amounts', () => {
     const vm = toTaskHistoryVM(rec([ev({ kind: 'supplier_confirmed' }), ev({ kind: 'cost_recorded' }), ev({ kind: 'applicant_stage', applicantSeq: 2, state: 'submitted' })]), 'flight');
     const titles = vm && vm.state === 'ok' ? vm.events.map((e) => e.title) : [];
-    expect(titles).toEqual(['Confirmed by supplier', 'Cost recorded', 'Applicant 2: Submitted (reference recorded)']);
+    expect(titles).toEqual(['Confirmed by supplier', 'Cost recorded', 'Passenger 2: Submitted (reference recorded)']);
     for (const t of titles) expect(t).not.toMatch(/₹|\d{2,},\d/);
   });
 });

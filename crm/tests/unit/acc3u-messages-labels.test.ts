@@ -48,12 +48,12 @@ describe('customer message status words', () => {
     expect(messageStatusWord(row({ status: 'delivered' })).label).toBe('Delivered');
     expect(messageStatusWord(row({ status: 'read' })).label).toBe('Read');
     // Addendum L11: no answer from the provider; never retried by itself.
-    expect(messageStatusWord(row({ status: 'unknown', errorCode: 'unknown_outcome' }))).toEqual({ label: 'Failed — check before sending again', tone: 'danger' });
+    expect(messageStatusWord(row({ status: 'unknown', errorCode: 'unknown_outcome' }))).toEqual({ label: 'Failed · check before resending', tone: 'danger' });
   });
   it('adds the reason to failed, skipped and stopped', () => {
-    expect(messageStatusWord(row({ status: 'failed', errorCode: 'invalid_number' })).label).toBe('Failed — the number is not on WhatsApp');
-    expect(messageStatusWord(row({ status: 'skipped', skipReason: 'not_in_pilot' })).label).toBe('Skipped — this Deal is not on the pilot list');
-    expect(messageStatusWord(row({ status: 'stopped', skipReason: 'opted_out' })).label).toBe('Stopped — the customer replied STOP');
+    expect(messageStatusWord(row({ status: 'failed', errorCode: 'invalid_number' })).label).toBe('Failed: the number is not on WhatsApp');
+    expect(messageStatusWord(row({ status: 'skipped', skipReason: 'not_in_pilot' })).label).toBe('Skipped: this Deal is not on the trial list');
+    expect(messageStatusWord(row({ status: 'stopped', skipReason: 'opted_out' })).label).toBe('Stopped: the customer replied STOP');
     expect(messageStatusWord(row({ status: 'failed' })).tone).toBe('danger');
   });
   it('has words for every skip reason, error code, send state and template status', () => {

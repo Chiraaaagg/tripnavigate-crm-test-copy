@@ -44,7 +44,7 @@ export async function setDestinationScopeAction(_prev: VnResult<{ rowVersion: nu
   const expectedRowVersion = /^(0|[1-9][0-9]{0,8})$/.test(rv) ? Number(rv) : null;
   if (expectedRowVersion === null) bad.push(FIELD.rowVersion);
   if (!/^[0-9a-f-]{36}$/i.test(text(formData, FIELD.requestId))) bad.push(FIELD.requestId);
-  if (bad.length > 0) return vnFail('invalid_input', bad, reasonOk ? undefined : 'Write why you are setting this trip type (10 to 500 characters). Nothing was changed.');
+  if (bad.length > 0) return vnFail('invalid_input', bad, reasonOk ? undefined : 'Reason is missing. Write why you set this trip type, 10 to 500 characters.');
   try {
     const r = await setDestinationScope(asRpcClient(staff.supabase), {
       listId: listId!,

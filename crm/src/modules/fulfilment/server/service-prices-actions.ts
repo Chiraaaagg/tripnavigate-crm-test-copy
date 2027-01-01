@@ -62,10 +62,10 @@ const MAX_DISCOUNTS = 100;
 const MAX_TEXT = 40;
 
 const SAVED_TEXT = 'Prices saved.';
-const NOT_INSTALLED_TEXT = 'Price per service is not available on this CRM yet. Nothing was saved.';
-const RELOAD_TEXT = 'The services changed after you opened the prices. Reload to see the current rows. Your typing is kept.';
-const PACKAGE_TEXT = 'This booking is priced as one package. Reload the page.';
-const NOT_AUTHORIZED_TEXT = 'You can’t change the prices on this deal. Ask the deal owner.';
+const NOT_INSTALLED_TEXT = 'Price per service is not on this CRM yet. Nothing was saved.';
+const RELOAD_TEXT = 'Services changed after you opened the prices. Reload to see them. What you typed is kept.';
+const PACKAGE_TEXT = 'This booking has one package price. Reload the page.';
+const NOT_AUTHORIZED_TEXT = 'You cannot change prices on this Deal. Ask the Sales owner.';
 const PRICED_PER_SERVICE_TEXT = 'This booking is priced per service. Reload the page and use the Price per service card.';
 
 interface Parsed {
@@ -228,7 +228,7 @@ export async function saveServicePricesAction(_prev: Prev, formData: FormData): 
       lines: p.lines,
       discounts: p.discounts,
     });
-    refreshAfterDraftSave();
+    refreshAfterDraftSave('keep_menu_counts');
     const message =
       result.state === 'complete' && result.sellingTotalPaise !== null
         ? `${SAVED_TEXT} Deal selling total ${formatInr(result.sellingTotalPaise)}.`

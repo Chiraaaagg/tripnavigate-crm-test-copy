@@ -481,7 +481,7 @@ export const TALLY_MAPPING_ROW_KIND_WORDS: Record<TallyMappingRowKind, string> =
   customer_invoice: 'Customer invoice',
   customer_credit_note: 'Customer credit note',
   supplier_refund: 'Supplier refund',
-  tally_gst_invoice: 'GST invoice reference',
+  tally_gst_invoice: 'GST invoice number',
   write_off_due: 'Write-off (balance waived)',
   write_off_excess: 'Write-off (excess kept)',
 };
@@ -737,46 +737,46 @@ export const ACCOUNTS_DESK_ERROR_TEXT: Record<AccountsDeskErrorCode | 'session',
   invalid_input: 'Check the highlighted field.',
   tally_not_ready: 'This record is not ready for Tally yet: its review is not finished.',
   already_matched: 'This record is already matched in Tally.',
-  tally_exception_open: 'This record has an open exception. Clear the exception first.',
-  duplicate_tally_invoice: 'This GST invoice reference is already recorded for this financial year.',
+  tally_exception_open: 'This record has an open problem. Clear the problem first.',
+  duplicate_tally_invoice: 'This GST invoice number is already recorded for this financial year.',
   tally_export_off: 'Tally export is not switched on yet.',
   export_too_large: 'More than 10,000 rows. Narrow the dates.',
   nothing_to_export: 'Nothing is ready to export for these dates.',
   duplicate_supplier_document:
-    'This supplier bill is already recorded (same supplier, number and financial year). Link it to this task instead.',
+    'This supplier invoice is already saved. Link it to this task instead.',
   link_not_allowed:
-    'This bill cannot be linked to that task: the supplier is different or the task has no work with this supplier.',
+    'This invoice cannot be linked to that task. The supplier is different, or the task has no work with this supplier.',
   already_recorded: 'This is already recorded.',
   wrong_state: 'This step is already done. Reload the page.',
   request_conflict: 'This was already sent with different details. Reload the page and try again.',
   duplicate_request: 'This was already sent with different details. Reload the page and try again.',
-  environment_unset: 'This CRM environment is not set up yet. Ask an admin.',
-  not_configured: 'Accounts work is not switched on for this company yet. Ask an admin.',
+  environment_unset: 'This CRM environment is not set up yet. Ask a Super Admin.',
+  not_configured: 'Accounts work is not switched on for this company yet. Ask a Super Admin.',
   tally_xml_off: 'The Tally file is not switched on yet.',
-  session: 'You were signed out. Sign in again; what you typed is still on this page.',
+  session: 'You were signed out. Sign in again. What you typed is still here.',
 };
 
 /** Reopen refused because the record was never exported (hint neverExported). */
 /** Reopen refused (hint notReopenable): only an exception or a matched record can be reopened. */
-export const REOPEN_NEVER_EXPORTED_TEXT = 'Only a matched record or an open exception can be reopened. Reload the page.';
+export const REOPEN_NEVER_EXPORTED_TEXT = 'Only a matched record or an open problem can be reopened. Reload the page.';
 
 export const ACCOUNTS_DESK_UNKNOWN_OUTCOME_TEXT =
-  'We could not confirm this was saved. Reload the page to check before you try again. Your typed details are still here.';
+  'Save not confirmed. Reload the page to check before you try again.';
 
 export const ACCOUNTS_DESK_DONE_TEXT = {
   matched: 'Marked matched in Tally.',
-  exceptionRaised: 'Exception raised. The exception owner is told.',
+  exceptionRaised: 'Problem added. The problem owner was told.',
   reopened: 'Reopened.',
-  invoiceAdded: 'GST invoice reference added.',
-  invoiceWithdrawn: 'GST invoice reference withdrawn.',
+  invoiceAdded: 'GST invoice number added.',
+  invoiceWithdrawn: 'GST invoice number withdrawn.',
   exportCreated: 'Export ready. Download the CSV.',
   linked: 'Bill linked to the task.',
   unlinked: 'Link removed.',
   creditLinked: 'Credit note linked to its invoice.',
-  ownerSet: 'Exception owner saved.',
-  ownerCleared: 'Exception owner cleared.',
+  ownerSet: 'Problem owner saved.',
+  ownerCleared: 'Problem owner cleared.',
   exportSwitched: 'Tally export setting saved.',
-  mappingSaved: 'Tally mapping saved. The next export uses it.',
+  mappingSaved: 'Tally mapping saved for next file.',
   existing: 'This was already done. Nothing changed.',
 } as const;
 
@@ -1010,14 +1010,14 @@ export type TallyFileErrorCode = AccountsDeskErrorCode | 'file_refused';
 /** Frozen messages (section 13); the shared tokens keep the Accounts desk wording except where the file needs its own. */
 export const TALLY_FILE_ERROR_TEXT: Record<'tally_xml_off' | 'nothing_to_export' | 'already_recorded' | 'file_refused' | 'include_reason', string> = {
   tally_xml_off: 'The Tally file is not switched on yet.',
-  nothing_to_export: 'Nothing can go into the file. See the left-out list for the reasons.',
+  nothing_to_export: 'Nothing can go into the file. See the left-out list.',
   already_recorded: 'This file was already uploaded. Open the earlier upload from the Tally page.',
-  file_refused: 'This is not a Tally Day Book we can read. Export the Day Book from TallyPrime as XML, at most 4 MB and 5,000 vouchers (export a shorter period if it is larger), and try again.',
+  file_refused: 'Tally Day Book not readable. Export XML from TallyPrime, up to 4 MB and 5,000 vouchers.',
   include_reason: 'Say why the entries go in again (10 to 500 characters).',
 };
 
 export const TALLY_FILE_DONE_TEXT = {
-  fileCreated: 'Tally file made. Download the XML and import it in TallyPrime.',
+  fileCreated: 'Tally file made. Download the XML.',
   staged: 'Checked. Review what will be matched, then apply.',
   applied: 'Matching applied.',
   cancelled: 'Upload cancelled. Nothing changed.',

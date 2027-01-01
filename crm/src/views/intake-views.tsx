@@ -97,7 +97,7 @@ const STAGE_PILL: Record<IntakeStage, { tone: StatusTone; icon: typeof Clock }> 
 
 const EVIDENCE_STATUS_TEXT: Record<EvidenceStatus, string> = {
   stored: 'Stored',
-  pending_upload: 'Upload did not finish',
+  pending_upload: 'Upload not finished',
   failed: 'Upload failed',
   removed: 'Removed',
 };
@@ -114,7 +114,7 @@ function StagePill({ stage }: { stage: IntakeView['stage'] }) {
   if (!stage) {
     return (
       <StatusBadge tone="neutral" icon={Info} wrap>
-        <span className="sr-only">Bitrix stage: </span>No Bitrix stage · CRM record
+        <span className="sr-only">Bitrix stage: </span>CRM record · no Bitrix stage
       </StatusBadge>
     );
   }
@@ -142,7 +142,7 @@ function BackToDeal({ dealId }: { dealId: string }) {
         className={cn('inline-flex items-center gap-1 rounded-chip text-sm font-medium text-brand-strong no-underline hover:text-brand-deep hover:underline', focusRing)}
       >
         <ChevronLeft aria-hidden="true" className="size-4" />
-        Back to the deal
+        Back to Deal
       </Link>
     </p>
   );
@@ -183,26 +183,26 @@ export function IntakeScreen({ view, ownerText = null, actions, preview }: Intak
   let who: ReactNode;
   let next: ReactNode;
   if (created) {
-    who = 'Purchase team and Flight team';
-    next = `${progressText(services.progress)}. Each team takes its own task; nothing is booked until the supplier confirms.`;
+    who = 'Purchase and Flight';
+    next = `${progressText(services.progress)}. Each team takes its own task, and nothing is booked until the supplier confirms.`;
   } else if (view.openBlockedReason) {
     who = 'No one';
     next = DEAL_NOT_ACTIVE_NEXT_TEXT;
   } else if (!view.canEdit) {
-    who = 'The deal owner or a Sales Manager for this branch';
-    next = 'They confirm the sold services and travellers, then save the accepted version.';
+    who = 'The Sales owner or a Sales Manager for this branch';
+    next = 'They confirm the sold services and passengers, then save the accepted version.';
   } else if (!version) {
     who = 'You';
-    next = 'Start the intake draft, then add the travellers and the sold services.';
+    next = 'Start the booking details draft, then add the passengers and sold services.';
   } else if (groups.blocking.length > 0) {
     who = 'You';
-    next = 'Fix the blocking items in the checklist below, then save the accepted version.';
+    next = 'Fix the checklist items below, then save the accepted version.';
   } else if (!view.canConfirm) {
-    who = view.confirmBlockedReason === ERROR_TEXT.not_authorized ? 'The deal owner or a Sales Manager for this branch' : 'An admin';
+    who = view.confirmBlockedReason === ERROR_TEXT.not_authorized ? 'The Sales owner or a Sales Manager for this branch' : 'A Super Admin';
     next = view.confirmBlockedReason ?? 'Saving the accepted version is not possible right now.';
   } else {
     who = 'You';
-    next = `Review the services and travellers, then save the accepted version. That creates ${taskCount} internal ${taskCount === 1 ? 'task' : 'tasks'}.`;
+    next = `Review the services and passengers, then save the accepted version. That makes ${taskCount} internal ${taskCount === 1 ? 'task' : 'tasks'}.`;
   }
 
   const confirmAvailable = editable && view.canConfirm && version && groups.blocking.length === 0;
@@ -211,7 +211,7 @@ export function IntakeScreen({ view, ownerText = null, actions, preview }: Intak
     <div className="font-sans text-base text-copy">
       <BackToDeal dealId={view.dealId} />
       <PageHeader
-        eyebrow={<span className="wrap-anywhere">Confirmed booking intake · {view.dealReference}</span>}
+        eyebrow={<span className="wrap-anywhere">Booking details · {view.dealReference}</span>}
         title={
           <span id="intake-heading" tabIndex={-1} className="block wrap-anywhere outline-none">
             {view.dealTitle}
@@ -220,7 +220,7 @@ export function IntakeScreen({ view, ownerText = null, actions, preview }: Intak
         status={
           <>
             <StatusBadge tone={pill.tone} icon={pill.icon} wrap>
-              <span className="sr-only">Intake status: </span>
+              <span className="sr-only">Booking details status: </span>
               {INTAKE_STAGE_LABEL[stage]}
               {version ? ` · version ${version.versionNo}` : ''}
             </StatusBadge>
@@ -228,13 +228,13 @@ export function IntakeScreen({ view, ownerText = null, actions, preview }: Intak
             {ownerText !== undefined ? (
               ownerText === null ? (
                 <StatusBadge tone="warning" icon={Hourglass}>
-                  Waiting for owner
+                  Waiting for Sales owner
                 </StatusBadge>
               ) : (
                 <span className="inline-flex max-w-full min-w-0 items-center gap-1.5 wrap-break-word text-copy">
                   <UserRound aria-hidden="true" className="size-4 shrink-0 text-faint" />
                   <span className="min-w-0">
-                    Owner: <span className="font-semibold text-ink">{ownerText}</span>
+                    Sales owner: <span className="font-semibold text-ink">{ownerText}</span>
                   </span>
                 </span>
               )
@@ -255,7 +255,7 @@ export function IntakeScreen({ view, ownerText = null, actions, preview }: Intak
             />
           ) : created ? (
             <Link href={`/app/deals/${view.dealId}`} className={buttonVariants({ variant: 'secondary', size: 'lg' })}>
-              Open the deal
+              Open Deal
             </Link>
           ) : undefined
         }
@@ -289,7 +289,7 @@ export function IntakeScreen({ view, ownerText = null, actions, preview }: Intak
           {!view.canEdit && !created ? (
             <p className="m-0 flex gap-2 text-sm text-quiet">
               <Lock aria-hidden="true" className="mt-0.5 size-3.5 shrink-0 text-faint" />
-              <span>You can read this intake. The deal owner, assigned Sales or a Sales Manager for this branch can change it.</span>
+              <span>Only the Sales owner, assigned Sales or Manager can change it.</span>
             </p>
           ) : null}
         </CardBody>
@@ -327,11 +327,11 @@ function BitrixCard({ view }: { view: IntakeView }) {
             <div className="grid grid-cols-1 gap-0.5 py-2">
               <dt className="text-sm font-medium text-quiet">Stage</dt>
               <dd className="m-0 wrap-anywhere text-ink">
-                {view.stage ? (view.stage.label ?? view.stage.stageId) : 'No Bitrix stage (this deal was not imported from Bitrix)'}
+                {view.stage ? (view.stage.label ?? view.stage.stageId) : 'No Bitrix Stage (this Deal was not imported from Bitrix)'}
               </dd>
             </div>
             <div className="grid grid-cols-1 gap-0.5 py-2 last:pb-0">
-              <dt className="text-sm font-medium text-quiet">Travellers and services below</dt>
+              <dt className="text-sm font-medium text-quiet">Passengers and services</dt>
               <dd className="m-0 text-ink">
                 <SourceBadge source={view.prefillSource} />
               </dd>
@@ -340,8 +340,8 @@ function BitrixCard({ view }: { view: IntakeView }) {
           <p className="m-0 flex gap-2 text-sm text-quiet">
             <Lock aria-hidden="true" className="mt-0.5 size-3.5 shrink-0 text-faint" />
             <span>
-              Bitrix owns the title, stage and salesperson. A stage is not proof of payment: Accounts still verifies receipts.
-              {view.prefillSource === 'crm' ? ' Bitrix sends no traveller or service facts yet; Sales types them here.' : ''}
+              A Bitrix stage is not proof of payment. Accounts still verifies receipts.
+              {view.prefillSource === 'crm' ? ' Bitrix sends no passenger or service facts yet, so Sales types them here.' : ''}
             </span>
           </p>
         </CardBody>
@@ -370,10 +370,10 @@ function TravellersCard({
       <section aria-labelledby="intake-travellers-heading">
         <CardHeader>
           <div className="min-w-0">
-            <CardTitle id="intake-travellers-heading">Travellers</CardTitle>
+            <CardTitle id="intake-travellers-heading">Passengers</CardTitle>
             <CardDescription>
               Names as they must appear on tickets and vouchers.{' '}
-              {needed > 0 ? `The services need ${needed} ${needed === 1 ? 'traveller' : 'travellers'}.` : ''}
+              {needed > 0 ? `The services need ${needed} ${needed === 1 ? 'passenger' : 'passengers'}.` : ''}
             </CardDescription>
           </div>
           <Users aria-hidden="true" className="size-4 shrink-0 text-faint" />
@@ -389,7 +389,7 @@ function TravellersCard({
               initialState={preview?.travellersState ?? null}
             />
           ) : travellers.length === 0 ? (
-            <p className="m-0 text-quiet">No travellers listed yet.</p>
+            <p className="m-0 text-quiet">No passengers listed yet.</p>
           ) : (
             <ol className="m-0 flex list-none flex-col gap-1.5 p-0">
               {travellers.map((t) => (
@@ -415,7 +415,7 @@ function ServicesCard({ view, editable, actions, preview }: { view: IntakeView; 
         <CardHeader>
           <div className="min-w-0">
             <CardTitle id="intake-services-heading">Services sold</CardTitle>
-            <CardDescription>One row per sold service. Each becomes one internal task when the accepted version is saved.</CardDescription>
+            <CardDescription>One row per sold service. Each becomes 1 task when the accepted version is saved.</CardDescription>
           </div>
           <ListChecks aria-hidden="true" className="size-4 shrink-0 text-faint" />
         </CardHeader>
@@ -423,7 +423,7 @@ function ServicesCard({ view, editable, actions, preview }: { view: IntakeView; 
           <EmptyState
             icon={ListChecks}
             title="No services yet"
-            description={editable ? 'Add the first service that was sold below.' : 'The deal owner adds the sold services.'}
+            description={editable ? 'Add the first service that was sold below.' : 'The Sales owner adds the sold services.'}
           />
         ) : (
           <ol className="m-0 flex list-none flex-col divide-y divide-line p-0">
@@ -437,10 +437,10 @@ function ServicesCard({ view, editable, actions, preview }: { view: IntakeView; 
         {editable && version ? (
           <CardFooter className="block border-t border-line px-4.5 py-4 text-base text-copy">
             <h3 id="intake-add-heading" className="m-0 mb-3 text-base font-semibold text-ink">
-              Add a service
+              Add service
             </h3>
             <ServiceItemForm
-              label="Add a service"
+              label="Add service"
               dealId={view.dealId}
               versionId={version.versionId}
               rowVersion={version.rowVersion}
@@ -509,7 +509,7 @@ function ChecklistCard({ blocking, warnings, created }: { blocking: IntakeCheckl
       <section aria-labelledby="intake-checklist-heading">
         <CardHeader>
           <div className="min-w-0">
-            <CardTitle id="intake-checklist-heading">Before tasks can be created</CardTitle>
+            <CardTitle id="intake-checklist-heading">Before tasks start</CardTitle>
             <CardDescription>
               {created ? 'The accepted version is saved.' : blocking.length === 0 ? 'Nothing blocks saving the accepted version.' : `${blocking.length} blocking ${blocking.length === 1 ? 'item' : 'items'}.`}
             </CardDescription>
@@ -564,8 +564,8 @@ function ProofCard({ view, editable }: { view: IntakeView; editable: boolean }) 
       <section aria-labelledby="intake-proof-heading">
         <CardHeader>
           <div className="min-w-0">
-            <CardTitle id="intake-proof-heading">Proof the customer accepted</CardTitle>
-            <CardDescription>Visible only to the Sales owner, assigned Sales and the branch Sales Manager — never to Purchase or Flight.</CardDescription>
+            <CardTitle id="intake-proof-heading">Customer acceptance proof</CardTitle>
+            <CardDescription>Only the Sales owner, assigned Sales and the Manager see it. Purchase and Flight never do.</CardDescription>
           </div>
           <FileText aria-hidden="true" className="size-4 shrink-0 text-faint" />
         </CardHeader>
@@ -634,7 +634,7 @@ export function IntakeDisabledView({ dealId }: { dealId: string }) {
   return (
     <div className="font-sans text-base text-copy">
       <BackToDeal dealId={dealId} />
-      <PageHeader title="Confirmed booking intake" />
+      <PageHeader title="Booking details" />
       <Card role="status">
         <div className="flex items-start gap-3 px-4.5 py-4">
           <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-control bg-brand-tint text-brand">
@@ -651,19 +651,19 @@ export function IntakeDisabledView({ dealId }: { dealId: string }) {
 export function IntakeNotAvailableView() {
   return (
     <div className="font-sans text-base text-copy">
-      <PageHeader title="Intake not available" />
+      <PageHeader title="Booking details not available" />
       <Card role="status">
         <div className="flex items-start gap-3 px-4.5 py-4">
           <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-control bg-brand-tint text-brand">
             <FileQuestion className="size-4.5" />
           </span>
-          <p className="m-0 self-center text-copy">This deal does not exist, or it is not visible to you.</p>
+          <p className="m-0 self-center text-copy">This Deal does not exist, or it is not visible to you.</p>
         </div>
       </Card>
       <p className="m-0 mt-4">
         <Link href="/app/deals" className={buttonVariants({ variant: 'secondary' })}>
           <ChevronLeft aria-hidden="true" />
-          Back to deals
+          Back to Deals
         </Link>
       </p>
     </div>
@@ -674,9 +674,9 @@ export function IntakeNotAvailableView() {
 export function IntakeLoading() {
   return (
     <div className="flex flex-col gap-4 font-sans">
-      <h1 className="sr-only">Confirmed booking intake</h1>
+      <h1 className="sr-only">Booking details</h1>
       <p role="status" aria-live="polite" className="m-0 text-sm font-medium text-quiet">
-        Loading intake…
+        Loading booking details…
       </p>
       <div aria-busy="true" className="flex flex-col gap-4">
         <Skeleton className="h-4 w-28" />

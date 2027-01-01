@@ -11,6 +11,7 @@ import {
 } from '../commands';
 import type { BookingHealthView, BookingPanelView, PurchaseQueueView, PurchaseTaskView } from '../contracts';
 import { toBookingHealthView, toBookingPanelView, toPurchaseTaskSummary, toPurchaseTaskView } from '../dto';
+import { readActiveAssignments, readDealRow, sharedPanelClient } from './intake';
 
 /**
  * Reads for booking screens. Everything runs under the staff member's own
@@ -29,10 +30,8 @@ function isRefusal(error: unknown): boolean {
 
 /** Deal scope facts for the application policy mirror; null when the deal is not visible. */
 async function dealScope(staff: Staff, dealId: string) {
-  const [deal, assignments] = await Promise.all([
-    staff.supabase.from('deals').select('id, legal_entity_id, branch_id, owner_user_id').eq('id', dealId).maybeSingle(),
-    staff.supabase.from('deal_assignments').select('user_id').eq('deal_id', dealId).is('ended_at', null),
-  ]);
+  // Shared with the other loaders of the page (one read per render, intake.ts).
+  const [deal, assignments] = await Promise.all([readDealRow(staff.supabase, dealId), readActiveAssignments(staff.supabase, dealId)]);
   if (deal.error || assignments.error) throw new Error('Could not load the booking. Please retry.');
   const row = deal.data as { id: string; legal_entity_id: string; branch_id: string; owner_user_id: string } | null;
   if (!row) return null;
@@ -51,7 +50,7 @@ export async function loadBookingForDeal(staff: Staff, dealId: string): Promise<
   const deal = await dealScope(staff, id.data);
   if (!deal) return null;
   try {
-    const record = await bookingPanel(asRpcClient(staff.supabase), id.data);
+    const record = await bookingPanel(sharedPanelClient(staff.supabase), id.data);
     return record ? toBookingPanelView(staff.access, deal, record) : null;
   } catch (error) {
     if (isRefusal(error)) return null;

@@ -59,7 +59,7 @@ export function BillsTabs({ current }: { current: 'bills' | 'pilot' }) {
       className="mb-4"
       items={[
         { href: BILLS_PATH, label: 'Bills', current: current === 'bills' },
-        { href: PILOT_PATH, label: 'Pilot check', current: current === 'pilot' },
+        { href: PILOT_PATH, label: 'Trial check', current: current === 'pilot' },
       ]}
     />
   );
@@ -104,7 +104,7 @@ export function BillsListView({
       />
       <BillsTabs current="bills" />
       {manager ? (
-        <StateBlock kind="readOnly" text="You can view this. Accounts can change it." card={false} />
+        <StateBlock kind="readOnly" text="You can view this and Accounts can change it." card={false} />
       ) : null}
 
       <nav aria-label="Quick views">
@@ -128,11 +128,11 @@ export function BillsListView({
         </ul>
       </nav>
 
-      <form method="get" action={BILLS_PATH} role="search" aria-label="Find a bill" className="flex flex-col gap-3 sm:flex-row sm:items-end">
+      <form method="get" action={BILLS_PATH} role="search" aria-label="Find bill" className="flex flex-col gap-3 sm:flex-row sm:items-end">
         {filter.show ? <input type="hidden" name="show" value={filter.show} /> : null}
         {filter.ready ? <input type="hidden" name="ready" value="1" /> : null}
-        <Field htmlFor="bills-q" label="Find a bill" className="min-w-0 flex-1">
-          <Input id="bills-q" name="q" type="search" defaultValue={filter.q ?? ''} maxLength={60} placeholder="Bill number, official number or Deal" autoComplete="off" spellCheck={false} />
+        <Field htmlFor="bills-q" label="Find bill" className="min-w-0 flex-1">
+          <Input id="bills-q" name="q" type="search" defaultValue={filter.q ?? ''} maxLength={60} placeholder="Bill number or Deal" autoComplete="off" spellCheck={false} />
         </Field>
         {branches.length > 1 ? (
           <Field htmlFor="bills-branch" label="Branch">
@@ -160,7 +160,7 @@ export function BillsListView({
 
       {page === 'error' ? (
         <Notice tone="warning" role="status" title="The bills did not load">
-          <p>Nothing was changed. Reload the page. If it keeps happening, tell the CRM team.</p>
+          <p>Nothing changed. Reload the page, or tell the CRM team if it keeps happening.</p>
         </Notice>
       ) : page.items.length === 0 ? (
         <Card>
@@ -172,10 +172,10 @@ export function BillsListView({
               filter.q
                 ? `Nothing matches “${filter.q}”.`
                 : filter.ready
-                  ? 'No bill is ready to release. A bill is released once the trip work of its Deal is finished.'
+                  ? 'No bill is ready to release.'
                   : filtered
                     ? manager
-                      ? 'No bill of your branches is in this view.'
+                      ? 'No bills of your branches here.'
                       : 'No bill waits for Accounts in this view.'
                     : 'The bill is made when Accounts approves the package.'
             }
@@ -199,7 +199,7 @@ export function BillsListView({
             <nav aria-label="More bills" className="flex flex-wrap gap-2">
               {after ? (
                 <Link href={`${BILLS_PATH}${billsQuery(filter)}`} className={buttonVariants({ variant: 'ghost' })}>
-                  Back to the newest
+                  Back to first page
                 </Link>
               ) : null}
               {page.hasMore && page.nextAfter ? (
@@ -241,12 +241,12 @@ function DealGroup({ g, viewer, filter, after, open }: { g: BillDealGroup; viewe
           Billed {rupees(g.billedPaise)} · received {rupees(g.receivedPaise)} · balance {rupees(g.balancePaise)}
         </span>
         <Link href={dealHref} className="font-semibold text-brand-strong underline-offset-4 hover:underline">
-          Open the Deal
+          Open Deal
         </Link>
       </p>
       {bills.length === 0 ? (
         <p className="m-0 px-4.5 pb-3 text-copy">
-          No bill yet. <span className="text-quiet">The bill is made when Accounts approves the package.</span>
+          No bill yet. <span className="text-quiet">It is made when Accounts approves the package.</span>
         </p>
       ) : (
         <Table label={`Bills of ${g.dealReference}`} stackOnMobile>
@@ -347,7 +347,7 @@ export function BillsNoAccess() {
     <div className="flex flex-col gap-5 font-sans">
       <PageHeader title="Bills" />
       <Notice tone="restricted" title="Page not available">
-        <p>Bills are for Accounts and the branch Manager.</p>
+        <p>Bills are for Accounts and the Manager.</p>
       </Notice>
     </div>
   );

@@ -18,8 +18,8 @@ export const LEAD_SEEN_BECAUSE: Record<LeadSeenRelation, string> = {
 
 /** DL-03 reason, moved to Details ("Why you can see this deal"). */
 export const DEAL_SEEN_BECAUSE: Record<ViewerRelation, string> = {
-  owner: 'You own this deal.',
-  assigned: 'You are assigned to this deal.',
-  scope: 'Your role or an access grant covers this deal’s branch or company.',
-  waiting: 'This deal is waiting for an owner; your role lets you see it.',
+  owner: 'You own this Deal.',
+  assigned: 'You are assigned to this Deal.',
+  scope: 'Your role or access covers this Deal’s branch or company.',
+  waiting: 'This Deal has no Sales owner yet, so your role sees it.',
 };

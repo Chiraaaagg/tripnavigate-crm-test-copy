@@ -72,7 +72,7 @@ function pastDay(): string {
   return '2026-12-14';
 }
 
-const tick = (page: Page, refNo: string) => page.getByRole('checkbox', { name: `Select ${refNo}` });
+const tick = (page: Page, refNo: string) => page.getByRole('checkbox', { name: `Choose ${refNo}` });
 
 test.describe('Supplier payments: every state is accessible at 1280 px, 360 px and 200 % zoom', () => {
   for (const state of STATES) {
@@ -101,12 +101,12 @@ test.describe('To pay', () => {
   test('header, tabs, the download link and the bank warning', async ({ page }) => {
     await open(page, 'pa-accounts-to-pay');
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Supplier payments');
-    const tabs = page.getByRole('navigation', { name: 'Supplier payment lists' });
+    const tabs = page.getByRole('navigation', { name: 'Supplier payments' });
     await expect(tabs.getByRole('link', { name: /^To pay/ })).toHaveAttribute('aria-current', 'page');
     await expect(tabs.getByRole('link', { name: 'Paid' })).toHaveAttribute('href', '/app/accounts/supplier-payments?tab=paid');
     const download = page.getByRole('link', { name: 'Download for Excel' });
     await expect(download).toHaveAttribute('href', '/app/accounts/supplier-payments/export');
-    await expect(download).toHaveAccessibleDescription('A CSV file that opens in Excel. Suppliers whose bank details are not checked, and requests that cannot be paid now, are left out.');
+    await expect(download).toHaveAccessibleDescription('A CSV file for Excel. It leaves out unchecked bank details and requests that cannot be paid.');
     await expect(page.locator('#bank-to-check')).toContainText('1 supplier has bank details to check.');
   });
 
@@ -137,8 +137,8 @@ test.describe('To pay', () => {
     await recordTwo.click();
     const dialog = page.getByRole('dialog', { name: 'Record 2 payments' });
     await expect(dialog).toBeVisible();
-    await expect(dialog).toContainText('Record only what has already left the bank. The amount is the approved amount.');
-    await dialog.getByRole('button', { name: 'Go back' }).click();
+    await expect(dialog).toContainText('Record only what has left the bank, at the approved amount.');
+    await dialog.getByRole('button', { name: 'Back' }).click();
     await expect(dialog).toHaveCount(0);
     await expect(recordTwo).toBeFocused();
   });
@@ -158,7 +158,7 @@ test.describe('To pay', () => {
   test('empty: Nothing to pay', async ({ page }) => {
     await open(page, 'pa-accounts-to-pay-empty');
     await expect(page.getByRole('main')).toContainText('Nothing to pay');
-    await expect(page.getByRole('main')).toContainText('Payments approved by the branch Manager appear here.');
+    await expect(page.getByRole('main')).toContainText('Payments approved by the Manager appear here.');
     await expect(page.getByRole('table')).toHaveCount(0);
   });
 });
@@ -172,7 +172,7 @@ test.describe('Record payments dialog', () => {
     await expect(row.getByLabel('Amount')).toHaveAttribute('readonly', '');
     await expect(row.getByLabel('Amount')).toHaveValue('₹45,000.00');
     await dialog.getByRole('button', { name: 'Record payment' }).click();
-    await expect(dialog.getByRole('alert')).toContainText('Nothing was recorded. Fix the row and try again.');
+    await expect(dialog.getByRole('alert')).toContainText('Nothing recorded. Fix the row and try again.');
     await expect(row.getByLabel('Paid on')).toBeFocused();
     await row.getByLabel('Paid on').fill(pastDay());
     await row.getByLabel('Paid by').selectOption('upi');
@@ -186,10 +186,10 @@ test.describe('Record payments dialog', () => {
     await open(page, 'pa-accounts-record-bulk');
     const dialog = page.getByRole('dialog', { name: 'Record 2 payments' });
     await expect(dialog).toBeVisible();
-    const helper = dialog.getByRole('group', { name: 'Apply to all rows' });
+    const helper = dialog.getByRole('group', { name: 'Apply to all' });
     await helper.getByLabel('Paid on').fill(pastDay());
     await helper.getByLabel('Paid by').selectOption('bank_transfer');
-    await helper.getByRole('button', { name: 'Apply to all rows' }).click();
+    await helper.getByRole('button', { name: 'Apply to all' }).click();
     const first = dialog.getByRole('group', { name: /^SP-2026-900011/ });
     const second = dialog.getByRole('group', { name: /^SP-2026-900012/ });
     await expect(first.getByLabel('Paid on')).toHaveValue(pastDay());
@@ -199,7 +199,7 @@ test.describe('Record payments dialog', () => {
     await dialog.getByRole('button', { name: 'Record 2 payments' }).click();
     // The stand-in refuses row 2: nothing is saved, the message names the row and its request.
     await expect(dialog.getByRole('alert')).toContainText('Row 2 (SP-2026-900012):');
-    await expect(dialog.getByRole('alert')).toContainText('Nothing was recorded. Fix the row and try again.');
+    await expect(dialog.getByRole('alert')).toContainText('Nothing recorded. Fix the row and try again.');
     await expect(second.getByLabel('Bank reference')).toBeFocused();
     await expect(second.getByLabel('Bank reference')).toHaveAttribute('aria-invalid', 'true');
     await expect(first.getByLabel('Bank reference')).toHaveValue('SYNUTR000911');
@@ -209,7 +209,7 @@ test.describe('Record payments dialog', () => {
   test('the refused-row state links the message to the field', async ({ page }) => {
     await open(page, 'pa-accounts-record-bulk-error');
     const dialog = page.getByRole('dialog', { name: 'Record 2 payments' });
-    const link = dialog.getByRole('link', { name: /^Row 2 \(SP-2026-900012\): Enter the bank reference/ });
+    const link = dialog.getByRole('link', { name: /^Row 2 \(SP-2026-900012\): Type the bank reference/ });
     await expect(link).toBeVisible();
     await link.click();
     await expect(dialog.getByRole('group', { name: /^SP-2026-900012/ }).getByLabel('Bank reference')).toBeFocused();
@@ -226,7 +226,7 @@ test.describe('Paid', () => {
     await main.getByRole('button', { name: /^Cancel this entry/ }).first().click();
     // The shared confirm dialog (ConfirmChange) is an alert dialog.
     const dialog = page.getByRole('alertdialog', { name: 'Cancel this recorded payment?' });
-    await expect(dialog).toContainText('Use this only when the payment was recorded by mistake. The request goes back to To pay.');
+    await expect(dialog).toContainText('For payments recorded by mistake only. The request returns to To pay.');
     await expect(dialog.getByLabel('Reason')).toBeVisible();
   });
 

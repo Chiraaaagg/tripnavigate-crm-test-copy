@@ -117,7 +117,7 @@ describe('row words (contract 10.1)', () => {
     expect(spFieldName(FLIGHT_A, 'markup', names)).toBe('Flight 1, adult, markup per person, rupees');
   });
   it('keeps the exact card texts', () => {
-    expect(SP_TEXT.noCost).toBe('No cost typed. The markup is the selling price.');
+    expect(SP_TEXT.noCost).toBe('No cost typed, so the markup is the selling price.');
     expect(SP_TEXT.footnote).toBe('Purchase, Flight and the Visa desk never see these prices.');
     expect(SP_TEXT.flightsSeparate).toBe('Each flight is a separate ticket booking');
     expect(SP_TEXT.readyRow).toBe('Price for each service');
@@ -182,7 +182,7 @@ describe('blocks and the ready row (contract 8.3)', () => {
     const items = [...ITEMS, item(5, 'activity', {}, [])];
     const { blocks, totals } = work([HOTEL], spInitial(card([HOTEL])), items);
     expect(blocks.find((b) => b.itemNo === 5)?.noTravellers).toBe(true);
-    expect(spGap(blocks, totals)).toBe('Choose who takes Activity 1 in Trip & services first');
+    expect(spGap(blocks, totals)).toBe('Choose who takes Activity 1 in Trip and services first');
   });
   it('names the services still to price', () => {
     const rows = [HOTEL, CAR];
@@ -211,7 +211,7 @@ describe('discounts (owner Q2)', () => {
   });
   it('refuses a discount above the service price, in the card and the ready row', () => {
     const { blocks, totals } = work(rows, typed(rows, priced, [{ key: 'a', itemId: ID(2), amount: '8000' }]), ITEMS.slice(0, 2));
-    expect(totals.discountProblems[0]!.text).toBe('The discount on Car 1 cannot be more than its price (₹7,000).');
+    expect(totals.discountProblems[0]!.text).toBe('Discount on Car 1 cannot be more than its price of ₹7,000.');
     expect(spGap(blocks, totals)).toBe('The discount on Car 1 is more than its price');
   });
   it('hints which bill the discount lowers', () => {
@@ -244,7 +244,7 @@ describe('"Before you submit" row', () => {
 
 describe('voucher sent line (contract 10.3, lead note 17 December)', () => {
   it('shows the time when the read has one, else nothing', () => {
-    expect(sentLine('2026-12-19T05:12:00Z', 'sent')).toBe('Sent by e-mail on 19 Dec, 10:42');
+    expect(sentLine('2026-12-19T05:12:00Z', 'sent')).toBe('Sent by email on 19 Dec, 10:42');
     expect(sentLine(null, 'sent')).toBeNull();
     expect(sentLine(undefined, 'not_sent')).toBeNull();
   });

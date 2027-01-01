@@ -22,7 +22,7 @@
 
 export type QueueShow = 'not_taken' | 'mine' | 'completed' | 'all';
 
-export const QUEUE_SHOW_LABEL: Record<QueueShow, string> = { not_taken: 'New tasks', mine: 'My tasks', completed: 'Completed', all: 'All' };
+export const QUEUE_SHOW_LABEL: Record<QueueShow, string> = { not_taken: 'New tasks', mine: 'My tasks', completed: 'Done', all: 'All' };
 
 /** Takers (the department role) get My tasks; a branch Manager only follows progress (QU5: New tasks, Completed, All). */
 export function queueShowsFor(canTakeTasks: boolean): QueueShow[] {

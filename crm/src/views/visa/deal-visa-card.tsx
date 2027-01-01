@@ -86,7 +86,7 @@ export function DealVisaCard({
             <CardHeader>
               <div className="min-w-0">
                 <CardTitle id="visa-results-heading">Visa results{open.length ? ` · ${open.length} new` : ''}</CardTitle>
-                <CardDescription>The Visa desk recorded these results. Tell the customer if they do not know yet.</CardDescription>
+                <CardDescription>Results from the Visa desk. Tell the customer if they do not know yet.</CardDescription>
               </div>
               <BellRing aria-hidden="true" className="size-4 text-faint" />
             </CardHeader>
@@ -132,7 +132,7 @@ export function DealVisaCard({
                     </div>
                     <p className="m-0 text-sm text-copy">{t.applicantCount ? parts.join(' · ') : plural(0, 'passenger')}</p>
                     {t.addedAfterCompletion > 0 ? (
-                      <Notice tone="warning">{t.addedAfterCompletion === 1 ? '1 traveller added after completion has no visa application.' : `${t.addedAfterCompletion} travellers added after completion have no visa application.`}</Notice>
+                      <Notice tone="warning">{t.addedAfterCompletion === 1 ? '1 added passenger has no visa application' : `${t.addedAfterCompletion} added passengers have no visa application`}</Notice>
                     ) : null}
                   </li>
                 );
@@ -150,7 +150,7 @@ export function DealVisaUnavailable() {
     <Card>
       <CardBody>
         <p className="m-0 text-copy" role="status">
-          The visa and passport progress could not be loaded. Nothing was changed. Reload the page to try again.
+          Visa and passport progress did not load. Nothing was changed. Reload the page.
         </p>
       </CardBody>
     </Card>

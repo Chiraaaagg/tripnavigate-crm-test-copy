@@ -166,8 +166,8 @@ describe('page phases', () => {
 
   it('switched off: the fixed words and a link to Home', () => {
     const out = html(createElement(NoticesPageBody, { view: 'unread', phase: 'off' }));
-    expect(out).toContain('Notices are switched off');
-    expect(out).toContain('Your work lists on Home show everything that needs you.');
+    expect(out).toContain('Notices are off');
+    expect(out).toContain('Home lists everything that needs you.');
     expect(out).toMatch(/<a [^>]*href="\/app"[^>]*>Go to Home<\/a>/);
   });
 });
@@ -176,14 +176,14 @@ describe('page wording and structure', () => {
   it('every string of contract 5.5, with no em dash', () => {
     expect(T).toMatchObject({
       title: 'Notices',
-      description: 'What happened on your work, newest first. The bell keeps sound and alerts.',
+      description: 'What happened on your work, newest first. Sound and alerts are under the bell.',
       tabsLabel: 'Notice views',
       urgentHelp: 'Stays until you open it or press Done',
       normal: 'New',
       markAllRead: 'Mark all read',
-      markedAll: 'All normal notices marked read. Urgent ones stay until opened or Done.',
+      markedAll: 'Normal notices marked read. Urgent ones stay.',
       emptyTitle: 'No unread notices',
-      emptyText: 'New work and decisions show here. Your work lists on Home always show everything.',
+      emptyText: 'New work and decisions show here.',
       allCaption: 'Last 30 days, newest first',
       showOlder: 'Show older',
       allEmpty: 'No notices in the last 30 days.',

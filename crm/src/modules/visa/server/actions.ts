@@ -1,8 +1,10 @@
 'use server';
 
+import { redirect, RedirectType } from 'next/navigation';
 import { asRpcClient } from '@/modules/fulfilment/commands';
 import { requireStaff } from '@/modules/identity/server/session';
 import {
+  VisaCommandError,
   visaApplicationConfirmTraveller,
   visaApplicationDecide,
   visaApplicationDocumentAdd,
@@ -31,6 +33,7 @@ import {
   type VisaRowSaveResult,
   VISA_DONE_TEXT,
   VISA_FIELD,
+  VISA_TEXT,
 } from '../contracts';
 import {
   parseApplicationTarget,
@@ -64,20 +67,28 @@ type Prev<T> = VisaActionResult<T> | null;
 // C1 take
 // ---------------------------------------------------------------------------
 
-/** "Take this task" (Visa people only; the Manager never takes). */
+/**
+ * "Take this task" (Visa people only; the Manager never takes). With
+ * openTask=1 (the queue row's Take) a success answers with the Work tab itself
+ * and a refusal stays in its row (see claimPurchaseTaskAction).
+ */
 export async function claimVisaTaskAction(_prev: Prev<VisaClaimResult>, formData: FormData): Promise<VisaActionResult<VisaClaimResult>> {
   const staff = await requireStaff();
   const taskId = readUuid(formData, VISA_FIELD.taskId);
   const dealId = readUuid(formData, VISA_FIELD.dealId);
   if (!taskId) return fail('invalid_input', [VISA_FIELD.taskId]);
+  const fromQueue = formData.get('openTask') === '1';
+  let result: VisaClaimResult;
   try {
-    const result = await visaTaskClaim(asRpcClient(staff.supabase), taskId);
-    revalidateVisa(taskId, dealId);
-    return { ok: true, data: result, message: result.alreadyYours ? VISA_DONE_TEXT.claimedExisting : VISA_DONE_TEXT.claimed };
+    result = await visaTaskClaim(asRpcClient(staff.supabase), taskId);
   } catch (error) {
-    if (isVisaCode(error, 'task_conflict')) revalidateVisa(taskId, dealId);
+    // In the queue a refresh would remove the row, and the refusal shown in it, at once.
+    if (!fromQueue && isVisaCode(error, 'task_conflict')) revalidateVisa(taskId, dealId);
     return failFrom(error);
   }
+  revalidateVisa(taskId, dealId);
+  if (fromQueue) redirect(`/app/visa/${taskId}?tab=work`, RedirectType.push);
+  return { ok: true, data: result, message: result.alreadyYours ? VISA_DONE_TEXT.claimedExisting : VISA_DONE_TEXT.claimed };
 }
 
 // ---------------------------------------------------------------------------
@@ -97,6 +108,10 @@ export async function saveVisaRowAction(_prev: Prev<VisaRowSaveResult>, formData
     revalidateVisa(target.taskId, target.dealId);
     return { ok: true, data: result, message: result.ready ? VISA_DONE_TEXT.rowSavedReady : VISA_DONE_TEXT.rowSaved };
   } catch (error) {
+    // First: this page still shows the right state, so it is not refreshed and the typed row stays.
+    if (error instanceof VisaCommandError && error.code === 'wrong_state' && error.hintKeys.includes('passenger_name_change')) {
+      return fail('wrong_state', undefined, VISA_TEXT.passengerNameChange);
+    }
     if (isVisaCode(error, 'version_changed', 'wrong_state', 'application_closed')) revalidateVisa(target.taskId, target.dealId);
     return failFrom(error);
   }

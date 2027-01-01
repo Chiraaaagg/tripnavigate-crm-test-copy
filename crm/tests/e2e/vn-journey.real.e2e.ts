@@ -240,8 +240,8 @@ test.describe('Voice-note booking form changes on a real local stack', () => {
     });
 
     await test.step('every named row shows Attach ID proof', async () => {
-      await expect(main.getByRole('button', { name: /Attach ID proof for Synthetic Adult One/ })).toBeVisible();
-      await expect(main.getByRole('button', { name: /Attach ID proof for Synthetic Child One/ })).toBeVisible();
+      await expect(main.getByRole('button', { name: /Upload ID proof for Synthetic Adult One/ })).toBeVisible();
+      await expect(main.getByRole('button', { name: /Upload ID proof for Synthetic Child One/ })).toBeVisible();
     });
 
     await test.step('lowering adults below the named adults is not stored; nobody is removed', async () => {
@@ -256,7 +256,7 @@ test.describe('Voice-note booking form changes on a real local stack', () => {
     });
 
     await test.step('a hotel saves without an adults box; its people are the chips (D4)', async () => {
-      await steps.getByRole('button', { name: /Trip & services/ }).click();
+      await steps.getByRole('button', { name: /Trip and services/ }).click();
       await main.getByRole('group', { name: 'Choose services' }).getByRole('button', { name: /Hotels/ }).click();
       await main.getByRole('button', { name: 'Add hotel', exact: true }).click();
       const d = sales.getByRole('dialog', { name: 'Add hotel stay' });
@@ -321,7 +321,7 @@ test.describe('Voice-note booking form changes on a real local stack', () => {
     });
 
     await test.step('Bill To: search first, pick the stored customer; the billing keeps a snapshot and the reference', async () => {
-      await steps.getByRole('button', { name: /Price & Bill To/ }).click();
+      await steps.getByRole('button', { name: /Price and Bill To/ }).click();
       const bill = main.locator('section#billTo');
       await bill.getByRole('combobox').first().fill('Synthetic Stored');
       await sales.getByRole('option', { name: new RegExp(`Synthetic Stored Traders ${tag}`) }).click();
@@ -351,7 +351,7 @@ test.describe('Voice-note booking form changes on a real local stack', () => {
       await sales.goto(`/app/accounts/customers/${partyId}`);
       await expect(sales.getByText('Page not found')).toBeVisible({ timeout: 30_000 });
       await expect(sales.getByText(/Synthetic Party Contact/)).toHaveCount(0);
-      await expect(sales.getByRole('button', { name: 'Mark as checked' })).toHaveCount(0);
+      await expect(sales.getByRole('button', { name: 'Mark checked' })).toHaveCount(0);
       const file = await sales.request.get(`/app/accounts/customers/${partyId}/files/00000000-0000-4000-8000-000000000000`, { maxRedirects: 0 });
       expect(file.status()).toBe(404);
     });
@@ -374,8 +374,8 @@ test.describe('Voice-note booking form changes on a real local stack', () => {
         await expect(accounts.getByText('Page not found', { exact: true }), path).toBeVisible({ timeout: 30_000 });
         await expect(accounts, path).not.toHaveURL(/\/sign-in/);
         await expect(accounts.getByText(`Synthetic Stored Traders ${tag}`), path).toHaveCount(0);
-        await expect(accounts.getByRole('button', { name: 'Mark as checked' }), path).toHaveCount(0);
-        await expect(accounts.getByRole('button', { name: 'Return with reason' }), path).toHaveCount(0);
+        await expect(accounts.getByRole('button', { name: 'Mark checked' }), path).toHaveCount(0);
+        await expect(accounts.getByRole('button', { name: /^Return( with reason)?$/ }), path).toHaveCount(0);
       }
       const file = await accounts.request.get(`/app/accounts/customers/${partyId}/files/00000000-0000-4000-8000-000000000000`, { maxRedirects: 0 });
       expect(file.status()).toBe(404);

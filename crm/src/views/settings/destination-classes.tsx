@@ -56,16 +56,16 @@ export function DestinationClassesCard({ rows, canEdit, action }: { rows: Destin
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Destinations: domestic or international</CardTitle>
-        <CardDescription>Bookings take this from the Deal&rsquo;s destination. A destination not set here is asked once on the booking.</CardDescription>
+        <CardTitle>Destinations</CardTitle>
+        <CardDescription>Bookings use the Deal’s destination. A destination not set here is asked once on the booking.</CardDescription>
       </CardHeader>
       <CardBody className="flex flex-col gap-4">
         {rows === null ? (
-          <Notice tone="warning" title="The destination list could not be read">
-            <p>Nothing was changed. It is read from Bitrix while the Bitrix trip details switch is on.</p>
+          <Notice tone="warning" title="Destination list did not load">
+            <p>Nothing changed. Bitrix sets it while the trip details switch is on.</p>
           </Notice>
         ) : rows.length === 0 ? (
-          <p className="m-0 text-quiet">No Bitrix destinations read yet. They appear after the next Bitrix name update while the trip details switch is on.</p>
+          <p className="m-0 text-quiet">No Bitrix destinations yet. They come with the next Bitrix update while the trip details switch is on.</p>
         ) : (
           <>
             <p role="status" className="m-0 text-sm text-copy">
@@ -74,7 +74,7 @@ export function DestinationClassesCard({ rows, canEdit, action }: { rows: Destin
             {rows.length > 8 ? (
               <div className="relative max-w-sm">
                 <Search aria-hidden="true" className="pointer-events-none absolute top-1/2 left-2.75 size-4 -translate-y-1/2 text-quiet" />
-                <input type="search" aria-label="Find a destination" placeholder="Find a destination" value={query} onChange={(e) => setQuery(e.target.value)} className={cn(controlClass, 'pl-8.5')} />
+                <input type="search" aria-label="Find destination" placeholder="Find destination" value={query} onChange={(e) => setQuery(e.target.value)} className={cn(controlClass, 'pl-8.5')} />
               </div>
             ) : null}
             <Table label="Bitrix destinations" stackOnMobile>
@@ -176,7 +176,7 @@ function ChangeDialog({ row, action, onClose }: { row: DestinationClassRow; acti
       <DialogContent closeLabel="Close without changing">
         <DialogHeader>
           <DialogTitle>{step === 'choose' ? `Change ${row.label}` : 'Review change'}</DialogTitle>
-          <DialogDescription>{step === 'choose' ? `Now: ${choiceWord(row.scope ?? '')}.` : 'Nothing changes until you confirm.'}</DialogDescription>
+          <DialogDescription>{step === 'choose' ? `Now: ${choiceWord(row.scope ?? '')}` : 'Nothing changes until you confirm.'}</DialogDescription>
         </DialogHeader>
         {step === 'choose' ? (
           <form
@@ -202,7 +202,7 @@ function ChangeDialog({ row, action, onClose }: { row: DestinationClassRow; acti
                   <Radio key={c || 'unset'} id={`dest-scope-${c || 'unset'}`} name="scope" value={c} label={choiceWord(c)} description={c === '' ? 'Staff choose on each booking.' : undefined} checked={choice === c} onChange={() => setChoice(c)} />
                 ))}
               </ChoiceGroup>
-              <AreaField id="dest-reason" name="reason" label="Reason" hint="10 to 500 characters. Changing this in the live CRM needs the owner’s approval first; write it here." rows={3} maxLength={500} value={reason} onChange={setReason} error={reasonError} />
+              <AreaField id="dest-reason" name="reason" label="Reason" hint="Needs the owner’s approval first. Write it here in 10 to 500 characters." rows={3} maxLength={500} value={reason} onChange={setReason} error={reasonError} />
               <ResultBox result={state && !state.ok && !reasonRefused ? state : null} />
             </DialogBody>
             <DialogFooter>

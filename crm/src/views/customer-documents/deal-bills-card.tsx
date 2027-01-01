@@ -22,8 +22,8 @@ import { NoValue } from './no-value';
 export function DealBillsCard({ summary, headingLevel = 2 }: { summary: DealBillSummary | 'error'; headingLevel?: 2 | 3 }) {
   if (summary === 'error') {
     return (
-      <Notice tone="warning" role="status" title="The bills of this Deal did not load">
-        <p>Nothing was changed. Reload the page.</p>
+      <Notice tone="warning" role="status" title="Bills did not load">
+        <p>Nothing changed, so reload the page.</p>
       </Notice>
     );
   }
@@ -79,7 +79,7 @@ export function DealBillsCard({ summary, headingLevel = 2 }: { summary: DealBill
           </ul>
         ) : (
           <p className="m-0 text-copy">
-            No bill yet. <span className="text-quiet">The bill is made when Accounts approves the package.</span>
+            No bill yet. <span className="text-quiet">It is made when Accounts approves the package.</span>
           </p>
         )}
         {viewer === 'accounts' && s.missing?.length ? (
@@ -99,7 +99,7 @@ export function DealBillsCard({ summary, headingLevel = 2 }: { summary: DealBill
           <SummaryRow label="Billed total" numeric>
             {rupees(s.billedPaise)}
           </SummaryRow>
-          <SummaryRow label="Money received on this Deal" numeric>
+          <SummaryRow label="Received on Deal" numeric>
             {rupees(s.receivedPaise)}
           </SummaryRow>
           <SummaryRow label="Balance" numeric total>

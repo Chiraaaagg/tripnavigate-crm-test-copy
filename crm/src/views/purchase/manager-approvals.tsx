@@ -84,25 +84,25 @@ const DESCRIPTION = 'Costs above budget, cancellation charges and changes after 
 const DESCRIPTION_PA = 'Costs above budget, supplier payments, cancellation charges and changes after confirmation.';
 
 /** QU5: the page description (both tabs). */
-export const APPROVALS_PAGE_DESCRIPTION = 'Requests that need your decision, and what was decided in the last 30 days.';
+export const APPROVALS_PAGE_DESCRIPTION = 'Requests waiting for you, and decisions from the last 30 days.';
 
 /** QU5 (contract 5.2): the words of the two tabs, the search and the Decided tab. */
 export const QU5_APPROVALS_TEXT = {
   tabsLabel: 'Approvals views',
   toApprove: 'To approve',
   decided: 'Decided',
-  searchLabel: 'Search by Deal reference',
+  searchLabel: 'Deal reference',
   searchPlaceholder: 'Deal reference',
   nothingTitle: 'Nothing to approve',
   waitingYou: WAITING_ON_TEXT.you,
   waitingOther: WAITING_ON_TEXT.other,
   noMatch: (q: string) => `No request waiting for a Deal reference containing “${q}”.`,
   decidedCaption: 'Decided in the last 30 days, newest first',
-  decidedTruncated: 'Showing the newest 200. Search by Deal reference to find an older one.',
+  decidedTruncated: 'Showing the newest 200. Search by Deal reference for older ones.',
   decidedEmptyTitle: 'Nothing decided in the last 30 days',
-  decidedEmptyText: 'Approved and returned requests appear here for 30 days.',
-  decidedNoMatch: (q: string) => `No decision in the last 30 days for a Deal reference containing “${q}”.`,
-  decidedFailedTitle: 'Decided requests could not be loaded',
+  decidedEmptyText: 'Decided requests show here for 30 days.',
+  decidedNoMatch: (q: string) => `No decision in 30 days for “${q}”.`,
+  decidedFailedTitle: 'Decided requests did not load',
   decidedFailedText: 'Nothing was changed. Reload the page.',
   clearSearch: 'Clear search',
 } as const;
@@ -185,7 +185,7 @@ export function costApprovalRow(c: ManagerCostAboveBudgetRow, approveCost: Decis
       decisionField: null,
       reasonField: PFIELD.reason,
       requestIdField: null,
-      disabledReason: c.canApprove ? null : 'You can’t approve your own price. Another Manager decides.',
+      disabledReason: c.canApprove ? null : 'You cannot approve your own price. Another Manager decides.',
       noteOnApprove: false,
     },
     details: {
@@ -242,10 +242,10 @@ export function cancellationApprovalRow(c: ManagerCancellation, decideCancellati
       requestIdField: PFIELD.requestId,
       ret: {
         title: `Return the cancellation charges for ${c.dealReference}?`,
-        effect: `They go back to ${c.sentByName ?? 'Purchase'} with your reason. Nothing is approved, paid or refunded.`,
+        effect: `Goes back to ${c.sentByName ?? 'Purchase'} with your reason. Nothing is approved, paid or refunded.`,
         confirmLabel: PURCHASE_BUILD_TEXT.chargesReturnLabel,
       },
-      disabledReason: c.canDecide ? null : 'You entered a charge on this trip, so another Manager decides.',
+      disabledReason: c.canDecide ? null : 'You typed a charge on this trip, so another Manager decides.',
       noteOnApprove: false,
     },
     details: {
@@ -265,10 +265,10 @@ export function cancellationApprovalRow(c: ManagerCancellation, decideCancellati
                 {whenText(c.sentAt)} {byText(c.sentByName)}
               </SummaryRow>
             ) : null}
-            <SummaryRow label="Charges kept (suppliers and airlines)" numeric>
+            <SummaryRow label="Charges (suppliers and airlines)" numeric>
               {inr(kept)}
             </SummaryRow>
-            <SummaryRow label="Suppliers refund" numeric>
+            <SummaryRow label="Supplier refunds" numeric>
               {inr(c.totalRefundPaise)}
             </SummaryRow>
           </SummaryList>
@@ -284,7 +284,7 @@ export function cancellationApprovalRow(c: ManagerCancellation, decideCancellati
           ) : null}
           {batches > 0 ? <FlightChargesTable dealReference={c.dealReference} rows={c.flightCharges!} /> : null}
           {c.canDecide && services === 0 && batches === 0 ? (
-            <p className="m-0 text-sm text-copy">Nothing to charge: no Purchase cost and no ticket batch on this trip. You can approve the cancellation directly.</p>
+            <p className="m-0 text-sm text-copy">No Purchase cost or tickets on this trip. You can approve the cancellation directly.</p>
           ) : null}
         </div>
       ),
@@ -363,7 +363,7 @@ export function ManagerApprovalsPage({
 }) {
   return (
     <div className="font-sans text-base text-copy">
-      <PageHeader eyebrow="Branch Manager" title="Approvals" tour="approvals-heading" description={APPROVALS_PAGE_DESCRIPTION} />
+      <PageHeader eyebrow="Manager" title="Approvals" tour="approvals-heading" description={APPROVALS_PAGE_DESCRIPTION} />
       <Tabs
         label={QU5_APPROVALS_TEXT.tabsLabel}
         className="mb-4"
@@ -545,7 +545,7 @@ export function filterDecided(rows: readonly DecidedApprovalRow[], q: string): D
 /** Request cell lines of one decided row: the kind, the title when it differs, the reference, who raised it. */
 export function decidedRequestLines(r: DecidedApprovalRow): { label: string; title: string | null; refNo: string | null; raised: string | null } {
   const label = DECIDED_KIND_LABEL[r.kind];
-  const raised = r.raisedByYou ? 'Raised by you' : r.raisedByName ? `Raised by ${r.raisedByName}` : null;
+  const raised = r.raisedByYou ? 'Sent by you' : r.raisedByName ? `Sent by ${r.raisedByName}` : null;
   return { label, title: r.title && r.title !== label ? r.title : null, refNo: r.refNo, raised };
 }
 
@@ -651,8 +651,8 @@ function ApprovalGroup({ group, searching = false, preview }: { group: ApprovalG
         {group.failed || (!searching && group.count > decidable) ? (
           <div className="flex flex-col gap-3 px-4.5 pt-4">
             {group.failed ? (
-              <Notice tone="warning" role="status" title={`${text.title} could not be loaded`}>
-                <p>Nothing was changed. Reload the page.</p>
+              <Notice tone="warning" role="status" title={`${text.title} did not load`}>
+                <p>Nothing changed, so reload the page.</p>
               </Notice>
             ) : (
               <ShowingLine shown={decidable} total={group.count} />
@@ -682,9 +682,9 @@ function ApprovalGroup({ group, searching = false, preview }: { group: ApprovalG
 }
 
 function raisedText(by: string | null, at: string | null): string | null {
-  if (by && at) return `Raised by ${by}, ${dayText(at)}`;
-  if (by) return `Raised by ${by}`;
-  if (at) return `Raised ${dayText(at)}`;
+  if (by && at) return `Sent by ${by}, ${dayText(at)}`;
+  if (by) return `Sent by ${by}`;
+  if (at) return `Sent ${dayText(at)}`;
   return null;
 }
 
@@ -763,13 +763,13 @@ function FlightChargesTable({ dealReference, rows }: { dealReference: string; ro
                 Batch {r.batchNo} · {r.supplierName}
               </span>
             </TableCell>
-            <TableCell label="Supplier cost" numeric>
+            <TableCell label="Cost" numeric>
               {inr(r.supplierCostPaise)}
             </TableCell>
-            <TableCell label="Airline keeps" numeric>
+            <TableCell label="Airline charges" numeric>
               {r.airlineChargePaise === null ? 'Not entered yet' : inr(r.airlineChargePaise)}
             </TableCell>
-            <TableCell label="Refund expected" numeric>
+            <TableCell label="Expected refund" numeric>
               {r.refundExpectedPaise === null ? 'Not entered yet' : inr(r.refundExpectedPaise)}
             </TableCell>
             <TableCell label="Refund reported" numeric>
@@ -777,7 +777,7 @@ function FlightChargesTable({ dealReference, rows }: { dealReference: string; ro
             </TableCell>
             <TableCell label="Entered">
               {r.airlineChargePaise === null ? 'Waiting for Flight' : `Revision ${r.revisionNo} ${byText(r.enteredByName)}`}
-              {r.note ? <span className="block text-sm whitespace-pre-wrap text-quiet">Note: {r.note}</span> : null}
+              {r.note ? <span className="block text-sm whitespace-pre-wrap text-quiet">Remarks: {r.note}</span> : null}
             </TableCell>
           </TableRow>
         ))}
@@ -790,9 +790,9 @@ function FlightChargesTable({ dealReference, rows }: { dealReference: string; ro
 export function ApprovalsNotForYouView() {
   return (
     <div className="font-sans text-base text-copy">
-      <PageHeader eyebrow="Branch Manager" title="Approvals" />
+      <PageHeader eyebrow="Manager" title="Approvals" />
       <Notice tone="locked" role="status">
-        Only a branch Manager approves here. Your own requests are on your task and Accounts pages.
+        Only a Manager approves here
       </Notice>
     </div>
   );

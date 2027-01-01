@@ -55,23 +55,23 @@ type Prev<T> = QuotationActionResult<T> | null;
 
 /** Plain words for the referral screens where the quotation wording would mislead (DA-65, DA-69, DA-75, DA-78). */
 const REFERRAL_TEXT: Partial<Record<ReferralErrorCode, string>> = {
-  not_found: 'This referral draft is not available to you. It may not exist, or you may not have access.',
-  version_changed: 'Not saved. Someone changed this draft after you opened it. Your typed values are still on screen; reload to see the latest.',
-  branch_mismatch: 'That deal is in another branch. Ask that branch’s Manager.',
-  deal_removed: 'That deal was removed from the CRM by the Bitrix update.',
-  deal_not_active: 'That deal is lost or rejected in Bitrix.',
-  deal_not_from_lead: 'That deal was not made from the linked lead in Bitrix.',
-  deal_already_linked: 'That deal already has an accepted quotation.',
+  not_found: 'No access to this referral draft, or it does not exist.',
+  version_changed: 'Not saved. Someone changed this draft after you opened it. Copy what you typed, then reload.',
+  branch_mismatch: 'That Deal is in another branch. Ask that branch\'s Manager.',
+  deal_removed: 'That Deal was removed from the CRM by the Bitrix update.',
+  deal_not_active: 'That Deal is lost or rejected in Bitrix.',
+  deal_not_from_lead: 'That Deal was not made from the linked Lead in Bitrix.',
+  deal_already_linked: 'That Deal already has an accepted quotation.',
 };
 
 /** DA-236: not_authorized names the rule of the action that was refused (one rule per message). */
 type ReferralActionKind = 'create' | 'save' | 'manage' | 'reassign' | 'link';
 const NOT_AUTHORIZED: Record<ReferralActionKind, string> = {
-  create: 'Only Sales and branch Managers of that branch can start a referral draft there. Nothing was made.',
+  create: 'Only Sales and Managers of that branch can start a referral draft there. Nothing was made.',
   save: 'Only the people working on this draft can change it. Nothing was changed.',
-  manage: 'Only the draft’s owner or the branch Manager can do this. Nothing was changed.',
-  reassign: 'Only the branch Manager can change the owner. Nothing was changed.',
-  link: 'You can link only leads and deals you can work on. Nothing was changed.',
+  manage: 'Only the draft\'s owner or the Manager can do this. Nothing was changed.',
+  reassign: 'Only the Manager can change the owner. Nothing was changed.',
+  link: 'You can link only Leads and Deals you can work on. Nothing was changed.',
 };
 
 /** Atlas hint keys → form field names (the same words in RFIELD). */
@@ -121,7 +121,7 @@ function createdVM(input: { referralDraftId: string; referralReference: string; 
     referralReference: input.referralReference,
     href: input.href,
     // DA-56
-    createdText: `Referral draft ${input.referralReference} created with its first ${input.noun}. Nothing is sent and nothing is in Bitrix.`,
+    createdText: `Referral draft ${input.referralReference} made with its first ${input.noun}. Nothing is sent and nothing is in Bitrix.`,
     // DA-57: references the person can already open; each opens through the exact-reference lookup.
     possibleDuplicates: input.possibleDuplicates.map((d) => ({ reference: d.reference, href: workListHref('quotations', { reference: d.reference }) })),
   };
@@ -189,7 +189,7 @@ export async function closeReferralDraftAction(_prev: Prev<ReferralCloseResult>,
     revalidateDraft(parsed.value.draftId);
     const message = result.alreadyClosed
       ? result.closedReason === 'no_activity'
-        ? 'This draft had already closed after 90 days without activity. It stays readable and can be reopened.'
+        ? 'This draft closed after 90 days with no change. It can still be read and reopened.'
         : 'This draft was already closed. Nothing changed.'
       : 'Draft closed. Closed drafts stay readable and can be reopened.';
     return { ok: true, data: result, message };

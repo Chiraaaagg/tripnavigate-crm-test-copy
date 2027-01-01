@@ -15,8 +15,7 @@ function WorkErrorFallback({ title }: { title: string }, { retry }: ErrorInfo) {
           <span className="eyebrow">{title}</span>
           <h2 id="work-error-heading">Something went wrong</h2>
           <p className="mb-0">
-            This area could not be shown. If you had just submitted something, we couldn’t confirm whether it
-            worked — reload the page to check. If it keeps happening, tell your admin.
+            This area did not load, so reload and check your last save.
           </p>
         </div>
         <div className="primary-slot">

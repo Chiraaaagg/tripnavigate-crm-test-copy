@@ -85,7 +85,7 @@ export async function loadAccountsQueue(
   try {
     return await accountsQueue(asRpcClient(staff.supabase), safe, cursor);
   } catch (error) {
-    rethrow(error, 'the Accounts queue');
+    rethrow(error, 'the Accounts list');
   }
 }
 
@@ -97,7 +97,7 @@ export async function lookupAccountsDeal(staff: Staff, reference: string): Promi
     return await accountsDealLookup(asRpcClient(staff.supabase), ref);
   } catch (error) {
     if (error instanceof FinanceCommandError && (error.code === 'not_found' || error.code === 'invalid_input')) return null;
-    rethrow(error, 'the deal lookup');
+    rethrow(error, 'the Deal lookup');
   }
 }
 
@@ -113,7 +113,7 @@ export async function searchAccountsDeals(staff: Staff, text: string): Promise<A
     return await accountsDealSearch(asRpcClient(staff.supabase), value);
   } catch (error) {
     if (error instanceof FinanceCommandError && error.code === 'invalid_input') return { items: [], more: false };
-    rethrow(error, 'the deal search');
+    rethrow(error, 'the Deal search');
   }
 }
 
@@ -124,7 +124,7 @@ export async function loadAccountsDealDetail(staff: Staff, dealId: string): Prom
     return await accountsDealDetail(asRpcClient(staff.supabase), id.data);
   } catch (error) {
     if (error instanceof FinanceCommandError && error.code === 'not_found') return null;
-    rethrow(error, 'this Accounts deal');
+    rethrow(error, 'this Accounts Deal');
   }
 }
 
@@ -144,7 +144,7 @@ export async function loadFinancePolicy(staff: Staff, entityId: string): Promise
   try {
     return await financePolicyGet(asRpcClient(staff.supabase), id.data);
   } catch (error) {
-    rethrow(error, 'the finance policy');
+    rethrow(error, 'the money rules');
   }
 }
 
@@ -180,7 +180,7 @@ export async function loadDestinationOptions(staff: Staff, dealId: string): Prom
   try {
     return await companyDestinationOptions(asRpcClient(staff.supabase), id.data);
   } catch (error) {
-    rethrow(error, 'company accounts for this deal');
+    rethrow(error, 'company accounts for this Deal');
   }
 }
 
@@ -208,7 +208,7 @@ export async function loadClaimsQueue(staff: Staff, filter: AccountsClaimsFilter
     return await accountsPaymentClaims(asRpcClient(staff.supabase), safe, cursor);
   } catch (error) {
     if (isFinanceFunctionMissing(error)) return null;
-    rethrow(error, 'the advance claims');
+    rethrow(error, 'the reported payments');
   }
 }
 

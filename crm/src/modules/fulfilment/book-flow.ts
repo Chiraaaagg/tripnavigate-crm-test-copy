@@ -5,6 +5,7 @@ import type {
   NextSectionNeedingInput,
   SaveRunReport,
 } from './book-flow-contract';
+import { UNKNOWN_SAVE_WORD } from '@/lib/unknown-outcome';
 import { BOOK_SECTION_LABEL, BOOK_SECTION_STEP, BOOK_SECTIONS, type BookChecklistItem, type BookNowView, type BookSection, type BookStep } from './contracts';
 
 /*
@@ -102,7 +103,7 @@ export function orderSummaryItems(items: readonly ErrorSummaryItem[]): ErrorSumm
 
 /** DA-156 (submit summary). */
 export const SUMMARY_TITLE = {
-  submit: (n: number) => `To finish before submitting (${n})`,
+  submit: (n: number) => `To finish (${n})`,
 } as const;
 
 /** DA-155: summary lines of a run of saves (Save and continue, Save prices). */
@@ -115,7 +116,7 @@ export const SUMMARY_ITEM_TEXT = {
 /** DA-155 summary title: unsaved forms that cannot be saved for you block the run; else some or none saved. */
 export function saveRunSummaryTitle(r: SaveRunReport): string {
   if (r.blocked.length > 0) return 'Save these first';
-  return r.saved.length > 0 ? 'Some changes were not saved' : 'Your changes were not saved';
+  return r.saved.length > 0 ? 'Some changes not saved' : 'Changes not saved';
 }
 
 export function errorSummary(title: string, items: readonly ErrorSummaryItem[]): ErrorSummaryVM | null {
@@ -129,7 +130,7 @@ export function bookBlockingItems(view: Pick<BookNowView, 'dealId' | 'checklist'
     .filter((i: BookChecklistItem) => i.blocking)
     .map((i) => {
       const fieldId = i.field ? (BOOK_FIELD_INPUT_ID[i.field] ?? null) : null;
-      const who = i.travellerSeqs.length > 0 ? `Traveller ${i.travellerSeqs.join(', ')}: ` : '';
+      const who = i.travellerSeqs.length > 0 ? `Passenger ${i.travellerSeqs.join(', ')}: ` : '';
       return { kind: 'blocking' as const, partId: i.section, fieldId, message: `${BOOK_SECTION_LABEL[i.section]}: ${who}${i.text}`, href: bookFieldHref(view.dealId, fromStep, i.section, fieldId) };
     });
 }
@@ -156,7 +157,9 @@ export function saveReportText(r: SaveRunReport): string {
   if (r.blocked.length > 0) return `You have unsaved changes in: ${r.blocked.join(', ')}. Save or undo them first.`;
   if (r.outcome === 'nothing_to_save') return 'Nothing to save.';
   if (r.outcome === 'all_saved') return `Saved: ${r.saved.join(', ')}.`;
-  const parts = [r.saved.length > 0 ? `Saved: ${r.saved.join(', ')}.` : 'Nothing was saved.', `Not saved: ${r.refused?.label ?? 'nothing'} (reason shown there).`];
+  const unknown = r.refused?.unknown === true;
+  const parts = r.saved.length > 0 ? [`Saved: ${r.saved.join(', ')}.`] : unknown ? [] : ['Nothing was saved.'];
+  parts.push(`${unknown ? UNKNOWN_SAVE_WORD : 'Not saved'}: ${r.refused?.label ?? 'nothing'} (reason shown there).`);
   if (r.skipped.length > 0) parts.push(`Not saved because an earlier part failed: ${r.skipped.join(', ')}.`);
   return parts.join(' ');
 }

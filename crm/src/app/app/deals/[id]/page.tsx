@@ -27,6 +27,7 @@ import { loadDealLeadLink } from '@/modules/deals/server/lead-link';
 import { loadDealGoogleReview } from '@/modules/deal-reviews/server/queries';
 import { getVisibleDeal, loadBitrixNameLookup } from '@/modules/deals/server/queries';
 import {
+  bookingEntryHref,
   buildDealWorkspace,
   canListDealMessages,
   canListDealMoney,
@@ -212,6 +213,8 @@ export default async function DealPage({
   const moneyReader = isDealMoneyReader(deal.relation, roleCodes);
 
   const bookHref = `/app/deals/${deal.id}/book`;
+  // An open draft links straight to its step, so the form loads once (workspace.ts); anything else to the overview.
+  const openBookingHref = bookingEntryHref(deal.id, bookView);
   const startForm =
     workspace.header.primary?.kind === 'start_booking' ? (
       <StartBookNowForm dealId={deal.id} action={startBookNowAction} continueHref={`${bookHref}/travellers`} label="Start booking" />
@@ -266,7 +269,7 @@ export default async function DealPage({
     const panel = bookFailed ? (
       <DealBookingUnavailable />
     ) : bookState ? (
-      headerHasBookingAction ? null : <DealBookNowCard state={bookState} bookHref={bookHref} actionVariant="secondary" />
+      headerHasBookingAction ? null : <DealBookNowCard state={bookState} bookHref={openBookingHref} actionVariant="secondary" />
     ) : !booking.ok ? (
       <HotelBookingUnavailable />
     ) : booking.view && !packageVersion ? (
@@ -279,8 +282,8 @@ export default async function DealPage({
     ) : servicesView ? (
       <DealServicesCard
         services={servicesView}
-        intakeHref={bookState ? bookHref : intakeHref}
-        linkLabel={bookState ? 'Open the booking' : undefined}
+        intakeHref={bookState ? openBookingHref : intakeHref}
+        linkLabel={bookState ? 'Open booking' : undefined}
         canOpenFlightWorkspace={roleCodes.some((r) => r === 'flight' || r === 'manager')}
         canOpenVisaDesk={canOpenVisaDesk()}
         packageApprovalPending={packageApprovalPending(bookView)}
@@ -319,7 +322,7 @@ export default async function DealPage({
           viewer={changeViewer}
           actions={changeActions}
           askInServicesHeader={askInServicesHeader}
-          editHref={() => `/app/deals/${deal.id}/book`}
+          editHref={() => openBookingHref}
           // Super Admins switch both features (the setters refuse anyone else).
           switches={
             roleCodes.includes('super_admin')
@@ -392,7 +395,7 @@ export default async function DealPage({
     const customerMessages = await loadDealCustomerMessages(staff, deal.id).catch(() => 'error' as const);
     messagesTab =
       customerMessages === null || (customerMessages === 'error' && !moneyReader) ? (
-        <StateBlock kind="empty" title="No customer messages to show" text="Messages to the customer on this deal are shown to its Sales owner, the branch Manager and Accounts." />
+        <StateBlock kind="empty" title="No customer messages" text="Sales owner, Manager and Accounts can see customer messages on this Deal." />
       ) : (
         <DealCustomerMessagesCard
           data={customerMessages}

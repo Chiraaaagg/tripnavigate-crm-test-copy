@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { getAppConfig, isInviteRecipientAllowed } from '@/lib/config';
 import { type FormState, fieldValue } from '@/lib/forms';
 import { createSupabaseAdminClient } from '@/lib/supabase/admin';
+import { UNKNOWN_RESULT_TEXT } from '@/lib/unknown-outcome';
 import { requireStaff } from '@/modules/identity/server/session';
 import { dbErrorMessage, inviteStaff, providerErrorCode } from './invite';
 
@@ -59,10 +60,10 @@ export async function deactivateStaffAction(_prev: FormState, formData: FormData
   if (ban.error) {
     return {
       status: 'error',
-      message: 'CRM access was removed, but blocking sign-in failed. Retry, or block the user in Supabase Auth.',
+      message: 'CRM access was removed, but sign-in is not blocked. Try again.',
     };
   }
-  return { status: 'success', message: 'Staff member deactivated and signed-in access blocked.' };
+  return { status: 'success', message: 'Staff deactivated and signed-in access blocked.' };
 }
 
 const EmailInput = z.object({
@@ -81,7 +82,7 @@ const EmailInput = z.object({
 export async function sendStaffEmailAction(_prev: FormState, formData: FormData): Promise<FormState> {
   const staff = await requireStaff();
   const parsed = EmailInput.safeParse({ userId: fieldValue(formData, 'userId'), kind: fieldValue(formData, 'kind') });
-  if (!parsed.success) return { status: 'error', message: 'Choose a staff member and an email type.' };
+  if (!parsed.success) return { status: 'error', message: 'Choose a person and an email type.' };
 
   const { data, error } = await staff.supabase.rpc('request_staff_email', {
     p_user_id: parsed.data.userId,
@@ -90,7 +91,7 @@ export async function sendStaffEmailAction(_prev: FormState, formData: FormData)
   if (error) return { status: 'error', message: dbErrorMessage(error) };
   const deliveryId = (data as { deliveryId?: unknown } | null)?.deliveryId;
   if (typeof deliveryId !== 'string') {
-    return { status: 'error', message: 'The request could not be completed. Please retry.' };
+    return { status: 'error', message: UNKNOWN_RESULT_TEXT };
   }
 
   // The address comes from the database (RLS: administrators of that person only).
@@ -169,7 +170,7 @@ export async function grantScopeAction(_prev: FormState, formData: FormData): Pr
   });
   if (error) return { status: 'error', message: dbErrorMessage(error) };
   revalidatePath('/app/admin/access');
-  return { status: 'success', message: 'Access grant recorded and audited.' };
+  return { status: 'success', message: 'Access given and recorded.' };
 }
 
 export async function revokeGrantAction(_prev: FormState, formData: FormData): Promise<FormState> {
@@ -184,5 +185,5 @@ export async function revokeGrantAction(_prev: FormState, formData: FormData): P
   });
   if (error) return { status: 'error', message: dbErrorMessage(error) };
   revalidatePath('/app/admin/access');
-  return { status: 'success', message: 'Access grant revoked.' };
+  return { status: 'success', message: 'Access removed.' };
 }

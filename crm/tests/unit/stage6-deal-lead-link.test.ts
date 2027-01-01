@@ -82,7 +82,9 @@ describe('loadDealLeadLink', () => {
     });
     expect(link).toEqual({ href: `/app/leads/${LEAD_UUID}`, reference: 'BXL-501' });
     expect(log).toHaveLength(2);
-    expect(log[0]).toMatchObject({ table: 'deals', select: 'source_portal, source_lead_id', filters: [['id', DEAL_ID]] });
+    // The Deal row is the page's shared read (speed work, 1 January 2027): one row by id, both link columns in it.
+    expect(log[0]).toMatchObject({ table: 'deals', filters: [['id', DEAL_ID]] });
+    expect(log[0]?.select.split(', ')).toEqual(expect.arrayContaining(['source_portal', 'source_lead_id']));
     // Matched only by identity: no title, name, phone or contact column anywhere.
     expect(log[1]).toEqual({
       table: 'crm_leads',

@@ -11,12 +11,12 @@ import type { FieldErrors, FinanceActionState } from '../forms';
  */
 
 // G-05
-export const UNKNOWN_OUTCOME = 'We could not confirm this was saved. Reload the page to check before you try again. Your typed details are still here.';
-export const SESSION_TEXT = 'Your session has ended. Sign in again, then retry.';
+export const UNKNOWN_OUTCOME = 'Save not confirmed. Reload the page to check before you try again.';
+export const SESSION_TEXT = 'You are signed out. Sign in and try again.';
 /** Same wording as finance actions.ts: which cash cap refused (DETAIL payer_day | trip). */
 export const CAP_TEXT = {
-  payer_day: 'This cash amount is over the company cash limit for this payer today (all branches). Ask for a bank transfer, UPI or cheque instead.',
-  trip: 'This cash amount is over the company cash limit for this trip. Ask for a bank transfer, UPI or cheque instead.',
+  payer_day: 'Cash is over this payer\'s limit for today, across all branches. Ask for a bank transfer, UPI or cheque.',
+  trip: 'Cash is over the company limit for this trip. Ask for a bank transfer, UPI or cheque.',
 } as const;
 
 export function invalid(fieldErrors: FieldErrors): FinanceActionState {
@@ -33,7 +33,7 @@ export function invalid(fieldErrors: FieldErrors): FinanceActionState {
 export function refusalText(code: FinanceErrorCode, context: 'claim' | 'expense' | 'receipt'): string {
   if (context === 'claim' && CLAIM_ERROR_TEXT[code]) return CLAIM_ERROR_TEXT[code]!;
   if (context === 'expense' && code === 'wrong_state') return 'This expense record was already reviewed. Reload the page.';
-  if (context === 'expense' && code === 'not_self_approval') return 'You recorded or sent this cost, or you sell this deal, so another Accounts person must review it.';
+  if (context === 'expense' && code === 'not_self_approval') return 'You recorded or sent this cost, or sell this Deal. Another Accounts person must review it.';
   return FINANCE_ERROR_TEXT[code];
 }
 

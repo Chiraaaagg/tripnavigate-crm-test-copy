@@ -85,11 +85,11 @@ export function AccountsPackageReview({ booking, servicePrices }: { booking: Boo
           {plan ? (
             plan.matchesSellingTotal ? (
               <StatusBadge tone="success" icon={CircleCheck}>
-                Adds up to the selling total
+                Total matches
               </StatusBadge>
             ) : (
               <StatusBadge tone="danger" icon={TriangleAlert}>
-                Does not add up to the selling total
+                Total does not match
               </StatusBadge>
             )
           ) : null}

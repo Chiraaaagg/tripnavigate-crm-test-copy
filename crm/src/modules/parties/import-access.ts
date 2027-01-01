@@ -56,7 +56,7 @@ export const IMPORT_ACCESS_TEXT = {
     customer: 'Only Accounts can import the customer list.',
     supplier: 'Only Accounts or a Super Admin can import the supplier list.',
   },
-  several: 'You work for more than one company, and an import goes to one company only. Ask the lead to set this up. Nothing was imported.',
+  several: 'An import goes to 1 company only, and you work for more than one. Ask your Super Admin to get this set up.',
 } as const;
 
 /**

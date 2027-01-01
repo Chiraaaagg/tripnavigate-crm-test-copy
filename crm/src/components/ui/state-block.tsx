@@ -56,7 +56,7 @@ export function StateBlock({ kind, title, text, who, action, saved, icon, headin
       return (
         <Notice tone="danger" role="alert" title={title ?? 'Something went wrong'} icon={icon} className={className}>
           {text ? <p>{text}</p> : null}
-          {saved === true ? <p>Your work was saved.</p> : saved === false ? <p>Nothing was saved. Your typed input is still on the page.</p> : null}
+          {saved === true ? <p>Your work was saved.</p> : saved === false ? <p>Nothing was saved. Your typed text is still on the page.</p> : null}
           {who ? <p>{who}</p> : null}
           {action ? <div className="mt-1.5">{action}</div> : null}
         </Notice>

@@ -3,12 +3,14 @@ import { redirect } from 'next/navigation';
 import { cache } from 'react';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import type { ViewerAccess } from '@/modules/access/policy';
-import type { SessionStatus } from '../contracts';
+import { COMPANY_NOT_KNOWN, type SessionStatus } from '../contracts';
 import {
   type AuthSnapshot,
   ROUTES,
+  type StaffAccessAnswer,
   decideMfaStep,
   parseSessionStatus,
+  parseStaffAccess,
   routeForSessionState,
 } from '../session-policy';
 
@@ -72,12 +74,32 @@ export async function requireSignedIn() {
   return { supabase, snapshot, userId: snapshot.claims.sub };
 }
 
+interface VisibleBranch {
+  id: string;
+  name: string;
+  is_head_office: boolean;
+}
+
 /**
- * The branches the signed-in user may read (RLS), once per request. Shared by
- * requireStaff and the list loaders that show branch names, so a page reads
- * the branch table once (speed plan C2). Keyed by the request's own client.
+ * The branches the access check read for one request client. The key is the
+ * client object, and createSupabaseServerClient() makes a new one each time it
+ * is called, so an entry never reaches another request or another person.
  */
-export const visibleBranches = cache(async (supabase: ServerClient) => await supabase.from('branches').select('id, name, is_head_office'));
+const branchesFromAccessCheck = new WeakMap<ServerClient, VisibleBranch[]>();
+
+/**
+ * The branches the signed-in user may read (RLS). The list loaders that show
+ * branch names get the ones the access check already read with the same client;
+ * a client that did not pass the access check reads the table.
+ */
+export const visibleBranches = cache(
+  async (supabase: ServerClient): Promise<{ data: VisibleBranch[] | null; error: { code?: string } | null }> => {
+    const known = branchesFromAccessCheck.get(supabase);
+    if (known) return { data: known, error: null };
+    const { data, error } = await supabase.from('branches').select('id, name, is_head_office');
+    return { data, error };
+  },
+);
 
 const NO_SESSION: SessionStatus = { state: 'no_session', sessionMaxAgeSeconds: 0, policyStatus: 'proposed' };
 
@@ -90,24 +112,49 @@ async function fetchSessionStatus(supabase: ServerClient): Promise<SessionStatus
 }
 
 /**
+ * The whole access check in one call: the session decision and, when it is
+ * 'ok', the person's access, read under their own row rules. Throws (fails
+ * closed) on an error, an unexpected session part or another person's answer.
+ * There is no fallback to other reads: if the function is missing, staff are
+ * refused, so its migration is applied before this code goes live.
+ */
+async function fetchStaffAccess(supabase: ServerClient, userId: string): Promise<StaffAccessAnswer> {
+  const { data, error } = await supabase.rpc('my_staff_access');
+  const answer = error ? null : parseStaffAccess(data, userId);
+  if (!answer) throw new Error('Could not verify your session. Please retry.');
+  return answer;
+}
+
+/**
  * The database session decision for status pages (/account-recovery,
  * /session-expired, ...). Never redirects. Without a verified JWT it returns
  * state 'no_session' (sessionMaxAgeSeconds 0 = not read) without a database call.
  */
 export async function getMySessionStatus(): Promise<SessionStatus> {
+  return (await getMySession()).status;
+}
+
+/**
+ * The same decision, with the person it is about: `sub` of the verified claims
+ * (the one getClaims() call), or null without a verified JWT or a valid id.
+ */
+export async function getMySession(): Promise<{ status: SessionStatus; userId: string | null }> {
   const supabase = await createSupabaseServerClient();
   const { data } = await supabase.auth.getClaims();
-  if (!data?.claims?.sub) return NO_SESSION;
-  return fetchSessionStatus(supabase);
+  const sub: unknown = data?.claims?.sub;
+  if (!sub) return { status: NO_SESSION, userId: null };
+  const userId = typeof sub === 'string' && /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(sub) ? sub : null;
+  return { status: await fetchSessionStatus(supabase), userId };
 }
 
 /** Outcome of the staff gate, shared by requireStaff() and staffForAction() so the decision cannot drift. */
 type StaffDecision = { kind: 'allow'; staff: StaffContext } | { kind: 'redirect'; to: string };
 
 /**
- * The staff gate decision itself. Same reads, same order and the same throws
- * as requireStaff() always had; where requireStaff() redirects, this returns
- * the destination instead. Cached per request (both gates share one decision).
+ * The staff gate decision itself: verified token, session decision, own profile
+ * and memberships, then the access lists, in that order. Where requireStaff()
+ * redirects, this returns the destination instead. Cached per request (both
+ * gates share one decision); nothing is kept between requests.
  */
 const decideStaff = cache(async (): Promise<StaffDecision> => {
   const supabase = await createSupabaseServerClient();
@@ -120,7 +167,7 @@ const decideStaff = cache(async (): Promise<StaffDecision> => {
     return { kind: 'redirect', to: hadCookie ? ROUTES.sessionExpired : ROUTES.signIn };
   }
 
-  const status = await fetchSessionStatus(supabase);
+  const { session: status, own, lists } = await fetchStaffAccess(supabase, userId);
   if (status.state !== 'ok') {
     let factors = 0;
     if (status.state === 'mfa_required') {
@@ -131,43 +178,17 @@ const decideStaff = cache(async (): Promise<StaffDecision> => {
     return { kind: 'redirect', to: decision.kind === 'redirect' ? decision.to : ROUTES.sessionExpired };
   }
 
-  // These reads run under the user's own session, so RLS applies (and would
-  // return nothing if the session became invalid in between). They run as one
-  // wave after the session decision (speed plan C1): the profile and
-  // membership checks are applied first, exactly as before.
-  const reads = await Promise.all([
-    supabase.from('staff_profiles').select('display_name, work_email, status').eq('user_id', userId).maybeSingle(),
-    supabase
-      .from('memberships')
-      .select('legal_entity_id, branch_id, role_code')
-      .eq('user_id', userId)
-      .eq('status', 'active'),
-    visibleBranches(supabase),
-    supabase.from('legal_entities').select('id, legal_name'),
-    supabase.from('roles').select('code, name'),
-    supabase.from('role_permissions').select('role_code, permission_code, scope'),
-    supabase
-      .from('access_grants')
-      .select('permission_code, legal_entity_id, branch_id, starts_at, expires_at')
-      .eq('user_id', userId)
-      .is('revoked_at', null),
-  ]);
-  const [profileRes, membershipRes, branchesRes, entitiesRes, rolesRes, rolePermsRes, grantsRes] = reads;
-  if (profileRes.error || membershipRes.error) {
-    throw new Error('Could not load staff access. Please retry.');
-  }
-  const profile = profileRes.data;
-  const memberships = membershipRes.data ?? [];
+  if (!own) throw new Error('Could not load staff access. Please retry.');
+  const { profile, memberships } = own;
   if (profile?.status !== 'active' || memberships.length === 0) {
     return { kind: 'redirect', to: ROUTES.accessInactive };
   }
-  for (const res of [branchesRes, entitiesRes, rolesRes, rolePermsRes, grantsRes]) {
-    if (res.error) throw new Error('Could not load staff access. Please retry.');
-  }
+  if (!lists) throw new Error('Could not load staff access. Please retry.');
+  branchesFromAccessCheck.set(supabase, lists.branches);
   const now = Date.now();
-  const branchById = new Map((branchesRes.data ?? []).map((b) => [b.id, b]));
-  const entityById = new Map((entitiesRes.data ?? []).map((e) => [e.id, e]));
-  const roleByCode = new Map((rolesRes.data ?? []).map((r) => [r.code, r]));
+  const branchById = new Map(lists.branches.map((b) => [b.id, b]));
+  const entityById = new Map(lists.legalEntities.map((e) => [e.id, e]));
+  const roleByCode = new Map(lists.roles.map((r) => [r.code, r]));
 
   const staff: StaffContext = {
     userId,
@@ -177,9 +198,9 @@ const decideStaff = cache(async (): Promise<StaffDecision> => {
     ...(sessionId ? { sessionId } : {}),
     memberships: memberships.map((m) => ({
       legalEntityId: m.legal_entity_id,
-      legalEntityName: entityById.get(m.legal_entity_id)?.legal_name ?? 'Unknown entity',
+      legalEntityName: entityById.get(m.legal_entity_id)?.legal_name ?? COMPANY_NOT_KNOWN,
       branchId: m.branch_id,
-      branchName: branchById.get(m.branch_id)?.name ?? 'Unknown branch',
+      branchName: branchById.get(m.branch_id)?.name ?? 'Branch not known',
       isHeadOffice: Boolean(branchById.get(m.branch_id)?.is_head_office),
       roleCode: m.role_code,
       roleName: roleByCode.get(m.role_code)?.name ?? m.role_code,
@@ -191,12 +212,12 @@ const decideStaff = cache(async (): Promise<StaffDecision> => {
         branchId: m.branch_id,
         roleCode: m.role_code,
       })),
-      rolePermissions: (rolePermsRes.data ?? []).map((rp) => ({
+      rolePermissions: lists.rolePermissions.map((rp) => ({
         roleCode: rp.role_code,
         permissionCode: rp.permission_code,
-        scope: rp.scope as 'own' | 'entity',
+        scope: rp.scope,
       })),
-      grants: (grantsRes.data ?? [])
+      grants: lists.accessGrants
         .filter((g) => Date.parse(g.starts_at) <= now && (!g.expires_at || Date.parse(g.expires_at) > now))
         .map((g) => ({ permissionCode: g.permission_code, legalEntityId: g.legal_entity_id, branchId: g.branch_id })),
     },
@@ -207,7 +228,8 @@ const decideStaff = cache(async (): Promise<StaffDecision> => {
 /**
  * Authoritative gate for every protected page and server action. The single
  * decision is public.my_session_status() (aal2, auth time after the barrier,
- * absolute age, no open recovery case, active staff, active membership).
+ * absolute age, no open recovery case, active staff, active membership), asked
+ * through public.my_staff_access().
  * Identity comes only from verified claims, never from request parameters.
  * Cached per request.
  */

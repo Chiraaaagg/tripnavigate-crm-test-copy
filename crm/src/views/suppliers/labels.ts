@@ -59,7 +59,7 @@ const FIELD_WORD: Record<string, string> = {
   city: 'City',
   contact_name: 'Contact person',
   contact_phone: 'Contact phone',
-  contact_email: 'Contact e-mail',
+  contact_email: 'Contact email',
   payment_terms: 'Payment terms',
   status: 'Status',
   verification_status: 'Verification',
@@ -101,7 +101,7 @@ export function historyValueWord(field: string, value: string | null): string | 
 /** "Looks like Sample Lake Hotels (same GSTIN) — check before saving" (contract 11.9). */
 export function duplicateText(d: SupplierDuplicate, tail = 'check before saving'): string {
   const why = d.reasons.map((r) => DUPLICATE_REASON_WORD[r]).join(', ');
-  return `Looks like ${d.name} (${why}) — ${tail}`;
+  return `Looks like ${d.name} (${why}), ${tail}`;
 }
 
 /** Import row warnings (contract 5.6, 13.3). */
@@ -109,7 +109,7 @@ export const IMPORT_WARNING_WORD: Record<string, string> = {
   similar_name_city: 'Similar name in the same city',
   same_gstin: 'Same GSTIN as',
   same_pan: 'Same PAN as',
-  same_bank: 'Bank details may differ — check against',
+  same_bank: 'Bank details may differ. Check against',
   hotel_not_found: 'Hotel not in the hotel list',
 };
 
@@ -119,7 +119,7 @@ export const IMPORT_OUTCOME_WORD: Record<string, { word: string; tone: StatusTon
   unchanged: { word: 'Unchanged', tone: 'neutral' },
   skipped_checked: { word: 'Skipped: verified', tone: 'neutral' },
   invalid: { word: 'Invalid: left out', tone: 'danger' },
-  duplicate_in_file: { word: 'Twice in the file', tone: 'warning' },
+  duplicate_in_file: { word: 'Duplicate', tone: 'warning' },
 };
 
 /** GST state code → name (codes of contract 5.1). */

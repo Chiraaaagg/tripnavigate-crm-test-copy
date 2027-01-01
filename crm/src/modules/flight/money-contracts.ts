@@ -132,28 +132,28 @@ export const FLIGHT_MONEY_ERROR_TEXT: Record<FlightMoneyErrorCode | 'session' | 
   invalid_input: 'Check the highlighted field.',
   not_ready: 'Finish the steps listed before doing this.',
   booking_changed: 'Sales sent a new booking. Review "Booking changed" first.',
-  traveller_not_on_sector: 'A chosen traveller is not on that flight.',
-  already_confirmed: 'This traveller already has a ticket on that flight.',
+  traveller_not_on_sector: 'A chosen passenger is not on that flight.',
+  already_confirmed: 'This passenger already has a ticket on that flight.',
   not_self_approval: 'You cannot approve your own request.',
   already_decided: 'This was already decided. Reload the page.',
-  ticket_number_taken: 'This ticket number already belongs to another traveller.',
+  ticket_number_taken: 'This ticket number already belongs to another passenger.',
   discount_over_fare: 'The discount is more than the fare.',
   over_budget: 'The supplier cost is above the approved budget. Ask the Manager to approve these fares.',
   fare_approval_mismatch: 'The fares changed after the Manager approved them. Ask again.',
   not_over_budget: 'These fares are within the budget. No approval is needed.',
   payment_in_progress: 'A payment for these tickets already exists.',
   direct_payment_over_limit: 'Above ₹50,000 for this supplier on this Deal, raise a payment request.',
-  receipt_required: 'Attach the payment proof first.',
+  receipt_required: 'Upload the payment proof first.',
   cost_locked: 'This payment record is with Accounts and cannot be changed now.',
   trip_cancelled: 'This trip is cancelled. No new tickets or payments.',
   duplicate_supplier: 'A supplier with this name already exists.',
   evidence_rejected:
-    'This file can’t be used. Upload a PDF, JPG, PNG or WebP up to 4 MB that belongs to this flight.',
+    'File not usable. Upload this flight’s PDF, JPG, PNG or WebP up to 4 MB.',
   deal_removed:
-    'This deal was removed from the CRM by the Bitrix sync. New work is paused; recorded money and history stay.',
-  environment_unset: 'This CRM environment is not set up yet. Ask an admin.',
-  not_configured: 'Supplier payments are not switched on for this company yet. Ask an admin.',
-  session: 'You were signed out. Sign in again; what you typed is still on this page.',
+    'Bitrix update removed this Deal from the CRM. New work is paused, and recorded money and history stay.',
+  environment_unset: 'This CRM environment is not set up yet. Ask a Super Admin.',
+  not_configured: 'Supplier payments are not switched on for this company yet. Ask a Super Admin.',
+  session: 'You were signed out. Sign in again. What you typed is still here.',
   upload_failed: 'The file was not accepted and does not count. Upload it again.',
 };
 
@@ -165,11 +165,11 @@ export const FLIGHT_MONEY_ERROR_TEXT: Record<FlightMoneyErrorCode | 'session' | 
  */
 export const FLIGHT_PURCHASE_HOLDER_HINT = 'purchase_holder_margin';
 export const FLIGHT_PURCHASE_HOLDER_TEXT =
-  'Another Flight person must confirm fares on this flight-only Deal, because you also work in Purchase.';
+  'Another Flight person must confirm fares on this flight-only Deal. You also work in Purchase.';
 
 /** Accounts phase (contract 5.4): not_authorized from supplier_payment_request_cancel on a Flight request. */
 export const FLIGHT_PAYMENT_CANCEL_NOT_AUTHORIZED_TEXT =
-  'You cannot cancel this payment request. Only the person who asked for it or the current Flight owner can.';
+  'You cannot cancel this payment request. Only the person who asked or the Flight owner can.';
 
 export const FLIGHT_MONEY_UNKNOWN_OUTCOME_TEXT =
   'We could not confirm whether this was saved. Reload the page to check before trying again.';
@@ -569,12 +569,12 @@ export const FM_FIELD = {
 
 export const FLIGHT_PAYMENT_STATE_LABEL: Record<FlightPaymentState, string> = {
   unpaid: 'Not paid yet',
-  direct_submitted: 'Paid directly · Accounts to check',
-  direct_accepted: 'Paid directly · checked by Accounts',
+  direct_submitted: 'Paid directly · Accounts to verify',
+  direct_accepted: 'Paid directly · verified by Accounts',
   direct_returned: 'Returned by Accounts',
-  request_pending: 'Payment request waiting for approval',
-  request_approved: 'Payment approved · Accounts to pay',
-  request_paid: 'Paid by Accounts · to verify',
+  request_pending: 'Waiting for approval',
+  request_approved: 'Approved · Accounts to pay',
+  request_paid: 'Paid · Accounts to verify',
   request_verified: 'Paid and verified',
   request_returned: 'Payment request returned',
   request_cancelled: 'Payment request cancelled',
@@ -589,35 +589,35 @@ export const FLIGHT_DIRECT_PAYMENT_MODE_LABEL: Record<FlightDirectPaymentMode, s
 };
 
 export const FLIGHT_ROUTE_TEXT = {
-  directAllowed: 'Within ₹50,000 for this supplier on this Deal: pay directly',
+  directAllowed: 'Pay directly, within ₹50,000 for this supplier on this Deal',
   directRefused: 'Above ₹50,000 for this supplier on this Deal: raise a payment request',
   requestAccounts: 'Goes to Accounts',
-  requestManager: 'Goes to the branch Manager (above ₹50,000 for this supplier on this Deal)',
+  requestManager: 'Goes to Manager, above ₹50,000 for this supplier on this Deal',
 } as const;
 
 export const FLIGHT_FARE_APPROVAL_STATUS_LABEL: Record<FlightFareApprovalStatus, string> = {
-  pending: 'Waiting for the Manager',
-  approved: 'Approved by the Manager',
-  returned: 'Returned by the Manager',
+  pending: 'Waiting for Manager',
+  approved: 'Approved by Manager',
+  returned: 'Returned by Manager',
   withdrawn: 'Withdrawn',
-  used: 'Used for confirmed tickets',
+  used: 'Used for tickets',
 };
 
 export const FLIGHT_MONEY_DONE_TEXT = {
   existing: 'This was already saved.',
   ticketsConfirmed: (n: number) => `${n} ${n === 1 ? 'ticket' : 'tickets'} confirmed.`,
-  approvalRequested: 'Sent to the Manager to approve these fares.',
+  approvalRequested: 'Sent to Manager for fare approval.',
   approvalApproved: 'Fares approved.',
   approvalReturned: 'Fares returned with your reason.',
   approvalWithdrawn: 'Approval request withdrawn.',
-  directPaymentSaved: 'Direct payment recorded and sent to Accounts. A different Accounts person checks it.',
-  requestCreatedAccounts: 'Payment request sent. Accounts approves it. Nothing is paid yet.',
-  requestCreatedManager: 'Payment request sent. The branch Manager approves it. Nothing is paid yet.',
+  directPaymentSaved: 'Direct payment sent to Accounts. A different Accounts person verifies it.',
+  requestCreatedAccounts: 'Payment request sent to Accounts. Nothing is paid yet.',
+  requestCreatedManager: 'Payment request sent to Manager. Nothing is paid yet.',
   requestCancelled: 'Payment request cancelled.',
   supplierCreated: 'Supplier added.',
-  supplierUpdated: 'Supplier saved. Changed details are checked again by the Manager.',
-  supplierArchived: 'Supplier archived. It is no longer offered for new tickets.',
-  beneficiaryRecorded: 'Bank details saved. The Manager checks them before any payment is recorded.',
+  supplierUpdated: 'Supplier saved. Manager checks changed details.',
+  supplierArchived: 'Supplier archived. Not offered for new tickets.',
+  beneficiaryRecorded: 'Bank details saved. The Manager checks them before any payment.',
   fileUploaded: 'File uploaded.',
   invoiceUploaded: 'Supplier invoice saved. Accounts checks it.',
 } as const;

@@ -22,13 +22,14 @@ const INTEGRATION_PATH = '/app/admin/integration';
 
 const MESSAGE = {
   invalid: 'Check the highlighted fields. Nothing was changed.',
-  not_authorized: 'Only the Super Admin can change this setting. Nothing was changed.',
-  not_configured: 'The Bitrix connection is not set up, so this setting cannot be changed. Nothing was changed.',
-  not_installed: 'This setting is not available on this database yet. Nothing was changed.',
-  failed: 'The setting could not be saved. Nothing was changed. Try again.',
-  unchanged: (on: boolean) => `Reading trip details from Bitrix was already ${on ? 'on' : 'off'}. Nothing was changed.`,
-  on: 'Trip details from Bitrix are on. Destination, adults, children and infants are read with the next Bitrix updates. The reason is recorded in the audit log.',
-  off: 'Trip details from Bitrix are off. Bookings keep the values already saved. The reason is recorded in the audit log.',
+  not_authorized: 'Super Admin only. Nothing changed.',
+  not_configured: 'Bitrix not set up. Nothing changed.',
+  not_installed: 'Setting not available yet. Nothing changed.',
+  // No clear answer from the database: the switch may have changed.
+  failed: 'Save not confirmed. Reload the page to check before you try again.',
+  unchanged: (on: boolean) => `Bitrix trip details already ${on ? 'on' : 'off'}. Nothing changed.`,
+  on: 'Bitrix trip details switched on.',
+  off: 'Bitrix trip details off. Values kept.',
 } as const;
 
 export async function setBitrixTripDetailsReadAction(

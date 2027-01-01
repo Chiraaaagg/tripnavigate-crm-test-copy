@@ -47,14 +47,14 @@ const LABEL: Record<SectorKey, string> = {
 };
 
 const MISSING: Record<SectorKey, string> = {
-  departDate: 'Enter the date of the flight.',
-  flightNo: 'Enter the flight number.',
-  from: 'Enter where the flight leaves from.',
-  to: 'Enter where the flight lands.',
-  departTime: 'Enter the departure time.',
-  arriveTime: 'Enter the arrival time.',
-  arriveDate: 'Enter the arrival date.',
-  airline: 'Enter the airline.',
+  departDate: 'Type the date of the flight.',
+  flightNo: 'Type the flight number.',
+  from: 'Type where the flight leaves from.',
+  to: 'Type where the flight lands.',
+  departTime: 'Type the departure time.',
+  arriveTime: 'Type the arrival time.',
+  arriveDate: 'Type the arrival date.',
+  airline: 'Type the airline.',
   cabin: 'Choose the class.',
 };
 
@@ -81,7 +81,7 @@ export function checkSector(d: SectorDraft, required: SectorKey[] = REQUIRED): {
   if (from && !placeOk(from)) errors.from = 'Use the airport code (JDH) or the city name.';
   if (to && !placeOk(to)) errors.to = 'Use the airport code (BOM) or the city name.';
   if (from && to && from === to) errors.to = 'From and To must differ.';
-  if (flightNo && !/^[A-Za-z0-9 -]{1,12}$/.test(flightNo)) errors.flightNo = 'Letters, digits, spaces or dashes; up to 12.';
+  if (flightNo && !/^[A-Za-z0-9 -]{1,12}$/.test(flightNo)) errors.flightNo = 'Letters, digits, spaces or dashes, up to 12.';
   if (Object.keys(errors).length) return { errors, value: null };
   return {
     errors,

@@ -8,7 +8,7 @@ export default async function NotFound() {
   return (
     <AuthCard title="Page not found">
       <p>The page you asked for does not exist.</p>
-      <Link href="/app">Go to the CRM home page</Link>
+      <Link href="/app">Go to Home</Link>
     </AuthCard>
   );
 }

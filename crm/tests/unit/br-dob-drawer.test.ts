@@ -48,7 +48,7 @@ describe('the three drawer states', () => {
   it('date of birth saved and the stored age is the age on the trip start: W10a, read-only', () => {
     const state = ageAtTravel('child', '2019-12-10', TRIP, 7);
     expect(state).toEqual({ kind: 'derived', years: 7 });
-    expect(BOOK_BATCH2_TEXT.ageAtTravel(7)).toBe('Age at travel: 7 (from the date of birth, on the trip start date)');
+    expect(BOOK_BATCH2_TEXT.ageAtTravel(7)).toBe('Age on trip start date: 7');
     expect(ageAtTravel('infant', '2026-01-05', TRIP, 0)).toEqual({ kind: 'derived', years: 0 });
   });
 
@@ -75,13 +75,13 @@ describe('warn and allow (owner Q4)', () => {
   it('warns when the date of birth does not fit the passenger type (W10e)', () => {
     expect(ageWarning('infant', '2023-06-01', TRIP)).toBe('type_mismatch');
     expect(ageWarning('child', '2026-01-05', TRIP)).toBe('type_mismatch');
-    expect(BOOK_BATCH2_TEXT.ageTypeMismatch).toMatch(/The booking can still be saved\.$/);
+    expect(BOOK_BATCH2_TEXT.ageTypeMismatch).toMatch(/You can still save the booking\.$/);
   });
 
   it('warns with W10d for a child or infant 18 or older on the trip start', () => {
     expect(ageWarning('child', '2008-12-10', TRIP)).toBe('age_too_high');
     expect(ageWarning('infant', '1990-05-17', TRIP)).toBe('age_too_high');
-    expect(BOOK_BATCH2_TEXT.ageTooHigh).toBe('This date of birth makes the passenger 18 or older on the trip start date. Check the date, or change the passenger type. The booking can still be saved.');
+    expect(BOOK_BATCH2_TEXT.ageTooHigh).toBe('Passenger is 18 or older on the trip start date. Check the date or passenger type. You can still save the booking.');
   });
 
   it('no warning when the type fits, without trip dates, or without a date of birth', () => {

@@ -9,9 +9,19 @@
  * Modes:
  *   connecting -> live      the channel subscribed; refresh on change (debounced)
  *   connecting -> polling   Realtime failed, closed or did not subscribe within
- *                           CONNECT_TIMEOUT_MS; refresh every POLL_INTERVAL_MS
+ *                           CONNECT_TIMEOUT_MS; refresh after POLL_WAITS_MS
+ *                           (30 s, 1 min, 2 min, then every 5 min)
+ *   polling -> live         the link is opened again after LINK_RETRY_MS (5 s,
+ *                           15 s, 1 min, 2 min, then every 5 min); when it is
+ *                           back, one debounced catch-up refresh
  * Live mode also refreshes every SAFETY_REFRESH_MS, because a viewer who LOSES
- * access to a deal (owner changed in Bitrix) receives no event for it.
+ * access to a deal (owner changed in Bitrix) receives no event for it. A repeated
+ * SUBSCRIBED while live (the server subscribes again after a token renewal) is
+ * followed by one debounced refresh.
+ *
+ * A hidden tab never refreshes and never opens the link again. What was due is
+ * remembered and happens once, as soon as the tab is visible; the waits then
+ * start from the beginning.
  *
  * A refresh never interrupts a navigation: router.refresh() while a link click
  * is still loading re-renders the CURRENT page and the click is lost (CI T15,
@@ -22,11 +32,16 @@
  */
 
 export const DEBOUNCE_MS = 1_000;
-export const POLL_INTERVAL_MS = 30_000;
+/** Waits between refreshes without the live link; the last one repeats. */
+export const POLL_WAITS_MS = [30_000, 60_000, 120_000, 300_000] as const;
 export const CONNECT_TIMEOUT_MS = 10_000;
 export const SAFETY_REFRESH_MS = 5 * 60_000;
 /** While a navigation is pending, a due refresh is retried after this delay. */
 export const BUSY_RETRY_MS = 1_000;
+/** Waits before the link is opened again; the last one repeats. */
+export const LINK_RETRY_MS = [5_000, 15_000, 60_000, 120_000, 300_000] as const;
+/** A link that was up this long starts the waits from the beginning when it drops. */
+export const LINK_STABLE_MS = 60_000;
 
 export type LiveMode = 'connecting' | 'live' | 'polling';
 
@@ -36,8 +51,6 @@ export type ChannelStatus = 'SUBSCRIBED' | 'TIMED_OUT' | 'CLOSED' | 'CHANNEL_ERR
 export interface Timers {
   setTimeout(fn: () => void, ms: number): unknown;
   clearTimeout(handle: unknown): void;
-  setInterval(fn: () => void, ms: number): unknown;
-  clearInterval(handle: unknown): void;
 }
 
 export interface LiveRefreshOptions {
@@ -51,29 +64,55 @@ export interface LiveRefreshOptions {
   subscribe: (handlers: { onChange: () => void; onStatus: (status: ChannelStatus) => void }) => () => void;
   /** True while a page navigation is pending; refreshes wait until it is false. */
   isBusy?: () => boolean;
+  /** True while the tab is hidden (default: never). */
+  isHidden?: () => boolean;
+  /** Calls back each time the tab becomes visible; returns the unlisten function. */
+  listenVisible?: (onVisible: () => void) => () => void;
   timers?: Timers;
+  now?: () => number;
 }
 
 const defaultTimers: Timers = {
   setTimeout: (fn, ms) => globalThis.setTimeout(fn, ms),
   clearTimeout: (h) => globalThis.clearTimeout(h as ReturnType<typeof setTimeout>),
-  setInterval: (fn, ms) => globalThis.setInterval(fn, ms),
-  clearInterval: (h) => globalThis.clearInterval(h as ReturnType<typeof setInterval>),
 };
+
+const waitAt = (waits: readonly number[], n: number) => waits[Math.min(n, waits.length - 1)]!;
 
 /** Starts live refresh; returns a stop function (idempotent). */
 export function startLiveRefresh(options: LiveRefreshOptions): () => void {
   const timers = options.timers ?? defaultTimers;
+  const now = options.now ?? (() => Date.now());
+  const isHidden = options.isHidden ?? (() => false);
   let mode: LiveMode = 'connecting';
   let stopped = false;
   let debounce: unknown = null;
-  let interval: unknown = null;
-  let unsubscribe: (() => void) | null = null;
   let busyRetry: unknown = null;
+  let connectTimer: unknown = null;
+  /** The next refresh without an event: the safety refresh (live) or the fallback (polling). */
+  let tick: unknown = null;
+  let ticks = 0;
+  let linkTimer: unknown = null;
+  let linkAttempts = 0;
+  let liveSince: number | null = null;
+  let unsubscribe: (() => void) | null = null;
+  /** Each opened channel gets its own generation; callbacks of a removed channel are ignored. */
+  let generation = 0;
+  /** Work a hidden tab put off until it is visible. */
+  let refreshDue = false;
+  let linkDue = false;
 
-  /** The only way a refresh happens: never while stopped or during a navigation. */
+  const clear = (handle: unknown) => {
+    if (handle !== null) timers.clearTimeout(handle);
+  };
+
+  /** The only way a refresh happens: never while stopped, hidden or during a navigation. */
   const refreshNow = () => {
     if (stopped) return;
+    if (isHidden()) {
+      refreshDue = true;
+      return;
+    }
     if (options.isBusy?.()) {
       if (busyRetry === null) {
         busyRetry = timers.setTimeout(() => {
@@ -83,6 +122,7 @@ export function startLiveRefresh(options: LiveRefreshOptions): () => void {
       }
       return;
     }
+    refreshDue = false;
     options.refresh();
   };
 
@@ -91,67 +131,134 @@ export function startLiveRefresh(options: LiveRefreshOptions): () => void {
     mode = next;
     options.onMode(next);
   };
-  const setInterval_ = (ms: number) => {
-    if (interval !== null) timers.clearInterval(interval);
-    interval = timers.setInterval(refreshNow, ms);
-  };
 
-  const fallBack = () => {
-    if (stopped || mode === 'polling') return;
-    timers.clearTimeout(connectTimer);
-    // Removing the channel reports a status (CLOSED) synchronously, which calls
-    // onStatus -> fallBack again. Detach and switch to polling first, so that
-    // re-entrant call returns at the guard above instead of recursing (BR-25).
-    const unsubscribeChannel = unsubscribe;
-    unsubscribe = null;
-    setMode('polling');
-    unsubscribeChannel?.();
-    setInterval_(POLL_INTERVAL_MS);
-    // The page may have missed changes while connecting: catch up, debounced
-    // (never synchronously, so a click made meanwhile is not cancelled).
-    onChange();
-  };
+  function armTick() {
+    clear(tick);
+    tick = timers.setTimeout(() => {
+      ticks += 1;
+      refreshNow();
+      armTick();
+    }, mode === 'live' ? SAFETY_REFRESH_MS : waitAt(POLL_WAITS_MS, ticks));
+  }
 
   function onChange() {
     if (stopped) return;
-    if (debounce !== null) timers.clearTimeout(debounce);
+    clear(debounce);
     debounce = timers.setTimeout(() => {
       debounce = null;
       refreshNow();
     }, DEBOUNCE_MS);
   }
 
+  // Removing the channel reports CLOSED synchronously. The generation moves on first,
+  // so that call finds nothing to do instead of recursing (BR-25).
+  function closeChannel() {
+    clear(connectTimer);
+    connectTimer = null;
+    generation += 1;
+    const unsubscribeChannel = unsubscribe;
+    unsubscribe = null;
+    unsubscribeChannel?.();
+  }
+
+  function armLinkRetry() {
+    clear(linkTimer);
+    linkTimer = timers.setTimeout(() => {
+      linkTimer = null;
+      if (isHidden()) {
+        linkDue = true;
+        return;
+      }
+      linkAttempts += 1;
+      openChannel();
+    }, waitAt(LINK_RETRY_MS, linkAttempts));
+  }
+
+  /** The link is down: for the first time (connecting or live) or after another failed attempt (polling). */
+  function fallBack() {
+    if (stopped) return;
+    if (liveSince !== null && now() - liveSince >= LINK_STABLE_MS) linkAttempts = 0;
+    liveSince = null;
+    closeChannel();
+    armLinkRetry();
+    if (mode === 'polling') return;
+    setMode('polling');
+    ticks = 0;
+    armTick();
+    // The page may have missed changes while connecting: catch up, debounced
+    // (never synchronously, so a click made meanwhile is not cancelled).
+    onChange();
+  }
+
   const onStatus = (status: ChannelStatus) => {
     if (stopped) return;
-    if (status === 'SUBSCRIBED') {
-      if (mode !== 'connecting') return;
-      timers.clearTimeout(connectTimer);
-      setMode('live');
-      setInterval_(SAFETY_REFRESH_MS);
+    if (status !== 'SUBSCRIBED') {
+      fallBack();
       return;
     }
-    fallBack();
+    clear(connectTimer);
+    connectTimer = null;
+    if (mode === 'live') {
+      // The server subscribed again (new token): a change in between sent no event.
+      onChange();
+      return;
+    }
+    const returned = mode === 'polling';
+    liveSince = now();
+    setMode('live');
+    armTick();
+    // Changes made while the link was down sent no event.
+    if (returned) onChange();
   };
 
-  const connectTimer = timers.setTimeout(() => {
-    if (mode === 'connecting') fallBack();
-  }, CONNECT_TIMEOUT_MS);
+  function openChannel() {
+    clear(linkTimer);
+    linkTimer = null;
+    linkDue = false;
+    clear(connectTimer);
+    connectTimer = timers.setTimeout(fallBack, CONNECT_TIMEOUT_MS);
+    const gen = generation;
+    try {
+      const close = options.subscribe({
+        onChange: () => {
+          if (gen === generation) onChange();
+        },
+        onStatus: (status) => {
+          if (gen === generation) onStatus(status);
+        },
+      });
+      // Failed while it was being opened: nothing else holds it.
+      if (gen === generation) unsubscribe = close;
+      else close();
+    } catch {
+      fallBack();
+    }
+  }
+
+  const unlisten = options.listenVisible?.(() => {
+    if (stopped) return;
+    if (refreshDue) refreshNow();
+    if (mode === 'polling') {
+      ticks = 0;
+      armTick();
+    }
+    if (linkDue) {
+      linkAttempts = 0;
+      openChannel();
+    }
+  });
 
   options.onMode(mode);
-  try {
-    unsubscribe = options.subscribe({ onChange, onStatus });
-  } catch {
-    fallBack();
-  }
+  openChannel();
 
   return () => {
     if (stopped) return;
     stopped = true;
-    timers.clearTimeout(connectTimer);
-    if (debounce !== null) timers.clearTimeout(debounce);
-    if (busyRetry !== null) timers.clearTimeout(busyRetry);
-    if (interval !== null) timers.clearInterval(interval);
-    unsubscribe?.();
-    unsubscribe = null;
+    clear(debounce);
+    clear(busyRetry);
+    clear(tick);
+    clear(linkTimer);
+    closeChannel();
+    unlisten?.();
   };
 }

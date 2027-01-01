@@ -52,7 +52,7 @@ function draftOf(s: FlightSector): SectorDraft {
 }
 
 export function nameOf(f: WorkspaceFlight, seq: number): string {
-  return f.travellers.find((t) => t.seq === seq)?.fullName ?? `Traveller ${seq}`;
+  return f.travellers.find((t) => t.seq === seq)?.fullName ?? `Passenger ${seq}`;
 }
 
 function typeOf(f: WorkspaceFlight, seq: number): FlightTraveller['type'] | null {
@@ -74,10 +74,10 @@ export function itineraryEligible(f: WorkspaceFlight): FlightTraveller[] {
   });
 }
 
-export const NO_ITINERARY_TEXT = 'Nobody can get a new itinerary now: every traveller has a ticket or a change waiting.';
+export const NO_ITINERARY_TEXT = 'No new itinerary now. Every passenger has a ticket or a change waiting.';
 
 export function submitLabel(dealKind: DealKind): string {
-  return dealKind === 'package' ? 'Send to Sales for approval' : 'Save and apply';
+  return dealKind === 'package' ? 'Send to Sales' : 'Save and apply';
 }
 
 const SHOWN: FlightSector['displayState'][] = ['active', 'pending', 'replaced'];
@@ -133,7 +133,7 @@ export function ItineraryCard({
           <div className="min-w-0">
             <CardTitle id={`${headingId}-title`}>Main itinerary · {f.title}</CardTitle>
             <CardDescription>
-              {f.travellers.length ? f.travellers.map((t) => t.fullName).join(', ') : 'No traveller named yet'}
+              {f.travellers.length ? f.travellers.map((t) => t.fullName).join(', ') : 'No passenger named yet'}
             </CardDescription>
           </div>
           {work ? (
@@ -157,7 +157,7 @@ export function ItineraryCard({
                 }}
               >
                 <TableProperties aria-hidden="true" />
-                New itinerary for one traveller
+                New itinerary
               </Button>
               {noneEligible ? (
                 <p id={`${headingId}-itin-why`} className="m-0 basis-full text-xs text-quiet">
@@ -203,7 +203,7 @@ export function ItineraryCard({
                       </th>
                     ))}
                     <th role="columnheader" scope="col" className="px-2 py-2 align-bottom">
-                      Remark
+                      Remarks
                     </th>
                     <th role="columnheader" scope="col" className="px-2 py-2 align-bottom">
                       Actions<span className="sr-only"> and status</span>
@@ -235,9 +235,9 @@ export function ItineraryCard({
                                   className="size-4 accent-brand-strong"
                                   checked={selected.includes(s.sectorId)}
                                   onChange={(e) => toggle(s.sectorId, e.target.checked)}
-                                  aria-label={`Select ${line} for Confirm tickets`}
+                                  aria-label={`Choose ${line} for Confirm tickets`}
                                 />
-                                <span className="md:sr-only">Select for Confirm tickets</span>
+                                <span className="md:sr-only">Choose for Confirm tickets</span>
                               </label>
                             ) : (
                               <span className="text-xs text-quiet">{s.displayState === 'active' ? 'All ticketed' : '—'}</span>
@@ -263,7 +263,7 @@ export function ItineraryCard({
                             {count(t)}
                           </Cell>
                         ))}
-                        <Cell label="Remark">{ch?.remark ?? '—'}</Cell>
+                        <Cell label="Remarks">{ch?.remark ?? '—'}</Cell>
                         <td role="cell" className="px-2 py-2 max-md:col-span-2 max-md:p-0">
                           <div className="flex flex-col items-start gap-1.5">
                             {s.displayState === 'pending' ? (
@@ -295,7 +295,7 @@ export function ItineraryCard({
                       </tr>,
                       <tr key={`${s.sectorId}-pax`} role="row" className="max-md:block">
                         <td role="cell" colSpan={colCount} className="px-2 pb-2 text-xs text-quiet max-md:block max-md:px-3">
-                          <span className="sr-only">Travellers on {line}: </span>
+                          <span className="sr-only">Passengers on {line}: </span>
                           {onIt.length ? onIt.map((x) => `${nameOf(f, x.seq)}${x.ticket ? ' (ticketed)' : x.held ? ` (waiting for change ${x.heldByChangeNo ?? ''})` : ''}`).join(', ') : 'Nobody on this flight now'}
                         </td>
                       </tr>,
@@ -382,7 +382,7 @@ function ChangeEditor({ f, dealKind, actions, mode, onCancel, onDone }: { f: Wor
     remark: remark.trim(),
     sectors: checked.value ? [checked.value] : [],
   });
-  const title = mode.kind === 'alternate' ? `Alternate ${sectorLine(mode.sector)}` : 'Add a sector';
+  const title = mode.kind === 'alternate' ? `Alternate ${sectorLine(mode.sector)}` : 'Add sector';
   return (
     <ActionForm
       action={actions.submitChange}
@@ -391,7 +391,7 @@ function ChangeEditor({ f, dealKind, actions, mode, onCancel, onDone }: { f: Wor
       onDone={(s: UiResult) => onDone(s.ok ? s.message : '')}
       onSubmit={(e) => {
         const errs: typeof errors = { ...checked.errors };
-        if (seqs.length === 0) errs.travellers = kind === 'added_extra' ? 'Choose at least one traveller for this extra flight.' : 'Choose at least one traveller who moves.';
+        if (seqs.length === 0) errs.travellers = kind === 'added_extra' ? 'Choose at least one passenger for this extra flight.' : 'Choose at least one passenger who moves.';
         const len = remark.trim().length;
         if (len < 3 || len > 300) errs.remark = 'Write a remark of 3 to 300 characters (why the change).';
         setErrors(errs);
@@ -430,7 +430,7 @@ function ChangeEditor({ f, dealKind, actions, mode, onCancel, onDone }: { f: Wor
       <SectorFields value={draft} onChange={setDraft} errors={errors} idBase={base} firstFieldRef={focusFirst} legend="New flight details" />
       <fieldset id={`${base}-trav`} tabIndex={-1} className="m-0 flex flex-col gap-1.5 border-0 p-0" aria-describedby={errors.travellers ? `${base}-trav-error` : undefined}>
         <legend className="mb-1 text-sm font-semibold text-ink">
-          {kind === 'added_extra' ? 'Travellers on this extra flight' : `Travellers who move${fromSector ? ` from ${flightLabel(fromSector.airline, fromSector.flightNo)}` : ''}`}
+          {kind === 'added_extra' ? 'Extra flight passengers' : `Passengers who move${fromSector ? ` from ${flightLabel(fromSector.airline, fromSector.flightNo)}` : ''}`}
         </legend>
         {choices.length === 0 ? <p className="m-0 text-sm text-quiet">Nobody can move on this flight now.</p> : null}
         <div className="flex flex-wrap gap-x-4 gap-y-1.5">
@@ -459,7 +459,7 @@ function ChangeEditor({ f, dealKind, actions, mode, onCancel, onDone }: { f: Wor
       </fieldset>
       <div className="flex flex-col gap-1">
         <label htmlFor={`${base}-remark`} className="text-sm font-semibold text-ink">
-          Remark
+          Remarks
         </label>
         <Textarea id={`${base}-remark`} rows={2} maxLength={300} value={remark} onChange={(e) => setRemark(e.target.value)} invalid={!!errors.remark} aria-describedby={errors.remark ? `${base}-remark-error` : `${base}-remark-hint`} />
         {errors.remark ? (
@@ -473,7 +473,7 @@ function ChangeEditor({ f, dealKind, actions, mode, onCancel, onDone }: { f: Wor
         )}
       </div>
       <p className="m-0 text-sm text-quiet">
-        {dealKind === 'package' ? 'Nothing changes for the travellers until the Sales owner approves.' : 'Flight-only Deal: you decide, and the change applies at once.'}
+        {dealKind === 'package' ? 'Nothing changes for the passengers until the Sales owner approves.' : 'Flight-only Deal: you decide, and the change applies at once.'}
       </p>
       <div className="flex flex-wrap gap-2">
         <Submit label={submitLabel(dealKind)} pendingLabel="Saving…" />
@@ -508,7 +508,7 @@ function FillBlanksEditor({ sector, action, onCancel, onDone }: { sector: Flight
     <ActionForm
       action={action}
       fields={{ [FF.sectorId]: sector.sectorId, [FF.expectedRowVersion]: sector.rowVersion, [FF.payload]: JSON.stringify(fields) }}
-      label={`Fill missing details of ${sectorLine(sector)}`}
+      label={`Missing details of ${sectorLine(sector)}`}
       onDone={(s) => onDone(s.ok ? s.message : '')}
       onSubmit={(e) => {
         const errs = { ...checked.errors };
@@ -522,7 +522,7 @@ function FillBlanksEditor({ sector, action, onCancel, onDone }: { sector: Flight
       }}
     >
       <h3 className="m-0 text-base font-semibold text-ink">Fill missing details · {routeText(sector.from, sector.to)}</h3>
-      <p className="m-0 text-sm text-quiet">Only empty details can be typed here; this needs no approval. To change a filled detail, use Alternate.</p>
+      <p className="m-0 text-sm text-quiet">Fill empty details here without approval. Use Alternate to change a filled one.</p>
       <SectorFields value={draft} onChange={setDraft} errors={errors} idBase={base} only={only} firstFieldRef={focusFirst} legend="Missing flight details" />
       <div className="flex flex-wrap gap-2">
         <Submit label="Save details" pendingLabel="Saving…" />
@@ -590,15 +590,15 @@ function PassengerItineraryDialog({
     >
       <DialogContent className="max-w-[min(76rem,calc(100vw-2rem))]" aria-describedby={`${base}-desc`}>
         <DialogHeader>
-          <DialogTitle>New itinerary for one traveller</DialogTitle>
+          <DialogTitle>New itinerary</DialogTitle>
           <DialogDescription id={`${base}-desc`}>
-            This replaces the flights of one traveller only. The other travellers keep theirs. {dealKind === 'package' ? 'The Sales owner approves it first.' : 'You decide on a flight-only Deal.'}
+            Replaces flights for 1 passenger only. The others keep theirs. {dealKind === 'package' ? 'The Sales owner approves it first.' : 'You decide on a flight-only Deal.'}
           </DialogDescription>
         </DialogHeader>
         <ActionForm
           action={action}
           fields={{ [FF.taskId]: f.taskId, [FF.payload]: payload }}
-          label="New itinerary for one traveller"
+          label="New itinerary"
           className="flex flex-col"
           onDone={(s) => {
             discard();
@@ -608,7 +608,7 @@ function PassengerItineraryDialog({
           }}
           onSubmit={(e) => {
             const errs: Record<string, string> = {};
-            if (!seq) errs.traveller = 'Choose the traveller.';
+            if (!seq) errs.traveller = 'Choose the passenger.';
             if (seq && rows.length === 0) errs.rows = 'Add at least one flight.';
             checked.forEach((c, i) => {
               const k = Object.keys(c.errors)[0] as SectorKey | undefined;
@@ -627,17 +627,17 @@ function PassengerItineraryDialog({
           <DialogBody className="flex flex-col gap-4">
             <div className="flex flex-col gap-1">
               <label htmlFor={`${base}-traveller`} className="text-sm font-semibold text-ink">
-                Traveller
+                Passenger
               </label>
               <Select id={`${base}-traveller`} value={seq ?? ''} onChange={(e) => (e.target.value ? pick(Number(e.target.value)) : discard())} invalid={!!errors.traveller} className="max-w-md">
-                <option value="">Choose a traveller</option>
+                <option value="">Choose a passenger</option>
                 {eligible.map((t) => (
                   <option key={t.seq} value={t.seq}>
                     {t.fullName} ({PAX_LABEL[t.type]})
                   </option>
                 ))}
               </Select>
-              <span className="text-xs text-quiet">Only travellers with no ticket and no change waiting can get a new itinerary.</span>
+              <span className="text-xs text-quiet">Only passengers with no ticket or change waiting get a new itinerary.</span>
               {errors.traveller ? <span className="text-sm font-medium text-status-danger">{errors.traveller}</span> : null}
             </div>
             {seq ? (
@@ -664,7 +664,7 @@ function PassengerItineraryDialog({
                       onChange={(next) => setRows((x) => x.map((y, j) => (j === i ? next : y)))}
                       errors={Object.fromEntries(Object.entries(errors).filter(([k]) => k.startsWith(`${i}-`)).map(([k, v]) => [k.slice(String(i).length + 1), v]))}
                       idBase={`${base}-${i}`}
-                      legend={`Flight ${i + 1} of the new itinerary`}
+                      legend={`Flight ${i + 1}`}
                     />
                   </div>
                 ))}
@@ -674,13 +674,13 @@ function PassengerItineraryDialog({
                   <div>
                     <Button size="sm" variant="secondary" onClick={() => setRows((x) => [...x, { ...EMPTY_SECTOR }])}>
                       <Plus aria-hidden="true" />
-                      Add a flight
+                      Add flight
                     </Button>
                   </div>
                 ) : null}
                 <div className="flex flex-col gap-1">
                   <label htmlFor={`${base}-remark`} className="text-sm font-semibold text-ink">
-                    Remark
+                    Remarks
                   </label>
                   <Textarea id={`${base}-remark`} rows={2} maxLength={300} value={remark} onChange={(e) => setRemark(e.target.value)} invalid={!!errors.remark} />
                   {errors.remark ? <span className="text-sm font-medium text-status-danger">{errors.remark}</span> : null}

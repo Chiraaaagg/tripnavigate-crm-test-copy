@@ -298,14 +298,14 @@ function StaffEmailForm({ userId, status }: { userId: string; status: 'invited' 
       <FormMessage state={state} />
       <p id={helpId} className="m-0 text-copy">
         {status === 'invited'
-          ? 'Sends a new link to finish setup. The person still has to set up an authenticator app.'
-          : 'Sends a link to choose a new password. Their authenticator app is still required to sign in.'}
+          ? 'Sends a new link to finish setup. The person still has to set up an authenticator.'
+          : 'Sends a link to choose a new password. They still need their authenticator to sign in.'}
       </p>
       <input type="hidden" name="userId" value={userId} />
       <input type="hidden" name="kind" value={kind} />
       <div>
         <Submit pendingLabel="Sending…" describedBy={helpId}>
-          {status === 'invited' ? 'Resend invitation' : 'Send password reset email'}
+          {status === 'invited' ? 'Resend invitation' : 'Send reset email'}
         </Submit>
       </div>
     </form>
@@ -339,12 +339,12 @@ function BeginRecoveryForm({
     <form action={action} noValidate onSubmit={onSubmit} className="flex flex-col gap-3">
       <Notice tone="warning" id={warnId}>
         <p>
-          Warning: starting recovery immediately blocks every current session of {name}, on all devices. They cannot see
-          CRM data until they set up a new authenticator and you confirm their identity.
+          This blocks {name} on all devices at once. Access
+          returns only after a new authenticator and your identity check.
         </p>
       </Notice>
       <input type="hidden" name="userId" value={userId} />
-      <Field htmlFor={reasonId} label="Reason for recovery" hint="10 to 500 characters.">
+      <Field htmlFor={reasonId} label="Reason for reset" hint="10 to 500 characters.">
         <Input
           id={reasonId}
           name="reason"
@@ -357,7 +357,7 @@ function BeginRecoveryForm({
       </Field>
       <div>
         <Submit pendingLabel="Starting…" variant="danger" describedBy={warnId}>
-          Start authenticator recovery
+          Start authenticator reset
         </Submit>
       </div>
     </form>
@@ -388,12 +388,12 @@ function ResumeProviderForm({
       <input type="hidden" name="caseId" value={recoveryCase.caseId} />
       <p id={helpId} className="m-0 text-copy">
         {mode === 'pending'
-          ? 'No result is recorded for removing the old authenticator, so the outcome is unknown. Checking continues the same recovery case; it does not start a new one, and the person stays blocked.'
-          : 'Retrying continues the same recovery case; it does not start a new one, and the person stays blocked.'}
+          ? 'The removal result is not known. Checking continues the same reset, and the person stays blocked.'
+          : 'Trying again continues the same reset, and the person stays blocked.'}
       </p>
       <div>
-        <Submit pendingLabel={mode === 'pending' ? 'Checking…' : 'Retrying…'} variant="secondary" describedBy={helpId}>
-          {mode === 'pending' ? 'Check and finish removing the old authenticator' : 'Retry removing the old authenticator'}
+        <Submit pendingLabel={mode === 'pending' ? 'Checking…' : 'Trying again…'} variant="secondary" describedBy={helpId}>
+          {mode === 'pending' ? 'Finish removal' : 'Try removal again'}
           <span className="sr-only"> for {name}</span>
         </Submit>
       </div>
@@ -422,12 +422,11 @@ function RetryCleanupForm({
     <form action={action} noValidate onSubmit={onSubmit} className="flex flex-col gap-3">
       <input type="hidden" name="caseId" value={recoveryCase.caseId} />
       <p id={helpId} className="m-0 text-copy">
-        {name} stays blocked until this succeeds. Retrying keeps their new authenticator and removes only the others. You
-        do not need a new confirmation code.
+        {name} stays blocked until this works. Trying again keeps their new authenticator and removes only the others.
       </p>
       <div>
-        <Submit pendingLabel="Retrying…" variant="secondary" describedBy={helpId}>
-          Retry removing other authenticators<span className="sr-only"> for {name}</span>
+        <Submit pendingLabel="Trying again…" variant="secondary" describedBy={helpId}>
+          Try removal again<span className="sr-only"> for {name}</span>
         </Submit>
       </div>
     </form>
@@ -460,7 +459,7 @@ function ConfirmRecoveryForm({
   return (
     <form action={action} noValidate onSubmit={onSubmit} className="flex flex-col gap-4">
       <input type="hidden" name="caseId" value={id} />
-      <Field htmlFor={`confirm-method-${id}`} label="How you verified their identity">
+      <Field htmlFor={`confirm-method-${id}`} label="Identity check">
         <Select id={`confirm-method-${id}`} name="method" required defaultValue="" invalid={invalid}>
           <option value="" disabled>
             Choose an approved method
@@ -472,7 +471,7 @@ function ConfirmRecoveryForm({
           ))}
         </Select>
       </Field>
-      <Field htmlFor={`confirm-code-${id}`} label="Confirmation code" hint="6 characters, read to you by the staff member from their own screen over the agreed channel.">
+      <Field htmlFor={`confirm-code-${id}`} label="Confirmation code" hint="The 6 characters they read to you from their screen, over the agreed channel.">
         <Input
           id={`confirm-code-${id}`}
           name="confirmationCode"
@@ -486,24 +485,24 @@ function ConfirmRecoveryForm({
           invalid={invalid}
         />
       </Field>
-      <Field htmlFor={`confirm-note-${id}`} label="Note" optional>
+      <Field htmlFor={`confirm-note-${id}`} label="Remarks" optional>
         <Input id={`confirm-note-${id}`} name="note" maxLength={500} invalid={invalid} />
       </Field>
       <div>
-        <Submit pendingLabel="Confirming…">Confirm and restore access</Submit>
+        <Submit pendingLabel="Confirming…">Restore access</Submit>
       </div>
     </form>
   );
 }
 
 const RECOVERY_HEADING: Record<RecoveryCase['status'] | 'none' | 'cleanup', string> = {
-  none: 'Authenticator recovery',
-  completed: 'Authenticator recovery',
-  cleanup: 'Authenticator recovery: removing other authenticators',
-  provider_pending: 'Authenticator recovery: removing old authenticator',
-  provider_failed: 'Authenticator recovery: removing old authenticator failed',
-  awaiting_reenrollment: 'Authenticator recovery: waiting for new authenticator',
-  awaiting_admin_confirmation: 'Authenticator recovery: confirm identity',
+  none: 'Authenticator reset',
+  completed: 'Authenticator reset',
+  cleanup: 'Removing other authenticators',
+  provider_pending: 'Removing old authenticator',
+  provider_failed: 'Removing old authenticator failed',
+  awaiting_reenrollment: 'Waiting for new authenticator',
+  awaiting_admin_confirmation: 'Authenticator reset: confirm identity',
 };
 
 type RecoveryStep = keyof typeof RECOVERY_HEADING;
@@ -516,12 +515,12 @@ function recoveryStep(recoveryCase: RecoveryCase | null): { step: RecoveryStep; 
 
 /** The row menu item that opens the recovery drawer, named for the next step. */
 export const RECOVERY_MENU_LABEL: Record<RecoveryStep, string> = {
-  none: 'Start authenticator recovery',
-  completed: 'Start authenticator recovery',
-  cleanup: 'Retry removing other authenticators',
-  provider_pending: 'Check the authenticator recovery',
-  provider_failed: 'Retry the authenticator recovery',
-  awaiting_reenrollment: 'See the authenticator recovery',
+  none: 'Start authenticator reset',
+  completed: 'Start authenticator reset',
+  cleanup: 'Try removal again',
+  provider_pending: 'Check authenticator reset',
+  provider_failed: 'Try authenticator reset again',
+  awaiting_reenrollment: 'Open authenticator reset',
   awaiting_admin_confirmation: 'Confirm identity and restore access',
 };
 
@@ -567,8 +566,7 @@ function RecoverySection({
           {cleanup === 'stuck' ? (
             <Notice tone="info">
               <p>
-                Cleanup of the last recovery cannot finish: the new authenticator registered for it is missing, or the case
-                was replaced. {name} stays blocked. Start a new recovery to restore access.
+                The reset cannot finish, and {name} stays blocked. Start a new reset to give access back.
               </p>
             </Notice>
           ) : null}
@@ -588,8 +586,7 @@ function RecoverySection({
     case 'awaiting_reenrollment':
       body = (
         <p className="m-0 text-copy">
-          Waiting for {name} to sign in with their password and set up a new authenticator app. Their sessions stay
-          blocked.
+          Waiting for {name} to sign in and set up a new authenticator. They stay blocked.
         </p>
       );
       break;
@@ -626,7 +623,7 @@ function DeactivateForm({ userId }: { userId: string }) {
     <form action={action} noValidate onSubmit={keep} className="flex flex-col gap-3">
       <FormMessage state={state} />
       <Notice tone="danger" id={helpId}>
-        <p>Ends access at once: open sessions lose access to CRM data at their next request. Their records and history stay.</p>
+        <p>Ends access at once. Their records and history stay.</p>
       </Notice>
       <input type="hidden" name="userId" value={userId} />
       <Field htmlFor={reasonId} label="Reason for deactivation" hint="At least 10 characters.">
@@ -641,7 +638,7 @@ function DeactivateForm({ userId }: { userId: string }) {
       </Field>
       <div>
         <Submit pendingLabel="Deactivating…" variant="danger">
-          Deactivate staff member
+          Deactivate staff
         </Submit>
       </div>
     </form>
@@ -703,7 +700,7 @@ export function StaffMemberActions({
           <DropdownMenuContent className="w-72">
             <DropdownMenuItem onSelect={() => setOpen('email')}>
               {status === 'invited' ? <MailPlus aria-hidden="true" /> : <KeyRound aria-hidden="true" />}
-              {status === 'invited' ? 'Resend invitation' : 'Send password reset email'}
+              {status === 'invited' ? 'Resend invitation' : 'Send reset email'}
             </DropdownMenuItem>
             {status === 'active' ? (
               <DropdownMenuItem onSelect={() => setOpen('recovery')}>
@@ -725,8 +722,8 @@ export function StaffMemberActions({
           onOpenChange={close}
           returnFocus={trigger}
           onDone={done}
-          title={status === 'invited' ? `Resend the invitation to ${name}` : `Send ${name} a password reset email`}
-          description="It goes to their work e-mail address. Delivery is not confirmed: the Staff list shows what the mail service said."
+          title={status === 'invited' ? `Resend invitation to ${name}` : `Send reset email to ${name}`}
+          description="It goes to their work email. Delivery is not confirmed, so check the Staff list."
         >
           <StaffEmailForm userId={userId} status={status} />
         </ActionDrawer>
@@ -736,14 +733,14 @@ export function StaffMemberActions({
           open
           onOpenChange={close}
           returnFocus={trigger}
-          title={`Authenticator recovery for ${name}`}
-          description="For a lost or replaced phone. Each step is recorded with your name and the time."
+          title={`Authenticator reset for ${name}`}
+          description="For a lost or replaced phone. Every step is recorded with your name and the time."
         >
           <RecoverySection userId={userId} name={name} recoveryCase={recoveryCase} methods={verificationMethods} />
         </ActionDrawer>
       ) : null}
       {open === 'deactivate' ? (
-        <ActionDrawer open onOpenChange={close} returnFocus={trigger} onDone={done} title={`Deactivate ${name}?`} description="Needs a reason. It is recorded with your name and the time.">
+        <ActionDrawer open onOpenChange={close} returnFocus={trigger} onDone={done} title={`Deactivate ${name}?`} description="Needs a reason, recorded with your name and the time.">
           <DeactivateForm userId={userId} />
         </ActionDrawer>
       ) : null}
@@ -774,10 +771,10 @@ export function GrantForm({
   return (
     <HandForm key={savedKey} action={action} noValidate className="flex flex-col gap-4">
       <FormMessage state={state} />
-      <Field htmlFor="grant-user" label="Staff member">
+      <Field htmlFor="grant-user" label="Staff">
         <Select id="grant-user" name="userId" required defaultValue="">
           <option value="" disabled>
-            Choose a staff member
+            Choose staff
           </option>
           {staff.map((s) => (
             <option key={s.value} value={s.value}>
@@ -788,11 +785,11 @@ export function GrantForm({
       </Field>
       <Field htmlFor="grant-permission" label="Access">
         <Select id="grant-permission" name="permission" required defaultValue="deal.read">
-          <option value="deal.read">View deals</option>
-          <option value="deal.read_commercial">See prices and margin</option>
+          <option value="deal.read">See Deals</option>
+          <option value="deal.read_commercial">See prices and markup</option>
         </Select>
       </Field>
-      <Field htmlFor="grant-entity" label="Legal entity">
+      <Field htmlFor="grant-entity" label="Company">
         <Select id="grant-entity" name="legalEntityId" required>
           {entities.map((e) => (
             <option key={e.value} value={e.value}>
@@ -801,9 +798,9 @@ export function GrantForm({
           ))}
         </Select>
       </Field>
-      <Field htmlFor="grant-branch" label="Branch" hint="Leave as “Whole entity” only when the person needs every branch.">
+      <Field htmlFor="grant-branch" label="Branch" hint="Keep “Whole company” only when the person needs every branch.">
         <Select id="grant-branch" name="branchId" aria-describedby={fieldDescribedBy('grant-branch', { hint: true })} defaultValue="">
-          <option value="">Whole entity</option>
+          <option value="">Whole company</option>
           {branches.map((b) => (
             <option key={b.value} value={b.value}>
               {b.label}
@@ -814,11 +811,11 @@ export function GrantForm({
       <Field htmlFor="grant-expiry" label="Expires on (optional)">
         <Input id="grant-expiry" name="expiresAt" type="date" />
       </Field>
-      <Field htmlFor="grant-reason" label="Business reason" hint="10 to 500 characters.">
+      <Field htmlFor="grant-reason" label="Reason" hint="10 to 500 characters.">
         <Input id="grant-reason" name="reason" required minLength={10} maxLength={500} aria-describedby={fieldDescribedBy('grant-reason', { hint: true })} />
       </Field>
       <div>
-        <Submit pendingLabel="Saving…">Record grant</Submit>
+        <Submit pendingLabel="Saving…">Give access</Submit>
       </div>
     </HandForm>
   );
@@ -827,7 +824,7 @@ export function GrantForm({
 function RevokeForm({ grantId, onSaved }: { grantId: string; onSaved: Announce }) {
   const [state, action] = useActionState(revokeGrantAction, initialFormState);
   useEffect(() => {
-    if (state.status === 'success') onSaved(state.message ?? 'Grant revoked.');
+    if (state.status === 'success') onSaved(state.message ?? 'Access removed.');
   }, [state, onSaved]);
   const keep = useKeepValuesOnFailure(useMemo(() => (state.status === 'idle' ? null : { ok: state.status === 'success' }), [state]));
   const reasonId = `revoke-${grantId}`;
@@ -844,8 +841,8 @@ function RevokeForm({ grantId, onSaved }: { grantId: string; onSaved: Announce }
         <DialogClose asChild>
           <Button>Cancel</Button>
         </DialogClose>
-        <Submit pendingLabel="Revoking…" variant="danger">
-          Revoke grant
+        <Submit pendingLabel="Removing…" variant="danger">
+          Remove access
         </Submit>
       </DialogFooter>
     </form>
@@ -868,13 +865,13 @@ export function RevokeGrantForm({ grantId, label, initialOpen = false }: { grant
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
         <Button size="sm">
-          Revoke<span className="sr-only"> {label}</span>
+          Remove<span className="sr-only"> {label}</span>
         </Button>
       </DialogTrigger>
       <DialogContent aria-describedby={descId}>
         <DialogHeader>
-          <DialogTitle>Revoke {label}?</DialogTitle>
-          <DialogDescription id={descId}>The person loses this access at their next page. The grant and its reason stay in the history.</DialogDescription>
+          <DialogTitle>Remove {label}?</DialogTitle>
+          <DialogDescription id={descId}>They lose this access at their next page. The reason stays in History.</DialogDescription>
         </DialogHeader>
         <RevokeForm grantId={grantId} onSaved={saved} />
       </DialogContent>

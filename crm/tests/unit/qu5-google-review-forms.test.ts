@@ -125,14 +125,14 @@ describe('DTO', () => {
 
 describe('refusal words', () => {
   it('map every code and hint to the contract words', () => {
-    expect(googleReviewRefusalText('not_authorized')).toBe("Only the Deal's Sales person or the branch Manager can mark the Google review.");
+    expect(googleReviewRefusalText('not_authorized')).toBe("Only the Sales owner or the Manager can mark the Google review.");
     expect(googleReviewRefusalText('wrong_state', 'booking_not_confirmed')).toBe('This Deal has no confirmed booking yet.');
     expect(googleReviewRefusalText('wrong_state', 'already_received')).toBe('Someone already marked this review as received. Reload the page.');
     expect(googleReviewRefusalText('wrong_state', 'not_received')).toBe('This review is not marked as received. Reload the page.');
     expect(googleReviewRefusalText('not_found')).toBe('This review is not marked as received. Reload the page.');
     expect(googleReviewRefusalText('version_changed')).toBe('Someone changed this just now. Reload the page and try again.');
     expect(googleReviewRefusalText('invalid_input')).toBe('Check the highlighted field and try again.');
-    expect(googleReviewRefusalText('failed')).toBe('Not saved. Try again.');
+    expect(googleReviewRefusalText('failed')).toBe('Save not confirmed. Reload the page to check before you try again.');
     expect(googleReviewRefusalText('wrong_state', 'something_else')).toBe('Not saved. Try again.');
   });
 

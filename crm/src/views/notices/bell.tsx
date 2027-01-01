@@ -89,7 +89,7 @@ export function NoticeBell({ id, placement = 'top' }: { id: string; placement?: 
             </span>
           ) : null}
           {soundPaused ? (
-            <span aria-hidden="true" title="Sound paused: click anywhere to turn it back on" className="inline-flex items-center gap-0.5 rounded-full border border-line bg-wash px-1.5 text-xs leading-5 font-medium text-quiet">
+            <span aria-hidden="true" title="Sound paused" className="inline-flex items-center gap-0.5 rounded-full border border-line bg-wash px-1.5 text-xs leading-5 font-medium text-quiet">
               <VolumeX className="size-3" />
               <span className="max-sm:hidden">paused</span>
             </span>
@@ -109,10 +109,11 @@ export function NoticeBell({ id, placement = 'top' }: { id: string; placement?: 
         >
           <div className="flex items-center justify-between gap-2 border-b border-line px-4 py-3">
             <h2 id={headingId} tabIndex={-1} data-notice-heading className="m-0 text-lg font-semibold text-ink outline-none">
-              {view === 'history' ? 'Notice history' : view === 'settings' ? 'Sound, pop-ups and alerts' : 'Notices'}
+              {state.otherPerson ? 'Notices' : view === 'history' ? 'Notice history' : view === 'settings' ? 'Sound and alerts' : 'Notices'}
             </h2>
             <div className="flex items-center gap-1">
-              {view !== 'inbox' ? (
+              {/* Somebody else is signed in now: only the session line below. Anything else here would show or change their choices. */}
+              {state.otherPerson ? null : view !== 'inbox' ? (
                 <Button variant="ghost" size="sm" onClick={() => setView('inbox')}>
                   Back to notices
                 </Button>
@@ -135,18 +136,20 @@ export function NoticeBell({ id, placement = 'top' }: { id: string; placement?: 
               ) : (
                 <RefreshCw aria-hidden="true" className="mt-0.5 size-3.5 shrink-0 text-status-warning motion-safe:animate-spin" />
               )}
-              {state.sessionEnded ? NOTICE_ERROR_TEXT.session : `${NOTICE_TEXT.outOfDate}. Your work lists and Home counts are not affected.`}
+              {state.sessionEnded ? NOTICE_ERROR_TEXT.session : `${NOTICE_TEXT.outOfDate} Your work lists and Home counts are not affected.`}
             </p>
           ) : null}
-          {state.audioLocked && inbox.soundOn ? (
+          {state.audioLocked && inbox.soundOn && !state.otherPerson ? (
             <p className="m-0 flex items-start gap-2 border-b border-line bg-wash px-4 py-2 text-sm text-copy">
               <VolumeX aria-hidden="true" className="mt-0.5 size-3.5 shrink-0 text-quiet" />
-              {NOTICE_TEXT.soundUnlock}.
+              {NOTICE_TEXT.soundUnlock}
             </p>
           ) : null}
-          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
-            {view === 'inbox' ? <Inbox onHistory={() => setView('history')} close={() => setOpen(false)} /> : view === 'history' ? <HistoryView close={() => setOpen(false)} /> : <SoundSettings />}
-          </div>
+          {state.otherPerson ? null : (
+            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+              {view === 'inbox' ? <Inbox onHistory={() => setView('history')} close={() => setOpen(false)} /> : view === 'history' ? <HistoryView close={() => setOpen(false)} /> : <SoundSettings />}
+            </div>
+          )}
         </PopoverPrimitive.Content>
       </PopoverPrimitive.Portal>
     </PopoverPrimitive.Root>
@@ -167,7 +170,7 @@ function Inbox({ onHistory, close }: { onHistory: () => void; close: () => void 
       {urgent.length > 0 ? (
         <section aria-labelledby="notices-urgent">
           <h3 id="notices-urgent" className="m-0 px-4 pt-3 pb-1 text-xs font-semibold tracking-label text-status-danger uppercase">
-            Urgent · stays until you open it or press Done
+            Urgent
           </h3>
           <ul className="m-0 list-none p-0">
             {urgent.map((n) => (
@@ -187,7 +190,7 @@ function Inbox({ onHistory, close }: { onHistory: () => void; close: () => void 
               size="sm"
               onClick={() =>
                 void ctx.markAllRead().then((ok) => {
-                  setAllMsg(ok ? 'All normal notices marked read. Urgent ones stay until opened or Done.' : `${NOTICE_TEXT.couldNotSave}.`);
+                  setAllMsg(ok ? 'All normal notices marked read. Urgent ones stay until opened or Done.' : NOTICE_TEXT.couldNotSave);
                   // The button may leave the list: keep focus inside the panel.
                   requestAnimationFrame(() => document.querySelector<HTMLElement>('[data-notice-heading]')?.focus());
                 })
@@ -214,9 +217,9 @@ function Inbox({ onHistory, close }: { onHistory: () => void; close: () => void 
         </Link>
         <button type="button" onClick={onHistory} className={cn('inline-flex min-h-6 w-fit cursor-pointer items-center gap-1.5 rounded-chip border-0 bg-transparent p-0 font-medium text-brand-strong underline underline-offset-4', focusRing)}>
           <History aria-hidden="true" className="size-4" />
-          History (last 30 days)
+          History
         </button>
-        <span>Notices never replace your work lists: Home and each queue still show everything.</span>
+        <span>Notices never replace your work lists, which still show everything.</span>
       </div>
     </div>
   );
@@ -236,7 +239,7 @@ function HistoryView({ close }: { close: () => void }) {
     void loadHistory(null).then((h) => setData(h ?? 'error'));
   }, [needsLoad, loadHistory]);
   if (data === 'loading') return <p className="m-0 px-4 py-6 text-center text-quiet">Loading history…</p>;
-  if (data === 'error') return <p className="m-0 px-4 py-6 text-center text-copy">The history could not be loaded. Close and open the bell to try again.</p>;
+  if (data === 'error') return <p className="m-0 px-4 py-6 text-center text-copy">History did not load. Close and open the bell to try again.</p>;
   const more = data.nextBefore;
   return (
     <div className="flex flex-col">
@@ -278,11 +281,11 @@ function SoundSettings() {
         <h3 id="bell-sound-h" className="m-0 text-base font-semibold text-ink">
           Sound: {on ? 'on' : 'off'}
         </h3>
-        <p className="m-0 text-copy">Urgent notices play a distinct three-note tone; new tasks a single soft tone; other notices are silent. At most one sound every 10 seconds, from one open tab.</p>
+        <p className="m-0 text-copy">Urgent notices play 3 notes, new tasks 1 soft tone, others none.</p>
         <div className="flex flex-wrap gap-2">
-          <Button variant="secondary" onClick={() => void ctx.setSound(!on).then((ok) => setMsg(ok ? (on ? 'Sound turned off.' : 'Sound turned on.') : `${NOTICE_TEXT.couldNotSave}.`))}>
+          <Button variant="secondary" onClick={() => void ctx.setSound(!on).then((ok) => setMsg(ok ? (on ? 'Sound turned off.' : 'Sound turned on.') : NOTICE_TEXT.couldNotSave))}>
             {on ? <VolumeX aria-hidden="true" /> : <Volume2 aria-hidden="true" />}
-            {on ? 'Turn sound off' : 'Turn sound on'}
+            {on ? 'Switch sound off' : 'Switch sound on'}
           </Button>
           <Button variant="ghost" onClick={() => void ctx.testSound().then((ok) => setMsg(ok ? 'Test sound played. Sound can now play in this tab.' : 'This browser did not allow sound. Check that the tab is not muted.'))}>
             {NOTICE_TEXT.testSound}
@@ -297,9 +300,9 @@ function SoundSettings() {
         <p className="m-0 text-copy">{NOTICE_TEXT.popupsLimits} They show the reference, never names or amounts.</p>
         <PopupStateLine popupsOn={popupsOn} permission={perm} />
         <div className="flex flex-wrap gap-2">
-          <Button variant="secondary" onClick={() => void ctx.setPopups(!popupsOn).then((ok) => setMsg(ok ? (popupsOn ? 'Pop-ups turned off.' : 'Pop-ups turned on.') : `${NOTICE_TEXT.couldNotSave}.`))}>
+          <Button variant="secondary" onClick={() => void ctx.setPopups(!popupsOn).then((ok) => setMsg(ok ? (popupsOn ? 'Pop-ups turned off.' : 'Pop-ups turned on.') : NOTICE_TEXT.couldNotSave))}>
             {popupsOn ? <BellOff aria-hidden="true" /> : <BellRing aria-hidden="true" />}
-            {popupsOn ? 'Turn pop-ups off' : 'Turn pop-ups on'}
+            {popupsOn ? 'Switch pop-ups off' : 'Switch pop-ups on'}
           </Button>
           {popupsOn && perm === 'default' ? (
             <Button
@@ -310,7 +313,7 @@ function SoundSettings() {
                 )
               }
             >
-              Allow pop-ups in this browser
+              Allow pop-ups
             </Button>
           ) : null}
         </div>
@@ -323,7 +326,7 @@ function SoundSettings() {
         <div role="status" className="contents" />
       )}
       <DeviceAlertsSection api={ctx.deviceAlerts} pushEnabled={pushEnabledOf(ctx.state.inbox)} preview={ctx.preview?.deviceAlerts} />
-      <p className="m-0 text-sm text-quiet">Do not rely on sound, pop-ups or alerts: the bell and your work lists always show the work.</p>
+      <p className="m-0 text-sm text-quiet">Do not rely on sound or alerts. The bell and your work lists always show the work.</p>
     </div>
   );
 }
@@ -334,12 +337,12 @@ function PopupStateLine({ popupsOn, permission }: { popupsOn: boolean; permissio
     permission === 'unsupported'
       ? { icon: MonitorX, text: `${NOTICE_TEXT.popupsUnsupported}.` }
       : permission === 'denied'
-        ? { icon: CircleSlash, text: `${NOTICE_TEXT.popupsBlocked}.` }
+        ? { icon: CircleSlash, text: NOTICE_TEXT.popupsBlocked }
         : !popupsOn
-          ? { icon: BellOff, text: 'Pop-ups off. Urgent notices still show in the bell and play the urgent sound when sound is on.' }
+          ? { icon: BellOff, text: 'Pop-ups off, but urgent notices still show in the bell with sound.' }
           : permission === 'granted'
             ? { icon: CircleCheck, text: 'Pop-ups on in this browser.' }
-            : { icon: Bell, text: 'This browser has not been asked yet. It asks on your next click; choose Allow.' };
+            : { icon: Bell, text: 'This browser asks on your next click, so choose Allow.' };
   const Icon = line.icon;
   return (
     <p className="m-0 flex items-start gap-2 rounded-control border border-line bg-wash px-3 py-2 text-sm text-copy">

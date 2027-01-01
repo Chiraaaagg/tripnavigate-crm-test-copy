@@ -26,7 +26,7 @@ import { appointmentRows, canManageFees, passengerRows, type Popup, type PopupSe
  * assignee (the database's can.* flags decide every control).
  *
  * Declutter DC3 (owner, 3 December 2026): the shared "Payments made" card
- * ("Fees for all travellers") sits after the passenger tables, and the fee
+ * ("Fees, all passengers") sits after the passenger tables, and the fee
  * review with Accounts is gone from this tab: no "Fix fee" / "Send fee to
  * Accounts" notices and no fee popup. The Appointment card (frozen) still
  * renders its notices from the workspace, so it gets a copy without them.
@@ -103,7 +103,7 @@ export function VisaWorkTab({
       <VisaTripCancelledPanel ws={ws} actions={{ chooseCancellation: actions.chooseCancellation, setCancellationFee: actions.setCancellationFee }} />
       <VisaStepBar steps={ws.steps} taskId={ws.taskId} />
       {!taken ? (
-        <Notice tone="info">Applicants appear when the task is taken.</Notice>
+        <Notice tone="info">Passengers show once the task is taken.</Notice>
       ) : (
         <>
           <div id={`sec-${ws.taskId}-pax`} tabIndex={-1} className="scroll-mt-4 outline-none">
@@ -124,7 +124,7 @@ export function VisaWorkTab({
                       const now = ws.applicants.find((a) => a.seq === p.seq);
                       return (
                         <li key={p.applicationId} className="m-0">
-                          {now ? nameOf(now) : `Traveller ${p.seq}`} · {p.reference ? `Ref ${p.reference}` : 'No reference'} · {p.decision === 'rejected' ? 'Rejected' : p.decision === 'approved' ? 'Approved' : p.decision === 'withdrawn' ? 'Withdrawn' : 'Not decided'} · replaced by a new application
+                          {now ? nameOf(now) : `Passenger ${p.seq}`} · {p.reference ? `Ref ${p.reference}` : 'No reference'} · {p.decision === 'rejected' ? 'Rejected' : p.decision === 'approved' ? 'Approved' : p.decision === 'withdrawn' ? 'Withdrawn' : 'Not decided'} · replaced by a new application
                         </li>
                       );
                     })}

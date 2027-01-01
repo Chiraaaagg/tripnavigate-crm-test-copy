@@ -15,14 +15,14 @@ export const SMALL_BALANCES_PATH = '/app/accounts/small-balances';
 export const WRITE_OFF_MONTHLY_PATH = '/app/accounts/small-balances/monthly';
 
 export const DIRECTION_WORDS: Record<WriteOffDirection, { title: string; balance: string; effect: string }> = {
-  due: { title: 'Customer still owes', balance: 'Balance due', effect: 'The customer no longer owes it. Dues become zero.' },
-  excess: { title: 'Customer overpaid', balance: 'Credit (overpaid)', effect: 'The company keeps it. The credit becomes zero and it can never be refunded.' },
+  due: { title: 'Customer still owes', balance: 'Balance due', effect: 'The customer no longer owes it, and dues become zero.' },
+  excess: { title: 'Customer overpaid', balance: 'Credit (overpaid)', effect: 'The company keeps it. The credit becomes zero and can never be refunded.' },
 };
 
 export const STATUS_WORDS: Record<WriteOffStatus, { word: string; tone: StatusTone }> = {
-  proposed: { word: 'Waiting for Manager approval', tone: 'info' },
+  proposed: { word: 'Waiting for Manager', tone: 'info' },
   approved: { word: 'Written off', tone: 'success' },
-  returned: { word: 'Returned by the Manager', tone: 'warning' },
+  returned: { word: 'Returned by Manager', tone: 'warning' },
   withdrawn: { word: 'Withdrawn', tone: 'neutral' },
   undone: { word: 'Undone', tone: 'neutral' },
 };
@@ -72,7 +72,7 @@ export function proposeBlockedReason(row: SmallBalanceRow): string | null {
 /** "Written off ₹30.00 by Synthetic Manager on 12 Nov 2026 — reason" (the dues line, contract 15 screen 6). */
 export function duesWriteOffLine(w: DuesWriteOff): string {
   const amount = inr(w.amountPaise);
-  if (w.status === 'proposed') return `Write-off of ${amount} proposed${w.proposedByName ? ` by ${w.proposedByName}` : ''} — waiting for the Manager — ${w.reason}`;
+  if (w.status === 'proposed') return `Write-off of ${amount} proposed${w.proposedByName ? ` by ${w.proposedByName}` : ''} · waiting for Manager · ${w.reason}`;
   const verb = w.status === 'approved' ? (w.direction === 'due' ? 'Written off' : 'Overpayment kept') : STATUS_WORDS[w.status].word;
   const by = w.decidedByName ? ` by ${w.decidedByName}` : '';
   const on = w.decidedAt ? ` on ${dayText(w.decidedAt)}` : '';

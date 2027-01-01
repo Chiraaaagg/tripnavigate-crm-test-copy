@@ -42,8 +42,8 @@ function revalidateTask(taskId: string): void {
 }
 
 function stateMessage(result: VisaApplicationResult): string {
-  const base = `Saved. Applicant status: ${VISA_APPLICATION_STATE_LABEL[result.state]}.`;
-  return result.taskCompleted ? `${base} Every applicant is closed, so the task is completed.` : base;
+  const base = `Saved. Passenger status: ${VISA_APPLICATION_STATE_LABEL[result.state]}.`;
+  return result.taskCompleted ? `${base} Every passenger is closed, so the task is done.` : base;
 }
 
 const APPLICATION_HINTS = {
@@ -65,7 +65,7 @@ export async function claimVisaTaskAction(_prev: Prev<ClaimTaskResult>, formData
     return {
       ok: true,
       data: result,
-      message: result.alreadyYours ? 'This task is already yours.' : 'You have taken this task. It is now in progress. Nothing is issued yet.',
+      message: result.alreadyYours ? 'This task is already yours.' : 'You took this task. Nothing is issued yet.',
     };
   } catch (error) {
     if (isCode(error, 'task_conflict')) revalidateTask(taskId);
@@ -136,7 +136,7 @@ export async function recordVisaSubmissionAction(
   } catch (error) {
     revalidateTask(v.taskId);
     if (error instanceof BookingCommandError && error.code) {
-      return fail(error.code, undefined, `The reference and appointment were saved. The application was not marked submitted: ${ERROR_TEXT[error.code]}`);
+      return fail(error.code, undefined, `Reference and appointment saved. Application not marked submitted: ${ERROR_TEXT[error.code]}`);
     }
     return failFrom(error);
   }

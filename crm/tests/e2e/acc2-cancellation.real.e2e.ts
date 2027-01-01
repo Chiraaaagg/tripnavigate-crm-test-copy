@@ -95,11 +95,11 @@ test('4. Flight and Visa cancellation: charges approved by the Manager; refund s
   const fl = await session(browser, 'flight', secrets);
   await fl.page.goto(`/app/flight/deals/${dealId}?tab=work`);
   await expect(fl.page.getByText(/Trip cancelled/i).first()).toBeVisible();
-  await fl.page.getByRole('button', { name: /^Enter airline charges/ }).first().click();
-  const chargeForm = fl.page.getByRole('dialog').or(fl.page.locator('form', { has: fl.page.getByLabel('What the airline keeps (₹)') })).first();
-  await chargeForm.getByLabel('What the airline keeps (₹)').fill('1500');
-  await chargeForm.getByLabel('Refund expected (₹)').fill('4000');
-  await chargeForm.getByLabel('Note').fill('Synthetic: airline keeps the fare difference');
+  await fl.page.getByRole('button', { name: /^Add airline charges/ }).first().click();
+  const chargeForm = fl.page.getByRole('dialog').or(fl.page.locator('form', { has: fl.page.getByLabel('Airline charges (₹)') })).first();
+  await chargeForm.getByLabel('Airline charges (₹)').fill('1500');
+  await chargeForm.getByLabel('Expected refund (₹)').fill('4000');
+  await chargeForm.getByLabel('Remarks').fill('Synthetic: airline keeps the fare difference');
   await chargeForm.getByRole('button', { name: 'Save charges' }).click();
   await expect.poll(async () => (await q<{ n: number }>('select count(*)::int as n from public.flight_cancellation_charges where batch_id = $1', [batchId]))[0]!.n)
     .toBe(1);
@@ -123,11 +123,11 @@ test('4. Flight and Visa cancellation: charges approved by the Manager; refund s
     order by created_at, id`, [visaTask]);
   expect(apps.length).toBeGreaterThanOrEqual(2);
   // First application on the screen: Decide → Withdraw the application.
-  await vs.page.getByRole('button', { name: /^Decide the application of / }).first().click();
+  await vs.page.getByRole('button', { name: /^Decide application of / }).first().click();
   const decide = vs.page.getByRole('dialog');
   await decide.getByRole('radio', { name: 'Withdraw the application' }).check();
   await decide.getByLabel('Reason').fill('Synthetic: trip cancelled by the customer');
-  await decide.getByRole('button', { name: 'Save the choice' }).click();
+  await decide.getByRole('button', { name: 'Save choice' }).click();
   await expect.poll(async () => (await q<{ n: number }>(`select count(*)::int as n from public.visa_applications where task_id = $1
     and cancellation_choice = 'withdraw'`, [visaTask]))[0]!.n).toBe(1);
   const left = await q<{ id: string; row_version: number }>(`select id, row_version from public.visa_applications where task_id = $1 and submitted_at is not null
@@ -150,7 +150,7 @@ test('4. Flight and Visa cancellation: charges approved by the Manager; refund s
   expect(decided).toEqual({ status: 'approved', decided_by: USERS.manager.id });
   const so = await session(browser, 'sales', secrets);
   await so.page.goto(`/app/deals/${dealId}?tab=services`);
-  await expect(so.page.getByRole('region', { name: 'Trip cancellation' })).toContainText('Charges approved by the Manager', { timeout: 30_000 });
+  await expect(so.page.getByRole('region', { name: 'Trip cancellation' })).toContainText('Approved by Manager', { timeout: 30_000 });
   await noRefundsMenuLink(so.page, 'Sales');
   await expectNotFound(so.page, '/app/accounts/refunds');
   await noServiceWorker(so.page);

@@ -231,7 +231,7 @@ const id = (ws: VisaWorkspace, n: number) => ws.applicants[n - 1]!.applicationId
 const APPLY_REFUSED_POPUP = { kind: 'apply' as const, ids: [id(docsStage, 1), id(docsStage, 2)] };
 const APPROVE_REFUSED_POPUP = { kind: 'approve' as const, id: id(appliedWs, 1) };
 
-/* ---------- Payments made (declutter DC3): "Fees for all travellers" ---------- */
+/* ---------- Payments made (declutter DC3): "Fees, all passengers" ---------- */
 
 const pmAct = (a: unknown) => a as DecisionAction;
 const PM_ACTIONS: PaymentsMadeActions = { upload: pmAct(A.vsPaymentMadeUpload), record: pmAct(A.vsPaymentMadeRecord), void: pmAct(A.vsPaymentMadeVoid) };
@@ -271,7 +271,7 @@ function paymentsMade(ws: VisaWorkspace, data: PaymentsMadeForTask | null, o: { 
       id="work-payments"
       taskId={ws.taskId}
       data={data}
-      agreedLabel="Fees for all travellers"
+      agreedLabel="Fees, all passengers"
       context={`${ws.serviceType === 'passport' ? 'Passport' : 'Visa'} · ${ws.dealReference}`}
       payees={[]}
       actions={PM_ACTIONS}
@@ -329,6 +329,7 @@ const states: Record<string, () => ReactNode> = {
   'visa-work': () => page(docsStage, 'work'),
   'visa-work-edit-row': () => page(docsStage, 'work', { preview: { editId: id(docsStage, 3) } }),
   'visa-work-edit-row-refused': () => page(docsStage, 'work', { actions: actions({ saveRow: act(A.vsRowRefused) }), preview: { editId: id(docsStage, 3) } }),
+  'b1r2-visa-name-change': () => page(docsStage, 'work', { actions: actions({ saveRow: act(A.vsRowNameChange) }), preview: { editId: id(docsStage, 3) } }),
   'visa-work-edit-row-echo': () => page(docsStage, 'work', { actions: actions({ saveRow: act(A.vsRowEcho) }), preview: { editId: id(docsStage, 3) } }),
   'visa-work-edit-row-kind': () => page(evisaWs, 'work', { preview: { editId: id(evisaWs, 3) } }),
   'visa-work-booking-changed': () => page(withChanges, 'work'),

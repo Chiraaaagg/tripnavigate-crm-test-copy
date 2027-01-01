@@ -89,16 +89,16 @@ const POLICY_PATH = '/app/admin/finance-policy';
 const dealPath = (dealId: string) => `/app/accounts/deals/${dealId}`;
 
 // G-05
-const UNKNOWN_OUTCOME = 'We could not confirm this was saved. Reload the page to check before you try again. Your typed details are still here.';
-const SESSION_TEXT = 'Your session has ended. Sign in again, then retry.';
-const FORM_OUT_OF_DATE = 'This form is out of date. Reload the page and try again.';
+const UNKNOWN_OUTCOME = 'Save not confirmed. Reload the page to check before you try again.';
+const SESSION_TEXT = 'You are signed out. Sign in and try again.';
+const FORM_OUT_OF_DATE = 'This form is old. Reload the page and try again.';
 const CAP_TEXT = {
-  payer_day: 'This cash amount is over the company cash limit for this payer today (all branches). Ask for a bank transfer, UPI or cheque instead.',
-  trip: 'This cash amount is over the company cash limit for this trip. Ask for a bank transfer, UPI or cheque instead.',
+  payer_day: 'Cash is over this payer\'s limit for today, across all branches. Ask for a bank transfer, UPI or cheque.',
+  trip: 'Cash is over the company limit for this trip. Ask for a bank transfer, UPI or cheque.',
 } as const;
 const FILE_TEXT = {
-  file_rejected: 'Choose a PDF, JPEG, PNG or WebP file of at most 4 MB whose content matches its type.',
-  upload_failed: 'The file could not be uploaded. Nothing was recorded. Please retry.',
+  file_rejected: 'Choose a PDF, JPEG, PNG or WebP up to 4 MB. Content must match its type.',
+  upload_failed: 'File did not upload. Nothing was saved. Try again.',
 } as const;
 
 function invalid(fieldErrors: FieldErrors): FinanceActionState {
@@ -126,7 +126,7 @@ function fromEvidence(result: Exclude<StoreEvidenceResult, { ok: true }>): Finan
   if (result.code === 'file_rejected') return { status: 'error', code: 'invalid_input', message: FILE_TEXT.file_rejected, fieldErrors: { [F.file]: FILE_TEXT.file_rejected } };
   if (result.code === 'upload_failed') return { status: 'error', code: 'upload_failed', message: FILE_TEXT.upload_failed };
   if (result.code === 'duplicate_reference') {
-    const text = 'This exact file is already attached to another record. The same proof cannot back two receipts or deposits.';
+    const text = 'This file is already on another record. One proof cannot cover 2 receipts or deposits.';
     return { status: 'error', code: result.code, message: text, fieldErrors: { [F.file]: text } };
   }
   if (result.code === 'unknown') throw new Error(UNKNOWN_OUTCOME);
@@ -168,7 +168,7 @@ export async function saveBillingAction(_prev: Prev, formData: FormData): Promis
     const result = await billingSave(asRpcClient(staff.supabase), { dealId, expectedRowVersion, fields: parsed.value, requestId });
     revalidateDeal(dealId);
     // DA-296: another Accounts person checks them.
-    return ok('Billing details saved, not checked yet. Another Accounts check is needed.', result);
+    return ok('Billing details saved, not checked yet. Another Accounts person must check them.', result);
   } catch (error) {
     if (error instanceof FinanceCommandError && error.code === 'version_changed') revalidateDeal(dealId);
     return refused(error);
@@ -205,7 +205,7 @@ export async function returnReviewAction(_prev: Prev, formData: FormData): Promi
     revalidateDeal(dealId);
     // Declutter (prototype words): "Package returned." while package_single_approval is On; Off unchanged.
     const single = (await loadDcAccountsSwitches(staff)).packageSingleApproval;
-    return ok(single ? 'Package returned. Sales sees the reason in Book now.' : 'Review returned. Sales sees the reason in Book now.', result);
+    return ok(single ? 'Package returned to Sales with reason' : 'Review returned to Sales with reason', result);
   } catch (error) {
     return refused(error);
   }
@@ -223,7 +223,7 @@ export async function approveReviewAction(_prev: Prev, formData: FormData): Prom
     revalidateDeal(dealId);
     // fixes-accounts.md line 20: while package_single_approval is On the approval releases every hotel; Off unchanged.
     const single = (await loadDcAccountsSwitches(staff)).packageSingleApproval;
-    return ok(single ? 'Approved. Purchase has the go-ahead for every hotel in it.' : 'Booking review approved. No money was posted and no document was issued.', result);
+    return ok(single ? 'Package approved. Purchase can now work on every hotel in it.' : 'Booking review approved. No money was recorded and no bill was released.', result);
   } catch (error) {
     if (error instanceof FinanceCommandError && error.code === 'version_changed') revalidateDeal(dealId);
     return refused(error);
@@ -248,8 +248,8 @@ export async function recordReceiptAction(_prev: Prev, formData: FormData): Prom
     const result = await receiptRecord(asRpcClient(staff.supabase), parsed.value);
     revalidateDeal(parsed.value.dealId);
     revalidatePath(CASH_PATH);
-    if (onePerson) return ok(`Receipt${result.receiptNo ? ` ${result.receiptNo}` : ''} recorded. It counts as money once someone presses Verify.`, result);
-    return ok(`Receipt ${result.receiptNo ?? ''} recorded (internal number). Another Accounts person must verify it.`.replace('Receipt  ', 'Receipt '), result);
+    if (onePerson) return ok(`Receipt${result.receiptNo ? ` ${result.receiptNo}` : ''} recorded. It is not money until someone verifies it.`, result);
+    return ok(`Receipt ${result.receiptNo ?? ''} recorded, internal number. Another Accounts person must verify it.`.replace('Receipt  ', 'Receipt '), result);
   } catch (error) {
     // The chosen company account was replaced or retired: refresh the page's
     // options so the person can choose again instead of resubmitting a stale one.
@@ -262,13 +262,13 @@ export async function recordReceiptAction(_prev: Prev, formData: FormData): Prom
 }
 
 const PROOF_NOT_UPLOADED =
-  'The proof file could not be uploaded, so the receipt is not checked yet. Upload the proof on the receipt, then press Verify.';
+  'Proof did not upload, so the receipt is not verified. Upload the proof on the receipt, then verify it.';
 
 function checkedText(result: FinanceCommandResult): string {
   const no = result.receiptNo ? ` ${result.receiptNo}` : '';
   return result.status === 'pending_clearance'
-    ? `Cheque receipt${no} recorded and checked. It counts as money when the bank clears the cheque.`
-    : `Receipt${no} recorded and checked. It counts as customer money.`;
+    ? `Cheque receipt${no} recorded and verified. It counts as money when the bank clears the cheque.`
+    : `Receipt${no} recorded and verified. It counts as customer money.`;
 }
 
 /**
@@ -358,7 +358,7 @@ export async function verifyReceiptAction(_prev: Prev, formData: FormData): Prom
     const result = await receiptVerify(asRpcClient(staff.supabase), { receiptId, requestId });
     revalidateDeal(dealId);
     revalidatePath(CASH_PATH);
-    return ok(result.status === 'pending_clearance' ? 'Cheque verified. It now waits for bank clearance; nothing counts as received yet.' : 'Receipt verified.', result);
+    return ok(result.status === 'pending_clearance' ? 'Cheque verified. Not money until the bank clears it.' : 'Receipt verified.', result);
   } catch (error) {
     // A cash receipt without proof (receipt_one_person On): the screen was stale, so refresh it (Verify is hidden there now).
     const text = error instanceof FinanceCommandError ? verifyRefusalText(error.code, error.hint) : null;
@@ -398,7 +398,7 @@ export async function clearChequeAction(_prev: Prev, formData: FormData): Promis
   try {
     const result = await chequeClear(asRpcClient(staff.supabase), { receiptId, outcomeDate: date.value, requestId });
     revalidateDeal(dealId);
-    return ok('Cheque cleared. The money now counts as available customer funds.', result);
+    return ok('Cheque cleared. It now counts as customer money.', result);
   } catch (error) {
     return refused(error);
   }
@@ -417,7 +417,7 @@ export async function markChequeAction(_prev: Prev, formData: FormData): Promise
   try {
     const result = await chequeMark(asRpcClient(staff.supabase), { receiptId, kind, outcomeDate: date.value, note: note.value, requestId });
     revalidateDeal(dealId);
-    return ok(`${statusText(result.status)}. It never counts as received money.`, result);
+    return ok(`${statusText(result.status)}. It never counts as money received.`, result);
   } catch (error) {
     return refused(error);
   }
@@ -430,7 +430,7 @@ export async function representChequeAction(_prev: Prev, formData: FormData): Pr
   try {
     const result = await chequeRepresent(asRpcClient(staff.supabase), { receiptId, requestId });
     revalidateDeal(dealId);
-    return ok('Cheque presented again. It waits for bank clearance; the amount is not counted twice.', result);
+    return ok('Cheque presented again. Not money until the bank clears it, and not counted twice.', result);
   } catch (error) {
     return refused(error);
   }
@@ -449,7 +449,7 @@ export async function reverseReceiptAction(_prev: Prev, formData: FormData): Pro
     const result = await receiptReverse(asRpcClient(staff.supabase), { receiptId, kind, reason: reason.value, requestId });
     revalidateDeal(dealId);
     revalidatePath(CASH_PATH);
-    return ok('Receipt reversed. The original and its reversal both stay in the history. No refund is made here.', result);
+    return ok('Receipt reversed and kept in History. No refund is made here.', result);
   } catch (error) {
     return refused(error);
   }
@@ -498,7 +498,7 @@ export async function recordDepositAction(_prev: Prev, formData: FormData): Prom
   try {
     const result = await depositRecord(rpc, { ...parsed.value, evidenceId: stored.evidenceId });
     revalidatePath(CASH_PATH);
-    return ok('Deposit recorded. Another Accounts person verifies it against the slip.', result);
+    return ok('Deposit recorded. Another Accounts person verifies it with the slip.', result);
   } catch (error) {
     // Free the unused slip. If the deposit did commit, the slip is linked and
     // the database refuses the removal, so this is always safe.
@@ -520,7 +520,7 @@ export async function verifyDepositAction(_prev: Prev, formData: FormData): Prom
   try {
     const result = await depositVerify(asRpcClient(staff.supabase), { depositId, requestId });
     revalidatePath(CASH_PATH);
-    return ok('Deposit verified. The cash moved from the branch to the bank; customer funds did not change.', result);
+    return ok('Deposit verified. Cash moved from the branch to the bank. Customer money did not change.', result);
   } catch (error) {
     return refused(error);
   }
@@ -555,7 +555,7 @@ export async function recordReconciliationAction(_prev: Prev, formData: FormData
     return ok('Cash count recorded. Another Accounts person verifies it.', result);
   } catch (error) {
     if (error instanceof FinanceCommandError && error.code === 'invalid_input' && !parsed.value.note) {
-      const text = 'The count differs from the expected cash. Explain the difference in a note of 10 to 500 characters.';
+      const text = 'Count does not match expected cash. Explain why in 10 to 500 characters.';
       return { status: 'error', code: 'invalid_input', message: text, fieldErrors: { [F.note]: text } };
     }
     return refused(error);
@@ -592,8 +592,8 @@ export async function updatePolicyAction(_prev: Prev, formData: FormData): Promi
     revalidatePath(ACCOUNTS_PATH);
     return ok(
       result.status === 'scheduled'
-        ? `Policy version ${result.rowVersion ?? ''} scheduled. Existing receipts keep the version they were recorded under.`
-        : `Policy version ${result.rowVersion ?? ''} is now in effect. Existing receipts keep the version they were recorded under.`,
+        ? `Money rules version ${result.rowVersion ?? ''} scheduled. Old receipts keep their own version.`
+        : `Money rules version ${result.rowVersion ?? ''} is now in use. Old receipts keep their own version.`,
       result,
     );
   } catch (error) {
@@ -608,7 +608,7 @@ export async function updatePolicyAction(_prev: Prev, formData: FormData): Promi
 const DESTINATIONS_PATH = '/app/accounts/destinations';
 
 const DESTINATION_WRONG_STATE =
-  'This company account changed meanwhile (a version is already waiting, it was decided, or it was retired). Nothing was saved. Reload the page.';
+  'This company account changed meanwhile. Nothing was saved. Reload the page.';
 
 /** Same mapping as receipts, with destination wording for a state refusal. */
 function refusedDestination(error: unknown): FinanceActionState {
@@ -654,7 +654,7 @@ export async function approveDestinationAction(_prev: Prev, formData: FormData):
   try {
     const result = await destinationApprove(asRpcClient(staff.supabase), { versionId, expectedRowVersion, requestId });
     revalidateDestinations();
-    return ok('Version approved. It is now the account new receipts can select; the previous version stays in history.', result);
+    return ok('Version approved for new receipts. The old version stays in History.', result);
   } catch (error) {
     return refusedDestination(error);
   }
@@ -671,7 +671,7 @@ export async function returnDestinationAction(_prev: Prev, formData: FormData): 
   try {
     const result = await destinationReturn(asRpcClient(staff.supabase), { versionId, expectedRowVersion, reason: reason.value, requestId });
     revalidateDestinations();
-    return ok('Version returned with your reason. The maker submits a corrected version.', result);
+    return ok('Version returned with your reason. The maker sends a corrected version.', result);
   } catch (error) {
     return refusedDestination(error);
   }
@@ -690,7 +690,7 @@ export async function retireDestinationAction(_prev: Prev, formData: FormData): 
   try {
     const result = await destinationRetire(asRpcClient(staff.supabase), { destinationId, expectedRowVersion, reason: reason.value, requestId });
     revalidateDestinations();
-    return ok('Account retired. New receipts can no longer select it; earlier receipts keep their record.', result);
+    return ok('Account closed. New receipts cannot choose it, and old receipts keep their record.', result);
   } catch (error) {
     return refusedDestination(error);
   }
@@ -716,6 +716,6 @@ export async function showDestinationDetailAction(_prev: Prev, formData: FormDat
       if (error.code === 'session') return { status: 'error', message: SESSION_TEXT };
       if (error.code) return { status: 'error', message: FINANCE_ERROR_TEXT[error.code] };
     }
-    return { status: 'error', message: 'The details could not be shown right now. Please retry.' };
+    return { status: 'error', message: 'The details could not be shown right now. Try again.' };
   }
 }

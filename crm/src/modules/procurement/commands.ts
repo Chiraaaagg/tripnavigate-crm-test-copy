@@ -657,12 +657,13 @@ export async function taskRelease(client: RpcClient, taskId: string) {
   );
 }
 
+/** Work in progress: the four-argument form without a reason (Batch 1 release 2), which also tells the previous holder. */
 export async function taskReassign(client: RpcClient, taskId: string, expectedAssigneeId: string, toUserId: string) {
   const fn = 'purchase_task_reassign';
   return parse(
     fn,
     z.object({ taskId: z.uuid(), outcome: Outcome }),
-    await invoke(client, fn, { p_task_id: taskId, p_expected_assignee: expectedAssigneeId, p_to_user_id: toUserId }),
+    await invoke(client, fn, { p_task_id: taskId, p_expected_assignee: expectedAssigneeId, p_to_user_id: toUserId, p_reason: null }),
   );
 }
 

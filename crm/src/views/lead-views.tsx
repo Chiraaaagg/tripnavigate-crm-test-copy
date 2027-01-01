@@ -95,7 +95,7 @@ function LeadOverviewTab({ overview, sourceLeadId }: { overview: NonNullable<Lea
             </SummaryRow>
             <SummaryRow label="Created">{formatIst(overview.createdInBitrixAt)}</SummaryRow>
             <SummaryRow label="Branch">{overview.branchName}</SummaryRow>
-            {sourceLeadId ? <SummaryRow label="Bitrix lead">#{sourceLeadId}</SummaryRow> : null}
+            {sourceLeadId ? <SummaryRow label="Bitrix Lead">#{sourceLeadId}</SummaryRow> : null}
           </SummaryList>
         </CardBody>
       </section>
@@ -118,7 +118,7 @@ export function LeadWorkspaceView({ workspace }: LeadWorkspaceViewProps) {
       <div className="mb-4" data-slot="lead-header">
         <RecordHeader
           className="mb-0"
-          back={{ href: '/app/leads', label: 'Back to leads' }}
+          back={{ href: '/app/leads', label: 'Back to Leads' }}
           recordId={<span className="wrap-anywhere">{header.reference}</span>}
           title={<span className="block wrap-anywhere">{header.title}</span>}
           owner={owner ?? undefined}

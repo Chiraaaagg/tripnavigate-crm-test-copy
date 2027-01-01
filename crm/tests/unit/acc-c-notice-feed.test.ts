@@ -239,11 +239,16 @@ describe('GET /api/realtime-token', () => {
     expect((await realtimeTokenResponse({ sessionState: 'ok', readSession: async () => { throw new Error('x'); } })).status).toBe(503);
   });
 
-  it('the browser fetch returns the token or null, never throws', async () => {
-    const { fetchRealtimeToken } = await import('@/modules/notices/feed-client');
-    expect(await fetchRealtimeToken(async () => new Response(JSON.stringify({ accessToken: 'synthetic.jwt', expiresAt: 1 }), { status: 200 })))
-      .toBe('synthetic.jwt');
-    expect(await fetchRealtimeToken(async () => new Response('{}', { status: 401 }))).toBeNull();
-    expect(await fetchRealtimeToken(async () => { throw new Error('offline'); })).toBeNull();
+  it('the browser fetch returns the token with its time left by the server clock, or says refused / failed; never throws', async () => {
+    const { fetchRealtimeSession } = await import('@/modules/notices/feed-client');
+    const date = 'Fri, 01 Jan 2027 10:00:00 GMT';
+    const body = JSON.stringify({ accessToken: 'synthetic.jwt', expiresAt: Date.parse(date) / 1000 + 900 });
+    expect(await fetchRealtimeSession(async () => new Response(body, { status: 200, headers: { date } })))
+      .toEqual({ ok: true, token: 'synthetic.jwt', expiresInMs: 900_000 });
+    expect(await fetchRealtimeSession(async () => new Response('{}', { status: 401 }))).toEqual({ ok: false, reason: 'refused' });
+    for (const bad of [new Response('{}', { status: 503 }), new Response('{}', { status: 200 }), new Response('{"accessToken":""}', { status: 200 }), new Response('null', { status: 200 })]) {
+      expect(await fetchRealtimeSession(async () => bad)).toEqual({ ok: false, reason: 'failed' });
+    }
+    expect(await fetchRealtimeSession(async () => { throw new Error('offline'); })).toEqual({ ok: false, reason: 'failed' });
   });
 });

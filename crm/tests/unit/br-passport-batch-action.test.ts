@@ -132,10 +132,10 @@ describe('bookingPassportItemsAdd (booking_passport_items_add)', () => {
 
 describe('wording (W11a to W11d)', () => {
   it('is the approved text', () => {
-    expect(BOOK_BATCH2_TEXT.applicantsLabel).toBe('Applicants');
+    expect(BOOK_BATCH2_TEXT.applicantsLabel).toBe('Passengers');
     expect(BOOK_BATCH2_TEXT.applicantsHelp).toBe('One passport service is added for each person you choose.');
-    expect(BOOK_BATCH2_TEXT.passportsAdded(3)).toBe('3 passport services added, one for each applicant.');
-    expect(BOOK_BATCH2_TEXT.passportLimit).toBe('A Deal can hold 20 services. Choose fewer applicants, or remove a service first. Nothing was added.');
+    expect(BOOK_BATCH2_TEXT.passportsAdded(3)).toBe('3 passport services added, one for each passenger.');
+    expect(BOOK_BATCH2_TEXT.passportLimit).toBe('A Deal can hold 20 services. Choose fewer passengers or remove a service first.');
   });
 });
 
@@ -157,7 +157,7 @@ describe('addPassportServicesAction', () => {
     const answer = { rowVersion: 9, contentHash: HASH, items: ITEMS.map((itemId, i) => ({ itemId, itemNo: i + 1, travellerSeq: i + 1 })) };
     replies({ booking_passport_items_add: { data: answer } });
     const r = await actions.addPassportServicesAction(null, post());
-    expect(r).toEqual({ ok: true, data: answer, message: '3 passport services added, one for each applicant.' });
+    expect(r).toEqual({ ok: true, data: answer, message: '3 passport services added, one for each passenger.' });
     expect(rpc.mock.calls.map((c) => c[0])).toEqual(['booking_passport_items_add']);
     expect(rpc.mock.calls[0]![1]).toMatchObject({ p_version_id: VERSION, p_expected_row_version: 5, p_participants: [1, 2, 3], p_request_id: REQUEST, p_facts: { applicationType: 'renewal', officeCity: 'Jodhpur' } });
     // A draft save: one refresh, no revalidatePath (booking reliability B1-6).

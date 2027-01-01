@@ -214,10 +214,18 @@ describe('static proof of the replaced body', () => {
     // line it adds is marked PA or QF (or a comment), so the closed-area hiding above is kept.
     const PA_MIGRATION = '20261218000500_pa_notices.sql';
     const pa = sourceBody(PA_MIGRATION, readFileSync(join(MIGRATIONS, PA_MIGRATION), 'utf8').split('\n').findIndex((l) => l.startsWith('create or replace function authz.notice_row_visible(')) + 1);
-    expect(live!.src).toBe(pa);
     expect(pa).toContain("'payment_to_approve', 'funding_to_approve')");
     for (const l of pa.split('\n').filter((x) => !qf.split('\n').includes(x))) {
       expect(l.includes('PA (20261218000500)') || l.includes('QF (20261216000100)') || l.trimStart().startsWith('--'), l).toBe(true);
+    }
+    // Batch 1 release 2 (20261228000600) re-created it from the PA body: the live body is that one, nothing is
+    // removed, and every line it adds is marked B1R2 (or a comment).
+    const B1R2_MIGRATION = '20261228000600_b1r2_moved_notice.sql';
+    const b1r2 = sourceBody(B1R2_MIGRATION, readFileSync(join(MIGRATIONS, B1R2_MIGRATION), 'utf8').split('\n').findIndex((l) => l.startsWith('create or replace function authz.notice_row_visible(')) + 1);
+    expect(live!.src).toBe(b1r2);
+    expect(pa.split('\n').filter((l) => !b1r2.split('\n').includes(l))).toEqual([]);
+    for (const l of b1r2.split('\n').filter((x) => !pa.split('\n').includes(x))) {
+      expect(l.includes('B1R2 (20261228000600)') || l.trimStart().startsWith('--'), l).toBe(true);
     }
     // Same attributes as before: immutable, no SET clause (inlined), not security definer.
     expect(live).toMatchObject({ secdef: false, config: null, volatile: 'i' });

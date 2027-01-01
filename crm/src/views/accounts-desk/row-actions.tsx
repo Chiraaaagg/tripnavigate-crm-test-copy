@@ -99,7 +99,7 @@ export function RowActions({
           {can.exception ? (
             <DropdownMenuItem onSelect={() => setOpen('exception')}>
               <ShieldAlert aria-hidden="true" />
-              Raise exception
+              Report problem
             </DropdownMenuItem>
           ) : null}
           {can.reopen ? (
@@ -111,7 +111,7 @@ export function RowActions({
           {can.linkTask ? (
             <DropdownMenuItem onSelect={() => setOpen('link')}>
               <Link2 aria-hidden="true" />
-              Link to another task
+              Link other task
             </DropdownMenuItem>
           ) : null}
         </DropdownMenuContent>
@@ -123,7 +123,7 @@ export function RowActions({
           returnFocus={trigger}
           onOpenChange={close}
           title={`Mark ${ref} matched`}
-          description={`Record the Tally voucher for this ${KIND_LABEL[row.kind].toLowerCase()}. Exporting a file never marks a record matched; only this step does.`}
+          description={`Record the Tally voucher for this ${KIND_LABEL[row.kind].toLowerCase()}. Only this step marks a record matched, not making a file.`}
           primaryLabel="Mark matched"
           pendingLabel="Saving…"
           action={actions.match}
@@ -149,9 +149,9 @@ export function RowActions({
           open
           returnFocus={trigger}
           onOpenChange={close}
-          title={`Raise an exception on ${ref}`}
-          description="Say what does not agree with Tally. The exception owner is told and the record stays out of exports until the exception is cleared."
-          primaryLabel="Raise exception"
+          title={`Report problem on ${ref}`}
+          description="Say what does not match Tally. The problem owner is told, and the record stays out of files until cleared."
+          primaryLabel="Report problem"
           pendingLabel="Saving…"
           action={actions.exception}
           initialState={initialState}
@@ -160,10 +160,10 @@ export function RowActions({
           {({ requestId }) => (
             <>
               <Hidden fields={{ ...base, [DESK_FIELD.requestId]: requestId }} />
-              <Field htmlFor={`${uid}-reason`} label="What is wrong" hint="10 to 500 characters. Do not type card numbers, PAN or phone numbers.">
+              <Field htmlFor={`${uid}-reason`} label="What is wrong" hint="10 to 500 characters, with no card numbers, PAN or phone numbers.">
                 <Textarea id={`${uid}-reason`} name={DESK_FIELD.reason} required minLength={10} maxLength={500} rows={3} aria-describedby={fieldDescribedBy(`${uid}-reason`, { hint: true })} />
               </Field>
-              <Field htmlFor={`${uid}-amount`} label="Amount in Tally (₹)" optional hint="Only when the amounts differ.">
+              <Field htmlFor={`${uid}-amount`} label="Tally amount (₹)" optional hint="Only when the amounts differ.">
                 <MoneyInput id={`${uid}-amount`} name={DESK_FIELD.tallyAmountRupees} aria-describedby={fieldDescribedBy(`${uid}-amount`, { hint: true })} />
               </Field>
             </>
@@ -179,8 +179,8 @@ export function RowActions({
           title={`Reopen ${ref}`}
           description={
             row.tally.status === 'exception'
-              ? 'Clears the exception. The record goes back to how it was before the exception.'
-              : `Takes the record back from ${TALLY_LABEL[row.tally.status].toLowerCase()} to exported, so it can be matched again.`
+              ? 'Clears the problem, and the record goes back to how it was.'
+              : `Moves the record from ${TALLY_LABEL[row.tally.status].toLowerCase()} back to exported to match it again.`
           }
           primaryLabel="Reopen"
           pendingLabel="Saving…"
@@ -191,7 +191,7 @@ export function RowActions({
           {({ requestId }) => (
             <>
               <Hidden fields={{ ...base, [DESK_FIELD.requestId]: requestId }} />
-              <Field htmlFor={`${uid}-rreason`} label="Why" hint="10 to 500 characters.">
+              <Field htmlFor={`${uid}-rreason`} label="Reason" hint="10 to 500 characters.">
                 <Textarea id={`${uid}-rreason`} name={DESK_FIELD.reason} required minLength={10} maxLength={500} rows={3} aria-describedby={fieldDescribedBy(`${uid}-rreason`, { hint: true })} />
               </Field>
             </>
@@ -246,9 +246,9 @@ export function LinkTaskDialog({
       open
       returnFocus={returnFocus}
       onOpenChange={onClose}
-      title={`Link bill ${row.reference ?? ''} to another task`.replace('  ', ' ')}
-      description={`The same bill then counts for that task too. The amount is not split. Only tasks with work from ${row.supplierName ?? 'this supplier'} are listed.`}
-      primaryLabel="Link the bill"
+      title={`Link bill ${row.reference ?? ''} to task`.replace('  ', ' ')}
+      description={`The same bill then counts for that task too, without a split. Only tasks with work from ${row.supplierName ?? 'this supplier'} are listed.`}
+      primaryLabel="Link bill"
       pendingLabel="Linking…"
       action={action}
       initialState={initialState}
@@ -264,10 +264,10 @@ export function LinkTaskDialog({
             </p>
           ) : loaded === null ? (
             <p className="m-0 text-copy" role="alert">
-              The tasks could not be loaded. Close and try again.
+              Tasks did not load, so close and try again.
             </p>
           ) : options.length === 0 ? (
-            <p className="m-0 text-copy">No other task with this supplier was found. A task appears here once its work uses this supplier.</p>
+            <p className="m-0 text-copy">No other task uses this supplier yet.</p>
           ) : (
             <Field htmlFor={`${uid}-task`} label="Task">
               <Select id={`${uid}-task`} name={DESK_FIELD.taskId} required defaultValue="">

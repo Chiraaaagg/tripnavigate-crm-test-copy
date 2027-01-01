@@ -125,27 +125,27 @@ export const FLIGHT_ERROR_TEXT: Record<FlightErrorCode | 'upload_failed' | 'sess
   invalid_input: 'Check the highlighted field.',
   not_ready: 'Finish the steps listed before doing this.',
   deal_removed:
-    'This deal was removed from the CRM by the Bitrix sync because it no longer matches the import settings (start date, pipeline or stage). New work is paused; recorded money and history stay.',
-  environment_unset: 'This CRM environment is not set up yet. Ask an admin.',
+    'Bitrix update removed this Deal from the CRM. New work is paused, and recorded money and history stay.',
+  environment_unset: 'This CRM environment is not set up yet. Ask a Super Admin.',
   booking_changed: 'Sales sent a new booking. Review "Booking changed" first.',
-  traveller_not_on_sector: 'A chosen traveller is not on that flight.',
-  held_by_change: 'This traveller is waiting for a change decision.',
-  already_confirmed: 'This traveller already has a ticket on that flight.',
+  traveller_not_on_sector: 'A chosen passenger is not on that flight.',
+  held_by_change: 'This passenger is waiting for a change decision.',
+  already_confirmed: 'This passenger already has a ticket on that flight.',
   no_difference: 'Change at least one detail. It is the same as the current flight.',
-  duplicate_flight: 'These travellers are already on this exact flight.',
+  duplicate_flight: 'These passengers are already on this exact flight.',
   not_self_approval: 'You cannot approve your own request.',
   already_decided: 'This was already decided. Reload the page.',
-  ticket_number_taken: 'This ticket number already belongs to another traveller.',
-  name_already_set: 'This traveller already has a name. Reload the page to see it.',
+  ticket_number_taken: 'This ticket number already belongs to another passenger.',
+  name_already_set: 'This passenger already has a name. Reload the page to see it.',
   evidence_rejected: 'This file can’t be used. Upload a PDF, JPG, PNG or WebP up to 4 MB.',
   task_closed: 'This flight is already done, so new files can’t be added.',
-  upload_failed: 'The file could not be uploaded. Nothing was saved. Please try again.',
-  session: 'You were signed out. Sign in again; what you typed is still on this page.',
+  upload_failed: 'File did not upload. Nothing was saved. Try again.',
+  session: 'You were signed out. Sign in again. What you typed is still here.',
 };
 
 /** The command may have committed before the failure: never claim "nothing changed". */
 export const FLIGHT_UNKNOWN_OUTCOME_TEXT =
-  'We could not confirm this was saved. Reload the page to check before you try again. Your typed details are still here.';
+  'Save not confirmed. Reload the page to check before you try again.';
 
 // ---------------------------------------------------------------------------
 // Status words (section 7, frozen) and chips
@@ -155,17 +155,17 @@ export const FLIGHT_STATUS_WORD = {
   waiting: 'Waiting',
   in_progress: 'In progress · {x} of {y} tickets',
   /** In progress with nothing ticketable yet (a screenshot flight without typed sectors). */
-  in_progress_untyped: 'In progress · flight details not typed yet',
+  in_progress_untyped: 'In progress · flight details missing',
   all_confirmed: 'All tickets confirmed',
   done: 'Done · ticket issued',
 } as const satisfies Record<FlightStatusCode | 'in_progress_untyped', string>;
 
 export const FLIGHT_CHIP_TEXT = {
   bookingChanged: 'Booking changed',
-  unnamed: '{n} travellers not named yet',
+  unnamed: '{n} passengers not named yet',
   changeWaitingSales: 'Change waiting for Sales',
-  changeWaitingManager: 'Change waiting for the Manager',
-  faresWaiting: 'Fares waiting for the Manager',
+  changeWaitingManager: 'Change waiting for Manager',
+  faresWaiting: 'Fares waiting for Manager',
   paymentNeeded: 'Payment needed',
 } as const;
 
@@ -174,7 +174,7 @@ export const FLIGHT_PROGRESS_LABEL = {
   approvals: 'Approvals',
   tickets: 'Confirm tickets',
   payment: 'Pay supplier',
-  etickets: 'Attach e-tickets',
+  etickets: 'Upload e-tickets',
   done: 'Flight done',
 } as const;
 
@@ -183,16 +183,16 @@ export const FLIGHT_PROGRESS_LABEL = {
 // ---------------------------------------------------------------------------
 
 export const FLIGHT_DONE_CHECKLIST = {
-  booking_changed: { label: 'Booking changes reviewed', why: 'Sales sent a new booking for {flight}. Review it.' },
-  travellers_unnamed: { label: 'Every traveller is named', why: '{n} travellers not named yet. Sales has been told.' },
-  traveller_without_flight: { label: 'Every traveller has a flight', why: 'Not on a flight yet: {names} ({flight}).' },
+  booking_changed: { label: 'Booking changes reviewed', why: 'Review the new booking Sales sent for {flight}.' },
+  travellers_unnamed: { label: 'Every passenger is named', why: '{n} passengers have no name yet, and Sales was told.' },
+  traveller_without_flight: { label: 'Every passenger has a flight', why: 'Not on a flight yet: {names} ({flight}).' },
   change_pending: { label: 'No change waiting for approval', why: '{decider} still has to decide change {no}.' },
-  tickets_pending: { label: 'Every traveller confirmed on every active flight', why: 'Still pending: {name} on {flight}, …' },
+  tickets_pending: { label: 'Every passenger confirmed on every active flight', why: 'Still waiting: {name} on {flight}, …' },
   traveller_changed: { label: 'Ticket names match the booking', why: '{name} changed in the booking after ticketing. Correct the ticket.' },
-  fare_approval_pending: { label: 'No fares waiting for the Manager', why: 'The Manager still has to approve the fares.' },
+  fare_approval_pending: { label: 'No fares waiting for Manager', why: 'The Manager still has to approve the fares.' },
   payment_missing: { label: 'Every ticket batch is paid or has an approved payment request', why: 'Record the payment for batch {no}.' },
   payment_returned: { label: 'No payment returned by Accounts', why: 'Accounts returned the payment for batch {no}.' },
-  eticket_missing: { label: 'E-tickets attached', why: 'Attach the issued e-tickets.' },
+  eticket_missing: { label: 'E-tickets uploaded', why: 'Upload the issued e-tickets.' },
 } as const;
 
 // ---------------------------------------------------------------------------
@@ -254,22 +254,22 @@ export type FlightActionResult<T> =
 
 /** Success messages of the Flight actions. */
 export const FLIGHT_DONE_TEXT = {
-  claimed: 'You have taken these flights. They are now in progress.',
+  claimed: 'Flights taken. Now in progress.',
   claimedExisting: 'These flights are already yours.',
-  reassigned: 'The flights moved to the new Flight person.',
-  bookingApplied: 'The new booking is applied. Check the flagged tickets.',
+  reassigned: 'Flights moved to new Flight colleague.',
+  bookingApplied: 'New booking applied. Check flagged tickets.',
   sectorsSaved: 'Flights saved from the screenshot.',
   blanksFilled: 'Missing details saved.',
   changeSent: 'Change sent to Sales for approval.',
   changeApplied: 'Change saved and applied.',
-  changeApproved: 'Change approved. The travellers move to the new flight.',
-  changeRejected: 'Change rejected. The travellers stay on their previous flight.',
-  changeWithdrawn: 'Change withdrawn. The travellers stay on their previous flight.',
+  changeApproved: 'Approved. Passengers move to new flight.',
+  changeRejected: 'Change rejected. The passengers stay on their previous flight.',
+  changeWithdrawn: 'Withdrawn. Passengers keep their old flight.',
   changeSeen: 'Noted.',
-  ticketCorrected: 'Ticket corrected. The old details stay in its history.',
+  ticketCorrected: 'Ticket corrected. Old details in History.',
   eTicketStored: 'E-ticket uploaded.',
-  completed: 'Flight marked done. Sales and Accounts see that the tickets are issued.',
-  travellerNamed: 'Name saved. The Flight team can now book this traveller.',
+  completed: 'Flight marked done, tickets issued.',
+  travellerNamed: 'Name saved. Flight can book now.',
 } as const;
 
 export const FLIGHT_E_TICKET_BUCKET = 'department-evidence';

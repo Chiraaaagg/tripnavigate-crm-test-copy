@@ -29,7 +29,7 @@ import { noticeHref } from './href';
 export type PopupPermission = 'default' | 'granted' | 'denied' | 'unsupported';
 
 export const POPUP_ASKED_KEY = 'tn-notice-popup-asked';
-export const POPUP_TITLE = 'TripNavigate — urgent';
+export const POPUP_TITLE = 'TripNavigate: urgent';
 export const POPUP_SUMMARY_ABOVE = 3;
 export const POPUP_TAG_PREFIX = 'tn-notice-';
 export const POPUP_SUMMARY_TAG = 'tn-notice-summary';

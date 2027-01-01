@@ -91,11 +91,11 @@ describe('Bills address', () => {
 
 describe('Batch 6 lines', () => {
   it('"Deal completed on 21 Dec" from a date or a timestamp', () => {
-    expect(completedLine('2026-12-21')).toBe('Deal completed on 21 Dec');
-    expect(completedLine('2026-12-21T05:30:00Z')).toBe('Deal completed on 21 Dec');
-    expect(completedLine(true)).toBe('Deal completed');
-    expect(completedLine(true, '2026-12-21T05:30:00Z')).toBe('Deal completed on 21 Dec');
-    expect(completedLine(true, null)).toBe('Deal completed');
+    expect(completedLine('2026-12-21')).toBe('Deal done on 21 Dec');
+    expect(completedLine('2026-12-21T05:30:00Z')).toBe('Deal done on 21 Dec');
+    expect(completedLine(true)).toBe('Deal done');
+    expect(completedLine(true, '2026-12-21T05:30:00Z')).toBe('Deal done on 21 Dec');
+    expect(completedLine(true, null)).toBe('Deal done');
   });
   it('"Waiting for the trip work to finish", and nothing when the read does not say', () => {
     expect(completedLine(false)).toBe('Waiting for the trip work to finish');
@@ -104,7 +104,7 @@ describe('Batch 6 lines', () => {
   });
   it('a ready draft that waits reads waiting, a credit note has no line', () => {
     expect(billCompletedLine(row({ status: 'draft', autoState: 'ready', waitingFor: 'completed', dealCompleted: false, dealCompletedAt: null }))).toBe('Waiting for the trip work to finish');
-    expect(billCompletedLine(row({ dealCompleted: true, dealCompletedAt: '2026-12-21T06:30:00Z' }))).toBe('Deal completed on 21 Dec');
+    expect(billCompletedLine(row({ dealCompleted: true, dealCompletedAt: '2026-12-21T06:30:00Z' }))).toBe('Deal done on 21 Dec');
     expect(billCompletedLine(row({ kind: 'credit_note', dealCompleted: '2026-12-21' }))).toBeNull();
     expect(billCompletedLine(row({ status: 'cancelled', dealCompleted: '2026-12-21' }))).toBeNull();
   });
@@ -138,7 +138,7 @@ describe('Status and next step', () => {
   });
   it('held drafts count their checks; the ticket split comes first', () => {
     const held = row({ status: 'draft', autoState: 'held', holdReasons: ['flight_cost_split_needed', 'billing_not_verified'] });
-    expect(billStatusWords(held, 'accounts').word).toBe('Held: 2 checks to fix');
+    expect(billStatusWords(held, 'accounts').word).toBe('Held · 2 checks to fix');
     expect(billAttention(held)).toEqual({ text: 'Split the ticket cost between the flight bills.', button: 'Split ticket cost', focus: 'split' });
     expect(billAttention(row({ status: 'draft', autoState: 'held', holdReasons: ['billing_not_verified'] }))?.focus).toBe('held');
   });

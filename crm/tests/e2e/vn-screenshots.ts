@@ -48,7 +48,7 @@ const SHOTS: Shot[] = [
     state: 'bookform-vn-deal--travellers',
     full: false,
     act: async (page) => {
-      await main(page).getByRole('button', { name: 'Attach ID proof for Sample Traveller A' }).click();
+      await main(page).getByRole('button', { name: 'Upload ID proof for Sample Traveller A' }).click();
       await expect(page.getByRole('dialog')).toBeVisible();
     },
   },
@@ -160,7 +160,7 @@ const SHOTS: Shot[] = [
     state: 'vn-customer-check',
     full: false,
     act: async (page) => {
-      await page.getByRole('button', { name: 'Return with reason' }).click();
+      await page.getByRole('button', { name: 'Return' }).click();
       await expect(page.getByRole('dialog')).toBeVisible();
     },
   },

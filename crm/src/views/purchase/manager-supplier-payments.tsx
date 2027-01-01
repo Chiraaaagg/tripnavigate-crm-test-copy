@@ -140,7 +140,7 @@ export function ManagerSupplierPaymentsGroup({
                         <FileLink href={paBillHref(r.billEvidenceId)}>{M.bill}</FileLink>
                       </span>
                     ) : null}
-                    {r.note ? <span className="mt-1 block max-w-[24rem] text-sm whitespace-pre-wrap wrap-break-word text-copy">Note: {r.note}</span> : null}
+                    {r.note ? <span className="mt-1 block max-w-[24rem] text-sm whitespace-pre-wrap wrap-break-word text-copy">Remarks: {r.note}</span> : null}
                     {/* QU5 (contract 5.2): who the request waits on, as on the other To approve groups. */}
                     <span className="block text-sm text-quiet" data-slot="waiting-on">
                       {waitingOnText(r.canDecide)}

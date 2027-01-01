@@ -73,7 +73,7 @@ test.describe('Accounts phase preview states', () => {
       // Export ≠ matched (7.4): the export result never reports records as matched (the help text may explain the rule).
       if (/^acc-tally-result$/.test(state)) expect(text, 'export result never claims matched').not.toMatch(/\d+ (rows? )?matched/i);
       if (/manager/.test(state)) {
-        for (const label of ['Mark matched', 'Raise exception', 'Reopen', 'Link to another task', 'Add GST invoice reference']) {
+        for (const label of ['Mark matched', 'Report problem', 'Reopen', 'Link other task', 'Add GST invoice number']) {
           await expect(page.getByRole('button', { name: label }), `${state}: no "${label}" for a Manager`).toHaveCount(0);
         }
       }
@@ -104,10 +104,10 @@ test.describe('Accounts phase preview states', () => {
     };
     await check(/^acc-bell-(open|accounts-open)$/, /Urgent/);
     await check(/^acc-dues-overdue$/, /Overdue/);
-    await check(/provisional/, /Provisional — booking not yet approved by Accounts/);
-    await check(/newer-pending/, /waiting for Accounts/);
+    await check(/provisional/, /Not final until Accounts approves the booking/);
+    await check(/newer-pending/, /waits for Accounts/);
     await check(/^acc-id-proofs-flight-only$/, /not needed for flight-only bookings/);
-    await check(/return-blocked|review-blocked/, /ask the branch Manager to start a cancellation/);
+    await check(/return-blocked|review-blocked/, /Ask the Manager to start a cancellation/);
     await check(/^acc-records-filter-none$|^acc-records-empty$/, /\S/);
   });
 });

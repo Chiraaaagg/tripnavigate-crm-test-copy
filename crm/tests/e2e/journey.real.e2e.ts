@@ -113,8 +113,8 @@ async function totpCode(secret: string): Promise<string> {
 /** Enrols a TOTP factor through the UI, reading the manual setup key from the page. */
 async function enrolTotpViaUi(page: Page, label: string): Promise<string> {
   await expect(page).toHaveURL(/\/mfa\/enroll/);
-  await page.getByRole('button', { name: 'Set up authenticator app' }).click();
-  await page.getByText('Cannot scan? Enter this setup key instead').click();
+  await page.getByRole('button', { name: 'Set up authenticator' }).click();
+  await page.getByText('Use setup key').click();
   const secretText = await page.getByLabel('Setup key').textContent();
   const secret = (secretText ?? '').trim();
   expect(secret, 'setup key shown on the enrollment page').toMatch(/^[A-Z2-7]+=*$/);
@@ -174,7 +174,7 @@ function staffRow(page: Page, email: string): Locator {
 }
 
 /** Any recovery item of the row menu (named for the next step). */
-const RECOVERY_ITEM = /Start authenticator recovery|Check the authenticator recovery|Retry the authenticator recovery|See the authenticator recovery|Confirm identity and restore access|Retry removing other authenticators/;
+const RECOVERY_ITEM = /Start authenticator reset|Check authenticator reset|Try authenticator reset again|Open authenticator reset|Confirm identity and restore access|Try removal again/;
 
 /** R1: open a staff member's row menu, pick an item, and return the drawer it opens. */
 async function openStaffAction(page: Page, name: string, item: string | RegExp): Promise<Locator> {
@@ -218,7 +218,7 @@ async function onboardViaInvite(browser: Browser, label: string, email: string) 
   const password = `Journey-${Date.now()}-Aa9`;
   await page.getByLabel('New password', { exact: true }).fill(password);
   await page.getByLabel('Confirm new password').fill(password);
-  await page.getByRole('button', { name: 'Save password and continue' }).click();
+  await page.getByRole('button', { name: 'Save password' }).click();
   await enrolTotpViaUi(page, label);
   await expect(page).toHaveURL(/\/onboarding\/finish/);
   await shot(page, `${label}-finish-setup`);
@@ -317,10 +317,10 @@ test.describe('real stack browser journey (T15)', () => {
 
     await test.step('admin starts authenticator recovery while the person is signed in', async () => {
       await adminPage.goto('/app/admin/staff');
-      const drawer = await openStaffAction(adminPage, first.name, 'Start authenticator recovery');
-      await drawer.getByLabel('Reason for recovery').fill('Synthetic journey: lost phone, verified in person');
-      await drawer.getByRole('button', { name: 'Start authenticator recovery' }).click();
-      await expect(staffRow(adminPage, first.email).or(drawer).first()).toContainText(/Resetting their authenticator app — step [12] of 3: (removing|waiting)|Done:/, {
+      const drawer = await openStaffAction(adminPage, first.name, 'Start authenticator reset');
+      await drawer.getByLabel('Reason for reset').fill('Synthetic journey: lost phone, verified in person');
+      await drawer.getByRole('button', { name: 'Start authenticator reset' }).click();
+      await expect(staffRow(adminPage, first.email).or(drawer).first()).toContainText(/Authenticator reset · step [12] of 3: (removing|waiting)|Done:/, {
         timeout: 30_000,
       });
       await shot(adminPage, 'admin-recovery-started');
@@ -339,8 +339,10 @@ test.describe('real stack browser journey (T15)', () => {
       newSecret = await enrolTotpViaUi(user.page, 'user1-recovery');
       await expect(user.page).toHaveURL(/\/account-recovery/);
       await expect(user.page.getByRole('heading', { level: 1 })).toHaveText('Set up a new authenticator');
+      // First set-up has the same heading, so this line is what tells the person that the old one is gone.
+      await expect(user.page.locator('main')).toContainText('Old authenticator removed. Set up a new one.');
       await shot(user.page, 'user1-recovery-awaiting-registration');
-      await user.page.getByRole('button', { name: 'Get my confirmation code' }).click();
+      await user.page.getByRole('button', { name: 'Get code' }).click();
       const code = user.page.getByTestId('confirmation-code');
       await expect(code).toBeVisible({ timeout: 30_000 });
       confirmationCode = ((await code.textContent()) ?? '').trim();
@@ -354,14 +356,14 @@ test.describe('real stack browser journey (T15)', () => {
     await test.step('admin confirms with the synthetic verification method and the code read out', async () => {
       await adminPage.goto('/app/admin/staff');
       const row = staffRow(adminPage, first.email);
-      await expect(row).toContainText('Resetting their authenticator app — step 3 of 3: waiting for your confirmation');
+      await expect(row).toContainText('Authenticator reset · step 3 of 3: waiting for you');
       const drawer = await openStaffAction(adminPage, first.name, 'Confirm identity and restore access');
-      await drawer.getByLabel('How you verified their identity').selectOption('SYNTHETIC_TEST_CALLBACK');
+      await drawer.getByLabel('Identity check').selectOption('SYNTHETIC_TEST_CALLBACK');
       await drawer.getByLabel('Confirmation code').fill(confirmationCode);
-      await drawer.getByLabel('Note').fill('Synthetic journey: code read back over the synthetic callback');
+      await drawer.getByLabel('Remarks').fill('Synthetic journey: code read back over the synthetic callback');
       await shot(adminPage, 'admin-recovery-confirm-form');
-      await drawer.getByRole('button', { name: 'Confirm and restore access' }).click();
-      await expect(staffRow(adminPage, first.email)).toContainText('Authenticator app reset finished', { timeout: 30_000 });
+      await drawer.getByRole('button', { name: 'Restore access' }).click();
+      await expect(staffRow(adminPage, first.email)).toContainText('Authenticator reset done', { timeout: 30_000 });
       await shot(adminPage, 'admin-recovery-completed');
     });
 
@@ -389,7 +391,7 @@ test.describe('real stack browser journey (T15)', () => {
       await adminPage.goto('/app/admin/staff');
       const drawer = await openStaffAction(adminPage, second.name, 'Deactivate');
       await drawer.getByLabel('Reason for deactivation').fill('Synthetic journey: leaver deactivation check');
-      await drawer.getByRole('button', { name: 'Deactivate staff member' }).click();
+      await drawer.getByRole('button', { name: 'Deactivate staff' }).click();
       await expect(staffRow(adminPage, second.email)).toContainText(/Deactivated|Done:/, { timeout: 30_000 });
       await shot(adminPage, 'admin-deactivated');
     });
@@ -439,8 +441,8 @@ test.describe('real stack browser journey (T15)', () => {
       await purchase.goto('/app/purchase/suppliers');
       await expect(purchase.getByRole('heading', { level: 1, name: 'Suppliers' })).toBeVisible();
       // R3 (C3): "Add a supplier" opens the same form in a side drawer (modal dialog).
-      await purchase.getByRole('button', { name: 'Add a supplier' }).click();
-      const form = purchase.getByRole('dialog', { name: 'Add a supplier' }).getByRole('form', { name: 'Add a supplier' });
+      await purchase.getByRole('button', { name: 'Add supplier' }).click();
+      const form = purchase.getByRole('dialog', { name: 'Add supplier' }).getByRole('form', { name: 'Add supplier' });
       // Accounts phase 2 (Track E supplier register): the field is "Name"; services are chosen explicitly (no default tick).
       await form.getByLabel('Name', { exact: true }).fill(supplierName);
       await form.getByLabel('City').fill('Synthetic City');
@@ -451,7 +453,7 @@ test.describe('real stack browser journey (T15)', () => {
       await expect(form.getByText('Supplier added').first()).toBeVisible({ timeout: 30_000 });
       // The drawer is modal: close it before opening the new supplier from the list behind it.
       await purchase.keyboard.press('Escape');
-      await expect(purchase.getByRole('dialog', { name: 'Add a supplier' })).toHaveCount(0);
+      await expect(purchase.getByRole('dialog', { name: 'Add supplier' })).toHaveCount(0);
       await purchase.getByRole('link', { name: supplierName }).first().click();
       await expect(purchase).toHaveURL(/\/app\/purchase\/suppliers\/[0-9a-f-]{36}/, { timeout: 30_000 });
       await expect(purchase.getByRole('heading', { level: 1 })).toHaveText(supplierName);
@@ -465,13 +467,13 @@ test.describe('real stack browser journey (T15)', () => {
       await purchase.goto('/app/purchase?show=not_taken');
       const row = purchase.getByRole('row').filter({ hasText: dealRef });
       // DA-271 status word.
-      await expect(row).toContainText('Waiting to be taken');
+      await expect(row).toContainText('Not taken');
       // R3: the row also has an "Open to take …" button with the same address; open the task by its name link.
       await row.getByRole('link', { name: new RegExp(`^${JOURNEY_HOTEL.replace(/[()]/g, '\\$&')}`) }).click();
       await expect(purchase).toHaveURL(new RegExp(`/app/purchase/${taskId}$`));
       await expect(purchase.getByRole('heading', { level: 1 })).toContainText(JOURNEY_HOTEL);
       await shot(purchase, 'purchase-task-open');
-      await purchase.getByRole('button', { name: 'Take this task' }).click();
+      await purchase.getByRole('button', { name: 'Take task' }).click();
       await expect(purchase.getByText('In progress · not booked yet').first()).toBeVisible({ timeout: 30_000 });
       await expect(purchase.getByRole('main')).not.toContainText(/selling|margin/i);
       // Batch 4 (DA-16): offers, cost, files and the supplier confirmation are on the Work tab.
@@ -479,7 +481,7 @@ test.describe('real stack browser journey (T15)', () => {
       // Declutter DC3: the Work tab's second booking badge is gone; the header says "In progress · not booked yet",
       // the hotel waits for the package approval, and the progress steps have "Booking confirmed" still open.
       await expect(purchase.getByRole('main')).toContainText('In progress · not booked yet');
-      await expect(purchase.getByRole('main')).toContainText('Waiting for package approval');
+      await expect(purchase.getByRole('main')).toContainText('Waiting for Accounts');
       await expect(purchase.getByRole('main')).not.toContainText('Booked and confirmed');
       await expect(purchase.getByRole('list', { name: 'Purchase progress' })).toContainText('Booking confirmed');
       await expect(purchase.getByRole('main')).not.toContainText(/selling|margin/i);
@@ -488,19 +490,19 @@ test.describe('real stack browser journey (T15)', () => {
 
     await test.step('Purchase adds the supplier rate and uses it as the final rate (cost version 1)', async () => {
       // Purchase build: the Work tab "Rate negotiation" card replaces the offer and cost forms.
-      const form = purchase.getByRole('form', { name: 'Add a rate' });
+      const form = purchase.getByRole('form', { name: 'Add rate' });
       // Issues batch 2 (PU2, item 13): "Supplier or hotel" is a type-ahead; type the name and pick the supplier's option.
       await form.getByLabel('Supplier or hotel', { exact: true }).fill(supplierName);
       await form.getByRole('option', { name: new RegExp(`^${supplierName.replace(/[.*+?^$(){}|[\]\\]/g, '\\$&')}, `) }).first().click();
       // PU2 (item 14): the form opens in per-night mode when the stay counts are known; this journey types one amount.
-      const lump = form.getByRole('button', { name: 'The hotel gave one amount', exact: true });
+      const lump = form.getByRole('button', { name: 'Use one amount', exact: true });
       if (await lump.count()) await lump.click();
       // A cost no Sales figure can contain (budget ₹30,000, selling ₹76,543.21): searched for in Sales' raw HTML below.
-      await form.getByLabel('Amount for the whole stay (₹)', { exact: true }).fill(String(PURCHASE_COST_RUPEES));
+      await form.getByLabel('Whole stay amount (₹)', { exact: true }).fill(String(PURCHASE_COST_RUPEES));
       await form.getByRole('button', { name: 'Add rate' }).click();
       const rates = purchase.getByRole('list', { name: 'Rates from suppliers' });
       await expect(rates.getByRole('listitem', { name: supplierName, exact: true })).toContainText(PURCHASE_COST_TEXT, { timeout: 30_000 });
-      await rates.getByRole('listitem', { name: supplierName, exact: true }).getByRole('button', { name: 'Use as final rate' }).click();
+      await rates.getByRole('listitem', { name: supplierName, exact: true }).getByRole('button', { name: 'Set final rate' }).click();
       const finalTile = rates.getByRole('listitem', { name: `${supplierName}, final rate`, exact: true });
       await expect(finalTile).toContainText(PURCHASE_COST_TEXT, { timeout: 30_000 });
       await expect(finalTile).toContainText('Final rate');
@@ -512,7 +514,7 @@ test.describe('real stack browser journey (T15)', () => {
     });
 
     await test.step('Purchase uploads two other Purchase files in a row; the file kind stays as chosen (form reset)', async () => {
-      const upload = purchase.getByRole('form', { name: 'Upload a Purchase file' });
+      const upload = purchase.getByRole('form', { name: 'Upload Purchase file' });
       await expect(upload.getByLabel('What is this file?')).toHaveValue('supplier_confirmation');
       // Not the first option ("Supplier quote"): a reset lands on the first option of a select, so it would prove nothing.
       await upload.getByLabel('What is this file?').selectOption('other');
@@ -533,7 +535,7 @@ test.describe('real stack browser journey (T15)', () => {
     });
 
     await test.step('Purchase uploads a small synthetic PDF as the supplier confirmation', async () => {
-      const upload = purchase.getByRole('form', { name: 'Upload a Purchase file' });
+      const upload = purchase.getByRole('form', { name: 'Upload Purchase file' });
       await upload.getByLabel('What is this file?').selectOption('supplier_confirmation');
       await upload.getByLabel('File', { exact: true }).setInputFiles({
         name: 'supplier-confirmation.pdf',
@@ -558,11 +560,11 @@ test.describe('real stack browser journey (T15)', () => {
       const send = finalTile.getByRole('button', { name: 'Send booking request', exact: true });
       await expect(send).toBeVisible();
       await expect(send).toHaveAttribute('aria-disabled', 'true');
-      await expect(finalTile).toContainText('Waiting for package approval. Accounts approves the package once; then you can book.');
-      await expect(purchase.getByRole('button', { name: 'Record supplier confirmation' })).toHaveCount(0);
+      await expect(finalTile).toContainText('Waiting for Accounts to approve the package, then you can book.');
+      await expect(purchase.getByRole('button', { name: 'Add supplier confirmation' })).toHaveCount(0);
       // A click on the unavailable button opens nothing (force: Playwright treats aria-disabled as not actionable).
       await send.click({ force: true });
-      await expect(purchase.getByRole('dialog', { name: 'Send the booking request' })).toHaveCount(0);
+      await expect(purchase.getByRole('dialog', { name: 'Send booking request' })).toHaveCount(0);
       const state = await withDb((db) => db.query<{ s: string }>('select authz.purchase_go_ahead_state($1) as s', [taskId]));
       expect(state.rows[0]!.s).toBe('pending');
       await shot(purchase, 'purchase-proof-stored');
@@ -581,7 +583,7 @@ test.describe('real stack browser journey (T15)', () => {
       const finalTile = purchase.getByRole('list', { name: 'Rates from suppliers' }).getByRole('listitem', { name: `${supplierName}, final rate`, exact: true });
       await expect(finalTile.getByRole('button', { name: 'Send booking request', exact: true })).not.toHaveAttribute('aria-disabled', 'true');
       await finalTile.getByRole('button', { name: 'Send booking request', exact: true }).click();
-      const dialog = purchase.getByRole('dialog', { name: 'Send the booking request' });
+      const dialog = purchase.getByRole('dialog', { name: 'Send booking request' });
       await expect(dialog).toBeVisible();
       await expect(dialog.getByLabel('Subject', { exact: true })).toHaveValue(new RegExp(`Booking request · ${dealRef}`));
       // The supplier was added without an e-mail address: Purchase types it.
@@ -589,7 +591,7 @@ test.describe('real stack browser journey (T15)', () => {
       await dialog.getByRole('button', { name: 'Mark as sent' }).click();
       // No go-ahead request is made, so the result never says Accounts will review a go-ahead.
       await expect(purchase.getByText(/Booking request recorded/).first()).toBeVisible({ timeout: 30_000 });
-      await expect(purchase.getByText(/Accounts will review the go-ahead/)).toHaveCount(0);
+      await expect(purchase.getByText(/Accounts reviews the package approval/)).toHaveCount(0);
       const close = dialog.getByRole('button', { name: 'Close', exact: true });
       if (await close.isVisible()) await close.click();
       await purchase.reload();
@@ -604,20 +606,20 @@ test.describe('real stack browser journey (T15)', () => {
     });
 
     await test.step('Purchase records the supplier confirmation through the dialog', async () => {
-      await purchase.getByRole('button', { name: 'Record supplier confirmation' }).click();
+      await purchase.getByRole('button', { name: 'Add supplier confirmation' }).click();
       const dialog = purchase.getByRole('dialog', { name: 'Record that the supplier confirmed this hotel?' });
       await expect(dialog).toBeVisible();
       await expect(dialog.getByRole('button', { name: 'Go back' })).toBeFocused();
       await dialog.getByLabel('Supplier confirmation reference').fill(reference);
       await shot(purchase, 'purchase-confirm-dialog');
-      await dialog.getByRole('button', { name: 'Record supplier confirmation' }).click();
+      await dialog.getByRole('button', { name: 'Add supplier confirmation' }).click();
       const main = purchase.getByRole('main');
       // Declutter DC3: "Booked and confirmed" on the summary card, the reference in the "Supplier confirmation" card.
       const confirmation = purchase.getByRole('region', { name: 'Supplier confirmation', exact: true });
       await expect(main).toContainText('Booked and confirmed', { timeout: 30_000 });
       await expect(confirmation).toContainText(reference, { timeout: 30_000 });
       await expect(confirmation).toContainText('The confirmation locked the final rate.');
-      await expect(purchase.getByRole('button', { name: 'Record supplier confirmation' })).toHaveCount(0);
+      await expect(purchase.getByRole('button', { name: 'Add supplier confirmation' })).toHaveCount(0);
       await purchase.reload();
       await expect(main).toContainText('Booked and confirmed');
       await expect(confirmation).toContainText(reference);
@@ -626,7 +628,7 @@ test.describe('real stack browser journey (T15)', () => {
       const payments = purchase.getByRole('region', { name: 'Payments made', exact: true });
       await expect(payments).toContainText('Nothing paid yet');
       await expect(payments).toContainText(PURCHASE_COST_TEXT);
-      await expect(purchase.getByRole('form', { name: 'Add a rate' })).toHaveCount(0);
+      await expect(purchase.getByRole('form', { name: 'Add rate' })).toHaveCount(0);
       const committed = await withDb((db) => db.query<{ version_no: number; stage: string; amount: string }>(
         'select version_no, stage, amount_paise::text as amount from public.purchase_cost_versions where task_id = $1 order by version_no', [taskId]));
       expect(committed.rows).toEqual([
@@ -722,7 +724,7 @@ test.describe('real stack browser journey (T15)', () => {
 
     await test.step('a wrong password gets the one generic refusal', async () => {
       await signIn(page, person.email, 'Wrong-Password-2026-Aa9');
-      await expect(page.getByRole('alert').filter({ hasText: 'Email or password is incorrect' })).toBeVisible();
+      await expect(page.getByRole('alert').filter({ hasText: 'Wrong email or password' })).toBeVisible();
       await expect(page).toHaveURL(/\/sign-in/);
     });
 
@@ -757,11 +759,11 @@ test.describe('real stack browser journey (T15)', () => {
       const recoveryContext = await newTrackedContext(browser, 'recovery-link');
       const r = await recoveryContext.newPage();
       await r.goto('/sign-in');
-      await r.getByRole('link', { name: 'Forgot your password?' }).click();
+      await r.getByRole('link', { name: 'Forgot password?' }).click();
       await expect(r).toHaveURL(/\/forgot-password/);
       await r.getByLabel('Work email').fill(person.email);
       await r.getByRole('button', { name: 'Send reset email' }).click();
-      await expect(r.getByRole('status').filter({ hasText: 'we have asked the mail service to send a reset link' })).toBeVisible();
+      await expect(r.getByRole('status').filter({ hasText: 'Reset link sent if it is a staff email' })).toBeVisible();
       const link = await confirmLinkPath(mailpitUrl, person.email, 'recovery');
       await r.goto(link.path);
       await expect(r).toHaveURL(/\/auth\/accept\?/);
@@ -777,7 +779,7 @@ test.describe('real stack browser journey (T15)', () => {
       await expect(r).toHaveURL(/\/onboarding\/password/);
       await r.getByLabel('New password', { exact: true }).fill(newPassword);
       await r.getByLabel('Confirm new password').fill(newPassword);
-      await r.getByRole('button', { name: 'Save password and continue' }).click();
+      await r.getByRole('button', { name: 'Save password' }).click();
       await expect(r).toHaveURL(/\/app$/);
       await shot(r, 'recovery-new-password-saved');
       await recoveryContext.close();
@@ -787,7 +789,7 @@ test.describe('real stack browser journey (T15)', () => {
       const fresh = await newTrackedContext(browser, 'recovery-after');
       const f = await fresh.newPage();
       await signIn(f, person.email, firstPassword);
-      await expect(f.getByRole('alert').filter({ hasText: 'Email or password is incorrect' })).toBeVisible();
+      await expect(f.getByRole('alert').filter({ hasText: 'Wrong email or password' })).toBeVisible();
       await signIn(f, person.email, newPassword);
       await challengeViaUi(f, secret);
       await expect(f).toHaveURL(/\/app$/);
@@ -881,14 +883,14 @@ test.describe('real stack browser journey (T15)', () => {
       await test.step('provider result cannot be recorded: the case stays pending and the outcome is reported as unknown', async () => {
         await fault(FAULTS.providerResult, true);
         const row = await openActions();
-        await row.getByLabel('Reason for recovery').fill('Synthetic journey: lost phone, result write fails');
-        await row.getByRole('button', { name: 'Start authenticator recovery' }).click();
-        await expect(row).toContainText('outcome is unknown', { timeout: 30_000 });
+        await row.getByLabel('Reason for reset').fill('Synthetic journey: lost phone, result write fails');
+        await row.getByRole('button', { name: 'Start authenticator reset' }).click();
+        await expect(row).toContainText('the result is not known', { timeout: 30_000 });
         expect((await caseRow()).status).toBe('provider_pending');
         await fault(FAULTS.providerResult, false);
         const fresh = await openActions();
-        await expect(staffRow(adminPage, person.email)).toContainText('Resetting their authenticator app — step 1 of 3: removing the old app');
-        await expect(fresh.getByRole('button', { name: 'Start authenticator recovery' })).toHaveCount(0);
+        await expect(staffRow(adminPage, person.email)).toContainText('Authenticator reset · step 1 of 3: removing old authenticator');
+        await expect(fresh.getByRole('button', { name: 'Start authenticator reset' })).toHaveCount(0);
         await shot(adminPage, 'cleanup-provider-result-unknown');
       });
 
@@ -897,13 +899,13 @@ test.describe('real stack browser journey (T15)', () => {
       await test.step('a second admin tab shows the same pending-case control (it will go stale)', async () => {
         await stalePage.goto('/app/admin/staff');
         const row = await openStaffAction(stalePage, person.name, RECOVERY_ITEM);
-        await expect(row.getByRole('button', { name: `Check and finish removing the old authenticator for ${person.name}` })).toBeVisible();
+        await expect(row.getByRole('button', { name: `Finish removal for ${person.name}` })).toBeVisible();
       });
 
       await test.step('admin checks and finishes the same case; it moves on without starting a new recovery', async () => {
         const row = adminPage.getByRole('dialog');
-        await row.getByRole('button', { name: `Check and finish removing the old authenticator for ${person.name}` }).click();
-        await expect(staffRow(adminPage, person.email)).toContainText('Resetting their authenticator app — step 2 of 3: waiting for their new app', { timeout: 30_000 });
+        await row.getByRole('button', { name: `Finish removal for ${person.name}` }).click();
+        await expect(staffRow(adminPage, person.email)).toContainText('Authenticator reset · step 2 of 3: waiting for new authenticator', { timeout: 30_000 });
         const cases = await withDb(async (db) => (await db.query<{ n: number }>(
           'select count(*)::int as n from public.mfa_recovery_cases where user_id = $1', [userId])).rows[0]!.n);
         expect(cases, 'one recovery case, reconciled in place').toBe(1);
@@ -916,7 +918,7 @@ test.describe('real stack browser journey (T15)', () => {
         await signIn(userPage, person.email, fixturePassword!);
         newSecret = await enrolTotpViaUi(userPage, 'cleanup-person-new');
         await expect(userPage).toHaveURL(/\/account-recovery/);
-        await userPage.getByRole('button', { name: 'Get my confirmation code' }).click();
+        await userPage.getByRole('button', { name: 'Get code' }).click();
         const code = userPage.getByTestId('confirmation-code');
         await expect(code).toBeVisible({ timeout: 30_000 });
         confirmationCode = ((await code.textContent()) ?? '').trim();
@@ -928,8 +930,8 @@ test.describe('real stack browser journey (T15)', () => {
           `select id from auth.mfa_factors where user_id = $1 and status = 'verified' order by id`, [userId])).rows);
         expect(factorsBefore, 'the newly enrolled authenticator').toHaveLength(1);
         const row = stalePage.getByRole('dialog');
-        await row.getByRole('button', { name: `Check and finish removing the old authenticator for ${person.name}` }).click();
-        await expect(row).toContainText('moved on since the page loaded. Nothing was changed.', { timeout: 30_000 });
+        await row.getByRole('button', { name: `Finish removal for ${person.name}` }).click();
+        await expect(row).toContainText('This authenticator reset has moved on. Reload the Staff page.', { timeout: 30_000 });
         const after = await withDb(async (db) => ({
           factors: (await db.query<{ id: string }>(
             `select id from auth.mfa_factors where user_id = $1 and status = 'verified' order by id`, [userId])).rows,
@@ -946,19 +948,19 @@ test.describe('real stack browser journey (T15)', () => {
       await test.step('confirmation succeeds but cleanup fails: shown as failed, blocked, with a same-case retry only', async () => {
         await fault(FAULTS.deletionPlan, true);
         const row = await openActions();
-        await row.getByLabel('How you verified their identity').selectOption('SYNTHETIC_TEST_CALLBACK');
+        await row.getByLabel('Identity check').selectOption('SYNTHETIC_TEST_CALLBACK');
         await row.getByLabel('Confirmation code').fill(confirmationCode);
-        await row.getByRole('button', { name: 'Confirm and restore access' }).click();
-        await expect(staffRow(adminPage, person.email)).toContainText('Reset confirmed: removing their other authenticator apps failed', { timeout: 30_000 });
+        await row.getByRole('button', { name: 'Restore access' }).click();
+        await expect(staffRow(adminPage, person.email)).toContainText('Reset confirmed · removing other authenticators failed', { timeout: 30_000 });
         await fault(FAULTS.deletionPlan, false);
         const c = await caseRow();
         expect(c.status).toBe('completed');
         expect(c.cleanup_error).toMatch(/^plan_lookup/);
         const fresh = await openActions();
-        await expect(staffRow(adminPage, person.email)).not.toContainText('Authenticator app reset finished');
-        await expect(fresh.getByRole('button', { name: 'Start authenticator recovery' })).toHaveCount(0);
+        await expect(staffRow(adminPage, person.email)).not.toContainText('Authenticator reset done');
+        await expect(fresh.getByRole('button', { name: 'Start authenticator reset' })).toHaveCount(0);
         await expect(fresh.getByLabel('Confirmation code')).toHaveCount(0);
-        await expect(fresh.getByRole('button', { name: `Retry removing other authenticators for ${person.name}` })).toBeVisible();
+        await expect(fresh.getByRole('button', { name: `Try removal again for ${person.name}` })).toBeVisible();
         await shot(adminPage, 'cleanup-failed');
       });
 
@@ -976,13 +978,13 @@ test.describe('real stack browser journey (T15)', () => {
       await test.step('retry whose result cannot be recorded is reported as unknown, never as success', async () => {
         await fault(FAULTS.cleanupResult, true);
         const row = await openActions();
-        await row.getByRole('button', { name: `Retry removing other authenticators for ${person.name}` }).click();
-        await expect(row).toContainText('outcome is unknown', { timeout: 30_000 });
+        await row.getByRole('button', { name: `Try removal again for ${person.name}` }).click();
+        await expect(row).toContainText('the result is not known', { timeout: 30_000 });
         await fault(FAULTS.cleanupResult, false);
         const c = await caseRow();
         expect(c.cleanup_error, 'the earlier failure is still the last recorded result').toMatch(/^plan_lookup/);
         await adminPage.goto('/app/admin/staff');
-        await expect(staffRow(adminPage, person.email)).not.toContainText('Authenticator app reset finished');
+        await expect(staffRow(adminPage, person.email)).not.toContainText('Authenticator reset done');
       });
 
       await test.step('retry on the same case succeeds: an extra authenticator is removed, the new one is kept', async () => {
@@ -1006,8 +1008,8 @@ test.describe('real stack browser journey (T15)', () => {
           `select count(*)::int as n from auth.mfa_factors where user_id = $1 and status = 'verified'`, [userId])).rows[0]!.n);
         expect(before, 'the new and the extra authenticator are both verified before the retry').toBe(2);
         const row = await openActions();
-        await row.getByRole('button', { name: `Retry removing other authenticators for ${person.name}` }).click();
-        await expect(staffRow(adminPage, person.email)).toContainText('Authenticator app reset finished', { timeout: 30_000 });
+        await row.getByRole('button', { name: `Try removal again for ${person.name}` }).click();
+        await expect(staffRow(adminPage, person.email)).toContainText('Authenticator reset done', { timeout: 30_000 });
         const c = await caseRow();
         expect(c.cleanup_error).toBeNull();
         expect(c.cleanup_completed_at).not.toBeNull();

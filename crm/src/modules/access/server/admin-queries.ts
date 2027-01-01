@@ -12,13 +12,13 @@ import type { StaffLine } from '@/views/settings/people-views';
 import type { GrantLine } from '@/views/staff-views';
 
 export const PERMISSION_LABEL: Record<string, string> = {
-  'deal.read': 'View deals',
+  'deal.read': 'See Deals',
   // S-42
-  'deal.read_commercial': 'See prices and margin',
+  'deal.read_commercial': 'See prices and markup',
 };
 
 export function scopeLabel(branchName: string | undefined, entityName: string | undefined): string {
-  return branchName ? `${branchName} branch` : `Whole entity (${entityName ?? 'unknown'})`;
+  return branchName ? `${branchName} branch` : `Whole company (${entityName ?? 'unknown'})`;
 }
 
 async function lookups(staff: StaffContext) {
@@ -149,7 +149,7 @@ export async function loadGrantAdmin(staff: StaffContext) {
     .filter((g) => !g.expires_at || Date.parse(g.expires_at) > now)
     .map((g) => ({
       id: g.id,
-      staffName: name.get(g.user_id) ?? 'Unknown staff member',
+      staffName: name.get(g.user_id) ?? 'Staff not known',
       permissionLabel: PERMISSION_LABEL[g.permission_code] ?? g.permission_code,
       scopeLabel: scopeLabel(g.branch_id ? branchName.get(g.branch_id) : undefined, entityName.get(g.legal_entity_id)),
       reason: g.reason,

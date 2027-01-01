@@ -20,9 +20,9 @@ import type { PricingModel, ServicePricesCard } from './service-prices';
 
 /** New step labels (owner-approved preview). The address keys stay as today. */
 export const BOOKING_FORM_STEP_LABEL = {
-  travellers: 'Customer & passengers',
-  stay: 'Trip & services',
-  finish: 'Price & Bill To',
+  travellers: 'Customer and passengers',
+  stay: 'Trip and services',
+  finish: 'Price and Bill To',
 } as const;
 
 /**

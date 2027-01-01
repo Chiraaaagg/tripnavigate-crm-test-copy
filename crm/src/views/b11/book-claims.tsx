@@ -41,9 +41,9 @@ export const CLAIM_TONE: Record<ClaimDisplayStatus, StatusTone> = {
 
 const REPORT_BLOCK_TEXT: Record<string, string> = {
   service_items_disabled: 'Book now is switched off, so payments cannot be reported here yet.',
-  deal_not_active: 'This deal is lost or rejected in Bitrix, so new booking work is paused.',
-  finance_not_ready: 'Accounts is not set up for this company yet, so payments cannot be reported here.',
-  no_booking: 'Save the booking draft first; then you can report a payment.',
+  deal_not_active: 'This Deal is lost or rejected in Bitrix. New booking work is paused.',
+  finance_not_ready: 'Accounts is not set up for this company. Payments cannot be reported here.',
+  no_booking: 'Save the booking draft first. Then you can report a payment.',
 };
 
 /**
@@ -80,17 +80,17 @@ export function ClaimStatusPill({ status }: { status: ClaimDisplayStatus }) {
 export function ClaimsSummary({ claims }: { claims: SalesClaims }) {
   return (
     <SummaryList>
-      <SummaryRow label="Final selling total" numeric>
+      <SummaryRow label="Final selling price" numeric>
         {inr(claims.sellingTotalPaise) ?? <NotEntered />}
       </SummaryRow>
-      <SummaryRow label="Reported, not checked (not money)" numeric>
+      <SummaryRow label="Reported, not verified (not money)" numeric>
         {inr(claims.reportedPaise)}
       </SummaryRow>
-      <SummaryRow label="Checked by Accounts" numeric>
+      <SummaryRow label="Verified by Accounts" numeric>
         {inr(claims.confirmedPaise)}
       </SummaryRow>
-      <SummaryRow label="Still to pay (based on checked money)" numeric total>
-        {inr(claims.balancePaise) ?? <NotEntered>Not known until the total is entered</NotEntered>}
+      <SummaryRow label="Dues (verified money only)" numeric total>
+        {inr(claims.balancePaise) ?? <NotEntered>Not known until the total is typed</NotEntered>}
       </SummaryRow>
     </SummaryList>
   );
@@ -137,23 +137,23 @@ export function SalesClaimsPanel({
     return (
       <section aria-labelledby="bk-claims-heading" className="flex flex-col gap-3">
         <H id="bk-claims-heading" className="m-0 text-lg font-semibold text-ink">
-          Payments the customer told you about
+          Reported payments
         </H>
-        <Notice tone="locked">Reported payments are not available here yet. Tell Accounts directly until they are.</Notice>
+        <Notice tone="locked">Reported payments are not available here yet. Tell Accounts directly.</Notice>
       </section>
     );
   }
   return (
     <section aria-labelledby="bk-claims-heading" className="flex flex-col gap-4">
       <H id="bk-claims-heading" className="m-0 text-lg font-semibold text-ink">
-        Payments the customer told you about
+        Reported payments
       </H>
       {plainIntro ? (
         <p className="m-0 text-sm text-quiet">{CLAIM_PLAIN_INTRO}</p>
       ) : (
         <Notice tone="info">
           <p>{onePerson ? CLAIM_TEXT.disclaimerOnePerson : CLAIM_DISCLAIMER}</p>
-          <p>No advance is required. A Bitrix stage does not prove payment.</p>
+          <p>No advance is needed. A Bitrix stage does not prove payment.</p>
         </Notice>
       )}
       <ClaimsSummary claims={claims} />
@@ -178,7 +178,7 @@ export function SalesClaimsPanel({
 }
 
 /** The one line at the top of "Payment already received?" in Book now. */
-export const CLAIM_PLAIN_INTRO = 'Tell Accounts about money the customer already paid. It counts once Accounts checks the receipt.';
+export const CLAIM_PLAIN_INTRO = 'Tell Accounts about money the customer already paid. It counts once Accounts verifies the receipt.';
 
 function ClaimRow({
   claim,
@@ -236,7 +236,7 @@ function ClaimRow({
               <AreaField
                 id={`bk-claim-${claim.claimId}-reason`}
                 name="reason"
-                label="Why are you withdrawing this report?"
+                label="Reason for withdrawing"
                 hint="10 to 500 characters. Accounts sees it."
                 value={reason}
                 onChange={setReason}
@@ -256,7 +256,7 @@ function ClaimRow({
           ) : (
             <div>
               <Button variant="ghost" size="sm" onClick={() => setOpen(true)}>
-                Withdraw this report
+                Withdraw report
               </Button>
             </div>
           )}
@@ -314,15 +314,15 @@ function ReportClaimForm({
   });
   const fields = refusedFields(state);
   const refs: FieldRef[] = [
-    { field: 'claimMode', id: 'bk-claim-mode', label: 'How they paid' },
+    { field: 'claimMode', id: 'bk-claim-mode', label: 'Payment mode' },
     { field: 'claimAmountRupees', id: 'bk-claim-amount', label: 'Amount: rupees, not more than the final total' },
     { field: 'claimPaidOn', id: 'bk-claim-paid-on', label: 'Paid on: today or earlier (up to a year back)' },
     { field: 'claimPayerName', id: 'bk-claim-payer', label: 'Paid by' },
     { field: 'claimReference', id: 'bk-claim-reference', label: 'Reference or UTR: 6 to 40 letters, digits, / or -' },
-    { field: 'claimDestinationVersionId', id: 'bk-claim-destination', label: 'Company account that received it' },
+    { field: 'claimDestinationVersionId', id: 'bk-claim-destination', label: 'Company account' },
     { field: 'claimChequeNumber', id: 'bk-claim-cheque-number', label: 'Cheque number: 6 digits' },
     { field: 'claimChequeDate', id: 'bk-claim-cheque-date', label: 'Cheque date: within 90 days of today' },
-    { field: 'claimNote', id: 'bk-claim-note', label: 'Note: up to 500 characters' },
+    { field: 'claimNote', id: 'bk-claim-note', label: 'Remarks: up to 500 characters' },
     { field: 'claimProofFile', id: 'bk-claim-proof', label: CLAIM_PROOF_TEXT.fileRefused },
   ];
   const err = (name: string) => problemFor(fields, name, refs.find((r) => r.field === name)?.label ?? 'Check this field.');
@@ -343,19 +343,19 @@ function ReportClaimForm({
   return (
     <HandForm action={formAction} noValidate aria-labelledby="bk-claim-form-heading" className="flex flex-col gap-3">
       <h4 id="bk-claim-form-heading" className="m-0 text-base font-semibold text-ink">
-        Tell Accounts about a payment
+        Report payment
       </h4>
       {prefilled ? (
         <p role="status" className="m-0 text-sm text-copy">
           {ADVANCE_ASK_TEXT.prefilled}
         </p>
       ) : null}
-      <ResultBox result={state} fields={refs} successText={proofLine ?? 'Sent to Accounts. It is not money until Accounts checks it.'} />
+      <ResultBox result={state} fields={refs} successText={proofLine ?? 'Sent to Accounts. It is not money until Accounts verifies it.'} />
       <input type="hidden" name="dealId" value={dealId} />
       <input type="hidden" name="requestId" value={requestId} />
-      <Fieldset legend="What the customer says they paid" columns={2}>
-        <SelectField id="bk-claim-mode" name="claimMode" label="How they paid" value={v.mode} onChange={(x) => setV({ ...v, mode: x as ReceiptMode })} options={MODES.map((m) => ({ value: m, label: RECEIPT_MODE_TEXT[m] }))} error={err('claimMode')} />
-        <MoneyField id="bk-claim-amount" name="claimAmountRupees" label="Amount ₹" value={v.amount} onChange={(x) => setV({ ...v, amount: x })} error={err('claimAmountRupees')} />
+      <Fieldset legend="Reported payment" columns={2}>
+        <SelectField id="bk-claim-mode" name="claimMode" label="Payment mode" value={v.mode} onChange={(x) => setV({ ...v, mode: x as ReceiptMode })} options={MODES.map((m) => ({ value: m, label: RECEIPT_MODE_TEXT[m] }))} error={err('claimMode')} />
+        <MoneyField id="bk-claim-amount" name="claimAmountRupees" label="Amount (₹)" value={v.amount} onChange={(x) => setV({ ...v, amount: x })} error={err('claimAmountRupees')} />
         <TextField id="bk-claim-paid-on" name="claimPaidOn" label="Paid on" type="date" value={v.paidOn} onChange={(x) => setV({ ...v, paidOn: x })} error={err('claimPaidOn')} />
         <TextField id="bk-claim-payer" name="claimPayerName" label="Paid by" value={v.payer} onChange={(x) => setV({ ...v, payer: x })} error={err('claimPayerName')} maxLength={200} />
         {electronic ? (
@@ -364,10 +364,10 @@ function ReportClaimForm({
             <SelectField
               id="bk-claim-destination"
               name="claimDestinationVersionId"
-              label="Company account that received it"
+              label="Company account"
               value={v.destination}
               onChange={(x) => setV({ ...v, destination: x })}
-              options={[{ value: '', label: destinations.length === 0 ? 'No approved account for this mode' : 'Choose the account' }, ...destinations.map((d) => ({ value: d.versionId, label: d.label }))]}
+              options={[{ value: '', label: destinations.length === 0 ? 'No approved account for this mode' : 'Choose account' }, ...destinations.map((d) => ({ value: d.versionId, label: d.label }))]}
               error={err('claimDestinationVersionId')}
             />
           </>
@@ -378,7 +378,7 @@ function ReportClaimForm({
             <TextField id="bk-claim-cheque-date" name="claimChequeDate" label="Cheque date" type="date" value={v.chequeDate} onChange={(x) => setV({ ...v, chequeDate: x })} error={err('claimChequeDate')} />
           </>
         ) : null}
-        <AreaField id="bk-claim-note" name="claimNote" label="Note for Accounts" optional className="sm:col-span-2" value={v.note} onChange={(x) => setV({ ...v, note: x })} error={err('claimNote')} rows={2} maxLength={500} />
+        <AreaField id="bk-claim-note" name="claimNote" label="Remarks for Accounts" optional className="sm:col-span-2" value={v.note} onChange={(x) => setV({ ...v, note: x })} error={err('claimNote')} rows={2} maxLength={500} />
         <Field htmlFor="bk-claim-proof" label={CLAIM_PROOF_TEXT.fileLabel} optional hint={CLAIM_PROOF_TEXT.fileHint} error={fileError ?? undefined} className="sm:col-span-2">
           <input
             key={fileKey}
@@ -393,11 +393,11 @@ function ReportClaimForm({
           />
         </Field>
       </Fieldset>
-      {v.mode === 'cash' ? <Notice tone="warning">Accounts cannot accept cash above the daily limit per payer.</Notice> : null}
+      {v.mode === 'cash' ? <Notice tone="warning">Cash above the daily limit per payer is not accepted.</Notice> : null}
       {v.mode === 'cheque' ? <Notice tone="info">A cheque counts only after the bank clears it.</Notice> : null}
       <div>
         <PendingButton pendingLabel="Sending…" variant="secondary">
-          Send to Accounts
+          Report payment
         </PendingButton>
       </div>
     </HandForm>

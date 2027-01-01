@@ -28,7 +28,7 @@ export async function acceptExpenseRecordAction(_prev: Prev, formData: FormData)
     const result = await expenseRecordAccept(asRpcClient(staff.supabase), parsed.value);
     revalidatePath(EXPENSES_PATH);
     revalidatePath('/app');
-    return done('Accepted (recorded only; not approved for payment).', result);
+    return done('Accepted (recorded only, not approved for payment).', result);
   } catch (error) {
     return refused(error, 'expense');
   }
@@ -44,7 +44,7 @@ export async function returnExpenseRecordAction(_prev: Prev, formData: FormData)
     const result = await expenseRecordReturn(asRpcClient(staff.supabase), { ...parsed.value, reason: parsed.value.reason! });
     revalidatePath(EXPENSES_PATH);
     revalidatePath('/app');
-    return done('Expense record returned to the department with your reason.', result);
+    return done('Expense record returned to the desk with your reason.', result);
   } catch (error) {
     return refused(error, 'expense');
   }

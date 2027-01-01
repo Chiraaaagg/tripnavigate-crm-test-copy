@@ -73,14 +73,14 @@ describe('email sender settings', () => {
   it('builds the plain subjects and text from the contract, with the admin link and no secrets', () => {
     const down = buildAlertEmail(stopped as never, 'https://crm.example.test/app/admin/integration');
     expect(down.subject).toBe('TripNavigate CRM: Bitrix sync stopped');
-    expect(down.text).toContain('https://crm.example.test/app/admin/integration');
+    expect(down.text).toContain('Open the Bitrix connection page: https://crm.example.test/app/admin/integration');
     expect(down.text).toContain('IST');
     const up = buildAlertEmail(
       { ...stopped, kind: 'recovered', recoveredAt: '2026-10-08T09:30:00Z' } as never,
       null,
     );
     expect(up.subject).toBe('TripNavigate CRM: Bitrix sync working again');
-    expect(up.text).toContain('Bitrix sync page');
+    expect(up.text).toContain('Open the Bitrix connection page in the CRM (Settings, then Bitrix connection).');
     for (const text of [down.text, up.text, down.subject, up.subject]) {
       expect(text).not.toContain(API_KEY);
       expect(text).not.toMatch(/npm run|local:up/);

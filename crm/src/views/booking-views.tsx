@@ -40,12 +40,12 @@ type GateIssue = 'booking_disabled' | 'environment_unset';
 const GATE_ISSUES: GateIssue[] = ['booking_disabled', 'environment_unset'];
 
 export const PROOF_PRIVACY_TEXT =
-  'Proof files are visible only to the Sales owner, assigned Sales and the branch Sales Manager — never to Purchase.';
-export const INTERNAL_TASK_TEXT = 'Internal task — the hotel is not booked yet.';
+  'Only the Sales owner, assigned Sales and the Manager see proof files. Purchase never does.';
+export const INTERNAL_TASK_TEXT = 'Internal task. The hotel is not booked yet.';
 
 const EVIDENCE_STATUS_TEXT: Record<EvidenceStatus, string> = {
   stored: 'Stored',
-  pending_upload: 'Upload did not finish',
+  pending_upload: 'Upload not finished',
   failed: 'Upload failed',
   removed: 'Removed',
 };
@@ -85,31 +85,31 @@ export function HotelBookingPanel({ booking, preview }: { booking: BookingPanelV
   const notConfirmer = isDraft && booking.canEdit && booking.confirmBlockedReason === ERROR_TEXT.not_authorized;
 
   // One "Next:" line (copy G-18): lower case after "Next:", the actor after a dot.
-  const confirmers = 'the deal owner or a Sales Manager for this branch';
+  const confirmers = 'the Sales owner or a Sales Manager for this branch';
   let who: ReactNode = null;
   let next: string;
   if (state === 'confirmed') {
     if (booking.confirmed?.taskStatus === 'supplier_confirmed') {
-      next = 'Nothing waiting. Purchase recorded the supplier’s confirmation of the hotel.';
+      next = 'Nothing waiting. Purchase recorded the supplier’s hotel confirmation.';
     } else {
       who = <WhoActs roles={['Purchase']}>{booking.confirmed?.taskAssigneeName ?? 'Purchase team'}</WhoActs>;
-      next = 'Purchase arranges the hotel. Nothing has been booked with the hotel yet.';
+      next = 'Purchase arranges the hotel, and nothing is booked yet.';
     }
   } else if (state === 'none' && booking.openBlockedReason) {
     // Stage 7 / DA-29a: the Deal is lost or rejected in Bitrix; nobody can start a booking now.
-    next = 'nothing while the deal is lost or rejected in Bitrix';
+    next = 'nothing while the Deal is lost or rejected in Bitrix';
   } else if (state === 'none') {
     if (booking.canEdit) who = <WhoActs roles={['Sales']}>You</WhoActs>;
     next = booking.canEdit ? 'add the hotel details and upload the customer’s acceptance proof' : `${confirmers} adds the hotel details`;
   } else if (gateIssue) {
-    who = <WhoActs roles={['Admin']}>An admin</WhoActs>;
+    who = <WhoActs roles={['Super Admin']}>A Super Admin</WhoActs>;
     next = `${ISSUE_TEXT[gateIssue]} Your draft is saved.`;
   } else if (state === 'draft_needs_repair') {
     if (booking.canEdit) who = <WhoActs roles={['Sales']}>You</WhoActs>;
     next = !booking.canEdit
-      ? 'the deal owner, assigned Sales or a Sales Manager for this branch fixes the items listed below'
+      ? 'the Sales owner, assigned Sales or Manager fixes the items below'
       : notConfirmer
-        ? `fix the items listed below; ${confirmers} then confirms`
+        ? `fix the items listed below, then ${confirmers} confirms`
         : 'fix the items listed below, then confirm';
   } else if (booking.canConfirm) {
     who = <WhoActs roles={['Sales', 'Sales Manager']}>You</WhoActs>;
@@ -128,7 +128,7 @@ export function HotelBookingPanel({ booking, preview }: { booking: BookingPanelV
           <h2 id="booking-heading" tabIndex={-1}>
             Hotel booking
           </h2>
-          <StatusPill tone={pill.tone} glyph={pill.glyph} label="Booking status:">
+          <StatusPill tone={pill.tone} glyph={pill.glyph} label="Booking status">
             {BOOKING_STATUS_LABEL[state]}
           </StatusPill>
           <p className="next-line" data-slot="next-line">
@@ -149,7 +149,7 @@ export function HotelBookingPanel({ booking, preview }: { booking: BookingPanelV
         {state === 'confirmed' && booking.confirmed ? (
           <div className="primary-slot">
             <Link className="button" href={`/app/purchase/${booking.confirmed.taskId}`}>
-              View Purchase task
+              Open Purchase task
             </Link>
           </div>
         ) : null}
@@ -183,7 +183,7 @@ export function HotelBookingPanel({ booking, preview }: { booking: BookingPanelV
         ) : null}
         {isDraft && !booking.canEdit ? (
           <p className="note info">
-            You can read this draft. The deal owner, a Sales assignee or a Sales Manager for this branch can change it.
+            Only the Sales owner, assigned Sales or Manager can change it.
           </p>
         ) : null}
         {state === 'confirmed' ? <ConfirmedBooking booking={booking} /> : null}
@@ -228,7 +228,7 @@ export function bookingHandoff(booking: BookingPanelView, gateIssue?: GateIssue)
       label: 'Add hotel details and customer proof',
       // Stage 7: a lost or rejected Deal cannot start a booking.
       state: salesDone ? 'done' : booking.openBlockedReason ? 'blocked' : 'now',
-      detail: !salesDone && booking.openBlockedReason ? 'The deal is lost or rejected in Bitrix.' : undefined,
+      detail: !salesDone && booking.openBlockedReason ? 'The Deal is lost or rejected in Bitrix.' : undefined,
     },
     {
       roles: ['Sales', 'Sales Manager'],
@@ -237,8 +237,8 @@ export function bookingHandoff(booking: BookingPanelView, gateIssue?: GateIssue)
       detail: confirmed
         ? undefined
         : gateIssue && salesDone
-          ? 'Waiting for an admin: booking confirmation is turned off here.'
-          : 'Deal owner or the branch Sales Manager.',
+          ? 'Waiting for a Super Admin. Booking confirmation is switched off here.'
+          : 'Sales owner or a Sales Manager.',
     },
     {
       roles: ['Purchase'],
@@ -261,7 +261,7 @@ function RepairList({
 }) {
   return (
     <section aria-labelledby="repair-heading">
-      <h3 id="repair-heading">Before you can confirm</h3>
+      <h3 id="repair-heading">Before you confirm</h3>
       {issues.length === 0 ? (
         <p className="mb-0">
           <span aria-hidden="true">✓ </span>Nothing is missing.
@@ -285,7 +285,7 @@ function RepairList({
 
 /** The booking total, or why it is absent (not recorded vs hidden for this viewer). */
 export function BookingTotalValue({ sellingTotalPaise }: { sellingTotalPaise: string | null | undefined }) {
-  if (sellingTotalPaise === undefined) return <HiddenForRole hint="The deal owner or a Sales Manager can see it." />;
+  if (sellingTotalPaise === undefined) return <HiddenForRole hint="The Sales owner or a Sales Manager can see it." />;
   if (sellingTotalPaise === null) return <NotRecorded />;
   return <>{formatPaise(sellingTotalPaise)}</>;
 }
@@ -312,7 +312,7 @@ function BookingFactsList({ booking }: { booking: BookingPanelView }) {
         </dl>
       </section>
       <section aria-labelledby="facts-rooms">
-        <h3 id="facts-rooms">Rooms and travellers</h3>
+        <h3 id="facts-rooms">Rooms and passengers</h3>
         <dl className="facts">
           <dt>Rooms</dt>
           <dd>
@@ -335,7 +335,7 @@ function BookingFactsList({ booking }: { booking: BookingPanelView }) {
         </dl>
       </section>
       <section aria-labelledby="facts-money">
-        <h3 id="facts-money">Money for this booking</h3>
+        <h3 id="facts-money">Booking money</h3>
         <dl className="facts">
           <dt>{PURCHASE_BUDGET_LABEL}</dt>
           <dd>{f?.purchaseBudgetPaise ? money(f.purchaseBudgetPaise) : <NotRecorded />}</dd>
@@ -344,10 +344,10 @@ function BookingFactsList({ booking }: { booking: BookingPanelView }) {
             <BookingTotalValue sellingTotalPaise={booking.sellingTotalPaise} />
           </dd>
         </dl>
-        <p className="hint mt-1 mb-0">The deal selling price is shown separately, under the deal.</p>
+        <p className="hint mt-1 mb-0">The Deal selling price is shown separately, under the Deal.</p>
       </section>
       <section aria-labelledby="facts-notes">
-        <h3 id="facts-notes">Notes for Purchase</h3>
+        <h3 id="facts-notes">Remarks for Purchase</h3>
         <dl className="facts">
           <dt>Inclusions</dt>
           <dd className="prewrap">{f?.inclusions ?? 'None'}</dd>
@@ -377,7 +377,7 @@ function ConfirmedBooking({ booking }: { booking: BookingPanelView }) {
         </dl>
       ) : null}
       <p className="note info mt-1">
-        {c?.taskStatus === 'supplier_confirmed' ? 'Internal task — supplier confirmed.' : INTERNAL_TASK_TEXT} {ERROR_TEXT.already_confirmed}
+        {c?.taskStatus === 'supplier_confirmed' ? 'Internal task: supplier confirmed.' : INTERNAL_TASK_TEXT} {ERROR_TEXT.already_confirmed}
       </p>
       <BookingFactsList booking={booking} />
     </section>
@@ -397,7 +397,7 @@ function ProofSection({
   return (
     <section aria-labelledby={FIELD_ID.proof}>
       <h3 id={FIELD_ID.proof} tabIndex={-1}>
-        Proof the customer accepted
+        Customer acceptance proof
       </h3>
       <p className="note accent">{PROOF_PRIVACY_TEXT}</p>
       {!booking.evidenceVisible ? (

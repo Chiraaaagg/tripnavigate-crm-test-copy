@@ -24,7 +24,7 @@ const REFUSAL_TEXT: Record<BitrixRefreshRefusal, string> = {
   refresh_too_soon: 'The Deal was read a moment ago. Try again in a few seconds.',
   refresh_switched_off: 'Reading trip details from Bitrix is switched off, so nothing was read. Ask the Super Admin.',
   refresh_not_bitrix_deal: 'This Deal did not come from Bitrix, so there is nothing to read.',
-  bitrix_unavailable: 'Bitrix did not answer, so nothing changed here. Try again in a minute.',
+  bitrix_unavailable: 'Bitrix did not answer, so try again in a minute.',
   bitrix_deal_not_found: 'Bitrix could not find this Deal, so nothing changed here. Check the Deal in Bitrix.',
 };
 
@@ -59,7 +59,7 @@ export function RefreshDialog({
       if (r.ok) {
         onOpenChange(false);
         router.refresh();
-        toast(r.message || (r.data?.outcome === 'unchanged' ? 'Read from the Bitrix Deal. Nothing had changed.' : 'Updated from the Bitrix Deal.'));
+        toast(r.message || (r.data?.outcome === 'unchanged' ? 'Read from Bitrix. Nothing had changed.' : 'Updated from the Bitrix Deal.'));
         return;
       }
       const text = r.message || REFUSAL_TEXT[r.code as BitrixRefreshRefusal] || UNKNOWN_OUTCOME_TEXT;
@@ -90,19 +90,19 @@ export function RefreshDialog({
         }}
       >
         <DialogHeader>
-          <DialogTitle className="text-lg">Correct trip details in Bitrix</DialogTitle>
+          <DialogTitle className="text-lg">Correct in Bitrix</DialogTitle>
         </DialogHeader>
         <DialogBody className="flex flex-col gap-3.5">
-          <p className="m-0">Dates, destination and the number of travellers come from the Bitrix Deal. They change only there, so the booking and the Deal never disagree.</p>
+          <p className="m-0">Dates, destination and passenger count come from the Bitrix Deal. They change only there, so booking and Deal always match.</p>
           <ol className="m-0 flex flex-col gap-1.5 pl-5">
-            <li>Open the Deal in Bitrix and change the wrong value (for example, travellers from 1 to 2).</li>
+            <li>Open the Deal in Bitrix and change the wrong value.</li>
             <li>
-              Come back here and press <b>Refresh from Bitrix now</b>. The new values show at once; no waiting for the next update.
+              Come back and press <b>Refresh from Bitrix</b>. The new values show at once.
             </li>
           </ol>
           <div className="flex gap-2.5 rounded-control border border-line bg-wash px-3.5 py-3 text-sm text-copy">
             <Lock aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-quiet" />
-            <p className="m-0">Names you already typed stay. A new passenger row appears for each extra traveller.</p>
+            <p className="m-0">Names you typed stay, and each extra passenger gets a new row.</p>
           </div>
           {problem ? (
             <p role="alert" className="m-0 rounded-control border border-status-danger-line bg-status-danger-tint px-3.5 py-3 text-sm text-status-danger-strong">
@@ -115,14 +115,14 @@ export function RefreshDialog({
           {dealHref ? (
             <a href={dealHref} target="_blank" rel="noopener noreferrer" className={cn(buttonVariants({ variant: 'secondary' }))}>
               <ExternalLink aria-hidden="true" />
-              Open the Deal in Bitrix
-              <span className="sr-only"> (opens in a new tab)</span>
+              Open in Bitrix
+              <span className="sr-only"> (new tab)</span>
             </a>
           ) : null}
           {refresh ? (
             <Button variant="primary" loading={busy} onClick={() => void run()}>
               {busy ? null : <RefreshCw aria-hidden="true" />}
-              {busy ? 'Refreshing…' : 'Refresh from Bitrix now'}
+              {busy ? 'Refreshing…' : 'Refresh from Bitrix'}
             </Button>
           ) : null}
         </DialogFooter>

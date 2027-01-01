@@ -57,13 +57,13 @@ export function workspaceChips(ws: FlightWorkspace, money?: FlightMoney | null |
 /** "Next:" text (lower case after "Next:"). */
 export function flightNextText(ws: FlightWorkspace): string {
   if (ws.status.code === 'done') return 'Nothing waiting.';
-  if (!ws.assignee.name && !ws.assignee.isYou) return ws.canTake ? 'take these flights' : 'the Flight team takes these flights. You can follow them here';
-  if (!ws.assignee.isYou) return ws.canReassign ? `${ws.assignee.name} works on these flights. You can follow them here or move them to another colleague` : `${ws.assignee.name} works on these flights`;
+  if (!ws.assignee.name && !ws.assignee.isYou) return ws.canTake ? 'take task' : 'Flight takes these flights. You can follow them here';
+  if (!ws.assignee.isYou) return ws.canReassign ? `${ws.assignee.name} works on these flights. You can follow them here or move them to a colleague` : `${ws.assignee.name} works on these flights`;
   if (ws.flights.some((f) => f.bookingChanged)) return 'review the booking change Sales sent, then apply it';
-  if (ws.flights.some((f) => f.changes.some((c) => c.status === 'pending'))) return ws.dealKind === 'package' ? 'wait for Sales to decide the flight change, then confirm tickets' : 'confirm each traveller’s ticket';
-  if (ws.status.code === 'in_progress') return 'confirm each traveller’s ticket';
+  if (ws.flights.some((f) => f.changes.some((c) => c.status === 'pending'))) return ws.dealKind === 'package' ? 'wait for Sales to decide the flight change, then confirm tickets' : 'confirm each passenger’s ticket';
+  if (ws.status.code === 'in_progress') return 'confirm each passenger’s ticket';
   if (ws.canComplete) return 'mark the flight done';
-  return 'finish the steps listed under “Finish this flight”';
+  return 'finish the steps listed under “Finish flight”';
 }
 
 /**
@@ -78,7 +78,7 @@ function nextButton(ws: FlightWorkspace, tab: string, base: string): NextButton 
   const go = (label: string, anchor: string): NextButton => (tab === 'work' ? { label, jumpTo: anchor } : { label, href: `${base}?tab=work#${anchor}` });
   if (changed) return go('Review booking change', `booking-changed-${changed.taskId}`);
   if (ws.status.code === 'in_progress') return tab === 'work' ? undefined : go('Confirm tickets', 'itinerary');
-  return tab === 'work' ? undefined : go('Finish this flight', 'finish');
+  return tab === 'work' ? undefined : go('Finish flight', 'finish');
 }
 
 export interface FlightWorkspaceProps {
@@ -111,7 +111,7 @@ export function FlightWorkspacePage(p: FlightWorkspaceProps) {
   const { ws, tabs } = p;
   const base = `/app/flight/deals/${ws.dealId}`;
   const current = tabs.current;
-  const taken = ws.assignee.isYou ? 'You' : (ws.assignee.name ?? 'Not taken yet');
+  const taken = ws.assignee.isYou ? 'You' : (ws.assignee.name ?? 'Not taken');
   const button = nextButton(ws, current, base);
   const facts = workspaceChips(ws, p.money).map((c) => c.text).join(' · ');
   return (

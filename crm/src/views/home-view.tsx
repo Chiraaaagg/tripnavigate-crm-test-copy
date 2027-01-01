@@ -84,14 +84,14 @@ export interface HomeRoles {
 /** No role applies (start from this when building HomeRoles by hand, e.g. in the preview gallery). */
 export const NO_HOME_ROLES: HomeRoles = { bookings: false, branchManager: false, purchase: false, flight: false, visa: false, accounts: false };
 
-export const MY_WORK_UNAVAILABLE_TEXT = 'Counts unavailable. Reload; nothing is affected.';
+export const MY_WORK_UNAVAILABLE_TEXT = 'Counts did not load. Reload the page. Nothing else is affected.';
 export const NOTHING_NEEDS_YOU_TEXT = 'Nothing needs you right now';
 
 type QueueRole = Exclude<keyof HomeRoles, 'branchManager' | 'quotations'>;
 
 /** Where the combined "waiting" count leads when only one role adds to it. */
 const WAITING_BY_ROLE: Record<QueueRole, { label: string; href: string; action: string; icon: LucideIcon }> = {
-  bookings: { label: HOME_ROW_LABEL.drafts, href: '/app/deals', action: 'Open deals', icon: Hourglass },
+  bookings: { label: HOME_ROW_LABEL.drafts, href: '/app/deals', action: 'Open Deals', icon: Hourglass },
   purchase: { label: HOME_ROW_LABEL.purchaseQueue, href: '/app/purchase', action: 'Open Purchase tasks', icon: ClipboardList },
   flight: { label: HOME_ROW_LABEL.flightQueue, href: '/app/flight', action: 'Open Flight tasks', icon: Plane },
   visa: { label: HOME_ROW_LABEL.visaQueue, href: '/app/visa', action: 'Open Visa and passport tasks', icon: Stamp },
@@ -169,8 +169,8 @@ export function homeRows(counts: MyWorkCounts, roles: HomeRoles, dealsWork?: Hom
   }
   if (roles.bookings) {
     rows.push(
-      { key: 'returnedToMe', label: HOME_ROW_LABEL.returnedToMe, count: counts.returnedToMe, href: deals('returned'), action: 'Open deals', icon: Undo2 },
-      { key: 'intakeNeeded', label: HOME_ROW_LABEL.intakeNeeded, count: counts.intakeNeeded, href: deals('needs_booking'), action: 'Open deals', icon: Briefcase },
+      { key: 'returnedToMe', label: HOME_ROW_LABEL.returnedToMe, count: counts.returnedToMe, href: deals('returned'), action: 'Open Deals', icon: Undo2 },
+      { key: 'intakeNeeded', label: HOME_ROW_LABEL.intakeNeeded, count: counts.intakeNeeded, href: deals('needs_booking'), action: 'Open Deals', icon: Briefcase },
     );
   }
   if (roles.accounts && num(counts.claimsToProcess)) {
@@ -239,22 +239,22 @@ export function supplierMoneyRows(counts: SupplierMoneyHomeCounts, roles: HomeRo
  */
 export function flightRows(counts: FlightHomeCounts | null | undefined, _money: SupplierMoneyHomeCounts | null | undefined, roles: HomeRoles): HomeRow[] {
   const rows: HomeRow[] = [];
-  const add = (key: HomeRow['key'], count: unknown, label: string, href: string, action: string, icon: LucideIcon) => {
-    if (typeof count === 'number') rows.push({ key, label, count, href, action, icon });
+  const add = (key: HomeRow['key'], count: unknown, label: string, href: string, action: string, icon: LucideIcon, opensOne = false) => {
+    if (typeof count === 'number') rows.push({ key, label, count, href, action, opensOne, icon });
   };
   if (roles.flight && counts) {
     add('flightDealsNotTaken', counts.flightDealsNotTaken, HOME_ROW_LABEL.flightTasksNew, '/app/flight?show=not_taken', 'Open Flight tasks', Plane);
     add('flightDealsMine', counts.flightDealsMine, HOME_ROW_LABEL.flightTasksMine, '/app/flight?show=mine', 'Open my Flight tasks', Plane);
-    add('flightBookingChanged', counts.flightBookingChanged, HOME_ROW_LABEL.flightBookingChanged, '/app/flight?show=mine&only=booking_changed', 'Open flights with a booking change', RefreshCw);
-    add('flightChangesDecided', counts.flightChangesDecided, 'Change decisions to see', '/app/flight?show=mine&only=change_decision', 'Open flights with a decision', ListChecks);
-    if ((counts.flightTravellersNamed ?? 0) > 0) add('flightTravellersNamed', counts.flightTravellersNamed, 'Travellers Sales has named', '/app/flight?show=mine', 'Open my flights', UserPlus);
-    add('flightReadyToFinish', counts.flightReadyToFinish, HOME_ROW_LABEL.flightReadyToFinish, '/app/flight?show=mine&only=ready', 'Open flights ready to mark done', ClipboardCheck);
+    add('flightBookingChanged', counts.flightBookingChanged, HOME_ROW_LABEL.flightBookingChanged, '/app/flight?show=mine&only=booking_changed', 'Open changed flights', RefreshCw);
+    add('flightChangesDecided', counts.flightChangesDecided, 'Change decisions to check', '/app/flight?show=mine&only=change_decision', 'Open decided flights', ListChecks);
+    if ((counts.flightTravellersNamed ?? 0) > 0) add('flightTravellersNamed', counts.flightTravellersNamed, 'Passengers Sales has named', '/app/flight?show=mine', 'Open my flights', UserPlus);
+    add('flightReadyToFinish', counts.flightReadyToFinish, HOME_ROW_LABEL.flightReadyToFinish, '/app/flight?show=mine&only=ready', 'Open ready flights', ClipboardCheck);
   }
   if (roles.bookings && counts) {
     // One Deal behind the row: open it on its Services tab (the approval card / the travellers notice); else the Deals list.
     const deal = (id: string | null | undefined) => (id ? `/app/deals/${id}?tab=services` : '/app/deals');
-    add('salesFlightChangesToDecide', counts.salesFlightChangesToDecide, 'Flight changes waiting for your approval', deal(counts.salesFlightChangesToDecideDealId), counts.salesFlightChangesToDecideDealId ? 'Open the deal' : 'Open deals', Plane);
-    add('salesTravellersToName', counts.salesTravellersToName, 'Travellers to name for flights', deal(counts.salesTravellersToNameDealId), counts.salesTravellersToNameDealId ? 'Open the deal' : 'Open deals', ListChecks);
+    add('salesFlightChangesToDecide', counts.salesFlightChangesToDecide, 'Flight changes waiting for your approval', deal(counts.salesFlightChangesToDecideDealId), counts.salesFlightChangesToDecideDealId ? 'Open Deal' : 'Open Deals', Plane, !!counts.salesFlightChangesToDecideDealId);
+    add('salesTravellersToName', counts.salesTravellersToName, 'Passengers to name for flights', deal(counts.salesTravellersToNameDealId), counts.salesTravellersToNameDealId ? 'Open Deal' : 'Open Deals', ListChecks, !!counts.salesTravellersToNameDealId);
   }
   return rows;
 }
@@ -272,18 +272,18 @@ export function visaRows(counts: VisaHomeCounts | null | undefined, roles: HomeR
   if (!counts) return [];
   const rows: HomeRow[] = [];
   const task = (id: string | null | undefined) => (id ? `/app/visa/${id}?tab=work` : '/app/visa?show=mine');
-  const add = (key: keyof typeof VISA_HOME_ROW_LABEL, href: string, action: string, icon: LucideIcon) => {
+  const add = (key: keyof typeof VISA_HOME_ROW_LABEL, href: string, action: string, icon: LucideIcon, opensOne: boolean) => {
     const count = counts[key];
-    if (typeof count === 'number') rows.push({ key, label: VISA_HOME_ROW_LABEL[key], count, href, action, icon });
+    if (typeof count === 'number') rows.push({ key, label: VISA_HOME_ROW_LABEL[key], count, href, action, opensOne, icon });
   };
   if (roles.visa) {
-    add('visaApplicantsWaitingResult', task(counts.visaApplicantsWaitingResultTaskId), counts.visaApplicantsWaitingResultTaskId ? 'Open the task' : 'Open my tasks', Hourglass);
-    add('visaHandoverPending', task(counts.visaHandoverPendingTaskId), counts.visaHandoverPendingTaskId ? 'Open the task' : 'Open my tasks', ClipboardCheck);
-    add('visaTravellerChanged', task(counts.visaTravellerChangedTaskId), counts.visaTravellerChangedTaskId ? 'Open the task' : 'Open my tasks', RefreshCw);
+    add('visaApplicantsWaitingResult', task(counts.visaApplicantsWaitingResultTaskId), counts.visaApplicantsWaitingResultTaskId ? 'Open task' : 'Open my tasks', Hourglass, !!counts.visaApplicantsWaitingResultTaskId);
+    add('visaHandoverPending', task(counts.visaHandoverPendingTaskId), counts.visaHandoverPendingTaskId ? 'Open task' : 'Open my tasks', ClipboardCheck, !!counts.visaHandoverPendingTaskId);
+    add('visaTravellerChanged', task(counts.visaTravellerChangedTaskId), counts.visaTravellerChangedTaskId ? 'Open task' : 'Open my tasks', RefreshCw, !!counts.visaTravellerChangedTaskId);
   }
   if (roles.bookings) {
     const deal = counts.salesVisaResultsDealId;
-    add('salesVisaResultsToSee', deal ? `/app/deals/${deal}?tab=services#visa-results` : '/app/deals', deal ? 'Open the deal' : 'Open deals', Stamp);
+    add('salesVisaResultsToSee', deal ? `/app/deals/${deal}?tab=services#visa-results` : '/app/deals', deal ? 'Open Deal' : 'Open Deals', Stamp, !!deal);
   }
   return rows;
 }
@@ -309,7 +309,8 @@ export function purchaseChangeRows(counts: PurchaseChangeHomeCounts | null | und
       count: counts.purchaseBookingChanged,
       // QF: a changed booking can be on a confirmed task, which Mine leaves out; without a task id open All.
       href: id ? `/app/purchase/${id}` : '/app/purchase?show=all',
-      action: id ? 'Open the oldest' : 'Open Purchase tasks',
+      action: id ? 'Open oldest' : 'Open Purchase tasks',
+      opensOne: !!id,
       icon: RefreshCw,
     });
   }
@@ -322,6 +323,7 @@ export function purchaseChangeRows(counts: PurchaseChangeHomeCounts | null | und
       count: counts.purchasePretourDue,
       href: id ? PRETOUR_TEXT.homeTaskHref(id) : PRETOUR_TEXT.homeMineHref,
       action: id ? PRETOUR_TEXT.homeOpenTask : PRETOUR_TEXT.homeOpenMine,
+      opensOne: !!id,
       icon: CalendarCheck,
     });
   }
@@ -335,7 +337,7 @@ export function purchaseChangeRows(counts: PurchaseChangeHomeCounts | null | und
  */
 function primaryAction(roles: HomeRoles, adminPrimary: { href: string; label: string } | undefined, open: (href: string) => boolean): { href: string; label: string } {
   const candidates: Array<{ href: string; label: string } | false | undefined> = [
-    roles.bookings && { href: '/app/deals', label: 'Go to deals' },
+    roles.bookings && { href: '/app/deals', label: 'Open Deals' },
     roles.visa && { href: '/app/visa', label: 'Open Visa and passport tasks' },
     roles.purchase && { href: '/app/purchase', label: 'Open Purchase tasks' },
     roles.flight && { href: '/app/flight', label: 'Open Flight tasks' },
@@ -345,7 +347,7 @@ function primaryAction(roles: HomeRoles, adminPrimary: { href: string; label: st
   ];
   const first = candidates.find((c): c is { href: string; label: string } => !!c && open(c.href));
   // Deals is in every person's menu (sections.ts), so it is always a safe last choice.
-  return first ?? { href: '/app/deals', label: 'Go to deals' };
+  return first ?? { href: '/app/deals', label: 'Open Deals' };
 }
 
 /**
@@ -502,7 +504,7 @@ function WhatNeedsYou({ counts, rows }: { counts: MyWorkCounts | null; rows: Hom
         </Notice>
       ) : waiting.length === 0 ? (
         <Card data-tour="home-needs-you-empty">
-          <EmptyState icon={Sparkles} title={NOTHING_NEEDS_YOU_TEXT} description="New work appears here when it is assigned to you." />
+          <EmptyState icon={Sparkles} title={NOTHING_NEEDS_YOU_TEXT} description="New work assigned to you shows here." />
         </Card>
       ) : (
         <Card className="overflow-hidden" data-tour="home-needs-you">

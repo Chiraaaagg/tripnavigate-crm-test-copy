@@ -1,5 +1,5 @@
 import 'server-only';
-import { revalidatePath } from 'next/cache';
+import { refresh } from 'next/cache';
 import { VisaCommandError } from '../commands';
 import {
   type VisaActionResult,
@@ -46,13 +46,13 @@ export function withClosure(base: string, closed: boolean, taskCompleted: boolea
   return base;
 }
 
-/** Every page that shows a visa task: queue, task page, the Deal page, Home (and Accounts for fees). */
-export function revalidateVisa(taskId: string | null, dealId: string | null, opts: { accounts?: boolean } = {}): void {
-  revalidatePath('/app/visa');
-  if (taskId) revalidatePath(`/app/visa/${taskId}`);
-  else revalidatePath('/app/visa/[taskId]', 'page');
-  if (dealId) revalidatePath(`/app/deals/${dealId}`);
-  else revalidatePath('/app/deals/[id]', 'page');
-  revalidatePath('/app');
-  if (opts.accounts) revalidatePath('/app/accounts/expenses');
-}
+/**
+ * Shows the person their own change: the page they are on is drawn again in
+ * this action's answer, and every page this browser visited (queue, task,
+ * Deal, Home, Accounts) is read again when opened. See refreshAfterChange in
+ * src/modules/fulfilment/server/actions.ts for why this is not
+ * revalidatePath(). The parameters say what changed; refresh() needs none.
+ */
+export const revalidateVisa: (taskId: string | null, dealId: string | null, opts?: { accounts?: boolean }) => void = () => {
+  refresh();
+};

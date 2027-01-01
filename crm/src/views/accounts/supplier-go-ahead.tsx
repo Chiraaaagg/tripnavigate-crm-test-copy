@@ -32,16 +32,16 @@ export function parseGoAheadTab(raw: string | string[] | undefined): GoAheadTab 
 
 const STATUS: Record<GoAheadRequestStatus, { tone: 'warning' | 'success' | 'danger' | 'neutral'; icon: typeof Hourglass; text: string }> = {
   pending: { tone: 'warning', icon: Hourglass, text: 'Waiting for Accounts' },
-  approved: { tone: 'success', icon: CircleCheck, text: 'Go-ahead given' },
+  approved: { tone: 'success', icon: CircleCheck, text: 'Hotel approved' },
   returned: { tone: 'danger', icon: CircleX, text: 'Returned to Purchase' },
-  superseded: { tone: 'neutral', icon: RefreshCw, text: 'Replaced by a newer booking request' },
+  superseded: { tone: 'neutral', icon: RefreshCw, text: 'Replaced by newer request' },
 };
 
 const REVIEW: Record<AccountsGoAheadRow['bookingReviewStatus'], { tone: 'success' | 'warning' | 'danger' | 'neutral'; text: string }> = {
-  approved: { tone: 'success', text: 'Booking review approved' },
-  pending: { tone: 'warning', text: 'Booking review not decided yet' },
-  returned: { tone: 'danger', text: 'Booking review returned to Sales' },
-  missing: { tone: 'neutral', text: 'Booking review not sent yet' },
+  approved: { tone: 'success', text: 'Package approved' },
+  pending: { tone: 'warning', text: 'Package approval not decided' },
+  returned: { tone: 'danger', text: 'Package returned to Sales' },
+  missing: { tone: 'neutral', text: 'Package not sent yet' },
 };
 
 function stay(row: AccountsGoAheadRow): string {
@@ -67,13 +67,13 @@ export function AccountsGoAheadPage({
     <div className="font-sans text-base text-copy">
       <PageHeader
         eyebrow="Accounts"
-        title="Hotel go-ahead requests"
-        description="Purchase asks for the go-ahead when it sends a hotel booking request. Give it only when the booking review for that version is approved. A go-ahead is not a payment."
+        title="Hotel approvals"
+        description="Approve a hotel only when its package is approved for that version. An approval here is not a payment."
       />
       {/* The page loads every request, so the waiting count is known here. */}
       <MoneyOutTabs viewer={sectionViewer} currentHref="/app/accounts/go-ahead" counts={{ '/app/accounts/go-ahead': toCheck.length }} />
       <ListTabs
-        label="Go-ahead request filters"
+        label="Hotel approval filters"
         basePath="/app/accounts/go-ahead"
         current={tab}
         defaultTab="to_check"
@@ -85,11 +85,11 @@ export function AccountsGoAheadPage({
       {shown.length === 0 ? (
         <ListEmpty
           icon={ListChecks}
-          title={tab === 'to_check' ? 'Nothing to check' : 'No go-ahead requests yet'}
-          description={tab === 'to_check' ? 'No hotel booking request is waiting for your go-ahead.' : 'Requests appear when Purchase sends a hotel booking request.'}
+          title={tab === 'to_check' ? 'Nothing to check' : 'No hotel approvals yet'}
+          description={tab === 'to_check' ? 'No hotel booking request waits for your approval.' : 'Requests show once Purchase sends a hotel request.'}
         />
       ) : (
-        <ItemList label="Hotel go-ahead requests, newest first">
+        <ItemList label="Hotel approvals, newest first">
           {shown.map((r) => (
             <GoAheadItem key={r.requestId} row={r} decideAction={decideAction} />
           ))}
@@ -114,7 +114,7 @@ function GoAheadItem({ row, decideAction }: { row: AccountsGoAheadRow; decideAct
       title={row.itemTitle}
       status={
         <>
-          <Status tone={s.tone} icon={s.icon} label="Go-ahead">
+          <Status tone={s.tone} icon={s.icon} label="Hotel approval">
             {s.text}
           </Status>
           <Status tone={review.tone}>
@@ -137,8 +137,8 @@ function GoAheadItem({ row, decideAction }: { row: AccountsGoAheadRow; decideAct
       {/* Accounts phase 3 (9.3, Addendum L2): what Purchase and the Manager see about the rate contract. */}
       <CostContractNotice row={row} />
       {pending && !row.current ? (
-        <Notice tone="warning" title="The booking or the final rate changed after this request">
-          <p>Nothing to decide here. Purchase sends the booking request again for the new version, which replaces this one.</p>
+        <Notice tone="warning" title="Booking or rate changed">
+          <p>Nothing to decide here. Purchase sends the request again for the new version.</p>
         </Notice>
       ) : null}
       {pending && (row.canDecide || row.current) ? (
@@ -149,8 +149,8 @@ function GoAheadItem({ row, decideAction }: { row: AccountsGoAheadRow; decideAct
           approveLabel={PURCHASE_BUILD_TEXT.goAheadApproveLabel}
           help="Approves this hotel at this final rate for this booking version only. Nothing is paid."
           ret={{
-            title: `Return the go-ahead request for ${row.dealReference} to Purchase?`,
-            effect: `It goes back to ${row.requestedByName ?? 'the Purchase colleague'} with your reason. No go-ahead is given and nothing is paid.`,
+            title: `Return request for ${row.dealReference} to Purchase?`,
+            effect: `Returns to ${row.requestedByName ?? 'the Purchase colleague'} with your reason, and nothing is approved or paid.`,
             confirmLabel: PURCHASE_BUILD_TEXT.goAheadReturnLabel,
           }}
           approveBlockedReason={

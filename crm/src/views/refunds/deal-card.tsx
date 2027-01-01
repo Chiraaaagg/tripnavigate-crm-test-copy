@@ -39,7 +39,7 @@ export function DealRefundsCard({
           </CardHeader>
           <CardBody>
             <Notice tone="warning" role="status">
-              <p>The refunds could not be loaded just now. Nothing was changed. Reload the page.</p>
+              <p>Refunds did not load. Nothing was changed. Reload the page.</p>
             </Notice>
           </CardBody>
         </section>
@@ -76,36 +76,36 @@ export function DealRefundsCard({
         </CardHeader>
         <CardBody className="flex flex-col gap-5">
           {!r.enabled ? (
-            <Notice tone="info" title="Refunds are not switched on yet">
-              <p>Refund requests start once a Super Admin switches refunds on in Settings · Accounts.</p>
+            <Notice tone="info" title="Refunds are off">
+              <p>Refund requests start once a Super Admin switches refunds on.</p>
             </Notice>
           ) : null}
           {r.cancellation && !cancelled ? (
-            <Notice tone="info" title="Trip cancellation not approved yet">
-              <p>A cancellation refund can be asked for once the branch Manager approves the trip cancellation.</p>
+            <Notice tone="info" title="Cancellation not approved">
+              <p>Ask for a cancellation refund after the Manager approves the cancellation.</p>
             </Notice>
           ) : null}
           {BigInt(r.heldPaise) < 0n ? (
-            <Notice tone="warning" title="Customer owes after a reversed payment">
-              <p>A verified payment was reversed after money went back to the customer, so the money held is below zero. No refund can be asked for until the customer pays the difference.</p>
+            <Notice tone="warning" title="Customer owes money">
+              <p>Money held is below ₹0 after a reversed payment. No refund until the customer pays the difference.</p>
             </Notice>
           ) : null}
           <dl className="m-0 grid grid-cols-2 gap-x-4 gap-y-2 sm:grid-cols-4">
             <Fig label="Money held (verified)" value={inr(r.heldPaise)} />
-            {r.basisTotalPaise !== null ? <Fig label={cancelled ? 'Booking total before cancellation' : 'Booking total'} value={inr(r.basisTotalPaise)} /> : null}
-            {r.chargesKeptPaise !== null ? <Fig label="Supplier and airline charges kept" value={inr(r.chargesKeptPaise)} /> : null}
-            <Fig label={cancelled ? 'Most that can be refunded, before the customer charge' : 'Most that can be refunded now'} value={inr(r.maxRefundPaise)} strong />
+            {r.basisTotalPaise !== null ? <Fig label={cancelled ? 'Total before cancellation' : 'Booking total'} value={inr(r.basisTotalPaise)} /> : null}
+            {r.chargesKeptPaise !== null ? <Fig label="Charges (suppliers and airlines)" value={inr(r.chargesKeptPaise)} /> : null}
+            <Fig label={cancelled ? 'Maximum refund (before customer charge)' : 'Maximum refund now'} value={inr(r.maxRefundPaise)} strong />
           </dl>
 
           {r.canRequest ? (
             <div className="flex flex-col gap-1">
               <DialogAction
-                buttonLabel="Ask for a refund"
+                buttonLabel="Ask for refund"
                 buttonVariant="primary"
                 blockedReason={requestBlock}
-                title="Ask for a refund"
-                description="The branch Manager approves the exact amounts first. Accounts then pay it out (or it stays as customer credit)."
-                primaryLabel="Send to the Manager"
+                title="Ask for refund"
+                description="The Manager approves the exact amounts first. Accounts then pays it, or it stays as customer credit."
+                primaryLabel="Send to Manager"
                 pendingLabel="Sending…"
                 action={actions?.request}
                 fields={{ dealId: r.dealId }}
@@ -123,7 +123,7 @@ export function DealRefundsCard({
               Refund requests
             </h3>
             {r.requests.length === 0 ? (
-              <p className="m-0 text-copy">{r.canRequest ? 'No refund asked for yet.' : 'No refund asked for yet. The Sales owner asks; the branch Manager approves; Accounts pay out.'}</p>
+              <p className="m-0 text-copy">{r.canRequest ? 'No refund asked for yet.' : 'No refund asked for yet. The Sales owner asks, the Manager approves, and Accounts pays.'}</p>
             ) : (
               r.requests.map((q) => <RefundRequestBlock key={q.id} r={q} deal={r} dealId={r.dealId} actions={actions} today={today} open={preview?.open} viewer={r.viewer} />)
             )}
@@ -132,7 +132,7 @@ export function DealRefundsCard({
           {r.supplierRefunds && (r.viewer === 'accounts' || r.viewer === 'manager') ? (
             <section aria-labelledby="refunds-supplier" className="flex flex-col gap-3">
               <h3 id="refunds-supplier" className="m-0 text-base font-semibold text-ink">
-                Refunds expected from suppliers
+                Supplier refunds expected
               </h3>
               {supplierLines.length === 0 ? (
                 <p className="m-0 text-copy">No supplier, airline or visa-fee refund is expected.</p>

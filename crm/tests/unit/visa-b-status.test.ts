@@ -4,6 +4,7 @@ import { VISA_ERROR_STATES, VISA_ERROR_TEXT, visaNotReadyText } from '@/modules/
 import { DealVisaHistorySchema, VisaApplicantSchema, VisaCostSummarySchema, VisaHomeCountsSchema, VisaQueueTaskSchema, VisaWorkspaceSchema } from '@/modules/visa/dto';
 import {
   parseVisaQueueShow,
+  visaAddedAfterCompletionText,
   visaApplicantChips,
   visaDealHistoryTitle,
   visaHandoverCell,
@@ -12,7 +13,9 @@ import {
   visaQueueCounts,
   visaQueueFilter,
   visaStepViews,
+  visaTaskStatusText,
 } from '@/modules/visa/status';
+import { statusWords } from '@/views/visa/bits';
 import { feePaidByText } from '@/views/visa/labels';
 import { visaRowNext } from '@/views/visa/queue';
 import type { VisaWorkspace } from '@/views/visa/types';
@@ -100,7 +103,7 @@ describe('DTO allowlists', () => {
       truncated: false,
     });
     expect(h.events.map((e) => [e.kind, e.clubSize, e.note])).toEqual([['applied', 3, null], ['rejected', null, 'Synthetic reason']]);
-    expect(visaDealHistoryTitle(h.events[0]!)).toBe('Applied together: 3 travellers');
+    expect(visaDealHistoryTitle(h.events[0]!)).toBe('Applied together: 3 passengers');
     expect(visaDealHistoryTitle(h.events[1]!)).toBe('Visa rejected');
   });
 
@@ -129,14 +132,38 @@ describe('display words', () => {
       { key: 'handover', label: 'Handover', met: 0, of: 1, done: false },
     ]);
     expect(views.map((s) => [s.state, s.word])).toEqual([
-      ['done', 'Completed'], ['current', '2 of 4'], ['pending', 'Pending'], ['pending', 'Pending'], ['pending', 'Pending'],
+      ['done', 'Done'], ['current', '2 of 4'], ['pending', 'Not started'], ['pending', 'Not started'], ['pending', 'Not started'],
     ]);
     expect(visaStepViews([{ key: 'take', label: 'Task taken', met: 0, of: 1, done: false }])[0]!.word).toBe('Now');
   });
 
+  it('task status: the app’s word of the code and step wins over the database’s text', () => {
+    const cases = [
+      [{ code: 'not_taken', step: null, text: 'Database words' }, 'Not taken'],
+      [{ code: 'in_progress', step: 'ready', text: 'Documents and date pending' }, 'Waiting for documents and date'],
+      [{ code: 'in_progress', step: 'applied', text: 'Database words' }, 'Not applied yet'],
+      [{ code: 'in_progress', step: 'decision', text: 'Database words' }, 'Waiting for decision'],
+      [{ code: 'in_progress', step: 'handover', text: 'Handover pending' }, 'Handover not done'],
+      [{ code: 'completed', step: null, text: 'Completed' }, 'Done'],
+      // No word for this step: the database's text shows.
+      [{ code: 'in_progress', step: null, text: 'In progress' }, 'In progress'],
+      [{ code: 'in_progress', step: 'new_step', text: 'Words of a newer database' }, 'Words of a newer database'],
+    ] as const;
+    for (const [status, word] of cases) {
+      expect(visaTaskStatusText(status as never), status.text).toBe(word);
+      expect(statusWords(status as never), status.text).toBe(word);
+    }
+  });
+
+  it('passengers added after completion: one and several', () => {
+    expect(visaAddedAfterCompletionText(0)).toBeNull();
+    expect(visaAddedAfterCompletionText(1)).toBe('1 passenger added after completion has no visa application');
+    expect(visaAddedAfterCompletionText(3)).toBe('3 passengers added after completion have no visa application');
+  });
+
   it('applicant chips and visa line', () => {
     expect(visaApplicantChips(applicant({ ready: true, notReady: [] }))).toEqual(['Ready']);
-    expect(visaApplicantChips(applicant({ removed: true, travellerChanged: { was: 'A', now: 'B' } }))).toEqual(['Not applied', 'Removed from the booking', 'Traveller changed']);
+    expect(visaApplicantChips(applicant({ removed: true, travellerChanged: { was: 'A', now: 'B' } }))).toEqual(['Not applied', 'Removed from the booking', 'Passenger changed']);
     // Declutter: without the removed passport tick nothing is said about the passport.
     expect(visaLineText(applicant(), 'visa')).toBe('Sticker visa · Jurisdiction New Delhi');
     expect(visaLineText(applicant({ visaKind: { value: 'e_visa', source: 'desk' } }), 'visa')).toBe('E-visa · Passport photo only');
@@ -155,7 +182,7 @@ describe('display words', () => {
       .toBe('Passport return · Customer collects from the office · Delivered 8 Nov 26');
     expect(visaHandoverCell(applicant({ state: 'issued', handover: { kind: null } }), 'visa')).toMatchObject({ kind: 'not_decided', action: 'Set handover' });
     expect(visaHandoverCell(applicant({ state: 'issued', visaKind: { value: null, source: null }, handover: { kind: null } }), 'visa'))
-      .toMatchObject({ kind: 'not_recorded', action: 'Record handover' });
+      .toMatchObject({ kind: 'not_recorded', action: 'Save handover' });
     expect(visaHandoverCell(applicant(), 'visa')).toEqual({ kind: 'none', text: null });
   });
 
@@ -168,7 +195,7 @@ describe('display words', () => {
     expect(visaQueueCounts(tasks)).toEqual({ not_taken: 1, mine: 1, all: 3 });
     expect(visaQueueFilter(tasks, 'mine')).toHaveLength(1);
     expect(visaNoticeText({ outcome: 'approved', travellerName: 'Synthetic Traveller' })).toBe('Visa approved for Synthetic Traveller');
-    expect(visaNoticeText({ outcome: 'rejected', travellerName: null })).toBe('Visa rejected for the traveller');
+    expect(visaNoticeText({ outcome: 'rejected', travellerName: null })).toBe('Visa rejected for the passenger');
   });
 });
 
@@ -183,8 +210,8 @@ describe('declutter DC3 display rules', () => {
   it('queue: a desk row nobody holds offers "Take" (it takes the task); Manager and colleague rows offer nothing', () => {
     const row = (over: Record<string, unknown>) =>
       ({ taskId: TASK, status: { code: 'not_taken', step: null, text: 'Not taken' }, assignedToYou: false, assigneeName: null, canTake: true, isManagerView: false, ...over }) as never;
-    expect(visaRowNext(row({}))).toEqual({ text: 'Take this task', take: true, button: { label: 'Take', href: `/app/visa/${TASK}`, primary: true } });
-    expect(visaRowNext(row({ isManagerView: true, canTake: false }))).toEqual({ text: 'The Visa and passport desk takes this task' });
+    expect(visaRowNext(row({}))).toEqual({ text: 'Take task', take: true, button: { label: 'Take task', href: `/app/visa/${TASK}`, primary: true } });
+    expect(visaRowNext(row({ isManagerView: true, canTake: false }))).toEqual({ text: 'Visa takes this task' });
     expect(visaRowNext(row({ status: { code: 'in_progress', step: 'ready', text: '' }, assigneeName: 'Synthetic Colleague' })).button).toBeUndefined();
     expect(visaRowNext(row({ status: { code: 'in_progress', step: null, text: '' }, assignedToYou: true, assigneeName: 'You' })).take).toBeUndefined();
   });
@@ -214,12 +241,12 @@ describe('declutter DC3 display rules', () => {
     expect(renamed.travellerChanged).toEqual({ was: 'Synthetic Vikram Rao', now: 'Synthetic Vikram R. Rao' });
     expect(renamed.can.confirmTraveller).toBe(true);
     expect(renamed.notReady).toContain('traveller_changed');
-    expect(visaApplicantChips(renamed)).toContain('Traveller changed');
-    expect(VISA_ERROR_TEXT.traveller_changed).toContain('"OK, checked"');
+    expect(visaApplicantChips(renamed)).toContain('Passenger changed');
+    expect(VISA_ERROR_TEXT.traveller_changed).toContain('"Mark checked"');
     // Without the hold the database grants nothing, and the screen shows no button.
     const plain = applicant();
     expect(plain.travellerChanged).toBeNull();
     expect(plain.can.confirmTraveller).toBe(false);
-    expect(visaApplicantChips(plain)).not.toContain('Traveller changed');
+    expect(visaApplicantChips(plain)).not.toContain('Passenger changed');
   });
 });

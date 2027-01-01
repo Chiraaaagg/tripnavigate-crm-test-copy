@@ -38,7 +38,7 @@ test.describe('QU5 Notices page: Unread', () => {
     await openReady(page, 'qu5-notices-unread');
     const main = page.locator('main');
     await expect(main.getByRole('heading', { level: 1 })).toHaveText('Notices');
-    await expect(main).toContainText('What happened on your work, newest first. The bell keeps sound and alerts.');
+    await expect(main).toContainText('What happened on your work, newest first. Sound and alerts are under the bell.');
     const tabs = main.getByRole('navigation', { name: 'Notice views' });
     await expect(tabs.getByRole('link')).toHaveCount(2);
     const unread = tabs.getByRole('link', { name: /^Unread/ });
@@ -104,7 +104,7 @@ test.describe('QU5 Notices page: Unread', () => {
     await openReady(page, 'qu5-notices-unread');
     const main = page.locator('main');
     await main.getByRole('button', { name: 'Mark all read' }).click();
-    await expect(main.getByRole('status').filter({ hasText: 'All normal notices marked read. Urgent ones stay until opened or Done.' })).toBeVisible();
+    await expect(main.getByRole('status').filter({ hasText: 'Normal notices marked read. Urgent ones stay.' })).toBeVisible();
     await expect(page.locator('#notices-mark-all-status')).toBeFocused();
     await expect(main.getByRole('region', { name: 'Urgent' })).toBeVisible();
     await expect(main.getByRole('region', { name: 'New' })).toHaveCount(0);
@@ -125,7 +125,7 @@ test.describe('QU5 Notices page: Unread', () => {
     await openReady(page, 'qu5-notices-unread-empty');
     const main = page.locator('main');
     await expect(main).toContainText('No unread notices');
-    await expect(main).toContainText('New work and decisions show here. Your work lists on Home always show everything.');
+    await expect(main).toContainText('New work and decisions show here.');
     await expect(main.getByRole('button', { name: 'Mark all read' })).toHaveCount(0);
   });
 });
@@ -152,8 +152,8 @@ test.describe('QU5 Notices page: All and switched off', () => {
     test(`switched off: the words and a link to Home (${state})`, async ({ page }) => {
       await openReady(page, state);
       const main = page.locator('main');
-      await expect(main).toContainText('Notices are switched off');
-      await expect(main).toContainText('Your work lists on Home show everything that needs you.');
+      await expect(main).toContainText('Notices are off');
+      await expect(main).toContainText('Home lists everything that needs you.');
       await expect(main.getByRole('link', { name: 'Go to Home' })).toHaveAttribute('href', '/app');
       await expect(main.getByRole('navigation', { name: 'Notice views' }).getByRole('link', { name: /^Unread/ })).not.toContainText('unread');
     });
@@ -166,7 +166,7 @@ test.describe('QU5 Notices page: All and switched off', () => {
     await expect(panel).toContainText('Hotel · Example Lake Hotel · Udaipur');
     const link = panel.getByRole('link', { name: 'Open the Notices page' });
     await expect(link).toHaveAttribute('href', '/app/notices');
-    const history = panel.getByRole('button', { name: /History \(last 30 days\)/ });
+    const history = panel.getByRole('button', { name: /History/ });
     const [linkBox, historyBox] = [await link.boundingBox(), await history.boundingBox()];
     expect(linkBox!.y).toBeLessThan(historyBox!.y);
   });

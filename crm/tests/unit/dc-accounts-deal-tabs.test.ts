@@ -142,8 +142,8 @@ describe('DC4 header "Next:"', () => {
   it('a package waiting: approve or return it; without billing details, add them first', () => {
     const waiting = accountsDealNext(deal({ review: 'pending' }), 'receipts', hrefOf)!;
     expect(waiting.text).toBe('approve or return the package');
-    expect(waiting.button).toEqual({ label: 'Open the package', href: '/x?tab=package' });
-    expect(accountsDealNext(deal({ review: 'pending' }), 'package', hrefOf)!.button).toEqual({ label: 'Open the package', jumpTo: 'fin-booking-section' });
+    expect(waiting.button).toEqual({ label: 'Open package', href: '/x?tab=package' });
+    expect(accountsDealNext(deal({ review: 'pending' }), 'package', hrefOf)!.button).toEqual({ label: 'Open package', jumpTo: 'fin-booking-section' });
     const noBilling = accountsDealNext(deal({ review: 'pending', billing: null }), 'package', hrefOf)!;
     expect(noBilling.text).toBe('add the billing details, then approve the package');
     expect(noBilling.button).toEqual({ label: 'Add billing details', jumpTo: 'fin-billing-section' });
@@ -157,19 +157,19 @@ describe('DC4 header "Next:"', () => {
 
   it('a receipt waiting for this person comes first; returned and nothing waiting have no button', () => {
     expect(accountsDealNext(deal({ review: 'pending', receipts: [waitingForMe] }), 'package', hrefOf)!.button).toEqual({ label: 'Verify receipt', href: '/x?tab=receipts' });
-    expect(accountsDealNext(deal({ review: 'returned' }), 'package', hrefOf)).toEqual({ text: 'Sales fixes the package and sends it again.' });
+    expect(accountsDealNext(deal({ review: 'returned' }), 'package', hrefOf)).toEqual({ text: 'Sales fixes the package and resends it.' });
     expect(accountsDealNext(deal(), 'receipts', hrefOf)).toEqual({ text: 'nothing waiting.' });
   });
 
   it('only the Deal’s own seller or owner is kept from checking: another Accounts person does it', () => {
     const conflict = receipt(2, { status: 'recorded', actions: { ...NONE, verify: 'deal_conflict', reject: 'deal_conflict' } });
-    expect(accountsDealNext(deal({ receipts: [conflict] }), 'receipts', hrefOf)).toEqual({ text: 'another Accounts person checks the receipt waiting on this deal.' });
+    expect(accountsDealNext(deal({ receipts: [conflict] }), 'receipts', hrefOf)).toEqual({ text: 'someone else in Accounts checks the receipt waiting on this Deal.' });
   });
 });
 
 describe('DC4 Packages to approve', () => {
   it('filter chips: waiting, returned, all; the receipt filters stay reachable by address only', () => {
-    expect(QUEUE_FILTERS.filter((f) => f.tab).map((f) => f.label)).toEqual(['Waiting for approval', 'Returned to Sales', 'All']);
+    expect(QUEUE_FILTERS.filter((f) => f.tab).map((f) => f.label)).toEqual(['Waiting for Accounts', 'Returned to Sales', 'All']);
     expect(QUEUE_FILTERS.filter((f) => !f.tab).map((f) => f.value)).toEqual(['awaiting_verification', 'cheques_pending']);
   });
 
@@ -177,8 +177,8 @@ describe('DC4 Packages to approve', () => {
     const awaiting = { availablePaise: '0', awaitingVerificationPaise: '100', chequesAwaitingClearancePaise: '0' };
     expect(queueRowNext(item({ reviewStatus: 'pending', money: awaiting }))).toEqual({ text: 'Approve or return the package', button: { label: 'Open package', tab: 'package' } });
     expect(queueRowNext(item({ reviewStatus: 'pending', billingStatus: null })).text).toBe('Add the billing details, then approve');
-    expect(queueRowNext(item({ money: awaiting }))).toEqual({ text: 'A receipt is not checked yet', button: { label: 'Verify', tab: 'receipts' } });
-    expect(queueRowNext(item({ reviewStatus: 'returned' }))).toEqual({ text: 'Sales fixes it and sends it again', button: null });
+    expect(queueRowNext(item({ money: awaiting }))).toEqual({ text: 'A receipt is not verified', button: { label: 'Verify', tab: 'receipts' } });
+    expect(queueRowNext(item({ reviewStatus: 'returned' }))).toEqual({ text: 'Sales fixes and resends it', button: null });
     expect(queueRowNext(item({ money: { availablePaise: '0', awaitingVerificationPaise: '0', chequesAwaitingClearancePaise: '500' } })).button).toEqual({ label: 'Open receipts', tab: 'receipts' });
     expect(queueRowNext(item({ billingStatus: 'draft' }))).toEqual({ text: 'Nothing waiting', button: null });
     expect(queueRowNext(item({ hasConfirmedBooking: false, billingStatus: null, reviewStatus: null })).button).toBeNull();
@@ -187,19 +187,19 @@ describe('DC4 Packages to approve', () => {
 
 describe('DC4 words', () => {
   it('package, billing and switch words', () => {
-    expect(REVIEW_STATUS_LABEL).toEqual({ pending: 'Waiting for approval', returned: 'Returned to Sales', approved: 'Approved' });
-    expect(BILLING_STATUS_LABEL).toEqual({ draft: 'Billing not checked yet', verified: 'Billing checked' });
-    expect(billingText(null)).toBe('Billing not entered yet');
+    expect(REVIEW_STATUS_LABEL).toEqual({ pending: 'Waiting for Accounts', returned: 'Returned to Sales', approved: 'Approved' });
+    expect(BILLING_STATUS_LABEL).toEqual({ draft: 'Billing not checked', verified: 'Billing checked' });
+    expect(billingText(null)).toBe('Billing not entered');
     expect(DC_OFF_TEXT).toBe('Not switched on yet.');
     expect(DC_SWITCHES_ON).toEqual({ packageSingleApproval: true, receiptOnePerson: true });
   });
 
   it('receipt words: "Received", "Cheque waiting for the bank", "Not checked yet"', () => {
-    expect(receiptStatusText('verified', false, null, null)).toBe('Received');
-    expect(receiptStatusText('cleared', true, null, null)).toBe('Received');
-    expect(receiptStatusText('pending_clearance', true, null, null)).toBe('Cheque waiting for the bank');
-    expect(receiptStatusText('recorded', false, null, null)).toBe('Not checked yet');
-    expect(receiptStatusText('recorded', true, null, null)).toBe('Cheque not checked yet');
+    expect(receiptStatusText('verified', false, null, null)).toBe('Verified');
+    expect(receiptStatusText('cleared', true, null, null)).toBe('Cheque cleared');
+    expect(receiptStatusText('pending_clearance', true, null, null)).toBe('Cheque not cleared');
+    expect(receiptStatusText('recorded', false, null, null)).toBe('Not verified');
+    expect(receiptStatusText('recorded', true, null, null)).toBe('Cheque not verified');
   });
 
   it('a cheque blocked for its proof gets the short line; other blocks keep their text', () => {
@@ -210,9 +210,9 @@ describe('DC4 words', () => {
 
   it('Customer payments words, filters and the row link to the reported payment', () => {
     expect(ACCOUNTS_CLAIM_STATUS_LABEL.reported).toBe('To check');
-    expect(ACCOUNTS_CLAIM_STATUS_LABEL.verified).toBe('Checked');
-    expect(ACCOUNTS_CLAIM_STATUS_LABEL.pending_clearance).toBe('Cheque waiting for the bank');
-    expect(CUSTOMER_PAYMENTS_FILTER_LABEL).toEqual({ reported: 'To check', linked: 'Checked', closed: 'Money not found', all: 'All' });
+    expect(ACCOUNTS_CLAIM_STATUS_LABEL.verified).toBe('Verified');
+    expect(ACCOUNTS_CLAIM_STATUS_LABEL.pending_clearance).toBe('Cheque not cleared');
+    expect(CUSTOMER_PAYMENTS_FILTER_LABEL).toEqual({ reported: 'To check', linked: 'Receipt linked', closed: 'Money not found', all: 'All' });
     expect(claimHref({ dealId: 'd-1', claimId: 'c-1' })).toBe('/app/accounts/deals/d-1?tab=receipts#claim-c-1');
   });
 });
@@ -222,17 +222,17 @@ describe('DC4 display pieces', () => {
     const one = html(createElement(MoneyFigures, { money: { availablePaise: '1000000', awaitingVerificationPaise: '0', chequesAwaitingClearancePaise: '0' } }));
     expect(one).toContain('Customer money received');
     expect(one).toContain('₹10,000.00');
-    expect(one).not.toContain('Cheques waiting for the bank');
-    expect(one).not.toContain('Recorded, not checked yet');
+    expect(one).not.toContain('Cheques not cleared');
+    expect(one).not.toContain('Not verified');
     const all = html(createElement(MoneyFigures, { money: { availablePaise: '0', awaitingVerificationPaise: '250000', chequesAwaitingClearancePaise: '500000' } }));
-    expect(all).toContain('Cheques waiting for the bank');
-    expect(all).toContain('Recorded, not checked yet');
+    expect(all).toContain('Cheques not cleared');
+    expect(all).toContain('Not verified');
   });
 
   it('pills carry the words as text', () => {
-    expect(html(createElement(ReviewPill, { status: 'pending' }))).toContain('Waiting for approval');
-    expect(html(createElement(ReviewPill, { status: null }))).toContain('No package submitted yet');
-    expect(html(createElement(BillingPill, { status: null }))).toContain('Billing not entered yet');
+    expect(html(createElement(ReviewPill, { status: 'pending' }))).toContain('Waiting for Accounts');
+    expect(html(createElement(ReviewPill, { status: null }))).toContain('No package yet');
+    expect(html(createElement(BillingPill, { status: null }))).toContain('Billing not entered');
     expect(html(createElement(BillingPill, { status: 'verified' }))).toContain('Billing checked');
   });
 
@@ -266,7 +266,7 @@ describe('DC4 display pieces', () => {
         hasMore: true,
       }),
     );
-    expect(out).toContain('Receipts left unchecked');
+    expect(out).toContain('Receipts not verified');
     expect(out).toContain('Not checked yet: ₹2,500.00');
     expect(out).toContain('href="/app/accounts/deals/d-9?tab=receipts"');
     expect(out).toContain('href="/app/accounts?filter=awaiting_verification"');

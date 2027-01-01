@@ -14,22 +14,22 @@ export const REFUND_KIND_WORD: Record<RefundKind, string> = {
 };
 
 export const OUTCOME_WORD: Record<RefundOutcome, string> = {
-  payout: 'Pay the money back',
-  keep_credit: 'Keep as customer credit',
-  charge_only: 'Charge only, nothing to pay back',
+  payout: 'Pay back',
+  keep_credit: 'Keep as credit',
+  charge_only: 'Charge only',
 };
 
 export const OUTCOME_HINT: Record<RefundOutcome, string> = {
   payout: 'Accounts pay the amount back after the Manager approves.',
-  keep_credit: 'The money stays with us as credit for this customer. No expiry.',
+  keep_credit: 'The money stays with us as this customer\'s credit, no expiry.',
   charge_only: 'Settles the cancellation charge. The customer may still owe the difference.',
 };
 
 export const STATUS_WORD: Record<RefundStatus, string> = {
-  requested: 'Waiting for the Manager',
-  returned: 'Returned to the requester',
+  requested: 'Waiting for Manager',
+  returned: 'Returned',
   approved: 'Approved',
-  paid: 'Paid out and verified',
+  paid: 'Paid and verified',
   withdrawn: 'Withdrawn',
 };
 
@@ -43,9 +43,9 @@ export const STATUS_TONE: Record<RefundStatus, StatusTone> = {
 
 /** Status word for an approved request that needs no payout. */
 export function statusWord(status: RefundStatus, outcome: RefundOutcome): string {
-  if (status === 'approved' && outcome === 'payout') return 'Approved — waiting for payout';
-  if (status === 'approved' && outcome === 'keep_credit') return 'Approved — kept as credit';
-  if (status === 'approved' && outcome === 'charge_only') return 'Approved — charge settled';
+  if (status === 'approved' && outcome === 'payout') return 'Approved · not paid yet';
+  if (status === 'approved' && outcome === 'keep_credit') return 'Approved · kept as credit';
+  if (status === 'approved' && outcome === 'charge_only') return 'Approved · charge settled';
   return STATUS_WORD[status];
 }
 

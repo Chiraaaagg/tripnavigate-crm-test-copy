@@ -125,7 +125,7 @@ export function OpenBookingDraftForm({
   return (
     <form action={action} noValidate className="primary-slot">
       <input type="hidden" name={FIELD.dealId} value={dealId} />
-      <SubmitButton pendingLabel="Starting…">Start hotel booking details</SubmitButton>
+      <SubmitButton pendingLabel="Starting…">Add hotel details</SubmitButton>
       <BookingResultMessage result={state} />
     </form>
   );
@@ -381,7 +381,7 @@ export function BookingDraftEditor(props: DraftEditorProps) {
             <p className="mt-1 mb-0">
               Your typed details are still in the form below.{' '}
               <button type="button" className="button secondary small" onClick={loadLatest}>
-                Load the latest details
+                Load latest details
               </button>
             </p>
           ) : null}
@@ -402,7 +402,7 @@ export function BookingDraftEditor(props: DraftEditorProps) {
         )}
         {section(
           'rooms',
-          'Rooms and travellers',
+          'Rooms and passengers',
           roomsRecap,
           <>
             {field('rooms', 'Rooms', { type: 'number', min: L.rooms.min, max: L.rooms.max, inputMode: 'numeric' })}
@@ -440,14 +440,14 @@ export function BookingDraftEditor(props: DraftEditorProps) {
             ) : (
               <div className="field">
                 <span className="field-label">{BOOKING_TOTAL_LABEL}</span>
-                <HiddenForRole hint="The deal owner or a Sales Manager adds and sees it." />
+                <HiddenForRole hint="The Sales owner or a Sales Manager adds and sees it." />
               </div>
             )}
           </>,
         )}
         {section(
           'notes',
-          'Notes for Purchase (optional)',
+          'Remarks for Purchase (optional)',
           notesRecap,
           <>
             {field('inclusions', 'Inclusions (optional)', { textarea: true, maxLength: L.inclusions, autoCapitalize: 'sentences', wide: true })}
@@ -470,7 +470,7 @@ export function BookingDraftEditor(props: DraftEditorProps) {
       </form>
       {props.confirmAvailable && dirty ? (
         <p className="note warn mt-1" role="status">
-          You have unsaved changes. Save them before confirming — confirming uses the last saved details.
+          Save your changes first, as confirming uses the last saved details.
         </p>
       ) : null}
     </>
@@ -543,7 +543,7 @@ export function ConfirmBookingForm({
             <BookingResultMessage result={result}>
               {result && !result.ok && result.code === 'version_changed' ? (
                 <p className="mt-1 mb-0">
-                  <a href={`/app/deals/${dealId}`}>Load the latest details</a>
+                  <a href={`/app/deals/${dealId}`}>Load latest details</a>
                 </p>
               ) : null}
             </BookingResultMessage>
@@ -581,7 +581,7 @@ export function UploadEvidenceForm({
   if (fileCount >= EVIDENCE_MAX_FILES) {
     return (
       <p className="note info">
-        You have uploaded the maximum of {EVIDENCE_MAX_FILES} files. Remove one to add another.
+        Maximum {EVIDENCE_MAX_FILES} files. Remove one to add another.
       </p>
     );
   }
@@ -609,7 +609,7 @@ export function UploadEvidenceForm({
         <div className="field">
           <label htmlFor="booking-proof-file">File</label>
           <span id="booking-proof-file-hint" className="hint">
-            PDF, JPG, PNG or WebP, up to {EVIDENCE_MAX_MB} MB. Up to {EVIDENCE_MAX_FILES} files.
+            PDF, JPG, PNG or WebP, up to {EVIDENCE_MAX_MB} MB and {EVIDENCE_MAX_FILES} files.
           </span>
           <input
             key={savedKey}

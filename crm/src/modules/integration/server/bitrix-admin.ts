@@ -32,7 +32,7 @@ export async function adminBitrixClient(
   staff: Pick<StaffContext, 'supabase'>,
 ): Promise<{ client: BitrixClient; config: IntakeConfig } | { error: DirectoryError }> {
   const config = await readManagedConfig(staff);
-  if (!config) return { error: 'Bitrix intake is not configured, or you cannot manage it.' };
+  if (!config) return { error: 'The Bitrix connection is not set up, or you cannot manage it.' };
   try {
     const target = resolveBitrixRestTarget(getIntegrationEnv().bitrixWebhookBaseUrl, config.portalDomain, process.env.APP_ENV);
     return { client: createBitrixClient({ target }), config };
@@ -48,7 +48,7 @@ export function bitrixErrorText(error: unknown): DirectoryError {
   if (error instanceof BitrixClientError) {
     switch (error.code) {
       case 'provider_auth_failed':
-        return 'Bitrix refused the webhook. For the user list it needs the "Users (user)" permission as well as CRM.';
+        return 'Bitrix refused the webhook. Add the "Users (user)" permission as well as CRM.';
       case 'provider_rate_limited':
         return 'Bitrix asked us to slow down. Try again in a minute.';
       case 'provider_timeout':

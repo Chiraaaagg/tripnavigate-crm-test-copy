@@ -25,8 +25,8 @@ export function RetryInboxItemForm({
     <form action={action} noValidate className="inline-form">
       <FormMessage state={state} />
       <input type="hidden" name="inboxId" value={inboxId} />
-      <SubmitButton pendingLabel="Queuing again…" variant="secondary">
-        Retry<span className="visually-hidden"> Bitrix {sourceObject} #{sourceDealId}</span>
+      <SubmitButton pendingLabel="Sending again…" variant="secondary">
+        Try again<span className="visually-hidden"> Bitrix {sourceObject} #{sourceDealId}</span>
       </SubmitButton>
     </form>
   );
@@ -39,7 +39,7 @@ export function ReconcileNowForm({ initialState }: { initialState?: FormState })
     <form action={action} noValidate>
       <FormMessage state={state} />
       <p id="reconcile-help" className="hint">
-        Reads new and changed deals now. Once every 5 minutes at most. Nothing changes in Bitrix.
+        Reads new and changed Deals now, at most once every 5 minutes. Nothing changes in Bitrix.
       </p>
       <SubmitButton pendingLabel="Checking Bitrix…" describedBy="reconcile-help">
         Check Bitrix now

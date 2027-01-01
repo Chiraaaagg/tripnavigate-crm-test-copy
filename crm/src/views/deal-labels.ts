@@ -10,10 +10,10 @@ import type { BitrixNameVM, ListFreshnessVM, RecordOwnerVM } from '@/modules/dea
  */
 
 export const RELATION_LABEL: Record<ViewerRelation, string> = {
-  owner: 'You own this deal',
+  owner: 'You own this Deal',
   assigned: 'Assigned to you',
-  scope: 'Visible through your role or an access grant',
-  waiting: 'Waiting for an owner (administrators only)',
+  scope: 'Visible through your role or given access',
+  waiting: 'Waiting for a Sales owner (Super Admin only)',
 };
 
 /** "Quote sent" when the intake configuration names the stage, otherwise "Bitrix stage C1:NEW". */
@@ -33,9 +33,9 @@ export function formatIst(iso: string): string {
   return Number.isNaN(time) ? iso : `${DATE_TIME.format(time)} IST`;
 }
 
-export const STALE_SYNC_TEXT = 'Sync overdue: not updated from Bitrix for over 24 hours';
+export const STALE_SYNC_TEXT = 'Late: not updated from Bitrix for over 24 hours';
 export const BITRIX_OWNS_TEXT =
-  'Bitrix owns this deal’s title, stage and salesperson. Change them in Bitrix; the CRM copies them at the next sync and cannot edit them here.';
+  'Bitrix owns this Deal\'s title, stage and Sales owner. Change them in Bitrix, and the next Bitrix update copies them here.';
 
 /**
  * Who owns the deal, in words, for the viewer: "You", the owner's name when
@@ -46,7 +46,7 @@ export const BITRIX_OWNS_TEXT =
 export function dealOwnerText(deal: Pick<DealListItem, 'relation' | 'ownerName'>): string | null {
   if (deal.relation === 'waiting') return null;
   if (deal.relation === 'owner') return 'You';
-  return deal.ownerName ?? 'Another staff member';
+  return deal.ownerName ?? 'Someone else';
 }
 
 // ---------------------------------------------------------------------------
@@ -83,7 +83,7 @@ export function bitrixCodeDetail(vm: BitrixNameVM): string {
     case 'not_in_list':
       return `${code} This code is not in Bitrix’s list of names.`;
     case 'list_unreadable':
-      return `${code} The list of Bitrix names could not be read; showing the code.`;
+      return `${code} Bitrix names did not load, so the code is shown.`;
     case 'switched_off':
       return `${code} Reading Bitrix names is switched off.`;
   }
@@ -93,10 +93,10 @@ export function bitrixCodeDetail(vm: BitrixNameVM): string {
 export function recordOwnerText(owner: RecordOwnerVM): string | null {
   if (owner.kind === 'waiting') return null;
   if (owner.kind === 'you') return 'You';
-  return owner.displayName?.trim() || 'Another staff member';
+  return owner.displayName?.trim() || 'Someone else';
 }
 
-export const WAITING_FOR_OWNER_TEXT = 'Waiting for owner';
+export const WAITING_FOR_OWNER_TEXT = 'Waiting for Sales owner';
 /** DA-45 row badge and D-02 / L-13 header warning (only when late). */
 export const LATE_TEXT = 'Not updated from Bitrix for over a day';
 /** DA-45 when the page cannot tell. */

@@ -46,11 +46,11 @@ export async function customerDocumentPdfResponse(rawDealId: string, rawDocument
     if (error || !data) throw new Error('download failed');
     body = await data.arrayBuffer();
   } catch {
-    return new Response('This file is not available right now. Please retry.', { status: 503, headers: { ...NO_STORE, 'Content-Type': 'text/plain; charset=utf-8' } });
+    return new Response('File is not ready now. Try again.', { status: 503, headers: { ...NO_STORE, 'Content-Type': 'text/plain; charset=utf-8' } });
   }
   // L7 review 10: the bytes must be the stored PDF (sha256 recorded when the worker completed the job).
   if (createHash('sha256').update(Buffer.from(body)).digest('hex') !== file.sha256) {
-    return new Response('The stored PDF failed its check. Ask Accounts to make it again.', { status: 409, headers: { ...NO_STORE, 'Content-Type': 'text/plain; charset=utf-8' } });
+    return new Response('The saved PDF is damaged. Ask Accounts to make it again.', { status: 409, headers: { ...NO_STORE, 'Content-Type': 'text/plain; charset=utf-8' } });
   }
   const name = file.fileName.replace(/[^A-Za-z0-9._-]/g, '_');
   return new Response(body, {

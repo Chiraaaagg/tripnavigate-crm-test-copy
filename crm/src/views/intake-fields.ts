@@ -78,24 +78,24 @@ export const FACT_FIELDS: Record<ServiceType, FactFieldDef[]> = {
   transfer: [
     { key: 'route', label: 'Route', control: 'text', required: true, max: L.route, hint: 'For example airport to hotel, both ways.', wide: true, autoCapitalize: 'sentences' },
     { key: 'date', label: 'Date', control: 'date', required: true },
-    { key: 'pickupTime', label: 'Pick-up time', control: 'time', required: false, hint: '24-hour clock, for example 14:30.' },
+    { key: 'pickupTime', label: 'Pickup time', control: 'time', required: false, hint: '24-hour clock, for example 14:30.' },
     { key: 'vehicleType', label: 'Vehicle type', control: 'text', required: true, max: L.vehicleType, hint: 'For example sedan or tempo traveller.', autoCapitalize: 'sentences' },
     { key: 'passengers', label: 'Passengers', control: 'number', required: true, min: L.passengers.min, max: L.passengers.max },
-    { key: 'notes', label: 'Notes for Purchase', control: 'textarea', required: false, max: L.notes, wide: true, autoCapitalize: 'sentences' },
+    { key: 'notes', label: 'Remarks for Purchase', control: 'textarea', required: false, max: L.notes, wide: true, autoCapitalize: 'sentences' },
   ],
   activity: [
     { key: 'name', label: 'Activity name', control: 'text', required: true, max: L.activityName, autoCapitalize: 'sentences' },
     { key: 'city', label: 'City', control: 'text', required: true, max: L.city, autoCapitalize: 'words' },
     { key: 'date', label: 'Date', control: 'date', required: true },
     { key: 'time', label: 'Time', control: 'time', required: false, hint: '24-hour clock, for example 09:00.' },
-    { key: 'participants', label: 'Participants', control: 'number', required: true, min: L.passengers.min, max: L.passengers.max },
-    { key: 'notes', label: 'Notes for Purchase', control: 'textarea', required: false, max: L.notes, wide: true, autoCapitalize: 'sentences' },
+    { key: 'participants', label: 'Passengers', control: 'number', required: true, min: L.passengers.min, max: L.passengers.max },
+    { key: 'notes', label: 'Remarks for Purchase', control: 'textarea', required: false, max: L.notes, wide: true, autoCapitalize: 'sentences' },
   ],
   flight: [
     { key: 'passengers', label: 'Passengers', control: 'number', required: true, min: L.passengers.min, max: L.passengers.max },
     { key: 'preferredTime', label: 'Preferred time', control: 'text', required: false, max: L.preferredTime, hint: 'For example morning departure.', autoCapitalize: 'sentences' },
     { key: 'cabin', label: 'Cabin', control: 'text', required: false, max: L.cabin, hint: 'For example economy.', autoCapitalize: 'sentences' },
-    { key: 'notes', label: 'Notes for the Flight team', control: 'textarea', required: false, max: L.notes, wide: true, autoCapitalize: 'sentences' },
+    { key: 'notes', label: 'Remarks for Flight', control: 'textarea', required: false, max: L.notes, wide: true, autoCapitalize: 'sentences' },
   ],
   // B1.1: minimal fallback fields (the Book now form owns the full visa and passport editors).
   visa: [
@@ -103,14 +103,14 @@ export const FACT_FIELDS: Record<ServiceType, FactFieldDef[]> = {
     { key: 'purpose', label: 'Purpose', control: 'text', required: true, max: 60, autoCapitalize: 'sentences' },
     { key: 'travelDate', label: 'Planned travel date', control: 'date', required: true },
     { key: 'applyBy', label: 'Apply by', control: 'date', required: false },
-    { key: 'feePaidBy', label: 'Government fee paid by', control: 'text', required: true, hint: 'customer, company or not_decided.', autoCapitalize: 'off' },
-    { key: 'notes', label: 'Notes for the Visa & Passport desk', control: 'textarea', required: false, max: L.notes, wide: true, autoCapitalize: 'sentences' },
+    { key: 'feePaidBy', label: 'Government fee payer', control: 'text', required: true, hint: 'customer, company or not_decided.', autoCapitalize: 'off' },
+    { key: 'notes', label: 'Remarks for Visa', control: 'textarea', required: false, max: L.notes, wide: true, autoCapitalize: 'sentences' },
   ],
   passport: [
     { key: 'applicationType', label: 'Application type', control: 'text', required: true, hint: 'fresh, renewal, tatkaal or minor.', autoCapitalize: 'off' },
     { key: 'officeCity', label: 'Passport office city', control: 'text', required: true, max: 120, autoCapitalize: 'words' },
     { key: 'neededBy', label: 'Needed by', control: 'date', required: false },
-    { key: 'notes', label: 'Notes for the Visa & Passport desk', control: 'textarea', required: false, max: L.notes, wide: true, autoCapitalize: 'sentences' },
+    { key: 'notes', label: 'Remarks for Visa', control: 'textarea', required: false, max: L.notes, wide: true, autoCapitalize: 'sentences' },
   ],
 };
 
@@ -198,20 +198,20 @@ export function factProblems(type: ServiceType, values: FactValues, segments: Se
     problems.push({ key: 'checkOut', label: 'Check-out date', text: 'Check-out must be after check-in.' });
   }
   if (type === 'flight') {
-    if (segments.length === 0) problems.push({ key: 'segment-0-from', label: 'Segments', text: 'Add at least one flight segment.' });
+    if (segments.length === 0) problems.push({ key: 'segment-0-from', label: 'Sectors', text: 'Add at least one flight sector.' });
     segments.forEach((seg, i) => {
       const n = i + 1;
-      if (!IATA_RE.test(seg.from.trim().toUpperCase())) problems.push({ key: `segment-${i}-from`, label: `Segment ${n} from`, text: `Segment ${n}: ${SEGMENT_CODE_HINT}` });
-      if (!IATA_RE.test(seg.to.trim().toUpperCase())) problems.push({ key: `segment-${i}-to`, label: `Segment ${n} to`, text: `Segment ${n}: ${SEGMENT_CODE_HINT}` });
-      if (!DATE_RE.test(seg.date)) problems.push({ key: `segment-${i}-date`, label: `Segment ${n} date`, text: `Segment ${n}: add the date.` });
+      if (!IATA_RE.test(seg.from.trim().toUpperCase())) problems.push({ key: `segment-${i}-from`, label: `Sector ${n} from`, text: `Sector ${n}: ${SEGMENT_CODE_HINT}` });
+      if (!IATA_RE.test(seg.to.trim().toUpperCase())) problems.push({ key: `segment-${i}-to`, label: `Sector ${n} to`, text: `Sector ${n}: ${SEGMENT_CODE_HINT}` });
+      if (!DATE_RE.test(seg.date)) problems.push({ key: `segment-${i}-date`, label: `Sector ${n} date`, text: `Sector ${n}: add the date.` });
       else if (i > 0 && DATE_RE.test(segments[i - 1]!.date) && seg.date < segments[i - 1]!.date) {
-        problems.push({ key: `segment-${i}-date`, label: `Segment ${n} date`, text: `Segment ${n} cannot be before segment ${i}.` });
+        problems.push({ key: `segment-${i}-date`, label: `Sector ${n} date`, text: `Sector ${n} cannot be before sector ${i}.` });
       }
     });
   }
   const budget = (values.purchaseBudgetRupees ?? '').replace(/[,\s]/g, '').replace(/^₹/, '');
   if (budget !== '' && !/^\d{1,15}(?:\.\d{1,2})?$/.test(budget)) {
-    problems.push({ key: 'purchaseBudgetRupees', label: 'Approved Purchase budget', text: 'The budget must be rupees with at most two decimals.' });
+    problems.push({ key: 'purchaseBudgetRupees', label: 'Purchase budget', text: 'The budget must be rupees with at most two decimals.' });
   }
   return problems;
 }
@@ -236,11 +236,11 @@ export function problemsFromFields(type: ServiceType, fields: string[]): FieldPr
       const part = segment[1] === 'From' ? 'from' : segment[1] === 'To' ? 'to' : 'date';
       const index = segment[2] === undefined ? 0 : Number(segment[2]);
       const n = index + 1;
-      push({ key: `segment-${index}-${part}`, label: `Segment ${n} ${part}`, text: part === 'date' ? `Segment ${n}: add a valid date, not before the segment above.` : `Segment ${n}: ${SEGMENT_CODE_HINT}` });
+      push({ key: `segment-${index}-${part}`, label: `Sector ${n} ${part}`, text: part === 'date' ? `Sector ${n}: add a valid date, not before the sector above.` : `Sector ${n}: ${SEGMENT_CODE_HINT}` });
       continue;
     }
     if (field === 'purchaseBudgetRupees') {
-      push({ key: field, label: 'Approved Purchase budget', text: 'The budget must be rupees with at most two decimals.' });
+      push({ key: field, label: 'Purchase budget', text: 'The budget must be rupees with at most two decimals.' });
       continue;
     }
     if (field === 'serviceType') {
@@ -262,7 +262,7 @@ export function travellerProblemsFromFields(fields: string[]): FieldProblem[] {
     const i = m[2] === undefined ? 0 : Number(m[2]);
     const key = `traveller-${i}-${m[1] === 'Name' ? 'name' : 'type'}`;
     if (problems.some((p) => p.key === key)) continue;
-    problems.push({ key, label: `Traveller ${i + 1}`, text: m[1] === 'Name' ? `Traveller ${i + 1}: add the full name (up to 120 characters).` : `Traveller ${i + 1}: choose adult, child or infant.` });
+    problems.push({ key, label: `Passenger ${i + 1}`, text: m[1] === 'Name' ? `Passenger ${i + 1}: add the full name (up to 120 characters).` : `Passenger ${i + 1}: choose adult, child or infant.` });
   }
   return problems;
 }
@@ -280,8 +280,8 @@ export function travellerProblems(rows: TravellerRow[]): FieldProblem[] {
   const problems: FieldProblem[] = [];
   rows.forEach((row, i) => {
     const name = row.fullName.trim();
-    if (name === '') problems.push({ key: `traveller-${i}-name`, label: `Traveller ${i + 1}`, text: `Traveller ${i + 1}: add the full name.` });
-    else if (name.length > 120) problems.push({ key: `traveller-${i}-name`, label: `Traveller ${i + 1}`, text: `Traveller ${i + 1}: the name is longer than 120 characters.` });
+    if (name === '') problems.push({ key: `traveller-${i}-name`, label: `Passenger ${i + 1}`, text: `Passenger ${i + 1}: add the full name.` });
+    else if (name.length > 120) problems.push({ key: `traveller-${i}-name`, label: `Passenger ${i + 1}`, text: `Passenger ${i + 1}: the name is longer than 120 characters.` });
   });
   return problems;
 }
@@ -346,7 +346,7 @@ export const CHECKLIST_OWNER_LABEL = {
   sales: 'Sales fixes this',
   bitrix: 'Bitrix (stage)',
   accounts: 'Accounts checks this',
-  admin: 'An admin switches this on',
+  admin: 'Super Admin switches this on',
 } as const;
 
 /** Overall state word of the intake screen (status pill in the header). */
@@ -368,5 +368,5 @@ export const INTAKE_STAGE_LABEL: Record<IntakeStage, string> = {
   not_started: 'Not started · no services yet',
   needs_details: 'Draft · needs details',
   ready: 'Draft · ready to save',
-  created: 'Accepted version saved · tasks created',
+  created: 'Saved · tasks created',
 };

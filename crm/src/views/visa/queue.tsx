@@ -89,7 +89,7 @@ export const VISA_ONLY_LABEL: Record<VisaQueueOnly, string> = {
   applied: STEP_STATUS_TEXT.applied,
   decision: STEP_STATUS_TEXT.decision,
   handover: STEP_STATUS_TEXT.handover,
-  completed: 'Completed',
+  completed: 'Done',
 };
 const VISA_ONLY_KEYS = Object.keys(VISA_ONLY_LABEL) as VisaQueueOnly[];
 /** QU5: the chips the toolbar offers ("Completed" is now a tab; its key still parses). */
@@ -163,10 +163,10 @@ export function visaRowNext(t: VisaQueueTask): RowNext {
   if (t.status.code === 'completed') return { text: 'Nothing waiting' };
   if (!t.assignedToYou && !t.assigneeName) {
     return t.canTake && !t.isManagerView
-      ? { text: 'Take this task', take: true, button: { label: 'Take', href: `/app/visa/${t.taskId}`, primary: true } }
-      : { text: 'The Visa and passport desk takes this task' };
+      ? { text: 'Take task', take: true, button: { label: 'Take task', href: `/app/visa/${t.taskId}`, primary: true } }
+      : { text: 'Visa takes this task' };
   }
-  if (!t.assignedToYou) return { text: `${t.assigneeName ?? 'Another staff member'} works on this task` };
+  if (!t.assignedToYou) return { text: `${t.assigneeName ?? 'Someone else'} works on this task` };
   return {
     text: t.status.step ? cap(STEP_NEXT_TEXT[t.status.step]) : 'Finish the steps on the Work tab',
     button: { label: 'Continue', href: `/app/visa/${t.taskId}?tab=work` },
@@ -203,7 +203,7 @@ export function VisaQueuePage({
   const filtered = !!(m.q || m.only);
   return (
     <div className="font-sans text-base text-copy">
-      <PageHeader eyebrow="Visa and passport desk" title="Visa and passport tasks" />
+      <PageHeader eyebrow="Visa" title="Visa and passport tasks" />
       {!canTake ? (
         <div className="mb-4">
           <InternalTaskLine>View only. The Visa desk takes and works on these tasks.</InternalTaskLine>
@@ -216,7 +216,7 @@ export function VisaQueuePage({
         </Notice>
       ) : queue.launch === 'unknown' ? (
         // Unknown is never shown as "Not started yet" (DA-255: Unknown is not Off).
-        <Notice tone="warning" className="mb-4" title="Desk state could not be read">
+        <Notice tone="warning" className="mb-4" title="Tasks did not load">
           <p>{VISA_TEXT.launchUnknown}</p>
         </Notice>
       ) : null}
@@ -224,10 +224,10 @@ export function VisaQueuePage({
       {all.length > 0 ? (
         <QueueToolbar
           action={base}
-          label="Search, filter and sort visa and passport tasks"
+          label="Filter Visa and passport tasks"
           chipsLabel="Show only"
           keep={deskToolbarKeep(canTake, query)}
-          search={{ name: 'q', value: m.q, label: 'Search visa and passport tasks', placeholder: 'Deal, country, branch or colleague', tour: 'queue-search' }}
+          search={{ name: 'q', value: m.q, label: 'Search Visa and passport tasks', placeholder: 'Deal, country, branch, colleague', tour: 'queue-search' }}
           chips={chips}
           sort={{ name: 'sort', value: m.sort, options: QUEUE_SORT_OPTIONS }}
         />
@@ -354,9 +354,9 @@ export function VisaQueueLoading() {
 export function VisaQueueError() {
   return (
     <div className="font-sans text-base text-copy">
-      <PageHeader eyebrow="Visa and passport desk" title="Visa and passport tasks" />
+      <PageHeader eyebrow="Visa" title="Visa and passport tasks" />
       <Card role="alert">
-        <p className="m-0 px-4.5 py-4 text-copy">The tasks could not be loaded just now. Nothing was changed. Reload the page; if it keeps happening, tell your admin.</p>
+        <p className="m-0 px-4.5 py-4 text-copy">Tasks did not load. Nothing changed. Reload the page.</p>
       </Card>
     </div>
   );

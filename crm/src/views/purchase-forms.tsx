@@ -12,7 +12,7 @@ function TakeButton() {
   const { pending } = useFormStatus();
   return (
     <Button type="submit" variant="primary" size="lg" loading={pending} className="min-h-11">
-      {pending ? 'Taking the task…' : 'Take this task'}
+      {pending ? 'Taking task…' : 'Take task'}
     </Button>
   );
 }

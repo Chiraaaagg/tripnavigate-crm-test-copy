@@ -69,9 +69,9 @@ test.describe('B1-2: no page errors on signed-in pages (fix batch 1) @br', () =>
     await fillCustomer(rec, page, { adults: '1', children: '0', infants: '0' });
     await nameRow(rec, page, 1, 'Synthetic Errors Adult', deal.id, 1);
     await footerSettled(page);
-    await gotoStep(rec, page, /Trip & services/, /\/book\/stay/, 'step 1 → step 2');
+    await gotoStep(rec, page, /Trip and services/, /\/book\/stay/, 'step 1 → step 2');
     await dwell('Book now step 2', page);
-    await gotoStep(rec, page, /Price & Bill To/, /\/book\/finish/, 'step 2 → step 3');
+    await gotoStep(rec, page, /Price and Bill To/, /\/book\/finish/, 'step 2 → step 3');
     await dwell('Book now step 3', page);
     await page.goto(`/app/deals/${deal.id}`);
     await expect(main).toBeVisible({ timeout: 30_000 });

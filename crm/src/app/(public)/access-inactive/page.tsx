@@ -13,12 +13,12 @@ const REASONS: Record<string, string> = {
 export default async function AccessInactivePage({ searchParams }: { searchParams: Promise<{ reason?: string }> }) {
   const { reason } = await searchParams;
   return (
-    <AuthCard title="You do not have active access">
+    <AuthCard title="No access">
       <div className="message error" role="alert">
         {(reason && REASONS[reason]) ??
-          'Your staff account or branch membership is not active. No CRM data is available to this account.'}
+          'Your staff account or branch is not active. No CRM data is open to you.'}
       </div>
-      <p>If you believe this is a mistake, contact your administrator. They can confirm your branch and role.</p>
+      <p>If this looks wrong, ask your Super Admin.</p>
       <div className="button-row">
         <PushSignOutForm action={signOutAction}>
           <button type="submit" className="button">

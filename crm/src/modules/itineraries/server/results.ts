@@ -4,7 +4,7 @@ import { ItineraryCommandError, readinessFromHint } from '../commands';
 import { IFIELD } from '../forms';
 
 // G-05
-export const UNKNOWN_ITINERARY_OUTCOME = 'We could not confirm this was saved. Reload the page to check before you try again. Your typed details are still here.';
+export const UNKNOWN_ITINERARY_OUTCOME = 'Save not confirmed. Reload the page to check before you try again.';
 
 export function ifail(code: ItineraryErrorCode | 'session' | 'upload_failed', fields?: string[], message?: string): ItineraryActionResult<never> {
   return { ok: false, code, message: message ?? ITINERARY_ERROR_TEXT[code], ...(fields && fields.length > 0 ? { fields: [...new Set(fields)] } : {}) };

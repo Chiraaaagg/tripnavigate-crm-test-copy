@@ -21,7 +21,7 @@ export default function StaffError({ retry }: { error: Error & { digest?: string
         <div className="min-w-0">
           <h1 className="m-0 text-xl leading-tight font-display tracking-heading text-ink">This page did not load</h1>
           <p className="m-0 mt-1.5 text-base text-copy">
-            If you had just saved something, check it was saved before you try again. If it keeps happening, tell your admin.
+            Check your last save before you try again.
           </p>
         </div>
       </div>

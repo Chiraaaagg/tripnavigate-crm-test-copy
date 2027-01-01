@@ -156,7 +156,7 @@ describe('beginMfaRecoveryAction', () => {
     expect(result.status).toBe('error');
     expect(result.message).toMatch(/blocked/);
     expect(result.message).toMatch(/failed/);
-    expect(result.message).toMatch(/retry/i);
+    expect(result.message).toMatch(/try again/i);
   });
 
   it('treats a thrown provider error as a recorded failure', async () => {
@@ -196,7 +196,7 @@ describe('beginMfaRecoveryAction', () => {
     admin.rpc.mockResolvedValueOnce({ data: null, error: { code: '22023' } });
     const result = await beginMfaRecoveryAction(idle, form({ userId: TARGET, reason }));
     expect(result.status).toBe('error');
-    expect(result.message).toMatch(/could not be recorded/);
+    expect(result.message).toMatch(/was not recorded/);
   });
 
   it('reports a provider failure whose result was not recorded as unknown, pointing at the pending-case control', async () => {
@@ -206,9 +206,9 @@ describe('beginMfaRecoveryAction', () => {
       ? { data: null, error: { code: '08006' } } : normal(name, args));
     const result = await beginMfaRecoveryAction(idle, form({ userId: TARGET, reason }));
     expect(result.status).toBe('error');
-    expect(result.message).toMatch(/outcome is unknown/);
-    expect(result.message).toMatch(/Check and finish removing the old authenticator/);
-    expect(result.message).not.toMatch(/Retry removing the old authenticator/);
+    expect(result.message).toMatch(/result is not known/);
+    expect(result.message).toMatch(/Finish removal/);
+    expect(result.message).not.toMatch(/Try removal again/);
   });
 
   it('reconciles a pending result-write failure on the same case before retrying removal', async () => {
@@ -254,7 +254,7 @@ describe('beginMfaRecoveryAction', () => {
     });
     const first = await beginMfaRecoveryAction(idle, form({ userId: TARGET, reason }));
     expect(first.status).toBe('error');
-    expect(first.message).toMatch(/could not be recorded/);
+    expect(first.message).toMatch(/was not recorded/);
     const deleted = admin.auth.admin.mfa.deleteFactor.mock.calls.length;
     const privilegedCalls = admin.rpc.mock.calls.length;
     rpc.mockResolvedValueOnce({ data: recoveryCase('awaiting_admin_confirmation'), error: null });
@@ -297,7 +297,7 @@ describe('beginMfaRecoveryAction', () => {
         ? { data, error: null } : normal(name, args));
       const result = await beginMfaRecoveryAction(idle, form({ userId: TARGET, reason }));
       expect(result.status).toBe('error');
-      expect(result.message).toMatch(/could not be recorded/);
+      expect(result.message).toMatch(/was not recorded/);
     }
   });
 });
@@ -315,7 +315,7 @@ describe('resumeMfaRecoveryProviderAction', () => {
     rpc.mockResolvedValueOnce({ data: null, error: { code: '22023', message: 'this recovery case has moved on' } });
     const result = await resumeMfaRecoveryProviderAction(idle, form({ caseId: CASE }));
     expect(result.status).toBe('error');
-    expect(result.message).toMatch(/moved on since the page loaded. Nothing was changed/);
+    expect(result.message).toMatch(/has moved on\. Reload the Staff page/);
     expect(adminFactory).not.toHaveBeenCalled();
     expect(admin.auth.admin.mfa.deleteFactor).not.toHaveBeenCalled();
   });
@@ -380,7 +380,7 @@ describe('confirmMfaRecoveryAction', () => {
       p_error_code: 'unexpected_failure:500',
     });
     expect(result.status).toBe('error');
-    expect(result.message).toMatch(/Recovery confirmed, but removing/);
+    expect(result.message).toMatch(/Reset confirmed, but removing/);
   });
 
   it('never touches the provider when the code did not match', async () => {
@@ -396,7 +396,7 @@ describe('confirmMfaRecoveryAction', () => {
       : { data: null, error: { code: '08006' } });
     const result = await confirmMfaRecoveryAction(idle, form(valid));
     expect(result.status).toBe('error');
-    expect(result.message).toMatch(/outcome is unknown/);
+    expect(result.message).toMatch(/result is not known/);
     expect(result.message).toMatch(/Access is not confirmed/);
   });
 
@@ -444,7 +444,7 @@ describe('confirmMfaRecoveryAction', () => {
     });
     const result = await confirmMfaRecoveryAction(idle, form(valid));
     expect(result.status).toBe('error');
-    expect(result.message).toMatch(/outcome is unknown/);
+    expect(result.message).toMatch(/result is not known/);
     expect(result.message).not.toMatch(/must sign in again/);
   });
 });
@@ -530,7 +530,7 @@ describe('retryMfaRecoveryCleanupAction', () => {
     admin.rpc.mockResolvedValueOnce({ data: recoveryCase(state.status, state), error: null });
     const result = await retryMfaRecoveryCleanupAction(idle, form({ caseId: CASE }));
     expect(result.status).toBe('error');
-    expect(result.message).toMatch(/outcome is unknown/);
+    expect(result.message).toMatch(/result is not known/);
   });
 
   it('an already successful cleanup plan deletes nothing', async () => {

@@ -79,8 +79,8 @@ describe('book-fields', () => {
 
   it('counts tasks per department and says when visa waits for the desk launch', () => {
     const items = [HOTEL_1, FLIGHT_1, VISA_1];
-    expect(tasksSentence(items, false)).toBe('1 task for the Purchase team, 1 task for the Flight team; 1 visa or passport service waits for the Visa & Passport desk launch (no task yet)');
-    expect(tasksSentence(items, true)).toContain('1 task for the Visa & Passport desk');
+    expect(tasksSentence(items, false)).toBe('1 task for Purchase, 1 task for Flight; 1 visa or passport service waits for the Visa desk to start, no task yet');
+    expect(tasksSentence(items, true)).toContain('1 task for Visa');
     const lines = submitDialogLines(draftView({ items }));
     // Declutter (fixes-booknow.md "Submit dialog"): two plain lines, then the per-team task count.
     expect(lines).toEqual([
@@ -137,7 +137,7 @@ describe('result normaliser', () => {
 
 describe('read-only views', () => {
   it('says "not available" the same way for missing, other owner and wrong role', () => {
-    expect(html(createElement(BookNowNotAvailableView))).toContain('This booking is not available to you.');
+    expect(html(createElement(BookNowNotAvailableView))).toContain('No access to this booking, or it does not exist.');
   });
 
   it('never shows money when the viewer has no commercial scope', () => {
@@ -152,20 +152,20 @@ describe('read-only views', () => {
   it('shows reported payments as not money, beside the verified money', () => {
     const view = draftView({ version: { ...draftView().version!, status: 'confirmed' }, checklist: [], claims: { ...CLAIMS_EMPTY, reportedPaise: '3000000' } });
     const out = html(createElement(SubmittedBookingView, { view, dealHref: '/app/deals/x' }));
-    expect(out).toContain('Reported, not checked (not money)');
-    expect(out).toContain('Checked by Accounts');
+    expect(out).toContain('Reported, not verified (not money)');
+    expect(out).toContain('Verified by Accounts');
   });
 
   it('gives the Deal page card one honest next step per state', () => {
-    expect(html(createElement(DealBookNowCard, { state: { kind: 'lost', hasBooking: false }, bookHref: '/b' }))).toContain('cannot be started');
+    expect(html(createElement(DealBookNowCard, { state: { kind: 'lost', hasBooking: false }, bookHref: '/b' }))).toContain('no booking can start');
     expect(html(createElement(DealBookNowCard, { state: { kind: 'draft', savedAt: null, savedByName: null, needCount: 3, revision: false }, bookHref: '/b' }))).toContain('Booking draft · 3 things to finish');
-    expect(html(createElement(DealBookNowCard, { state: { kind: 'submitted', reviewStatus: 'returned' }, bookHref: '/b' }))).toContain('Fix and send again');
+    expect(html(createElement(DealBookNowCard, { state: { kind: 'submitted', reviewStatus: 'returned' }, bookHref: '/b' }))).toContain('Fix and resend');
     expect(html(createElement(DealBookNowCard, { state: { kind: 'not_started', canStart: false, waitsForWon: true }, bookHref: '/b' }))).toContain('Waiting for Won - Payment Received in Bitrix');
   });
 
   it('gives one Next line in the Deal header words', () => {
     expect(bookNextStep(draftView({ checklist: [check('stage_not_confirmed', true)] }))).toEqual({ text: 'wait for Won - Payment Received in Bitrix. You can keep preparing.' });
-    expect(bookNextStep(draftView({ dealNotActive: true }))).toEqual({ text: 'nothing while the deal is lost or rejected in Bitrix' });
+    expect(bookNextStep(draftView({ dealNotActive: true }))).toEqual({ text: 'nothing while the Deal is lost or rejected in Bitrix' });
     expect(bookNextStep(draftView({ checklist: [] })).text).toContain('submit');
   });
 
@@ -180,7 +180,7 @@ describe('read-only views', () => {
       paymentPlan: { instalments: [{ seq: 1, label: 'Advance', amountPaise: '12000000', dueDate: '2026-11-01' }], totalPaise: '12000000', matchesSellingTotal: true },
     } as unknown as BookingReviewView;
     const out = html(createElement(AccountsPackageReview, { booking }));
-    expect(out).toContain('Adds up to the selling total');
+    expect(out).toContain('Total matches');
     expect(out).toContain('Instalments are a plan, not money received.');
   });
 });

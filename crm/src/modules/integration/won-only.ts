@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { UNKNOWN_RESULT_TEXT } from '@/lib/unknown-outcome';
 import type { RpcClient, RpcError } from './commands';
 import type { BitrixPipeline } from './bitrix/directory';
 import type { IntakeConfig } from './intake-config';
@@ -36,17 +37,17 @@ export type CrmWorkKind = (typeof CRM_WORK_KINDS)[number];
 /** Plain words for each kind (admin screen lists). */
 export const CRM_WORK_LABELS: Record<CrmWorkKind, string> = {
   booking_version: 'booking started',
-  task: 'department task',
+  task: 'desk task',
   receipt: 'customer receipt',
   claim: 'reported payment',
   billing_profile: 'billing details',
   evidence: 'uploaded document',
   contact: 'customer contact',
-  cost_entry: 'department cost',
+  cost_entry: 'desk cost',
   visa_application: 'visa or passport work',
-  traveller_identity: 'traveller identity details',
+  traveller_identity: 'passenger ID details',
   service_item: 'service added',
-  traveller: 'traveller added',
+  traveller: 'passenger added',
   finance_record: 'Accounts record',
   assignment: 'person assigned',
 };
@@ -55,11 +56,11 @@ export const CRM_WORK_LABELS: Record<CrmWorkKind, string> = {
  * What a dry run writes (review W8): no Deal changes, only a record of the check.
  * On the live database it still needs the owner's APPROVE like the real run.
  */
-export const PRUNE_DRY_RUN_NOTE = 'A dry run changes no Deal. It writes only a record of the check (who ran it, when and why).';
+export const PRUNE_DRY_RUN_NOTE = 'Test only changes no Deal and only records the check.';
 
 /** How the prune is undone (review W1). */
 export const PRUNE_UNDO_NOTE =
-  'Reversible: a removed Deal comes back when it reaches Won, and switching Won-only intake off brings back every removed Deal (in a ticked pipeline, created on or after the sync date).';
+  'Removed Deals come back when Won or when this is off.';
 
 /** Typed confirmation the real prune needs (server-checked, case-sensitive). */
 export const PRUNE_CONFIRM_PHRASE = 'REMOVE';
@@ -212,16 +213,16 @@ export function wonOnlyRefusalText(refusal: WonOnlyRefusal): string {
     case 'invalid_input':
       return 'Choose between 1 and 20 different Bitrix stages. Nothing was changed.';
     case 'entry_stage_outside_pipelines':
-      return 'A chosen stage belongs to a pipeline the sync does not take. Tick that pipeline first, or choose another stage. Nothing was changed.';
+      return 'A chosen stage is in an unticked pipeline. Nothing changed. Tick that pipeline or choose another stage.';
     case 'entry_stages_not_set':
-      return `Won-only intake is off, so there is nothing to check or remove. Switch it on first (after the owner approves). ${PRUNE_DRY_RUN_NOTE}`;
+      return `“Won Deals only” is off, so there is nothing to check or remove. Switch it on after the owner approves. ${PRUNE_DRY_RUN_NOTE}`;
     case 'reason_required':
       return `Write a reason of ${WON_ONLY_REASON_MIN} to ${WON_ONLY_REASON_MAX} characters, including the owner's approval. Nothing was changed.`;
     case 'not_configured':
-      return 'Bitrix intake is not configured. Nothing was changed.';
+      return 'The Bitrix connection is not set up. Nothing changed.';
     case 'not_installed':
-      return 'This database does not have Won-only intake yet. Nothing was changed.';
+      return 'This database does not have “Won Deals only” yet. Nothing changed.';
     default:
-      return 'The request could not be completed. Nothing was changed. Please retry.';
+      return UNKNOWN_RESULT_TEXT;
   }
 }

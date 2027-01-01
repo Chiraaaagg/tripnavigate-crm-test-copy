@@ -45,7 +45,7 @@ type Prev<T> = OfficialActionResult<T> | null;
 type Failure = Extract<OfficialActionResult<never>, { ok: false }>;
 
 const BILL_PATHS = ['/app/accounts/documents', '/app/accounts/documents/pilot'] as const;
-const UNKNOWN_OUTCOME = 'We could not confirm this change. Refresh the page to see whether it was saved.';
+const UNKNOWN_OUTCOME = 'We could not confirm this change. Reload the page to see whether it was saved.';
 
 function fail(code: OfficialRefErrorCode | 'session', field?: string): Failure {
   const message = code === 'invalid_input' && field && OFFICIAL_REF_FIELD_TEXT[field] ? OFFICIAL_REF_FIELD_TEXT[field]! : OFFICIAL_REF_ERROR_TEXT[code];
@@ -145,7 +145,7 @@ export async function markNoOfficialAction(_prev: Prev<OfficialNoneResult>, form
   try {
     const result = await officialNoneMark(asRpcClient(staff.supabase), documentId, reason, requestId);
     revalidateBills(readUuid(formData, 'dealId'));
-    return { ok: true, data: result, message: 'Saved: no official invoice for this bill.' };
+    return { ok: true, data: result, message: 'Saved. No official invoice for this bill.' };
   } catch (error) {
     return failFrom(error);
   }

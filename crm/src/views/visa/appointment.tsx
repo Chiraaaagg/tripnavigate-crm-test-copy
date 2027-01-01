@@ -34,7 +34,7 @@ function Sel({ ctx, a, checked, onToggle }: { ctx: WorkCtx; a: VisaApplicant; ch
       type="checkbox"
       id={`sel-${ctx.ws.taskId}-${a.applicationId}`}
       className={cn('m-0 mt-0.5 size-4.5 cursor-pointer accent-brand-strong', focusRing)}
-      aria-label={`Select ${nameOf(a)}`}
+      aria-label={`Choose ${nameOf(a)}`}
       checked={checked}
       onChange={(e) => onToggle(e.currentTarget.checked)}
     />
@@ -87,13 +87,13 @@ function DecisionCell({ ctx, a }: { ctx: WorkCtx; a: VisaApplicant }) {
     );
   }
   if (o === 'withdrawn') return <StatusBadge tone="neutral">Withdrawn</StatusBadge>;
-  if (!a.can.decide && !a.can.withdraw) return <StatusBadge tone="warning">Pending</StatusBadge>;
+  if (!a.can.decide && !a.can.withdraw) return <StatusBadge tone="warning">Waiting for decision</StatusBadge>;
   const id = `decide-${a.applicationId}`;
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <Button id={id} size="sm">
-          Record decision<span className="sr-only"> for {nameOf(a)}</span>
+          Save decision<span className="sr-only"> for {nameOf(a)}</span>
           <ChevronDown aria-hidden="true" />
         </Button>
       </DropdownMenuTrigger>
@@ -186,7 +186,7 @@ function FeeNotices({ ctx }: { ctx: WorkCtx }) {
       {returned.map((f) => {
         const id = `fix-${f.entryId}`;
         return (
-          <Notice key={f.entryId} tone="danger" title={`Accounts returned ${COST_KIND_LABEL[f.costKind]}${f.applicantName ? ` of ${f.applicantName}` : ''} · ${inr(f.amountPaise)}`}>
+          <Notice key={f.entryId} tone="danger" title={`${COST_KIND_LABEL[f.costKind]}${f.applicantName ? ` of ${f.applicantName}` : ''} returned by Accounts · ${inr(f.amountPaise)}`}>
             <p>{f.returnReason || 'No reason given.'}</p>
             {ctx.managingFees ? (
               <div>
@@ -201,12 +201,12 @@ function FeeNotices({ ctx }: { ctx: WorkCtx }) {
       {drafts.map(({ a, f }) => {
         const id = `send-${f.entryId}`;
         return (
-          <Notice key={f.entryId} tone="warning" title={`${COST_KIND_LABEL[f.costKind]} of ${nameOf(a)} · ${inr(f.amountPaise)} is waiting for a receipt`}>
-            <p>Company-paid fees go to Accounts once the receipt is attached.</p>
+          <Notice key={f.entryId} tone="warning" title={`${COST_KIND_LABEL[f.costKind]} of ${nameOf(a)} · ${inr(f.amountPaise)} · waiting for receipt`}>
+            <p>Company-paid fees go to Accounts once the receipt is uploaded.</p>
             {ctx.managingFees ? (
               <div>
                 <Button id={id} size="sm" onClick={() => ctx.open({ kind: 'fee', entryId: f.entryId }, id)}>
-                  Send fee to Accounts
+                  Send to Accounts
                 </Button>
               </div>
             ) : null}
@@ -231,15 +231,15 @@ export function AppointmentCard({ ctx, rows, selected, setSelected }: { ctx: Wor
             <CardTitle id={`visa-appt-${ctx.ws.taskId}`}>Appointment</CardTitle>
             <CardDescription>
               {ctx.working
-                ? 'Mark passengers applied, one at a time or together, then record the decision and the handover.'
-                : 'Passengers with every document and a date, with their application, decision and handover.'}
+                ? 'Mark passengers applied, then add the decision and the handover.'
+                : 'Passengers with every document and a date, and their progress.'}
             </CardDescription>
           </div>
         </CardHeader>
         <FeeNotices ctx={ctx} />
         {rows.length === 0 ? (
           <p className="m-0 px-4.5 py-5 text-quiet" role="status">
-            Nobody here yet. A passenger appears here once they have an appointment date and every document received.
+            Nobody yet. Passengers show once they have an appointment date and every document.
           </p>
         ) : (
           <>
@@ -267,17 +267,17 @@ export function AppointmentCard({ ctx, rows, selected, setSelected }: { ctx: Wor
                     aria-describedby={chosen.length === 0 ? `${bulkId}-why` : undefined}
                     onClick={() => (chosen.length ? ctx.open({ kind: 'apply', ids: chosen }, bulkId) : undefined)}
                   >
-                    Confirm applied
+                    Mark as applied
                   </Button>
                   {chosen.length === 0 ? (
                     <span id={`${bulkId}-why`} className="sr-only">
-                      Select at least one passenger first.
+                      Choose at least one passenger first.
                     </span>
                   ) : null}
                 </span>
               </div>
             ) : null}
-            <Table label="Appointment table, scrolls sideways on small screens" wrapperClassName="rounded-b-card" className="min-w-[52rem] table-fixed">
+            <Table label="Appointment table, scrolls sideways" wrapperClassName="rounded-b-card" className="min-w-[52rem] table-fixed">
               <TableCaption className="caption-top border-b border-line py-3 text-left font-medium text-copy">
                 {plural(rows.length, 'passenger')} · {applied} applied
               </TableCaption>
@@ -306,7 +306,7 @@ export function AppointmentCard({ ctx, rows, selected, setSelected }: { ctx: Wor
                           {line ? <span className={sub}>{line}</span> : null}
                           {a.applied?.clubWith.length ? <span className={sub}>Applied with {a.applied.clubWith.join(', ')}</span> : null}
                           {a.applied?.remark ? <span className={sub}>{a.applied.remark}</span> : null}
-                          {a.removed ? <StatusBadge tone="warning">Removed from the booking</StatusBadge> : null}
+                          {a.removed ? <StatusBadge tone="warning">Removed from booking</StatusBadge> : null}
                           {a.secondApplication ? <StatusBadge tone="brand">Second application</StatusBadge> : null}
                         </span>
                       </TableCell>

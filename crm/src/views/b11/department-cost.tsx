@@ -64,7 +64,7 @@ export function ExpenseStatusPill({ status, accounts = false }: { status: Expens
 }
 
 /** Flight build: shown on an older flight cost card instead of the over-limit rule. */
-export const FLIGHT_COST_MOVED_TEXT = 'Flight costs now come from the fares confirmed with the tickets on the Flight workspace. Older entries stay here and can still be sent to Accounts.';
+export const FLIGHT_COST_MOVED_TEXT = 'Flight costs now come from fares confirmed with the tickets. Older entries stay here and can still go to Accounts.';
 
 export interface CostActions {
   save: B11Action;
@@ -144,7 +144,7 @@ export function DepartmentCostCard({
             ) : (
               <div>
                 <Button variant="secondary" onClick={() => setAdding(true)}>
-                  <Plus aria-hidden="true" /> Record a cost
+                  <Plus aria-hidden="true" /> Add cost
                 </Button>
               </div>
             )
@@ -165,7 +165,7 @@ function CostRow({ cost, department, actions, receipts }: { cost: DepartmentCost
         <p className="m-0 font-semibold text-ink tabular-nums">
           {COST_KIND_LABEL[cost.costKind]} · {inr(cost.amountPaise)}
         </p>
-        {cost.expenseStatus ? <ExpenseStatusPill status={cost.expenseStatus} /> : <StatusBadge tone="neutral">Paid by {COST_PAID_BY_LABEL[cost.paidBy].toLowerCase()} · no expense record</StatusBadge>}
+        {cost.expenseStatus ? <ExpenseStatusPill status={cost.expenseStatus} /> : <StatusBadge tone="neutral">Paid by {COST_PAID_BY_LABEL[cost.paidBy].toLowerCase()} · no cost record</StatusBadge>}
       </div>
       <p className="m-0 text-sm text-copy">
         Paid by: {COST_PAID_BY_LABEL[cost.paidBy]}
@@ -181,7 +181,7 @@ function CostRow({ cost, department, actions, receipts }: { cost: DepartmentCost
       <div className="flex flex-wrap gap-2">
         {cost.canEdit && actions ? (
           <Button variant="ghost" size="sm" aria-expanded={editing} onClick={() => setEditing((x) => !x)}>
-            {editing ? 'Close' : 'Change this cost'}
+            {editing ? 'Close' : 'Change cost'}
           </Button>
         ) : null}
         {cost.canSubmit && actions ? (
@@ -194,7 +194,7 @@ function CostRow({ cost, department, actions, receipts }: { cost: DepartmentCost
             </PendingButton>
             {!hasReceipt ? (
               <p id={`cost-${cost.entryId}-receipt-note`} className="m-0 text-sm text-quiet">
-                {department === 'flight' ? 'Upload the direct-payment proof, then choose it under “Change this cost”.' : 'Upload the fee receipt, then choose it under “Change this cost”.'}
+                {department === 'flight' ? 'Upload the direct-payment proof, then choose it under “Change cost”.' : 'Upload the fee receipt, then choose it under “Change cost”.'}
               </p>
             ) : null}
           </form>
@@ -247,21 +247,21 @@ function CostForm({
   const overLimit = department === 'flight' && v.paidBy === 'company' && amountPaise > Number(FLIGHT_DIRECT_PAYMENT_LIMIT_PAISE);
   const paid = v.paidBy !== 'not_yet';
   return (
-    <HandForm action={formAction} noValidate aria-label={cost ? 'Change this cost' : 'Record a cost'} className="flex flex-col gap-3">
+    <HandForm action={formAction} noValidate aria-label={cost ? 'Change this cost' : 'Add cost'} className="flex flex-col gap-3">
       <ResultBox result={state} successText="Cost saved." />
       <input type="hidden" name="taskId" value={taskId} />
       <input type="hidden" name="entryId" value={cost?.entryId ?? ''} />
       <input type="hidden" name="rowVersion" value={cost?.rowVersion ?? 0} />
       <input type="hidden" name="requestId" value={requestId} />
-      <Fieldset legend={cost ? 'Change the cost' : 'New cost'} columns={2}>
-        <SelectField id={`${prefix}-kind`} name="costKind" label="What was it for" value={v.costKind} onChange={(x) => setV({ ...v, costKind: x as CostKind })} options={COST_KINDS.filter((k) => kinds.includes(k)).map((k) => ({ value: k, label: COST_KIND_LABEL[k] }))} />
+      <Fieldset legend={cost ? 'Change cost' : 'New cost'} columns={2}>
+        <SelectField id={`${prefix}-kind`} name="costKind" label="Cost type" value={v.costKind} onChange={(x) => setV({ ...v, costKind: x as CostKind })} options={COST_KINDS.filter((k) => kinds.includes(k)).map((k) => ({ value: k, label: COST_KIND_LABEL[k] }))} />
         <MoneyField
           id={`${prefix}-amount`}
           name="amountRupees"
-          label="Amount ₹"
+          label="Amount (₹)"
           value={v.amount}
           onChange={(x) => setV({ ...v, amount: x })}
-          error={problemFor(fields, 'amountRupees', overLimit ? DEPARTMENT_COST_TEXT.flightOverLimit : 'Enter the amount in rupees, more than ₹0.') ?? (overLimit ? DEPARTMENT_COST_TEXT.flightOverLimit : null)}
+          error={problemFor(fields, 'amountRupees', overLimit ? DEPARTMENT_COST_TEXT.flightOverLimit : 'Type the amount in rupees, more than ₹0.') ?? (overLimit ? DEPARTMENT_COST_TEXT.flightOverLimit : null)}
         />
         <SelectField id={`${prefix}-paid-by`} name="paidBy" label="Paid by" value={v.paidBy} onChange={(x) => setV({ ...v, paidBy: x as CostPaidBy })} options={COST_PAID_BY.map((p) => ({ value: p, label: COST_PAID_BY_LABEL[p] }))} />
         {paid ? (
@@ -269,20 +269,20 @@ function CostForm({
             <SelectField
               id={`${prefix}-mode`}
               name="paymentMode"
-              label="How it was paid"
+              label="Payment mode"
               value={v.paymentMode}
               onChange={(x) => setV({ ...v, paymentMode: x as typeof v.paymentMode })}
               options={[{ value: '', label: 'Choose' }, ...COST_PAYMENT_MODES.map((m) => ({ value: m, label: COST_PAYMENT_MODE_LABEL[m] }))]}
               error={problemFor(fields, 'paymentMode', 'Choose how it was paid.')}
             />
-            <TextField id={`${prefix}-paid-on`} name="paidOn" label="Paid on" type="date" value={v.paidOn} onChange={(x) => setV({ ...v, paidOn: x })} error={problemFor(fields, 'paidOn', 'Enter the payment date (today or earlier).')} />
+            <TextField id={`${prefix}-paid-on`} name="paidOn" label="Paid on" type="date" value={v.paidOn} onChange={(x) => setV({ ...v, paidOn: x })} error={problemFor(fields, 'paidOn', 'Type the payment date (today or earlier).')} />
             <TextField id={`${prefix}-reference`} name="reference" label="Reference" optional value={v.reference} onChange={(x) => setV({ ...v, reference: x })} maxLength={120} />
             <SelectField
               id={`${prefix}-receipt`}
               name="receiptEvidenceId"
               label={department === 'flight' ? 'Direct-payment proof' : 'Payment receipt'}
               optional={v.paidBy !== 'company'}
-              hint={receipts.length === 0 ? 'Upload it first; a company-paid cost needs it before it goes to Accounts.' : undefined}
+              hint={receipts.length === 0 ? 'Upload it first. A company-paid cost needs it before it goes to Accounts.' : undefined}
               value={v.receiptEvidenceId}
               onChange={(x) => setV({ ...v, receiptEvidenceId: x })}
               options={[{ value: '', label: receipts.length === 0 ? 'None uploaded yet' : 'Not chosen' }, ...receipts.map((r) => ({ value: r.id, label: r.fileName }))]}
@@ -334,7 +334,7 @@ export function DepartmentUploadForm({
       <input type="hidden" name="applicationId" value={applicationId ?? ''} />
       <div className="grid gap-3 sm:grid-cols-2">
         {kinds.length > 1 ? <SelectField id={`${id}-kind`} name="kind" label="What is this file?" value={kind} onChange={setKind} options={kinds} /> : <input type="hidden" name="kind" value={kind} />}
-        <Field htmlFor={`${id}-file`} label="File" hint="PDF, JPG, PNG or WebP, up to 4 MB. Stored privately.">
+        <Field htmlFor={`${id}-file`} label="File" hint="PDF, JPG, PNG or WebP, up to 4 MB, kept private.">
           <input
             key={savedKey}
             id={`${id}-file`}
@@ -381,11 +381,11 @@ export function AccountsExpensesView({
 }) {
   return (
     <div className="font-sans text-base text-copy">
-      <PageHeader eyebrow="Accounts" title="Department costs" description={EXPENSE_TEXT.callout} />
-      <Tabs label="Department cost filters" items={(Object.keys(EXPENSE_FILTER_LABEL) as AccountsExpenseFilter[]).map((f) => ({ href: hrefs[f], label: EXPENSE_FILTER_LABEL[f], current: f === filter, count: f === filter ? page.totalCount : undefined }))} className="mb-4" />
+      <PageHeader eyebrow="Accounts" title="Desk costs" description={EXPENSE_TEXT.callout} />
+      <Tabs label="Cost filters" items={(Object.keys(EXPENSE_FILTER_LABEL) as AccountsExpenseFilter[]).map((f) => ({ href: hrefs[f], label: EXPENSE_FILTER_LABEL[f], current: f === filter, count: f === filter ? page.totalCount : undefined }))} className="mb-4" />
       {page.items.length === 0 ? (
         <div className="rounded-card border border-line bg-card shadow-card">
-          <EmptyState icon={Inbox} title={filter === 'submitted' ? 'No department costs to review' : 'Nothing here'} description={filter === 'submitted' ? 'When a department sends a company-paid cost, it appears here.' : 'Nothing matches this filter.'} headingLevel={2} />
+          <EmptyState icon={Inbox} title={filter === 'submitted' ? 'No desk costs to review' : 'Nothing here'} description={filter === 'submitted' ? 'Company-paid costs from a desk show here.' : 'Nothing matches this filter.'} headingLevel={2} />
         </div>
       ) : (
         <ol className="m-0 flex list-none flex-col gap-3 p-0" aria-label={EXPENSE_FILTER_LABEL[filter]}>
@@ -407,7 +407,7 @@ export function AccountsExpensesView({
   );
 }
 
-const DEPARTMENT_NAME: Record<AccountsExpenseRecordItem['department'], string> = { purchase: 'Purchase', flight: 'Flight team', visa: 'Visa & Passport desk' };
+const DEPARTMENT_NAME: Record<AccountsExpenseRecordItem['department'], string> = { purchase: 'Purchase', flight: 'Flight', visa: 'Visa' };
 
 function ExpenseCard({ record, acceptAction, returnAction }: { record: AccountsExpenseRecordItem; acceptAction: B11Action; returnAction: B11Action }) {
   const [returning, setReturning] = useState(false);
@@ -436,11 +436,11 @@ function ExpenseCard({ record, acceptAction, returnAction }: { record: AccountsE
       </div>
       <SummaryList>
         {/* Visa build (VL16): the traveller of a per-passenger visa cost, as its own row (never a Sales note). */}
-        {record.department === 'visa' && record.applicantName ? <SummaryRow label="Applicant">{record.applicantName}</SummaryRow> : null}
+        {record.department === 'visa' && record.applicantName ? <SummaryRow label="Passenger">{record.applicantName}</SummaryRow> : null}
         <SummaryRow label="Amount" numeric>
           {inr(record.amountPaise)}
         </SummaryRow>
-        <SummaryRow label="Paid by, how, when">
+        <SummaryRow label="Payment details">
           {COST_PAID_BY_LABEL[record.paidBy]}
           {record.paymentMode ? ` · ${COST_PAYMENT_MODE_LABEL[record.paymentMode as keyof typeof COST_PAYMENT_MODE_LABEL] ?? record.paymentMode}` : ''}
           {record.paidOn ? ` · ${dateText(record.paidOn)}` : ''}
@@ -465,7 +465,7 @@ function ExpenseCard({ record, acceptAction, returnAction }: { record: AccountsE
             'Not stored'
           )}
         </SummaryRow>
-        {record.returnReason ? <SummaryRow label="Returned because">{record.returnReason}</SummaryRow> : null}
+        {record.returnReason ? <SummaryRow label="Reason for returning">{record.returnReason}</SummaryRow> : null}
       </SummaryList>
       {blocks.length > 0 ? (
         <ul className="m-0 flex list-none flex-col gap-1 p-0 text-sm text-quiet">
@@ -476,7 +476,7 @@ function ExpenseCard({ record, acceptAction, returnAction }: { record: AccountsE
       ) : null}
       {record.status === 'submitted' && (!record.actions.accept || !record.actions.return) ? (
         <div className="flex flex-col gap-3">
-          <ResultBox result={acceptState} successText="Accepted. Recorded for Accounts only: no payment was approved or made." />
+          <ResultBox result={acceptState} successText="Accepted for Accounts records only. No payment was approved or made." />
           <div className="flex flex-wrap gap-2">
             {!record.actions.accept ? (
               <form action={accept} noValidate>
@@ -495,15 +495,15 @@ function ExpenseCard({ record, acceptAction, returnAction }: { record: AccountsE
             ) : null}
           </div>
           {returning ? (
-            <form action={doReturn} noValidate aria-label="Return the expense record" className="flex flex-col gap-3">
-              <ResultBox result={returnState} successText="Returned to the department with your reason." />
+            <form action={doReturn} noValidate aria-label="Return cost" className="flex flex-col gap-3">
+              <ResultBox result={returnState} successText="Returned to the desk with your reason." />
               <input type="hidden" name="entryId" value={record.entryId} />
               <input type="hidden" name="rowVersion" value={record.rowVersion} />
               <input type="hidden" name="requestId" value={returnRequest} />
-              <AreaField id={`exp-${record.entryId}-reason`} name="reason" label="Why are you returning it?" hint="10 to 500 characters. The department reads it." value={reason} onChange={setReason} rows={2} maxLength={500} error={problemFor(refusedFields(returnState), 'reason', 'Write 10 to 500 characters.')} />
+              <AreaField id={`exp-${record.entryId}-reason`} name="reason" label="Reason for returning" hint="10 to 500 characters, read by the desk." value={reason} onChange={setReason} rows={2} maxLength={500} error={problemFor(refusedFields(returnState), 'reason', 'Write 10 to 500 characters.')} />
               <div>
                 <PendingButton pendingLabel="Returning…" variant="danger">
-                  Return with this reason
+                  Return
                 </PendingButton>
               </div>
             </form>

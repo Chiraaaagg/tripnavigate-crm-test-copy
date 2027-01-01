@@ -391,23 +391,23 @@ test.describe('Supplier payment approval: real journey (issues batch 3)', () => 
         await expect(card).toBeVisible();
         await expect(card).toContainText('No payment asked for yet.');
         // Purchase records nothing directly while approval is On.
-        await expect(paymentsMade(page).getByRole('button', { name: 'Record a payment made' })).toHaveCount(0);
+        await expect(paymentsMade(page).getByRole('button', { name: 'Record payment' })).toHaveCount(0);
         await card.getByRole('button', { name: 'Ask for payment' }).click();
         const drawer = page.getByRole('dialog', { name: 'Ask for payment' });
         await expect(drawer).toBeVisible();
         await drawer.getByLabel(/^Part/).selectOption('deposit');
         await drawer.getByLabel(/^Amount/).fill(String(DEPOSIT_RUPEES));
-        await drawer.getByRole('button', { name: 'Send to the branch Manager' }).click();
+        await drawer.getByRole('button', { name: 'Send to Manager' }).click();
         // The drawer shows the confirmation while open, and the card keeps it in its own live region after the
         // refresh. While the (modal) drawer is open the rest of the page is aria-hidden, so the card is found by
         // its id here, not by its role.
-        await expect(drawer).toContainText('Sent to the branch Manager. Nothing is paid yet.', { timeout: 30_000 });
-        await expect(page.locator('#payment-requests [data-slot="requests-done"]')).toContainText('Sent to the branch Manager. Nothing is paid yet.');
+        await expect(drawer).toContainText('Sent to Manager. Nothing paid yet.', { timeout: 30_000 });
+        await expect(page.locator('#payment-requests [data-slot="requests-done"]')).toContainText('Sent to Manager. Nothing paid yet.');
         await page.keyboard.press('Escape');
         await expect(drawer).toHaveCount(0);
-        await expect(card.locator('[data-slot="requests-done"]')).toContainText('Sent to the branch Manager. Nothing is paid yet.');
+        await expect(card.locator('[data-slot="requests-done"]')).toContainText('Sent to Manager. Nothing paid yet.');
         await page.reload();
-        await expect(requestsCard(page)).toContainText('Waiting for the branch Manager');
+        await expect(requestsCard(page)).toContainText('Waiting for Manager');
         await shot(page, 'purchase-asked');
         req.first = await db(async (c) => (await c.query<{ id: string }>(
           `select id from public.supplier_payment_requests where task_id = $1 and approval_flow and status = 'pending'`, [seeded.tasks[0]])).rows[0]!.id);
@@ -469,9 +469,9 @@ test.describe('Supplier payment approval: real journey (issues batch 3)', () => 
         await form.getByLabel('Account number', { exact: true }).fill(ACCOUNT);
         await form.getByLabel('Account number again').fill(ACCOUNT);
         await form.getByRole('button', { name: 'Save bank details' }).click();
-        await expect(page.getByText('Bank details saved. Accounts will check them.')).toBeVisible({ timeout: 30_000 });
+        await expect(page.getByText('Bank details saved. Waiting for Accounts.')).toBeVisible({ timeout: 30_000 });
         await page.reload();
-        await expect(bankCard(page)).toContainText('To check by Accounts');
+        await expect(bankCard(page)).toContainText('Accounts to check');
         // Purchase sees the number masked, never in full.
         await expect(bankCard(page)).not.toContainText(ACCOUNT);
         await shot(page, 'purchase-bank-typed');
@@ -484,9 +484,9 @@ test.describe('Supplier payment approval: real journey (issues batch 3)', () => 
         await page.goto(supplierUrl(seeded.supplier.id));
         const card = bankCard(page);
         await expect(card).toContainText(ACCOUNT);
-        await card.getByRole('button', { name: 'Mark as checked' }).click();
+        await card.getByRole('button', { name: 'Mark checked' }).click();
         const confirm = page.getByRole('alertdialog', { name: 'Mark these bank details as checked?' });
-        await confirm.getByRole('button', { name: 'Mark as checked' }).click();
+        await confirm.getByRole('button', { name: 'Mark checked' }).click();
         await expect(page.getByText('Bank details checked.')).toBeVisible({ timeout: 30_000 });
 
         const refs = [await refOf(req.first!), await refOf(req.second!)];
@@ -498,7 +498,7 @@ test.describe('Supplier payment approval: real journey (issues batch 3)', () => 
         for (const ref of refs) expect(body, ref).toContain(ref);
 
         await page.goto('/app/accounts/supplier-payments');
-        for (const ref of refs) await page.getByRole('checkbox', { name: `Select ${ref}` }).check();
+        for (const ref of refs) await page.getByRole('checkbox', { name: `Choose ${ref}` }).check();
         await page.getByRole('button', { name: 'Record 2 payments' }).click();
         const dialog = page.getByRole('dialog', { name: 'Record 2 payments' });
         await expect(dialog).toBeVisible();
@@ -537,7 +537,7 @@ test.describe('Supplier payment approval: real journey (issues batch 3)', () => 
         // Purchase can no longer ask; the waiting request is still listed.
         await P.page.goto(workUrl(seeded.tasks[0]));
         await expect(requestsCard(P.page)).toContainText(ref);
-        await expect(requestsCard(P.page)).toContainText('New payment requests are switched off. The requests below still finish.');
+        await expect(requestsCard(P.page)).toContainText('New payment requests are off. The requests below still finish.');
 
         // The Manager still approves it.
         await M.page.goto('/app/approvals');

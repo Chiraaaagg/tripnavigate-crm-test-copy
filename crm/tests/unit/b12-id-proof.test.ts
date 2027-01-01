@@ -111,7 +111,7 @@ describe('form parsers and refusal tokens', () => {
     expect(mapBookingError({ code: '55000', message: 'id_proof_limit' })).toBe('id_proof_limit');
     expect(mapBookingError({ code: '22023', message: 'consent_required' })).toBe('consent_required');
     expect(mapBookingError({ code: '55000', message: 'consent_required' })).toBeNull();
-    expect(ERROR_TEXT.id_proof_limit).toMatch(/Remove one first/);
+    expect(ERROR_TEXT.id_proof_limit).toMatch(/Remove 1 first/);
   });
 });
 
@@ -467,7 +467,7 @@ describe('booking_form_get idProofs and limits → view; checklist', () => {
     const before = { travellers: [t(1, 'Asha  Rao', ['stored']), t(2, 'Ravi', ['stored']), t(3, 'Meera', ['failed']), t(4, 'Gone', ['stored']), t(5, 'Hidden', undefined)] } as never;
     const after = { travellers: [t(1, 'asha rao', []), t(2, 'Ravi Kumar', []), t(3, 'Meera K', []), t(5, 'Hidden Two', undefined)] } as never;
     expect(idProofsDetachedByRename(before, after)).toEqual([{ seq: 2, fullName: 'Ravi Kumar' }]);
-    expect(ID_PROOF_TEXT.detachedOnRename.replace('{name}', 'Ravi Kumar')).toBe('ID proof removed because the name changed — attach it again for Ravi Kumar.');
+    expect(ID_PROOF_TEXT.detachedOnRename.replace('{name}', 'Ravi Kumar')).toBe('ID proof removed because the name changed. Upload it again for Ravi Kumar.');
   });
 
   it('a removed row or an oversized file fails the shape (fail closed)', () => {
@@ -493,7 +493,7 @@ describe('booking_form_get idProofs and limits → view; checklist', () => {
       ['id_proof_missing', 'travellers', 'passengers', true, [1, 2]],
       ['id_proof_missing_child', 'travellers', 'passengers', false, [3]],
     ]);
-    expect(merged[0]!.text).toBe(`${ISSUE_TEXT.id_proof_missing} (traveller 1, 2)`);
+    expect(merged[0]!.text).toBe(`${ISSUE_TEXT.id_proof_missing} (passenger 1, 2)`);
     // Readiness alone (no checklist) still blocks on step 1.
     expect(mergeBookChecklist(null, ['id_proof_missing'])).toMatchObject([{ code: 'id_proof_missing', step: 'travellers', section: 'passengers', blocking: true }]);
   });

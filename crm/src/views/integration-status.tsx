@@ -56,7 +56,7 @@ export function ProblemNextLine({ copy }: { copy: ProblemCopy }) {
       </p>
       {copy.teamDetail ? (
         <details>
-          <summary>Details for the CRM team</summary>
+          <summary>Technical details</summary>
           <p className="mb-0">{copy.teamDetail}</p>
         </details>
       ) : null}
@@ -65,108 +65,117 @@ export function ProblemNextLine({ copy }: { copy: ProblemCopy }) {
 }
 
 export const NOBODY = 'Nobody. Nothing to do.';
-export const AUTOMATIC = 'Nobody yet. The CRM retries on its own.';
+export const AUTOMATIC = 'Nobody yet. The CRM tries again on its own.';
 
 export const REASON_COPY: Record<IntakeReasonCode, ProblemCopy> = {
   not_configured: {
-    sentence: 'Intake was not configured or was switched off when this deal arrived, so it was not copied.',
-    roles: ['Admin'],
-    actor: 'An admin',
-    repair: 'Finish the intake setup on the server, then press Retry.',
+    sentence: 'Not copied. Incoming Deals were off or not set up then.',
+    roles: ['Super Admin'],
+    actor: 'A Super Admin',
+    repair: 'Finish the incoming Deals setup on the server, then press Try again.',
   },
   environment_unset: {
-    sentence: 'The server environment was not set when this deal arrived, so it was not copied.',
-    roles: ['Admin'],
-    actor: 'An admin',
-    repair: 'Set the environment on the server, then press Retry.',
+    sentence: 'Not copied. The server was not set up when this Deal arrived.',
+    roles: ['Super Admin'],
+    actor: 'A Super Admin',
+    repair: 'Set the environment on the server, then press Try again.',
   },
   not_eligible_category: {
-    sentence: 'This deal is in a Bitrix pipeline this CRM does not take.',
+    sentence: 'This Deal is in a Bitrix pipeline this CRM does not take.',
     roles: [],
     actor: NOBODY,
-    repair: 'It stays in Bitrix only. If it belongs here, move it to the pilot pipeline in Bitrix.',
+    repair: 'If it belongs here, move it to the trial pipeline in Bitrix.',
   },
   not_eligible_stage: {
-    sentence: 'This deal is at a Bitrix stage this CRM does not take yet.',
+    sentence: 'This Deal is at a Bitrix stage the CRM does not take.',
     roles: [],
     actor: NOBODY,
-    repair: 'If it moves to an accepted stage in Bitrix, the next check copies it.',
+    repair: 'When it reaches an accepted Bitrix stage, the next check copies it.',
   },
   before_cutoff: {
-    sentence: 'This deal was created in Bitrix before the start date (from 00:00 India time), so it stays in Bitrix only.',
+    sentence: 'Made in Bitrix before the start date, so it stays in Bitrix. The start date begins at 00:00 India time.',
     roles: [],
     actor: NOBODY,
-    repair: 'No repair needed. The sync date is the intake start date; deals created before the intake start date stay in Bitrix.',
+    repair: 'Nothing to fix. Deals made before the start date stay in Bitrix.',
   },
   unmapped_owner: {
-    sentence: 'The responsible person in Bitrix is not linked to a CRM staff member.',
-    roles: ['Admin'],
-    actor: 'An admin',
-    repair: 'Link their Bitrix user to their CRM staff record, then press Retry.',
+    sentence: 'The responsible person in Bitrix is not linked to CRM staff.',
+    roles: ['Super Admin'],
+    actor: 'A Super Admin',
+    repair: 'Link their Bitrix user to their CRM staff, then press Try again.',
   },
   owner_not_in_pilot_branch: {
-    sentence: 'The responsible person is not an active member of the pilot branch.',
-    roles: ['Admin'],
-    actor: 'An admin',
-    repair: 'Add them to the pilot branch, or reassign the deal in Bitrix to someone in it, then press Retry.',
+    sentence: 'The responsible person is not active staff of the trial branch.',
+    roles: ['Super Admin'],
+    actor: 'A Super Admin',
+    repair: 'Add them to the trial branch or move the Bitrix Deal. Then press Try again.',
   },
   invalid_source_data: {
-    sentence: 'Bitrix sent this deal with a missing or too-long title or a deal number that is not a number.',
-    roles: ['Sales', 'Admin'],
-    actor: 'The deal owner corrects it in Bitrix; an admin retries',
-    repair: 'Correct the title in Bitrix, then press Retry.',
+    sentence: 'Bitrix sent this Deal with a missing or too long title, or a wrong Deal number.',
+    roles: ['Sales', 'Super Admin'],
+    actor: 'The Sales owner fixes it in Bitrix. A Super Admin tries again',
+    repair: 'Correct the title in Bitrix, then press Try again.',
   },
   source_deal_not_found: {
-    sentence: 'Bitrix says this deal does not exist or cannot be read with the CRM’s access.',
-    roles: ['Admin'],
-    actor: 'An admin',
-    repair: 'Check the deal in Bitrix. If it was deleted, nothing to do; otherwise check the CRM’s Bitrix access, then press Retry.',
+    sentence: 'Bitrix says this Deal does not exist or the CRM cannot read it.',
+    roles: ['Super Admin'],
+    actor: 'A Super Admin',
+    repair: 'Check the Deal in Bitrix. If it exists, check the CRM\'s Bitrix access and Try again.',
   },
   stale_ignored: {
-    sentence: 'This was an older version of a deal the CRM already holds newer data for.',
+    sentence: 'An older version of a Deal. The CRM already has a newer one.',
     roles: [],
     actor: NOBODY,
-    repair: 'No repair needed.',
+    repair: 'Nothing to fix.',
   },
   reference_conflict: {
-    sentence: 'The CRM reference this Bitrix deal needs is already used by another deal.',
-    roles: ['Admin'],
-    actor: 'An admin, with the CRM team',
-    repair: 'Find which CRM deal holds the reference and resolve the duplicate, then press Retry.',
+    sentence: 'The CRM reference this Bitrix Deal needs is already used by another Deal.',
+    roles: ['Super Admin'],
+    actor: 'A Super Admin, with the CRM team',
+    repair: 'Find the CRM Deal with that reference and fix the duplicate, then press Try again.',
   },
   not_in_manifest: {
     sentence: 'This Bitrix record is not on the owner-approved import list, so it was not copied.',
     roles: [],
     actor: 'Nobody. It stays in Bitrix only.',
     repair:
-      'No repair needed. If the owner wants it imported, the CRM team prepares a new approved import list that includes it. Retry cannot add it.',
-    teamDetail: 'Create the new approved import list with the manifest command (intake runbook).',
+      'Nothing to fix. To import it, the CRM team makes a new approved import list. Try again cannot add it.',
+    teamDetail: 'Create the new approved import list with the manifest command.',
   },
   outside_manifest_scope: {
     sentence:
-      'This record is on the approved import list, but Bitrix now shows a different source or a creation time outside the approved date, so it was held for review and not copied.',
-    roles: ['Admin'],
-    actor: 'An admin, with the owner',
+      'Not copied. Bitrix now shows a different source or a date outside the approved list.',
+    roles: ['Super Admin'],
+    actor: 'A Super Admin, with the owner',
     repair:
-      'Check the record in Bitrix. If its source was changed by mistake, correct it in Bitrix, then press Retry. If it really is outside the approved scope, leave it in Bitrix only.',
+      'Check the record in Bitrix. If the source changed by mistake, fix it and press Try again. If it is outside the approved list, leave it in Bitrix.',
   },
   scope_changed: {
     sentence:
-      'The CRM already holds this record under a different company or branch than the current Bitrix intake setup, so the update was held for review. The CRM record was left as it was.',
-    roles: ['Admin'],
-    actor: 'An admin, with the owner',
+      'The CRM has this record under another company or branch, so the update was held. The CRM record did not change.',
+    roles: ['Super Admin'],
+    actor: 'A Super Admin, with the owner',
     repair:
-      'Confirm with the owner which branch and intake setup this record belongs to. Correct the intake setup if it is wrong, then press Retry. The CRM never moves a record to another company or branch automatically.',
+      'Ask the owner which branch this record belongs to. Fix the setup, then press Try again. The CRM never moves a record to another company or branch.',
   },
   owner_not_eligible: {
     sentence:
-      'The responsible person in Bitrix is not an active Sales member of the pilot branch, so this record stays in Bitrix only.',
+      'The Bitrix responsible person is not active Sales in the trial branch. It stays in Bitrix.',
     roles: [],
     actor: NOBODY,
     repair:
-      'No repair needed. If that person should be in the pilot, link their Bitrix user to their CRM staff record and add them to the pilot branch; the record comes in when it next changes in Bitrix.',
+      'Nothing to fix. To add them, link their Bitrix user and add them to the trial branch. The record comes in when it next changes in Bitrix.',
   },
 };
+
+/** Another word for "Deal" and "Deals" in a sentence; "Incoming Deals" is the name of the setup and stays. */
+function swapDealWord(text: string, word: 'Lead' | 'record'): string {
+  return text.replace(/\b(incoming )?deal(s?)\b/gi, (found: string, name: string | undefined, plural: string, at: number) => {
+    if (name) return found;
+    const startsSentence = at === 0 || /[.?!] $/.test(text.slice(0, at));
+    return `${word === 'record' && startsSentence ? 'Record' : word}${plural}`;
+  });
+}
 
 /**
  * Phase 6: the copy above names a "deal". For a Bitrix Lead row the same
@@ -174,8 +183,7 @@ export const REASON_COPY: Record<IntakeReasonCode, ProblemCopy> = {
  */
 export function copyForObject(copy: ProblemCopy, sourceObject: SourceObject | undefined): ProblemCopy {
   if (sourceObject !== 'lead') return copy;
-  const swap = (text: string) =>
-    text.replace(/\bdeals\b/g, 'leads').replace(/\bdeal\b/g, 'lead').replace(/\bDeals\b/g, 'Leads').replace(/\bDeal\b/g, 'Lead');
+  const swap = (text: string) => swapDealWord(text, 'Lead');
   return { ...copy, sentence: swap(copy.sentence), actor: swap(copy.actor), repair: swap(copy.repair) };
 }
 
@@ -189,38 +197,38 @@ export const ERROR_COPY: Record<IntakeErrorCode, ProblemCopy> = {
     sentence: 'Bitrix did not answer within 10 seconds.',
     roles: [],
     actor: AUTOMATIC,
-    repair: 'If it stops after all retries, check that Bitrix is up, then press Retry.',
+    repair: 'If it stops after all tries, check that Bitrix is up, then press Try again.',
   },
   provider_unavailable: {
     sentence: 'Bitrix was unavailable (server error or no connection).',
     roles: [],
     actor: AUTOMATIC,
-    repair: 'If it stops after all retries, check that Bitrix is up, then press Retry.',
+    repair: 'If it stops after all tries, check that Bitrix is up, then press Try again.',
   },
   provider_rate_limited: {
     sentence: 'Bitrix asked the CRM to slow down (rate limit).',
     roles: [],
     actor: AUTOMATIC,
-    repair: 'No repair needed unless it stops after all retries; then press Retry.',
+    repair: 'Nothing to fix unless it stops after all tries. Then press Try again.',
   },
   provider_auth_failed: {
-    sentence: 'Bitrix rejected the CRM’s access credential, so no deal can be read.',
-    roles: ['Admin'],
-    actor: 'An admin with Bitrix access',
+    sentence: 'Bitrix rejected the CRM’s access credential, so no Deal can be read.',
+    roles: ['Super Admin'],
+    actor: 'A Super Admin with Bitrix access',
     repair: 'The CRM team needs to fix the Bitrix login.',
-    teamDetail: 'Create a new inbound webhook in Bitrix, put it in the server secret store, then retry the stopped deals.',
+    teamDetail: 'Save a new Bitrix webhook, then try the stopped Deals again.',
   },
   provider_bad_response: {
     sentence: 'Bitrix sent a reply the CRM could not read.',
-    roles: ['Admin'],
-    actor: 'An admin',
-    repair: 'Press Retry once. If it happens again, send the Bitrix deal number to the CRM team.',
+    roles: ['Super Admin'],
+    actor: 'A Super Admin',
+    repair: 'Try again once. If it fails, send the Bitrix Deal number to the CRM team.',
   },
   internal_error: {
-    sentence: 'The CRM hit an internal error while copying this deal. Details are in the server log.',
-    roles: ['Admin'],
-    actor: 'An admin, with the CRM team',
-    repair: 'Send the Bitrix deal number to the CRM team and retry after they fix it.',
+    sentence: 'The CRM hit an internal error while copying this Deal. Details are in the server log.',
+    roles: ['Super Admin'],
+    actor: 'A Super Admin, with the CRM team',
+    repair: 'Send the Bitrix Deal number to the CRM team and try again after they fix it.',
   },
 };
 
@@ -229,16 +237,16 @@ export const ERROR_COPY: Record<IntakeErrorCode, ProblemCopy> = {
  * neutral text instead of a crash, and an admin asks before retrying.
  */
 export const UNKNOWN_REASON_COPY: ProblemCopy = {
-  sentence: 'The CRM recorded a reason this version of the page does not describe yet.',
-  roles: ['Admin'],
-  actor: 'An admin, with the CRM team',
-  repair: 'Ask the CRM team what this reason means before pressing Retry.',
+  sentence: 'The CRM recorded a reason this page cannot explain yet.',
+  roles: ['Super Admin'],
+  actor: 'A Super Admin, with the CRM team',
+  repair: 'Ask the CRM team what this reason means before pressing Try again.',
 };
 export const UNKNOWN_ERROR_COPY: ProblemCopy = {
-  sentence: 'The CRM recorded an error this version of the page does not describe yet.',
-  roles: ['Admin'],
-  actor: 'An admin, with the CRM team',
-  repair: 'Ask the CRM team what this error means before pressing Retry.',
+  sentence: 'The CRM recorded an error this page cannot explain yet.',
+  roles: ['Super Admin'],
+  actor: 'A Super Admin, with the CRM team',
+  repair: 'Ask the CRM team what this error means before pressing Try again.',
 };
 
 /** Copy for a stored reason code; unknown codes get UNKNOWN_REASON_COPY. */
@@ -308,8 +316,8 @@ export function olderThan(iso: string | null, now: number, ms: number): boolean 
 }
 
 export const OUTCOME_LABEL: Record<NonNullable<IntegrationStatusView['lastWorkerOutcome']>, string> = {
-  ok: 'Completed',
-  partial: 'Completed with some items left for later',
+  ok: 'Done',
+  partial: 'Done · some items left',
   provider_error: 'Failed: Bitrix could not be reached',
   internal_error: 'Failed: internal error (see server log)',
 };
@@ -327,16 +335,16 @@ export function integrationHealthSummary(status: IntegrationStatusView, now: num
 
 export function integrationHealth(status: IntegrationStatusView, now: number, providerFailure: InboxItemView | null): Health {
   if (status.enabledConfigCount > 1)
-    return { tone: 'danger', glyph: '✕', label: 'Not set up correctly', detail: 'More than one enabled configuration: intake is refused.' };
-  if (!status.configured) return { tone: 'danger', glyph: '✕', label: 'Not set up', detail: 'Intake is not configured, so it is disabled.' };
-  if (!status.workerSecretPresent) return { tone: 'danger', glyph: '✕', label: 'Background updates cannot run', detail: 'The worker secret is missing on the server.' };
-  if (!status.lastWorkerRunAt) return { tone: 'danger', glyph: '✕', label: 'Background updates have never run', detail: 'No worker run is recorded.' };
+    return { tone: 'danger', glyph: '✕', label: 'Not set up correctly', detail: 'More than one setup is on, so nothing comes in.' };
+  if (!status.configured) return { tone: 'danger', glyph: '✕', label: 'Not set up', detail: 'Incoming Deals are not set up, so they are off.' };
+  if (!status.workerSecretPresent) return { tone: 'danger', glyph: '✕', label: 'Updates cannot run', detail: 'The worker secret is missing on the server.' };
+  if (!status.lastWorkerRunAt) return { tone: 'danger', glyph: '✕', label: 'Updates never ran', detail: 'No worker run is recorded.' };
   if (olderThan(status.lastWorkerRunAt, now, WINDOW_MS))
-    return { tone: 'danger', glyph: '◷', label: 'Background updates stopped', detail: `No worker run since ${formatIst(status.lastWorkerRunAt)}.` };
+    return { tone: 'danger', glyph: '◷', label: 'Updates stopped', detail: `No worker run since ${formatIst(status.lastWorkerRunAt)}.` };
   if (providerFailure?.lastErrorCode === 'provider_auth_failed')
-    return { tone: 'danger', glyph: '!', label: 'Bitrix refused the CRM’s login', detail: 'Bitrix rejected the inbound webhook credential (provider_auth_failed).' };
+    return { tone: 'danger', glyph: '!', label: 'Bitrix login refused', detail: 'Bitrix rejected the inbound webhook credential (provider_auth_failed).' };
   if (status.lastWorkerOutcome === 'provider_error' || providerFailure)
-    return { tone: 'danger', glyph: '!', label: 'Bitrix not responding', detail: 'The last worker run or a deal read could not reach Bitrix.' };
+    return { tone: 'danger', glyph: '!', label: 'Bitrix not responding', detail: 'The last worker run or a Deal read could not reach Bitrix.' };
   if (status.lastWorkerOutcome !== 'ok' && status.lastWorkerOutcome !== 'partial')
     return { tone: 'danger', glyph: '!', label: 'Last update failed', detail: 'The last worker run did not complete.' };
   if (status.oldestPendingAt && olderThan(status.oldestPendingAt, now, WINDOW_MS))
@@ -344,8 +352,8 @@ export function integrationHealth(status: IntegrationStatusView, now: number, pr
   // Never "Receiving deals" while runs of the last 24 hours failed.
   const problems = runProblems24h(status.autoSync);
   if (problems && problems.failedRuns > 0)
-    return { tone: 'warn', glyph: '!', label: `${problems.failedRuns} ${problems.failedRuns === 1 ? 'update' : 'updates'} failed today`, detail: `${problems.failedRuns} failed sync run(s) in the last 24 hours.` };
-  return { tone: 'ok', glyph: '✓', label: 'Receiving deals' };
+    return { tone: 'warn', glyph: '!', label: `${problems.failedRuns} ${problems.failedRuns === 1 ? 'update' : 'updates'} failed today`, detail: `${problems.failedRuns} failed Bitrix update run(s) in the last 24 hours.` };
+  return { tone: 'ok', glyph: '✓', label: 'Receiving Deals' };
 }
 
 export function StatusPill({ health }: { health: Health }) {
@@ -379,12 +387,12 @@ export function HealthChecklist({ status, now }: { status: IntegrationStatusView
   const switchedOn = status.configured
     ? 'Yes'
     : status.enabledConfigCount > 1
-      ? `No. ${status.enabledConfigCount} configurations are enabled; exactly one is allowed`
+      ? `No. ${status.enabledConfigCount} setups are on. Exactly one is allowed`
       : !hasConfigRow
-        ? 'No. There is no intake configuration yet'
+        ? 'No. There is no incoming Deals setup yet'
         : !envSet
           ? 'No. The environment is not set'
-          : 'No. The intake configuration is switched off';
+          : 'No. The incoming Deals setup is switched off';
   const workerRecent = status.lastWorkerRunAt !== null && !olderThan(status.lastWorkerRunAt, now, WINDOW_MS);
   const workerOk = workerRecent && (status.lastWorkerOutcome === 'ok' || status.lastWorkerOutcome === 'partial');
   const workerDetail = !status.lastWorkerRunAt
@@ -399,18 +407,18 @@ export function HealthChecklist({ status, now }: { status: IntegrationStatusView
         backlogOld ? ` (more than ${WORKER_HEALTH_MINUTES_PROPOSED} minutes)` : ''
       }`;
   return (
-    <ul className="checklist" aria-label="Intake health checks">
+    <ul className="checklist" aria-label="Bitrix health checks">
       <Check ok={status.credentialPresent} detail={status.credentialPresent ? 'Present on the server' : 'Missing on the server'}>
         Bitrix credential
       </Check>
-      <Check ok={hasConfigRow} detail={hasConfigRow ? 'Present' : 'Missing (portal, pipeline, stages, cutoff, pilot branch)'}>
-        Intake configuration
+      <Check ok={hasConfigRow} detail={hasConfigRow ? 'Present' : 'Missing: portal, pipeline, stages, cutoff, trial branch'}>
+        Incoming Deals setup
       </Check>
       <Check ok={envSet} detail={envSet ? ENVIRONMENT_LABEL[status.environment] : 'Not set'}>
         Deployment environment
       </Check>
       <Check ok={status.configured && status.enabledConfigCount === 1} detail={switchedOn}>
-        Intake switched on
+        Incoming Deals on
       </Check>
       <Check ok={status.workerSecretPresent} detail={status.workerSecretPresent ? 'Present on the server' : 'Missing on the server'}>
         Background update setting
@@ -426,10 +434,10 @@ export function HealthChecklist({ status, now }: { status: IntegrationStatusView
 }
 
 const SYNC_OUTCOME_TEXT: Record<NonNullable<IntegrationStatusView['lastSyncOutcome']>, string> = {
-  ok: 'Bitrix was read successfully.',
+  ok: 'Bitrix was read.',
   partial: 'Bitrix was read, but more changes were waiting; the next run continues.',
-  provider_error: 'Bitrix could not be reached. Queued deals are kept and the next run tries again.',
-  internal_error: 'The CRM hit an internal error while syncing (see server log). The next run tries again.',
+  provider_error: 'Bitrix could not be reached. Waiting Deals are kept and the next run tries again.',
+  internal_error: 'The CRM hit an internal error during the Bitrix update. The next run tries again.',
 };
 
 /** "Auto sync running · last run 12 s ago" or "⚠ Auto sync stopped since 13:21 — reason". */
@@ -439,23 +447,23 @@ function AutoSyncLine({ status, now }: { status: IntegrationStatusView; now: num
   if (state.kind === 'paused') {
     return (
       <p className="message info" role="status">
-        Auto sync is paused. Turn it on under Sync settings.
+        Automatic Bitrix update is paused, so switch it on in settings.
       </p>
     );
   }
   if (state.kind === 'running') {
     return (
       <p className="message success" role="status">
-        <span aria-hidden="true">✓ </span>Auto sync running · last run {state.lastRunSecondsAgo} s ago
+        <span aria-hidden="true">✓ </span>Auto Bitrix update running · last run {state.lastRunSecondsAgo} s ago
       </p>
     );
   }
   return (
     <p className="message error" role="alert">
       <strong>
-        <span aria-hidden="true">⚠ </span>Auto sync stopped{state.since ? ` since ${formatIst(state.since)}` : ''}
+        <span aria-hidden="true">⚠ </span>Auto Bitrix update stopped{state.since ? ` since ${formatIst(state.since)}` : ''}
       </strong>{' '}
-      — {state.reason} &quot;Check Bitrix now&quot; still works.
+      · {state.reason} &quot;Check Bitrix now&quot; still works.
     </p>
   );
 }
@@ -466,7 +474,7 @@ export function RunProblemsLine({ status }: { status: IntegrationStatusView }) {
   if (!problems) return null;
   const items =
     problems.itemsFailed + problems.itemsDeadLettered > 0
-      ? ` Those runs could not confirm ${problems.itemsFailed + problems.itemsDeadLettered} item(s) as saved; any that were not saved are tried again automatically${
+      ? ` Those runs could not check ${problems.itemsFailed + problems.itemsDeadLettered} item(s) as saved. Any not saved are tried again on their own${
           problems.itemsDeadLettered > 0 ? `, except ${problems.itemsDeadLettered} stopped for good (see "Needs attention")` : ''
         }.`
       : '';
@@ -475,7 +483,7 @@ export function RunProblemsLine({ status }: { status: IntegrationStatusView }) {
       <p className="message error" role="alert">
         <strong>
           <span aria-hidden="true">⚠ </span>
-          {problems.failedRuns} sync run(s) failed in the last 24 hours
+          {problems.failedRuns} Bitrix updates failed in the last 24 hours
         </strong>
         {problems.lastFailedAt ? ` (last at ${formatIst(problems.lastFailedAt)})` : ''}.
         {problems.partialRuns > 0 ? ` ${problems.partialRuns} more finished only part of their work.` : ''}
@@ -486,7 +494,7 @@ export function RunProblemsLine({ status }: { status: IntegrationStatusView }) {
   if (problems.partialRuns > 0) {
     return (
       <p className="hint" role="status">
-        {problems.partialRuns} sync run(s) in the last 24 hours finished only part of their work; the next run continues.
+        {problems.partialRuns} Bitrix updates in the last 24 hours finished partly, and the next one continues.
         {items}
       </p>
     );
@@ -521,7 +529,7 @@ export function SyncAtAGlance({
   const compare = bitrixComparison(status);
   const kept = status.keptOutsideStages ?? 0;
   return (
-    <section className="mt-1" aria-label="Deals in the CRM and in Bitrix">
+    <section className="mt-1" aria-label="Deals in CRM and Bitrix">
       <AutoSyncLine status={status} now={now} />
       <RunProblemsLine status={status} />
       {emailAlertsConfigured === false ? (
@@ -529,17 +537,17 @@ export function SyncAtAGlance({
           Email alerts are off: problems show only on this page.
         </p>
       ) : null}
-      <dl className="stat-grid" aria-label="Automatic sync">
+      <dl className="stat-grid" aria-label="Automatic Bitrix update">
         <div className="stat">
-          <dt>Available deals</dt>
+          <dt>Available Deals</dt>
           <dd>{status.crmDeals ?? '—'}</dd>
         </div>
         <div className="stat">
           <dt>Bitrix (current settings)</dt>
-          <dd>{compare ? compare.text : 'not readable'}</dd>
+          <dd>{compare ? compare.text : 'did not load'}</dd>
         </div>
         <div className="stat">
-          <dt>Waiting to sync</dt>
+          <dt>Waiting to update</dt>
           <dd>{waiting}</dd>
         </div>
         <div className="stat">
@@ -548,18 +556,18 @@ export function SyncAtAGlance({
         </div>
       </dl>
       <p className="hint mb-0" role="status">
-        Deals in the CRM: {status.crmDeals ?? '—'} (same as the Deals page).
+        Deals in the CRM: {status.crmDeals ?? '—'}, same as the Deals page.
       </p>
       <details>
         <summary>Why?</summary>
         <p className="hint mb-0">
-        Deals in the CRM are the deals here now, after the start date, pipelines and stages.
-        {kept > 0 ? ` It includes ${kept} deal(s) that moved in Bitrix to an unticked stage after import (kept by design).` : ''}{' '}
+        Deals in the CRM now, after start date, pipelines and stages.
+        {kept > 0 ? ` Includes ${kept} Deals that moved to an unticked Stage after import.` : ''}{' '}
         {status.lastRun
           ? `Last run: ${status.lastRun.fetched} fetched, ${status.lastRun.created} new, ${status.lastRun.updated} updated (${formatIst(status.lastRun.at)}).`
           : ''}{' '}
-        {status.lastSyncOutcome ? SYNC_OUTCOME_TEXT[status.lastSyncOutcome] : 'No sync has run yet.'}{' '}
-        {problems > 0 ? `${problems} deal(s) could not be saved; each one is explained under "Needs attention".` : ''}
+        {status.lastSyncOutcome ? SYNC_OUTCOME_TEXT[status.lastSyncOutcome] : 'No Bitrix update has run yet.'}{' '}
+        {problems > 0 ? `${problems} Deals could not be saved. See "Needs attention".` : ''}
         </p>
       </details>
     </section>
@@ -567,7 +575,7 @@ export function SyncAtAGlance({
 }
 
 const CHECK_REASON: Record<NonNullable<FullCheckView['running']>['reason'], string> = {
-  settings_changed: 'after the sync settings were saved',
+  settings_changed: 'after the Bitrix update settings were saved',
   manual: 'requested with Check Bitrix now',
   daily: 'daily check',
 };
@@ -578,37 +586,37 @@ export function FullCheck({ check, crmDeals }: { check: FullCheckView | null | u
   const last = check?.last ?? null;
   return (
     <div className="action-block" aria-labelledby="full-check-heading">
-      <h3 id="full-check-heading">Bitrix and CRM counts</h3>
+      <h3 id="full-check-heading">Record counts</h3>
       {running ? (
         <p className="message info" role="status">
           {running.listingDone
-            ? `Full sync in progress (${CHECK_REASON[running.reason]}): all ${running.scanned} Bitrix deals listed, saving the last ones.`
-            : `Full sync in progress (${CHECK_REASON[running.reason]}): ${running.scanned}${
+            ? `Full Bitrix update running (${CHECK_REASON[running.reason]}), saving the last of ${running.scanned} Deals.`
+            : `Full Bitrix update running (${CHECK_REASON[running.reason]}), ${running.scanned}${
                 running.bitrixTotal !== null ? ` of ${running.bitrixTotal}` : ''
-              } Bitrix deals checked. It continues automatically.`}
+              } Deals checked so far.`}
         </p>
       ) : null}
       {last ? (
         <p className={last.inSync ? 'mb-0' : 'message error'} role="status">
           <strong>
             Bitrix: {last.bitrix} · CRM: {last.crm - last.keptAfterStageMove}
-            {last.inSync ? ' · ✓ in sync' : ' · not in sync'}
+            {last.inSync ? ' · ✓ counts match' : ' · counts do not match'}
           </strong>{' '}
           (full check {formatIst(last.finishedAt)}).
           {last.keptAfterStageMove > 0
-            ? ` The CRM also keeps ${last.keptAfterStageMove} deal(s) that moved in Bitrix to a stage that is not ticked (kept by design).`
+            ? ` Also keeps ${last.keptAfterStageMove} Deals that moved to an unticked Stage in Bitrix.`
             : ''}
-          {last.missing > 0 ? ` ${last.missing} Bitrix deal(s) are not in the CRM yet; see "Needs attention".` : ''}
+          {last.missing > 0 ? ` ${last.missing} Bitrix Deals are not in the CRM yet. See "Needs attention".` : ''}
           {last.extra > 0
-            ? ` ${last.extra} CRM deal(s) were not listed by Bitrix (deleted there, or moved); they were read again and any that cannot be saved are listed under "Needs attention".`
+            ? ` ${last.extra} CRM Deals were not listed by Bitrix and were read again.`
             : ''}
         </p>
       ) : running ? null : (
-        <p className="mb-0">No full check has run yet. It runs automatically once a day and after the settings change.</p>
+        <p className="mb-0">No full check has run yet. It runs once a day and after settings change.</p>
       )}
       {crmDeals !== undefined ? (
         <p className="hint mb-0">
-          Available deals now: <strong>{crmDeals}</strong> (the same number as the Deals page).
+          Available Deals now: <strong>{crmDeals}</strong> (the same number as the Deals page).
         </p>
       ) : null}
     </div>
@@ -628,16 +636,16 @@ function plural(n: number, one: string, many: string): string {
 /** Page-level problems, most urgent first. Empty means nothing needs a person. */
 export function syncProblems(status: IntegrationStatusView, now: number): SyncProblem[] {
   const out: SyncProblem[] = [];
-  const admin: HandoffRole[] = ['Admin'];
+  const admin: HandoffRole[] = ['Super Admin'];
   if (status.enabledConfigCount > 1) {
     out.push({
       key: 'multiple-configs',
       tone: 'danger',
       copy: {
-        sentence: `${status.enabledConfigCount} intake configurations are switched on, so every Bitrix deal is refused.`,
+        sentence: `${status.enabledConfigCount} Incoming Deals setups are on, so every Bitrix Deal is refused.`,
         roles: admin,
-        actor: 'An admin',
-        repair: 'Switch off all but one intake configuration on the server.',
+        actor: 'A Super Admin',
+        repair: 'Switch off all but one Bitrix setup on the server.',
       },
     });
   } else if (!status.configured) {
@@ -645,11 +653,11 @@ export function syncProblems(status: IntegrationStatusView, now: number): SyncPr
       key: 'not-configured',
       tone: 'danger',
       copy: {
-        sentence: 'Intake is not set up or is switched off, so no Bitrix deal is copied.',
+        sentence: 'Incoming Deals is not set up or is off, so no Bitrix Deal is copied.',
         roles: admin,
-        actor: 'An admin',
+        actor: 'A Super Admin',
         repair: 'The CRM team finishes the setup on the server. It cannot be changed from this page.',
-        teamDetail: 'Finish the intake setup on the server, following the pilot runbook.',
+        teamDetail: 'Finish the Bitrix setup on the server, following the trial runbook.',
       },
     });
   }
@@ -660,7 +668,7 @@ export function syncProblems(status: IntegrationStatusView, now: number): SyncPr
       copy: {
         sentence: 'Background updates cannot run: a server setting is missing.',
         roles: admin,
-        actor: 'An admin',
+        actor: 'A Super Admin',
         repair: 'The CRM team adds the missing setting on the server.',
         teamDetail: 'Add the worker secret to the server secret store.',
       },
@@ -673,12 +681,12 @@ export function syncProblems(status: IntegrationStatusView, now: number): SyncPr
         tone: 'danger',
         copy: {
           sentence: status.lastWorkerRunAt
-            ? `Background updates have not run since ${formatIst(status.lastWorkerRunAt)}, so new Bitrix deals wait and are not copied.`
-            : 'Background updates have never run, so new Bitrix deals wait and are not copied.',
+            ? `Background updates have not run since ${formatIst(status.lastWorkerRunAt)}, so new Bitrix Deals wait and are not copied.`
+            : 'Background updates have never run, so new Bitrix Deals wait and are not copied.',
           roles: admin,
-          actor: 'An admin',
+          actor: 'A Super Admin',
           repair: `The CRM team restarts background updates; this page then shows an update in the last ${WORKER_HEALTH_MINUTES_PROPOSED} minutes.`,
-          teamDetail: 'Start the scheduled intake worker (scheduler), then check the last worker run.',
+          teamDetail: 'Start the Bitrix update timer, then check its last run.',
         },
       });
     }
@@ -691,10 +699,10 @@ export function syncProblems(status: IntegrationStatusView, now: number): SyncPr
       key: 'provider',
       tone: 'warn',
       copy: {
-        sentence: 'Bitrix is not responding. Affected deals are retried automatically.',
+        sentence: 'Bitrix is not responding. Affected Deals are tried again automatically.',
         roles: [],
         actor: AUTOMATIC,
-        repair: 'If deals stop after all retries, check that Bitrix is up, then retry them under Needs attention.',
+        repair: 'If Deals stay stopped, check Bitrix is up. Then try them again under Needs attention.',
       },
     });
   }
@@ -704,10 +712,10 @@ export function syncProblems(status: IntegrationStatusView, now: number): SyncPr
       key: 'dead-letter',
       tone: 'danger',
       copy: {
-        sentence: `${plural(dead, 'deal', 'deals')} stopped after using all retries and will not be tried again on ${dead === 1 ? 'its' : 'their'} own.`,
+        sentence: `${plural(dead, 'Deal', 'Deals')} stopped after using all tries and will not be tried again on ${dead === 1 ? 'its' : 'their'} own.`,
         roles: admin,
-        actor: 'An admin',
-        repair: 'Fix the cause shown on each row under Needs attention, then press Retry.',
+        actor: 'A Super Admin',
+        repair: 'Fix the cause shown on each row under Needs attention, then press Try again.',
       },
     });
   }
@@ -717,10 +725,10 @@ export function syncProblems(status: IntegrationStatusView, now: number): SyncPr
       key: 'needs-review',
       tone: 'warn',
       copy: {
-        sentence: `${plural(review, 'deal needs', 'deals need')} a person to fix something before ${review === 1 ? 'it' : 'they'} can be copied.`,
+        sentence: `${plural(review, 'Deal needs', 'Deals need')} a person to fix something before ${review === 1 ? 'it' : 'they'} can be copied.`,
         roles: admin,
-        actor: 'An admin',
-        repair: 'Read each row under Needs attention, fix the cause, then press Retry.',
+        actor: 'A Super Admin',
+        repair: 'Read each row under Needs attention, fix the cause, then press Try again.',
       },
     });
   }
@@ -730,10 +738,10 @@ export function syncProblems(status: IntegrationStatusView, now: number): SyncPr
       key: 'failed',
       tone: 'warn',
       copy: {
-        sentence: `${plural(failed, 'deal', 'deals')} failed and will be retried automatically.`,
+        sentence: `${plural(failed, 'Deal', 'Deals')} failed and will be tried again automatically.`,
         roles: [],
         actor: AUTOMATIC,
-        repair: 'Nothing to do yet. Rows that run out of retries need an admin.',
+        repair: 'Nothing to do yet. Rows that run out of tries need a Super Admin.',
       },
     });
   }
@@ -742,7 +750,7 @@ export function syncProblems(status: IntegrationStatusView, now: number): SyncPr
 
 /** Phase 6: with an import list the inbox holds Leads and Deals, so page-level problems say "record". */
 export function asRecords(problem: SyncProblem): SyncProblem {
-  const swap = (text: string) => text.replace(/\bdeals\b/g, 'records').replace(/\bdeal\b/g, 'record');
+  const swap = (text: string) => swapDealWord(text, 'record');
   const { copy } = problem;
   return { ...problem, copy: { ...copy, sentence: swap(copy.sentence), repair: swap(copy.repair) } };
 }
@@ -756,7 +764,7 @@ export function SyncProblemList({ problems }: { problems: SyncProblem[] }) {
           <span aria-hidden="true" className="status-glyph problem-ok-glyph">
             ✓
           </span>{' '}
-          No sync problems right now. Nobody needs to act.
+          No Bitrix update problems now.
         </p>
       ) : (
         <ul className="problem-list">

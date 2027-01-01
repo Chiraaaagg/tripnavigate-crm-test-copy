@@ -42,7 +42,7 @@ type KindStates = string[] | { na: string };
 const SCREENS: Record<string, { prefix: string; main: string; words?: RegExp[]; states: Record<Kind, KindStates> }> = {
   '1 Book now › language and WhatsApp number': {
     // D12 (UX redesign R1): no language choice; every customer message is in English (checked below: no "Hindi").
-    prefix: 'acc3-messages-booknow', main: 'acc3-messages-booknow', words: [/WhatsApp number is the same as mobile/],
+    prefix: 'acc3-messages-booknow', main: 'acc3-messages-booknow', words: [/WhatsApp same as mobile/],
     states: {
       loading: ['b11-book-loading'], // host: the Book now page loads the card with the form
       empty: ['acc3-messages-booknow'], // nothing chosen yet: English and "same as mobile" preselected
@@ -76,7 +76,7 @@ const SCREENS: Record<string, { prefix: string; main: string; words?: RegExp[]; 
     },
   },
   '4 Settings › Customer messages': {
-    prefix: 'acc3-messages-settings', main: 'acc3-messages-settings', words: [/[Pp]ilot list/, /of 16 on/, /Every message is in English/],
+    prefix: 'acc3-messages-settings', main: 'acc3-messages-settings', words: [/[Tt]rial list/, /of 16 on/, /Each switch stays Off until the owner approves it/],
     states: {
       loading: ['acc3-messages-settings-loading'], empty: ['acc3-messages-settings-empty'], error: ['acc3-messages-settings-error'],
       refused: ['acc3-messages-settings-switch-refused', 'acc3-messages-settings-pilot-add-refused'],
@@ -129,7 +129,7 @@ const SCREENS: Record<string, { prefix: string; main: string; words?: RegExp[]; 
     },
   },
   '8 Bell settings › Alerts on this device': {
-    prefix: 'acc3-alerts', main: 'acc3-alerts-off-device', words: [/Alerts on this device/],
+    prefix: 'acc3-alerts', main: 'acc3-alerts-off-device', words: [/Device alerts/],
     states: {
       loading: ['acc3-alerts-loading'], empty: ['acc3-alerts-off-no-devices'], error: ['acc3-alerts-load-error'],
       refused: ['acc3-alerts-refused-off', 'acc3-alerts-refused-too-many'],
@@ -283,7 +283,7 @@ test.describe('Accounts Phase 3 preview states', () => {
         if (!/Customer stopped WhatsApp/.test(text)) misses.push(`${st}: "Customer stopped WhatsApp"`);
         if (!/Restart/.test(text)) misses.push(`${st}: "Restart"`);
       }
-      if (/failed/.test(st) && !/Send again/.test(text)) misses.push(`${st}: "Send again"`);
+      if (/failed/.test(st) && !/Resend/.test(text)) misses.push(`${st}: "Resend"`);
     }
     const word = async (match: RegExp, words: RegExp) => {
       for (const s of STATES.filter((x) => match.test(x))) {
@@ -292,8 +292,8 @@ test.describe('Accounts Phase 3 preview states', () => {
       }
     };
     await word(/^acc3-alerts-blocked/, /Blocked by this browser/);
-    await word(/^acc3-alerts-(iphone|needs-home-screen)/, /On iPhone, add TripNavigate to the Home Screen first/);
-    await word(/^acc3-alerts-unsupported/, /Not supported/);
+    await word(/^acc3-alerts-(iphone|needs-home-screen)/, /On iPhone, add TripNavigate to the Home Screen, then switch alerts on/);
+    await word(/^acc3-alerts-unsupported/, /cannot show alerts/);
     await word(/^acc3-alerts-on/, /Send a test alert/);
     await word(/^acc3-rates-offer-differs/, /Differs from contract/);
     await word(/^acc3-rates-offer-ended/, /Contract ended on/);
@@ -301,10 +301,10 @@ test.describe('Accounts Phase 3 preview states', () => {
     await word(/^acc3-changes-mode$/, /Send change/);
     await word(/^acc3-changes-reconfirm$/, /Supplier refused/);
     await word(/^acc3-writeoffs-dues-line$/, /Written off ₹[0-9,]+(\.[0-9]{2})? by /);
-    await word(/^acc3-bills-deal-held/, /Held — /);
+    await word(/^acc3-bills-deal-held/, /Held · /);
     // acc3-bills-settings-unknown: the values could not be read; it says so, shows Not known and offers no change (R1 rows).
     await word(/^acc3-bills-settings(?!-unknown$)/, /[Aa]utomatic release/);
-    await word(/^acc3-bills-settings-unknown$/, /could not be read/);
+    await word(/^acc3-bills-settings-unknown$/, /did not load, so it shows Not known and cannot change/);
     expect(misses).toEqual([]);
   });
 
@@ -313,7 +313,7 @@ test.describe('Accounts Phase 3 preview states', () => {
     test(`department state never offers customer-money actions: ${s}`, async ({ page }) => {
       expect(await open(page, s)).toBe(true);
       await waitForHydration(page);
-      for (const name of [/^Send again/, /^Restart/, /^Propose write-off/, /^Approve write-off/, /^Release/]) {
+      for (const name of [/^Resend/, /^Restart/, /^Propose write-off/, /^Approve write-off/, /^Release/]) {
         await expect(page.getByRole('button', { name }), `${s}: no ${name}`).toHaveCount(0);
       }
     });
@@ -388,7 +388,7 @@ test.describe('Accounts Phase 3 preview states', () => {
     const regs = () => page.evaluate(async () => ('serviceWorker' in navigator ? (await navigator.serviceWorker.getRegistrations()).length : 0));
     expect(await regs(), 'no service worker before opt-in').toBe(0);
     expect(await page.evaluate(() => (window as unknown as { __registers: number }).__registers)).toBe(0);
-    const button = page.getByRole('button', { name: /Alerts on this device/ }).first();
+    const button = page.getByRole('button', { name: /Device alerts/ }).first();
     if (await button.count()) {
       await button.click();
       await page.waitForTimeout(500);
@@ -420,7 +420,7 @@ test.describe('Accounts Phase 3 preview states', () => {
     const dialog = page.getByRole('dialog', { name: 'Release the Invoice draft of SYN-JOD-117?' });
     await expect(dialog).toBeVisible();
     await expect(dialog).toContainText(/Invoice draft of Deal SYN-JOD-117 \(Jodhpur\) for ₹/);
-    const preview = dialog.getByRole('link', { name: 'Read the preview of this Invoice draft on the Deal page' });
+    const preview = dialog.getByRole('link', { name: 'Open the Invoice draft preview' });
     // The fixture row: Deal a0002101-… (acc2-docs-fixtures DEAL_ID), draft document a0002283-….
     await expect(preview).toHaveAttribute('href', '/app/accounts/deals/a0002101-0000-4000-8000-000000002101?tab=documents#draft-a0002283-0000-4000-8000-000000002283');
     expect(await axe(page)).toEqual([]);

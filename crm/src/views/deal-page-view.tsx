@@ -24,14 +24,14 @@ export function DealNotFoundView() {
           <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-control bg-brand-tint text-brand">
             <FileQuestion className="size-4.5" />
           </span>
-          <p className="m-0 self-center text-copy">This deal does not exist, or it is not visible to you.</p>
+          <p className="m-0 self-center text-copy">This Deal does not exist, or it is not visible to you.</p>
         </div>
       </Card>
       {/* Outside the status card, so the live region announces only the message. */}
       <p className="m-0 mt-4">
         <Link href="/app/deals" className={buttonVariants({ variant: 'secondary' })}>
           <ChevronLeft aria-hidden="true" />
-          Back to deals
+          Back to Deals
         </Link>
       </p>
     </div>
@@ -51,7 +51,7 @@ export function HotelBookingUnavailable() {
           </StatusBadge>
         </CardHeader>
         <CardBody>
-          <p className="m-0">The hotel booking did not load. Nothing was changed. Reload the page. If it keeps happening, tell your admin.</p>
+          <p className="m-0">Hotel booking did not load. Nothing changed. Reload the page.</p>
         </CardBody>
       </section>
     </Card>
@@ -71,7 +71,7 @@ export function DealPageLoading() {
       {/* The page keeps one level-1 heading while it loads (visually hidden; the real one replaces it). */}
       <h1 className="sr-only">Deal</h1>
       <p role="status" aria-live="polite" className="m-0 text-sm font-medium text-quiet">
-        Loading deal…
+        Loading Deal…
       </p>
       <div aria-busy="true" className="flex flex-col gap-4">
         <Skeleton className="h-4 w-28" />

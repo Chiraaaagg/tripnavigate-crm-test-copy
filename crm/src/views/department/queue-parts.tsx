@@ -20,10 +20,10 @@ export function QueueNothingMatches({ clearHref, card = false }: { clearHref: st
       icon={SearchX}
       headingLevel={2}
       title="Nothing matches"
-      text="No task on this tab matches the search or filter. Clear them to see every task on this tab."
+      text="No task matches. Clear search or filter."
       action={
         <Link href={clearHref} className={buttonVariants({ variant: 'secondary' })}>
-          Clear search and filter
+          Clear filters
         </Link>
       }
     />

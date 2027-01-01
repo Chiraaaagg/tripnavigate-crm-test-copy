@@ -16,7 +16,7 @@ import { isHiddenArea, type HiddenAreaKey } from '@/app/app/hidden-areas';
  * open. Nothing is read or written before it.
  */
 
-export const HIDDEN_AREA_MESSAGE = 'This part of the CRM is not available.';
+export const HIDDEN_AREA_MESSAGE = 'This part is not available.';
 
 export interface HiddenAreaRefusal {
   readonly ok: false;

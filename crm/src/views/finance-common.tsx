@@ -98,26 +98,26 @@ export function finDateTime(iso: string | null | undefined): string {
 
 export const REJECTION_KIND_LABEL: Record<RejectionKind, string> = {
   not_received: 'money not received',
-  data_error: 'details entered wrongly',
+  data_error: 'details typed wrongly',
 };
 
 export const REVERSAL_KIND_LABEL: Record<ReversalKind, string> = {
   bank_return: 'returned by the bank',
   not_received: 'money not received',
-  data_error: 'details entered wrongly',
+  data_error: 'details typed wrongly',
 };
 
 /** Declutter DC4 (fixes-accounts.md, Packages to approve): the billing words. */
 export const BILLING_STATUS_LABEL: Record<BillingStatus, string> = {
-  draft: 'Billing not checked yet',
+  draft: 'Billing not checked',
   verified: 'Billing checked',
 };
 
-export const BILLING_MISSING_LABEL = 'Billing not entered yet';
+export const BILLING_MISSING_LABEL = 'Billing not entered';
 
 /** Declutter DC4: the package words ("Waiting for approval", "Approved", "Returned to Sales"). */
 export const REVIEW_STATUS_LABEL: Record<ReviewStatus, string> = {
-  pending: 'Waiting for approval',
+  pending: 'Waiting for Accounts',
   returned: 'Returned to Sales',
   approved: 'Approved',
 };
@@ -187,10 +187,10 @@ export function FinanceDisclaimer() {
  * other screens.
  */
 const RECEIPT_WORDS: Partial<Record<ReceiptStatus, string>> = {
-  recorded: 'Not checked yet',
-  verified: 'Received',
-  pending_clearance: 'Cheque waiting for the bank',
-  cleared: 'Received',
+  recorded: 'Not verified',
+  verified: 'Verified',
+  pending_clearance: 'Cheque not cleared',
+  cleared: 'Cheque cleared',
 };
 
 const RECEIPT_TONE: Record<ReceiptStatus, { tone: StatusTone; glyph: string }> = {
@@ -206,7 +206,7 @@ const RECEIPT_TONE: Record<ReceiptStatus, { tone: StatusTone; glyph: string }> =
 };
 
 export function receiptStatusText(status: ReceiptStatus, isCheque: boolean, rejection: RejectionKind | null, reversal: ReversalKind | null): string {
-  if (status === 'recorded' && isCheque) return 'Cheque not checked yet';
+  if (status === 'recorded' && isCheque) return 'Cheque not verified';
   if (status === 'rejected' && rejection) return `${RECEIPT_STATUS_LABEL.rejected} (${REJECTION_KIND_LABEL[rejection]})`;
   if (status === 'reversed' && reversal) return `${RECEIPT_STATUS_LABEL.reversed} (${REVERSAL_KIND_LABEL[reversal]})`;
   return RECEIPT_WORDS[status] ?? RECEIPT_STATUS_LABEL[status];
@@ -225,7 +225,7 @@ export function ReceiptStatusPill({
 }) {
   const t = RECEIPT_TONE[status];
   return (
-    <StatusPill tone={t.tone} glyph={t.glyph} label="Receipt status:">
+    <StatusPill tone={t.tone} glyph={t.glyph} label="Receipt status">
       {receiptStatusText(status, isCheque, rejection, reversal)}
     </StatusPill>
   );
@@ -255,15 +255,15 @@ export function BillingPill({ status }: { status: BillingStatus | null }) {
 export function ReviewPill({ status }: { status: ReviewStatus | null }) {
   if (!status) {
     return (
-      <StatusPill tone="neutral" glyph="–" label="Package:">
-        No package submitted yet
+      <StatusPill tone="neutral" glyph="–" label="Package">
+        No package yet
       </StatusPill>
     );
   }
   const tone: StatusTone = status === 'approved' ? 'ok' : status === 'returned' ? 'warn' : 'info';
   const glyph = status === 'approved' ? '●' : status === 'returned' ? '↩' : '◐';
   return (
-    <StatusPill tone={tone} glyph={glyph} label="Package:">
+    <StatusPill tone={tone} glyph={glyph} label="Package">
       {REVIEW_STATUS_LABEL[status]}
     </StatusPill>
   );
@@ -285,13 +285,13 @@ export function MoneyFigures({ money, compact = false, headingId }: { money: Mon
       </div>
       {isZero(money.chequesAwaitingClearancePaise) ? null : (
         <div className="fin-money-item is-cheque">
-          <dt>Cheques waiting for the bank</dt>
+          <dt>Cheques not cleared</dt>
           <dd>{formatInr(money.chequesAwaitingClearancePaise)}</dd>
         </div>
       )}
       {isZero(money.awaitingVerificationPaise) ? null : (
         <div className="fin-money-item is-waiting">
-          <dt>Recorded, not checked yet</dt>
+          <dt>Not verified</dt>
           <dd>{formatInr(money.awaitingVerificationPaise)}</dd>
         </div>
       )}
@@ -406,7 +406,7 @@ export function EvidenceList({
               <span className="file-meta">
                 {' '}
                 · {evidenceKindLabel(e.kind, receiptMode)} ·{' '}
-                {e.status === 'stored' ? 'Stored' : e.status === 'pending_upload' ? 'Upload not finished — does not count' : 'Upload failed — does not count'}
+                {e.status === 'stored' ? 'Stored' : e.status === 'pending_upload' ? 'Upload not finished, does not count' : 'Upload failed, does not count'}
               </span>
             </span>
           </li>

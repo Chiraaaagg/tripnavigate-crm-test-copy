@@ -186,7 +186,7 @@ describe('Supplier payments: approval rows', () => {
     const html = paymentsPage([payment()]);
     const row = card(html, 'SP-2026-000941');
     expect(row).toMatch(/Approve payment<span class="sr-only"> SP-2026-000941<\/span>/);
-    expect(row).toMatch(/Return with reason<span class="sr-only"> SP-2026-000941<\/span>/);
+    expect(row).toMatch(/Return<span class="sr-only"> SP-2026-000941<\/span>/);
     // The old form kept a reason box open on every row; now nothing asks for a reason until Return is pressed.
     expect(row).not.toContain('name="reason"');
     expect(row).not.toContain('Reason for returning');
@@ -200,9 +200,9 @@ describe('Supplier payments: approval rows', () => {
   it('above ₹50,000 (routed to the branch Manager): "Needs the branch Manager" and no Approve or Return for Accounts', () => {
     const html = paymentsPage([payment(), payment({ id: uuid(39), refNo: 'SP-2026-000950', amountPaise: '7500000', route: 'manager', canDecide: false })]);
     const row = card(html, 'SP-2026-000950');
-    expect(row).toContain('Needs the branch Manager.');
+    expect(row).toContain('Needs the Manager.');
     expect(row).not.toContain('Approve payment');
-    expect(row).not.toContain('Return with reason');
+    expect(row).not.toContain('Return');
     expect(row).not.toContain('name="decision"');
     // The request Accounts may decide keeps its Approve.
     expect(card(html, 'SP-2026-000941')).toContain('Approve payment');
@@ -211,7 +211,7 @@ describe('Supplier payments: approval rows', () => {
   it('a Manager-routed request the viewer may decide (the read says so) shows Approve: the data decides, not the amount', () => {
     const row = card(paymentsPage([payment({ route: 'manager', amountPaise: '7500000', canDecide: true })]), 'SP-2026-000941');
     expect(row).toContain('Approve payment');
-    expect(row).not.toContain('Needs the branch Manager');
+    expect(row).not.toContain('Needs the Manager');
   });
 
   it('own request: both buttons shown disabled with the reason; nothing posts', () => {
@@ -233,15 +233,15 @@ describe('Supplier payments: approval rows', () => {
   it('a returned or verified request has no decision row', () => {
     const html = paymentsPage([payment({ status: 'returned', canDecide: false, returnReason: 'Wrong stay dates on the proforma (synthetic).' })]);
     expect(html).not.toContain('Approve payment');
-    expect(html).not.toContain('Needs the branch Manager');
+    expect(html).not.toContain('Needs the Manager');
   });
 
   it('recorder of a payment sees Verify unavailable with the reason; a colleague gets the button', () => {
     const paid = { status: 'paid' as const, canDecide: false, paidOn: '2026-11-17', paymentMode: 'bank_transfer' as const, bankReference: 'SYNUTR1', recordedAt: '2026-11-17T08:00:00Z', recordedByName: 'Synthetic Accounts A' };
     const own = card(paymentsPage([payment({ ...paid, canVerify: false })]), 'SP-2026-000941');
-    expect(own).toMatch(/aria-disabled="true"[^>]*>Mark payment verified/);
-    expect(own).toContain('You recorded this payment, so another Accounts person verifies it.');
-    expect(card(paymentsPage([payment({ ...paid, canVerify: true })]), 'SP-2026-000941')).toContain('Mark payment verified');
+    expect(own).toMatch(/aria-disabled="true"[^>]*>Verify payment/);
+    expect(own).toContain('You recorded this payment, so someone else in Accounts verifies it.');
+    expect(card(paymentsPage([payment({ ...paid, canVerify: true })]), 'SP-2026-000941')).toContain('Verify payment');
   });
 });
 
@@ -263,8 +263,8 @@ describe('Money out tab strip under the header', () => {
       createElement(AccountsGoAheadPage, { rows: [goAhead(), goAhead({ requestId: uuid(2), status: 'approved', canDecide: false })], tab: 'to_check', decideAction: noop, sectionViewer: ACCOUNTS }),
     );
     const strip = html.slice(html.indexOf('Money out sections'), html.indexOf('</nav>', html.indexOf('Money out sections')));
-    expect(strip).toContain('Hotel go-ahead');
-    expect(strip).toMatch(/Hotel go-ahead.*?1/s);
+    expect(strip).toContain('Hotel approvals');
+    expect(strip).toMatch(/Hotel approvals.*?1/s);
     expect(strip).not.toContain('count not known');
   });
 });
@@ -277,7 +277,7 @@ describe('Company funding: approval rows', () => {
     const html = page([funding(), funding({ id: uuid(62), paymentRefNo: 'SP-2026-000948', amountPaise: '7500000', route: 'manager', canDecide: false })]);
     expect(card(html, 'SP-2026-000942')).toMatch(/Approve company funding<span class="sr-only"> company funding for payment SP-2026-000942<\/span>/);
     const manager = card(html, 'SP-2026-000948');
-    expect(manager).toContain('Needs the branch Manager.');
+    expect(manager).toContain('Needs the Manager.');
     expect(manager).not.toContain('Approve company funding');
     expect(count(html, '₹50,000')).toBe(1);
     expect(html).toContain(FUNDING_LIMIT_TEXT);
@@ -285,7 +285,7 @@ describe('Company funding: approval rows', () => {
   });
 });
 
-describe('Hotel go-ahead: approval rows', () => {
+describe('Hotel approvals: approval rows', () => {
   const page = (rows: AccountsGoAheadRow[]) => renderToStaticMarkup(createElement(AccountsGoAheadPage, { rows, tab: 'to_check', decideAction: noop }));
 
   it('Give go-ahead on the row with the same fields; booking review not approved: Give go-ahead disabled with the reason, Return still possible', () => {
@@ -295,7 +295,7 @@ describe('Hotel go-ahead: approval rows', () => {
     expect(ok).toContain('name="rowVersion" value="1"');
     const blocked = card(page([goAhead({ bookingReviewStatus: 'pending' })]), 'SYN-R4-003');
     inertButton(blocked, 'Give go-ahead');
-    expect(blocked).toContain('Return with reason');
+    expect(blocked).toContain('Return');
   });
 
   it('own request: disabled with the reason', () => {

@@ -87,13 +87,13 @@ export function DocumentsListView({
     <div className="flex flex-col gap-5 font-sans">
       <PageHeader
         eyebrow="Accounts"
-        title="Customer documents"
+        title="Bills"
         description={
           manager
-            ? `Released documents of ${viewer.branchNames.join(', ') || 'your branches'}. View only: Accounts release, replace and cancel them.`
+            ? `Released bills of ${viewer.branchNames.join(', ') || 'your branches'} to view. Only Accounts releases, replaces and cancels them.`
             : checking
-              ? 'Drafts the CRM made but did not release, because a check did not pass. Oldest first. Fix the reason on the Deal; the CRM checks again by itself. Nothing is sent to customers.'
-              : `Advance Invoices, Invoices and Credit Notes of ${viewer.entityName}. Work on each one from its Accounts deal page (Documents tab).`
+              ? 'Drafts the CRM did not release because a check failed, oldest first. Fix the reason on the Deal and the CRM checks again itself.'
+              : `Advance Invoices, Invoices and Credit Notes of ${viewer.entityName}. Work on each from the Documents tab of its Accounts Deal page.`
         }
         status={
           manager ? (
@@ -157,12 +157,12 @@ export function DocumentsListView({
             <Field htmlFor="f-auto" label="Automatic drafts" optional>
               <Select id="f-auto" name="auto" defaultValue={filter.autoState ?? ''}>
                 <option value="">Any draft</option>
-                <option value="held">Held — a check did not pass</option>
+                <option value="held">Held, a check did not pass</option>
                 <option value="ready">Checks passed</option>
               </Select>
             </Field>
           ) : null}
-          <Field htmlFor="f-tally" label="Tally GST invoice number" optional>
+          <Field htmlFor="f-tally" label="GST invoice number" optional>
             <Select id="f-tally" name="tally" defaultValue={filter.tallyLinked === undefined ? '' : filter.tallyLinked ? '1' : '0'}>
               <option value="">Linked or not</option>
               <option value="1">Linked</option>
@@ -193,7 +193,7 @@ export function DocumentsListView({
             </Button>
             {!isEmptyFilter(filter) ? (
               <Link href={DOCS_PATH} className={buttonVariants({ variant: 'ghost' })}>
-                Clear all
+                Clear filters
               </Link>
             ) : null}
           </div>
@@ -202,7 +202,7 @@ export function DocumentsListView({
 
       {page === 'error' ? (
         <Notice tone="warning" role="status" title="The documents did not load">
-          <p>Nothing was changed. Reload the page. If it keeps happening, tell the CRM team.</p>
+          <p>Nothing changed. Reload the page, or tell the CRM team if it keeps happening.</p>
         </Notice>
       ) : page.items.length === 0 ? (
         <Card>
@@ -214,9 +214,9 @@ export function DocumentsListView({
               isEmptyFilter(filter)
                 ? manager
                   ? 'Released documents of your branches will show here.'
-                  : 'Documents are made on each Deal page once a payment is verified or the booking is approved.'
+                  : 'Bills are made after verified payment or approval.'
                 : checking
-                  ? 'Nothing is held. Every automatic draft passed its checks or has been released.'
+                  ? 'Nothing is held. Every draft passed or was released.'
                   : filter.toRelease
                     ? 'Nothing is waiting to be released.'
                     : 'Change or clear the filters.'
@@ -224,7 +224,7 @@ export function DocumentsListView({
             action={
               isEmptyFilter(filter) ? undefined : (
                 <Link href={DOCS_PATH} className={buttonVariants({ variant: 'secondary' })}>
-                  Clear all
+                  Clear filters
                 </Link>
               )
             }
@@ -232,7 +232,7 @@ export function DocumentsListView({
         </Card>
       ) : (
         <>
-          <Table label={checking ? 'Bills to check' : 'Customer documents'} stackOnMobile wrapperClassName="rounded-card border border-line bg-card">
+          <Table label={checking ? 'Bills to check' : 'Customer bills'} stackOnMobile wrapperClassName="rounded-card border border-line bg-card">
             <TableHeader>
               <TableRow>
                 <TableHead>Document</TableHead>
@@ -264,7 +264,7 @@ export function DocumentsListView({
             )}
             {after ? (
               <Link href={`${DOCS_PATH}${docFilterQuery(filter)}`} className="text-sm font-semibold text-brand-strong underline underline-offset-4">
-                Back to the newest
+                Back to first page
               </Link>
             ) : null}
           </div>
@@ -296,7 +296,7 @@ function DocRowView({ d, manager, release }: { d: DocListRow; manager: boolean; 
           <span className="text-sm text-quiet">{title}</span>
           <Link href={manager ? `/app/deals/${d.dealId}?tab=documents#customer-documents` : `/app/accounts/deals/${d.dealId}?tab=documents`} className="font-semibold wrap-anywhere text-brand-strong underline-offset-4 hover:underline">
             {d.number ?? `${title} draft`}
-            <span className="sr-only"> — open on the Deal page</span>
+            <span className="sr-only"> : open Deal</span>
           </Link>
           {made ? <span className="text-sm text-quiet">Made by the CRM</span> : null}
         </span>
@@ -350,7 +350,7 @@ function DocRowView({ d, manager, release }: { d: DocListRow; manager: boolean; 
                 Download PDF<span className="sr-only"> of {d.number ?? KIND_TITLE[d.kind]}</span>
               </a>
             ) : (
-              <span>{d.screenPdf === 'none' || d.screenPdf === 'off' ? 'Not made yet' : d.screenPdf === 'failed' ? (manager ? 'PDF failed — Accounts can make it again on the Deal page' : 'PDF failed — make it again on the Deal page') : PDF_STATE_WORDS[d.screenPdf]}</span>
+              <span>{d.screenPdf === 'none' || d.screenPdf === 'off' ? 'Not made yet' : d.screenPdf === 'failed' ? (manager ? 'PDF failed. Accounts can make it again on the Deal page' : 'PDF failed. Make it again on the Deal page') : PDF_STATE_WORDS[d.screenPdf]}</span>
             )}
             {d.screenPdf !== 'ready' && d.can.printView ? (
               <Link href={`/app/deals/${d.dealId}/documents/${d.documentId}`} className="font-semibold text-brand-strong underline underline-offset-4">
@@ -370,9 +370,9 @@ function DocRowView({ d, manager, release }: { d: DocListRow; manager: boolean; 
               title={`Release the ${title} draft of ${d.dealReference}?`}
               description={
                 <>
-                  You are releasing the {title} draft of Deal {d.dealReference} ({d.branchName}) for {inr(d.totalPaise)}. Every automatic check passed. Releasing freezes the draft exactly as this list loaded it and gives it the next {title} number for this Deal; if the draft changed since then, nothing is released. A released document cannot be edited; a mistake is fixed by a replacement or a cancellation with a reason.{' '}
+                  This releases the {title} draft of Deal {d.dealReference} ({d.branchName}) for {inr(d.totalPaise)}. Every automatic check passed. It gets the next {title} number for this Deal. If the draft changed after this list loaded, nothing is released. A released bill cannot be edited, only replaced or cancelled with a reason.{' '}
                   <Link href={draftPreviewHref(d)} className="font-semibold text-brand-strong underline underline-offset-4">
-                    Read the preview of this {title} draft on the Deal page
+                    Open the {title} draft preview
                   </Link>{' '}
                   before you release it.
                 </>
@@ -395,7 +395,7 @@ function DocRowView({ d, manager, release }: { d: DocListRow; manager: boolean; 
 export function DocumentsListLoading() {
   return (
     <div className="flex flex-col gap-4 font-sans">
-      <h1 className="sr-only">Customer documents</h1>
+      <h1 className="sr-only">Bills</h1>
       <p role="status" aria-live="polite" className="m-0 text-sm font-medium text-quiet">
         Loading customer documents…
       </p>
@@ -417,10 +417,10 @@ export function DocumentsListLoading() {
 export function DocumentsNoAccess() {
   return (
     <div className="font-sans">
-      <PageHeader title="Customer documents" />
+      <PageHeader title="Bills" />
       <Card>
         <CardBody>
-          <p className="m-0">Customer documents are for Accounts and branch Managers. Ask your admin if you need them.</p>
+          <p className="m-0">Bills are for Accounts and Managers. Ask your Super Admin for access.</p>
         </CardBody>
       </Card>
     </div>

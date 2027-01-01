@@ -1,6 +1,7 @@
 'use server';
 
-import { revalidatePath } from 'next/cache';
+import { refresh } from 'next/cache';
+import { redirect, RedirectType } from 'next/navigation';
 import { createSupabaseAdminClient } from '@/lib/supabase/admin';
 import { asRpcClient } from '@/modules/fulfilment/commands';
 import { checkEvidenceFile } from '@/modules/fulfilment/evidence';
@@ -83,17 +84,15 @@ function isCode(error: unknown, ...codes: FlightErrorCode[]): boolean {
   return error instanceof FlightCommandError && error.code !== null && error.code !== 'session' && codes.includes(error.code);
 }
 
-/** Every page that shows a Deal's flights. */
-function revalidateFlight(dealId?: string | null): void {
-  revalidatePath('/app/flight');
-  if (dealId) {
-    revalidatePath(`/app/flight/deals/${dealId}`);
-    revalidatePath(`/app/deals/${dealId}`);
-  } else {
-    revalidatePath('/app/flight/deals/[dealId]', 'page');
-    revalidatePath('/app/deals/[id]', 'page');
-  }
-  revalidatePath('/app');
+/**
+ * Shows the person their own change on every page that shows a Deal's flights.
+ * refresh() re-renders the page they are on and drops the pages this browser
+ * has already visited, so the next page is read again; see refreshAfterChange
+ * in src/modules/fulfilment/server/actions.ts for why this is not
+ * revalidatePath().
+ */
+function refreshAfterChange(): void {
+  refresh();
 }
 
 const missing = (...fields: string[]) => fail('invalid_input', fields);
@@ -112,10 +111,10 @@ export async function claimFlightGroupAction(_prev: Prev<GroupClaimResult>, form
   if (!dealId || !requestId) return missing(!dealId ? FLIGHT_FIELD.dealId : FLIGHT_FIELD.requestId);
   try {
     const result = await groupClaim(asRpcClient(staff.supabase), { dealId, requestId });
-    revalidateFlight(dealId);
+    refreshAfterChange();
     return { ok: true, data: result, message: result.claimedTaskIds.length ? FLIGHT_DONE_TEXT.claimed : FLIGHT_DONE_TEXT.claimedExisting };
   } catch (error) {
-    if (isCode(error, 'task_conflict')) revalidateFlight(dealId);
+    if (isCode(error, 'task_conflict')) refreshAfterChange();
     return failFrom(error);
   }
 }
@@ -125,21 +124,26 @@ export async function claimFlightGroupAction(_prev: Prev<GroupClaimResult>, form
  * (views/department/queue-take.tsx) posts one hidden field only, so the row
  * sends the Deal id and the server makes the request id. A repeated click is
  * a new request: the database answers "already yours" (claimedExisting), or
- * task_conflict when a colleague took the flights first.
+ * task_conflict when a colleague took the flights first. With openTask=1 a
+ * successful take answers with the Work tab itself (see claimPurchaseTaskAction).
  */
 export async function takeFlightGroupFromQueueAction(_prev: Prev<GroupClaimResult>, formData: FormData): Promise<FlightActionResult<GroupClaimResult>> {
   const staff = await requireStaff();
   const dealId = readUuid(formData, FLIGHT_FIELD.dealId);
   if (!dealId) return missing(FLIGHT_FIELD.dealId);
   const requestId = readRequestId(formData) ?? crypto.randomUUID();
+  const fromQueue = formData.get('openTask') === '1';
+  let result: GroupClaimResult;
   try {
-    const result = await groupClaim(asRpcClient(staff.supabase), { dealId, requestId });
-    revalidateFlight(dealId);
-    return { ok: true, data: result, message: result.claimedTaskIds.length ? FLIGHT_DONE_TEXT.claimed : FLIGHT_DONE_TEXT.claimedExisting };
+    result = await groupClaim(asRpcClient(staff.supabase), { dealId, requestId });
   } catch (error) {
-    if (isCode(error, 'task_conflict')) revalidateFlight(dealId);
+    // In the queue a refresh would remove the row's button, and the refusal shown under it, at once.
+    if (!fromQueue && isCode(error, 'task_conflict')) refreshAfterChange();
     return failFrom(error);
   }
+  refreshAfterChange();
+  if (fromQueue) redirect(`/app/flight/deals/${dealId}?tab=work`, RedirectType.push);
+  return { ok: true, data: result, message: result.claimedTaskIds.length ? FLIGHT_DONE_TEXT.claimed : FLIGHT_DONE_TEXT.claimedExisting };
 }
 
 /** Branch Manager: move the Deal's in-progress flights to another Flight person (reason 10..300). */
@@ -159,10 +163,10 @@ export async function reassignFlightGroupAction(
   }
   try {
     const result = await groupReassign(asRpcClient(staff.supabase), { dealId, expectedAssignee, toUserId, reason, requestId });
-    revalidateFlight(dealId);
+    refreshAfterChange();
     return { ok: true, data: result, message: FLIGHT_DONE_TEXT.reassigned };
   } catch (error) {
-    if (isCode(error, 'task_conflict')) revalidateFlight(dealId);
+    if (isCode(error, 'task_conflict')) refreshAfterChange();
     return failFrom(error);
   }
 }
@@ -176,7 +180,6 @@ export async function applyFlightBookingChangeAction(
   formData: FormData,
 ): Promise<FlightActionResult<BookingChangeApplyResult>> {
   const staff = await requireStaff();
-  const dealId = readUuid(formData, FLIGHT_FIELD.dealId);
   const taskId = readUuid(formData, FLIGHT_FIELD.taskId);
   const expectedBasisVersionId = readUuid(formData, FLIGHT_FIELD.expectedBasisVersionId);
   const targetVersionId = readUuid(formData, FLIGHT_FIELD.targetVersionId);
@@ -186,10 +189,10 @@ export async function applyFlightBookingChangeAction(
   }
   try {
     const result = await bookingChangeApply(asRpcClient(staff.supabase), { taskId, expectedBasisVersionId, targetVersionId, requestId });
-    revalidateFlight(dealId);
+    refreshAfterChange();
     return { ok: true, data: result, message: FLIGHT_DONE_TEXT.bookingApplied };
   } catch (error) {
-    if (isCode(error, 'version_changed', 'not_ready')) revalidateFlight(dealId);
+    if (isCode(error, 'version_changed', 'not_ready')) refreshAfterChange();
     return failFrom(error);
   }
 }
@@ -200,7 +203,6 @@ export async function saveFlightScreenshotSectorsAction(
   formData: FormData,
 ): Promise<FlightActionResult<ScreenshotSaveResult>> {
   const staff = await requireStaff();
-  const dealId = readUuid(formData, FLIGHT_FIELD.dealId);
   const taskId = readUuid(formData, FLIGHT_FIELD.taskId);
   const expectedStateRowVersion = readPositiveInt(formData, FLIGHT_FIELD.expectedRowVersion);
   const sectors = readPayloadArray(formData);
@@ -210,10 +212,10 @@ export async function saveFlightScreenshotSectorsAction(
   }
   try {
     const result = await screenshotSectorsSave(asRpcClient(staff.supabase), { taskId, expectedStateRowVersion, sectors, requestId });
-    revalidateFlight(dealId);
+    refreshAfterChange();
     return { ok: true, data: result, message: FLIGHT_DONE_TEXT.sectorsSaved };
   } catch (error) {
-    if (isCode(error, 'version_changed', 'booking_changed')) revalidateFlight(dealId);
+    if (isCode(error, 'version_changed', 'booking_changed')) refreshAfterChange();
     return failFrom(error);
   }
 }
@@ -224,7 +226,6 @@ export async function fillFlightSectorBlanksAction(
   formData: FormData,
 ): Promise<FlightActionResult<FillBlanksResult>> {
   const staff = await requireStaff();
-  const dealId = readUuid(formData, FLIGHT_FIELD.dealId);
   const sectorId = readUuid(formData, FLIGHT_FIELD.sectorId);
   const expectedRowVersion = readPositiveInt(formData, FLIGHT_FIELD.expectedRowVersion);
   const fields = readPayloadObject(formData);
@@ -234,10 +235,10 @@ export async function fillFlightSectorBlanksAction(
   }
   try {
     const result = await sectorFillBlanks(asRpcClient(staff.supabase), { sectorId, expectedRowVersion, fields, requestId });
-    revalidateFlight(dealId);
+    refreshAfterChange();
     return { ok: true, data: result, message: FLIGHT_DONE_TEXT.blanksFilled };
   } catch (error) {
-    if (isCode(error, 'version_changed', 'booking_changed')) revalidateFlight(dealId);
+    if (isCode(error, 'version_changed', 'booking_changed')) refreshAfterChange();
     return failFrom(error);
   }
 }
@@ -252,17 +253,16 @@ export async function submitFlightChangeAction(
   formData: FormData,
 ): Promise<FlightActionResult<ChangeSubmitResult>> {
   const staff = await requireStaff();
-  const dealId = readUuid(formData, FLIGHT_FIELD.dealId);
   const taskId = readUuid(formData, FLIGHT_FIELD.taskId);
   const fields = readPayloadObject(formData);
   const requestId = readRequestId(formData);
   if (!taskId || !fields || !requestId) return missing(!taskId ? FLIGHT_FIELD.taskId : !fields ? 'fields' : FLIGHT_FIELD.requestId);
   try {
     const result = await changeSubmit(asRpcClient(staff.supabase), { taskId, fields, requestId });
-    revalidateFlight(dealId);
+    refreshAfterChange();
     return { ok: true, data: result, message: result.status === 'approved' ? FLIGHT_DONE_TEXT.changeApplied : FLIGHT_DONE_TEXT.changeSent };
   } catch (error) {
-    if (isCode(error, 'booking_changed', 'held_by_change', 'version_changed')) revalidateFlight(dealId);
+    if (isCode(error, 'booking_changed', 'held_by_change', 'version_changed')) refreshAfterChange();
     return failFrom(error);
   }
 }
@@ -273,7 +273,6 @@ export async function decideFlightChangeAction(
   formData: FormData,
 ): Promise<FlightActionResult<ChangeDecisionResult>> {
   const staff = await requireStaff();
-  const dealId = readUuid(formData, FLIGHT_FIELD.dealId);
   const changeId = readUuid(formData, FLIGHT_FIELD.changeId);
   const decision = readDecision(formData);
   const expectedRowVersion = readPositiveInt(formData, FLIGHT_FIELD.expectedRowVersion);
@@ -287,10 +286,10 @@ export async function decideFlightChangeAction(
     const result = await changeDecide(asRpcClient(staff.supabase), {
       changeId, decision, reason: decision === 'reject' ? reason : null, expectedRowVersion, requestId,
     });
-    revalidateFlight(dealId);
+    refreshAfterChange();
     return { ok: true, data: result, message: decision === 'approve' ? FLIGHT_DONE_TEXT.changeApproved : FLIGHT_DONE_TEXT.changeRejected };
   } catch (error) {
-    if (isCode(error, 'already_decided', 'version_changed')) revalidateFlight(dealId);
+    if (isCode(error, 'already_decided', 'version_changed')) refreshAfterChange();
     return failFrom(error);
   }
 }
@@ -300,7 +299,6 @@ export async function withdrawFlightChangeAction(
   formData: FormData,
 ): Promise<FlightActionResult<ChangeDecisionResult>> {
   const staff = await requireStaff();
-  const dealId = readUuid(formData, FLIGHT_FIELD.dealId);
   const changeId = readUuid(formData, FLIGHT_FIELD.changeId);
   const expectedRowVersion = readPositiveInt(formData, FLIGHT_FIELD.expectedRowVersion);
   const requestId = readRequestId(formData);
@@ -309,10 +307,10 @@ export async function withdrawFlightChangeAction(
   }
   try {
     const result = await changeWithdraw(asRpcClient(staff.supabase), { changeId, expectedRowVersion, requestId });
-    revalidateFlight(dealId);
+    refreshAfterChange();
     return { ok: true, data: result, message: FLIGHT_DONE_TEXT.changeWithdrawn };
   } catch (error) {
-    if (isCode(error, 'already_decided', 'version_changed')) revalidateFlight(dealId);
+    if (isCode(error, 'already_decided', 'version_changed')) refreshAfterChange();
     return failFrom(error);
   }
 }
@@ -323,12 +321,11 @@ export async function acknowledgeFlightChangeAction(
   formData: FormData,
 ): Promise<FlightActionResult<ChangeAckResult>> {
   const staff = await requireStaff();
-  const dealId = readUuid(formData, FLIGHT_FIELD.dealId);
   const changeId = readUuid(formData, FLIGHT_FIELD.changeId);
   if (!changeId) return missing(FLIGHT_FIELD.changeId);
   try {
     const result = await changeAcknowledge(asRpcClient(staff.supabase), changeId);
-    revalidateFlight(dealId);
+    refreshAfterChange();
     return { ok: true, data: result, message: FLIGHT_DONE_TEXT.changeSeen };
   } catch (error) {
     return failFrom(error);
@@ -345,7 +342,6 @@ export async function correctFlightTicketAction(
   formData: FormData,
 ): Promise<FlightActionResult<TicketCorrectResult>> {
   const staff = await requireStaff();
-  const dealId = readUuid(formData, FLIGHT_FIELD.dealId);
   const sectorId = readUuid(formData, FLIGHT_FIELD.sectorId);
   const travellerSeq = readPositiveInt(formData, FLIGHT_FIELD.travellerSeq);
   const expectedRevisionNo = readPositiveInt(formData, FLIGHT_FIELD.expectedRevisionNo);
@@ -358,10 +354,10 @@ export async function correctFlightTicketAction(
   }
   try {
     const result = await ticketCorrect(asRpcClient(staff.supabase), { sectorId, travellerSeq, expectedRevisionNo, fields, reason, requestId });
-    revalidateFlight(dealId);
+    refreshAfterChange();
     return { ok: true, data: result, message: FLIGHT_DONE_TEXT.ticketCorrected };
   } catch (error) {
-    if (isCode(error, 'version_changed')) revalidateFlight(dealId);
+    if (isCode(error, 'version_changed')) refreshAfterChange();
     return failFrom(error);
   }
 }
@@ -380,11 +376,10 @@ export async function completeFlightGroupAction(
   }
   try {
     const result = await groupComplete(asRpcClient(staff.supabase), { dealId, expectedTaskIds, requestId });
-    revalidateFlight(dealId);
-    revalidatePath('/app/accounts/supplier-invoices');
+    refreshAfterChange();
     return { ok: true, data: result, message: FLIGHT_DONE_TEXT.completed };
   } catch (error) {
-    if (isCode(error, 'version_changed', 'not_ready')) revalidateFlight(dealId);
+    if (isCode(error, 'version_changed', 'not_ready')) refreshAfterChange();
     return failFrom(error);
   }
 }
@@ -399,7 +394,6 @@ export async function uploadFlightETicketAction(
   formData: FormData,
 ): Promise<FlightActionResult<{ evidenceId: string }>> {
   const staff = await requireStaff();
-  const dealId = readUuid(formData, FLIGHT_FIELD.dealId);
   const taskId = readUuid(formData, FLIGHT_FIELD.taskId);
   const file = formData.get(FLIGHT_FIELD.file);
   if (!taskId) return missing(FLIGHT_FIELD.taskId);
@@ -429,7 +423,7 @@ export async function uploadFlightETicketAction(
   }
   if (!stored) {
     await eTicketFinish(rpc, begun.evidenceId, false).catch(() => undefined);
-    revalidateFlight(dealId);
+    refreshAfterChange();
     return fail('upload_failed');
   }
   let status: string | null;
@@ -439,7 +433,7 @@ export async function uploadFlightETicketAction(
     // The finish may have committed; never claim an outcome we did not see.
     status = null;
   }
-  revalidateFlight(dealId);
+  refreshAfterChange();
   if (status === 'stored') return { ok: true, data: { evidenceId: begun.evidenceId }, message: FLIGHT_DONE_TEXT.eTicketStored };
   if (status === 'failed' || status === 'removed') return fail('upload_failed');
   throw new Error(FLIGHT_UNKNOWN_OUTCOME_TEXT);
@@ -469,10 +463,10 @@ export async function fillTravellerNameAction(
   }
   try {
     const result = await travellerNameFill(asRpcClient(staff.supabase), { dealId, versionId, seq, fullName, travellerType, requestId });
-    revalidateFlight(dealId);
+    refreshAfterChange();
     return { ok: true, data: result, message: FLIGHT_DONE_TEXT.travellerNamed };
   } catch (error) {
-    if (isCode(error, 'name_already_set', 'version_changed')) revalidateFlight(dealId);
+    if (isCode(error, 'name_already_set', 'version_changed')) refreshAfterChange();
     return failFrom(error);
   }
 }

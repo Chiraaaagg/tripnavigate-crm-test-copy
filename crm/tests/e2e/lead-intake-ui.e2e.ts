@@ -111,7 +111,7 @@ test.describe('Approved import list on the Bitrix sync page', () => {
       'CRM form (WEBFORM)',
       '4 Oct 2026 (India time)',
       'From 4 Oct 2026, 12:00 am IST up to, not including, 5 Oct 2026, 12:00 am IST',
-      'Last successful sync',
+      'Last good update',
       '5 of 8 approved',
       'by synthetic-operator',
     ]) {
@@ -120,13 +120,13 @@ test.describe('Approved import list on the Bitrix sync page', () => {
     const counts = panel.getByRole('definition').filter({ hasText: /^\d+$/ });
     await expect(counts).toHaveText(['8', '5', '1', '0', '2', '2']);
     await expect(panel.getByRole('progressbar')).toHaveAttribute('value', '5');
-    await expect(panel.getByRole('note')).toContainText('1 of 8 approved leads are held for review and not copied yet.');
+    await expect(panel.getByRole('note')).toContainText('1 of 8 approved Leads are held for review, not copied.');
     await expect(panel.getByRole('note')).toContainText('Next:');
-    const stop = panel.getByRole('heading', { name: 'How to stop intake' });
+    const stop = panel.getByRole('heading', { name: 'Stop incoming Deals' });
     await expect(stop).toBeVisible();
     await expect(panel).toContainText('Close the import list.');
-    await expect(panel).toContainText('Or switch off the intake configuration');
-    await expect(panel).toContainText('Nothing is deleted and nothing is written back to Bitrix.');
+    await expect(panel).toContainText('Or switch off incoming Deals');
+    await expect(panel).toContainText('Nothing is deleted or written to Bitrix.');
     // The page cannot create, widen or close the list: no control in the panel.
     await expect(panel.getByRole('button')).toHaveCount(0);
     await expect(panel.getByRole('textbox')).toHaveCount(0);
@@ -134,13 +134,13 @@ test.describe('Approved import list on the Bitrix sync page', () => {
 
   test('every scope state is named in words, never as healthy when records fail or wait', async ({ page }) => {
     const expected: Array<[string, string, string]> = [
-      ['p6-sync-scope-complete', 'All 8 imported', 'Run the comparator with the manifest file'],
-      ['p6-sync-scope-failed', '2 of 8 failed', '2 of 8 approved leads failed to copy.'],
-      ['p6-sync-scope-stale', 'No successful sync for over 24 hours', '5 approved leads are not in the CRM yet'],
-      ['p6-sync-scope-never-synced', 'No successful sync yet', 'nothing was copied so far'],
-      ['p6-sync-scope-closed', 'Import list closed: nothing more is imported', 'No further Bitrix leads are copied.'],
-      ['p6-sync-scope-none', 'No approved import list: nothing is imported', 'create the list with the manifest command'],
-      ['p6-sync-scope-switched-off', 'List active, but intake is switched off', 'if intake was stopped on purpose, close the list too.'],
+      ['p6-sync-scope-complete', 'All 8 imported', 'Run the comparator to confirm the match'],
+      ['p6-sync-scope-failed', '2 of 8 failed', '2 of 8 approved Leads failed to copy.'],
+      ['p6-sync-scope-stale', 'No Bitrix update · over 24 hours', '5 approved Leads are not in the CRM yet'],
+      ['p6-sync-scope-never-synced', 'No Bitrix update yet', 'nothing was copied so far'],
+      ['p6-sync-scope-closed', 'Import list closed · nothing more imported', 'No more Bitrix Leads are copied.'],
+      ['p6-sync-scope-none', 'No import list · nothing imported', 'then create the list'],
+      ['p6-sync-scope-switched-off', 'List active · import is off', 'Next: if stopped on purpose, close the list too.'],
     ];
     for (const [state, pill, sentence] of expected) {
       await open(page, state);
@@ -152,7 +152,7 @@ test.describe('Approved import list on the Bitrix sync page', () => {
     await open(page, 'p6-sync-scope-failed');
     await expect(scopePanel(page)).not.toContainText('All 8 imported');
     await open(page, 'p6-sync-scope-closed');
-    await expect(page.getByRole('heading', { name: 'How to stop intake' })).toHaveCount(0);
+    await expect(page.getByRole('heading', { name: 'Stop incoming Deals' })).toHaveCount(0);
   });
 
   test('sync rows name Lead or Deal; new reasons are plain sentences, no raw codes', async ({ page }) => {
@@ -160,18 +160,18 @@ test.describe('Approved import list on the Bitrix sync page', () => {
     const table = page.getByRole('table', { name: /need attention/ });
     await expect(table.getByRole('columnheader', { name: 'Bitrix record' })).toBeVisible();
     const outside = table.getByRole('row').filter({ hasText: 'Lead #700601' });
-    await expect(outside).toContainText('held for review and not copied');
-    await expect(outside).toContainText('· an admin, with the owner');
+    await expect(outside).toContainText('a different source or a date outside the approved list');
+    await expect(outside).toContainText('· a Super Admin, with the owner');
     await expect(outside).toContainText('Next: check the record in Bitrix.');
     const unmapped = table.getByRole('row').filter({ hasText: 'Lead #700602' });
-    await expect(unmapped).toContainText('The responsible person in Bitrix is not linked to a CRM staff member.');
+    await expect(unmapped).toContainText('The responsible person in Bitrix is not linked to CRM staff.');
     const excluded = table.getByRole('row').filter({ hasText: 'Lead #700603' });
     await expect(excluded).toContainText('not on the owner-approved import list');
-    await expect(excluded).toContainText('Retry cannot add it.');
+    await expect(excluded).toContainText('Try again cannot add it.');
     await expect(excluded).toContainText('No action needed');
     // A row recorded before Phase 6 carries no source object and reads as a Deal.
     await expect(table.getByRole('row').filter({ hasText: 'Deal #900499' })).toHaveCount(1);
-    await expect(page.getByRole('button', { name: 'Retry Bitrix lead #700601' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Try again Bitrix Lead #700601' })).toBeVisible();
     const text = await page.getByRole('main').innerText();
     for (const code of ['not_in_manifest', 'outside_manifest_scope', 'needs_review', 'ONCRMLEADADD']) {
       expect(text, code).not.toContain(code);
@@ -180,7 +180,7 @@ test.describe('Approved import list on the Bitrix sync page', () => {
 
   test('keyboard: Retry on a lead row is reachable by Tab with a visible focus ring', async ({ page }) => {
     await open(page, 'p6-sync-scope-active');
-    const retry = page.getByRole('button', { name: 'Retry Bitrix lead #700601' });
+    const retry = page.getByRole('button', { name: 'Try again Bitrix Lead #700601' });
     for (let i = 0; i < 80; i++) {
       await page.keyboard.press('Tab');
       if (await retry.evaluate((el) => el === document.activeElement)) break;
@@ -195,15 +195,15 @@ test.describe('Lead provenance and role visibility', () => {
   // provenance on demand, chips with exact counts, link tabs on the record.
   test('first page of a long list: true pager "1–50 of 160", Next page only', async ({ page }) => {
     await open(page, 'p6-leads-limited');
-    const table = page.getByRole('table', { name: '1–50 of 160 leads' });
+    const table = page.getByRole('table', { name: '1–50 of 160 Leads' });
     await expect(table.getByRole('row')).toHaveCount(51);
     const pager = page.getByRole('navigation', { name: 'Lead pages' });
-    await expect(pager).toContainText('1–50 of 160 leads');
+    await expect(pager).toContainText('1–50 of 160 Leads');
     await expect(pager.getByRole('link', { name: 'Next page' })).toHaveAttribute('href', '/app/leads?page=2');
     await expect(pager.getByRole('link', { name: 'Previous page' })).toHaveCount(0);
     // Declutter: no line under the title, no sort or freshness line.
-    await expect(page.getByRole('main')).not.toContainText('Sorted by Bitrix lead number');
-    await expect(page.getByRole('main')).not.toContainText('Leads from Bitrix');
+    await expect(page.getByRole('main')).not.toContainText(/Sorted by Bitrix lead number/i);
+    await expect(page.getByRole('main')).not.toContainText('Bitrix Leads come in only from the import list');
     await expect(page.getByRole('main').locator('[data-slot="freshness"]')).toHaveCount(0);
   });
 
@@ -212,20 +212,20 @@ test.describe('Lead provenance and role visibility', () => {
     const pager = page.getByRole('navigation', { name: 'Lead pages' });
     await expect(pager.getByRole('link', { name: 'Previous page' })).toHaveAttribute('href', '/app/leads');
     await expect(pager.getByRole('link', { name: 'Next page' })).toHaveAttribute('href', '/app/leads?page=3');
-    await expect(page.getByRole('table', { name: '51–100 of 160 leads' })).toContainText('BXL-800050');
+    await expect(page.getByRole('table', { name: '51–100 of 160 Leads' })).toContainText('BXL-800050');
 
     await open(page, 'p6-leads-page-last');
     const lastPager = page.getByRole('navigation', { name: 'Lead pages' });
     await expect(lastPager.getByRole('link', { name: 'Previous page' })).toHaveAttribute('href', '/app/leads?page=3');
     await expect(lastPager.getByRole('link', { name: 'Next page' })).toHaveCount(0);
-    await expect(page.getByRole('table', { name: '151–160 of 160 leads' })).toBeVisible();
+    await expect(page.getByRole('table', { name: '151–160 of 160 Leads' })).toBeVisible();
   });
 
   test('page past the end says so and offers the first page, not the first-time empty state', async ({ page }) => {
     await open(page, 'p6-leads-page-past-end');
     const main = page.getByRole('main');
     await expect(main.getByRole('status')).toContainText('That was the last page');
-    await expect(main).not.toContainText('No leads to show');
+    await expect(main).not.toContainText('No Leads to show');
     await expect(main.getByRole('link', { name: 'Back to first page' })).toHaveAttribute('href', '/app/leads');
     await expect(main.getByRole('link', { name: 'Next page' })).toHaveCount(0);
   });
@@ -234,7 +234,7 @@ test.describe('Lead provenance and role visibility', () => {
     for (const state of ['p6-leads-sales', 'p6-leads-manager']) {
       await open(page, state);
       const pager = page.getByRole('navigation', { name: 'Lead pages' });
-      await expect(pager, state).toContainText('1–2 of 2 leads');
+      await expect(pager, state).toContainText('1–2 of 2 Leads');
       await expect(pager.getByRole('link'), state).toHaveCount(0);
     }
     await open(page, 'p6-leads-empty');
@@ -246,7 +246,7 @@ test.describe('Lead provenance and role visibility', () => {
     const next = page.getByRole('link', { name: 'Next page' });
     const previous = page.getByRole('link', { name: 'Previous page' });
     // From the last row's link (the rows have no Details control any more), Tab forward to the pager.
-    await page.getByRole('table', { name: '51–100 of 160 leads' }).getByRole('link').last().focus();
+    await page.getByRole('table', { name: '51–100 of 160 Leads' }).getByRole('link').last().focus();
     for (let i = 0; i < 5; i++) {
       await page.keyboard.press('Tab');
       if (await next.evaluate((el) => el === document.activeElement)) break;
@@ -271,7 +271,7 @@ test.describe('Lead provenance and role visibility', () => {
 
   test('Sales lead list: owner column, unknown status names its code, late badge; no Details; no contact or amount', async ({ page }) => {
     await open(page, 'p6-leads-sales');
-    const table = page.getByRole('table', { name: '1–2 of 2 leads' });
+    const table = page.getByRole('table', { name: '1–2 of 2 Leads' });
     await expect(table.getByRole('columnheader')).toHaveText(['Customer and trip', 'Status', 'Source', 'Owner', 'Branch', 'Created']);
     await expect(table).toContainText('BXL-700601');
     // Declutter: no row Details fold, so the fallback names the Bitrix code in the cell.
@@ -281,15 +281,15 @@ test.describe('Lead provenance and role visibility', () => {
     await expect(table.locator('[data-slot="status-badge"]', { hasText: 'Not updated from Bitrix for over a day' })).toBeVisible();
     await expect(table).not.toContainText('Why you can see it');
     await expect(table.locator('summary')).toHaveCount(0);
-    await expect(table).not.toContainText('You see this lead because');
+    await expect(table).not.toContainText(/You see this lead because/i);
     const main = page.getByRole('main');
     await expect(main.getByRole('heading', { level: 1 })).toHaveText('Leads');
-    await expect(main.getByRole('navigation', { name: 'Filter leads' }).getByRole('link').first()).toContainText('All');
+    await expect(main.getByRole('navigation', { name: 'Filter Leads' }).getByRole('link').first()).toContainText('All');
     // DA-101a: the scope hint stays for screen readers (the box's description).
     await expect(main.getByRole('searchbox', { name: 'Search this page' })).toHaveAccessibleDescription(/Searches this page only\./);
     // DA-94a: Sales cannot change the names switch, so no names-off line (the cells name the code).
     await expect(main).not.toContainText('Bitrix names are');
-    await expect(main.getByRole('navigation', { name: 'Filter leads' })).toContainText('Mine');
+    await expect(main.getByRole('navigation', { name: 'Filter Leads' })).toContainText('Mine');
     await expect(main).toContainText('Counts include all pages.');
     await expect(main).not.toContainText('₹');
     await expect(main).not.toContainText(/phone|e-?mail|@/i);
@@ -309,7 +309,7 @@ test.describe('Lead provenance and role visibility', () => {
     await expect(main.getByRole('navigation', { name: 'Lead sections' })).toHaveCount(0);
     await expect(main.locator('details')).toHaveCount(0);
     await expect(main).not.toContainText(/quotation/i);
-    await expect(main.locator('[data-slot="summary-list"] dt')).toHaveText(['Source', 'Created', 'Branch', 'Bitrix lead']);
+    await expect(main.locator('[data-slot="summary-list"] dt')).toHaveText(['Source', 'Created', 'Branch', 'Bitrix Lead']);
     await expect(main.locator('[data-slot="summary-list"]')).toContainText('#700601');
     await expect(main).toContainText('Status not recognised (Bitrix code NEW)');
     // No primary action on a read-only Lead page, and nothing in main carries the brand emphasis.
@@ -320,11 +320,11 @@ test.describe('Lead provenance and role visibility', () => {
     await open(page, 'p6-lead-raw-status-stale');
     const main = page.getByRole('main');
     const note = main.getByRole('note');
-    await expect(note).toContainText('Not updated from Bitrix for over a day. Check the lead in Bitrix before you rely on it.');
+    await expect(note).toContainText('Not updated from Bitrix for over a day. Check the Lead in Bitrix before you rely on it.');
     // Echo M6 / copy L-14: the repair step, as one Next line.
-    await expect(note).toContainText('Next: an admin checks the Bitrix connection.');
+    await expect(note).toContainText('Next: a Super Admin checks the Bitrix connection.');
     await expect(main).toContainText('Status not recognised (Bitrix code UC_SYN7)');
-    await expect(main).toContainText('Another staff member');
+    await expect(main).toContainText('Someone else');
   });
 
   test('integration admin: the same one view as Sales, no tab strip and no New quotation', async ({ page }) => {
@@ -332,37 +332,37 @@ test.describe('Lead provenance and role visibility', () => {
     const main = page.getByRole('main');
     await expect(main.getByRole('navigation', { name: 'Lead sections' })).toHaveCount(0);
     await expect(main.getByRole('link', { name: 'New quotation' })).toHaveCount(0);
-    await expect(main.locator('[data-slot="summary-list"] dt')).toHaveText(['Source', 'Created', 'Branch', 'Bitrix lead']);
+    await expect(main.locator('[data-slot="summary-list"] dt')).toHaveText(['Source', 'Created', 'Branch', 'Bitrix Lead']);
   });
 
   test('manager sees branch leads, the owner by name, and Mine (0) as an exact count', async ({ page }) => {
     await open(page, 'p6-leads-manager');
-    const table = page.getByRole('table', { name: '1–2 of 2 leads' });
+    const table = page.getByRole('table', { name: '1–2 of 2 Leads' });
     await expect(table).toContainText('Synthetic Sales Delhi A');
     await expect(table).toContainText('CRM form');
-    await expect(page.getByRole('navigation', { name: 'Filter leads' }).getByRole('link', { name: /Mine \(0\)/ })).toBeVisible();
+    await expect(page.getByRole('navigation', { name: 'Filter Leads' }).getByRole('link', { name: /Mine \(0\)/ })).toBeVisible();
     await open(page, 'p6-leads-mine-empty');
     await expect(page.getByRole('main').getByRole('status')).toContainText('Nothing matches this filter');
   });
 
   test('empty list explains when leads appear; failed counts are words, never 0', async ({ page }) => {
     await open(page, 'p6-leads-empty');
-    await expect(page.getByRole('main').getByRole('status')).toContainText('after the next Bitrix update');
+    await expect(page.getByRole('main').getByRole('status')).toContainText('No Leads you can see yet.');
     await open(page, 'p6-leads-counts-unavailable');
-    await expect(page.getByRole('navigation', { name: 'Filter leads' })).toContainText('(count unavailable)');
+    await expect(page.getByRole('navigation', { name: 'Filter Leads' })).toContainText('(count unavailable)');
     await expect(page.getByRole('navigation', { name: 'Lead pages' })).toContainText('total not known');
   });
 
   test('Purchase never sees leads, the import list or sync details', async ({ page }) => {
     await open(page, 'p6-leads-purchase-denied');
     const main = page.getByRole('main');
-    await expect(main).toContainText('Leads are not part of your role. Sales handles leads in Bitrix.');
-    await expect(main).not.toContainText(/BXL-|lead #|WEBFORM|CRM form|₹/);
+    await expect(main).toContainText('Leads are for Sales, who handle them in Bitrix.');
+    await expect(main).not.toContainText(/BXL-|[Ll]ead #|WEBFORM|CRM form|₹/);
     await expect(main.getByRole('table')).toHaveCount(0);
     await expect(nav(page).getByRole('link', { name: 'Settings', exact: true })).toHaveCount(0);
 
     await open(page, 'p6-sync-purchase-denied');
-    await expect(page.getByRole('main')).toContainText('Only staff who manage the Bitrix connection, and who hold no Purchase role, can open this page.');
+    await expect(page.getByRole('main')).toContainText('Only Bitrix connection staff with no Purchase role can open this.');
     await expect(scopePanel(page)).toHaveCount(0);
     await expect(page.getByRole('main')).not.toContainText(/import list|synthetic-portal/);
   });
@@ -381,17 +381,17 @@ test.describe('Lead routes: not-found, Purchase denial, navigation per role, key
     await open(page, 'p6-lead-not-found');
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Lead not available');
     const main = page.getByRole('main');
-    await expect(main.getByRole('status')).toContainText('does not exist in the CRM, or your role and branch do not let you see it');
-    await expect(main).not.toContainText(/BXL-|lead #|WEBFORM|CRM form/);
-    await expect(main.getByRole('link', { name: 'Back to leads' })).toHaveAttribute('href', '/app/leads');
+    await expect(main.getByRole('status')).toContainText('is not in the CRM, or you have no access');
+    await expect(main).not.toContainText(/BXL-|[Ll]ead #|WEBFORM|CRM form/);
+    await expect(main.getByRole('link', { name: 'Back to Leads' })).toHaveAttribute('href', '/app/leads');
     await expect(nav(page).getByRole('link', { name: 'Leads' })).toHaveAttribute('aria-current', 'page');
   });
 
   test('Purchase opening a lead link gets the no-permission view, no lead data', async ({ page }) => {
     await open(page, 'p6-lead-purchase-denied');
     const main = page.getByRole('main');
-    await expect(main).toContainText('Leads are not part of your role. Sales handles leads in Bitrix.');
-    await expect(main).not.toContainText(/BXL-|lead #|WEBFORM|CRM form|Synthetic enquiry/);
+    await expect(main).toContainText('Leads are for Sales, who handle them in Bitrix.');
+    await expect(main).not.toContainText(/BXL-|[Ll]ead #|WEBFORM|CRM form|Synthetic enquiry/);
     await expect(main.getByRole('link')).toHaveCount(0);
   });
 
@@ -431,7 +431,7 @@ test.describe('Lead routes: not-found, Purchase denial, navigation per role, key
 
   test('keyboard: Back to leads on the detail page is reachable by Tab', async ({ page }) => {
     await open(page, 'p6-lead-sales');
-    const back = page.getByRole('link', { name: 'Back to leads' });
+    const back = page.getByRole('link', { name: 'Back to Leads' });
     for (let i = 0; i < 40; i++) {
       await page.keyboard.press('Tab');
       if (await back.evaluate((el) => el === document.activeElement)) break;
@@ -442,9 +442,9 @@ test.describe('Lead routes: not-found, Purchase denial, navigation per role, key
   test('import list that cannot be read says so; never reads as no list or healthy', async ({ page }) => {
     await open(page, 'p6-sync-scope-unavailable');
     const panel = scopePanel(page);
-    await expect(panel).toContainText('Could not be read');
+    await expect(panel).toContainText('Did not load');
     await expect(panel.getByRole('note')).toContainText('Next:');
-    await expect(panel).not.toContainText(/No approved import list|All \d+ imported/);
+    await expect(panel).not.toContainText(/No (approved )?import list|nothing imported|All \d+ imported/);
     await expect(panel.getByRole('progressbar')).toHaveCount(0);
     // The inbox may still hold Leads, so page-level problems say "record", not "deal".
     await expect(page.getByRole('region', { name: 'What needs fixing' })).toContainText('1 record needs a person');
@@ -453,10 +453,10 @@ test.describe('Lead routes: not-found, Purchase denial, navigation per role, key
   test('scope_changed row: plain sentence, Admin with owner, never moves records automatically', async ({ page }) => {
     await open(page, 'p6-sync-scope-changed');
     const row = page.getByRole('table', { name: /needs? attention/ }).getByRole('row').filter({ hasText: 'Lead #700607' });
-    await expect(row).toContainText('different company or branch than the current Bitrix intake setup');
-    await expect(row).toContainText('The CRM record was left as it was.');
-    await expect(row).toContainText('· an admin, with the owner');
-    await expect(row).toContainText('never moves a record to another company or branch automatically');
+    await expect(row).toContainText('under another company or branch');
+    await expect(row).toContainText('The CRM record did not change.');
+    await expect(row).toContainText('· a Super Admin, with the owner');
+    await expect(row).toContainText('never moves a record to another company or branch');
     await expect(page.getByRole('main')).not.toContainText('scope_changed');
   });
 });

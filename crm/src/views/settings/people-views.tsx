@@ -56,7 +56,7 @@ export interface StaffLine {
 
 const STATUS_BADGE: Record<StaffLine['status'], { label: string; tone: StatusTone; icon: LucideIcon }> = {
   active: { label: 'Active', tone: 'success', icon: CircleCheck },
-  invited: { label: 'Invited, setup not finished', tone: 'warning', icon: Hourglass },
+  invited: { label: 'Invited · setup not finished', tone: 'warning', icon: Hourglass },
   inactive: { label: 'Deactivated', tone: 'neutral', icon: CircleOff },
 };
 
@@ -100,14 +100,14 @@ export function EmailStatusText({ email }: { email: StaffEmailDelivery | null | 
             {kind}
             {attempt}: <strong>Failed:</strong> {staffFailureWords(email.errorCode, 'mail')}
           </span>
-          {email.errorCode ? <CodeDetails code={email.errorCode} what="the e-mail problem" /> : null}
+          {email.errorCode ? <CodeDetails code={email.errorCode} what="the email problem" /> : null}
         </span>
       );
     default:
       return (
         <span>
           {kind}
-          {attempt}: Pending, requested at {formatIst(email.createdAt)}
+          {attempt}: Waiting to send, requested at {formatIst(email.createdAt)}
         </span>
       );
   }
@@ -133,22 +133,22 @@ function LastError({ code }: { code: string }) {
 
 /** Recovery case status as text (colour is decoration only). */
 export function RecoveryStatusText({ recovery }: { recovery: RecoveryCase | null | undefined }) {
-  if (!recovery) return <span>No recovery in progress</span>;
+  if (!recovery) return <span>No authenticator reset in progress</span>;
   const opened = <p>Started {formatIst(recovery.openedAt)}. All earlier sessions are blocked.</p>;
   switch (recovery.status) {
     case 'provider_pending':
       return (
         <>
-          <RecoveryBadge tone="warning">Resetting their authenticator app — step 1 of 3: removing the old app</RecoveryBadge>
-          <p>If this does not change after a reload, no result was recorded; check and finish it from Actions.</p>
+          <RecoveryBadge tone="warning">Authenticator reset · step 1 of 3: removing old authenticator</RecoveryBadge>
+          <p>If this does not change after a reload, no result was recorded. Check and finish it from Actions.</p>
           {opened}
         </>
       );
     case 'provider_failed':
       return (
         <>
-          <RecoveryBadge tone="danger">Resetting their authenticator app — step 1 of 3: removing the old app failed</RecoveryBadge>
-          <p>Attempts: {recovery.providerAttempts}. The person stays blocked until this succeeds. Retry from Actions.</p>
+          <RecoveryBadge tone="danger">Authenticator reset · step 1 of 3 failed</RecoveryBadge>
+          <p>Attempts: {recovery.providerAttempts}. The person stays blocked, so try again from Actions.</p>
           {recovery.lastProviderError ? <LastError code={recovery.lastProviderError} /> : null}
           {opened}
         </>
@@ -156,16 +156,16 @@ export function RecoveryStatusText({ recovery }: { recovery: RecoveryCase | null
     case 'awaiting_reenrollment':
       return (
         <>
-          <RecoveryBadge tone="warning">Resetting their authenticator app — step 2 of 3: waiting for their new app</RecoveryBadge>
-          <p>The person must sign in with their password and set up a new authenticator app.</p>
+          <RecoveryBadge tone="warning">Authenticator reset · step 2 of 3: waiting for new authenticator</RecoveryBadge>
+          <p>They must sign in with their password and set up a new authenticator.</p>
           {opened}
         </>
       );
     case 'awaiting_admin_confirmation':
       return (
         <>
-          <RecoveryBadge tone="warning">Resetting their authenticator app — step 3 of 3: waiting for your confirmation</RecoveryBadge>
-          <p>Verify their identity, ask for the code on their screen, then confirm from Actions.</p>
+          <RecoveryBadge tone="warning">Authenticator reset · step 3 of 3: waiting for you</RecoveryBadge>
+          <p>Check their identity, ask for their screen code, then confirm in Actions.</p>
           {opened}
         </>
       );
@@ -175,15 +175,15 @@ export function RecoveryStatusText({ recovery }: { recovery: RecoveryCase | null
         case 'done':
           return (
             <>
-              <RecoveryBadge tone="success">Authenticator app reset finished</RecoveryBadge>
+              <RecoveryBadge tone="success">Authenticator reset done</RecoveryBadge>
               {recovery.completedAt ? <p>Completed {formatIst(recovery.completedAt)}.</p> : null}
             </>
           );
         case 'failed':
           return (
             <>
-              <RecoveryBadge tone="danger">Reset confirmed: removing their other authenticator apps failed</RecoveryBadge>
-              <p>The person stays blocked until this succeeds. Retry from Actions; do not start a new recovery.</p>
+              <RecoveryBadge tone="danger">Reset confirmed · removing other authenticators failed</RecoveryBadge>
+              <p>They stay blocked. Try again from Actions, and do not start a new reset.</p>
               {recovery.cleanupError ? <LastError code={recovery.cleanupError} /> : null}
               {confirmed}
             </>
@@ -191,10 +191,9 @@ export function RecoveryStatusText({ recovery }: { recovery: RecoveryCase | null
         case 'stuck':
           return (
             <>
-              <RecoveryBadge tone="danger">Reset confirmed: the clean-up cannot finish</RecoveryBadge>
+              <RecoveryBadge tone="danger">Reset confirmed · clean-up cannot finish</RecoveryBadge>
               <p>
-                The new authenticator registered for this recovery is missing, or the case was replaced, so retrying cannot
-                help. The person stays blocked. Start a new recovery from Actions.
+                The reset cannot finish, and the person stays blocked. Start a new reset from Actions.
               </p>
               {recovery.cleanupError ? <LastError code={recovery.cleanupError} /> : null}
               {confirmed}
@@ -203,10 +202,9 @@ export function RecoveryStatusText({ recovery }: { recovery: RecoveryCase | null
         case 'pending':
           return (
             <>
-              <RecoveryBadge tone="warning">Reset confirmed: removing their other authenticator apps is not finished</RecoveryBadge>
+              <RecoveryBadge tone="warning">Reset confirmed · removing other authenticators not finished</RecoveryBadge>
               <p>
-                No cleanup result is recorded yet, so the outcome is unknown. The person stays blocked until cleanup is
-                recorded. Retry from Actions; it only removes authenticators other than the new one.
+                Result not known and they stay blocked, so try again from Actions.
               </p>
               {confirmed}
             </>
@@ -237,7 +235,7 @@ function PeopleSectionNav({ links, current }: { links?: PeopleSectionLinks; curr
     ...(links.staff ? [{ key: 'roles' as const, href: SETTINGS_ROLES_PATH, label: 'Roles and branches' }] : []),
   ];
   if (items.length < 2) return null;
-  return <Tabs variant="pill" label="People and access sections" items={items.map((i) => ({ href: i.href, label: i.label, current: i.key === current }))} />;
+  return <Tabs variant="pill" label="People and access" items={items.map((i) => ({ href: i.href, label: i.label, current: i.key === current }))} />;
 }
 
 /** The sub-section tabs and the page's buttons on one row (wraps on phones). */
@@ -297,7 +295,7 @@ function StaffRow({ s, bitrix, security, verificationMethods }: { s: StaffLine; 
         </div>
         {bitrix ? (
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-copy" data-slot="staff-bitrix">
-            <span className="text-quiet">Bitrix user (deal access):</span>
+            <span className="text-quiet">Bitrix user (Deal access):</span>
             {s.status === 'inactive' ? (
               <span>No access (deactivated)</span>
             ) : (
@@ -364,13 +362,13 @@ export function StaffAdminView({
         <FormDrawer
           label="Add from Bitrix"
           icon="person"
-          title="Add staff from Bitrix"
-          description="Pick a person from Bitrix. They get the normal invitation (password and authenticator) and are linked to their Bitrix user, so the Bitrix deals they are responsible for become theirs once they finish signing up."
+          title="Add Bitrix staff"
+          description="Choose a Bitrix person to invite, and their Bitrix Deals become theirs."
         >
           {bitrix.error ? (
             <Notice tone="danger" role="alert" className="mb-4">
               <p>
-                <strong>Bitrix users could not be loaded: </strong>
+                <strong>Bitrix users did not load: </strong>
                 {bitrix.error}
               </p>
             </Notice>
@@ -385,8 +383,7 @@ export function StaffAdminView({
         initialOpen={inviteOpen}
         description={
           <>
-            The person receives an email to choose a password and must set up an authenticator before seeing any data. This
-            environment can invite: <strong className="text-copy">{inviteDomains.join(', ')}</strong>.
+            The person gets an email, then sets a password and an authenticator. This CRM can invite: <strong className="text-copy">{inviteDomains.join(', ')}</strong>.
           </>
         }
       >
@@ -417,7 +414,7 @@ export function StaffAdminView({
             kind="empty"
             card={false}
             title={filtered ? 'No staff match' : 'No staff yet'}
-            text={filtered ? 'Nobody matches this search or status. Clear the search or choose All.' : 'Invite the first staff member with “Invite staff”.'}
+            text={filtered ? 'Nobody matches. Clear the search or choose All.' : 'Invite the first person with “Invite staff”.'}
             action={
               filtered ? (
                 <Link href={SETTINGS_PATH.staff} className={buttonVariants({ variant: 'secondary', size: 'sm' })}>
@@ -429,7 +426,7 @@ export function StaffAdminView({
         ) : (
           // R1 review: the search filters these rows in the browser (names and e-mails stay out of the address).
           <StaffSearch total={rows.length}>
-            <ul aria-label="Staff in your entities" className="m-0 list-none divide-y divide-line border-t border-line p-0">
+            <ul aria-label="Staff in your companies" className="m-0 list-none divide-y divide-line border-t border-line p-0">
               {rows.map((s) => (
                 <StaffRow key={s.userId} s={s} bitrix={bitrix} security={security[s.userId]} verificationMethods={verificationMethods} />
               ))}
@@ -451,20 +448,20 @@ export function RolesAndBranchesView({ staff, sectionLinks }: { staff: StaffLine
   return (
     <>
       <PeopleBar links={sectionLinks} current="roles" />
-      <StateBlock kind="readOnly" text="You can view this. Changing roles and branches is coming in a later release." who="Until then, invite the person again for another role, or ask the CRM team." />
+      <StateBlock kind="readOnly" text="View only. Changing roles and branches comes later." who="Until then, invite them for another role or ask the CRM team." />
       <Card>
         <CardHeader>
           <CardTitle>Roles and branches</CardTitle>
-          <CardDescription>Each active or invited staff member, with every role they hold and the branch it is for.</CardDescription>
+          <CardDescription>Every active or invited person, with each role and its branch.</CardDescription>
         </CardHeader>
         {people.length === 0 ? (
-          <StateBlock kind="empty" card={false} title="No staff yet" text="Nobody is active or invited in your entities." />
+          <StateBlock kind="empty" card={false} title="No staff yet" text="Nobody is active or invited in your companies." />
         ) : (
-          <Table label="Roles and branches of each staff member" stackOnMobile>
-            <TableCaption className="sr-only">Roles and branches of each staff member</TableCaption>
+          <Table label="Staff roles and branches" stackOnMobile>
+            <TableCaption className="sr-only">Roles and branches of all staff</TableCaption>
             <TableHeader>
               <TableRow>
-                <TableHead>Staff member</TableHead>
+                <TableHead>Staff</TableHead>
                 <TableHead>Status</TableHead>
                 <TableHead>Roles and branches</TableHead>
               </TableRow>
@@ -528,7 +525,7 @@ export function AccessGrantsView({
   grantState?: FormState;
 }) {
   const action = (
-    <FormDrawer label="Give extra access" variant="primary" icon="person" title="Give extra access" initialOpen={grantOpen} description="Lets someone see more deals. It needs a reason and cannot be given to yourself. Purchase staff can never get price access.">
+    <FormDrawer label="Give extra access" variant="primary" icon="person" title="Give extra access" initialOpen={grantOpen} description="Extra access lets someone see more Deals. It needs a reason, is never for yourself, and Purchase never gets price access.">
       <GrantForm staff={staff} entities={entities} branches={branches} initialState={grantState} />
     </FormDrawer>
   );
@@ -538,16 +535,16 @@ export function AccessGrantsView({
       <Card>
         <CardHeader>
           <CardTitle>Extra access now</CardTitle>
-          <CardDescription>Extra access lets someone see more deals. It needs a reason and cannot be given to yourself. Purchase staff can never get price access.</CardDescription>
+          <CardDescription>Extra access lets someone see more Deals. It needs a reason, is never for yourself, and Purchase never gets price access.</CardDescription>
         </CardHeader>
         {grants.length === 0 ? (
-          <StateBlock kind="empty" card={false} title="No one has extra access now" text="Everyone sees only the deals their role and branch allow." />
+          <StateBlock kind="empty" card={false} title="No extra access" text="Everyone sees only the Deals their role and branch allow." />
         ) : (
           <Table label="Extra access now" stackOnMobile>
             <TableCaption className="sr-only">Extra access now</TableCaption>
             <TableHeader>
               <TableRow>
-                <TableHead>Staff member</TableHead>
+                <TableHead>Staff</TableHead>
                 <TableHead>Access</TableHead>
                 <TableHead>Reason</TableHead>
                 <TableHead>Expires</TableHead>

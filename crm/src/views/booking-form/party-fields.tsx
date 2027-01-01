@@ -87,7 +87,7 @@ export const PARTY_FIELD: Record<Exclude<keyof PartyValues, 'type'>, string> = {
 };
 
 export const PARTY_ERROR_TEXT: Record<string, string> = {
-  name: 'Enter the name.',
+  name: 'Type the name.',
   contactPerson: 'Add the contact name at the business.',
   phone: 'Phone: 10 digits starting with 6 to 9, or + and the country code.',
   email: 'Check the email address.',
@@ -95,8 +95,8 @@ export const PARTY_ERROR_TEXT: Record<string, string> = {
   addressLine1: 'Add the address.',
   addressLine2: 'Address line 2: up to 200 characters.',
   city: 'Add the city.',
-  stateCode: 'Choose the state.',
-  postalCode: 'Enter a six-digit PIN code that does not start with 0.',
+  stateCode: 'Choose a state',
+  postalCode: 'Type a six-digit PIN code that does not start with 0.',
   gstStatus: 'Choose whether the business is GST registered.',
   gstin: 'Check the GSTIN. Its first two digits must match the state.',
   gstReason: `Record why the business has no GSTIN (${GST_REASON_LIMITS.min} to ${GST_REASON_LIMITS.max} characters).`,
@@ -165,7 +165,7 @@ export function PartyFields({ v, set, err, idPrefix, disabled = false }: { v: Pa
           label="State"
           value={v.stateCode}
           onChange={(x) => set('stateCode', x)}
-          options={[{ value: '', label: 'Choose the state' }, ...GST_STATES.map((s) => ({ value: s.code, label: `${s.name} (${s.code})` }))]}
+          options={[{ value: '', label: 'Choose state' }, ...GST_STATES.map((s) => ({ value: s.code, label: `${s.name} (${s.code})` }))]}
           error={err('stateCode')}
           disabled={disabled}
         />

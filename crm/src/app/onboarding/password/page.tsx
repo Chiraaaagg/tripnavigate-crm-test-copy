@@ -14,8 +14,7 @@ export default async function OnboardingPasswordPage() {
   return (
     <AuthCard title="Choose your password">
       <p>
-        Next you will use your authenticator app. If this is a new account, or your administrator has started
-        authenticator recovery, you will set up a new one.
+        Next, use your authenticator, or set up a new one.
       </p>
       <PasswordForm />
     </AuthCard>

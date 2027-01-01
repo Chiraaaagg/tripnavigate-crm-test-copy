@@ -45,7 +45,7 @@ function failure(error: unknown): { ok: false; code: string; message: string } {
   if (error instanceof PushCommandError && error.code) {
     return { ok: false, code: error.code, message: PUSH_ERROR_TEXT[error.code] };
   }
-  return { ok: false, code: 'failed', message: PUSH_ERROR_TEXT.failed };
+  return { ok: false, code: 'failed', message: PUSH_ERROR_TEXT.unknown };
 }
 
 const invalid = { ok: false as const, code: 'invalid_input', message: NOTICE_ERROR_TEXT.invalid_input };

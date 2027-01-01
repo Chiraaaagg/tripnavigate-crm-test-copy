@@ -36,7 +36,7 @@ export const SERVICE_FIELDS: Record<BookServiceType, ServiceFieldDef[]> = {
       required: true,
       options: [
         { value: 'specific', label: 'A specific hotel' },
-        { value: 'preferences', label: 'Acceptable options or preferences' },
+        { value: 'preferences', label: 'Acceptable options' },
       ],
     },
     { name: 'hotelName', fact: 'hotelName', label: 'Requested hotel', control: 'text', required: true, hint: 'The hotel Purchase actually books is recorded later by Purchase.', when: (v) => v.mode !== 'preferences' },
@@ -86,9 +86,9 @@ export const SERVICE_FIELDS: Record<BookServiceType, ServiceFieldDef[]> = {
     },
     { name: 'passengers', fact: 'passengers', label: 'Passengers', control: 'number', required: true, min: 1, max: 100 },
     { name: 'preferredTime', fact: 'preferredTime', label: 'Preferred time', control: 'text', hint: 'For example: morning departure.' },
-    { name: 'flightPreferences', fact: 'preferences', label: 'Baggage, seat or meal preferences', control: 'textarea', wide: true },
-    { name: 'assistance', fact: 'assistance', label: 'Special assistance', control: 'textarea', wide: true, hint: 'Wheelchair, medical needs — only what the trip needs.' },
-    { name: 'notes', fact: 'notes', label: 'Notes for the Flight team', control: 'textarea', wide: true },
+    { name: 'flightPreferences', fact: 'preferences', label: 'Baggage, seat, meal', control: 'textarea', wide: true },
+    { name: 'assistance', fact: 'assistance', label: 'Special assistance', control: 'textarea', wide: true, hint: 'Wheelchair, medical needs: only what the trip needs.' },
+    { name: 'notes', fact: 'notes', label: 'Remarks for Flight', control: 'textarea', wide: true },
   ],
   transfer: [
     { name: 'pickup', fact: 'pickup', label: 'Pickup', control: 'text', required: true },
@@ -97,16 +97,16 @@ export const SERVICE_FIELDS: Record<BookServiceType, ServiceFieldDef[]> = {
     { name: 'pickupTime', fact: 'pickupTime', label: 'Pickup time', control: 'time' },
     { name: 'vehicleType', fact: 'vehicleType', label: 'Vehicle type', control: 'text' },
     { name: 'passengers', fact: 'passengers', label: 'Seats needed', control: 'number', min: 1, max: 100 },
-    { name: 'notes', fact: 'notes', label: 'Notes', control: 'textarea', wide: true },
+    { name: 'notes', fact: 'notes', label: 'Remarks', control: 'textarea', wide: true },
   ],
   activity: [
     { name: 'name', fact: 'name', label: 'Activity', control: 'text', required: true },
     { name: 'city', fact: 'city', label: 'City', control: 'text', required: true },
     { name: 'date', fact: 'date', label: 'Date', control: 'date', required: true },
     { name: 'time', fact: 'time', label: 'Time', control: 'time' },
-    { name: 'participants', fact: 'participants', label: 'People taking part', control: 'number', required: true, min: 1, max: 100 },
+    { name: 'participants', fact: 'participants', label: 'Who takes part', control: 'number', required: true, min: 1, max: 100 },
     { name: 'inclusions', fact: 'inclusions', label: 'Inclusions', control: 'textarea', wide: true },
-    { name: 'notes', fact: 'notes', label: 'Notes', control: 'textarea', wide: true },
+    { name: 'notes', fact: 'notes', label: 'Remarks', control: 'textarea', wide: true },
   ],
   visa: [
     { name: 'country', fact: 'country', label: 'Destination country', control: 'text', required: true },
@@ -124,11 +124,11 @@ export const SERVICE_FIELDS: Record<BookServiceType, ServiceFieldDef[]> = {
       ],
     },
     { name: 'travelDate', fact: 'travelDate', label: 'Planned travel date', control: 'date', required: true },
-    { name: 'applyBy', fact: 'applyBy', label: 'Apply by', control: 'date', hint: 'If known. Must be on or before the travel date.' },
+    { name: 'applyBy', fact: 'applyBy', label: 'Apply by', control: 'date', hint: 'If known, on or before the travel date.' },
     {
       name: 'feePaidBy',
       fact: 'feePaidBy',
-      label: 'Government fee paid by',
+      label: 'Government fee payer',
       control: 'select',
       required: true,
       options: [
@@ -154,7 +154,7 @@ export const SERVICE_FIELDS: Record<BookServiceType, ServiceFieldDef[]> = {
       fact: 'jurisdiction',
       label: VISA_FACT_LABEL.jurisdiction,
       control: 'select',
-      hint: 'Yes when the passport must go to a set place, for example Gujarat to Mumbai.',
+      hint: 'Yes when the passport must go to a set place.',
       options: [
         { value: '', label: VISA_NOT_DECIDED_TEXT },
         { value: 'no', label: 'No' },
@@ -162,8 +162,8 @@ export const SERVICE_FIELDS: Record<BookServiceType, ServiceFieldDef[]> = {
       ],
     },
     { name: 'jurisdictionPlace', fact: 'jurisdictionPlace', label: VISA_FACT_LABEL.jurisdictionPlace, control: 'text', required: true, hint: 'Add the jurisdiction place.', when: (v) => v.jurisdiction === 'yes' },
-    { name: 'documentsNeeded', fact: 'documentsNeeded', label: VISA_FACT_LABEL.documentsNeeded, control: 'textarea', wide: true, hint: 'One document per line. The Visa desk gets these on every passenger’s checklist.' },
-    { name: 'notes', fact: 'notes', label: 'Notes for the desk', control: 'textarea', wide: true },
+    { name: 'documentsNeeded', fact: 'documentsNeeded', label: VISA_FACT_LABEL.documentsNeeded, control: 'textarea', wide: true, hint: 'One document per line, added to every passenger’s checklist.' },
+    { name: 'notes', fact: 'notes', label: 'Remarks for desk', control: 'textarea', wide: true },
   ],
   passport: [
     {
@@ -181,7 +181,7 @@ export const SERVICE_FIELDS: Record<BookServiceType, ServiceFieldDef[]> = {
     },
     { name: 'officeCity', fact: 'officeCity', label: 'Passport office city', control: 'text', required: true },
     { name: 'neededBy', fact: 'neededBy', label: 'Needed by', control: 'date' },
-    { name: 'notes', fact: 'notes', label: 'Notes for the desk', control: 'textarea', wide: true },
+    { name: 'notes', fact: 'notes', label: 'Remarks for desk', control: 'textarea', wide: true },
   ],
 };
 

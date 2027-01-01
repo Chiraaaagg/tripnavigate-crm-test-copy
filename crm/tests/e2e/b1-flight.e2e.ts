@@ -79,20 +79,20 @@ test.describe('B1 Flight queue', () => {
     // Declutter DC3 (fixes-desks, Flight queue): the page description is removed; the heading is the only text above the table.
     await expect(main).not.toContainText('One row per Deal. Taking a Deal takes all its flights.');
     await expect(main).not.toContainText('Customer prices and proof files are never shown here.');
-    await expect(main).not.toContainText('Issue each ticket outside the CRM');
+    await expect(main).not.toContainText('Issue tickets outside the CRM');
     await expect(main).not.toContainText(/Selling/i);
     await expect(main).not.toContainText(/synthetic-acceptance|\.pdf|Download/i);
     await expect(main).not.toContainText('₹1,84,000');
     // Flight build (11.1): one row per Deal; the caption counts flight rows (wording not frozen).
     const table = page.getByRole('table', { name: /flight/i });
     // R3 (C2): the shared work-queue columns (route and flights under What, travellers under Dates, Who = taken by).
-    await expect(table.getByRole('columnheader')).toHaveText(['What', 'Dates', 'Approved budget', 'Status', 'Next step', 'Who', 'Deal']);
+    await expect(table.getByRole('columnheader')).toHaveText(['What', 'Dates', 'Budget', 'Status', 'Next step', 'Who', 'Deal']);
     // Flight build: the new grouped-queue fixture (Track C) carries an approved budget of ₹18,000.00 and a "Budget not set" row.
     await expect(table).toContainText('₹18,000.00');
     await expect(table).toContainText('Budget not set');
     // Flight build (D10 supersedes DEC-59): no "Confirmed by supplier" for flights; the old "ticket not recorded" wording is gone.
     await expect(table).not.toContainText('Confirmed by supplier');
-    await expect(table).not.toContainText('Ticket issued');
+    await expect(table).not.toContainText('Flight done');
     await expect(table).not.toContainText('ticket not recorded in the CRM');
     await expect(table).toContainText(/In progress · \d+ of \d+ tickets|Waiting|All tickets confirmed|Done · ticket issued/);
     for (const pill of await table.locator('[data-slot="status-badge"]').all()) {
@@ -115,11 +115,11 @@ test.describe('B1 Flight queue', () => {
     await open(page, 'flight-task-open');
     const main = page.locator('main');
     // Flight build (11.1): the group take is "Take these flights".
-    const take = main.getByRole('button', { name: 'Take these flights' });
+    const take = main.getByRole('button', { name: 'Take task' });
     await expect(take).toHaveCount(1);
-    await expect(main.getByRole('button', { name: 'Take this task' })).toHaveCount(0);
+    await expect(main.getByRole('button', { name: /^Take/ })).toHaveCount(1);
     // Declutter DC3: the take help sentence is gone; with more than one flight the count stays and describes the button.
-    await expect(main).not.toContainText('does not issue a ticket');
+    await expect(main).not.toContainText('approving issues no ticket');
     await expect(main).toContainText('Takes all 2 flights of this Deal.');
     await expect(take).toHaveAccessibleDescription('Takes all 2 flights of this Deal.');
     const box = await take.boundingBox();
@@ -129,18 +129,18 @@ test.describe('B1 Flight queue', () => {
     // Flight build: the old "DEL → IXZ" B1 fixture is retired; flight-task-open is now the new workspace (not taken).
     await expect(main).toContainText('JDH → BOM → GOI');
     // Flight build (D7): real traveller names are shown to Flight; the F-04 sentence is retired.
-    await expect(main).not.toContainText('Traveller names are not shown to the Flight team in this version.');
+    await expect(main).not.toContainText('Passenger names are not shown to the Flight team in this version.');
     await expect(main).not.toContainText(/Selling/i);
     await open(page, 'flight-task-claim-conflict');
     // Flight build (6.3): the new workspace shows the frozen task_conflict message after the take is refused (the
     // preview action answers task_conflict), instead of rendering the alert up front.
-    await page.locator('main').getByRole('button', { name: 'Take these flights' }).click();
+    await page.locator('main').getByRole('button', { name: 'Take task' }).click();
     await expect(page.locator('main').getByRole('alert')).toContainText('Another Flight colleague took these flights first.');
     await open(page, 'flight-task-issued');
     // Flight build (D10): done reads "Done · ticket issued"; DEC-59's supplier-confirmation wording is gone.
     await expect(page.locator('main')).toContainText('Done · ticket issued');
     await expect(page.locator('main')).not.toContainText('Confirmed by supplier');
-    await expect(page.locator('main')).not.toContainText('Supplier confirmation recorded');
+    await expect(page.locator('main')).not.toContainText('Supplier confirmed on');
     await expect(page.locator('main')).toContainText('Nothing waiting.');
     // The old "No payment, bill or invoice was created by the CRM." line no longer holds (D2: flight payments are recorded in the CRM).
     await expect(page.locator('main')).not.toContainText('costs are locked');
@@ -187,9 +187,9 @@ test.describe('B1 Purchase: service type and facts per type', () => {
     await open(page, 'purchase-task-activity');
     await expect(page.getByRole('region', { name: 'Activity details' })).toContainText('Synthetic scuba trial dive');
     await expect(page.getByRole('region', { name: 'Activity details' })).toContainText('Both are first-time divers.');
-    await expect(page.locator('main')).toContainText('Approved budget');
+    await expect(page.locator('main')).toContainText('Budget');
     // A budget never entered (stored as 0) is not an approved ₹0.00.
-    await expect(page.getByRole('region', { name: 'Travellers and budget' })).toContainText('Budget not set');
+    await expect(page.getByRole('region', { name: 'Passengers and budget' })).toContainText('Budget not set');
     await expect(page.locator('main')).not.toContainText('₹0.00');
     await open(page, 'purchase-queue-mixed');
     await expect(page.getByRole('table', { name: '3 tasks' })).toContainText('Budget not set');
@@ -204,8 +204,8 @@ test.describe('B1 Purchase: service type and facts per type', () => {
     // Declutter DC3 (Purchase task header): the "Internal task — …" line is removed, and (integration, fixes-desks.md
     // "Take text") so is the take help sentence; the Take button stays.
     await expect(page.locator('main')).not.toContainText('Internal task');
-    await expect(page.locator('main')).not.toContainText('Shows colleagues you are handling it');
-    await expect(page.getByRole('button', { name: 'Take this task' })).toBeVisible();
+    await expect(page.locator('main')).not.toContainText(/Shows colleagues you (are handling|have) it/);
+    await expect(page.getByRole('button', { name: 'Take task' })).toBeVisible();
   });
 });
 
@@ -224,20 +224,20 @@ test.describe('B1 admin workflow switches (Batch 4: Settings · Features)', () =
     // switches, then the three declutter change-over switches (20261214000100). Declutter (DC6): Referral drafts has no row and
     // the prefill switch is "Fill new bookings from Bitrix". Issues batch 3 (20261218000100): Supplier payment approval.
     // Issues batch 6 (contract 10.5, 20261221000100): Price per service and Sales sends hotel voucher are last.
-    await expect(rows).toHaveText([/Book now \(service list\)/, /Count of won deals with no booking \(on Home\)/, /Visa and passport tasks/, /Fill new bookings from Bitrix/, /Work filters on the Deals list/, /Search by mobile number/, /Staff walkthrough/, /One approval per package/, /Payments made tracking/, /One-person payment check/, /Supplier payment approval/, /Price per service/, /Sales sends hotel voucher/]);
+    await expect(rows).toHaveText([/Book now \(service list\)/, /Count of won Deals with no booking \(on Home\)/, /Visa and passport tasks/, /Fill from Bitrix/, /Deals list filters/, /Search by mobile/, /Staff walkthrough/, /One package approval/, /Payments made tracking/, /One-person payment check/, /Supplier payment approval/, /Price per service/, /Hotel voucher/]);
     for (const key of ['service_items_enabled', 'intake_prompt_enabled']) {
       const row = page.locator(`[data-slot="setting-row"][data-key="${key}"]`);
-      await expect(row).toContainText('State: Off');
+      await expect(row).toContainText('Status: Off');
       const change = row.getByRole('button', { name: /^Change / });
       await change.click();
       // One confirm dialog that switches to the other state (no On/Off choice), Cancel focused first.
-      const dialog = page.getByRole('alertdialog', { name: /^Turn .+ on\?$/ });
+      const dialog = page.getByRole('alertdialog', { name: /^Switch .+ on\?$/ });
       await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeFocused();
       await expect(dialog.getByRole('radio')).toHaveCount(0);
-      await expect(dialog).toContainText('Changing this in the live CRM needs the owner’s APPROVE first. Write it in the reason.');
+      await expect(dialog).toContainText("Changing this in the live CRM needs the owner's APPROVE first. Write it in the reason.");
       // Book now (service list) starts real department work: its reason stays required (lead ruling on Q1); the count's is optional (D9).
-      await expect(dialog.getByLabel('Why are you changing it?')).toHaveAccessibleDescription(key === 'service_items_enabled' ? /10 to 500 characters/ : /Leave it empty, or write 10 to 500 characters/);
-      await expect(dialog.getByRole('button', { name: /^Turn .+ on$/ })).toBeVisible();
+      await expect(dialog.getByLabel('Why are you changing it?')).toHaveAccessibleDescription(key === 'service_items_enabled' ? /10 to 500 characters/ : /Leave empty, or write 10 to 500 characters/);
+      await expect(dialog.getByRole('button', { name: /^Switch .+ on$/ })).toBeVisible();
       await page.keyboard.press('Escape');
       await expect(change).toBeFocused();
     }
@@ -250,33 +250,33 @@ test.describe('B1 admin workflow switches (Batch 4: Settings · Features)', () =
     await open(page, 'admin-workflow-refused');
     const row = page.locator('[data-slot="setting-row"][data-key="service_items_enabled"]');
     await row.getByRole('button', { name: 'Change Book now (service list)' }).click();
-    const dialog = page.getByRole('alertdialog', { name: 'Turn Book now (service list) on?' });
+    const dialog = page.getByRole('alertdialog', { name: 'Switch Book now (service list) on?' });
     await dialog.getByLabel('Why are you changing it?').fill('Owner approved the pilot (synthetic).');
-    await dialog.getByRole('button', { name: 'Turn Book now (service list) on' }).click();
+    await dialog.getByRole('button', { name: 'Switch Book now (service list) on' }).click();
     // The refusal keeps the dialog open with the typed reason.
     await expect(dialog.getByRole('alert')).toContainText('Only a Super Admin can change this. Nothing was changed.');
     await expect(dialog.getByLabel('Why are you changing it?')).toHaveValue('Owner approved the pilot (synthetic).');
-    await expect(dialog.getByRole('button', { name: 'Turn Book now (service list) on' })).toBeVisible();
+    await expect(dialog.getByRole('button', { name: 'Switch Book now (service list) on' })).toBeVisible();
     await open(page, 'admin-workflow-changed');
     const count = page.locator('[data-slot="setting-row"][data-key="intake_prompt_enabled"]');
-    await expect(count).toContainText('State: On');
+    await expect(count).toContainText('Status: On');
     await count.getByRole('button', { name: /^Change / }).click();
     const d2 = page.getByRole('alertdialog');
     await d2.getByLabel('Why are you changing it?').fill('Owner approved hiding the count (synthetic).');
-    await d2.getByRole('button', { name: 'Turn Count of won deals with no booking (on Home) off' }).click();
+    await d2.getByRole('button', { name: 'Switch Count of won Deals with no booking (on Home) off' }).click();
     await expect(d2).toHaveCount(0);
     await expect(count.getByRole('status')).toContainText('is now off. Recorded with your name and reason.');
   });
 
   test('no permission and unavailable states never look like "off"', async ({ page }) => {
     await open(page, 'admin-workflow-no-permission');
-    await expect(page.locator('main').getByRole('status')).toContainText('Only a Super Admin or staff who manage the Bitrix connection can open Features.');
+    await expect(page.locator('main').getByRole('status')).toContainText('Only Super Admins or Bitrix connection staff can open Features.');
     await expect(page.locator('main').getByRole('radio')).toHaveCount(0);
     await expect(page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Settings', exact: true })).toHaveCount(0);
     await open(page, 'admin-workflow-unavailable');
     await expect(page.locator('main')).toContainText('Nothing is assumed on or off.');
     // Echo-B L1: an unreadable page shows no switch state at all (no On, no Off) and no rows.
-    await expect(page.locator('main')).not.toContainText(/State: (On|Off)/i);
+    await expect(page.locator('main')).not.toContainText(/Status: (On|Off)/i);
     await expect(page.locator('main [data-slot="setting-row"]')).toHaveCount(0);
   });
 });

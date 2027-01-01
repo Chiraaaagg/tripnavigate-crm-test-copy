@@ -44,7 +44,7 @@ describe('6.1 refusal tokens and frozen messages', () => {
     ['document_received', '55000', 'A received document cannot be removed.'],
     ['outcome_document_required', '55000', 'Upload the visa or refusal document first.'],
     ['already_recorded', '55000', 'This handover is already recorded.'],
-    ['receipt_required', '55000', 'Attach the fee receipt first.'],
+    ['receipt_required', '55000', 'Upload the fee receipt first.'],
     ['cost_locked', '55000', 'This fee is with Accounts and cannot be changed now.'],
   ];
   it.each(FROZEN)('%s (%s): frozen wording', (token, code, message) => {
@@ -52,12 +52,12 @@ describe('6.1 refusal tokens and frozen messages', () => {
     expect(VISA_ERROR_TEXT[token as keyof typeof VISA_ERROR_TEXT]).toBe(message);
   });
   it('traveller_changed names the "OK, checked" button (typographic apostrophe allowed)', () => {
-    expect(VISA_ERROR_TEXT.traveller_changed.replace('’', "'")).toBe(`The traveller's name changed in the booking. Check it and press "OK, checked" first.`);
+    expect(VISA_ERROR_TEXT.traveller_changed.replace('’', "'")).toBe(`The passenger's name changed in the booking. Check it and press "Mark checked" first.`);
     expect(VISA_ERROR_STATES.traveller_changed).toBe('55000');
   });
   it('not_ready carries the reason of the notReady token', () => {
     expect(visaNotReadyText('removed')).toBe('Not ready to apply yet: removed from the booking.');
-    expect(visaNotReadyText('traveller_changed')).toBe('Not ready to apply yet: the traveller changed in the booking.');
+    expect(visaNotReadyText('traveller_changed')).toBe('Not ready to apply yet: the passenger changed in the booking.');
     expect(visaNotReadyText('no_documents')).toBe('Not ready to apply yet: no document list yet.');
     expect(visaNotReadyText('documents_missing')).toBe('Not ready to apply yet: documents not received.');
     expect(visaNotReadyText('appointment_missing')).toBe('Not ready to apply yet: no appointment date.');
@@ -119,10 +119,10 @@ describe('section 10 forms helpers', () => {
 
 describe('section 8 words and step bar', () => {
   it('task status, step labels, applicant and handover words', () => {
-    expect(VISA_TASK_STATUS_WORD).toMatchObject({ not_taken: 'Not taken', ready: 'Documents and date pending', applied: 'Not applied yet',
-      decision: 'Waiting for decision', handover: 'Handover pending', completed: 'Completed' });
+    expect(VISA_TASK_STATUS_WORD).toMatchObject({ not_taken: 'Not taken', ready: 'Waiting for documents and date', applied: 'Not applied yet',
+      decision: 'Waiting for decision', handover: 'Handover not done', completed: 'Done' });
     expect(Object.values(VISA_STEP_LABEL)).toEqual(['Task taken', 'Documents and date', 'Applied', 'Decision', 'Handover']);
-    expect(VISA_APPLICANT_WORD).toMatchObject({ removed: 'Removed from the booking', travellerChanged: 'Traveller changed', secondApplication: 'Second application' });
+    expect(VISA_APPLICANT_WORD).toMatchObject({ removed: 'Removed from the booking', travellerChanged: 'Passenger changed', secondApplication: 'Second application' });
     expect(VISA_HANDOVER_LABEL).toEqual({ office: 'Customer collects from the office', executive: 'Our executive delivers', courier: 'By courier',
       not_with_us: 'Passport is not with us' });
     expect(VISA_COST_KIND_LABEL).toMatchObject({ government_fee: 'Government fee', service_fee: 'Service fee' });
@@ -136,12 +136,12 @@ describe('section 8 words and step bar', () => {
     const views = visaStepViews([step('take', 1, 1, true), step('ready', 2, 4, false), step('applied', 0, 4, false), step('decision', 0, 4, false),
       step('handover', 0, 4, false)]);
     expect(views.map((v) => [v.key, v.state, v.word])).toEqual([
-      ['take', 'done', 'Completed'], ['ready', 'current', '2 of 4'], ['applied', 'pending', 'Pending'], ['decision', 'pending', 'Pending'],
-      ['handover', 'pending', 'Pending'],
+      ['take', 'done', 'Done'], ['ready', 'current', '2 of 4'], ['applied', 'pending', 'Not started'], ['decision', 'pending', 'Not started'],
+      ['handover', 'pending', 'Not started'],
     ]);
     // A later step marked done by the database after an unfinished one is not shown as done.
     const chain = visaStepViews([step('take', 1, 1, true), step('ready', 0, 1, false), step('applied', 1, 1, true)]);
-    expect(chain.map((v) => [v.state, v.word])).toEqual([['done', 'Completed'], ['current', 'Now'], ['pending', 'Pending']]);
+    expect(chain.map((v) => [v.state, v.word])).toEqual([['done', 'Done'], ['current', 'Now'], ['pending', 'Not started']]);
   });
 });
 

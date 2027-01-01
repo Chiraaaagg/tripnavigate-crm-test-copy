@@ -80,7 +80,7 @@ export function ContractRateBlock({
         }
       } catch (error) {
         unstable_rethrow(error);
-        setFailure('The contract rate could not be looked up. You can still enter the supplier’s rate.');
+        setFailure('Contract rate did not load. You can still type the supplier\'s rate.');
       }
     });
   };
@@ -93,7 +93,7 @@ export function ContractRateBlock({
     <fieldset className="m-0 flex min-w-0 flex-col gap-3 rounded-control border border-line bg-wash p-3.5 font-sans text-base text-copy">
       <legend className="px-1 text-base font-semibold text-ink">Contract rate</legend>
       {!hotelName ? (
-        <p className="m-0 text-sm text-quiet">The hotel was typed by hand, so no contract rate can be looked up. Enter the supplier’s rate.</p>
+        <p className="m-0 text-sm text-quiet">No contract rate for a typed hotel, so type the supplier’s rate.</p>
       ) : (
         <>
           <p className="m-0 text-sm text-quiet">
@@ -144,11 +144,11 @@ export function ContractRateBlock({
             ) : pending ? (
               <p className="m-0 text-sm text-quiet">Looking up the contract rate…</p>
             ) : failure ? (
-              <Notice tone="warning" title="Contract rate not shown">
+              <Notice tone="warning" title="Contract rate hidden">
                 <p>{failure}</p>
               </Notice>
             ) : !result ? (
-              <p className="m-0 text-sm text-quiet">Pick the room type and meal plan to see the contract rate for these dates.</p>
+              <p className="m-0 text-sm text-quiet">Choose room type and meal plan to see the contract rate.</p>
             ) : result.state === 'ok' && result.totalPaise ? (
               <div className="flex flex-col gap-2 rounded-control border border-line bg-card px-3 py-2.5">
                 <p className="m-0 text-sm text-quiet">{LOOKUP_WORD.ok}</p>
@@ -160,21 +160,21 @@ export function ContractRateBlock({
               </div>
             ) : result.state === 'ended' ? (
               <Notice tone="warning" icon={CalendarOff} title={`Contract ended on ${dateText(result.endedOn)}`}>
-                <p>No contract covers these dates now. Enter the supplier’s current rate.</p>
+                <p>No contract covers these dates, so type the supplier’s current rate.</p>
               </Notice>
             ) : result.state === 'partial' ? (
               <Notice tone="warning" title={LOOKUP_WORD.partial}>
-                <p>Only {nightCount} of the nights have a contract rate. Enter the supplier’s rate for the whole stay.</p>
+                <p>Only {nightCount} nights have a contract rate, so type the full rate.</p>
                 <NightDetail result={result} />
               </Notice>
             ) : result.state === 'blackout' ? (
               <Notice tone="warning" icon={CalendarOff} title={LOOKUP_WORD.blackout}>
-                <p>The contract rate does not apply on blackout nights. Enter the supplier’s rate for the whole stay.</p>
+                <p>No contract rate on blackout nights, so type the supplier’s full rate.</p>
               </Notice>
             ) : (
               <p className="m-0 flex items-center gap-2 text-sm text-copy">
                 <CircleHelp aria-hidden="true" className="size-4 shrink-0 text-quiet" />
-                {LOOKUP_WORD.no_contract}. Enter the supplier’s rate.
+                {LOOKUP_WORD.no_contract}, so type the supplier’s rate.
               </p>
             )}
             {result?.state === 'ok' && result.totalPaise && supplierChosen && !pending ? (
@@ -187,12 +187,12 @@ export function ContractRateBlock({
                   Differs from contract: {differenceText(quotedPaise, result.totalPaise)}
                 </StatusBadge>
               ) : compare === 'not_priced' ? (
-                <p className="m-0 text-sm text-quiet">Enter the offer total to compare it with the contract.</p>
+                <p className="m-0 text-sm text-quiet">Type the offer total to compare it with the contract.</p>
               ) : null
             ) : null}
           </div>
           {compare === 'differs' ? (
-            <Field htmlFor={reasonId} label="Why is this different from the contract?" hint="10 to 300 characters. The Manager sees it before approving a cost above budget." error={reasonError}>
+            <Field htmlFor={reasonId} label="Reason for difference" hint="10 to 300 characters. The Manager sees it before approving a cost above budget." error={reasonError}>
               <Textarea id={reasonId} name="contractDeviationReason" minLength={10} maxLength={300} rows={2} required defaultValue={defaultReason} invalid={!!reasonError} aria-describedby={fieldDescribedBy(reasonId, { hint: true, error: reasonError })} />
             </Field>
           ) : null}
@@ -232,7 +232,7 @@ export function ContractRateBlockFrame(props: Omit<Parameters<typeof ContractRat
   const [quoted, setQuoted] = useState(props.quotedRupees ?? '');
   return (
     <div className="flex max-w-3xl flex-col gap-4">
-      <Field htmlFor={`${id}-quoted`} label="Offer total for the stay (₹)" hint="In the offer form this is the existing “Quoted cost” field.">
+      <Field htmlFor={`${id}-quoted`} label="Offer stay total (₹)" hint="In the offer form this is the existing “Quoted cost” field.">
         <MoneyInput id={`${id}-quoted`} name="quotedCostRupees" value={quoted} onChange={(e) => setQuoted(e.target.value)} aria-describedby={`${id}-quoted-hint`} />
       </Field>
       <ContractRateBlock {...props} quotedRupees={quoted} />

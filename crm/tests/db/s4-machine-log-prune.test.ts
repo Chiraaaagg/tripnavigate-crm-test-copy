@@ -50,15 +50,20 @@ describe('prune source', () => {
 
   // Phone search (20261211000200) restates the function: the newest body still deletes from exactly
   // the three machine logs and also calls the phone search count log prune once (contract 4.1 row 12).
-  it('the newest definition keeps the three DELETE targets and adds one call of authz.prune_phone_search_log', () => {
+  // Batch 1 release 2 (20261228000300) restates it again from that body, adding only its own nightly step.
+  // The inbox clean-up (20270101000300) restates it once more: still the three targets, plus one call of its own
+  // function, made only while its own setting is On (tests/db/spd-inbox-prune.test.ts).
+  it('the newest definition keeps the three DELETE targets and adds one call each of the phone and inbox clean-ups', () => {
     const newest = migrationFiles().filter((f) => /create (or replace )?function authz\.prune_machine_logs\(/.test(readFileSync(f, 'utf8'))).at(-1)!;
-    expect(basename(newest)).toBe('20261211000200_phone_search.sql');
+    expect(basename(newest)).toBe('20270101000300_spd_inbox_prune.sql');
     const code = stripComments(readFileSync(newest, 'utf8'));
     const start = code.indexOf('create or replace function authz.prune_machine_logs(');
     const body = code.slice(start, code.indexOf('\n$$;', start) + 4);
     expect(deleteTargets(body)).toEqual(PRUNED);
     expect(body).not.toMatch(/\btruncate\b|\bdrop\b/i);
     expect(body.match(/authz\.prune_phone_search_log\(/g)).toHaveLength(1);
+    expect(body.match(/authz\.prune_integration_inbox\(/g)).toHaveLength(1);
+    expect(body).toMatch(/if v_inbox_days is not null then\s+begin\s+v_inbox := authz\.prune_integration_inbox\(/);
   });
 });
 
@@ -207,7 +212,7 @@ describe('prune in the database', () => {
         'public.bitrix_id_proof_copy_jobs',
         'public.outbox_events',
       ];
-      // An old inbox row must survive too (integration_inbox is not pruned).
+      // An old waiting inbox row must survive too (and the inbox clean-up is Off by default).
       await db.query(
         `insert into public.integration_inbox (portal_member_id, event_type, source_deal_id, source_ts, dedupe_key, origin, received_at)
          values ('SYNTHETIC_MEMBER_0001', 'ONCRMDEALUPDATE', 9301, 1700000000, encode(sha256(convert_to('s4-prune-synthetic-old-row', 'UTF8')), 'hex'), 'event', now() - interval '60 days')`,

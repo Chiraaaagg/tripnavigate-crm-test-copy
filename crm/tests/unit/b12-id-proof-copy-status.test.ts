@@ -32,14 +32,14 @@ describe('view', () => {
   it('failed: Try again for editors; lost files or refused sign-in: Super Admin only; sent: no reason', () => {
     expect(toIdProofCopyView(row())).toMatchObject({ canRetry: true, retryNeedsSuperAdmin: false, reasonText: 'Bitrix refused the file.' });
     expect(toIdProofCopyView(row({ lastErrorCode: 'prior_files_lost' }))).toMatchObject({ canRetry: false, retryNeedsSuperAdmin: true });
-    expect(toIdProofCopyView(row({ status: 'sent', lastErrorCode: null, sentAt: '2026-10-13T10:05:00Z' }))).toMatchObject({ canRetry: false, reasonText: null, statusText: 'Copied to the Bitrix deal.' });
+    expect(toIdProofCopyView(row({ status: 'sent', lastErrorCode: null, sentAt: '2026-10-13T10:05:00Z' }))).toMatchObject({ canRetry: false, reasonText: null, statusText: 'Copied to the Bitrix Deal.' });
     expect(toIdProofCopyView(row({ status: 'pending', lastErrorCode: 'rate_limited' }))).toMatchObject({ canRetry: false, reasonText: expect.stringContaining('slow down') });
   });
 
   it('an unknown future status reads as "being checked"; needs_manual_check is the Super Admin\'s to retry', () => {
     expect(row({ status: 'something_new' }).status).toBe('unknown');
     expect(toIdProofCopyView(row({ status: 'needs_manual_check', lastErrorCode: 'read_back_failed' }))).toMatchObject({
-      statusText: expect.stringContaining('stopped trying'),
+      statusText: expect.stringContaining('stopped after 5 tries'),
       reasonText: expect.stringContaining('could not be read'),
       canRetry: false,
       retryNeedsSuperAdmin: true,
@@ -71,8 +71,8 @@ describe('view', () => {
         manualChecks: [{ jobId: JOB, bitrixDealId: '991235', lastErrorCode: 'answer_timeout', readBackAttempts: 5, updatedAt: '2026-10-13T11:00:00Z' }],
       }),
     );
-    expect(alerts.stops).toEqual([{ stopId: JOB, jobId: JOB2, bitrixDealId: '991234', reasonText: expect.stringContaining('stopped for safety'), openedAt: '2026-10-13T10:00:00Z', acknowledgedAt: null, open: true }]);
-    expect(alerts.manualChecks).toEqual([{ jobId: JOB, bitrixDealId: '991235', reasonText: expect.stringContaining('did not answer clearly'), readBackAttempts: 5, updatedAt: '2026-10-13T11:00:00Z', statusText: expect.stringContaining('stopped trying') }]);
+    expect(alerts.stops).toEqual([{ stopId: JOB, jobId: JOB2, bitrixDealId: '991234', reasonText: expect.stringContaining('copying stopped'), openedAt: '2026-10-13T10:00:00Z', acknowledgedAt: null, open: true }]);
+    expect(alerts.manualChecks).toEqual([{ jobId: JOB, bitrixDealId: '991235', reasonText: expect.stringContaining('did not answer clearly'), readBackAttempts: 5, updatedAt: '2026-10-13T11:00:00Z', statusText: expect.stringContaining('stopped after 5 tries') }]);
     expect(IdProofCopyAlertsSchema.parse({ stops: [] }).manualChecks).toEqual([]);
   });
 });

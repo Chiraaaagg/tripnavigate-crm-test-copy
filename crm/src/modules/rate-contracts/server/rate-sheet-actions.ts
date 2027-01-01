@@ -88,7 +88,7 @@ export async function checkRateSheetAction(_prev: RateActionResult<RateSheetChec
   const entity = rateSheetEntity(staff.access);
   if (!entity.ok) return { ok: false, code: 'not_authorized', message: entity.reason === 'several' ? IMPORT_ACCESS_TEXT.several : RATE_SHEET_NO_ACCESS_TEXT };
   const choices = readChoices(formData);
-  if (choices === null) return bad(FIELD.column, 'The column choices could not be read. Choose the columns again.');
+  if (choices === null) return bad(FIELD.column, 'Column choices could not be read. Choose the columns again.');
 
   const file = formData.get(FIELD.file);
   if (!(file instanceof Blob) || file.size === 0) return bad(FIELD.file, CSV_ERROR_TEXT.empty);
@@ -109,7 +109,7 @@ export async function checkRateSheetAction(_prev: RateActionResult<RateSheetChec
   }
   const prepared = prepareRateSheetRows(table, mapping);
   if (prepared.formulaRows.length > 0) {
-    return bad(FIELD.file, `Rows ${prepared.formulaRows.slice(0, 10).join(', ')} have a cell that starts like a spreadsheet formula. Remove it and check the file again. Nothing was imported.`);
+    return bad(FIELD.file, `Rows ${prepared.formulaRows.slice(0, 10).join(', ')} have a cell starting like a formula. Remove it and check the file again.`);
   }
 
   const rpc = asRpcClient(staff.supabase);
@@ -144,8 +144,8 @@ export async function applyRateSheetAction(_prev: RateActionResult<{ contracts: 
   const proposalHash = typeof hashRaw === 'string' && /^[0-9a-f]{64}$/.test(hashRaw) ? hashRaw : null;
   const reasonRaw = formData.get(FIELD.reason);
   const reason = typeof reasonRaw === 'string' ? reasonRaw.replace(/\s+/g, ' ').trim() : '';
-  if (!batchId || rowVersion === null) return bad(FIELD.batchRowVersion, 'This check is no longer on screen. Check the file again, then import it. Nothing was imported.');
-  if (reason.length < 10 || reason.length > 500) return bad(FIELD.reason, 'Write why you are importing this file (10 to 500 characters). Nothing was imported.');
+  if (!batchId || rowVersion === null) return bad(FIELD.batchRowVersion, 'This check is no longer on screen. Check the file again, then import it.');
+  if (reason.length < 10 || reason.length > 500) return bad(FIELD.reason, 'Reason is missing. Write why you import this file, 10 to 500 characters.');
   try {
     const r = await rateSheetApply(asRpcClient(staff.supabase), { batchId, expectedRowVersion: rowVersion, reason, proposalHash });
     revalidatePath('/app/admin/imports');
@@ -153,7 +153,7 @@ export async function applyRateSheetAction(_prev: RateActionResult<{ contracts: 
     return {
       ok: true,
       data: { contracts: r.created, lines: r.lines ?? 0, roomTypes: r.roomTypes ?? 0 },
-      message: `Imported as ${r.created} draft ${r.created === 1 ? 'contract' : 'contracts'} with ${r.lines ?? 0} rate lines${r.invalid > 0 ? `; ${r.invalid} ${r.invalid === 1 ? 'row was' : 'rows were'} left out` : ''}. A Manager must approve each contract before it is used.`,
+      message: `Imported ${r.created} draft ${r.created === 1 ? 'contract' : 'contracts'} with ${r.lines ?? 0} rate lines${r.invalid > 0 ? `; ${r.invalid} ${r.invalid === 1 ? 'row was' : 'rows were'} left out` : ''}. A Manager must approve each one.`,
     };
   } catch (error) {
     return failFrom(error);

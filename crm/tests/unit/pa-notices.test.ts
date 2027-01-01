@@ -19,8 +19,8 @@ describe('8.6 wording', () => {
   });
 
   it('payment_to_record: Accounts pays from the bank, then records it', () => {
-    expect(text('payment_to_record', { refNo: 'SP-2026-000123' })).toBe('Payment request SP-2026-000123 approved. Pay the supplier, then record it.');
-    expect(PA_NOTICE_TEXT.paymentToRecord('SP-2026-000123')).toBe('Payment request SP-2026-000123 approved. Pay the supplier, then record it.');
+    expect(text('payment_to_record', { refNo: 'SP-2026-000123' })).toBe('Payment request SP-2026-000123 approved. Pay, then record.');
+    expect(PA_NOTICE_TEXT.paymentToRecord('SP-2026-000123')).toBe('Payment request SP-2026-000123 approved. Pay, then record.');
   });
 
   it('payment_decided gains "paid"; approved and returned stay', () => {
@@ -31,7 +31,7 @@ describe('8.6 wording', () => {
 
   it('bank_details_to_approve: "Supplier bank details to check", and the on-hold variant', () => {
     expect(text('bank_details_to_approve', {})).toBe('Supplier bank details to check');
-    expect(text('bank_details_to_approve', { status: 'on_hold' })).toBe('Supplier bank details to check. A payment is waiting.');
+    expect(text('bank_details_to_approve', { status: 'on_hold' })).toBe('Check supplier bank details. Payment waiting.');
   });
 
   it('no em dash in the new wording', () => {

@@ -28,15 +28,15 @@ export function AddTallyInvoice({ dealId, action, initialOpen = false, initialSt
         <DeskResultLine state={done} />
       </div>
       <Button ref={opener} variant="secondary" onClick={() => setOpen(true)}>
-        Add GST invoice reference
+        Add GST invoice number
       </Button>
       {open ? (
         <DeskDialog
           open
           returnFocus={opener}
           onOpenChange={setOpen}
-          title="Add a Tally GST invoice reference"
-          description="Type the invoice number exactly as Tally shows it. The CRM does not create or send invoices."
+          title="Add GST invoice number"
+          description="Type the invoice number exactly as Tally shows it. The CRM does not make or send invoices."
           primaryLabel="Add reference"
           pendingLabel="Saving…"
           action={action}
@@ -50,13 +50,13 @@ export function AddTallyInvoice({ dealId, action, initialOpen = false, initialSt
           {({ requestId }) => (
             <>
               <Hidden fields={{ [DESK_FIELD.dealId]: dealId, [DESK_FIELD.requestId]: requestId }} />
-              <Field htmlFor={`${uid}-ref`} label="Invoice number in Tally" hint="Letters, numbers, spaces and / . - only; up to 40 characters.">
+              <Field htmlFor={`${uid}-ref`} label="GST invoice number" hint="Letters, numbers, spaces and / . - only, up to 40 characters.">
                 <Input id={`${uid}-ref`} name={DESK_FIELD.invoiceRef} required maxLength={40} pattern="[A-Za-z0-9/ .\-]+" autoComplete="off" aria-describedby={fieldDescribedBy(`${uid}-ref`, { hint: true })} />
               </Field>
               <Field htmlFor={`${uid}-date`} label="Invoice date">
                 <Input id={`${uid}-date`} name={DESK_FIELD.invoiceDate} type="date" required min="2000-01-01" max={todayIst()} />
               </Field>
-              <Field htmlFor={`${uid}-note`} label="Note" optional hint="Up to 300 characters.">
+              <Field htmlFor={`${uid}-note`} label="Remarks" optional hint="Up to 300 characters.">
                 <Textarea id={`${uid}-note`} name={DESK_FIELD.note} maxLength={300} rows={2} aria-describedby={fieldDescribedBy(`${uid}-note`, { hint: true })} />
               </Field>
             </>
@@ -76,7 +76,7 @@ export function WithdrawTallyInvoice({ id, dealId, invoiceRef, rowVersion, actio
   return (
     <>
       <Button ref={opener} variant="ghost" size="sm" onClick={() => setOpen(true)}>
-        Withdraw<span className="sr-only"> GST invoice reference {invoiceRef}</span>
+        Withdraw<span className="sr-only"> GST invoice number {invoiceRef}</span>
       </Button>
       {open ? (
         <DeskDialog
@@ -84,7 +84,7 @@ export function WithdrawTallyInvoice({ id, dealId, invoiceRef, rowVersion, actio
           returnFocus={opener}
           onOpenChange={setOpen}
           title={`Withdraw ${invoiceRef}?`}
-          description="Use this when the reference was typed wrongly or the invoice was cancelled in Tally. It stays in the history."
+          description="Use this for a wrong reference or an invoice cancelled in Tally. It stays in History."
           primaryLabel="Withdraw reference"
           pendingLabel="Saving…"
           cancelLabel="Keep it"
@@ -98,7 +98,7 @@ export function WithdrawTallyInvoice({ id, dealId, invoiceRef, rowVersion, actio
           {({ requestId }) => (
             <>
               <Hidden fields={{ [DESK_FIELD.recordId]: id, [DESK_FIELD.dealId]: dealId, [DESK_FIELD.expectedRowVersion]: rowVersion, [DESK_FIELD.requestId]: requestId }} />
-              <Field htmlFor={`${uid}-why`} label="Why" hint="10 to 500 characters.">
+              <Field htmlFor={`${uid}-why`} label="Reason" hint="10 to 500 characters.">
                 <Textarea id={`${uid}-why`} name={DESK_FIELD.reason} required minLength={10} maxLength={500} rows={3} aria-describedby={fieldDescribedBy(`${uid}-why`, { hint: true })} />
               </Field>
             </>

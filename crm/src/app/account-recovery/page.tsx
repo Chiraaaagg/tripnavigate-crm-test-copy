@@ -3,7 +3,7 @@ import { redirect } from 'next/navigation';
 import { getMySessionStatus } from '@/modules/identity/server/session';
 import { AccountRecoveryView } from '@/views/recovery-views';
 
-export const metadata: Metadata = { title: 'Authenticator recovery' };
+export const metadata: Metadata = { title: 'Authenticator reset' };
 export const dynamic = 'force-dynamic';
 
 /** Landing page for a staff member whose account is under authenticator recovery. */

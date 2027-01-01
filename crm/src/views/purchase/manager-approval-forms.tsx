@@ -8,6 +8,7 @@ import { Drawer, DrawerBody, DrawerClose, DrawerContent, DrawerDescription, Draw
 import { Field, fieldDescribedBy } from '@/components/ui/field';
 import { Notice } from '@/components/ui/notice';
 import { Textarea } from '@/components/ui/textarea';
+import { refusalPrefix } from '@/lib/unknown-outcome';
 import { guard, useRequestId, type DecisionAction, type UiResult } from '../accounts/supplier-forms';
 import { RowDecision, type RowReturn } from '../department/row-decision';
 
@@ -86,13 +87,13 @@ export interface ApprovalDrawerPreview {
 export const APPROVAL_TEXT = {
   details: 'Details',
   noteLabel: 'Note',
-  noteHint: 'Needed to return it (10 to 500 characters). Optional to approve.',
+  noteHint: 'Needed to return it, optional to approve. 10 to 500 characters.',
   noteHintReturnOnly: 'Needed to return it (10 to 500 characters).',
   returnError: 'Not returned: say why, in 10 to 500 characters.',
   approveNoteError: 'Not approved: a note is 10 to 500 characters, or leave the box empty.',
   waiting: 'Waiting for you',
   notYours: 'Another Manager decides',
-  notYoursTitle: 'You cannot decide this one',
+  notYoursTitle: 'Cannot decide',
   cancel: 'Cancel',
   approve: 'Approve',
 } as const;
@@ -258,7 +259,7 @@ function ApprovalDetailsDrawer({
         {refused ? (
           <Notice tone="danger" role="alert">
             <p>
-              <strong>Not saved: </strong>
+              <strong>{refusalPrefix(refused)}</strong>
               {refused.message}
             </p>
           </Notice>

@@ -84,8 +84,8 @@ function applyFilter(tableId: string, query: string): { shown: number; total: nu
 }
 
 const SINGLE: Record<ListSearchNoun, string> = {
-  leads: 'lead',
-  deals: 'deal',
+  leads: 'Lead',
+  deals: 'Deal',
   quotations: 'quotation',
   itineraries: 'itinerary',
 };
@@ -94,13 +94,15 @@ const SINGLE: Record<ListSearchNoun, string> = {
 const NO_MATCH: Record<ListSearchNoun, (single: string) => string> = {
   leads: (single) => `No match on this page. Try Next page, or find the ${single} in Bitrix.`,
   deals: (single) => `No match on this page. Try Next page, or find the ${single} in Bitrix.`,
-  quotations: () => 'No match on this page. Try Next page, another filter, or open a quotation by its reference.',
+  quotations: () => 'No match on this page. Try Next page or another filter.',
   itineraries: () => 'No match on this page. Try Next page or another filter.',
 };
 
+const MANY: Record<ListSearchNoun, string> = { leads: 'Leads', deals: 'Deals', quotations: 'quotations', itineraries: 'itineraries' };
+
 function pageResultText(noun: ListSearchNoun, result: { shown: number; total: number } | null): string {
   if (result === null) return '';
-  return result.shown === 0 ? NO_MATCH[noun](SINGLE[noun]) : `${result.shown} of ${result.total} ${noun} on this page match.`;
+  return result.shown === 0 ? NO_MATCH[noun](SINGLE[noun]) : `${result.shown} of ${result.total} ${MANY[noun]} on this page match.`;
 }
 
 export type ListSearchNoun = 'leads' | 'deals' | 'quotations' | 'itineraries';

@@ -27,7 +27,7 @@ export function SupplierImportArea({ backHref = '/app/purchase/suppliers', child
         <PageHeader
           eyebrow="Suppliers"
           title="Import suppliers"
-          description="Add or update the stored suppliers from a CSV file. Nothing is saved until you apply."
+          description="Add or update suppliers from a CSV file. Nothing is saved until you apply."
           className="mb-[0]"
         />
       </div>

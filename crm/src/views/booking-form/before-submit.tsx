@@ -12,6 +12,7 @@ import { MoneyInput } from '@/components/ui/money-input';
 import { Notice } from '@/components/ui/notice';
 import { SaveStatus } from '@/components/ui/save-status';
 import { useChangeMode } from './change-mode-context';
+import { isUnknownOutcome } from '@/lib/unknown-outcome';
 import { BOOK_RELIABILITY_TEXT, EVIDENCE_MIME_TYPES } from '@/modules/fulfilment/contracts';
 import type { BookingFormVM } from '@/modules/fulfilment/booking-form-vm';
 import { formatInr, isIsoDate, paiseToRupeesText, rupeesToPaise } from '@/modules/fulfilment/booking-form-model';
@@ -49,9 +50,9 @@ export function submitBlockedReason(view: BookNowView): string | null {
   const blocking = view.checklist.filter((i) => i.blocking);
   const stageWaiting = blocking.some((i) => i.code === 'stage_not_confirmed');
   if (!view.version) return 'Start the booking draft first.';
-  if (view.dealNotActive) return 'This deal is lost or rejected in Bitrix, so the booking cannot change.';
+  if (view.dealNotActive) return 'This Deal is lost or rejected in Bitrix, so the booking cannot change.';
   if (stageWaiting && blocking.length === 1) return 'Waiting for Won - Payment Received in Bitrix. You can keep preparing.';
-  if (!view.canSubmit) return view.submitBlockedReason ?? 'Only the deal owner or the branch Manager can submit this booking.';
+  if (!view.canSubmit) return view.submitBlockedReason ?? 'Only the Sales owner or the Manager can submit this booking.';
   return null;
 }
 
@@ -165,7 +166,7 @@ export function PlanCard({ view, action, totalPaise }: { view: BookNowView; acti
           <HiddenDraftInputs view={view} base={f.base} result={f.state} />
           <span id="bf-focus-payment-plan" data-focus-target={planFocusTarget} hidden />
           <p className="m-0 mb-3.5 text-sm text-quiet">When the customer will pay. Instalments must add up to the total.</p>
-          {!view.commercials ? <p className="m-0 mb-3.5 text-quiet">The payment plan is filled by Sales on this deal.</p> : null}
+          {!view.commercials ? <p className="m-0 mb-3.5 text-quiet">The payment plan is filled by Sales on this Deal.</p> : null}
           <ol
             className="m-0 list-none p-0"
             aria-label="Instalments"
@@ -179,7 +180,7 @@ export function PlanCard({ view, action, totalPaise }: { view: BookNowView; acti
                 <Field htmlFor={`payment-${i + 1}-label`} label={`Instalment ${i + 1}`}>
                   <Input id={`payment-${i + 1}-label`} name="instalmentLabel" value={r.label} maxLength={60} onChange={(e) => setRows((x) => x.map((y, j) => (j === i ? { ...y, label: e.target.value } : y)))} disabled={!editable} />
                 </Field>
-                <Field htmlFor={`payment-${i + 1}-amount`} label="Amount ₹">
+                <Field htmlFor={`payment-${i + 1}-amount`} label="Amount (₹)">
                   <MoneyInput id={`payment-${i + 1}-amount`} name="instalmentAmountRupees" value={r.amount} onChange={(e) => setRows((x) => x.map((y, j) => (j === i ? { ...y, amount: e.target.value } : y)))} disabled={!editable} />
                 </Field>
                 <Field htmlFor={`payment-${i + 1}-due`} label="Due date">
@@ -205,7 +206,7 @@ export function PlanCard({ view, action, totalPaise }: { view: BookNowView; acti
               ) : null}
               {total !== null ? (
                 <Button id="plan-pay-full" size="sm" onClick={() => setRows(() => [{ label: 'Full payment', amount: paiseToRupeesText(String(total)), due: '' }])}>
-                  Pay in full (one instalment)
+                  Pay in full
                 </Button>
               ) : null}
             </div>
@@ -284,7 +285,7 @@ export function OkCard({ view, actions, onRecord = false }: { view: BookNowView;
     if (r.ok) {
       router.refresh();
       toast('Customer’s OK uploaded.');
-    } else setProblem(r.code === 'upload_failed' ? 'The upload did not finish. The file is not stored. Try again.' : refusalReason(r));
+    } else setProblem(r.code === 'upload_failed' && !isUnknownOutcome(r) ? 'Upload did not finish and the file is not saved. Try again.' : refusalReason(r));
   };
   const remove = async (id: string) => {
     const fd = new FormData();
@@ -300,7 +301,7 @@ export function OkCard({ view, actions, onRecord = false }: { view: BookNowView;
       <span id="bf-focus-customer-ok" data-focus-target={editable && version && evidence.length === 0 && view.evidenceVisible && !onRecord ? 'bk-proof-file' : 'ok-heading'} hidden />
       <SectionBody className="flex flex-col gap-3">
         {!view.evidenceVisible ? (
-          <Notice tone="locked">Only Sales on this deal and the branch Manager can open proof files.</Notice>
+          <Notice tone="locked">Only Sales on this Deal and the Manager can open proof files.</Notice>
         ) : (
           <>
             {evidence.map((e) => (
@@ -324,17 +325,17 @@ export function OkCard({ view, actions, onRecord = false }: { view: BookNowView;
                 ) : null}
               </div>
             ))}
-            {stored.length > 0 ? <p className="m-0 text-sm text-quiet">Changed the booking after this? Upload the new OK.</p> : null}
+            {stored.length > 0 ? <p className="m-0 text-sm text-quiet">If the booking changed after this, upload the new OK.</p> : null}
             {onRecord && stored.length === 0 ? (
               <p className="m-0 text-sm text-copy" data-slot="ok-on-record">
-                The customer’s yes is already on record for this booking. No upload is needed.
+                The customer’s yes is already on record, so no upload is needed.
               </p>
             ) : null}
             {/* Review 2 B3: when the yes is already on record the card says so and offers no upload box. */}
             {editable && version && evidence.length === 0 && !onRecord ? (
               <div className="flex flex-col gap-2.5 rounded-control border border-dashed border-control bg-canvas p-3.5">
                 <label htmlFor="bk-proof-file" className="font-semibold text-ink">
-                  Screenshot or PDF of the customer saying yes
+                  Customer’s OK (screenshot or PDF)
                 </label>
                 <input
                   key={key}
@@ -468,7 +469,7 @@ export function ReviewCard({ vm, view, travellersText }: { vm: BookingFormVM; vi
             {vm.trip.destination || 'No destination yet'} · {vm.trip.start ? dateText(vm.trip.start) : 'No travel date yet'}
             {vm.trip.end ? ` – ${dateText(vm.trip.end)}` : ''}
           </p>
-          <p className="m-0 text-sm text-quiet">{travellersText ?? 'Travellers not set'}</p>
+          <p className="m-0 text-sm text-quiet">{travellersText ?? 'Passengers not set'}</p>
           <Button variant="link" className="mt-1.5" onClick={() => go('travellers')}>
             <Pencil aria-hidden="true" />
             Edit step 1<span className="sr-only">: customer and passengers</span>
@@ -526,8 +527,8 @@ export function SubmitCard({
       {revision && version ? <ChangeClassForm view={view} action={actions.classifyRevision} reloadHref={reloadHref} /> : null}
       <p className="m-0 text-sm text-copy">
         {revision
-          ? 'Saving the fixed booking replaces the returned version. Accounts checks it again; departments keep their tasks. Nothing is booked or paid.'
-          : 'Submitting locks these details and creates one task per service for the teams.'}
+          ? 'The fixed booking replaces the returned one, and Accounts checks it again. Nothing is booked or paid.'
+          : 'Submitting locks these details and creates one task per service.'}
       </p>
       <div className="flex flex-wrap items-center gap-3">
         {version ? <SubmitBookingForm view={view} disabled={!canSubmit} describedBy="bf-submit-reason" action={actions.submit} reloadHref={reloadHref} triggerId={SUBMIT_TRIGGER_ID} /> : null}
@@ -559,15 +560,15 @@ export { newRequestId };
  */
 function ChangeModeSubmitNote({ refNo }: { refNo: string }) {
   return (
-    <section aria-label="Send the change" className="flex flex-col gap-3 rounded-card border border-line bg-card px-5 py-4.5 shadow-card max-sm:px-4">
+    <section aria-label="Send change" className="flex flex-col gap-3 rounded-card border border-line bg-card px-5 py-4.5 shadow-card max-sm:px-4">
       <div className="flex gap-2.5 rounded-control border border-status-info-line bg-status-info-tint px-3.5 py-3 text-sm text-copy">
         <Info aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-status-info" />
         <p className="m-0">
-          This is the change version of {refNo}. When it is ready, send it with <strong className="text-ink">Send change</strong> at the top of the form; the branch Manager approves exactly this version. To drop the change, withdraw it on the Deal page.
+          Change version of {refNo}. Send it with <strong className="text-ink">Send change</strong> at the top, and the Manager approves exactly this version. To drop the change, withdraw it on the Deal page.
         </p>
       </div>
       <a href="#change-mode" className={cn('self-start text-sm font-semibold text-brand-strong underline underline-offset-4', focusRing)}>
-        Go to &quot;Send change&quot;
+        Go to Send change
       </a>
     </section>
   );

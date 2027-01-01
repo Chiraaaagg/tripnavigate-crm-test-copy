@@ -61,7 +61,7 @@ describe('uploadBoardingPassAction', () => {
     linkFails = true;
     const { uploadBoardingPassAction } = await import('@/modules/customer-messages/server/actions');
     const r = await uploadBoardingPassAction(null, form({ sectorId: SECTOR, passengerSeq: '9' }));
-    expect(r).toEqual({ ok: true, message: 'Saved and sent; not linked to this passenger.', data: { evidenceId: EV } });
+    expect(r).toEqual({ ok: true, message: 'Saved and sent, not linked to this passenger.', data: { evidenceId: EV } });
   });
 
   it('half a slot is refused before anything is stored', async () => {

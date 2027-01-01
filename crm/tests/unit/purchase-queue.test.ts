@@ -186,7 +186,7 @@ describe('Purchase chips and rows', () => {
 
   it('one plain second fact; trip cancelled first', () => {
     expect(purchaseSecondFact(done, flags)).toBe('Trip cancelled');
-    expect(purchaseSecondFact(mine, flags)).toBe('Waiting for package approval');
+    expect(purchaseSecondFact(mine, flags)).toBe('Waiting for Accounts');
     expect(purchaseSecondFact(mine, { m: flag({ goAheadState: 'approved' }) })).toBe('Package approved');
     expect(purchaseSecondFact(mine, { m: overBudget })).toBe('Price above budget · waiting for Manager');
     expect(purchaseSecondFact(mine, { m: overBudget }, false)).toBe('Price above budget · your approval');
@@ -194,7 +194,7 @@ describe('Purchase chips and rows', () => {
   });
 
   it('row Next step: a button only when the viewer can act; "Take" takes the task in the row', () => {
-    expect(purchaseRowNext(open, flags, true)).toEqual({ text: 'Take this task', take: true, button: { label: 'Take', href: '/app/purchase/n', primary: true } });
+    expect(purchaseRowNext(open, flags, true)).toEqual({ text: 'Take task', take: true, button: { label: 'Take task', href: '/app/purchase/n', primary: true } });
     expect(purchaseRowNext(open, flags, false)).toEqual({ text: 'Purchase takes this task' });
     expect(purchaseRowNext(other, flags, true)).toEqual({ text: 'Synthetic Colleague works on it' });
     // Rates and the final rate stay open while the package waits, so the row still offers Continue.
@@ -209,10 +209,10 @@ describe('Purchase chips and rows', () => {
     const html = render(PurchaseQueuePage, { queue: { tasks: [mine, other, done, open] }, canTakeTasks: true, show: 'all', flags, query: { q: 'Udaipur', chip: null, sort: 'deal' } });
     expect(html).not.toContain('/app/purchase/payments');
     expect(html).not.toContain('Payment requests');
-    expect(html).not.toContain('from submitted bookings');
+    expect(html).not.toMatch(/from submitted bookings|Issue tickets outside the CRM|after Sales submits/);
     expect(html).toContain('>Who<');
     expect(html).not.toContain('>Taken by<');
-    expect(html).toContain('placeholder="Deal, hotel, supplier or place"');
+    expect(html).toContain('placeholder="Deal, hotel, supplier, place"');
     expect(html).toContain('href="/app/purchase?show=mine&amp;q=Udaipur&amp;sort=deal"');
     expect(html).toContain('data-variant="pill"');
     expect(html).toContain('role="search"');
@@ -265,17 +265,18 @@ describe('Purchase chips and rows', () => {
 
   it('a not-taken row shows "Take" only, without the words beside it (no take action here: a link to the task)', () => {
     const html = render(PurchaseQueuePage, { queue: { tasks: [open] }, canTakeTasks: true, show: 'not_taken' });
-    expect(html).toMatch(/href="\/app\/purchase\/n"[^>]*>Take<span class="sr-only"> Synthetic Lakeside Hotel, Udaipur<\/span>/);
-    expect(html).not.toContain('Take this task');
+    expect(html).toMatch(/href="\/app\/purchase\/n"[^>]*>Take task<span class="sr-only"> Synthetic Lakeside Hotel, Udaipur<\/span>/);
+    // The button already says "Take task": the words appear once in the row, never beside the button too.
+    expect(html.split('Take task')).toHaveLength(2);
   });
 });
 
 describe('package approval words and the booking gate (declutter DC3, contract section 5)', () => {
   it('every state but not_needed and approved reads "Waiting for package approval"', () => {
-    expect(GO_AHEAD_LABEL.pending).toBe('Waiting for package approval');
+    expect(GO_AHEAD_LABEL.pending).toBe('Waiting for Accounts');
     expect(GO_AHEAD_LABEL.approved).toBe('Package approved');
     for (const s of ['not_requested', 'pending', 'returned', 'stale'] as const) {
-      expect(GO_AHEAD_LABEL[s]).toBe('Waiting for package approval');
+      expect(GO_AHEAD_LABEL[s]).toBe('Waiting for Accounts');
       expect(waitingForPackage(s)).toBe(true);
     }
     expect(waitingForPackage('approved')).toBe(false);
@@ -345,8 +346,8 @@ describe('old Payment requests page helpers (hidden area since DC3)', () => {
   });
 
   it('next step names who acts; a returned request offers "Change and send again"', () => {
-    expect(paymentNext(pay({ status: 'returned', canResubmit: true })).button.label).toBe('Change and send again');
-    expect(paymentNext(pay({ route: 'manager' })).text).toBe('The branch Manager approves or returns it.');
+    expect(paymentNext(pay({ status: 'returned', canResubmit: true })).button.label).toBe('Fix and resend');
+    expect(paymentNext(pay({ route: 'manager' })).text).toBe('The Manager approves or returns it.');
     expect(paymentNext(pay({})).text).toBe('Accounts approves or returns it.');
   });
 
@@ -393,9 +394,9 @@ describe('task record header and O6 "Next:" jump', () => {
       const ok = purchaseNextStep(line) !== null || line.startsWith('wait for') || isSomeoneElseNext(line) || line === 'Nothing waiting.' || line === 'take this task';
       expect(ok, line).toBe(true);
     }
-    expect(purchaseNextStep('record the supplier’s confirmation')).toBe('confirmation');
+    expect(purchaseNextStep('save the supplier’s confirmation')).toBe('confirmation');
     expect(purchaseNextStep('wait for Accounts to approve the package, then send the booking request')).toBeNull();
-    expect(purchaseNextStep('wait for Accounts to approve the package, then record the supplier’s confirmation')).toBeNull();
+    expect(purchaseNextStep('wait for Accounts to approve the package, then save the supplier’s confirmation')).toBeNull();
     expect(purchaseNextStep('send the booking request again')).toBeNull();
   });
 
@@ -405,7 +406,7 @@ describe('task record header and O6 "Next:" jump', () => {
     const onDetails = render(PurchaseTaskPage, { task: view(), tabs: tabsOf('details'), defaultTab: 'work', nextText: 'choose the final rate' });
     expect(onDetails).toContain('href="/app/purchase/f0000000-0000-4000-8000-000000000001#purchase-next-final-rate"');
     expect(onDetails).toContain('href="/app/purchase/f0000000-0000-4000-8000-000000000001?tab=details"');
-    const waiting = render(PurchaseTaskPage, { task: view(), tabs: tabsOf('work'), work: 'WORK', nextText: 'wait for the branch Manager to approve the final rate above budget' });
+    const waiting = render(PurchaseTaskPage, { task: view(), tabs: tabsOf('work'), work: 'WORK', nextText: 'wait for Manager to approve the final rate above budget' });
     expect(waiting).not.toContain('#purchase-next-');
   });
 
@@ -415,7 +416,7 @@ describe('task record header and O6 "Next:" jump', () => {
     expect(other).not.toContain('#purchase-next-');
     const sales = render(PurchaseTaskPage, { task: view(), tabs: { tabs: [], current: 'details' } });
     expect(sales).not.toContain('#purchase-next-');
-    expect(sales).toContain('You can view this. Purchase in Delhi can change it.');
+    expect(sales).toContain('View only. Purchase in Delhi can change it.');
   });
 
   it('the header keeps Taken by and the Deal; no "About this task" fold (DC3)', () => {
@@ -429,7 +430,7 @@ describe('task record header and O6 "Next:" jump', () => {
 
   it('the header shows the package badge for a hotel until the supplier confirms', () => {
     const waiting = render(PurchaseTaskPage, { task: view(), tabs: tabsOf('details'), goAheadState: 'pending' });
-    expect(waiting).toContain('Waiting for package approval');
+    expect(waiting).toContain('Waiting for Accounts');
     const approved = render(PurchaseTaskPage, { task: view(), tabs: tabsOf('details'), goAheadState: 'approved' });
     expect(approved).toContain('Package approved');
     const confirmed = render(PurchaseTaskPage, { task: view({ status: 'supplier_confirmed' }), tabs: tabsOf('details'), goAheadState: 'approved' });
@@ -440,7 +441,7 @@ describe('task record header and O6 "Next:" jump', () => {
     const html = render(PurchaseTaskPage, { task: view(), tabs: tabsOf('details') });
     expect(html).toContain('Entered by Synthetic Sales in Book now.');
     expect(html).not.toContain('cost estimate');
-    expect(html.indexOf('What Sales booked')).toBeLessThan(html.indexOf('Where this came from'));
+    expect(html.indexOf('Sales booked for')).toBeLessThan(html.indexOf('Source'));
     expect(html).toContain('Task created');
     expect(html).not.toContain('Booking version');
   });

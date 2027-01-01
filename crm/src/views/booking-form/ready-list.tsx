@@ -95,9 +95,9 @@ export interface ReadyItem {
 export const ID_PROOF_NOT_NEEDED_TEXT = 'Not needed for flight-only bookings';
 
 export const READY_LABEL: Record<ReadyKey, string> = {
-  passengers: 'Customer & passengers',
+  passengers: 'Customer and passengers',
   'id-proofs': 'ID proof for adults',
-  services: 'Trip & services',
+  services: 'Trip and services',
   'package-price': 'Package price',
   'service-prices': 'Price for each service',
   'separate-prices': 'Separately billed prices',
@@ -120,9 +120,9 @@ const READY_ICON: Record<ReadyKey, LucideIcon> = {
 
 export const DEFAULT_WHY: Record<ReadyKey, string> = {
   passengers: 'Finish step 1',
-  'id-proofs': 'Attach ID proof on step 1',
+  'id-proofs': 'Upload ID proof on step 1',
   services: 'Finish step 2',
-  'package-price': 'Type the final sale per person',
+  'package-price': 'Type the selling price per person',
   'service-prices': 'Add the price for each service',
   'separate-prices': 'Type the price of each separately billed service',
   'bill-to': 'Choose who gets the bill',
@@ -206,7 +206,7 @@ export function readyLeftLine(items: readonly ReadyItem[]): string {
 /** The header's next line: the first thing to do, "(step N)" when it is on another step, and how many more. */
 export function readyNextLine(items: readonly ReadyItem[], step: FormStep): string {
   const todo = items.filter((i) => !i.done);
-  if (todo.length === 0) return step === 'finish' ? 'Everything is done. Submit at the bottom of this page.' : 'Everything is done. Submit on step 3.';
+  if (todo.length === 0) return step === 'finish' ? 'All done. Submit at the bottom of this page.' : 'All done. Submit on step 3.';
   const first = todo[0]!;
   const on = READY_STEP[first.key];
   return `Next: ${midLine(noStop(first.why))}${on !== step ? ` (step ${STEP_NO[on]})` : ''}${todo.length > 1 ? ` · ${todo.length - 1} more after that` : ''}`;

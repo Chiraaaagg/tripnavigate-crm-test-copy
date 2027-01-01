@@ -49,7 +49,7 @@ function DealList({ title, deals, showWork }: { title: string; deals: PruneResul
       <ul className="m-0 flex list-none flex-col gap-1 border-t border-line bg-card px-3 py-2 text-sm">
         {deals.map((d) => (
           <li key={d.id}>
-            {d.reference} · stage {d.stageId ?? 'unknown'}
+            {d.reference} · Stage {d.stageId ?? 'unknown'}
             {showWork && d.work && d.work.length > 0 ? ` · ${d.work.map((w) => CRM_WORK_LABELS[w as CrmWorkKind] ?? w).join(', ')}` : ''}
           </li>
         ))}
@@ -62,26 +62,26 @@ export function PruneResultView({ result }: { result: PruneResult }) {
   return (
     <div className="flex flex-col gap-3">
       <SummaryList>
-        <SummaryRow label="Deals in the CRM now" numeric>
+        <SummaryRow label="Deals in CRM" numeric>
           {result.storedActive}
         </SummaryRow>
-        <SummaryRow label="Already at an entry stage" numeric>
+        <SummaryRow label="At entry stage" numeric>
           {result.atEntryStage}
         </SummaryRow>
-        <SummaryRow label={result.dryRun ? 'Would be hidden (no CRM work)' : 'Hidden from the CRM (can be brought back)'} numeric total>
+        <SummaryRow label={result.dryRun ? 'Would be hidden (no CRM work)' : 'Hidden (can be brought back)'} numeric total>
           {result.pruned.count}
         </SummaryRow>
-        <SummaryRow label="Kept: they have CRM work" numeric>
+        <SummaryRow label="Kept (has CRM work)" numeric>
           {result.keptWithWork.count}
         </SummaryRow>
-        <SummaryRow label="Kept: a Bitrix update is still waiting" numeric>
+        <SummaryRow label="Kept (Bitrix update waiting)" numeric>
           {result.keptSyncPending.count}
         </SummaryRow>
       </SummaryList>
-      <DealList title={`${result.dryRun ? 'Deals that would be hidden' : 'Deals hidden'} (${result.pruned.deals.length})`} deals={result.pruned.deals} />
-      <DealList title={`Deals kept because of CRM work (${result.keptWithWork.deals.length}) — the owner decides each`} deals={result.keptWithWork.deals} showWork />
-      <DealList title={`Deals kept while a Bitrix update waits (${result.keptSyncPending.deals.length})`} deals={result.keptSyncPending.deals} />
-      {result.truncated ? <p className="m-0 text-sm text-quiet">The lists are shortened; the counts are complete.</p> : null}
+      <DealList title={`${result.dryRun ? 'Deals to hide' : 'Deals hidden'} (${result.pruned.deals.length})`} deals={result.pruned.deals} />
+      <DealList title={`Kept for CRM work (${result.keptWithWork.deals.length})`} deals={result.keptWithWork.deals} showWork />
+      <DealList title={`Kept for Bitrix (${result.keptSyncPending.deals.length})`} deals={result.keptSyncPending.deals} />
+      {result.truncated ? <p className="m-0 text-sm text-quiet">The lists are shortened, but the counts are complete.</p> : null}
     </div>
   );
 }
@@ -118,39 +118,39 @@ export function WonOnlyCard({
       <section aria-labelledby="won-only-heading">
         <CardHeader>
           <div className="min-w-0">
-            <CardTitle id="won-only-heading">Bring in deals only when won</CardTitle>
-            <CardDescription>New Bitrix deals come into the CRM only when they reach “Won - Payment Received”. Deals already in the CRM stay and keep updating.</CardDescription>
+            <CardTitle id="won-only-heading">Won Deals only</CardTitle>
+            <CardDescription>New Bitrix Deals come in only at “Won - Payment Received”. Deals already in the CRM stay.</CardDescription>
           </div>
           {rule === null ? (
             <StatusBadge tone="warning" icon={CircleHelp}>
-              <span className="sr-only">Current state: </span>Unknown
+              <span className="sr-only">Status now: </span>Not known
             </StatusBadge>
           ) : on ? (
             <StatusBadge tone="success" icon={CircleCheck}>
-              <span className="sr-only">Current state: </span>On
+              <span className="sr-only">Status now: </span>On
             </StatusBadge>
           ) : (
             <StatusBadge tone="neutral" icon={CircleOff}>
-              <span className="sr-only">Current state: </span>Off
+              <span className="sr-only">Status now: </span>Off
             </StatusBadge>
           )}
         </CardHeader>
         <CardBody className="flex flex-col gap-5">
           {rule === null ? (
-            <Notice tone="warning">The CRM could not read this setting, so it shows as Unknown. Unknown is not Off. Reload the page; if it stays Unknown, tell the CRM team.</Notice>
+            <Notice tone="warning">This setting could not be read. Not known does not mean Off, so reload the page.</Notice>
           ) : (
             <SummaryList>
-              <SummaryRow label="New deals come in at">{on ? rule.entryStages.map((s) => `${s.label}${s.pipelineName ? ` (${s.pipelineName})` : ''}`).join(', ') : 'Any ticked stage'}</SummaryRow>
-              <SummaryRow label="Deals already in the CRM">Stay and keep receiving Bitrix updates, also when they leave Won.</SummaryRow>
+              <SummaryRow label="Entry stages">{on ? rule.entryStages.map((s) => `${s.label}${s.pipelineName ? ` (${s.pipelineName})` : ''}`).join(', ') : 'Any ticked stage'}</SummaryRow>
+              <SummaryRow label="Existing Deals">Stay and keep receiving Bitrix updates, also when they leave Won.</SummaryRow>
             </SummaryList>
           )}
           <Notice tone="warning" title="Owner’s APPROVE first">
-            <p>This changes which deals are in the CRM for everyone. Switch this on, and hide deals, only after the owner replies APPROVE. Write it in the reason.</p>
+            <p>This changes which Deals everyone sees, so get the owner’s approval first.</p>
           </Notice>
 
           <HandForm action={set} noValidate aria-labelledby="won-only-set-heading" className="flex flex-col gap-3">
             <h3 id="won-only-set-heading" className="m-0 text-base font-semibold text-ink">
-              {on ? 'Change or switch off' : 'Switch on'}
+              {on ? 'Change or stop' : 'Switch on'}
             </h3>
             <StateBox state={setState} />
             <fieldset className="m-0 flex flex-col gap-2 border-0 p-0">
@@ -158,7 +158,7 @@ export function WonOnlyCard({
               {(['on', 'off'] as const).map((m) => (
                 <label key={m} htmlFor={`won-only-mode-${m}`} className="flex cursor-pointer items-start gap-2.5">
                   <input id={`won-only-mode-${m}`} type="radio" name="mode" value={m} checked={mode === m} onChange={() => setMode(m)} className="m-0 mt-0.5 size-4 accent-brand-strong outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-strong" />
-                  <span>{m === 'on' ? 'On: new deals come in only at the chosen stages' : 'Off: new deals come in from the ticked stages again'}</span>
+                  <span>{m === 'on' ? 'On: new Deals come in only at the chosen stages' : 'Off: new Deals come in from the ticked stages again'}</span>
                 </label>
               ))}
             </fieldset>
@@ -166,7 +166,7 @@ export function WonOnlyCard({
               <fieldset className="m-0 border-0 p-0">
                 <legend className="mb-2 p-0 text-base font-semibold text-ink">Entry stages</legend>
                 {stageOptions.length === 0 ? (
-                  <p className="m-0 text-quiet">The Bitrix stages could not be read. Reload the page.</p>
+                  <p className="m-0 text-quiet">Bitrix stages did not load, so reload the page.</p>
                 ) : (
                   <div className="flex flex-wrap gap-2">
                     {stageOptions.map((s) => (
@@ -184,27 +184,27 @@ export function WonOnlyCard({
                 )}
               </fieldset>
             ) : null}
-            <AreaField id="won-only-reason" name="reason" label="Why are you changing it?" hint={`${WON_ONLY_REASON_MIN} to ${WON_ONLY_REASON_MAX} characters, saved with your name. Write the owner’s APPROVE here.`} value={reason} onChange={setReason} rows={2} maxLength={WON_ONLY_REASON_MAX} />
+            <AreaField id="won-only-reason" name="reason" label="Reason for change" hint={`Write the owner’s APPROVE here, ${WON_ONLY_REASON_MIN} to ${WON_ONLY_REASON_MAX} characters.`} value={reason} onChange={setReason} rows={2} maxLength={WON_ONLY_REASON_MAX} />
             <div>
               <PendingButton pendingLabel="Saving…" variant="primary">
-                Save this rule
+                Save rule
               </PendingButton>
             </div>
           </HandForm>
 
           <section aria-labelledby="won-only-prune-heading" className="flex flex-col gap-3 border-t border-line pt-4">
             <h3 id="won-only-prune-heading" className="m-0 text-base font-semibold text-ink">
-              Remove deals that are not won
+              Remove Deals not won
             </h3>
-            <p className="m-0 text-copy">Deals with any CRM work (a booking, task, receipt, reported payment, billing details or document) are never removed.</p>
-            {!on ? <p className="m-0 text-sm text-quiet">Switch “Bring in deals only when won” on first; then the check shows what would be removed.</p> : null}
+            <p className="m-0 text-copy">Deals with any CRM work are never removed.</p>
+            {!on ? <p className="m-0 text-sm text-quiet">Switch on “Won Deals only” first, then run the check.</p> : null}
             <form action={dry} noValidate className="flex flex-col gap-3" aria-label="Check what would be removed">
               <StateBox state={dryState} />
-              <AreaField id="won-only-dry-reason" name="reason" label="Why are you checking?" hint={`${WON_ONLY_REASON_MIN} to ${WON_ONLY_REASON_MAX} characters.`} value={dryReason} onChange={setDryReason} rows={2} maxLength={WON_ONLY_REASON_MAX} />
+              <AreaField id="won-only-dry-reason" name="reason" label="Reason for check" hint={`${WON_ONLY_REASON_MIN} to ${WON_ONLY_REASON_MAX} characters.`} value={dryReason} onChange={setDryReason} rows={2} maxLength={WON_ONLY_REASON_MAX} />
               <div className="flex flex-col gap-1.5">
                 <div>
                   <PendingButton pendingLabel="Checking…" describedBy="won-only-dry-note">
-                    Check what would be removed (no deal changes)
+                    Check removal
                   </PendingButton>
                 </div>
                 <p id="won-only-dry-note" className="m-0 text-sm text-quiet">
@@ -214,20 +214,20 @@ export function WonOnlyCard({
             </form>
             {dryResult ? <PruneResultView result={dryResult} /> : null}
             {on && dryResult ? (
-              <form action={run} noValidate className="flex flex-col gap-3 rounded-control border-2 border-status-danger-line bg-status-danger-tint px-3.5 py-3" aria-label="Remove the deals">
+              <form action={run} noValidate className="flex flex-col gap-3 rounded-control border-2 border-status-danger-line bg-status-danger-tint px-3.5 py-3" aria-label="Remove Deals">
                 <StateBox state={runState} />
                 <p className="m-0 font-semibold text-ink">Only after the owner approved these numbers.</p>
                 <p className="m-0 text-sm text-copy">{PRUNE_UNDO_NOTE}</p>
-                <AreaField id="won-only-run-reason" name="reason" label="Why, with the owner’s APPROVE of these numbers" value={runReason} onChange={setRunReason} rows={2} maxLength={WON_ONLY_REASON_MAX} />
+                <AreaField id="won-only-run-reason" name="reason" label="Reason (owner approved)" value={runReason} onChange={setRunReason} rows={2} maxLength={WON_ONLY_REASON_MAX} />
                 <TextField id="won-only-confirm" name="confirm" label={`Type ${PRUNE_CONFIRM_PHRASE} to confirm`} value={confirm} onChange={setConfirm} maxLength={20} />
                 <div>
                   <PendingButton pendingLabel="Removing…" variant="danger" disabled={confirm.trim() !== PRUNE_CONFIRM_PHRASE}>
-                    Remove {dryResult.pruned.count} {dryResult.pruned.count === 1 ? 'deal' : 'deals'}
+                    Remove {dryResult.pruned.count} {dryResult.pruned.count === 1 ? 'Deal' : 'Deals'}
                   </PendingButton>
                 </div>
               </form>
             ) : !on ? (
-              <p className="m-0 text-sm text-quiet">The remove button appears after “Bring in deals only when won” is on and the check was done in this visit.</p>
+              <p className="m-0 text-sm text-quiet">Remove shows once “Won Deals only” is on and the check ran.</p>
             ) : null}
             {runState.status === 'success' && runState.result ? <PruneResultView result={runState.result} /> : null}
           </section>

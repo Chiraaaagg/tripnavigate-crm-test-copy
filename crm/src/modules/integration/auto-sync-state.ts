@@ -36,14 +36,14 @@ export function autoSyncState(view: AutoSyncView | null | undefined, nowMs: numb
     return {
       kind: 'stopped',
       since,
-      reason: 'The scheduler job ("bitrix-sync") is missing from the database. An administrator with database access needs to restore it.',
+      reason: 'The Bitrix update timer is missing, so tell the CRM team.',
     };
   }
   if (!view.jobActive) {
     return {
       kind: 'stopped',
       since,
-      reason: 'The scheduler job is switched off in the database. An administrator with database access needs to switch it back on.',
+      reason: 'The Bitrix update timer is off, so tell the CRM team.',
     };
   }
   const failed = view.lastCalls.find((c) => c.ok === false);
@@ -53,11 +53,11 @@ export function autoSyncState(view: AutoSyncView | null | undefined, nowMs: numb
     return {
       kind: 'stopped',
       since,
-      reason: 'The scheduler has not called the CRM recently. Check the CRM address and worker secret the scheduler uses.',
+      reason: 'The scheduler has not called the CRM recently. Check its CRM address and secret.',
     };
   }
   if (answered?.ok) {
-    return { kind: 'stopped', since, reason: 'The CRM answered the scheduler, but the sync did not complete (Bitrix could not be read); see "Needs attention".' };
+    return { kind: 'stopped', since, reason: 'The Bitrix update did not finish because Bitrix could not be read. See "Needs attention".' };
   }
   return { kind: 'stopped', since, reason: 'Waiting for the CRM to answer the scheduler.' };
 }

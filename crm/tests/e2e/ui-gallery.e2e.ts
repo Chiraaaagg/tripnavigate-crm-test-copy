@@ -277,7 +277,7 @@ test.describe('redesign parts gallery', () => {
     const reason = dialog.getByRole('textbox', { name: 'Reason' });
     await reason.fill('too short');
     await dialog.getByRole('button', { name: 'Return' }).click();
-    await expect(dialog.getByText('Write the reason: at least 10 characters. Nothing was changed.')).toBeVisible();
+    await expect(dialog.getByText('Reason is missing. Write 10 characters or more.')).toBeVisible();
     await expect(reason).toBeFocused();
     await expect(reason).toHaveAttribute('aria-invalid', 'true');
     await expect(reason).toHaveValue('too short');
@@ -305,7 +305,7 @@ test.describe('redesign parts gallery', () => {
 
     // Switch rows: state in words, change button described by the switch name and state.
     const change = page.locator('#g-sw-goahead-row').getByRole('button', { name: 'Change' });
-    await expect(change).toHaveAccessibleDescription(/Hotel go-ahead.*State: On/);
+    await expect(change).toHaveAccessibleDescription(/Hotel go-ahead.*Status: On/);
     await expect(page.locator('#g-sw-unknown-row')).toContainText('Not known');
     await expect(page.locator('#g-sw-blocked-row').getByRole('button', { name: 'Change' })).toBeDisabled();
 

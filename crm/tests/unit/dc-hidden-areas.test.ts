@@ -117,7 +117,7 @@ describe('hidden-gate', () => {
     for (const key of ALL_KEYS) {
       expect(refuseIfHidden(key), key).toEqual({ ok: false, code: 'not_authorized', message: HIDDEN_AREA_MESSAGE });
     }
-    expect(HIDDEN_AREA_MESSAGE).toBe('This part of the CRM is not available.');
+    expect(HIDDEN_AREA_MESSAGE).toBe('This part is not available.');
   });
 });
 
@@ -347,11 +347,11 @@ describe('notices (contract: notice kinds)', () => {
     expect(NOTICE_KINDS).toContain('package_approved');
     const text = (status: string | undefined) =>
       noticeText({ kind: 'package_approved', params: { dealReference: 'BX-1001', department: 'purchase', serviceType: 'hotel', versionNo: 2, status }, dealReference: 'BX-1001', department: 'purchase' });
-    expect(text('3')).toBe('Package approved. You may book all 3 hotels.');
-    expect(text('1')).toBe('Package approved. You may book the hotel.');
-    expect(text(undefined)).toBe('Package approved. You may book its hotels.');
-    expect(text('0')).toBe('Package approved. You may book its hotels.');
-    expect(text('₹5000')).toBe('Package approved. You may book its hotels.');
+    expect(text('3')).toBe('Package approved. Book all 3 hotels.');
+    expect(text('1')).toBe('Package approved. Book the hotel.');
+    expect(text(undefined)).toBe('Package approved. Book its hotels.');
+    expect(text('0')).toBe('Package approved. Book its hotels.');
+    expect(text('₹5000')).toBe('Package approved. Book its hotels.');
     expect(NOTICE_TONE.package_approved).toBe('none');
   });
 

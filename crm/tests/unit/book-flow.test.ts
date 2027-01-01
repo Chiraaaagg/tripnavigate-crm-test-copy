@@ -23,7 +23,7 @@ const status = (needs: BookSection[], warn: BookSection[] = []): Record<BookSect
 
 describe('staff words (DA-150, DA-151)', () => {
   it('step names are the booking form words; the address keys stay', () => {
-    expect(BOOK_STEP_LABEL).toEqual({ travellers: 'Customer & passengers', stay: 'Trip & services', finish: 'Price & Bill To' });
+    expect(BOOK_STEP_LABEL).toEqual({ travellers: 'Customer and passengers', stay: 'Trip and services', finish: 'Price and Bill To' });
   });
 });
 
@@ -97,8 +97,8 @@ describe('save run report (honest partial saves)', () => {
     const refused = saveRunReport({ saved: [], refused: { label: 'Passengers', partId: 'passengers', fieldId: null, message: 'x' }, skipped: [] });
     expect(refused.outcome).toBe('refused');
     expect(saveReportText(refused)).toBe('Nothing was saved. Not saved: Passengers (reason shown there).');
-    expect(saveRunSummaryTitle(refused)).toBe('Your changes were not saved');
-    expect(saveRunSummaryTitle(partial)).toBe('Some changes were not saved');
+    expect(saveRunSummaryTitle(refused)).toBe('Changes not saved');
+    expect(saveRunSummaryTitle(partial)).toBe('Some changes not saved');
     expect(SUMMARY_ITEM_TEXT.refused('Price lines')).toBe('Price lines: not saved (the reason is shown there)');
     expect(SUMMARY_ITEM_TEXT.skipped('Quoted option total')).toBe('Quoted option total: not saved because an earlier part failed');
   });

@@ -71,8 +71,8 @@ export async function signInViaUi(page: Page, email: string, password: string) {
 /** Enrols a TOTP factor through the UI, reading the manual setup key from the page. Returns the secret. */
 export async function enrolTotpViaUi(page: Page): Promise<string> {
   await expect(page).toHaveURL(/\/mfa\/enroll/);
-  await page.getByRole('button', { name: 'Set up authenticator app' }).click();
-  await page.getByText('Cannot scan? Enter this setup key instead').click();
+  await page.getByRole('button', { name: 'Set up authenticator' }).click();
+  await page.getByText('Use setup key').click();
   const secret = ((await page.getByLabel('Setup key').textContent()) ?? '').trim();
   expect(secret, 'setup key shown on the enrollment page').toMatch(/^[A-Z2-7]+=*$/);
   await page.getByLabel('6-digit code').fill(await totpCode(secret));

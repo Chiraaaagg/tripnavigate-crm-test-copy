@@ -6,8 +6,7 @@ import { BOOKING_CHANGE_FIELD_LABEL, bookingChangeLabel } from '@/modules/procur
 
 describe('frozen staff messages', () => {
   it('review_return_committed (5.2)', () => {
-    expect(FINANCE_ERROR_TEXT.review_return_committed).toBe('This booking cannot be returned: a supplier has already confirmed it. '
-      + 'To stop or change the trip, ask the branch Manager to start a cancellation.');
+    expect(FINANCE_ERROR_TEXT.review_return_committed).toBe('This booking cannot be returned after a supplier confirmed. Ask the Manager to start a cancellation.');
   });
 });
 

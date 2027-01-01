@@ -157,7 +157,7 @@ test.describe('M0: requests and reads per Book now save @measurement', () => {
     }
     await rec.run(page, 'ID-proof attach', () => measure('ID-proof attach', () => attachProof(rec, page, 'Synthetic Mzero Adult One', 'm0', false)));
     await rec.run(page, 'hotel drawer save', async () => {
-      await gotoStep(rec, page, /Trip & services/, /\/book\/stay/, 'step 1 → step 2');
+      await gotoStep(rec, page, /Trip and services/, /\/book\/stay/, 'step 1 → step 2');
       await main.getByRole('group', { name: 'Choose services' }).getByRole('button', { name: /Hotels/ }).click();
       await footerSettled(page).catch(() => undefined);
       await main.getByRole('button', { name: 'Add hotel', exact: true }).click();
@@ -174,7 +174,7 @@ test.describe('M0: requests and reads per Book now save @measurement', () => {
     });
 
     await rec.run(page, 'next save of another card after the saves (version still current)', async () => {
-      await gotoStep(rec, page, /Customer & passengers/, /\/book\/travellers/, 'step 2 → step 1');
+      await gotoStep(rec, page, /Customer and passengers/, /\/book\/travellers/, 'step 2 → step 1');
       await measure('customer card edit after the saves', async () => {
         const dest = main.getByLabel('Destination', { exact: true });
         await dest.fill('');

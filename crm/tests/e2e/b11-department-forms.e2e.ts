@@ -55,7 +55,7 @@ test.describe('B1.1 department cost block', () => {
     const card = page.getByRole('region', { name: 'Cost' });
     await expect(card).toContainText('Costs are recorded in the supplier work.');
     await expect(card).not.toContainText('B2/B3');
-    await expect(card.getByRole('button', { name: 'Record a cost' })).toHaveCount(0);
+    await expect(card.getByRole('button', { name: 'Add cost' })).toHaveCount(0);
   });
 
   // Flight build (contract D3 / B13, 4 Nov 2026): the manual flight cost card ("Record a cost") is retired; the
@@ -71,15 +71,15 @@ test.describe('B1.1 department cost block', () => {
     await expect(main).toContainText('Example Traveller One');
     // Kept: the fares confirmed with the tickets are the flight cost; no manual cost form.
     // Issues batch 3, item 24: the card is "Fare breakup and supplier invoices", folded to one line before Finish.
-    await expect(page.locator('details#step-payment > summary')).toContainText('Fare breakup and supplier invoices');
-    await expect(main.getByRole('button', { name: 'Record a cost' })).toHaveCount(0);
+    await expect(page.locator('details#step-payment > summary')).toContainText('Fares and invoices');
+    await expect(main.getByRole('button', { name: 'Add cost' })).toHaveCount(0);
     // Retired with DC3: no direct payment, no payment request, no ₹50,000 rule.
     await expect(main.getByRole('button', { name: /^Record direct payment/ })).toHaveCount(0);
-    await expect(main.getByRole('button', { name: /^Raise payment request/ })).toHaveCount(0);
+    await expect(main.getByRole('button', { name: /^Request payment/ })).toHaveCount(0);
     await expect(main).not.toContainText('₹50,000');
     const paid = page.getByRole('region', { name: 'Fare payment' });
-    await expect(paid).toContainText('Approved budget');
-    await expect(paid.getByRole('button', { name: 'Record a payment made' })).toBeVisible();
+    await expect(paid).toContainText('Budget');
+    await expect(paid.getByRole('button', { name: 'Record payment made' })).toBeVisible();
   });
 
   test('Flight on an international trip: the assigned person sees identity in full; none when absent', async ({ page }) => {
@@ -96,8 +96,8 @@ test.describe('B1.1 department cost block', () => {
     await open(page, 'b11-flight-task-cost-over-limit');
     const main = page.locator('main');
     await expect(main).not.toContainText('Above ₹50,000 for this supplier on this Deal');
-    await expect(main.getByRole('button', { name: /^Raise payment request/ })).toHaveCount(0);
-    await expect(page.getByRole('region', { name: 'Fare payment' }).getByRole('button', { name: 'Record a payment made' })).toBeEnabled();
+    await expect(main.getByRole('button', { name: /^Request payment/ })).toHaveCount(0);
+    await expect(page.getByRole('region', { name: 'Fare payment' }).getByRole('button', { name: 'Record payment made' })).toBeEnabled();
   });
 
   test('a payment made is a record, never an approval or an Accounts review', async ({ page }) => {
@@ -105,7 +105,7 @@ test.describe('B1.1 department cost block', () => {
     await open(page, 'b11-flight-task-cost-filled');
     const main = page.locator('main');
     await expect(main).not.toContainText('returned by Accounts');
-    await expect(main.getByRole('button', { name: 'Fix and send the payment again' })).toHaveCount(0);
+    await expect(main.getByRole('button', { name: 'Fix and resend' })).toHaveCount(0);
     await open(page, 'b11-flight-task-cost-sent');
     const paid = page.getByRole('region', { name: 'Fare payment' });
     await expect(paid).toContainText('Part paid');
@@ -133,7 +133,7 @@ test.describe('B1.1 Visa & Passport desk (now the Visa build screens)', () => {
     await expect(main).toContainText('Not taken');
     // Kept (lead, contract Addendum 1): the queue still says when task creation is switched off.
     await open(page, 'b11-visa-queue-not-launched');
-    await expect(page.locator('main')).toContainText('The Visa desk is not started yet.');
+    await expect(page.locator('main')).toContainText('The Visa desk has not started yet.');
     await expect(page.locator('main')).toContainText('Not started yet');
     await open(page, 'b11-visa-queue-empty');
     await expect(page.locator('main a[href*="/app/visa/"]')).toHaveCount(0);
@@ -141,7 +141,7 @@ test.describe('B1.1 Visa & Passport desk (now the Visa build screens)', () => {
 
   test('take the task; a colleague taking it first is said in words', async ({ page }) => {
     await open(page, 'b11-visa-task-new');
-    await expect(page.locator('main').getByRole('button', { name: 'Take this task' })).toHaveCount(1);
+    await expect(page.locator('main').getByRole('button', { name: 'Take task' })).toHaveCount(1);
     await open(page, 'b11-visa-task-claim-conflict');
     // Was: "already taken this task". Now the frozen task_conflict message (6.1).
     await expect(page.locator('main')).toContainText('Someone at the desk took this task first.');
@@ -152,8 +152,8 @@ test.describe('B1.1 Visa & Passport desk (now the Visa build screens)', () => {
     // Passengers table has Received / Not received columns (11.1).
     await open(page, 'b11-visa-task-docs-pending');
     const table = page.getByRole('region', { name: /Passengers and documents/ }).first();
-    await expect(table).toContainText('Received documents');
-    await expect(table).toContainText('Not received documents');
+    await expect(table).toContainText('Documents received');
+    await expect(table).toContainText('Documents missing');
     await expect(page.locator('main')).not.toContainText(/\bchecked\b/i);
   });
 
@@ -173,11 +173,12 @@ test.describe('B1.1 Visa & Passport desk (now the Visa build screens)', () => {
   test('approved: handover pending; rejected: Apply again; completed: closed', async ({ page }) => {
     // Was: "Record documents returned" / "Record that the customer was informed" / "This applicant is closed." (old steps).
     await open(page, 'b11-visa-task-issued');
-    await expect(page.locator('main')).toContainText('Handover pending');
+    await expect(page.locator('main')).toContainText('Handover not done');
     await open(page, 'b11-visa-task-refused');
     await expect(page.locator('main').getByRole('button', { name: /Apply again/ }).first()).toBeVisible();
     await open(page, 'b11-visa-task-returned');
-    await expect(page.locator('main')).toContainText('Completed');
+    // The status chip of the task itself: a finished step also says "Done".
+    await expect(page.locator('[data-slot="record-header"] [data-slot="status-badge"]')).toHaveText(/^Task status:\s*Done$/);
   });
 
   test('a company-paid fee is a cost, never a payment', async ({ page }) => {
@@ -185,7 +186,7 @@ test.describe('B1.1 Visa & Passport desk (now the Visa build screens)', () => {
     // traveller" (V9). Declutter DC3: fees are no longer reviewed by Accounts, so the returned-fee "Fix fee" is gone.
     await open(page, 'b11-visa-task-fee-expense');
     const main = page.locator('main');
-    await expect(main).toContainText('Visa costs per traveller');
+    await expect(main).toContainText('Visa costs');
     await expect(main).toContainText(/These are costs, not the customer.s price\./);
     await expect(main.getByRole('button', { name: 'Fix fee' })).toHaveCount(0);
   });
@@ -195,8 +196,8 @@ test.describe('B1.1 Visa & Passport desk (now the Visa build screens)', () => {
     const main = page.locator('main');
     // Was: no "Record submission" button. Now no Applied or Edit controls (D2).
     await expect(main.getByRole('button', { name: /^(Confirm applied|Mark as applied|Edit)/ })).toHaveCount(0);
-    await expect(main.getByRole('button', { name: 'Take this task' })).toHaveCount(0);
-    await expect(main).toContainText('View only. The Visa desk does this work.');
+    await expect(main.getByRole('button', { name: 'Take task' })).toHaveCount(0);
+    await expect(main).toContainText('View only. Visa does this work.');
     await expect(main).not.toContainText('Z1234567');
   });
 
@@ -220,13 +221,13 @@ test.describe('R3 Purchase Work tab (O5, O6, O7)', () => {
   test('O5: what Sales booked is one line; the special request stays in full; the facts fold', async ({ page }) => {
     await open(page, 'pb-task-work-final-rate');
     const main = page.locator('main');
-    await expect(main.locator('[data-slot="booked-line"]')).toContainText(/Approved budget ₹/);
+    await expect(main.locator('[data-slot="booked-line"]')).toContainText(/Budget ₹/);
     await expect(main.getByText('Special request', { exact: true }).first()).toBeVisible();
     const fold = main.locator('details#work-booked');
     await expect(fold).not.toHaveAttribute('open', '');
-    await expect(page.getByRole('region', { name: 'Travellers and budget' })).toBeHidden();
+    await expect(page.getByRole('region', { name: 'Passengers and budget' })).toBeHidden();
     await fold.locator('summary').click();
-    await expect(page.getByRole('region', { name: 'Travellers and budget' })).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Passengers and budget' })).toBeVisible();
     // The special request is shown once, above the fold, not repeated inside it.
     await expect(fold.getByText('Special request', { exact: true })).toHaveCount(0);
   });
@@ -244,11 +245,11 @@ test.describe('R3 Purchase Work tab (O5, O6, O7)', () => {
 
   test('O7: "Add a rate" is open before a final rate and folded after it, with the same form', async ({ page }) => {
     await open(page, 'pb-task-work-no-rates');
-    await expect(page.locator('#purchase-next-add-rate').getByRole('form', { name: 'Add a rate' })).toBeVisible();
+    await expect(page.locator('#purchase-next-add-rate').getByRole('form', { name: 'Add rate' })).toBeVisible();
     await open(page, 'pb-task-work-final-rate');
-    const form = page.getByRole('form', { name: 'Add a rate' });
+    const form = page.getByRole('form', { name: 'Add rate' });
     await expect(form).toBeHidden();
-    await page.locator('main summary', { hasText: 'Add a rate' }).click();
+    await page.locator('main summary', { hasText: 'Add rate' }).click();
     await expect(form).toBeVisible();
     await expect(form.getByRole('button', { name: 'Add rate' })).toBeVisible();
   });
@@ -260,7 +261,7 @@ test.describe('R3 Purchase Work tab (O5, O6, O7)', () => {
     const main = page.locator('main');
     await expect(main.getByRole('list', { name: 'Payment requests on this service' })).toHaveCount(0);
     await expect(main).not.toContainText('Paid and verified');
-    await expect(main.getByRole('button', { name: 'Change and send again' })).toHaveCount(0);
+    await expect(main.getByRole('button', { name: 'Fix and resend' })).toHaveCount(0);
     const card = page.getByRole('region', { name: 'Payments made' });
     await expect(card).toBeVisible();
     await expect(card).toContainText('Paid in full');

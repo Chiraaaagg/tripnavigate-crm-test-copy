@@ -165,15 +165,16 @@ describe('purchase_task_reassign with a reason', () => {
         // The reason stands in the reason field; the details carry ids and the status, no name and no free text.
         expect(await moveAudits(task)).toEqual([{ target_type: 'fulfilment_task', target_id: task, reason: MOVE_REASON,
           details: { dealId: DEAL, fromUserId: FIRST, toUserId: SECOND, status: 'supplier_confirmed' } }]);
-        // One notice, to the new holder.
+        // One notice to the new holder and, since release 2, one to the previous holder.
         const fresh = (await h.notices()).filter((n) => !seen.has(n.id));
-        expect(fresh.map((n) => [n.kind, n.recipient_user_id, n.task_id])).toEqual([['task_assigned', SECOND, task]]);
+        expect(fresh.map((n) => [n.kind, n.recipient_user_id, n.task_id]).sort()).toEqual([
+          ['task_assigned', SECOND, task], ['task_moved_away', FIRST, task]]);
         expect(await assigned('purchase')).toEqual([SECOND]);
 
         // The same move again: nothing more is written.
         expect(await move(task)).toEqual({ taskId: task, outcome: 'existing' });
         expect(await moveAudits(task)).toHaveLength(1);
-        expect((await h.notices()).filter((n) => !seen.has(n.id))).toHaveLength(1);
+        expect((await h.notices()).filter((n) => !seen.has(n.id))).toHaveLength(2);
       });
     });
   }

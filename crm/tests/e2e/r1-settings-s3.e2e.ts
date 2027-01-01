@@ -36,20 +36,20 @@ test.describe('Bitrix connection: four sub-tabs', () => {
   test('the sub-tabs are links on the same address; the old address is Status; one is current', async ({ page }) => {
     for (const [state, current] of [
       ['r1-bitrix-status', 'Status'],
-      ['r1-bitrix-deals', 'Which deals come in'],
+      ['r1-bitrix-deals', 'Incoming Deals'],
       ['r1-bitrix-switches', 'Switches'],
       ['r1-bitrix-cleanup', 'Clean-up'],
     ] as const) {
       await open(page, state);
-      const links = sectionLinks(page, 'Bitrix connection sections');
-      await expect(links).toHaveText(['Status', 'Which deals come in', 'Switches', 'Clean-up']);
+      const links = sectionLinks(page, 'Bitrix connection');
+      await expect(links).toHaveText(['Status', 'Incoming Deals', 'Switches', 'Clean-up']);
       expect(await links.evaluateAll((all) => all.map((a) => a.getAttribute('href')))).toEqual([
         '/app/admin/integration',
         '/app/admin/integration?tab=deals',
         '/app/admin/integration?tab=switches',
         '/app/admin/integration?tab=cleanup',
       ]);
-      await expect(page.getByRole('navigation', { name: 'Bitrix connection sections' }).locator('[aria-current="page"]')).toHaveText(current);
+      await expect(page.getByRole('navigation', { name: 'Bitrix connection' }).locator('[aria-current="page"]')).toHaveText(current);
     }
   });
 
@@ -57,25 +57,25 @@ test.describe('Bitrix connection: four sub-tabs', () => {
     await open(page, 'r1-bitrix-status');
     const details = page.locator('[data-slot="bitrix-details"]');
     await expect(details).not.toHaveAttribute('open', /.*/);
-    await expect(page.getByRole('list', { name: 'Intake health checks' })).toBeHidden();
+    await expect(page.getByRole('list', { name: 'Bitrix health checks' })).toBeHidden();
     await details.locator('summary').click();
-    await expect(page.getByRole('list', { name: 'Intake health checks' })).toBeVisible();
+    await expect(page.getByRole('list', { name: 'Bitrix health checks' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Check Bitrix now' })).toBeVisible();
     // Clean-up content is not on Status.
     await expect(page.getByRole('heading', { name: 'Needs attention' })).toHaveCount(0);
     await open(page, 'r1-bitrix-status-problems');
     await expect(page.locator('[data-slot="bitrix-details"]')).toHaveAttribute('open', '');
-    await expect(page.locator('[data-slot="bitrix-cleanup-pointer"]')).toContainText('2 items need attention and 2 deals are waiting for an owner.');
+    await expect(page.locator('[data-slot="bitrix-cleanup-pointer"]')).toContainText('2 items need attention and 2 Deals are waiting for a Sales owner.');
     await expect(page.getByRole('link', { name: 'Open Clean-up' })).toHaveAttribute('href', '/app/admin/integration?tab=cleanup');
-    await expect(sectionLinks(page, 'Bitrix connection sections').filter({ hasText: 'Clean-up' })).toContainText('4');
+    await expect(sectionLinks(page, 'Bitrix connection').filter({ hasText: 'Clean-up' })).toContainText('4');
   });
 
   test('"Bring in deals only when won" is shown once: its card on Which deals come in, no row on Switches', async ({ page }) => {
     await open(page, 'r1-bitrix-deals');
-    await expect(page.getByRole('heading', { name: 'Bring in deals only when won' })).toHaveCount(1);
-    await expect(page.getByRole('form', { name: 'Change which deals come in from Bitrix' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Won Deals only' })).toHaveCount(1);
+    await expect(page.getByRole('form', { name: 'Change incoming Deals' })).toBeVisible();
     await open(page, 'r1-bitrix-switches');
-    await expect(page.getByText('Bring in deals only when won', { exact: true })).toHaveCount(0);
+    await expect(page.getByText('Won Deals only', { exact: true })).toHaveCount(0);
     await expect(page.locator('[data-key="won_only_intake"]')).toHaveCount(0);
     await expect(page.getByRole('region', { name: 'Bitrix names' })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Bitrix switches' })).toBeVisible();
@@ -84,25 +84,25 @@ test.describe('Bitrix connection: four sub-tabs', () => {
 
   test('Clean-up: zero counts on one line; counts as a list and rows with Retry when something is open', async ({ page }) => {
     await open(page, 'r1-bitrix-cleanup');
-    await expect(page.locator('[data-slot="open-sync-work-line"]')).toHaveText('Nothing open: 0 waiting, 0 processing, 0 to review, 0 failed, 0 stopped.');
-    await expect(page.getByRole('heading', { name: 'Deals waiting for an owner' })).toBeVisible();
+    await expect(page.locator('[data-slot="open-sync-work-line"]')).toHaveText('Nothing open: 0 waiting, 0 in progress, 0 to review, 0 failed, 0 stopped.');
+    await expect(page.getByRole('heading', { name: 'Deals without owner' })).toBeVisible();
     await open(page, 'r1-bitrix-cleanup-attention');
     await expect(page.locator('[data-slot="open-sync-work-line"]')).toHaveCount(0);
     await expect(page.locator('.stat-grid')).toContainText('Needs review');
     // Clean-up has two tables (items needing attention, waiting deals by Bitrix owner): name the one meant.
     await expect(page.getByRole('table', { name: /need attention/ })).toContainText('2 items need attention');
-    await expect(page.getByRole('button', { name: /^Retry/ })).toHaveCount(2);
+    await expect(page.getByRole('button', { name: /^Try again/ })).toHaveCount(2);
   });
 });
 
 test.describe('Which deals come in: one confirm dialog with the effect and a required reason (C7, owner Q1)', () => {
-  const REVIEW = 'Review: which deals come in from Bitrix';
+  const REVIEW = 'Review: incoming Deals';
   const REASON = 'Owner APPROVE on 17 Nov: stop the corporate pipeline (synthetic).';
 
   test('count, then one dialog: effect, who is affected, required reason, Cancel first; then saved', async ({ page }) => {
     await open(page, 'r1-bitrix-deals');
     await waitForHydration(page);
-    const edit = page.getByRole('form', { name: 'Change which deals come in from Bitrix' });
+    const edit = page.getByRole('form', { name: 'Change incoming Deals' });
     // No reason box on the page any more: it is in the dialog. (The start date is the form's one text field.)
     await expect(edit.getByRole('textbox', { name: /reason|why/i })).toHaveCount(0);
     await edit.getByRole('checkbox', { name: 'Pipeline: Synthetic corporate pipeline' }).uncheck();
@@ -110,23 +110,23 @@ test.describe('Which deals come in: one confirm dialog with the effect and a req
     const dialog = page.getByRole('alertdialog', { name: REVIEW });
     await expect(dialog).toBeVisible();
     await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeFocused();
-    await expect(dialog).toContainText('Hides 12 deals from everyone now.');
+    await expect(dialog).toContainText('Hides 12 Deals from everyone now.');
     await expect(dialog).toContainText('Pipelines removed: Synthetic corporate pipeline');
-    await expect(dialog).toContainText('Who is affected: Everyone: it changes which deals are in the CRM.');
-    await expect(dialog).toContainText('Get the owner’s APPROVE first and write it in the reason.');
+    await expect(dialog).toContainText('Who is affected: Everyone: it changes which Deals are in the CRM.');
+    await expect(dialog).toContainText("Get the owner's APPROVE first and write it in the reason.");
     await expect(dialog).toContainText('This review is valid for 10 minutes.');
     // Required: an empty reason is refused here and nothing is sent.
-    await dialog.getByRole('button', { name: 'Save and hide 12 deals' }).click();
-    await expect(dialog).toContainText('Write the reason: at least 10 characters. Nothing was changed.');
+    await dialog.getByRole('button', { name: 'Save and hide 12 Deals' }).click();
+    await expect(dialog).toContainText('Reason is missing. Write 10 characters or more.');
     await expect(dialog.getByRole('textbox', { name: 'Why are you changing it?' })).toBeFocused();
     // Cancel keeps the ticks on the page; the count can be opened again.
     await dialog.getByRole('button', { name: 'Cancel' }).click();
     await expect(edit.getByRole('checkbox', { name: 'Pipeline: Synthetic corporate pipeline' })).not.toBeChecked();
     await page.getByRole('button', { name: 'Show the count again' }).click();
     await page.getByRole('alertdialog', { name: REVIEW }).getByRole('textbox', { name: 'Why are you changing it?' }).fill(REASON);
-    await page.getByRole('alertdialog', { name: REVIEW }).getByRole('button', { name: 'Save and hide 12 deals' }).click();
+    await page.getByRole('alertdialog', { name: REVIEW }).getByRole('button', { name: 'Save and hide 12 Deals' }).click();
     await expect(page.getByRole('alertdialog')).toHaveCount(0);
-    await expect(page.getByRole('status').filter({ hasText: 'Saved. 12 deals hidden and 1 brought back. Recorded with your name and reason.' })).toBeVisible();
+    await expect(page.getByRole('status').filter({ hasText: 'Saved. 12 hidden, 1 brought back.' })).toBeVisible();
   });
 
   test('the dialog posts the same fields as before: previewId, reason, the counted ticks, cutoff, syncEnabled', async ({ page }) => {
@@ -146,11 +146,11 @@ test.describe('Which deals come in: one confirm dialog with the effect and a req
     await waitForHydration(page);
     const dialog = page.getByRole('alertdialog', { name: REVIEW });
     await expect(dialog.getByRole('textbox', { name: 'Why are you changing it?' })).toHaveValue(REASON);
-    await dialog.getByRole('button', { name: 'Save and hide 12 deals' }).click();
+    await dialog.getByRole('button', { name: 'Save and hide 12 Deals' }).click();
     const again = page.getByRole('alertdialog', { name: REVIEW });
-    await expect(again.getByRole('alert')).toContainText('Not saved: the numbers changed after your review. Check the new numbers below and confirm again.');
-    await expect(again).toContainText('Hides 13 deals from everyone now.');
-    await expect(again.getByRole('button', { name: 'Save and hide 13 deals' })).toBeVisible();
+    await expect(again.getByRole('alert')).toContainText('Not saved. The numbers changed after your review. Check the new numbers, then save again.');
+    await expect(again).toContainText('Hides 13 Deals from everyone now.');
+    await expect(again.getByRole('button', { name: 'Save and hide 13 Deals' })).toBeVisible();
     await expect(again.getByRole('textbox', { name: 'Why are you changing it?' })).toHaveValue(REASON);
   });
 });
@@ -158,8 +158,8 @@ test.describe('Which deals come in: one confirm dialog with the effect and a req
 test.describe('Customer messages: its own area, nine-by-two grid, English only (D12)', () => {
   test('sub-tabs Switches · Texts · Pilot list · Set-up on the same address', async ({ page }) => {
     await open(page, 'acc3-messages-settings');
-    const links = sectionLinks(page, 'Customer messages sections');
-    await expect(links).toHaveText(['Switches', 'Texts', /^Pilot list/, 'Set-up']);
+    const links = sectionLinks(page, 'Customer messages');
+    await expect(links).toHaveText(['Switches', 'Texts', /^Trial list/, 'Setup']);
     expect(await links.evaluateAll((all) => all.map((a) => a.getAttribute('href')))).toEqual([
       '/app/admin/customer-messages',
       '/app/admin/customer-messages?tab=texts',
@@ -167,7 +167,7 @@ test.describe('Customer messages: its own area, nine-by-two grid, English only (
       '/app/admin/customer-messages?tab=setup',
     ]);
     await expect(page.getByRole('heading', { level: 2, name: 'Customer messages' })).toBeVisible();
-    await expect(page.locator('main')).toContainText('Every message is in English.');
+    await expect(page.locator('main')).toContainText('Each switch stays Off until the owner approves it.');
   });
 
   test('the grid: eight messages × e-mail and WhatsApp (Refund paid hidden, declutter), state in words; a blocked WhatsApp cell says why', async ({ page }) => {
@@ -175,21 +175,21 @@ test.describe('Customer messages: its own area, nine-by-two grid, English only (
     const grid = page.getByRole('region', { name: 'Customer message switches' });
     await expect(grid.locator('tbody tr')).toHaveCount(8);
     await expect(grid.locator('[data-type="refund_paid"]')).toHaveCount(0);
-    await expect(grid.getByRole('columnheader')).toHaveText(['Message', 'E-mail', 'WhatsApp']);
+    await expect(grid.getByRole('columnheader')).toHaveText(['Message', 'Email', 'WhatsApp']);
     const cell = grid.locator('[data-cell="e_ticket-whatsapp"]');
     await expect(cell.locator('[data-slot="status-badge"]')).toContainText('Off');
-    const blocked = cell.getByRole('button', { name: 'Turn on: E-ticket by WhatsApp' });
+    const blocked = cell.getByRole('button', { name: 'Switch on: E-ticket by WhatsApp' });
     await expect(blocked).toHaveAttribute('aria-disabled', 'true');
     await expect(cell).toContainText('WhatsApp has not approved this text yet. Set its status on the Texts tab.');
     // Hotel voucher: the English text is approved; only the unused second text holds the switch (database rule A7).
     await expect(grid.locator('[data-cell="hotel_voucher-whatsapp"]')).toContainText('The CRM team must remove that check.');
-    await expect(grid.locator('[data-cell="e_ticket-email"]').getByRole('button', { name: 'Turn on: E-ticket by E-mail' })).not.toHaveAttribute('aria-disabled', 'true');
+    await expect(grid.locator('[data-cell="e_ticket-email"]').getByRole('button', { name: 'Switch on: E-ticket by Email' })).not.toHaveAttribute('aria-disabled', 'true');
   });
 
   test('a switch posts the same fields as before (entityId, type, channel, enabled, expectedRowVersion, requestId, reason)', async ({ page }) => {
     await open(page, 'acc3-messages-settings-switch-open');
     await waitForHydration(page);
-    const dialog = page.getByRole('dialog', { name: 'Turn on: E-ticket by E-mail' });
+    const dialog = page.getByRole('dialog', { name: 'Switch on: E-ticket by Email' });
     await expect(dialog).toBeVisible();
     const hidden = await dialog.locator('input[type="hidden"]').evaluateAll((all) => Object.fromEntries(all.map((i) => [(i as HTMLInputElement).name, (i as HTMLInputElement).value])));
     expect(Object.keys(hidden).sort()).toEqual(['channel', 'enabled', 'entityId', 'expectedRowVersion', 'requestId', 'type']);
@@ -207,18 +207,18 @@ test.describe('Customer messages: its own area, nine-by-two grid, English only (
     await expect(page.locator('[lang="hi"]')).toHaveCount(0);
     await open(page, 'acc3-messages-settings-template-open');
     await waitForHydration(page);
-    const dialog = page.getByRole('dialog', { name: 'WhatsApp status — E-ticket' });
+    const dialog = page.getByRole('dialog', { name: 'WhatsApp status: E-ticket' });
     await expect(dialog.locator('input[name="templateCode"]')).toHaveValue('tn_e_ticket_en_v1');
   });
 
   test('Pilot list and Set-up are switch rows with the state in words', async ({ page }) => {
     await open(page, 'acc3-messages-settings-pilot');
     await expect(page.locator('#cmsg-pilot-only-state')).toContainText('On');
-    await expect(page.getByRole('button', { name: 'Send to every Deal' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Send to all' })).toBeVisible();
     await expect(page.getByText('SYN-JOD-101')).toBeVisible();
     await open(page, 'acc3-messages-settings-setup');
     await expect(page.locator('#cmsg-timer-switch-state')).toContainText('Off');
-    await expect(page.getByRole('region', { name: 'Sending set-up' })).toContainText('Not configured');
+    await expect(page.getByRole('region', { name: 'Sending setup' })).toContainText('Not set up');
   });
 
   test('Book now and the Deal card form: no language box; the form posts language=en', async ({ page }) => {
@@ -242,7 +242,7 @@ test.describe('Imports index and System health in the Settings frame', () => {
       '/app/admin/imports?kind=hotel',
     ]);
     await expect(rows.nth(2)).toContainText('Only a Super Admin can import the hotel list.');
-    await expect(rows.nth(0)).toContainText('You can import this list.');
+    await expect(rows.nth(0)).toContainText('Ready to import');
     await open(page, 'r1-imports-index');
     // Declutter (DC6): no "Rate sheets" row while rate contracts are hidden (hotels, suppliers, customers).
     const ownerRows = page.getByRole('list', { name: 'What you can import' }).getByRole('link');

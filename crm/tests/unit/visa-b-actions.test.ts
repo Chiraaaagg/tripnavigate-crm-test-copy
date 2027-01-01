@@ -11,10 +11,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const requireStaff = vi.fn();
 const rpc = vi.fn();
 const revalidatePath = vi.fn();
+const refresh = vi.fn();
 const upload = vi.fn();
 
 vi.mock('@/modules/identity/server/session', () => ({ requireStaff: () => requireStaff() }));
-vi.mock('next/cache', () => ({ revalidatePath: (p: string) => revalidatePath(p) }));
+vi.mock('next/cache', () => ({ revalidatePath: (p: string) => revalidatePath(p), refresh: () => refresh() }));
 vi.mock('@/lib/supabase/admin', () => ({
   createSupabaseAdminClient: () => ({ storage: { from: () => ({ upload: (...a: unknown[]) => upload(...a) }) } }),
 }));
@@ -69,16 +70,15 @@ describe('session gate and own session', () => {
     expect(rpc).not.toHaveBeenCalled();
   });
 
-  it('passes the request id and only the listed keys; revalidates the task, Deal and Home', async () => {
+  it('passes the request id and only the listed keys; refreshes once (speed part F: refresh(), not revalidatePath)', async () => {
     replies({ visa_application_set_row: { data: { outcome: 'updated', applicationId: APP, rowVersion: 4, ready: true, notReady: [], taskCompleted: false } } });
     const r = await actions.saveVisaRowAction(null, form({ ...target, remark: 'Synthetic', sellingPricePaise: '1', actorId: 'x' }));
     expect(r).toMatchObject({ ok: true, message: 'Passenger saved. Ready for Appointment.' });
     expect(rpc).toHaveBeenCalledWith('visa_application_set_row', {
       p_application_id: APP, p_expected_row_version: 3, p_fields: { remark: 'Synthetic' }, p_request_id: REQ,
     });
-    expect(revalidatePath).toHaveBeenCalledWith(`/app/visa/${TASK}`);
-    expect(revalidatePath).toHaveBeenCalledWith(`/app/deals/${DEAL}`);
-    expect(revalidatePath).toHaveBeenCalledWith('/app');
+    expect(refresh).toHaveBeenCalledTimes(1);
+    expect(revalidatePath).not.toHaveBeenCalled();
   });
 });
 
@@ -124,14 +124,15 @@ describe('refusals', () => {
     replies({ visa_application_set_handover: [{ data: appResult }, { data: { ...appResult, taskCompleted: true } }] });
     const f = form({ ...target, handoverMethod: 'not_with_us' });
     expect((await actions.setVisaHandoverAction(null, f)).message).toBe('Handover saved. This passenger is closed.');
-    expect((await actions.setVisaHandoverAction(null, f)).message).toBe('Handover saved. Every passenger is closed, so the task is completed.');
+    expect((await actions.setVisaHandoverAction(null, f)).message).toBe('Handover saved. All passengers closed. Task done.');
   });
 
-  it('fee send revalidates Accounts; cost_locked keeps its wording', async () => {
+  it('fee send refreshes; cost_locked keeps its wording', async () => {
     replies({ visa_fee_send: { error: { code: '55000', message: 'cost_locked' } } });
     const r = await actions.sendVisaFeeAction(null, form({ taskId: TASK, entryId: ENTRY, expectedRowVersion: '2', requestId: REQ, amount: '6500' }));
     expect(r).toEqual({ ok: false, code: 'cost_locked', message: 'This fee is with Accounts and cannot be changed now.' });
-    expect(revalidatePath).toHaveBeenCalledWith('/app/accounts/expenses');
+    expect(refresh).toHaveBeenCalledTimes(1);
+    expect(revalidatePath).not.toHaveBeenCalled();
   });
 });
 
@@ -152,7 +153,7 @@ describe('uploads', () => {
       visa_application_set_row: { data: { outcome: 'updated', applicationId: APP, rowVersion: 4, ready: false, notReady: ['appointment_missing'] } },
     });
     const r = await uploads.uploadVisaDocumentFileAction(null, docForm());
-    expect(r).toEqual({ ok: true, data: { evidenceId: EV, markedReceived: true }, message: 'File uploaded and the document marked received.' });
+    expect(r).toEqual({ ok: true, data: { evidenceId: EV, markedReceived: true }, message: 'File uploaded. Document marked received.' });
     expect(rpc).toHaveBeenCalledWith('visa_application_set_row', {
       p_application_id: APP, p_expected_row_version: 3, p_fields: { documents: [{ documentId: DOC, received: true }] }, p_request_id: EV,
     });
@@ -166,7 +167,7 @@ describe('uploads', () => {
     });
     const r = await uploads.uploadVisaDocumentFileAction(null, docForm());
     expect(r).toMatchObject({ ok: true, data: { markedReceived: false } });
-    expect(r.message).toMatch(/^File uploaded\. The document is not marked received yet: Someone changed this passenger meanwhile/);
+    expect(r.message).toMatch(/^Uploaded\. Not marked received: Someone changed this passenger meanwhile/);
   });
 
   it('a failed Storage write finishes as failed', async () => {

@@ -51,7 +51,7 @@ export function PasswordForm({ initialState }: { initialState?: FormState }) {
       <div className="field">
         <label htmlFor="password">New password</label>
         <span className="hint" id="password-hint">
-          At least 12 characters, including upper and lower case letters and a digit.
+          12 characters or more, with capital and small letters and a digit.
         </span>
         <input
           id="password"
@@ -68,7 +68,7 @@ export function PasswordForm({ initialState }: { initialState?: FormState }) {
         <label htmlFor="confirm">Confirm new password</label>
         <input id="confirm" name="confirm" type="password" autoComplete="new-password" required aria-invalid={invalid} />
       </div>
-      <SubmitButton pendingLabel="Saving…">Save password and continue</SubmitButton>
+      <SubmitButton pendingLabel="Saving…">Save password</SubmitButton>
     </form>
   );
 }
@@ -78,7 +78,7 @@ function CodeField({ invalid }: { invalid: boolean }) {
     <div className="field">
       <label htmlFor="code">6-digit code</label>
       <span className="hint" id="code-hint">
-        Open your authenticator app and enter the current code for TripNavigate CRM.
+        Open your authenticator and type the current code for TripNavigate CRM.
       </span>
       <input
         id="code"
@@ -117,9 +117,9 @@ export function MfaEnrollForm({
           </div>
         ) : null}
         <ol className="steps">
-          <li>Install an authenticator app on your phone (for example Google Authenticator or Microsoft Authenticator).</li>
-          <li>Select the button below to show a QR code.</li>
-          <li>Scan it, then enter the 6-digit code the app shows.</li>
+          <li>Install an authenticator app on your phone, such as Google Authenticator.</li>
+          <li>Press the button below to show a QR code.</li>
+          <li>Scan it, then type the 6-digit code the authenticator shows.</li>
         </ol>
         <button
           type="button"
@@ -130,7 +130,7 @@ export function MfaEnrollForm({
             startTransition(async () => setEnrollment(await startTotpEnrollmentAction()));
           }}
         >
-          {starting ? 'Preparing…' : 'Set up authenticator app'}
+          {starting ? 'Preparing…' : 'Set up authenticator'}
         </button>
       </div>
     );
@@ -139,11 +139,11 @@ export function MfaEnrollForm({
   return (
     <form action={action} noValidate>
       <FormMessage state={state} />
-      <p>Scan this QR code with your authenticator app.</p>
+      <p>Scan this QR code with your authenticator.</p>
       {/* eslint-disable-next-line @next/next/no-img-element -- data URI from Supabase Auth */}
-      <img className="qr" src={enrollment.qrCode} alt="QR code to add TripNavigate CRM to your authenticator app" />
+      <img className="qr" src={enrollment.qrCode} alt="Authenticator QR code" />
       <details>
-        <summary>Cannot scan? Enter this setup key instead</summary>
+        <summary>Use setup key</summary>
         <p className="secret" aria-label="Setup key">
           {enrollment.secret}
         </p>
@@ -191,7 +191,7 @@ export function MfaChallengeForm({
 
 /** The only message the forgot-password form ever shows on success (no account enumeration). */
 export const PASSWORD_RESET_GENERIC_MESSAGE =
-  'If this email belongs to a staff account, we have asked the mail service to send a reset link. It expires soon. You will still need your authenticator app.';
+  'Reset link sent if it is a staff email. It expires soon.';
 
 export function ForgotPasswordForm({ initialState }: { initialState?: FormState }) {
   const [state, action] = useActionState(requestPasswordResetAction, initialState ?? initialFormState);
@@ -210,7 +210,7 @@ export function ForgotPasswordForm({ initialState }: { initialState?: FormState 
       <div className="field">
         <label htmlFor="reset-email">Work email</label>
         <span className="hint" id="reset-email-hint">
-          The email address your administrator invited.
+          The email address your Super Admin invited.
         </span>
         <input
           id="reset-email"

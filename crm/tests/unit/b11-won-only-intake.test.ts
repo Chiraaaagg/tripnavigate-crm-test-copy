@@ -235,9 +235,9 @@ describe('Won-only commands', () => {
     }).catch((e: unknown) => e);
     expect(err).toBeInstanceOf(WonOnlyCommandError);
     expect((err as Error).message).not.toContain('secret detail');
-    expect(wonOnlyRefusalText('entry_stages_not_set')).toMatch(/Won-only intake is off/);
+    expect(wonOnlyRefusalText('entry_stages_not_set')).toMatch(/“Won Deals only” is off/);
     expect(wonOnlyRefusalText('entry_stages_not_set')).toContain(PRUNE_DRY_RUN_NOTE);
-    expect(PRUNE_DRY_RUN_NOTE).toMatch(/writes only a record of the check/);
+    expect(PRUNE_DRY_RUN_NOTE).toMatch(/only records the check/);
   });
 });
 
@@ -278,7 +278,7 @@ describe('server actions', () => {
     expect(rpc).not.toHaveBeenCalled();
     rpc.mockResolvedValueOnce({ data: null, error: { code: '22023', message: 'entry_stage_outside_pipelines' } });
     expect(await setDealEntryStagesAction(idle, form({ mode: 'on', stageId: 'C9:WON', reason: REASON }))).toMatchObject({
-      status: 'error', message: expect.stringMatching(/pipeline the sync does not take/), values: { reason: REASON, stageIds: ['C9:WON'] },
+      status: 'error', message: expect.stringMatching(/in an unticked pipeline/), values: { reason: REASON, stageIds: ['C9:WON'] },
     });
     rpc.mockResolvedValueOnce({ data: { changed: true, before: [WON], after: null, restored: 2, requeued: 3, resyncQueued: true }, error: null });
     const off = await setDealEntryStagesAction(idle, form({ mode: 'off', reason: REASON }));
@@ -300,7 +300,7 @@ describe('server actions', () => {
     rpc.mockResolvedValueOnce({ data: answer, error: null });
     const dry = await pruneDryRunAction(idle, form({ reason: REASON }));
     expect(rpc).toHaveBeenLastCalledWith('integration_prune_deals_outside_entry_stages', { p_reason: REASON, p_dry_run: true });
-    expect(dry).toMatchObject({ status: 'success', result: answer, message: expect.stringMatching(/^Dry run: no Deal changed \(one record of this check was written\)\. 1 Deal would be removed/) });
+    expect(dry).toMatchObject({ status: 'success', result: answer, message: expect.stringMatching(/^Test only\. No Deal changed\. 1 Deal would be removed/) });
     rpc.mockResolvedValueOnce({ data: { ...answer, dryRun: false }, error: null });
     expect(await pruneRunAction(idle, form({ reason: REASON, confirm: 'REMOVE' }))).toMatchObject({
       status: 'success', message: expect.stringContaining(PRUNE_UNDO_NOTE),
@@ -327,14 +327,14 @@ describe('settings save refusal text (review W4; Batch 4: preview then apply, M1
       hint: null,
       fields: ['categoryIds'],
       message:
-        '“Bring in deals only when won” takes new deals from a stage in a pipeline you unticked. Keep that pipeline ticked, or switch it off first. Nothing was changed.',
+        '“Won Deals only” takes new Deals from a pipeline you unticked. Keep that pipeline ticked, or switch “Won Deals only” off first. Nothing was changed.',
     });
   });
 
   it('the old one-step save never reaches the database', async () => {
     const { updateSyncSettingsAction } = await import('@/modules/integration/server/access-actions');
     mocks.rpc.mockReset();
-    expect(await updateSyncSettingsAction()).toEqual({ status: 'error', message: 'Not saved: review the change first. Nothing was changed.' });
+    expect(await updateSyncSettingsAction()).toEqual({ status: 'error', message: 'Not saved. Review the change first.' });
     expect(mocks.rpc).not.toHaveBeenCalled();
   });
 });

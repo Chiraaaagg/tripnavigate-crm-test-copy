@@ -6,9 +6,9 @@ export function FinishOnboardingView() {
   return (
     <AuthCard title="Authenticator set up">
       <div className="message success" role="status">
-        Your authenticator is working. Keep your phone secure; you will need it at every sign-in.
+        Authenticator works. You need your phone at every sign-in.
       </div>
-      <p>Finish setup to activate the branch and role your administrator assigned.</p>
+      <p>Finish setup to activate the branch and role a Super Admin assigned.</p>
       <form action={finishOnboardingAction}>
         <SubmitButton pendingLabel="Activating…">Finish setup</SubmitButton>
       </form>

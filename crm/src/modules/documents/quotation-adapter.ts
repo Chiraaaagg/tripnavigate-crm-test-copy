@@ -46,8 +46,8 @@ function coveredDays(plan: QuotationDocumentView['days'], tripDays: number): num
 /** Fixed staff-facing wording for the quotation preview status (Luna shows it; never printed on the document). */
 export const QUOTATION_PREVIEW_TEXT = {
   // QP-08
-  dayPlanNone: 'No day plan yet (optional; the itinerary has the full plan).',
-  dayPlanPartial: 'Day plan covers {covered} of {days} days. Fine for a summary; the itinerary carries the full plan.',
+  dayPlanNone: 'No day plan yet. It is optional because the itinerary has the full plan.',
+  dayPlanPartial: 'Day plan covers {covered} of {days} days. That is fine because the itinerary has the full plan.',
 } as const;
 
 /**

@@ -64,7 +64,7 @@ export function bitrixValueText(field: PrefillFieldCode, value: string): string 
 }
 
 export const PREFILL_UI_TEXT = {
-  unavailable: 'Bitrix details are not available right now. Type them in.',
+  unavailable: 'Bitrix details are not available now, so type them.',
   readIssues: 'Some Bitrix details could not be read. Type them yourself.',
 } as const;
 

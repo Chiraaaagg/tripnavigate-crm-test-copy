@@ -59,40 +59,40 @@ test.describe('Bitrix names card: states and change flow', () => {
     const badge = card(page).locator('[data-slot="status-badge"]');
     await expect(badge).toHaveText('Bitrix names: Off');
     await expect(badge.locator('svg[aria-hidden="true"]')).toHaveCount(1);
-    await expect(card(page)).toContainText('Shows Bitrix stage, status and source names. Read-only; nothing is written to Bitrix.');
-    await expect(card(page).getByRole('button', { name: 'Change Bitrix names setting' })).toBeVisible();
+    await expect(card(page)).toContainText('Shows Bitrix stage, status and source names and writes nothing to Bitrix.');
+    await expect(card(page).getByRole('button', { name: 'Change Bitrix names' })).toBeVisible();
   });
 
   test('change flow (R1): one confirm dialog, the reason optional; a typed reason under 10 characters is stopped and kept', async ({ page }) => {
     await open(page, 'names-switch-off-admin');
-    await card(page).getByRole('button', { name: 'Change Bitrix names setting' }).click();
-    const dialog = page.getByRole('alertdialog', { name: 'Turn Bitrix names on?' });
+    await card(page).getByRole('button', { name: 'Change Bitrix names' }).click();
+    const dialog = page.getByRole('alertdialog', { name: 'Switch Bitrix names on?' });
     await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeFocused();
-    await expect(dialog).toContainText('Nothing is written to Bitrix.');
+    await expect(dialog).toContainText('nothing is written to Bitrix');
     // DA-139: the owner's approval comes first; the reason records it.
-    await expect(dialog).toContainText('Changing this in the live CRM needs the owner’s approval first. Write the approval in the reason.');
+    await expect(dialog).toContainText("Changing this in the live CRM needs the owner's approval first. Write it in the reason.");
     await expect(dialog.getByRole('radio')).toHaveCount(0);
-    const reason = dialog.getByRole('textbox', { name: /Why are you changing it\?/ });
-    await expect(reason).toHaveAccessibleDescription(/Leave it empty, or write 10 to 500 characters/);
+    const reason = dialog.getByRole('textbox', { name: /Reason for change/ });
+    await expect(reason).toHaveAccessibleDescription(/Leave empty, or write 10 to 500 characters/);
     await reason.fill('too short');
-    await dialog.getByRole('button', { name: 'Turn Bitrix names on' }).click();
-    await expect(dialog).toContainText('Leave the reason empty, or write at least 10 characters.');
+    await dialog.getByRole('button', { name: 'Switch Bitrix names on' }).click();
+    await expect(dialog).toContainText('Reason is too short. Leave it empty or write 10 characters or more.');
     await expect(reason).toHaveValue('too short');
     await expect(reason).toHaveAttribute('aria-invalid', 'true');
     await expect(reason).toBeFocused();
     // D9: an empty reason is accepted (the server saves "No reason given").
     await reason.fill('');
-    await dialog.getByRole('button', { name: 'Turn Bitrix names on' }).click();
+    await dialog.getByRole('button', { name: 'Switch Bitrix names on' }).click();
     await expect(dialog).toHaveCount(0);
     await expect(card(page).getByRole('status')).toContainText('Bitrix names are on.');
     // After the save the dialog is closed: nothing is left to submit twice.
-    await expect(page.getByRole('button', { name: 'Turn Bitrix names on' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Switch Bitrix names on' })).toHaveCount(0);
     await expect(card(page).getByRole('textbox')).toHaveCount(0);
   });
 
   test('focus: Cancel first in the dialog, and back to the trigger on Cancel or Escape', async ({ page }) => {
     await open(page, 'names-switch-off-admin');
-    const trigger = card(page).getByRole('button', { name: 'Change Bitrix names setting' });
+    const trigger = card(page).getByRole('button', { name: 'Change Bitrix names' });
     await trigger.click();
     const dialog = page.getByRole('alertdialog');
     await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeFocused();
@@ -106,10 +106,10 @@ test.describe('Bitrix names card: states and change flow', () => {
 
   test('no double submit: the confirm button is busy while saving and the result is announced once', async ({ page }) => {
     await open(page, 'names-switch-review');
-    const submit = page.getByRole('alertdialog').getByRole('button', { name: 'Turn Bitrix names on' });
+    const submit = page.getByRole('alertdialog').getByRole('button', { name: 'Switch Bitrix names on' });
     await submit.click();
     // Pending or already done: either way a second click cannot send again.
-    await expect(page.getByRole('button', { name: 'Turn Bitrix names on' })).toHaveCount(0, { timeout: 10_000 });
+    await expect(page.getByRole('button', { name: 'Switch Bitrix names on' })).toHaveCount(0, { timeout: 10_000 });
     await expect(card(page).getByRole('status')).toHaveCount(1);
     await expect(card(page).locator('[data-slot="names-result"]')).toContainText('Bitrix names are on.');
   });
@@ -125,7 +125,7 @@ test.describe('Bitrix names card: states and change flow', () => {
     await open(page, 'names-switch-refused');
     const dialog = page.getByRole('alertdialog');
     await expect(dialog.getByRole('alert')).toContainText('Only the Super Admin can change this setting. Nothing was changed.');
-    await expect(dialog.getByRole('textbox', { name: /Why are you changing it\?/ })).toHaveValue('Synthetic: owner approved showing Bitrix names.');
+    await expect(dialog.getByRole('textbox', { name: /Reason for change/ })).toHaveValue('Synthetic: owner approved showing Bitrix names.');
   });
 
   test('On with the last change: who, when and why', async ({ page }) => {
@@ -145,9 +145,9 @@ test.describe('Bitrix names card: states and change flow', () => {
   test('Unknown is never shown as Off and offers no change', async ({ page }) => {
     await open(page, 'names-switch-unknown');
     const badge = card(page).locator('[data-slot="status-badge"]');
-    await expect(badge).toHaveText('Bitrix names: Unknown');
+    await expect(badge).toHaveText('Bitrix names: Not known');
     await expect(badge).not.toContainText('Off');
-    await expect(card(page).getByRole('note')).toContainText('shown as Unknown, not as Off');
+    await expect(card(page).getByRole('note')).toContainText('shown as Not known, not as Off');
     await expect(card(page).getByRole('button')).toHaveCount(0);
   });
 });

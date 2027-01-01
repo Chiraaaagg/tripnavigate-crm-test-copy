@@ -3,6 +3,7 @@
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 import { type FormState, fieldValue } from '@/lib/forms';
+import { isUnknownOutcomeText, UNKNOWN_RESULT_TEXT } from '@/lib/unknown-outcome';
 import { inviteStaff } from '@/modules/access/server/invite';
 import { requireStaff } from '@/modules/identity/server/session';
 import { adminBitrixClient, bitrixErrorText, getBitrixUser } from './bitrix-admin';
@@ -21,25 +22,25 @@ const SYNC_PATH = '/app/admin/integration';
 function errorText(error: { code?: string; message?: string }): string {
   switch (error.code) {
     case '42501':
-      return 'You do not have permission to manage Bitrix access for this staff member.';
+      return 'You do not have permission to manage Bitrix access for this person.';
     case '23505':
       return error.message?.includes('another staff member')
-        ? 'This Bitrix user is already linked to another staff member. Unlink them first.'
-        : 'This staff member is already linked to another Bitrix user. Unlink first.';
+        ? 'This Bitrix user is already linked to someone else. Unlink them first.'
+        : 'This person is already linked to another Bitrix user. Unlink first.';
     case '55000':
-      return 'Bitrix intake is not configured yet.';
+      return 'The Bitrix connection is not set up yet.';
     case '22023':
       // B1.1d: the settings save keeps the Won-only entry stage's pipeline ticked.
       if (error.message === 'entry_stage_pipeline_required') {
-        return 'Won-only intake takes new Deals from a stage in a pipeline you unticked. Keep that pipeline ticked, or switch Won-only intake off first. Nothing was saved.';
+        return '“Won Deals only” uses a pipeline you unticked. Tick it again, or switch “Won Deals only” off first. Nothing was saved.';
       }
       return error.message ? `${error.message.charAt(0).toUpperCase()}${error.message.slice(1)}.` : 'The request is not valid.';
     default:
-      return 'The change could not be saved. Please retry.';
+      return UNKNOWN_RESULT_TEXT;
   }
 }
 
-const dealsText = (n: number) => `${n} deal${n === 1 ? '' : 's'}`;
+const dealsText = (n: number) => `${n} Deal${n === 1 ? '' : 's'}`;
 
 const LinkInput = z.object({ userId: z.uuid(), bitrixUserId: z.string().regex(/^[1-9][0-9]{0,17}$/) });
 
@@ -58,8 +59,8 @@ export async function linkBitrixUserAction(_prev: FormState, formData: FormData)
   const n = (data as { dealsChanged?: number } | null)?.dealsChanged ?? 0;
   return {
     status: 'success',
-    message: `Linked. ${dealsText(n)} now belong to this person. Future Bitrix deals of this user are assigned automatically${
-      n === 0 ? ' (deals appear once the person has finished signing up, if they have not yet)' : ''
+    message: `Linked. ${dealsText(n)} and future Bitrix Deals go to this person${
+      n === 0 ? ' (Deals appear once the person has finished signing up, if they have not yet)' : ''
     }.`,
   };
 }
@@ -68,7 +69,7 @@ export async function linkBitrixUserAction(_prev: FormState, formData: FormData)
 export async function unlinkBitrixUserAction(_prev: FormState, formData: FormData): Promise<FormState> {
   const staff = await requireStaff();
   const parsed = z.uuid().safeParse(fieldValue(formData, 'userId'));
-  if (!parsed.success) return { status: 'error', message: 'Select a valid staff member.' };
+  if (!parsed.success) return { status: 'error', message: 'Choose a valid person.' };
   const { data, error } = await staff.supabase.rpc('integration_unlink_bitrix_user', { p_staff_user_id: parsed.data });
   if (error) return { status: 'error', message: errorText(error) };
   revalidatePath(STAFF_PATH);
@@ -123,11 +124,17 @@ export async function addStaffFromBitrixAction(_prev: FormState, formData: FormD
   revalidatePath(STAFF_PATH);
   revalidatePath(SYNC_PATH);
   if (error) {
-    return { status: 'error', message: `Invitation sent to ${person.email}, but linking failed: ${errorText(error)}` };
+    const reason = errorText(error);
+    return {
+      status: 'error',
+      message: isUnknownOutcomeText(reason)
+        ? `Invitation sent to ${person.email}, but the Bitrix link is not confirmed. Reload to check before you try again.`
+        : `Invitation sent to ${person.email}, but linking failed: ${reason}`,
+    };
   }
   return {
     status: 'success',
-    message: `Invitation sent to ${person.email} and linked to Bitrix user ${person.name}. Their deals appear for them once they finish signing up (password + authenticator).`,
+    message: `Invited ${person.email} and linked to Bitrix user ${person.name}. Their Deals show after they sign up.`,
   };
 }
 
@@ -141,5 +148,5 @@ export async function addStaffFromBitrixAction(_prev: FormState, formData: FormD
  */
 export async function updateSyncSettingsAction(): Promise<FormState> {
   await requireStaff();
-  return { status: 'error', message: 'Not saved: review the change first. Nothing was changed.' };
+  return { status: 'error', message: 'Not saved. Review the change first.' };
 }

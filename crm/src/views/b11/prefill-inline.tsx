@@ -34,12 +34,12 @@ import type { B11Action } from './shapes';
 export const PREFILL_INLINE_TEXT = {
   checkWithCustomer: 'Check with the customer.',
   bitrixNowSays: 'Bitrix now says',
-  useIt: 'Use it',
+  useIt: 'Use Bitrix value',
   keepMine: 'Keep mine',
   sectionCheck: 'I checked these Bitrix details',
-  sectionCheckHint: 'Marks the details below that came from Bitrix as checked with the customer.',
+  sectionCheckHint: 'Marks the Bitrix details below as checked with the customer.',
   fillEmpty: 'Fill empty fields from Bitrix',
-  fillEmptyHint: 'Fills only empty fields that nobody typed in or cleared. It never replaces what you typed.',
+  fillEmptyHint: 'Fills empty fields only, never what you typed.',
   saveFirst: 'Save your changes first',
   detailsSummary: 'About the Bitrix details',
   readAt: 'Read from Bitrix',
@@ -47,7 +47,7 @@ export const PREFILL_INLINE_TEXT = {
   otherChanges: 'Bitrix now has a different value for',
   contactCheck: 'Details from Bitrix still need your check with the customer.',
   /** DA-168: shown under the contact tick while the mobile or email still carries a Bitrix marker. */
-  contactTickChecks: 'Ticking this also marks the mobile number and email from Bitrix as checked.',
+  contactTickChecks: 'Ticking this also marks the Bitrix phone number and email as checked.',
 } as const;
 
 export interface PrefillInlineActions {
@@ -437,14 +437,14 @@ export function PrefillReference() {
     ) : null;
   }
   const r = ui.reference;
-  const notes = r.notesHidden ? 'Booking Notes from Bitrix are shown only to staff who can see the price.' : r.bookingNotes;
+  const notes = r.notesHidden ? 'Only staff who can see the price see Bitrix Booking Notes.' : r.bookingNotes;
   if (!notes && !r.customerTypeLabel && r.travellerTotal === null) return null;
   return (
-    <Notice tone="info" title="From Bitrix, for reference">
+    <Notice tone="info" title="From Bitrix">
       <dl className="m-0 flex flex-col gap-1 text-sm">
         {notes ? (
           <>
-            <dt className="font-semibold text-quiet">Bitrix booking notes (for reference, not copied)</dt>
+            <dt className="font-semibold text-quiet">Bitrix booking notes (not copied)</dt>
             <dd className="m-0 mb-1.5 whitespace-pre-line text-copy">{notes}</dd>
           </>
         ) : null}
@@ -456,8 +456,8 @@ export function PrefillReference() {
         ) : null}
         {r.travellerTotal !== null ? (
           <>
-            <dt className="font-semibold text-quiet">Travellers in Bitrix</dt>
-            <dd className="m-0 text-copy">Bitrix says {r.travellerTotal}. Enter adults and children yourself.</dd>
+            <dt className="font-semibold text-quiet">Passengers in Bitrix</dt>
+            <dd className="m-0 text-copy">Bitrix says {r.travellerTotal}. Type adults and children.</dd>
           </>
         ) : null}
       </dl>

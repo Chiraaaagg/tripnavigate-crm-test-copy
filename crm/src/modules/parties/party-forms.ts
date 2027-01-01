@@ -231,7 +231,7 @@ const ACTION_WORD: Record<string, string> = {
   'party.checked': 'Checked by Accounts',
   'party.returned': 'Returned to Sales',
   'party.check_reset': 'Back to Not checked',
-  'party.document_stored': 'Document attached',
+  'party.document_stored': 'Document uploaded',
   'party.document_removed': 'Document removed',
   'party.document_failed': 'Document upload failed',
   'party.document_viewed': 'Document opened',

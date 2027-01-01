@@ -9,6 +9,7 @@ import { Input } from '@/components/ui/input';
 import { Notice } from '@/components/ui/notice';
 import { Select } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
+import { refusalPrefix } from '@/lib/unknown-outcome';
 import {
   PAYMENT_MODE_LABEL,
   RECORD_PAYMENT_DIALOG_TEXT,
@@ -78,7 +79,7 @@ export function ResultLine({ state }: { state: UiResult | null }) {
   ) : (
     <Notice tone="danger" role="alert">
       <p>
-        <strong>Not saved: </strong>
+        <strong>{refusalPrefix(state)}</strong>
         {state.message}
       </p>
     </Notice>
@@ -274,7 +275,7 @@ export function RecordPaymentForm({
         <Field htmlFor={`${base}-paid`} label="Paid on">
           <Input id={`${base}-paid`} type="date" name={SM_FIELD.paidOn} max={today} required />
         </Field>
-        <Field htmlFor={`${base}-mode`} label="How it was paid">
+        <Field htmlFor={`${base}-mode`} label="Payment mode">
           <Select id={`${base}-mode`} name={SM_FIELD.paymentMode} value={mode} onChange={(e) => setMode(e.target.value as SupplierPaymentMode)}>
             {SUPPLIER_PAYMENT_MODES.map((m) => (
               <option key={m} value={m}>
@@ -284,12 +285,12 @@ export function RecordPaymentForm({
           </Select>
         </Field>
       </div>
-      <Field htmlFor={`${base}-ref`} label={mode === 'cheque' ? 'Cheque number' : 'Bank reference (UTR)'} hint="Exactly as on the bank statement.">
+      <Field htmlFor={`${base}-ref`} label={mode === 'cheque' ? 'Cheque number' : 'Reference or UTR'} hint="Exactly as on the bank statement.">
         <Input id={`${base}-ref`} name={SM_FIELD.bankReference} maxLength={60} required autoComplete="off" spellCheck={false} aria-describedby={`${base}-ref-hint`} />
       </Field>
       {proofId ? (
         <Notice tone="success" role="status">
-          <p>Payment proof uploaded. Press “{T.confirmLabel}” again to finish.</p>
+          <p>Proof uploaded, so press “{T.confirmLabel}” again to finish.</p>
         </Notice>
       ) : (
         <Field htmlFor={`${base}-proof`} label="Payment proof" hint={SUPPLIER_MONEY_FILE_HINT}>

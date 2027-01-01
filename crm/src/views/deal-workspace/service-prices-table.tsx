@@ -94,7 +94,7 @@ export function ServicePricesTable({ prices, id = 'service-prices', headingLevel
         <p className="m-0 text-quiet">No service is priced yet.</p>
       ) : (
         <Table label="Price per service" stackOnMobile wrapperClassName="rounded-control border border-line">
-          <TableCaption className="sr-only">Price per service: cost, markup, selling price, travellers and total for each service of this booking.</TableCaption>
+          <TableCaption className="sr-only">Cost, markup, selling price, passengers and total for each service.</TableCaption>
           <TableHeader>
             <TableRow>
               <TableHead>Service</TableHead>
@@ -102,7 +102,7 @@ export function ServicePricesTable({ prices, id = 'service-prices', headingLevel
               <TableHead numeric>Cost</TableHead>
               <TableHead numeric>Markup</TableHead>
               <TableHead numeric>Selling price</TableHead>
-              <TableHead numeric>Travellers</TableHead>
+              <TableHead numeric>Passengers</TableHead>
               <TableHead numeric>Total</TableHead>
             </TableRow>
           </TableHeader>
@@ -122,11 +122,11 @@ export function ServicePricesTable({ prices, id = 'service-prices', headingLevel
                 <TableCell label="Selling price" numeric>
                   <Money paise={row.sellingPaise} missing="Not priced" />
                 </TableCell>
-                <TableCell label="Travellers" numeric>
+                <TableCell label="Passengers" numeric>
                   {row.basis === 'service' ? (
                     <span className="font-normal text-quiet">
                       <span aria-hidden="true">—</span>
-                      <span className="sr-only">Not per traveller</span>
+                      <span className="sr-only">Not per passenger</span>
                     </span>
                   ) : (
                     row.quantity
@@ -149,7 +149,7 @@ export function ServicePricesTable({ prices, id = 'service-prices', headingLevel
             ))}
           </>
         ) : null}
-        <TotalLine label="Deal selling total" value={formatInr(prices.sellingTotalPaise, 'Not worked out yet')} strong />
+        <TotalLine label="Deal selling price" value={formatInr(prices.sellingTotalPaise, 'Not worked out yet')} strong />
       </dl>
     </section>
   );

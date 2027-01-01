@@ -86,7 +86,7 @@ export function SearchCombobox<T>(p: SearchComboboxProps<T>) {
           if (mine !== seq.current) return;
           setItems([]);
           setMore(false);
-          setProblem('Search did not work. Try again, or type the details.');
+          setProblem('Search did not work. Try again or type the details.');
           setAsked(q);
           setActive(-1);
         })
@@ -142,7 +142,7 @@ export function SearchCombobox<T>(p: SearchComboboxProps<T>) {
     }
   };
   const optionId = (i: number) => `${listId}-o${i}`;
-  const status = !searching ? '' : busy || asked !== q ? 'Searching…' : problem ? problem : items.length === 0 ? (p.noMatchText ?? 'No match.') : `${items.length}${more ? '+' : ''} found. Use the arrow keys to choose.`;
+  const status = !searching ? '' : busy || asked !== q ? 'Searching…' : problem ? problem : items.length === 0 ? (p.noMatchText ?? 'No match') : `${items.length}${more ? '+' : ''} found. Use the arrow keys to choose.`;
 
   return (
     <div
@@ -214,7 +214,7 @@ export function SearchCombobox<T>(p: SearchComboboxProps<T>) {
         {!searching ? <p className="m-0 px-3 py-2.5 text-sm text-quiet">Type {minQuery} letters to search.</p> : !ready ? <p className="m-0 px-3 py-2.5 text-sm text-quiet">Searching…</p> : null}
         {ready && problem ? <p className="m-0 px-3 py-2.5 text-sm font-medium text-status-danger">{problem}</p> : null}
         {ready && !problem && items.length === 0 ? <p className="m-0 px-3 py-2.5 text-sm text-quiet">{p.noMatchText ?? 'No match.'}</p> : null}
-        {ready && more ? <p className="m-0 border-t border-line px-3 py-2 text-sm text-quiet">More found. Type more to narrow the list.</p> : null}
+        {ready && more ? <p className="m-0 border-t border-line px-3 py-2 text-sm text-quiet">More found, so type more to narrow the list.</p> : null}
         {p.footer ? <div className="border-t border-line p-1">{p.footer}</div> : null}
       </div>
     </div>

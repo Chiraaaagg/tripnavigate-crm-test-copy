@@ -55,15 +55,15 @@ export const SETTINGS_CATEGORY_LABEL: Record<SettingsCategory, string> = {
 export const SETTINGS_AREA_LINE: Record<SettingsCategory, string> = {
   // Declutter (DC6, 3 Dec 2026): one line. The approval and the record are said in each change dialog.
   overview: 'Changes here affect every branch.',
-  people: 'Staff accounts, sign-in recovery, their roles and branches, and extra access to deals.',
+  people: 'Staff accounts, authenticator reset, roles, branches and extra access to Deals.',
   company: 'Company details printed on bills, and the branches.',
   money: 'Receipt and cash limits, and which payment modes Accounts can record.',
-  accounts: 'Customer documents and refunds switches, the Tally export, Tally ledger mapping and who owns Tally exceptions.',
-  bitrix: 'How the CRM reads from Bitrix: status, which deals and leads come in, and the Bitrix switches.',
+  accounts: 'Bill and refund switches, Tally file, Tally mapping and Tally problem owners.',
+  bitrix: 'Bitrix status, incoming Deals and Leads, and the Bitrix switches.',
   features: 'Switch CRM features on or off for every branch.',
-  messages: 'The booking messages customers get by e-mail and WhatsApp. Every message is in English.',
-  imports: 'Hotels, customers and suppliers from a CSV file: check first, then import.',
-  health: 'Bookings, PDFs, e-mail alerts and Bitrix updates at a glance. Read only.',
+  messages: 'Booking messages customers get by email and WhatsApp. Every message is in English.',
+  imports: 'Import hotels, customers and suppliers from a CSV file. Check first, then import.',
+  health: 'Bookings, PDFs, email alerts and Bitrix updates, read only.',
 };
 
 /**
@@ -238,7 +238,7 @@ const listText = (items: string[]) => (items.length <= 1 ? (items[0] ?? '') : `$
 
 export const OVERVIEW_TEXT = {
   unknownState: 'Not known',
-  unknownLine: 'Could not be read just now. Open the area to check; this is not the same as Off.',
+  unknownLine: 'Not known is not Off, so open the area to check.',
 } as const;
 
 const UNKNOWN_ROW: Pick<OverviewRowVM, 'state' | 'text'> = { state: { tone: 'unknown', label: OVERVIEW_TEXT.unknownState }, text: OVERVIEW_TEXT.unknownLine };
@@ -274,7 +274,7 @@ function rowFor(category: SettingsCategory, facts: OverviewFacts): Pick<Overview
       if (f === undefined) return none();
       if (f === 'unknown' || f.autoSync === 'unknown') return UNKNOWN_ROW;
       return f.autoSync === 'on'
-        ? { state: { tone: 'ok', label: 'Receiving deals' }, text: 'Deals and leads come in from Bitrix automatically.' }
+        ? { state: { tone: 'ok', label: 'Receiving Deals' }, text: 'Deals and Leads come in from Bitrix automatically.' }
         : { state: { tone: 'off', label: 'Off' }, text: 'Deals do not come in from Bitrix automatically.' };
     }
     case 'features': {
@@ -288,17 +288,17 @@ function rowFor(category: SettingsCategory, facts: OverviewFacts): Pick<Overview
       const f = facts.messages;
       if (f === undefined) return none();
       if (f === 'unknown') return UNKNOWN_ROW;
-      const pilot = f.pilotOnly ? `pilot list on (${plural(f.pilotDeals, 'Deal')})` : 'every Deal';
+      const pilot = f.pilotOnly ? `trial list on (${plural(f.pilotDeals, 'Deal')})` : 'every Deal';
       const keys = f.keysMissing > 0 ? ` · ${plural(f.keysMissing, 'sending key')} not saved yet` : '';
-      return { state: f.keysMissing > 0 ? { tone: 'attention', label: 'Set-up not finished' } : { tone: 'info', label: `${f.on} of ${f.total} on` }, text: `${f.company ? `${f.company}: ` : ''}${f.on} of ${f.total} on · ${pilot}${keys}` };
+      return { state: f.keysMissing > 0 ? { tone: 'attention', label: 'Setup not finished' } : { tone: 'info', label: `${f.on} of ${f.total} on` }, text: `${f.company ? `${f.company}: ` : ''}${f.on} of ${f.total} on · ${pilot}${keys}` };
     }
     case 'health': {
       const f = facts.health;
       if (f === undefined) return none();
       if (f === 'unknown' || f.realBooking === 'unknown') return UNKNOWN_ROW;
       return f.realBooking === 'on'
-        ? { state: { tone: 'ok', label: 'Real bookings on' }, text: 'Bookings go to suppliers for real.' }
-        : { state: { tone: 'off', label: 'Real bookings off' }, text: 'Bookings are recorded but not sent to suppliers for real.' };
+        ? { state: { tone: 'ok', label: 'Bookings on' }, text: 'Bookings go to suppliers for real.' }
+        : { state: { tone: 'off', label: 'Bookings off' }, text: 'Bookings are recorded but not sent to suppliers for real.' };
     }
     default:
       return none();
@@ -323,7 +323,7 @@ export const SETTINGS_LAST_AREA_KEY = 'tn.settings.lastArea';
 
 /** Shown when no identity-verification method is approved (recovery cannot finish). */
 export const STAFF_NO_METHOD_TEXT =
-  'No identity-verification method has been approved yet; recovery cannot be completed in this environment.';
+  'No identity check method is approved yet, so the reset cannot finish here.';
 
 export type PeopleSection = 'staff' | 'access' | 'roles';
 /** Staff page views: the list (default) or the read-only Roles and branches list. `?tab=` values. */
@@ -358,12 +358,12 @@ export function staffFailureWords(code: string | null | undefined, service: 'mai
   const c = (code ?? '').toLowerCase();
   const who = service === 'mail' ? 'The mail service' : 'The sign-in service';
   if (!c) return `${who} gave no reason.`;
-  if (c === 'recipient_unavailable') return 'The CRM could not read this person’s work e-mail address.';
-  if (c === 'recipient_not_allowed') return 'This CRM is not allowed to e-mail that address.';
+  if (c === 'recipient_unavailable') return 'The CRM could not read this person’s work email address.';
+  if (c === 'recipient_not_allowed') return 'This CRM is not allowed to email that address.';
   if (c === 'provider_outcome_unknown') return `${who} did not answer, so it is not known whether it worked.`;
-  if (c === 'invalid_deletion_plan' || c.startsWith('plan_lookup')) return 'The list of authenticators to remove did not match this recovery.';
-  if (c.includes('rate_limit') || c.endsWith(':429')) return `${who} refused because too many requests came in a short time. Wait a few minutes, then retry.`;
-  if (/:5\d\d$/.test(c) || c.includes('unavailable') || c.includes('timeout')) return `${who} was not available. Retry in a few minutes.`;
+  if (c === 'invalid_deletion_plan' || c.startsWith('plan_lookup')) return 'The list of authenticators to remove did not match this reset.';
+  if (c.includes('rate_limit') || c.endsWith(':429')) return `${who} got too many requests. Wait a few minutes, then try again.`;
+  if (/:5\d\d$/.test(c) || c.includes('unavailable') || c.includes('timeout')) return `${who} was not available. Try again in a few minutes.`;
   if (c.includes('smtp') || c.includes('reject')) return `${who} refused the message.`;
   return `${who} refused the request.`;
 }

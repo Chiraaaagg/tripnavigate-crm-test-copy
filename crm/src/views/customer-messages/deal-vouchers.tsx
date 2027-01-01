@@ -37,7 +37,7 @@ type VoucherHotel = DealHotelVoucherRow;
 
 /** Why "Send to customer" is closed, per database gate code (contract 10.3). */
 export const HV_GATE_TEXT: Record<HvGateCode, string> = {
-  balance_due: 'Balance still due. The voucher can be sent when the Deal is fully paid.',
+  balance_due: 'Voucher can be sent once the Deal is fully paid.',
   payment_to_check: 'A payment is waiting for Accounts to check.',
   cheque_not_cleared: 'A cheque has not cleared yet.',
   not_approved: 'Accounts has not approved this package yet.',
@@ -59,23 +59,23 @@ export const HV_CARD_TEXT = {
    * here: the line is true for both.
    */
   noneReady: 'Purchase has not marked a voucher ready yet.',
-  sendFailed: 'The last send failed. Use “Send again” on the Messages to customer card.',
-  reopened: 'Purchase reopened this hotel booking. The voucher can be sent once the supplier confirms it again.',
-  notSender: 'Only the Deal’s Sales person or the branch Manager sends vouchers.',
-  messageOff: 'The hotel voucher message is switched Off in Settings. Nothing was sent.',
-  alreadySent: 'These vouchers were already sent. Nothing was sent again. “Send again” is on the Messages to customer card.',
+  sendFailed: 'The last send failed. Use “Resend” on the Messages to customer card.',
+  reopened: 'Purchase reopened this hotel booking. The voucher can be sent once the supplier confirms again.',
+  notSender: 'Only the Sales owner or Manager sends vouchers.',
+  messageOff: 'Voucher message is off in Settings. Nothing was sent.',
+  alreadySent: 'These vouchers were already sent. Nothing was sent again. Resend is on the Messages to customer card.',
   // Nothing went out (migration 20261221000300 reasons; owner's picture review list).
   notDeliverable: VOUCHER_SEND_TEXT.not_deliverable,
   notQueued: VOUCHER_SEND_TEXT.failed,
-  queued: 'Queued for the customer. The state of each voucher shows below.',
-  quietHours: 'Queued. It goes out at 8:00 in the morning.',
-  loadError: 'The hotel vouchers could not be loaded just now. Nothing was changed. Reload the page.',
+  queued: 'Waiting to send to the customer. Each voucher\'s status shows below.',
+  quietHours: 'Waiting to send. It goes at 8:00 in the morning.',
+  loadError: 'Hotel vouchers did not load, and nothing changed. Reload the page.',
   open: 'Open',
 } as const;
 
 /** "Send 2 hotel vouchers to the customer by e-mail and WhatsApp?" */
 export function hvConfirmTitle(n: number): string {
-  return `Send ${n} hotel ${n === 1 ? 'voucher' : 'vouchers'} to the customer by e-mail and WhatsApp?`;
+  return `Send ${n} hotel ${n === 1 ? 'voucher' : 'vouchers'} to the customer by email and WhatsApp?`;
 }
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'] as const;
@@ -112,7 +112,7 @@ export function sentLine(sentAt: string | null | undefined, emailState: ChannelS
   const t = Date.parse(sentAt);
   if (Number.isNaN(t)) return null;
   const when = `${DAY.format(t)}, ${TIME.format(t)}`;
-  return emailState === 'sent' ? `Sent by e-mail on ${when}` : `Sent on ${when}`;
+  return emailState === 'sent' ? `Sent by email on ${when}` : `Sent on ${when}`;
 }
 
 /** "18 Dec" for a timestamp, in India time. */
@@ -286,7 +286,7 @@ export function DealHotelVouchersCard({
         ))}
       </ul>
       {closed === undefined ? null : closed !== null || !action ? (
-        <BlockedButton label={HV_CARD_TEXT.button} reason={closed ?? 'Not available to you.'} variant="primary" />
+        <BlockedButton label={HV_CARD_TEXT.button} reason={closed ?? 'No access'} variant="primary" />
       ) : (
         <span className="inline-flex max-w-full flex-col items-start gap-2">
           <Button ref={opener} type="button" variant="primary" size="sm" className="h-auto min-h-8 max-w-full py-1 whitespace-normal text-left" aria-haspopup="dialog" onClick={() => setOpen(true)}>

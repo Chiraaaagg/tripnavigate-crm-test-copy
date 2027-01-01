@@ -28,21 +28,21 @@ import { SettingsSectionHeading } from './settings-frame';
 export const MONEY_RULES_TEXT = {
   title: 'Money rules',
   line: 'Limits for receipts and cash at {company}. Each change is a new version with a reason.',
-  current: 'Current policy',
+  current: 'Current rules',
   inForce: 'Version {n} in force',
   since: 'Since {at}.',
   receiptMax: 'Largest single receipt',
   cashPayerDay: 'Cash per payer per day',
   cashTrip: 'Cash per trip',
   cashOff: 'Cash off (₹0.00)',
-  ceilings: 'Legal ceilings',
-  ceilingsLine: 'Set by the owner after the CA confirms the law. Read only here; policy values must stay within them.',
+  ceilings: 'Legal limits',
+  ceilingsLine: 'Set by the owner after the CA confirms the law. Read only here, and money rules must stay within them.',
   cashCeiling: 'Cash limit ceiling',
   receiptCeiling: 'Receipt maximum ceiling',
-  change: 'Change the policy',
-  changeLine: 'Creates a new version; earlier versions and every recorded receipt stay unchanged.',
-  readOnly: 'You can read this policy but not change it.',
-  readOnlyWho: 'Only a Super Admin who does not also hold the Accounts role can change it.',
+  change: 'Change rules',
+  changeLine: 'Makes a new version. Earlier versions and recorded receipts stay unchanged.',
+  readOnly: 'You can read these rules but not change them.',
+  readOnlyWho: 'Only a Super Admin without the Accounts role can change it.',
   scheduled: 'Scheduled changes',
   modes: 'Payment modes',
   history: 'History',
@@ -141,7 +141,7 @@ export function MoneyRulesView({
       {page.scheduled.length > 0 ? (
         <section className="fin-card" aria-labelledby="pol-scheduled">
           <h3 id="pol-scheduled">{MONEY_RULES_TEXT.scheduled}</h3>
-          <ol className="cost-timeline" aria-label="Scheduled policy versions">
+          <ol className="cost-timeline" aria-label="Scheduled money rules versions">
             {page.scheduled.map((v) => (
               <VersionStep key={v.versionNo} v={v} tag="scheduled" />
             ))}
@@ -166,7 +166,7 @@ export function MoneyRulesView({
       ) : null}
 
       <Fold summary={MONEY_RULES_TEXT.history} meta={versions === 1 ? '1 version' : `${versions} versions`} id="pol-history">
-        <ol className="cost-timeline" aria-label="Policy versions, newest first">
+        <ol className="cost-timeline" aria-label="Money rules versions, newest first">
           <VersionStep v={page.current} tag="current" />
           {history.map((v) => (
             <VersionStep key={v.versionNo} v={v} tag="past" />

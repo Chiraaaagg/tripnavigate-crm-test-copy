@@ -96,7 +96,7 @@ async function shot(page: Page, name: string, at?: Locator) {
   await page.screenshot({ path: `${SHOTS}/${name}.png`, fullPage: !at });
 }
 
-const moveForm = (page: Page) => page.getByRole('form', { name: 'Move this booked work' });
+const moveForm = (page: Page) => page.getByRole('form', { name: 'Move booked work' });
 
 for (const state of STATES) {
   test(`${state}: axe clean, one h1, no sideways scroll at 1280 and 375 px and at 200 % zoom`, async ({ page }) => {
@@ -124,10 +124,10 @@ test('move booked work: labels, keyboard order, and a short reason is named besi
   await open(page, 'b1r1-purchase-move');
   const form = moveForm(page);
   const to = form.getByLabel('Move to');
-  const reason = form.getByLabel('Why are you moving this work?');
-  const submit = form.getByRole('button', { name: 'Move this booked work' });
+  const reason = form.getByLabel('Reason for moving');
+  const submit = form.getByRole('button', { name: 'Move booked work' });
   await expect(to).toHaveAccessibleDescription(/Everything recorded stays\./);
-  await expect(reason).toHaveAccessibleDescription('10 to 300 characters. Staff who review the history can read it.');
+  await expect(reason).toHaveAccessibleDescription('10 to 300 characters, and staff who check History can read it.');
 
   await to.focus();
   expect(await focusVisible(page)).toBe(true);
@@ -158,7 +158,7 @@ test('move booked work: labels, keyboard order, and a short reason is named besi
 
 test('move booked work: with no colleague the card says so and has no form', async ({ page }) => {
   await open(page, 'b1r1-purchase-move-nobody');
-  await expect(page.getByRole('heading', { name: 'Move this booked work' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Move booked work' })).toBeVisible();
   await expect(page.getByText('No other active Purchase colleague can take this task.')).toBeVisible();
   await expect(moveForm(page)).toHaveCount(0);
 });
@@ -166,10 +166,10 @@ test('move booked work: with no colleague the card says so and has no form', asy
 test('a change waits: the confirmation is unavailable and names the change', async ({ page }) => {
   await open(page, 'b1r1-purchase-change-waiting');
   const part = page.locator('#purchase-next-confirmation');
-  const button = part.getByRole('button', { name: 'Record supplier confirmation' });
+  const button = part.getByRole('button', { name: 'Add supplier confirmation' });
   await expect(button).toHaveAttribute('aria-disabled', 'true');
   await expect(button).toHaveAccessibleDescription(
-    'Change CR-2026-000001 to this booking is approved and not finished yet. Confirm this service after the change is applied or withdrawn.',
+    'Change CR-2026-000001 is approved but not finished. Confirm this service after it is applied or withdrawn.',
   );
   await button.focus();
   expect(await focusVisible(page)).toBe(true);
@@ -183,8 +183,8 @@ for (const state of ['b1r1-purchase-after-change', 'b1r1-purchase-request-queued
     await expect(page.locator('#supplier-ref')).toHaveCount(0);
     await expect(page.locator('#purchase-next-confirmation')).toHaveCount(0);
     await expect(main.getByText(/^\s*Booking request (marked as sent|sending…)/)).toBeVisible();
-    await expect(main.getByRole('button', { name: 'Record supplier confirmation' })).toHaveAccessibleDescription(REQUEST_FIRST);
-    await expect(page.locator('#purchase-next-booking-request').getByRole('button', { name: 'Send booking request again' })).toBeVisible();
+    await expect(main.getByRole('button', { name: 'Add supplier confirmation' })).toHaveAccessibleDescription(REQUEST_FIRST);
+    await expect(page.locator('#purchase-next-booking-request').getByRole('button', { name: 'Resend booking request' })).toBeVisible();
     await expect(main.locator('a[href$="#purchase-next-booking-request"]')).toHaveCount(1);
   });
 }
@@ -197,27 +197,27 @@ test('a request that could not be sent: the first request is offered, as before'
 
 test('a request sent and nothing missing: the confirmation form is there, as before', async ({ page }) => {
   await open(page, 'pb-task-work-go-ahead-given');
-  const confirm = page.locator('#purchase-next-confirmation').getByRole('button', { name: 'Record supplier confirmation', exact: true });
+  const confirm = page.locator('#purchase-next-confirmation').getByRole('button', { name: 'Add supplier confirmation', exact: true });
   await expect(confirm).toBeEnabled();
   await expect(confirm).not.toHaveAttribute('aria-disabled', 'true');
   await expect(page.locator('#purchase-next-booking-request')).toHaveCount(0);
   await expect(page.getByText(REQUEST_FIRST)).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Send booking request again' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Resend booking request' })).toBeVisible();
   await confirm.click();
   await expect(page.getByRole('dialog').getByLabel('Supplier confirmation reference')).toBeVisible();
 });
 
 test('move finished flights: the drawer opens and closes by keyboard; wrong fields are named and the first takes the focus', async ({ page }) => {
   await open(page, 'b1r1-flight-move');
-  await expect(page.getByRole('button', { name: 'Move to another colleague' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Move to colleague' })).toHaveCount(0);
   const trigger = page.getByRole('button', { name: 'Move finished flights' });
   await trigger.focus();
   expect(await focusVisible(page)).toBe(true);
   await page.keyboard.press('Enter');
-  const drawer = page.getByRole('dialog', { name: 'Move these finished flights' });
+  const drawer = page.getByRole('dialog', { name: 'Move finished flights' });
   await expect(drawer).toBeVisible();
   await expect(drawer).toHaveAccessibleDescription(
-    'All finished flights of this Deal move together. The new colleague can then enter airline charges and take new flights of this Deal.',
+    'All finished flights of this Deal move to the new colleague.',
   );
   await settled(page);
   for (const width of [1280, 375]) {
@@ -228,13 +228,13 @@ test('move finished flights: the drawer opens and closes by keyboard; wrong fiel
   }
   const to = drawer.getByLabel('Move to');
   const reason = drawer.getByLabel('Reason');
-  await drawer.getByRole('button', { name: 'Move the flights' }).click();
+  await drawer.getByRole('button', { name: 'Move flights' }).click();
   await expect(to).toBeFocused();
   await expect(drawer.getByText('Choose a Flight colleague.')).toBeVisible();
   await expect(drawer.getByText(SHORT_REASON)).toBeVisible();
   await to.selectOption({ label: 'Synthetic Flight Colleague' });
   await reason.fill('Too short');
-  await drawer.getByRole('button', { name: 'Move the flights' }).click();
+  await drawer.getByRole('button', { name: 'Move flights' }).click();
   await expect(reason).toBeFocused();
   await expect(drawer.getByText('Choose a Flight colleague.')).toHaveCount(0);
   for (const width of [1280, 375]) {
@@ -253,5 +253,5 @@ test('move finished flights: the drawer opens and closes by keyboard; wrong fiel
 test('the bell shows the new holder’s notice and the kind the app now knows', async ({ page }) => {
   await open(page, 'b1r1-notices-bell');
   await expect(page.getByText('SYN-JOD-206 purchase work is now yours').first()).toBeVisible();
-  await expect(page.getByText('Example Lake Hotel · Udaipur was moved to another person by the Manager.').first()).toBeVisible();
+  await expect(page.getByText('Manager moved Example Lake Hotel · Udaipur to someone else.').first()).toBeVisible();
 });

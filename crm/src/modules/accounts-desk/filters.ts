@@ -178,7 +178,7 @@ export const REFERENCE_TYPE_HINT: Record<ReferenceType, string> = {
   supplier_payment: 'Looking for supplier payment number',
   deal: 'Looking for every record of this Deal',
   ticket_number: 'Looking for ticket number',
-  pnr: 'Looking for PNR (every Deal with it is listed), bill number or visa reference',
-  document_or_reference: 'Looking for supplier bill number, visa reference or GST invoice reference',
+  pnr: 'Searching PNR, bill number or visa reference. A PNR lists every Deal with it.',
+  document_or_reference: 'Searching supplier invoice number, visa reference or GST invoice number',
   empty: 'Exact match only. Type a full reference.',
 };

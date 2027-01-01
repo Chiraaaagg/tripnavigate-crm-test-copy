@@ -22,7 +22,7 @@ export function BookingChangeSwitches({
         Switches (Super Admin)
       </h3>
       <p className="m-0 text-sm text-copy">
-        Changes after confirmation: <strong>{changesEnabled ? 'on' : 'off'}</strong> · Adding or removing services: <strong>{serviceChangesEnabled ? 'on' : 'off'}</strong>. They apply to every Deal.
+        Changes: <strong>{changesEnabled ? 'on' : 'off'}</strong> · Add or remove services: <strong>{serviceChangesEnabled ? 'on' : 'off'}</strong>, for every Deal.
       </p>
       <div className="flex flex-wrap items-start gap-3">
         <DialogAction
@@ -30,8 +30,8 @@ export function BookingChangeSwitches({
           title={changesEnabled ? 'Switch changes after confirmation off?' : 'Switch changes after confirmation on?'}
           description={
             changesEnabled
-              ? 'Nobody can ask for a new change. Changes already in progress can still be finished or withdrawn.'
-              : 'Sales owners can ask for a change after a supplier confirmed; the branch Manager approves it. Turn it on only after the owner approved it.'
+              ? 'Nobody can ask for a new change. Changes in progress can still be finished or withdrawn.'
+              : 'Sales owners ask for a change after a supplier confirmed, and the Manager approves. Switch on only after the owner approves.'
           }
           primaryLabel={changesEnabled ? 'Switch off' : 'Switch on'}
           pendingLabel="Saving…"
@@ -43,12 +43,12 @@ export function BookingChangeSwitches({
           <ReasonField id="cr-switch-reason" />
         </DialogAction>
         <DialogAction
-          buttonLabel={serviceChangesEnabled ? 'Switch adding or removing services off' : 'Switch adding or removing services on'}
+          buttonLabel={serviceChangesEnabled ? 'Switch services off' : 'Switch services on'}
           title={serviceChangesEnabled ? 'Switch adding or removing services off?' : 'Switch adding or removing services on?'}
           description={
             serviceChangesEnabled
-              ? 'Nobody can ask to add or remove a service. Requests already in progress can still be finished or withdrawn.'
-              : 'Sales owners can ask to add or remove a service; the branch Manager approves each request. Turn it on only after the owner approved it.'
+              ? 'Nobody can ask to add or remove a service. Requests in progress can still be finished or withdrawn.'
+              : 'Sales owners ask to add or remove a service, and the Manager approves. Switch on only after the owner approves.'
           }
           primaryLabel={serviceChangesEnabled ? 'Switch off' : 'Switch on'}
           pendingLabel="Saving…"

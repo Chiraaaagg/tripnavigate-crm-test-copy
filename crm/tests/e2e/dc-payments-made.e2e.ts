@@ -113,7 +113,7 @@ test.describe('Payments made card', () => {
     // The badge says it; the old empty line was removed (fixes-desks, Payments made).
     await expect(c).not.toContainText('No payment recorded yet.');
     await expect(c.getByRole('list', { name: 'Payments made' })).toHaveCount(0);
-    await expect(c.getByRole('button', { name: 'Record a payment made' })).toBeEnabled();
+    await expect(c.getByRole('button', { name: 'Record payment made' })).toBeEnabled();
     // The Work tab jump links lead to the card.
     await expect(page.getByRole('main').getByRole('link', { name: 'Payments', exact: true })).toHaveAttribute('href', '#work-payments');
   });
@@ -146,16 +146,16 @@ test.describe('Payments made card', () => {
     const c = card(page);
     await expect(c).toContainText('Cancelled');
     await expect(c).toContainText('Reason: Recorded on the wrong service (synthetic).');
-    const voidSummary = c.locator('summary', { hasText: 'Cancel this entry' });
+    const voidSummary = c.locator('summary', { hasText: 'Cancel entry' });
     await expect(voidSummary).toHaveCount(1);
     await voidSummary.click();
-    const form = c.getByRole('form', { name: /^Cancel this entry:/ });
-    await form.getByRole('button', { name: 'Cancel this entry' }).click();
+    const form = c.getByRole('form', { name: /^Cancel entry:/ });
+    await form.getByRole('button', { name: 'Cancel entry' }).click();
     // Too short: the reason is required (10 to 300 characters) and gets the focus.
     const reason = form.getByLabel('Why is this entry cancelled?');
     await expect(reason).toBeFocused();
     await reason.fill('Entered twice by mistake (synthetic).');
-    await form.getByRole('button', { name: 'Cancel this entry' }).click();
+    await form.getByRole('button', { name: 'Cancel entry' }).click();
     await expect(form.getByRole('status')).toContainText('Entry cancelled.');
   });
 
@@ -167,7 +167,7 @@ test.describe('Payments made card', () => {
 
   test('switch Off: the holder sees the button disabled with one plain line', async ({ page }) => {
     await open(page, 'dc-pm-purchase-switch-off');
-    const button = card(page).getByRole('button', { name: 'Record a payment made' });
+    const button = card(page).getByRole('button', { name: 'Record payment made' });
     await expect(button).toBeDisabled();
     await expect(button).toHaveAttribute('aria-disabled', 'true');
     await expect(button).toHaveAccessibleDescription('Recording payments made is not switched on yet.');
@@ -175,15 +175,15 @@ test.describe('Payments made card', () => {
     await button.focus();
     await expect(button).toBeFocused();
     await page.keyboard.press('Enter');
-    await expect(page.getByRole('dialog', { name: 'Record a payment made' })).toHaveCount(0);
+    await expect(page.getByRole('dialog', { name: 'Record payment made' })).toHaveCount(0);
   });
 
   test('not the holder (branch Manager): reads the entries, no button, no cancel', async ({ page }) => {
     await open(page, 'dc-pm-purchase-not-holder');
     const c = card(page);
     await expect(c).toContainText('Part paid');
-    await expect(c.getByRole('button', { name: 'Record a payment made' })).toHaveCount(0);
-    await expect(c.locator('summary', { hasText: 'Cancel this entry' })).toHaveCount(0);
+    await expect(c.getByRole('button', { name: 'Record payment' })).toHaveCount(0);
+    await expect(c.locator('summary', { hasText: 'Cancel entry' })).toHaveCount(0);
   });
 
   test('a failed read says so in one line and is never "nothing paid"', async ({ page }) => {
@@ -205,7 +205,7 @@ test.describe('Payments made card', () => {
 
   test('the Deal’s other Purchase services are tabs; the current one is marked', async ({ page }) => {
     await open(page, 'dc-pm-purchase-services');
-    const tabs = page.getByRole('navigation', { name: /^Purchase services in/ });
+    const tabs = page.getByRole('navigation', { name: /^Services in/ });
     await expect(tabs.getByRole('link')).toHaveCount(2);
     await expect(tabs.getByRole('link', { name: /Synthetic Fort Retreat, Jaisalmer/ })).toHaveAttribute('aria-current', 'page');
     await expect(tabs.getByRole('link', { name: /Jodhpur to Jaisalmer coach/ })).toContainText('confirmed');
@@ -215,10 +215,10 @@ test.describe('Payments made card', () => {
 test.describe('Record a payment made (drawer)', () => {
   test('keyboard: the button opens the drawer, the first field is reachable, Escape closes it and focus returns', async ({ page }) => {
     await open(page, 'dc-pm-purchase-part-paid');
-    const trigger = card(page).getByRole('button', { name: 'Record a payment made' });
+    const trigger = card(page).getByRole('button', { name: 'Record payment made' });
     await trigger.focus();
     await page.keyboard.press('Enter');
-    const drawer = page.getByRole('dialog', { name: 'Record a payment made' });
+    const drawer = page.getByRole('dialog', { name: 'Record payment made' });
     await expect(drawer).toBeVisible();
     await expect(drawer).toContainText('Hotel · SYN-JOD-547');
     await expect(drawer).toContainText('Records a payment already made. The CRM does not send money.');
@@ -231,7 +231,7 @@ test.describe('Record a payment made (drawer)', () => {
 
   test('pre-checks: missing amount, date, how and proof are marked and the first gets the focus; "₹100" is refused and stays typed', async ({ page }) => {
     await open(page, 'dc-pm-purchase-drawer');
-    const drawer = page.getByRole('dialog', { name: 'Record a payment made' });
+    const drawer = page.getByRole('dialog', { name: 'Record payment made' });
     await settled(page);
     await drawer.getByRole('button', { name: 'Save payment' }).click();
     const amount = drawer.getByLabel('Amount (₹)');
@@ -246,7 +246,7 @@ test.describe('Record a payment made (drawer)', () => {
 
   test('"Someone else" asks for the name; a payment with a reference and no file saves', async ({ page }) => {
     await open(page, 'dc-pm-purchase-drawer');
-    const drawer = page.getByRole('dialog', { name: 'Record a payment made' });
+    const drawer = page.getByRole('dialog', { name: 'Record payment made' });
     await settled(page);
     await drawer.getByLabel('Paid to').selectOption({ label: 'Someone else (type the name below)' });
     await drawer.getByLabel('Amount (₹)').fill('25000');
@@ -254,7 +254,7 @@ test.describe('Record a payment made (drawer)', () => {
     await drawer.getByLabel('How it was paid').selectOption({ label: 'UPI' });
     await drawer.getByLabel('Reference').fill('SYNUPI9999');
     await drawer.getByRole('button', { name: 'Save payment' }).click();
-    const name = drawer.getByLabel('Name, if not in the list');
+    const name = drawer.getByLabel('Name (if not listed)');
     await expect(name).toBeFocused();
     await name.fill('Example Local Driver (synthetic)');
     await drawer.getByRole('button', { name: 'Save payment' }).click();
@@ -263,14 +263,14 @@ test.describe('Record a payment made (drawer)', () => {
 
   test('a refusal from the database marks its field, keeps what was typed and is announced', async ({ page }) => {
     await open(page, 'dc-pm-purchase-drawer-refused');
-    const drawer = page.getByRole('dialog', { name: 'Record a payment made' });
+    const drawer = page.getByRole('dialog', { name: 'Record payment made' });
     await settled(page);
     await drawer.getByLabel('Amount (₹)').fill('25000');
     await drawer.getByLabel('Paid on').fill(pastDay());
     await drawer.getByLabel('How it was paid').selectOption({ label: 'Bank transfer' });
     await drawer.getByLabel('Reference').fill('SYNUTR9999');
     await drawer.getByRole('button', { name: 'Save payment' }).click();
-    await expect(drawer.getByRole('alert')).toContainText('Enter the date it was paid: today or earlier.');
+    await expect(drawer.getByRole('alert')).toContainText('Type the date it was paid: today or earlier.');
     await expect(drawer.getByLabel('Paid on')).toHaveAttribute('aria-invalid', 'true');
     await expect(drawer.getByLabel('Amount (₹)')).toHaveValue('25000');
     await expect(drawer.getByLabel('Reference')).toHaveValue('SYNUTR9999');
@@ -279,12 +279,12 @@ test.describe('Record a payment made (drawer)', () => {
 
   test('a proof file is uploaded first, then the payment is saved', async ({ page }) => {
     await open(page, 'dc-pm-purchase-drawer');
-    const drawer = page.getByRole('dialog', { name: 'Record a payment made' });
+    const drawer = page.getByRole('dialog', { name: 'Record payment made' });
     await settled(page);
     await drawer.getByLabel('Amount (₹)').fill('10000');
     await drawer.getByLabel('Paid on').fill(pastDay());
     await drawer.getByLabel('How it was paid').selectOption({ label: 'Cheque' });
-    await drawer.getByLabel('Proof of payment').setInputFiles({ name: 'synthetic-slip.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4\n% synthetic payment slip\n%%EOF\n') });
+    await drawer.getByLabel('Payment proof').setInputFiles({ name: 'synthetic-slip.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4\n% synthetic payment slip\n%%EOF\n') });
     await drawer.getByRole('button', { name: 'Save payment' }).click();
     await expect(drawer.getByRole('status')).toContainText('Payment recorded.');
   });

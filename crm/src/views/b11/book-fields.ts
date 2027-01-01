@@ -252,9 +252,9 @@ export const B11_DEPARTMENT: Record<BookServiceType, BookDepartment> = {
 };
 
 export const B11_DEPARTMENT_LABEL: Record<BookDepartment, string> = {
-  purchase: 'Purchase team',
-  flight: 'Flight team',
-  visa: 'Visa & Passport desk',
+  purchase: 'Purchase',
+  flight: 'Flight',
+  visa: 'Visa',
 };
 
 /** The contract derives identityRequired per traveller (visa, passport, or a flight on an international trip). */
@@ -405,7 +405,7 @@ export function tasksSentence(items: Pick<BookItem, 'serviceType'>[], visaLaunch
   if (parts.length === 0) return 'no tasks';
   const created = parts.filter((p) => !p.waiting);
   const waiting = parts.filter((p) => p.waiting);
-  const createdText = created.map((p) => `${p.count} ${p.count === 1 ? 'task' : 'tasks'} for the ${B11_DEPARTMENT_LABEL[p.department]}`).join(', ');
-  const waitingText = waiting.map((p) => `${p.count} visa or passport ${p.count === 1 ? 'service waits' : 'services wait'} for the Visa & Passport desk launch (no task yet)`).join('');
+  const createdText = created.map((p) => `${p.count} ${p.count === 1 ? 'task' : 'tasks'} for ${B11_DEPARTMENT_LABEL[p.department]}`).join(', ');
+  const waitingText = waiting.map((p) => `${p.count} visa or passport ${p.count === 1 ? 'service waits' : 'services wait'} for the Visa desk to start, no task yet`).join('');
   return [createdText || 'no tasks yet', waitingText].filter(Boolean).join('; ');
 }

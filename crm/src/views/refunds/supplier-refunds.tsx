@@ -69,7 +69,7 @@ export function SupplierRefundsList({
                 </Link>
               ) : null}
               <StatusBadge tone={done ? 'success' : BigInt(l.receivedPaise) > 0n ? 'info' : 'warning'} wrap>
-                {done ? 'All received' : BigInt(l.receivedPaise) > 0n ? 'Partly received' : 'Waiting for the refund'}
+                {done ? 'All received' : BigInt(l.receivedPaise) > 0n ? 'Partly received' : 'Waiting for refund'}
               </StatusBadge>
             </div>
             <dl className="m-0 grid grid-cols-2 gap-x-4 gap-y-1 sm:grid-cols-3">
@@ -101,13 +101,13 @@ export function SupplierRefundsList({
                     </StatusBadge>
                     {actions && rc.status === 'verified' && rc.canCancel !== false ? (
                       <DialogAction
-                        buttonLabel="Cancel this record"
-                        ariaLabel={`Cancel this record: ${inr(rc.amountPaise)} received ${dayText(rc.receivedOn)}`}
+                        buttonLabel="Cancel record"
+                        ariaLabel={`Cancel record: ${inr(rc.amountPaise)} received ${dayText(rc.receivedOn)}`}
                         buttonVariant="ghost"
                         blockedReason={off}
                         title="Cancel this supplier refund?"
-                        description="Use this when it was recorded by mistake. It stays in the history as cancelled; if it was exported to Tally it shows as changed since export."
-                        primaryLabel="Cancel the refund record"
+                        description="Use this when it was recorded by mistake. It stays in the history as cancelled."
+                        primaryLabel="Cancel record"
                         pendingLabel="Cancelling…"
                         danger
                         cancelLabel="Keep it"
@@ -117,7 +117,7 @@ export function SupplierRefundsList({
                         initialOpen={open?.key === rc.id && open.dialog === 'cancel'}
                         initialState={open?.key === rc.id && open.dialog === 'cancel' ? open.state : undefined}
                       >
-                        <ReasonField id={`srcancel-${rc.id}`} label="Why it is cancelled" />
+                        <ReasonField id={`srcancel-${rc.id}`} label="Reason for cancelling" />
                       </DialogAction>
                     ) : null}
                   </li>
@@ -131,8 +131,8 @@ export function SupplierRefundsList({
                 buttonLabel="Record refund received"
                 ariaLabel={`Record refund received from ${title}`}
                 blockedReason={off ?? (l.canRecord ? null : done ? 'All received.' : 'Not available for this line.')}
-                title={`Record a refund from ${title}`}
-                description="Enter what reached our account. You record and verify it in one step."
+                title={`Record refund from ${title}`}
+                description="Type what reached our account. You record and verify it in one step."
                 primaryLabel="Record and verify"
                 pendingLabel="Recording…"
                 action={actions.record}

@@ -320,7 +320,7 @@ export async function setTallyXmlAction(_prev: Prev<TallyXmlSettingResult>, form
     return { ok: true, data: result, message: TALLY_FILE_DONE_TEXT.xmlSwitched };
   } catch (error) {
     if (error instanceof AccountsDeskCommandError && error.code === 'invalid_input' && error.hint === 'companyName') {
-      return fail('invalid_input', values, F.companyName, 'Type the Tally company name exactly as it appears in TallyPrime (1 to 100 characters).');
+      return fail('invalid_input', values, F.companyName, 'Tally company name is wrong. Type it as in TallyPrime, 1 to 100 characters.');
     }
     return failFrom(error, values);
   }

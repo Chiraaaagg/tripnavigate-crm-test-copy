@@ -330,31 +330,31 @@ describe('refreshFromBitrixAction', () => {
 
   it('updated / unchanged: ok with the frozen data shape, and the book route is revalidated', async () => {
     expect(await act({ kind: 'updated', readAt: READ_AT })).toEqual({
-      ok: true, data: { outcome: 'updated', readAt: READ_AT }, message: 'Updated from Bitrix. The trip facts now match the Deal.',
+      ok: true, data: { outcome: 'updated', readAt: READ_AT }, message: 'Updated from Bitrix',
     });
     expect(revalidatePath).toHaveBeenCalledWith(`/app/deals/${DEAL_ID}/book`);
     expect(revalidatePath).toHaveBeenCalledWith('/app/deals/[id]/book', 'layout');
     const same = await act({ kind: 'unchanged', readAt: READ_AT });
     expect(same).toMatchObject({ ok: true, data: { outcome: 'unchanged', readAt: READ_AT } });
-    expect(same.message).toMatch(/^Checked Bitrix\. Nothing has changed/);
+    expect(same.message).toMatch(/^Checked Bitrix\. Nothing changed/);
     expect((await act({ kind: 'unchanged', readAt: null })).message).toMatch(/outside what the CRM copies/);
   });
 
   it('refusals carry the frozen BitrixRefreshRefusal codes and plain messages', async () => {
     const cases: Array<[RefreshDealOutcome, string, RegExp]> = [
-      [{ kind: 'too_soon', scope: 'deal', retryAfterSeconds: 14 }, 'refresh_too_soon', /refreshed a moment ago\. Try again in 14 seconds\./],
+      [{ kind: 'too_soon', scope: 'deal', retryAfterSeconds: 14 }, 'refresh_too_soon', /updated a moment ago\. Try again in 14 seconds\./],
       [{ kind: 'too_soon', scope: 'staff', retryAfterSeconds: 37 }, 'refresh_too_soon', /10 times in the last minute\. Try again in 37 seconds\./],
       [{ kind: 'switched_off' }, 'refresh_switched_off', /switched off/],
-      [{ kind: 'sync_paused' }, 'refresh_switched_off', /^Bitrix updates are paused by an admin, so this Deal cannot be refreshed now\.$/],
+      [{ kind: 'sync_paused' }, 'refresh_switched_off', /^A Super Admin paused Bitrix updates, so this Deal cannot update now\.$/],
       [{ kind: 'not_bitrix_deal' }, 'refresh_not_bitrix_deal', /did not come from Bitrix/],
       [{ kind: 'deal_removed' }, 'refresh_not_bitrix_deal', /no longer copied from Bitrix/],
       [{ kind: 'bitrix_deal_not_found' }, 'bitrix_deal_not_found', /cannot find this Deal/],
-      [{ kind: 'bitrix_unavailable', detail: 'provider' }, 'bitrix_unavailable', /did not answer just now/],
-      [{ kind: 'bitrix_unavailable', detail: 'partial' }, 'bitrix_unavailable', /part-way/],
-      [{ kind: 'bitrix_unavailable', detail: 'not_applied' }, 'bitrix_unavailable', /could not take these details/],
+      [{ kind: 'bitrix_unavailable', detail: 'provider' }, 'bitrix_unavailable', /Bitrix did not answer/],
+      [{ kind: 'bitrix_unavailable', detail: 'partial' }, 'bitrix_unavailable', /stopped answering/],
+      [{ kind: 'bitrix_unavailable', detail: 'not_applied' }, 'bitrix_unavailable', /could not use the details/],
       [{ kind: 'bitrix_unavailable', detail: 'not_configured' }, 'bitrix_unavailable', /not set up on this server/],
       [{ kind: 'bitrix_unavailable', detail: 'unconfirmed' }, 'bitrix_unavailable', /could not confirm/],
-      [{ kind: 'not_authorized' }, 'not_authorized', /can’t do this on this deal/],
+      [{ kind: 'not_authorized' }, 'not_authorized', /cannot do this on this Deal/],
       [{ kind: 'environment_unset' }, 'environment_unset', /not set up yet/],
     ];
     for (const [outcome, code, message] of cases) {

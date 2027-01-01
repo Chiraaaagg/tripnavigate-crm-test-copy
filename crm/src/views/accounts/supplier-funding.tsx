@@ -38,7 +38,7 @@ export function parseFundingTab(raw: string | string[] | undefined): AccountsFun
 }
 
 /** The ₹50,000 rule for company funding, said once on the page. */
-export const FUNDING_LIMIT_TEXT = 'Accounts approves company funding up to ₹50,000 on one Deal; above that, the branch Manager approves.';
+export const FUNDING_LIMIT_TEXT = 'Accounts approves company funding up to ₹50,000 on 1 Deal. Above that, the Manager approves.';
 
 const LOOK: Record<FundingStatus, { tone: 'warning' | 'info' | 'danger' | 'success'; icon: typeof Hourglass }> = {
   pending: { tone: 'warning', icon: Hourglass },
@@ -88,7 +88,7 @@ export function FundingItem({ row, actions, headingLevel = 2 }: { row: CompanyFu
           !!row.decidedAt && [row.status === 'returned' ? 'Returned' : 'Approved', `${whenText(row.decidedAt)} ${byText(row.decidedByName)}`],
           !!row.returnReason && ['Reason given', <span key="rr" className="whitespace-pre-wrap">{row.returnReason}</span>],
           !!row.recoveredAt && ['Recovered', `${whenText(row.recoveredAt)} ${byText(row.recoveredByName)}`],
-          !!row.recoveryNote && ['Recovery note', <span key="rn" className="whitespace-pre-wrap">{row.recoveryNote}</span>],
+          !!row.recoveryNote && ['Recovery remarks', <span key="rn" className="whitespace-pre-wrap">{row.recoveryNote}</span>],
         ]}
       />
       {row.canDecide || row.status === 'pending' ? (
@@ -103,10 +103,10 @@ export function FundingItem({ row, actions, headingLevel = 2 }: { row: CompanyFu
             reasonField={SM_FIELD.reason}
             requestIdField={SM_FIELD.requestId}
             approveLabel="Approve company funding"
-            help="The company pays this part before customer money arrives. The payment itself still needs its own approval and recording."
+            help="The company pays this part before customer money arrives. The payment still needs its own approval and recording."
             ret={{
-              title: `Return the company funding for ${row.paymentRefNo} to Purchase?`,
-              effect: `It goes back to ${row.requestedByName ?? 'the Purchase colleague'} with your reason. Nothing is approved or paid.`,
+              title: `Return funding for ${row.paymentRefNo} to Purchase?`,
+              effect: `Returns to ${row.requestedByName ?? 'the Purchase colleague'} with your reason, and nothing is approved or paid.`,
               confirmLabel: 'Return to Purchase',
             }}
             disabledReason={row.canDecide ? undefined : 'Another colleague decides this. Nobody approves their own request.'}
@@ -117,13 +117,13 @@ export function FundingItem({ row, actions, headingLevel = 2 }: { row: CompanyFu
         <DecisionPanel title="Customer money arrived">
           <SingleActionForm
             action={actions.recover}
-            label={`Mark company funding for ${row.paymentRefNo} recovered`}
+            label={`Mark funding ${row.paymentRefNo} recovered`}
             fields={{ [SM_FIELD.fundingId]: row.id, [SM_FIELD.expectedRowVersion]: row.rowVersion }}
             submitLabel="Mark recovered"
             pendingLabel="Saving…"
             variant="secondary"
             help="Only after the customer’s payment for this Deal is verified."
-            note={{ name: SM_FIELD.note, label: 'How it was recovered', hint: '10 to 500 characters, for example the verified receipt it came from.', min: 10, max: 500 }}
+            note={{ name: SM_FIELD.note, label: 'Recovery details', hint: '10 to 500 characters, for example the verified receipt it came from.', min: 10, max: 500 }}
           />
         </DecisionPanel>
       ) : null}
@@ -148,7 +148,7 @@ export function AccountsCompanyFundingPage({
       <PageHeader
         eyebrow="Accounts"
         title="Company funding"
-        description="Supplier payments the company pays before the customer’s money arrives. Once the customer’s payment is verified, mark the funding recovered."
+        description="Supplier payments the company makes before the customer's money arrives. Once the customer's payment is verified, mark the funding recovered."
       />
       <MoneyOutTabs viewer={sectionViewer} currentHref="/app/accounts/funding" />
       <ListTabs label="Company funding filters" basePath="/app/accounts/funding" current={tab} defaultTab="to_approve" tabs={FUNDING_TABS.map((key) => ({ key, label: TAB_LABEL[key], count: key === tab ? rows.length : undefined }))} />
@@ -161,8 +161,8 @@ export function AccountsCompanyFundingPage({
             tab === 'to_approve'
               ? 'No funding request is waiting for Accounts.'
               : tab === 'to_recover'
-                ? 'Approved funding appears here until customer money is verified and you mark it recovered.'
-                : 'Purchase asks for company funding from a payment request when customer money has not arrived.'
+                ? 'Approved funding stays here until marked recovered.'
+                : 'Purchase asks when customer money has not arrived.'
           }
         />
       ) : (

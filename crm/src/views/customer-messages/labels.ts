@@ -38,24 +38,24 @@ export const TYPE_WHEN: Record<MessageType, string> = {
   boarding_pass: 'When Flight uploads a boarding pass.',
   visa_status: 'When the visa result is recorded.',
   trip_reminder: '3 days and 1 day before the trip starts.',
-  refund_paid: 'When a refund payout is recorded.',
+  refund_paid: 'When a paid refund is recorded.',
   booking_changed: 'When an approved change is applied to the booking.',
 };
 
 /** Held back between 21:00 and 08:00 India time (LD5). */
 export const QUIET_HOURS_TYPES: readonly MessageType[] = ['booking_confirmed', 'hotel_voucher', 'visa_status', 'trip_reminder', 'booking_changed'];
 
-export const CHANNEL_LABEL: Record<Channel, string> = { email: 'E-mail', whatsapp: 'WhatsApp' };
+export const CHANNEL_LABEL: Record<Channel, string> = { email: 'Email', whatsapp: 'WhatsApp' };
 export const LANGUAGE_LABEL: Record<Language, string> = { en: 'English', hi: 'Hindi' };
 
 export const SKIP_REASON_TEXT: Record<SkipReason, string> = {
   test_deal: 'test Deal, nothing is sent',
-  not_in_pilot: 'this Deal is not on the pilot list',
+  not_in_pilot: 'this Deal is not on the trial list',
   no_contact: 'no confirmed contact for this channel',
   channel_off_on_deal: 'this channel is switched off on the Deal',
   opted_out: 'the customer replied STOP',
   trip_cancelled: 'the trip is cancelled',
-  change_in_progress: 'a booking change is in progress',
+  change_in_progress: 'booking change open',
   template_not_approved: 'WhatsApp has not approved this message text yet',
   file_missing: 'the file is missing',
   switched_off: 'this message was switched off before it was sent',
@@ -67,15 +67,20 @@ export const ERROR_TEXT: Record<SendErrorCode, string> = {
   provider_error: 'the provider had a problem',
   network: 'the connection failed',
   bad_response: 'the provider gave an unclear answer',
-  bounced: 'the e-mail address bounced',
+  bounced: 'the email address bounced',
   invalid_number: 'the number is not on WhatsApp',
   expired: 'the message expired before delivery',
-  unknown_outcome: 'no answer came from the provider',
+  unknown_outcome: 'no answer',
 };
 
 export interface StatusWord {
   label: string;
   tone: StatusTone;
+}
+
+/** The status without its reason, for a sentence: "failed", "skipped", "read". */
+export function messageStatusShort(row: Pick<CustomerMessageRow, 'status' | 'skipReason' | 'errorCode'>): string {
+  return messageStatusWord(row).label.split(/: | · /)[0]!.toLowerCase();
 }
 
 /** The status word of one message row (contract §15 screen 2). */
@@ -91,14 +96,14 @@ export function messageStatusWord(row: Pick<CustomerMessageRow, 'status' | 'skip
     case 'read':
       return { label: 'Read', tone: 'success' };
     case 'failed':
-      return { label: `Failed — ${row.errorCode ? ERROR_TEXT[row.errorCode] : 'reason not given'}`, tone: 'danger' };
+      return { label: `Failed: ${row.errorCode ? ERROR_TEXT[row.errorCode] : 'reason not given'}`, tone: 'danger' };
     case 'unknown':
       // Addendum L11: it may have reached the customer; never retried by itself.
-      return { label: 'Failed — check before sending again', tone: 'danger' };
+      return { label: 'Failed · check before resending', tone: 'danger' };
     case 'stopped':
-      return { label: `Stopped — ${row.skipReason ? SKIP_REASON_TEXT[row.skipReason] : 'the customer replied STOP'}`, tone: 'warning' };
+      return { label: `Stopped: ${row.skipReason ? SKIP_REASON_TEXT[row.skipReason] : 'customer replied STOP'}`, tone: 'warning' };
     case 'skipped':
-      return { label: `Skipped — ${row.skipReason ? SKIP_REASON_TEXT[row.skipReason] : 'reason not given'}`, tone: 'neutral' };
+      return { label: `Skipped: ${row.skipReason ? SKIP_REASON_TEXT[row.skipReason] : 'reason not given'}`, tone: 'neutral' };
   }
 }
 
@@ -115,12 +120,12 @@ export const SEND_STATE_WORD: Record<ChannelSendState, StatusWord> = {
   not_sent: { label: 'Not sent yet', tone: 'neutral' },
   waiting: { label: 'Waiting to send', tone: 'info' },
   sent: { label: 'Sent', tone: 'success' },
-  failed: { label: 'Could not be sent', tone: 'danger' },
+  failed: { label: 'Send failed', tone: 'danger' },
   off: { label: 'Off', tone: 'neutral' },
 };
 
 export const TEMPLATE_STATUS_WORD: Record<TemplateStatus, StatusWord> = {
-  not_submitted: { label: 'Not sent to WhatsApp yet', tone: 'neutral' },
+  not_submitted: { label: 'Not sent yet', tone: 'neutral' },
   submitted: { label: 'Waiting for WhatsApp', tone: 'info' },
   approved: { label: 'Approved by WhatsApp', tone: 'success' },
   rejected: { label: 'Rejected by WhatsApp', tone: 'danger' },

@@ -263,8 +263,8 @@ export const NOTICE_ERROR_TEXT: Record<NoticeErrorCode | 'session', string> = {
 
 /** Bell texts (section 9.4). */
 export const NOTICE_TEXT = {
-  outOfDate: 'Notices may be out of date — retrying',
-  couldNotSave: 'Could not save — try again',
+  outOfDate: 'Notices may be old. Trying again.',
+  couldNotSave: 'Save not confirmed. Try again.',
   empty: 'No notices',
   urgentLabel: 'Urgent',
   markAllRead: 'Mark all read',
@@ -275,14 +275,14 @@ export const NOTICE_TEXT = {
   soundOn: 'Sound on',
   soundOff: 'Sound off',
   testSound: 'Test sound',
-  soundUnlock: 'Click anywhere to turn sound back on',
-  soundLimits: 'Sound plays only while this browser is open on a computer and the browser allows it. It is not promised on phones.',
+  soundUnlock: 'Click anywhere to switch sound on.',
+  soundLimits: 'Sound needs an open computer browser.',
   // Accounts phase 2 (8.4, screen 13)
   popupsOn: 'Pop-ups on',
   popupsOff: 'Pop-ups off',
-  popupsBlocked: 'Blocked by this browser — allow notifications for this site in the browser settings',
+  popupsBlocked: 'Blocked by this browser. Allow notifications for this site in the browser settings.',
   popupsUnsupported: 'Not supported on this device',
-  popupsLimits: 'Pop-ups appear only for urgent notices, only while this browser is open and the CRM tab is not in front.',
+  popupsLimits: 'Alerts show only for urgent notices.',
 } as const;
 
 // ---------------------------------------------------------------------------
@@ -296,9 +296,9 @@ const DEPARTMENT_WORK: Record<NoticeDepartment, string> = { purchase: 'purchase'
 const TALLY_REFERENCE_KIND: Record<string, string> = {
   journal_entry: 'a receipt entry',
   supplier_payment: 'a supplier payment',
-  supplier_document: 'a supplier bill',
+  supplier_document: 'a supplier invoice',
   expense: 'an expense',
-  tally_gst_invoice: 'a GST invoice reference',
+  tally_gst_invoice: 'a GST invoice number',
 };
 
 function str(value: unknown): string | null {
@@ -322,11 +322,11 @@ export function noticeText(item: Pick<NoticeItemDTO, 'kind' | 'params' | 'dealRe
       return dep ? `${bx} ${DEPARTMENT_WORK[dep]} work is now yours` : `${bx} work is now yours`;
     case 'task_moved_away': {
       const service = str(p.serviceName)?.trim();
-      if (service) return `${service} was moved to another person by the Manager.`;
-      return dep ? `${bx} ${DEPARTMENT_WORK[dep]} work was moved to another person by the Manager.` : `${bx} work was moved to another person by the Manager.`;
+      if (service) return `Manager moved ${service} to someone else.`;
+      return dep ? `Manager moved ${bx} ${DEPARTMENT_WORK[dep]} work to someone else.` : `Manager moved ${bx} work to someone else.`;
     }
     case 'booking_changed':
-      return `${bx} booking changed — check the details`;
+      return `${bx} booking changed. Check the details.`;
     // Declutter DC0: Accounts approves or returns the package once (build contract, notice kinds).
     case 'review_returned':
       return `Accounts returned package ${bx}`;
@@ -335,15 +335,15 @@ export function noticeText(item: Pick<NoticeItemDTO, 'kind' | 'params' | 'dealRe
     case 'package_approved': {
       // params.status carries the number of hotels of the approved version; no amount.
       const hotels = status && /^[1-9][0-9]{0,2}$/.test(status) ? Number(status) : null;
-      if (hotels === 1) return 'Package approved. You may book the hotel.';
-      return hotels ? `Package approved. You may book all ${hotels} hotels.` : 'Package approved. You may book its hotels.';
+      if (hotels === 1) return 'Package approved. Book the hotel.';
+      return hotels ? `Package approved. Book all ${hotels} hotels.` : 'Package approved. Book its hotels.';
     }
     case 'supplier_confirmed':
       return `${bx} hotel confirmed by the supplier`;
     case 'task_completed':
       return dep ? `${bx} ${DEPARTMENT_WORK[dep]} work finished` : `${bx} work finished`;
     case 'trip_cancelled':
-      return `${bx} trip cancelled — stop new work`;
+      return `${bx} trip cancelled. Stop new work.`;
     case 'payment_reported':
       return `Payment reported on ${bx}`;
     case 'receipt_to_verify':
@@ -354,7 +354,7 @@ export function noticeText(item: Pick<NoticeItemDTO, 'kind' | 'params' | 'dealRe
       // PA (contract batch 3, 8.6): Accounts pays from the bank, then records it.
       return PA_NOTICE_TEXT.paymentToRecord(sp);
     case 'payment_to_verify':
-      return `Payment ${sp} recorded — verify it`;
+      return `Payment ${sp} recorded. Verify it.`;
     case 'payment_decided':
       return `Payment request ${sp} ${decided}`;
     case 'funding_to_approve':
@@ -363,78 +363,78 @@ export function noticeText(item: Pick<NoticeItemDTO, 'kind' | 'params' | 'dealRe
       // PA (contract batch 3, 8.6): Accounts (or the Manager) checks new bank details.
       return status === 'on_hold' ? PA_NOTICE_TEXT.bankToCheckOnHold : PA_NOTICE_TEXT.bankToCheck;
     case 'go_ahead_to_approve':
-      return `Go-ahead request on ${bx}`;
+      return `Package approval request on ${bx}`;
     case 'go_ahead_decided':
-      return `Go-ahead on ${bx} ${decided}`;
+      return `Package approval on ${bx} ${decided}`;
     case 'cost_over_budget':
-      return `Cost above budget on ${bx} waiting for you`;
+      return `${bx}: cost above budget, waiting for you.`;
     case 'fare_to_approve':
-      return `Fares above budget on ${bx} waiting for you`;
+      return `${bx}: fares above budget, waiting for you.`;
     case 'fare_decided':
       return `Fare approval on ${bx} ${decided}`;
     case 'expense_returned':
       return `Expense returned on ${bx}`;
     case 'supplier_bill_returned':
-      return `Supplier bill returned on ${bx}`;
+      return `Supplier invoice returned on ${bx}`;
     case 'visa_result':
       return `Visa result on ${bx}`;
     case 'tally_exception':
       return `Tally exception on ${(status && TALLY_REFERENCE_KIND[status]) ?? 'a record'} for ${bx}`;
     // Accounts phase 2 (8.3, frozen templates; references only)
     case 'refund_to_approve':
-      return `Refund ${ref ?? 'request'} on ${bx} waiting for your approval`;
+      return `Refund ${ref ?? 'request'} on ${bx} needs your approval.`;
     case 'refund_decided':
       return `Refund ${ref ?? 'request'} on ${bx} ${decided}`;
     case 'refund_payout_due':
-      return `Refund ${ref ?? 'request'} approved — pay it out`;
+      return `Refund ${ref ?? 'request'} approved. Pay the refund.`;
     case 'refund_paid':
       return `Refund ${ref ?? 'request'} on ${bx} paid`;
     case 'document_to_release':
-      return `${bx}: a customer document is ready to release`;
+      return `${bx}: bill ready to release.`;
     case 'document_to_check':
       return `${bx}: a released document needs checking`;
     case 'credit_note_to_release':
-      return `${bx}: a credit note is ready to release`;
+      return `${bx}: credit note ready to release.`;
     case 'supplier_refund_due':
       return `${bx}: supplier refunds expected`;
     case 'cancellation_to_approve':
-      return `Trip cancellation on ${bx} waiting for your approval`;
+      return `Trip cancellation on ${bx} needs your approval.`;
     case 'flight_charges_to_enter':
-      return `${bx} trip cancelled — enter the airline charges`;
+      return `${bx} trip cancelled. Add the airline charges.`;
     case 'visa_cancel_decide':
-      return `${bx} trip cancelled — decide on submitted visa applications`;
+      return `${bx} trip cancelled. Decide on submitted visa applications.`;
     case 'refund_to_request':
-      return `${bx} cancellation approved — request the refund`;
+      return `${bx} cancellation approved. Request the refund.`;
     case 'refund_shortfall':
-      return `${bx}: a reversed payment leaves the customer owing after a refund`;
+      return `${bx}: customer has dues after a refund and a reversed payment.`;
     // Accounts phase 3, Release A (8.6, frozen templates; references only)
     case 'bill_held':
-      return `${bx}: a bill is held — check it`;
+      return `${bx}: a bill is held. Check it.`;
     case 'write_off_to_approve':
-      return `Write-off ${ref ?? 'request'} on ${bx} waiting for your approval`;
+      return `Write-off ${ref ?? 'request'} on ${bx} needs your approval.`;
     case 'write_off_decided':
       return `Write-off ${ref ?? 'request'} on ${bx} ${status === 'approved' || status === 'returned' || status === 'undone' ? status : 'decided'}`;
     case 'message_failed':
-      return `${bx}: a customer message could not be sent`;
+      return `${bx}: a customer message was not sent.`;
     case 'whatsapp_stopped':
       return `${bx}: the customer stopped WhatsApp messages`;
     case 'boarding_pass_due':
-      return `${bx}: boarding pass due — flight within 24 hours`;
+      return `${bx}: boarding pass due. Flight is within 24 hours.`;
     case 'timer_stalled':
-      return 'Background jobs are late — check the timer';
+      return 'Background jobs are late. Check the timer.';
     // Accounts phase 3, Release B (12, frozen templates; references only)
     case 'change_to_approve':
-      return `Change ${ref ?? 'request'} on ${bx} waiting for your approval`;
+      return `Change ${ref ?? 'request'} on ${bx} needs your approval.`;
     case 'change_decided':
       return `Change ${ref ?? 'request'} on ${bx} ${decided}`;
     case 'reconfirm_supplier':
-      return `${bx}: booking changed — reconfirm with the supplier`;
+      return `${bx}: booking changed. Reconfirm with the supplier.`;
     case 'change_not_possible':
-      return `${bx}: the supplier could not make the change — the earlier booking stands`;
+      return `${bx}: supplier could not make the change. The earlier booking stays.`;
     case 'reconfirm_undo':
-      return `${bx}: the change is off — tell the supplier to keep the earlier booking`;
+      return `${bx}: change is off. Tell the supplier to keep the earlier booking.`;
     case 'removal_charges_to_enter':
-      return `${bx}: a service is being removed — enter the supplier charges`;
+      return `${bx}: a service is being removed. Add the supplier charges.`;
     case 'contract_to_approve':
       return `${ref ? `Rate contract ${ref}` : 'A rate contract'} waiting for your approval`;
     case 'contract_decided':
@@ -498,7 +498,7 @@ export function noticesPageHref(view: NoticesPageView): string {
 /** Every string of the Notices page (contract 5.5). */
 export const NOTICES_PAGE_TEXT = {
   title: 'Notices',
-  description: 'What happened on your work, newest first. The bell keeps sound and alerts.',
+  description: 'What happened on your work, newest first. Sound and alerts are under the bell.',
   tabsLabel: 'Notice views',
   unread: 'Unread',
   all: 'All',
@@ -507,17 +507,17 @@ export const NOTICES_PAGE_TEXT = {
   urgentHelp: 'Stays until you open it or press Done',
   normal: 'New',
   markAllRead: 'Mark all read',
-  markedAll: 'All normal notices marked read. Urgent ones stay until opened or Done.',
+  markedAll: 'Normal notices marked read. Urgent ones stay.',
   emptyTitle: 'No unread notices',
-  emptyText: 'New work and decisions show here. Your work lists on Home always show everything.',
+  emptyText: 'New work and decisions show here.',
   allCaption: 'Last 30 days, newest first',
   showOlder: 'Show older',
   allEmpty: 'No notices in the last 30 days.',
   loading: 'Loading notices',
   failedTitle: 'Notices could not be loaded',
   failedText: 'Nothing was changed. Reload the page.',
-  offTitle: 'Notices are switched off',
-  offText: 'Your work lists on Home show everything that needs you.',
+  offTitle: 'Notices are off',
+  offText: 'Home lists everything that needs you.',
   goHome: 'Go to Home',
   bellLink: 'Open the Notices page',
 } as const;
@@ -641,7 +641,8 @@ export function isShownUrgent(item: Pick<NoticeItemDTO, 'priority' | 'escalated'
 
 export type NoticeActionResult<T> =
   | { ok: true; data: T }
-  | { ok: false; code: NoticeErrorCode | 'session' | 'failed'; message: string };
+  /** otherPerson: refused because somebody else is signed in now than the person the page was made for. */
+  | { ok: false; code: NoticeErrorCode | 'session' | 'failed'; message: string; otherPerson?: true };
 
 /** A save the database did not confirm (section 9.4: the notice stays unread). */
 export const NOTICE_FAILED_TEXT = NOTICE_TEXT.couldNotSave;
@@ -650,7 +651,7 @@ export const NOTICE_FAILED_TEXT = NOTICE_TEXT.couldNotSave;
 export const NOTICE_SWITCH_TEXT = {
   on: 'Staff notices are switched on.',
   off: 'Staff notices are switched off.',
-  reason: 'Write a reason of 10 to 500 characters.',
+  reason: 'Reason needs 10 to 500 characters.',
   notAllowed: 'Only a Super Admin can change this switch.',
 } as const;
 
@@ -660,7 +661,7 @@ export const NOTICE_SWITCH_TEXT = {
 
 /** The push payload title and the fixed body of a test alert (D4). */
 export const PUSH_TITLE = 'TripNavigate';
-export const PUSH_TEST_BODY = 'Test alert — alerts work on this device';
+export const PUSH_TEST_BODY = 'Test alert. Alerts work on this device.';
 /** Kinds that get an alert besides urgent notices (8.2). */
 export const PUSH_TASK_KINDS: readonly NoticeKind[] = ['task_new', 'task_assigned'];
 export const MAX_PUSH_DEVICES_PER_PERSON = 10;
@@ -706,7 +707,7 @@ export const PUSH_ERROR_STATES: Record<PushErrorCode, string> = {
 };
 
 /** Section 13 staff messages (not_ready = the D4 limit of 3 test alerts in 10 minutes). */
-export const PUSH_ERROR_TEXT: Record<PushErrorCode | 'session' | 'failed' | 'unsupported' | 'blocked' | 'not_configured', string> = {
+export const PUSH_ERROR_TEXT: Record<PushErrorCode | 'session' | 'failed' | 'unknown' | 'unsupported' | 'blocked' | 'not_configured', string> = {
   push_off: 'Alerts on devices are not switched on yet.',
   push_too_many_devices: 'You already have 10 devices. Remove one first.',
   not_ready: 'You sent 3 test alerts in the last 10 minutes. Try again later.',
@@ -714,7 +715,10 @@ export const PUSH_ERROR_TEXT: Record<PushErrorCode | 'session' | 'failed' | 'uns
   not_found: 'This device is no longer on your list. Reload the list.',
   invalid_input: NOTICE_ERROR_TEXT.invalid_input,
   session: NOTICE_ERROR_TEXT.session,
-  failed: NOTICE_TEXT.couldNotSave,
+  /** The browser refused before anything was sent. */
+  failed: 'Alerts did not turn on. Try again.',
+  /** The server call gave no clear answer. */
+  unknown: 'Result not known. Reload to check.',
   unsupported: 'This browser does not support alerts.',
   blocked: 'Blocked by this browser. Allow notifications for this site in the browser settings, then try again.',
   not_configured: 'Alerts are not set up on this server yet.',
@@ -729,7 +733,7 @@ export const PUSH_OK_TEXT = {
 
 /** Alerts switch (admin settings page; Super Admin, reason 10..500; audited settings.notices_changed). */
 export const PUSH_SWITCH_TEXT = {
-  on: 'Alerts on devices are switched on. Each person still turns them on per device.',
+  on: 'Device alerts are on, but each person switches them on per device.',
   off: 'Alerts on devices are switched off.',
   reason: NOTICE_SWITCH_TEXT.reason,
   notAllowed: NOTICE_SWITCH_TEXT.notAllowed,

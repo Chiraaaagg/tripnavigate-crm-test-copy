@@ -120,7 +120,7 @@ describe('worker replies and DTOs', () => {
     expect(screenPdfState('ready', false)).toBe('ready');
     expect(documentStatusLines({ ...row, status: 'replaced' } as never)).toEqual(['Replaced by SYN-DEL-001-INV-2']);
     expect(documentStatusLines({ ...row, status: 'cancelled', endReason: 'Synthetic wrong payment', paymentReversed: true } as never))
-      .toEqual(['Cancelled — Synthetic wrong payment', 'Payment reversed']);
+      .toEqual(['Cancelled: Synthetic wrong payment', 'Payment reversed']);
   });
 
   it('errors map by SQLSTATE and exact token', () => {

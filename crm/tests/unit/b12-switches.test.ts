@@ -24,6 +24,6 @@ describe('B1.2 switch form', () => {
 
   it('every switch has a title, a detail and on/off words; the copy switch says switching on closes open stops', () => {
     for (const key of B12_SWITCH_KEYS) expect(B12_SWITCH_TEXT[key]).toEqual({ title: expect.any(String), detail: expect.any(String), onNote: expect.any(String), offNote: expect.any(String) });
-    expect(B12_SWITCH_TEXT.bitrix_id_proof_copy.detail).toContain('closes any open automatic stops');
+    expect(B12_SWITCH_TEXT.bitrix_id_proof_copy.detail).toContain('It only adds files.');
   });
 });

@@ -44,7 +44,7 @@ test('3. supplier import: preview, dry run, apply, bank held until the Manager a
   await acc.page.getByRole('button', { name: /Apply import/ }).first().click();
   const dialog = acc.page.getByRole('dialog', { name: 'Apply this import?' });
   await dialog.getByLabel('Reason').fill('Synthetic: supplier import journey (local stack)');
-  const again = dialog.getByLabel('The same CSV file');
+  const again = dialog.getByLabel('Same CSV file');
   if (await again.count()) await again.setInputFiles(OWNER_FILE);
   await dialog.getByRole('button', { name: 'Apply import' }).click();
   await expect.poll(async () => (await q<{ n: number }>(`select count(*)::int as n from public.suppliers where source_ref = 'TST-S-003'`))[0]!.n).toBe(1);

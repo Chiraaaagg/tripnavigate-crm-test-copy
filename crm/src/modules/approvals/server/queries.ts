@@ -1,4 +1,5 @@
 import 'server-only';
+import { cache } from 'react';
 import { asRpcClient } from '@/modules/fulfilment/commands';
 import type { StaffContext } from '@/modules/identity/server/session';
 import { ApprovalsReadError, managerApprovalsDecided, managerApprovalsKept } from '../commands';
@@ -35,16 +36,17 @@ export async function loadKeptApprovals(staff: StaffContext): Promise<KeptApprov
 /**
  * The menu badge and the Home row: the same counts the page shows. null when
  * the viewer is not a Manager (refused); throws when the read failed, so the
- * caller can show "not known" instead of a wrong zero.
+ * caller can show "not known" instead of a wrong zero. Cached per request:
+ * the menu and Home share one read.
  */
-export async function loadManagerApprovalCounts(staff: StaffContext): Promise<KeptApprovalsCounts | null> {
+export const loadManagerApprovalCounts = cache(async (staff: StaffContext): Promise<KeptApprovalsCounts | null> => {
   try {
     return toKeptApprovalsCounts(await managerApprovalsKept(asRpcClient(staff.supabase)));
   } catch (error) {
     if (isRefusal(error)) return null;
     throw new Error('Could not load approvals. Please retry.');
   }
-}
+});
 
 /**
  * QU5: the Decided tab (manager_approvals_decided, last 30 days). A refusal

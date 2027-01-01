@@ -31,20 +31,20 @@ const ENVIRONMENT_LABEL: Record<BookingHealthView['environment'], string> = {
 };
 
 function headline(health: BookingHealthView | null): { tone: StatusTone; icon: LucideIcon; word: string } {
-  if (!health) return { tone: 'warning', icon: CircleHelp, word: 'Unknown' };
+  if (!health) return { tone: 'warning', icon: CircleHelp, word: 'Not known' };
   if (health.environment === 'unset') return { tone: 'danger', icon: CircleX, word: 'Not set up: bookings cannot be confirmed' };
   if (!health.realBookingEnabled) return { tone: 'neutral', icon: CircleOff, word: GATE_OFF_TEXT };
   return { tone: 'success', icon: CircleCheck, word: 'Real bookings: on' };
 }
 
 function gateExplanation(health: BookingHealthView): string {
-  if (health.environment === 'unset') return 'This CRM is not set up, so no booking can be confirmed. Drafts can still be saved.';
+  if (health.environment === 'unset') return 'This CRM is not set up, so no booking can be submitted. Drafts can still be saved.';
   if (!health.realBookingEnabled) {
     return health.environment === 'test'
-      ? 'Only synthetic test deals can be confirmed in this test environment. Real deals stay as drafts.'
-      : 'Real deals stay as drafts. Synthetic test deals can only be confirmed in the test environment.';
+      ? 'Only test Deals can be submitted in this test CRM. Real Deals stay as drafts.'
+      : 'Real Deals stay as drafts. Test Deals can be submitted only in the test CRM.';
   }
-  return 'Sales can submit real bookings. Submitting creates the department tasks.';
+  return 'Sales can submit real bookings, which makes the desk tasks.';
 }
 
 /** One read-only fact row (System health): name, state word with an icon, one line, and the "not here" line. */
@@ -73,7 +73,7 @@ function NotHere({ children = SETTINGS_TEXT.readOnlyLine }: { children?: ReactNo
 }
 
 function OnOffUnknown({ on, label }: { on: boolean | null | undefined; label: string }) {
-  const look = on === true ? { tone: 'success' as const, icon: CircleCheck, word: 'On' } : on === false ? { tone: 'neutral' as const, icon: CircleOff, word: 'Off' } : { tone: 'warning' as const, icon: CircleHelp, word: 'Unknown' };
+  const look = on === true ? { tone: 'success' as const, icon: CircleCheck, word: 'On' } : on === false ? { tone: 'neutral' as const, icon: CircleOff, word: 'Off' } : { tone: 'warning' as const, icon: CircleHelp, word: 'Not known' };
   return (
     <StatusBadge tone={look.tone} icon={look.icon} wrap>
       <span className="sr-only">{label}: </span>
@@ -115,7 +115,7 @@ export function BookingHealthPage({
           <CardHeader>
             <div className="min-w-0">
               <CardTitle id="gate-heading">Booking confirmation</CardTitle>
-              <CardDescription>{health ? gateExplanation(health) : 'The booking counts could not be read. Nothing is assumed healthy, and nothing was changed.'}</CardDescription>
+              <CardDescription>{health ? gateExplanation(health) : 'Booking counts did not load. Nothing is assumed fine, and nothing was changed.'}</CardDescription>
             </div>
             <StatusBadge tone={head.tone} icon={head.icon} wrap>
               <span className="sr-only">Booking health: </span>
@@ -127,9 +127,9 @@ export function BookingHealthPage({
               <span className="font-semibold text-ink">Next:</span>{' '}
               {health
                 ? health.realBookingEnabled
-                  ? 'watch the counts below; Purchase tasks waiting to be taken need a Purchase colleague.'
-                  : 'nothing here. Real bookings are switched on by the CRM team with the owner’s approval.'
-                : 'reload the page. If it keeps failing, tell the CRM team.'}
+                  ? 'watch the counts below. Purchase tasks not taken need a Purchase colleague.'
+                  : 'nothing here. The CRM team switches on real bookings with the owner’s approval.'
+                : 'reload the page, or tell the CRM team if it keeps failing.'}
             </p>
             {health ? (
               <p className="m-0 text-sm text-quiet">
@@ -137,7 +137,7 @@ export function BookingHealthPage({
               </p>
             ) : (
               <Notice tone="warning" role="alert">
-                <p>The booking counts could not be read. Nothing is assumed healthy, and nothing was changed.</p>
+                <p>Booking counts did not load. Nothing is assumed fine, and nothing was changed.</p>
               </Notice>
             )}
             <NotHere />
@@ -147,15 +147,15 @@ export function BookingHealthPage({
       {health ? (
         <section aria-labelledby="counts-heading" className="flex flex-col gap-3">
           <h3 id="counts-heading" className="m-0 text-lg font-semibold text-ink">
-            Bookings and Purchase tasks
+            Bookings and tasks
           </h3>
           <StatList>
             <StatItem label="Drafts" value={health.drafts} />
             <StatItem label="Drafts needing details" value={health.draftsNeedingRepair} />
             <StatItem label="Confirmed bookings" value={health.confirmed} />
-            <StatItem label="Purchase tasks waiting to be taken" value={health.tasksNotStarted} />
+            <StatItem label="Purchase tasks not taken" value={health.tasksNotStarted} />
             <StatItem label="Purchase tasks in progress" value={health.tasksInProgress} />
-            <StatItem label="Internal notices waiting" value={health.pendingOutboxEvents} />
+            <StatItem label="Notices waiting" value={health.pendingOutboxEvents} />
           </StatList>
           <p className="m-0 text-sm text-quiet">Internal notices waiting: {health.pendingOutboxEvents}. Nothing is sent to Bitrix, hotels or customers.</p>
         </section>
@@ -163,7 +163,7 @@ export function BookingHealthPage({
       {pdfMaker || emailAlertsConfigured !== undefined || bitrix !== undefined ? (
         <section aria-labelledby="system-facts-heading" className="flex flex-col gap-3">
           <h3 id="system-facts-heading" className="m-0 text-lg font-semibold text-ink">
-            PDFs, email alerts and Bitrix updates
+            Files and updates
           </h3>
           <Card>
             <ul className="m-0 flex list-none flex-col p-0" aria-labelledby="system-facts-heading">
@@ -194,7 +194,7 @@ export function BookingHealthPage({
                   )
                 }
               >
-                {bitrix === null ? <p className="m-0 text-sm text-copy">The Bitrix update state could not be read. It is not assumed to be working.</p> : null}
+                {bitrix === null ? <p className="m-0 text-sm text-copy">Bitrix update status did not load. Do not assume it is working.</p> : null}
                 {bitrixHref ? (
                   <p className="m-0 flex items-center gap-1.5 text-sm">
                     <Link2 aria-hidden="true" className="size-3.5 shrink-0 text-faint" />
@@ -209,7 +209,7 @@ export function BookingHealthPage({
           </Card>
         </section>
       ) : null}
-      {live ? <SettingsSectionView id="health-read-only" title="Set by the CRM team" section={live} /> : null}
+      {live ? <SettingsSectionView id="health-read-only" title="CRM team settings" section={live} /> : null}
     </>
   );
 }

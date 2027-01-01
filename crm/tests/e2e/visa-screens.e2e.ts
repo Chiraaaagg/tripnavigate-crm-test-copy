@@ -56,6 +56,16 @@ async function noHorizontalScroll(page: Page, label: string) {
 }
 const pageText = async (page: Page) => (await page.locator('body').innerText()).replace(/\s+/g, ' ');
 
+/** 9 money fence, at full strength for every desk screen. */
+const MONEY_FENCE = /selling price|margin|instalment/i;
+/**
+ * `visa-book-now-drawer` is the Sales person's own Book now form (step 2), not a desk screen: nobody who only holds
+ * Visa, Flight or Purchase can open it (authz.can_edit_booking_draft). One help line there says the fare box takes our
+ * cost, "not the selling price". Exactly that line is allowed, once; any other match still fails.
+ */
+const BOOK_NOW_STATE = 'visa-book-now-drawer';
+const BOOK_NOW_COST_LINE = 'Our cost, not the selling price. For one ticket on several flights, type its total here.';
+
 /**
  * HTML reference defects the build fixes, one check each, applied to every
  * state (the text must never appear) — contract section reference in brackets.
@@ -68,7 +78,6 @@ const HTML_DEFECTS: Array<[string, RegExp]> = [
   ['V9: the invoice card is retitled (costs, not the customer price)', /Visa lines for the invoice/i],
   ['V12: passport tasks complete (no "never completes" note)', /passport tasks? (never|cannot) complete/i],
   ['6 (dead code): no appointment centre or time zone fields', /\btime ?zone\b|appointment centre/i],
-  ['9 money fence: no selling price, margin or instalment plan on any desk screen', /selling price|margin|instalment/i],
 ];
 
 test.describe('Visa build preview states', () => {
@@ -84,6 +93,9 @@ test.describe('Visa build preview states', () => {
       expect(await page.locator('h1').count()).toBe(1);
       const text = await pageText(page);
       for (const [why, pattern] of HTML_DEFECTS) expect(text, `${state}: ${why}`).not.toMatch(pattern);
+      const pieces = state === BOOK_NOW_STATE ? text.split(BOOK_NOW_COST_LINE) : [text];
+      expect(pieces.length, `${state}: the one allowed cost line`).toBe(state === BOOK_NOW_STATE ? 2 : 1);
+      expect(pieces.join(' '), `${state}: 9 money fence: no selling price, margin or instalment plan on any desk screen`).not.toMatch(MONEY_FENCE);
       // 11.1 History: no amounts, references, passport numbers or e-mails.
       if (/history/.test(state)) {
         expect(text, 'amounts in History').not.toMatch(/₹\s?\d/);
@@ -115,8 +127,8 @@ test.describe('Visa build preview states', () => {
     for (const state of states) {
       if (!(await open(page, state))) continue;
       const main = page.locator('main');
-      if (!/queue/.test(state)) await expect(main, state).toContainText('View only. The Visa desk does this work.');
-      expect(await main.getByRole('button', { name: /^(Take this task|Save|Confirm applied|Mark as applied|Edit|Add document|Upload)/ }).count(), state).toBe(0);
+      if (!/queue/.test(state)) await expect(main, state).toContainText('View only. Visa does this work.');
+      expect(await main.getByRole('button', { name: /^(Take task|Save|Confirm applied|Mark as applied|Edit|Add document|Upload)/ }).count(), state).toBe(0);
       // The queue's search and sort toolbar (UX redesign R3) only narrows the list; it changes no record.
       expect(await main.locator(':is(input:not([type=hidden]), select, textarea):not([data-slot="queue-toolbar"] *)').count(), `${state}: form controls`).toBe(0);
       if (/queue/.test(state)) {
@@ -127,11 +139,11 @@ test.describe('Visa build preview states', () => {
     }
   });
 
-  test('V2/§10.4: non-assignee rows show "Passport shown to the assigned executive", not a masked number', async ({ page }) => {
+  test('V2/§10.4: non-assignee rows show "Passport shown to the colleague who took the task", not a masked number', async ({ page }) => {
     test.skip(!has('visa-manager-work'), 'No visa-manager-work state.');
     await open(page, 'visa-manager-work');
     const text = await pageText(page);
-    expect(text).toContain('Passport shown to the assigned executive');
+    expect(text).toContain('Passport shown to the colleague who took the task');
     expect(text).not.toMatch(/[•*xX]{3,}\d{2,4}/);
   });
 
@@ -170,7 +182,7 @@ test.describe('Visa build preview states', () => {
       await open(page, 'visa-popup-approve-evisa');
       const d = page.getByRole('dialog');
       await expect(d).toContainText('Record where you sent the e-visa. The CRM does not send it.');
-      const email = d.getByLabel(/e-mail/i).first();
+      const email = d.getByLabel(/^Customer email/);
       await expect(email).toHaveValue('');
     }
   });
@@ -182,7 +194,7 @@ test.describe('Visa build preview states', () => {
     // DC3 (owner, 24 November 2026): no "customer has been told" tick; saving says it records that.
     await expect(page.getByRole('dialog').getByRole('checkbox')).toHaveCount(0);
     await expect(page.getByRole('dialog')).not.toContainText('The customer has been told');
-    await expect(page.getByRole('dialog')).toContainText('Saving closes this passenger and records that the customer was told. Fees stay as recorded.');
+    await expect(page.getByRole('dialog')).toContainText('Saving closes this passenger and marks the customer told. Fees stay as recorded.');
     await open(page, 'visa-popup-apply');
     const dialog = page.getByRole('dialog');
     // DC3: no Accounts review note and no "Passport taken from the customer" tick.
@@ -200,12 +212,12 @@ test.describe('Visa build preview states', () => {
     test.skip(!state, 'No work state.');
     await open(page, state!);
     const main = page.locator('main');
-    await expect(main).toContainText('Visa costs per traveller');
+    await expect(main).toContainText('Visa costs');
     await expect(main).toContainText(/These are costs, not the customer.s price\./);
     // DC3: no "Accounts status" column and no fee review with Accounts on the Work tab.
     await expect(main.getByRole('columnheader', { name: 'Accounts status' })).toHaveCount(0);
     await expect(main).not.toContainText(/for Accounts/);
-    await expect(main.getByRole('button', { name: /^(Fix fee|Send fee to Accounts)/ })).toHaveCount(0);
+    await expect(main.getByRole('button', { name: /^(Fix fee|Send (fee )?to Accounts)/ })).toHaveCount(0);
   });
 
   test('Clubbed Confirm applied: one line per passenger with Reference, Applied date, Government fee, Service fee', async ({ page }) => {
@@ -215,7 +227,7 @@ test.describe('Visa build preview states', () => {
     await expect(dialog).toBeVisible();
     expect(await dialog.getByLabel(/Reference/i).count()).toBeGreaterThan(1);
     expect(await dialog.getByLabel(/Government fee/i).count()).toBeGreaterThan(1);
-    await expect(dialog.getByRole('button', { name: 'Confirm applied' })).toBeVisible();
+    await expect(dialog.getByRole('button', { name: 'Mark as applied' })).toBeVisible();
   });
 
   test('keyboard: Edit opens the row with focus on its first field and Cancel returns focus to the pencil', async ({ page }) => {
@@ -274,7 +286,7 @@ test.describe('Visa queue (R3 work-queue pattern)', () => {
     const open702 = table.getByRole('row').filter({ hasText: 'SYN-JOD-702' });
     await expect(open702.getByRole('button', { name: /^Take\b/ })).toHaveCount(1);
     await expect(open702.getByRole('link', { name: /^(Take|Review and take)\b/ })).toHaveCount(0);
-    await expect(open702).not.toContainText('Take this task');
+    await expect(open702.getByText('Take task')).toHaveCount(1);
     const colleague = table.getByRole('row').filter({ hasText: 'SYN-JOD-703' });
     await expect(colleague).toContainText('Synthetic Visa Two works on this task');
     await expect(colleague.getByRole('link', { name: /^(Continue|Take|Review and take)/ })).toHaveCount(0);
@@ -317,7 +329,7 @@ test.describe('Visa queue (R3 work-queue pattern)', () => {
     await open(page, 'visa-queue-no-match');
     const status = page.locator('main').getByRole('status').filter({ hasText: 'Nothing matches' });
     await expect(status).toBeVisible();
-    await expect(status.getByRole('link', { name: 'Clear search and filter' })).toHaveAttribute('href', '/app/visa?show=all');
+    await expect(status.getByRole('link', { name: 'Clear filters' })).toHaveAttribute('href', '/app/visa?show=all');
   });
 });
 
@@ -335,7 +347,7 @@ test.describe('Visa desk declutter (DC3)', () => {
     await open(page, 'visa-queue');
     const main = page.locator('main');
     await expect(main).not.toContainText('Visa and passport tasks from accepted bookings.');
-    await expect(main).not.toContainText('one application per traveller');
+    await expect(main).not.toContainText(/one application per (traveller|passenger)/i);
     await expect(main.getByRole('button', { name: /^Take\b/ }).first()).toBeVisible();
     if (has('visa-queue-manager')) {
       await open(page, 'visa-queue-manager');
@@ -349,7 +361,7 @@ test.describe('Visa desk declutter (DC3)', () => {
     await open(page, 'visa-task-details');
     const main = page.locator('main');
     await expect(main).not.toContainText('Internal task');
-    await expect(main).not.toContainText('Private applicant documents');
+    await expect(main).not.toContainText('Private passenger documents');
     await expect(main).toContainText('Company pays');
     await expect(main).not.toContainText('recorded for Accounts review');
   });
@@ -357,27 +369,27 @@ test.describe('Visa desk declutter (DC3)', () => {
   test('Files: no description; History: "Newest first."', async ({ page }) => {
     test.skip(!has('visa-task-files') || !has('visa-task-history'), 'No files or history state.');
     await open(page, 'visa-task-files');
-    await expect(page.locator('main')).not.toContainText('Only files for this task');
+    await expect(page.locator('main')).not.toContainText(/Only (files for this task|this task['’]s files)/);
     await expect(page.locator('main')).not.toContainText('every open is recorded');
     await open(page, 'visa-task-history');
     await expect(page.locator('main')).toContainText('Newest first.');
   });
 
-  test('Payments made sits after the passenger tables and before the costs card, as "Fees for all travellers"', async ({ page }) => {
+  test('Payments made sits after the passenger tables and before the costs card, as "Fees, all passengers"', async ({ page }) => {
     test.skip(!has('visa-work-payments'), 'No visa-work-payments state.');
     await open(page, 'visa-work-payments');
     const c = card(page);
     await expect(c).toBeVisible();
-    await expect(c).toContainText('Fees for all travellers');
+    await expect(c).toContainText('Fees, all passengers');
     await expect(c).toContainText('₹14,600');
     await expect(c).toContainText('Part paid');
     await expect(c).toContainText('Synthetic Visa Centre Jodhpur');
-    await expect(c.getByRole('button', { name: 'Record a payment made' })).toBeVisible();
+    await expect(c.getByRole('button', { name: 'Record payment made' })).toBeVisible();
     // Order on the page: Passengers and documents, Appointment, Payments made, then the costs card.
     const order = await page.locator('main').evaluate((main) => {
       const headings = [...main.querySelectorAll('h2, h3')].map((h) => h.textContent?.trim() ?? '');
       const at = (t: string) => headings.findIndex((h) => h.startsWith(t));
-      return [at('Passengers and documents'), at('Appointment'), at('Payments made'), at('Visa costs per traveller')];
+      return [at('Passengers and documents'), at('Appointment'), at('Payments made'), at('Visa costs')];
     });
     expect(order.every((i) => i >= 0), `headings found: ${order.join(', ')}`).toBe(true);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
@@ -386,7 +398,7 @@ test.describe('Visa desk declutter (DC3)', () => {
   test('Payments made: the drawer asks for a typed payee (no supplier list) and the money fence holds', async ({ page }) => {
     test.skip(!has('visa-work-payments-drawer'), 'No visa-work-payments-drawer state.');
     await open(page, 'visa-work-payments-drawer');
-    const drawer = page.getByRole('dialog', { name: 'Record a payment made' });
+    const drawer = page.getByRole('dialog', { name: 'Record payment made' });
     await expect(drawer).toBeVisible();
     await expect(drawer).toContainText('Visa · SYN-JOD-701');
     const paidTo = drawer.getByLabel('Paid to');
@@ -401,8 +413,8 @@ test.describe('Visa desk declutter (DC3)', () => {
     await open(page, 'visa-manager-work-payments');
     const c = card(page);
     await expect(c).toContainText('Part paid');
-    await expect(c.getByRole('button', { name: 'Record a payment made' })).toHaveCount(0);
-    await expect(c.locator('summary', { hasText: 'Cancel this entry' })).toHaveCount(0);
+    await expect(c.getByRole('button', { name: 'Record payment' })).toHaveCount(0);
+    await expect(c.locator('summary', { hasText: 'Cancel entry' })).toHaveCount(0);
   });
 
   test('Payments made: a failed read says so and is never "nothing paid"', async ({ page }) => {
@@ -417,8 +429,8 @@ test.describe('Visa desk declutter (DC3)', () => {
     for (const state of STATES.filter((s) => /^visa-(work|passport-work|manager-work)/.test(s))) {
       if (!(await open(page, state))) continue;
       const main = page.locator('main');
-      await expect(main.getByRole('button', { name: /^(Fix fee|Send fee to Accounts)/ }), state).toHaveCount(0);
-      await expect(main, state).not.toContainText(/Accounts returned|waiting for a receipt|Accounts status/);
+      await expect(main.getByRole('button', { name: /^(Fix fee|Send (fee )?to Accounts)/ }), state).toHaveCount(0);
+      await expect(main, state).not.toContainText(/Accounts returned|returned by Accounts|waiting for (a )?receipt|Accounts status/);
     }
   });
 
@@ -426,27 +438,27 @@ test.describe('Visa desk declutter (DC3)', () => {
     test.skip(!has('visa-work-traveller-renamed'), 'No visa-work-traveller-renamed state.');
     await open(page, 'visa-work-traveller-renamed');
     const main = page.locator('main');
-    await expect(main).toContainText('The booking changed this traveller: Synthetic Vikram Rao → Synthetic Vikram R. Rao. Check the documents before applying.');
-    const ok = main.getByRole('button', { name: /^OK, checked/ });
+    await expect(main).toContainText('Booking changed this passenger from Synthetic Vikram Rao to Synthetic Vikram R. Rao, so check documents first.');
+    const ok = main.getByRole('button', { name: /^Mark checked/ });
     await expect(ok).toHaveCount(1);
-    await expect(ok).toHaveAccessibleName(/^OK, checked for /);
+    await expect(ok).toHaveAccessibleName(/^Mark checked for /);
     await ok.click();
     await expect(main.getByRole('status').filter({ hasText: 'Checked: Synthetic preview: traveller change checked.' }).first()).toBeVisible();
     // The booking-change banner names the button it asks for.
     await open(page, 'visa-work-booking-changed');
-    await expect(page.locator('main')).toContainText('Renamed: Synthetic Vikram Rao → Synthetic Vikram R. Rao. Check their documents and press “OK, checked”.');
-    await expect(page.locator('main').getByRole('button', { name: /^OK, checked/ })).toHaveCount(1);
+    await expect(page.locator('main')).toContainText('Renamed: Synthetic Vikram Rao → Synthetic Vikram R. Rao. Check their documents and press “Mark checked”.');
+    await expect(page.locator('main').getByRole('button', { name: /^Mark checked/ })).toHaveCount(1);
   });
 
   test('"OK, checked" shows nowhere else: not without a renamed traveller, not for the branch Manager', async ({ page }) => {
     for (const state of STATES.filter((s) => /^visa-(work|passport-work|manager-work)/.test(s) && !/traveller-renamed|booking-changed/.test(s))) {
       if (!(await open(page, state))) continue;
-      await expect(page.locator('main').getByRole('button', { name: /OK, checked/ }), state).toHaveCount(0);
+      await expect(page.locator('main').getByRole('button', { name: /Mark checked/ }), state).toHaveCount(0);
     }
     test.skip(!has('visa-manager-work-traveller-renamed'), 'No Manager renamed state.');
     await open(page, 'visa-manager-work-traveller-renamed');
-    await expect(page.locator('main')).toContainText('The booking changed this traveller');
-    await expect(page.locator('main').getByRole('button', { name: /OK, checked/ })).toHaveCount(0);
+    await expect(page.locator('main')).toContainText('Booking changed this passenger');
+    await expect(page.locator('main').getByRole('button', { name: /Mark checked/ })).toHaveCount(0);
   });
 
   test('Approve: one hint says a fee receipt does not prove issue', async ({ page }) => {

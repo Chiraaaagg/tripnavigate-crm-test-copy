@@ -17,7 +17,7 @@ export function FlightETicketsCard({ files, base }: { files: ETicketFile[]; base
         </CardHeader>
         <CardBody>
           {files.length === 0 ? (
-            <p className="m-0 text-quiet">No e-ticket attached yet.</p>
+            <p className="m-0 text-quiet">No e-ticket uploaded yet.</p>
           ) : (
             <ul className="m-0 flex list-none flex-col gap-2 p-0">
               {files.map((f) => (

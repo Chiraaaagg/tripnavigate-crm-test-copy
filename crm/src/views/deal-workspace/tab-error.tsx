@@ -4,7 +4,7 @@ import { Notice } from '@/components/ui/notice';
 
 /** G-14 shared sentence: "{Thing} did not load. Nothing was changed. Reload the page. If it keeps happening, tell your admin." */
 export function didNotLoadText(thing: string): string {
-  return `${thing} did not load. Nothing was changed. Reload the page. If it keeps happening, tell your admin.`;
+  return `${thing} did not load. Reload the page. If it keeps happening, tell your Super Admin.`;
 }
 
 /**

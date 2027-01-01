@@ -25,7 +25,7 @@ export function ChangeReviewPanel({ review }: { review: ChangeReviewView | 'erro
   if (review === 'error') {
     return (
       <Notice tone="warning" role="status">
-        <p>The old and new booking could not be loaded side by side. Reload the page before deciding.</p>
+        <p>Old and new booking did not load. Reload the page before deciding.</p>
       </Notice>
     );
   }
@@ -35,8 +35,8 @@ export function ChangeReviewPanel({ review }: { review: ChangeReviewView | 'erro
     return (
       <section aria-label={`Old and new booking for ${r.refNo}`} className="flex flex-col gap-3">
         <StaleNotice show={!r.sentVersionCurrent} />
-        <Notice tone="info" title="Not filled in yet">
-          <p>The Sales owner has not opened the change in the booking yet, so there is nothing to compare.</p>
+        <Notice tone="info" title="Not filled">
+          <p>The Sales owner has not opened the change, so there is nothing to compare.</p>
         </Notice>
       </section>
     );
@@ -44,7 +44,7 @@ export function ChangeReviewPanel({ review }: { review: ChangeReviewView | 'erro
 
   const facts: CompareRow[] = [
     { label: 'Trip dates', before: tripText(r.base), after: tripText(p) },
-    { label: 'Selling total', before: inr(r.base.sellingTotalPaise), after: inr(p.sellingTotalPaise), numeric: true },
+    { label: 'Selling price', before: inr(r.base.sellingTotalPaise), after: inr(p.sellingTotalPaise), numeric: true },
   ];
   const extraFacts: CompareRow[] = [
     ...(r.kind === 'remove_service' && r.removalRoute ? [{ label: 'Removal', before: '—', after: ROUTE_WORD[r.removalRoute], quiet: true }] : []),
@@ -68,7 +68,7 @@ export function ChangeReviewPanel({ review }: { review: ChangeReviewView | 'erro
       {planChanged ? (
         <div className="grid gap-3 md:grid-cols-2">
           <PlanColumn title={`Payment plan now (version ${r.base.versionNo})`} side={r.base} />
-          <PlanColumn title={`Payment plan after the change (version ${p.versionNo})`} side={p} changed />
+          <PlanColumn title={`New payment plan (version ${p.versionNo})`} side={p} changed />
         </div>
       ) : null}
 
@@ -91,7 +91,7 @@ export function ChangeReviewPanel({ review }: { review: ChangeReviewView | 'erro
       {unchangedCount > 0 ? (
         <Fold summary="Show unchanged details" meta={`${unchangedCount} the same in both`} className="shadow-none" bodyClassName="flex flex-col gap-3">
           {sameFacts.length > 0 ? <CompareTable rows={sameFacts} {...versions} /> : null}
-          {!planChanged ? <PlanColumn title={`Payment plan (the same in versions ${r.base.versionNo} and ${p.versionNo})`} side={p} /> : null}
+          {!planChanged ? <PlanColumn title={`Payment plan (unchanged in versions ${r.base.versionNo} and ${p.versionNo})`} side={p} /> : null}
           {sameRows.length > 0 ? (
             <ul className="m-0 flex list-none flex-col gap-2 p-0" aria-label="Services that stay the same">
               {sameRows.map((row) => (
@@ -110,8 +110,8 @@ export function ChangeReviewPanel({ review }: { review: ChangeReviewView | 'erro
 function StaleNotice({ show }: { show: boolean }) {
   if (!show) return null;
   return (
-    <Notice tone="warning" title="Changed after it was sent">
-      <p>The Sales owner edited the booking after sending it. What you see is the latest version, not the one sent. Wait until they send it again with &quot;Send change&quot;; approving is not possible until then.</p>
+    <Notice tone="warning" title="Changed after sending">
+      <p>The booking was edited after sending, so wait until Sales sends again.</p>
     </Notice>
   );
 }

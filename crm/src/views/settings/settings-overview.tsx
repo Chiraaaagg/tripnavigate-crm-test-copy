@@ -33,12 +33,12 @@ export function SettingsOverviewView({ rows, tabs }: { rows: OverviewRowVM[]; ta
           <CardTitle id="overview-areas-heading">Every area</CardTitle>
           <CardDescription>Open an area to see or change its settings.</CardDescription>
         </CardHeader>
-        <Table label="Settings areas and their state" stackOnMobile wrapperClassName="rounded-b-card" data-tour="settings-overview-rows">
-          <TableCaption className="sr-only">Settings areas and their state</TableCaption>
+        <Table label="Settings areas and status" stackOnMobile wrapperClassName="rounded-b-card" data-tour="settings-overview-rows">
+          <TableCaption className="sr-only">Settings areas and their status</TableCaption>
           <TableHeader>
             <TableRow>
               <TableHead>Area</TableHead>
-              <TableHead>State</TableHead>
+              <TableHead>Status</TableHead>
               <TableHead>Now</TableHead>
             </TableRow>
           </TableHeader>
@@ -51,7 +51,7 @@ export function SettingsOverviewView({ rows, tabs }: { rows: OverviewRowVM[]; ta
                     {row.label}
                   </Link>
                 </TableCell>
-                <TableCell label="State">
+                <TableCell label="Status">
                   {row.state.tone === 'none' ? (
                     <span className="text-quiet">
                       <span aria-hidden="true">—</span>

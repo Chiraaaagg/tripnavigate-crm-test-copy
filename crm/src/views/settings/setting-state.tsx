@@ -9,10 +9,10 @@ import type { SwitchState } from '@/modules/settings/contracts';
 const LOOK: Record<SwitchState, { word: string; tone: StatusTone; icon: LucideIcon }> = {
   on: { word: 'On', tone: 'success', icon: CircleCheck },
   off: { word: 'Off', tone: 'neutral', icon: CircleOff },
-  unknown: { word: 'Unknown', tone: 'warning', icon: CircleHelp },
+  unknown: { word: 'Not known', tone: 'warning', icon: CircleHelp },
 };
 
-export function SettingStateBadge({ state, label = 'Current state', word }: { state: SwitchState; label?: string; word?: string }) {
+export function SettingStateBadge({ state, label = 'Status now', word }: { state: SwitchState; label?: string; word?: string }) {
   const look = LOOK[state];
   return (
     <StatusBadge tone={look.tone} icon={look.icon} wrap data-state={state}>

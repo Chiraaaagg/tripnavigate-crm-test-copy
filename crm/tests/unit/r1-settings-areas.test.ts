@@ -156,8 +156,8 @@ describe('Overview rows', () => {
     expect(by('people')).toMatchObject({ state: { tone: 'attention', label: 'Needs attention' }, text: '14 active staff members · 2 invitations not accepted yet' });
     // Declutter (DC6): bill PDFs.
     expect(by('company').text).toBe('Ahmedabad and Delhi have no GSTIN yet: their bill PDFs are blocked.');
-    expect(by('messages')).toMatchObject({ state: { tone: 'attention', label: 'Set-up not finished' }, text: '4 of 18 on · pilot list on (2 Deals) · 1 sending key not saved yet' });
-    expect(by('health')).toMatchObject({ state: { tone: 'off', label: 'Real bookings off' } });
+    expect(by('messages')).toMatchObject({ state: { tone: 'attention', label: 'Setup not finished' }, text: '4 of 18 on · trial list on (2 Deals) · 1 sending key not saved yet' });
+    expect(by('health')).toMatchObject({ state: { tone: 'off', label: 'Bookings off' } });
     expect(by('money').state.label).toBe('3 of 4 on');
     expect(settingsOverviewRows(tabs, { people: { active: 1, invited: 0 } })[0]).toMatchObject({ state: { tone: 'ok', label: 'All set' }, text: '1 active staff member' });
   });
@@ -188,9 +188,9 @@ describe('Staff queue and failure words', () => {
       ['provider_unavailable:503', 'sign-in', /sign-in service was not available/],
       ['over_email_send_rate_limit:429', 'mail', /too many requests/],
       ['provider_outcome_unknown', 'mail', /not known whether it worked/],
-      ['recipient_not_allowed', 'mail', /not allowed to e-mail that address/],
-      ['recipient_unavailable', 'mail', /could not read this person’s work e-mail address/],
-      ['plan_lookup:22023', 'sign-in', /did not match this recovery/],
+      ['recipient_not_allowed', 'mail', /not allowed to email that address/],
+      ['recipient_unavailable', 'mail', /could not read this person’s work email address/],
+      ['plan_lookup:22023', 'sign-in', /did not match this reset/],
       ['something_else', 'mail', /refused the request/],
       [null, 'mail', /gave no reason/],
     ];

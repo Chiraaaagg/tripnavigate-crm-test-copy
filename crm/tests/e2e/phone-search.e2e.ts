@@ -35,15 +35,15 @@ const TEXT = {
   qs1: 'Search',
   qs2: 'Reference, Bitrix number, customer and trip, or a full mobile number.',
   qs3: 'Arrow keys move, Enter opens.',
-  todayHint: 'By reference, Bitrix number, or customer and trip. Not by phone or e-mail.',
+  todayHint: 'Search by reference, Bitrix number, or customer and trip. Not by phone or email.',
   mi1: 'Type the full 10-digit mobile number.',
   mi2: 'This is not a 10-digit Indian mobile number. Check the digits.',
   ph1: 'Matched by mobile number',
   ph4Find: 'Nothing you can see has this mobile number.',
-  ph5: 'Search checks the full number against booking and WhatsApp contacts, and Leads in Bitrix. Check the number, or find it in Bitrix.',
-  ph6: 'Leads could not be checked in Bitrix just now. Try again in a minute.',
+  ph5: 'Checks the full number in bookings, WhatsApp contacts and Bitrix Leads.',
+  ph6: 'Leads did not load from Bitrix, so try again soon.',
   ph7: 'Too many searches by mobile number. Try again in about 21 minutes.',
-  ls1: (noun: string) => `Searches all ${noun} you can see, not just this page, by reference, Bitrix number, Customer and trip, or a full mobile number. Not by e-mail.`,
+  ls1: (noun: string) => `Search ${noun} by reference, Bitrix number, Customer and trip, or full mobile number. Not by email.`,
 };
 
 accessibilitySuite('Phone search: list boxes, accessibility (idle)', ['ps-leads-search', 'ps-deals-search']);
@@ -64,8 +64,8 @@ function recordPosts(page: Page): Array<{ url: string; body: string }> {
 }
 
 async function openFind(page: Page): Promise<{ dialog: Locator; box: Locator }> {
-  await page.getByRole('button', { name: 'Find a Deal or Lead' }).filter({ visible: true }).first().click();
-  const dialog = page.getByRole('dialog', { name: 'Find a Deal or Lead' });
+  await page.getByRole('button', { name: 'Find Deal or Lead' }).filter({ visible: true }).first().click();
+  const dialog = page.getByRole('dialog', { name: 'Find Deal or Lead' });
   await expect(dialog).toBeVisible();
   const box = dialog.getByRole('combobox', { name: 'Search' });
   await expect(box).toBeFocused();
@@ -104,7 +104,7 @@ test.describe('Find box, switch Off (T-E-1)', () => {
     await expect(dialog.locator('[data-slot="quick-search-field"] label')).toBeVisible();
     await expect(dialog.locator('[data-slot="quick-search-field"] label')).toHaveText(TEXT.qs1);
     await expect(box).toHaveAccessibleDescription(`${TEXT.todayHint} ${TEXT.qs3}`);
-    await expect(box).toHaveAttribute('placeholder', 'Reference, Bitrix number, customer or trip');
+    await expect(box).toHaveAttribute('placeholder', 'Customer or BX number');
     for (const [name, value] of [
       ['type', 'search'],
       ['autocomplete', 'off'],
@@ -118,7 +118,7 @@ test.describe('Find box, switch Off (T-E-1)', () => {
     // Switch Off: an incomplete number is today's search (no hint held back), two of today's requests.
     const posts = recordPosts(page);
     await box.fill('90000000');
-    await expect(dialog.getByRole('status')).toHaveText(/No matches\.|shown\./);
+    await expect(dialog.getByRole('status')).toHaveText(/No match|shown\./);
     await expect(dialog).not.toContainText(TEXT.mi1);
     expect(posts.length).toBe(2);
   });
@@ -209,7 +209,7 @@ test.describe('Find box, switch On (T-E-2 to T-E-6, T-E-8)', () => {
     await expect(notice).toHaveAttribute('data-tone', 'info');
     await expect(notice.locator('svg')).toHaveCount(1);
     await expect(dialog.getByRole('alert')).toHaveCount(0);
-    await expect(dialog).not.toContainText('Search did not finish');
+    await expect(dialog).not.toContainText('Search failed');
     await expect(dialog.getByRole('status')).toHaveText(TEXT.ph7);
     await expect(box).toHaveValue(LIMITED);
   });
@@ -219,7 +219,7 @@ test.describe('Find box, switch On (T-E-2 to T-E-6, T-E-8)', () => {
     const posts = recordPosts(page);
     const { dialog, box } = await openFind(page);
     await box.fill(SERVER_OFF);
-    await expect(dialog.getByRole('status')).toHaveText(/No matches\.|shown\./);
+    await expect(dialog.getByRole('status')).toHaveText(/No match|shown\./);
     // One phone request, then today's two.
     expect(posts).toHaveLength(3);
     await expect(dialog).not.toContainText(TEXT.ph1);
@@ -237,9 +237,9 @@ test.describe('Find box, switch On (T-E-2 to T-E-6, T-E-8)', () => {
       await page.setViewportSize(size);
       await openFrame(page, 'person=four-roles&phone=on');
       // The sidebar find box on wide screens, the top bar button on narrow ones: whichever shows.
-      const opener = page.getByRole('button', { name: 'Find a Deal or Lead' }).filter({ visible: true }).first();
+      const opener = page.getByRole('button', { name: 'Find Deal or Lead' }).filter({ visible: true }).first();
       await opener.click();
-      const dialog = page.getByRole('dialog', { name: 'Find a Deal or Lead' });
+      const dialog = page.getByRole('dialog', { name: 'Find Deal or Lead' });
       const box = dialog.getByRole('combobox', { name: 'Search' });
       await expect(box).toBeFocused();
       await page.keyboard.type(FOUND);
@@ -295,7 +295,7 @@ for (const list of ['leads', 'deals'] as const) {
     test('LS-1 hint; MI-1 and MI-2 on submit without a request, words kept, focus stays', async ({ page }) => {
       await open(page, state);
       const box = page.getByRole('searchbox', { name: `Search ${list}` });
-      await expect(box).toHaveAccessibleDescription(TEXT.ls1(list));
+      await expect(box).toHaveAccessibleDescription(TEXT.ls1(capital));
       await expect(box).toHaveAttribute('inputmode', 'search');
       const posts = recordPosts(page);
       for (const [words, text] of [
@@ -306,7 +306,7 @@ for (const list of ['leads', 'deals'] as const) {
         await listSearch(page, list, words);
         await expect(page.locator('main [data-slot="search-error"]'), words).toHaveText(text);
         await expect(box, words).toHaveAttribute('aria-invalid', 'true');
-        await expect(box, words).toHaveAccessibleDescription(`${text} ${TEXT.ls1(list)}`);
+        await expect(box, words).toHaveAccessibleDescription(`${text} ${TEXT.ls1(capital)}`);
         await expect(box, words).toBeFocused();
         await expect(box, words).toHaveValue(words);
         await expect(announce(page), words).toHaveText(text);
@@ -330,7 +330,7 @@ for (const list of ['leads', 'deals'] as const) {
       await expect(main.getByRole('button', { name: `Show more ${list}` })).toHaveCount(0);
       await expect(main).not.toContainText('search references and Bitrix numbers only');
       await expect(main.locator('[data-slot="search-filters-note"]')).toHaveText('Filters do not apply to search results.');
-      if (list === 'deals') await expect(main).toContainText('Services and progress are not shown in search results. Open the deal to see them.');
+      if (list === 'deals') await expect(main).toContainText('Open the Deal to see its services and progress.');
       expect(await pageText(page)).not.toContain(FOUND.slice(-4));
       expect(await keptAnywhere(page)).not.toContain(FOUND.slice(-4));
       expect(page.url()).toBe(before);
@@ -362,14 +362,14 @@ for (const list of ['leads', 'deals'] as const) {
         await listSearch(page, 'deals', MANY);
         await expect(page.locator('main [data-slot="search-count"]')).toHaveText('Showing the first 20 matches by mobile number.');
         await expect(page.getByRole('region', { name: region }).locator('tbody tr')).toHaveCount(20);
-        await expect(page.getByRole('button', { name: 'Show more deals' })).toHaveCount(0);
+        await expect(page.getByRole('button', { name: 'Show more Deals' })).toHaveCount(0);
       });
     }
 
     test('text search still works as today in the same box', async ({ page }) => {
       await open(page, state);
       await listSearch(page, list, 'goa');
-      await expect(page.locator('main [data-slot="search-count"]')).toHaveText('Showing 20 matches for “goa”. More are available.');
+      await expect(page.locator('main [data-slot="search-count"]')).toHaveText('Showing 20 matches for “goa”, with more available.');
     });
 
     test('axe clean at 1440 and 375, no sideways scroll at 375 and 200% zoom, after a phone search', async ({ page }) => {

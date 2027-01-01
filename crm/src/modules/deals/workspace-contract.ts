@@ -234,11 +234,11 @@ export type DealStatusWord =
   | 'Hotel booking'
   | 'Could not load'
   // Amended 19 Oct (lead): DA-44 department task words, and "Booking submitted" (Mercury to confirm).
-  | 'Waiting to be taken'
+  | 'Not taken'
   | 'In progress'
   | 'Confirmed by supplier'
-  | 'Completed'
-  | 'Waiting for the Visa desk to start'
+  | 'Done'
+  | 'Waiting for Visa'
   | 'Booking submitted';
 
 export interface DealStatusVM {
@@ -258,9 +258,9 @@ export type DealPrimaryAction =
   | { kind: 'start_booking'; label: 'Start booking' } // DA-20
   | { kind: 'continue_booking'; label: 'Continue booking'; href: string } // DA-23
   | { kind: 'review_and_submit'; label: 'Review and submit'; href: string } // DA-24
-  | { kind: 'view_booking'; label: 'View booking'; href: string } // DA-25, DA-28, DA-29
-  | { kind: 'fix_and_send_again'; label: 'Fix and send again'; href: string } // DA-26
-  | { kind: 'see_team_tasks'; label: 'See team tasks'; href: string } // DA-27
+  | { kind: 'view_booking'; label: 'Open booking'; href: string } // DA-25, DA-28, DA-29
+  | { kind: 'fix_and_send_again'; label: 'Fix and resend'; href: string } // DA-26
+  | { kind: 'see_team_tasks'; label: 'Open team tasks'; href: string } // DA-27
   | { kind: 'open_hotel_booking'; label: 'Open hotel booking'; href: string }; // DA-30
 
 /**

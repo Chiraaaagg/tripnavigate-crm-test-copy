@@ -85,7 +85,7 @@ test.describe('Deals list: layout', () => {
   test('desktop: a captioned table with four column headers (owner instead of "why you can see it"; declutter: no Details column)', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await open(page, 'deals-mixed');
-    const table = page.getByRole('table', { name: '1–5 of 107 deals' });
+    const table = page.getByRole('table', { name: '1–5 of 107 Deals' });
     await expect(table).toBeVisible();
     await expect(table.getByRole('columnheader')).toHaveText(['Reference', 'Customer and trip', 'Stage', 'Owner']);
     await expect(table.getByRole('columnheader').first()).toBeVisible();
@@ -119,11 +119,11 @@ test.describe('Deals list: layout', () => {
     const labels = await firstRow.getByRole('cell').evaluateAll((cells) =>
       cells.map((c) => getComputedStyle(c, '::before').content.replace(/^"|"$/g, '')),
     );
-    expect(labels).toEqual(['none', 'Customer and trip', 'Stage', 'Owner']);
+    expect(labels).toEqual(['none', 'Customer and trip', 'Stage', 'Sales owner']);
     const box = await firstRow.boundingBox();
     expect(box?.width).toBeLessThanOrEqual(390);
     // The order links stack and stay full width and tappable.
-    const order = page.getByRole('group', { name: 'Order of deals' });
+    const order = page.getByRole('group', { name: 'Order of Deals' });
     await expect(order.getByRole('link', { name: 'Oldest first' })).toBeVisible();
   });
 });
@@ -131,7 +131,7 @@ test.describe('Deals list: layout', () => {
 test.describe('Deals list: content, links and status words', () => {
   test('order control: current order marked, the other is a link back to page 1', async ({ page }) => {
     await open(page, 'deals-mixed');
-    const order = page.getByRole('group', { name: 'Order of deals' });
+    const order = page.getByRole('group', { name: 'Order of Deals' });
     await expect(order.locator('[aria-current="true"]')).toHaveText('Newest first');
     await expect(order.getByRole('link', { name: 'Oldest first' })).toHaveAttribute('href', '/app/deals?sort=id_asc');
   });
@@ -146,7 +146,7 @@ test.describe('Deals list: content, links and status words', () => {
     await expect(first.getByRole('link')).toHaveCount(1);
     await expect(first.getByRole('cell').first()).toHaveText('BX-900420');
     await expect(first.getByRole('cell').first().getByRole('link')).toHaveCount(0);
-    const waiting = table.locator('[data-slot="status-badge"]', { hasText: 'Waiting for owner' });
+    const waiting = table.locator('[data-slot="status-badge"]', { hasText: 'Waiting for Sales owner' });
     await expect(waiting).toBeVisible();
     await expect(waiting.locator('svg[aria-hidden="true"]')).toHaveCount(1);
     await expect(table.locator('[data-slot="status-badge"]', { hasText: 'Not updated from Bitrix for over a day' })).toBeVisible();
@@ -156,19 +156,19 @@ test.describe('Deals list: content, links and status words', () => {
     // names the Bitrix code in the cell.
     await expect(table).toContainText('Stage not recognised (Bitrix code C1:UC_SYN7)');
     await expect(table.locator('summary')).toHaveCount(0);
-    await expect(table).not.toContainText('You are assigned to this deal.');
+    await expect(table).not.toContainText('You are assigned to this Deal.');
     await expect(table).toContainText('Synthetic Sales Delhi B');
-    await expect(table).toContainText('Another staff member');
+    await expect(table).toContainText('Someone else');
     // DA-131: the list keeps one description line; the Bitrix-owns line lives once in the Deal's Details.
     await expect(page.getByRole('main')).not.toContainText('Stage and salesperson change only in Bitrix.');
     // DA-94a: a Manager cannot change the names switch: no names-off line (the cells name the code).
-    await expect(page.getByRole('main')).not.toContainText('Bitrix names are');
+    await expect(page.getByRole('main')).not.toContainText('Bitrix names');
   });
 
   test('pager: page count and next link keep the order', async ({ page }) => {
     await open(page, 'deals-mixed');
     const pager = page.getByRole('navigation', { name: 'Deal pages' });
-    await expect(pager).toContainText('1–5 of 107 deals');
+    await expect(pager).toContainText('1–5 of 107 Deals');
     await expect(pager.getByRole('link', { name: 'Next page' })).toHaveAttribute('href', '/app/deals?page=2');
     await expect(pager.getByRole('link', { name: 'Next page' })).toHaveAttribute('rel', 'next');
     await expect(pager.getByRole('link', { name: /^Previous/ })).toHaveCount(0);
@@ -188,8 +188,8 @@ test.describe('Deals list: content, links and status words', () => {
   test('empty list: one honest message and no table', async ({ page }) => {
     await open(page, 'deals-empty');
     const status = page.getByRole('main').getByRole('status');
-    await expect(status.getByRole('heading', { level: 2, name: 'No deals to show' })).toBeVisible();
-    await expect(status).toContainText('No deal is visible to you. Ask your manager if you expected to see one.');
+    await expect(status.getByRole('heading', { level: 2, name: 'No Deals to show' })).toBeVisible();
+    await expect(status).toContainText('No Deals to show, so ask your Manager if that is wrong.');
     await expect(page.getByRole('table')).toHaveCount(0);
   });
 
@@ -200,7 +200,7 @@ test.describe('Deals list: content, links and status words', () => {
     await expect(status).toContainText('That was the last page');
     const pager = main.getByRole('navigation', { name: 'Deal pages' });
     await expect(pager).toBeVisible();
-    await expect(pager).toContainText('No deals on this page (107 in total)');
+    await expect(pager).toContainText('No Deals on this page (107 in total)');
     await expect(pager.getByRole('link', { name: 'Previous page' })).toHaveAttribute('href', '/app/deals?page=3');
     await expect(pager.getByRole('link', { name: /^Next/ })).toHaveCount(0);
     // Not inside the live region: the status announces only the message.
@@ -222,7 +222,7 @@ test.describe('Deals list: content, links and status words', () => {
   test('name and order links show the design-system focus outline', async ({ page }) => {
     await open(page, 'deals-mixed');
     for (const link of [
-      page.getByRole('group', { name: 'Order of deals' }).getByRole('link'),
+      page.getByRole('group', { name: 'Order of Deals' }).getByRole('link'),
       page.getByRole('table').getByRole('link', { name: /BX-900420$/ }),
     ]) {
       await link.focus();
@@ -241,13 +241,13 @@ test.describe('Deals list: content, links and status words', () => {
 test.describe('Deals list: Batch 1 chips, search and the page header', () => {
   test('chips "All" / "Mine": exact counts, scope named, current chip marked; a failed count is words, never 0', async ({ page }) => {
     await open(page, 'deals-mixed');
-    const chips = page.getByRole('navigation', { name: 'Filter deals' });
+    const chips = page.getByRole('navigation', { name: 'Filter Deals' });
     await expect(chips.getByRole('link', { name: /^All \(107\)/ })).toHaveAttribute('aria-current', 'page');
     await expect(chips.getByRole('link', { name: /^Mine \(12\)/ })).toHaveAttribute('href', '/app/deals?filter=owned');
     await expect(page.getByRole('main')).toContainText('Counts include all pages.');
     await expect(chips.getByRole('link', { name: /Assigned to you\s*,\s*owned by someone else\s*\(4\)/ })).toHaveAttribute('href', '/app/deals?filter=assigned');
     await open(page, 'deals-counts-unavailable');
-    const failed = page.getByRole('navigation', { name: 'Filter deals' });
+    const failed = page.getByRole('navigation', { name: 'Filter Deals' });
     await expect(failed).toContainText('(count unavailable)');
     await expect(failed).not.toContainText('(0)');
     await expect(page.getByRole('navigation', { name: 'Deal pages' })).toContainText('total not known');
@@ -260,8 +260,8 @@ test.describe('Deals list: Batch 1 chips, search and the page header', () => {
     await expect(toolbar).toHaveCount(1);
     const parts = [
       toolbar.getByRole('searchbox', { name: 'Search this page' }),
-      toolbar.getByRole('navigation', { name: 'Filter deals' }),
-      toolbar.getByRole('group', { name: 'Order of deals' }),
+      toolbar.getByRole('navigation', { name: 'Filter Deals' }),
+      toolbar.getByRole('group', { name: 'Order of Deals' }),
     ];
     for (const part of parts) await expect(part).toBeVisible();
     const tops: number[] = [];
@@ -286,9 +286,9 @@ test.describe('Deals list: Batch 1 chips, search and the page header', () => {
     await expect(box).toHaveAttribute('placeholder', 'Name, trip or reference');
     await box.fill('kerala');
     await expect(page.getByRole('table').getByRole('row')).toHaveCount(2); // header + one match
-    await expect(page.getByRole('main').getByRole('status').filter({ hasText: '1 of 5 deals on this page match.' })).toBeVisible();
+    await expect(page.getByRole('main').getByRole('status').filter({ hasText: '1 of 5 Deals on this page match.' })).toBeVisible();
     await box.fill('no such trip');
-    await expect(page.getByRole('main')).toContainText('No match on this page. Try Next page, or find the deal in Bitrix.');
+    await expect(page.getByRole('main')).toContainText('No match on this page. Try Next page, or find the Deal in Bitrix.');
     await box.fill('');
     await expect(page.getByRole('table').getByRole('row')).toHaveCount(6);
   });
@@ -311,9 +311,9 @@ test.describe('Deals list: Batch 1 chips, search and the page header', () => {
     await expect(page.getByRole('main').getByRole('status')).toContainText('Nothing matches this filter');
     await expect(page.getByRole('main').getByRole('link', { name: 'Clear filters' })).toHaveAttribute('href', '/app/deals');
     await open(page, 'deals-accounts-empty');
-    await expect(page.getByRole('main').getByRole('status')).toContainText('Your Deal work is in Accounts.');
+    await expect(page.getByRole('main').getByRole('status')).toContainText('No Deals here, as your Deal work is in Accounts.');
     await open(page, 'deals-super-admin-empty');
-    await expect(page.getByRole('main').getByRole('status')).toContainText('only when you are given access');
+    await expect(page.getByRole('main').getByRole('status')).toContainText('you see only Deals you have access to');
   });
 });
 
@@ -327,7 +327,7 @@ test.describe('Deals list: table region focus', () => {
       await open(page, 'deals-mixed');
       const region = page.getByRole('region', { name: 'Deals table' });
       // Keyboard path: the last order link, then Tab into the table region.
-      await page.getByRole('group', { name: 'Order of deals' }).getByRole('link').focus();
+      await page.getByRole('group', { name: 'Order of Deals' }).getByRole('link').focus();
       await page.keyboard.press('Tab');
       await expect(region).toBeFocused();
       const result = await region.evaluate((el) => {
@@ -360,7 +360,7 @@ test.describe('Deals list: loading state', () => {
     await open(page, 'deals-loading');
     // UX redesign R2: the shapes follow the list's own layout, including the toolbar row.
     await expect(page.locator('main [data-slot="list-toolbar-loading"]')).toHaveCount(1);
-    await expect(page.getByRole('status').filter({ hasText: 'Loading deals…' })).toBeVisible();
+    await expect(page.getByRole('status').filter({ hasText: 'Loading Deals…' })).toBeVisible();
     // One level-1 heading, from DealsListLoading itself (the route loading file renders only that).
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Deals');
     await expect(page.getByRole('table')).toHaveCount(0);

@@ -163,13 +163,13 @@ describe('noticeText is unchanged for every kind', () => {
 
   it('task_moved_away is the one kind whose text names the service', () => {
     const text = (params: Record<string, unknown>) => noticeText({ kind: 'task_moved_away', params, dealReference: 'BX-1001', department: 'purchase' } as never);
-    expect(text({ ...base, serviceName: NAME })).toBe(`${NAME} was moved to another person by the Manager.`);
-    expect(text(base)).toBe('BX-1001 purchase work was moved to another person by the Manager.');
+    expect(text({ ...base, serviceName: NAME })).toBe(`Manager moved ${NAME} to someone else.`);
+    expect(text(base)).toBe('Manager moved BX-1001 purchase work to someone else.');
   });
 
   it('known strings from before this batch', () => {
     expect(noticeText({ kind: 'payment_to_record', params: { refNo: 'SP-2026-000001', serviceName: NAME }, dealReference: 'BX-1001', department: null } as never)).toBe(
-      'Payment request SP-2026-000001 approved. Pay the supplier, then record it.',
+      'Payment request SP-2026-000001 approved. Pay, then record.',
     );
   });
 });

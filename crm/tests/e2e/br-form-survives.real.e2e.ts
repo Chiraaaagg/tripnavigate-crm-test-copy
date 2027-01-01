@@ -84,13 +84,13 @@ test.describe('B1-3: Book now survives failed reads (fix batch 1) @br', () => {
     await fillCustomer(rec, page, { adults: '1', children: '0', infants: '0' });
     await nameRow(rec, page, 1, 'Synthetic Survive Adult', deal.id, 1);
     await footerSettled(page);
-    await gotoStep(rec, page, /Price & Bill To/, /\/book\/finish/, 'step 1 → step 3');
+    await gotoStep(rec, page, /Price and Bill To/, /\/book\/finish/, 'step 1 → step 3');
     const price = main.locator('section#price');
-    await price.getByLabel('Adult purchase per person, rupees').fill('20000');
+    await price.getByLabel('Adult cost per person, rupees').fill('20000');
     await price.getByLabel('Adult markup per person, rupees').fill('2000');
     await pillIs(page, 'pill-price', /^saved$/, 30_000);
     await footerSettled(page);
-    await gotoStep(rec, page, /Customer & passengers/, /\/book\/travellers/, 'step 3 → step 1');
+    await gotoStep(rec, page, /Customer and passengers/, /\/book\/travellers/, 'step 3 → step 1');
 
     await test.step('A. optional readers fail on the re-read: form and unsaved drawer entry survive; W3, W3b; Submit not available', async () => {
       await installFault('deal_payment_claims');
@@ -107,13 +107,13 @@ test.describe('B1-3: Book now survives failed reads (fix batch 1) @br', () => {
       await expect(drawer, 'the open drawer survives the re-read').toBeVisible();
       await expect(drawer.getByLabel('Other requirements'), 'its unsaved entry is kept').toHaveValue('Synthetic unsaved drawer note');
       await expect(page.getByText(W.bookingDidNotLoad)).toHaveCount(0);
-      await expect(page.getByText('Nothing was changed')).toHaveCount(0);
+      await expect(page.getByText(/Nothing (was )?changed/i)).toHaveCount(0);
       await drawer.getByLabel('Other requirements').fill('');
       await drawer.getByRole('button', { name: 'Cancel' }).first().click();
       await expect(drawer).toBeHidden({ timeout: 10_000 });
       await expect(dest).toHaveValue('Jodhpur with failed panels');
 
-      await gotoStep(rec, page, /Price & Bill To/, /\/book\/finish/, 'step 1 → step 3 with failed parts');
+      await gotoStep(rec, page, /Price and Bill To/, /\/book\/finish/, 'step 1 → step 3 with failed parts');
       await expect(main.getByText(W.partNotLoaded.claims).first(), 'W3 in place of the payment claims').toBeVisible({ timeout: 20_000 });
       await expect(main.getByText(W.partNotLoadedTail).first()).toBeVisible();
       await expect(main.getByText(W.checklistNotLoaded).first(), 'W3b in place of the checklist').toBeVisible();
@@ -151,7 +151,7 @@ test.describe('B1-3: Book now survives failed reads (fix batch 1) @br', () => {
       await installFault('booking_form_get');
       await page.reload();
       await expect(page.getByText(W.bookingDidNotLoad).first(), 'W4 on the "Booking did not load" page').toBeVisible({ timeout: 30_000 });
-      await expect(page.getByText('Nothing was changed'), 'the old wording is gone').toHaveCount(0);
+      await expect(page.getByText(/Nothing (was )?changed/i), 'the old wording is gone').toHaveCount(0);
       await restoreFaults('booking_form_get');
       await page.reload();
       await expect(main.locator('section#price')).toBeVisible({ timeout: 30_000 });

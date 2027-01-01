@@ -39,7 +39,7 @@ describe('last change lines (DA-254)', () => {
     expect(lastChangeText(change({ byYou: true, to: false })).line).toMatch(/ by you: switched off\.$/);
     expect(lastChangeText(change({ byName: null, via: 'direct_sql', reason: null, to: null }))).toEqual({ line: expect.stringMatching(/by a system update \(no person recorded\)\.$/), reason: null });
     expect(lastChangeText(null).line).toBe('No change recorded since change tracking started.');
-    expect(lastChangeText(undefined).line).toBe('Last change: could not be read.');
+    expect(lastChangeText(undefined).line).toBe('Last change did not load.');
   });
 });
 
@@ -51,9 +51,9 @@ describe('Features rows: always the thirteen shown switches; Unknown is never Of
     expect(model.rows.map((r) => r.key)).toEqual(['service_items_enabled', 'intake_prompt_enabled', 'visa_passport_tasks_enabled', 'prefill_auto_fill', 'deals_work_filters', 'phone_search', 'staff_walkthrough', 'package_single_approval', 'payments_tracking', 'receipt_one_person', 'supplier_payment_approval', 'service_prices', 'sales_sends_voucher']);
     const [book, count] = model.rows;
     expect(book).toMatchObject({ title: 'Book now (service list)', state: 'on', control: { kind: 'switch', canChange: true }, unknownText: null });
-    expect(book!.review).toMatchObject({ approvalLine: expect.stringContaining('owner’s APPROVE') });
-    expect(count).toMatchObject({ state: 'unknown', control: { kind: 'switch', canChange: false }, review: null, lastChange: { kind: 'unknown' }, lastChangeLine: 'Last change: could not be read.' });
-    expect(count!.unknownText).toContain('Unknown is not Off');
+    expect(book!.review).toMatchObject({ approvalLine: expect.stringContaining("owner's APPROVE") });
+    expect(count).toMatchObject({ state: 'unknown', control: { kind: 'switch', canChange: false }, review: null, lastChange: { kind: 'unknown' }, lastChangeLine: 'Last change did not load.' });
+    expect(count!.unknownText).toContain('This setting is not known, which is not Off.');
   });
 
   it('nobody but the Super Admin gets a form; the reason is said in words', () => {
@@ -72,9 +72,9 @@ describe('Features rows: always the thirteen shown switches; Unknown is never Of
     for (const load of [workflow([], { readable: false }), 'unreadable', 'error'] as const) {
       const model = featureRows(load);
       expect(model.rows.every((r) => r.state === 'unknown' && r.control.kind === 'switch' && !r.control.canChange)).toBe(true);
-      expect(model.sectionText).toContain('every switch here shows as Unknown');
+      expect(model.sectionText).toContain('These settings are not known.');
     }
-    expect(featureRows('not_installed').sectionText).toBe('These settings are not installed in this CRM yet. Nothing is assumed on or off.');
+    expect(featureRows('not_installed').sectionText).toBe('These settings are not in this CRM yet. Nothing is assumed on or off.');
   });
 
   it('a section the person may not read gives no rows at all (not Unknown)', () => {
@@ -84,7 +84,7 @@ describe('Features rows: always the thirteen shown switches; Unknown is never Of
   it('Visa tasks: the count is read at review time; Fill from Bitrix names its dependency when trip facts are not on', () => {
     const rows = featureRows(workflow([{ key: 'visa_passport_tasks_enabled', state: 'off', lastChange: null }, { key: 'prefill_auto_fill', state: 'off', lastChange: null }]), { tripFactsRead: 'unknown' }).rows;
     expect(rows.find((r) => r.key === 'visa_passport_tasks_enabled')!.review!.preview).toEqual({ kind: 'visa_tasks', count: null, skipped: null, text: 'Counting the visa and passport services waiting…' });
-    expect(rows.find((r) => r.key === 'prefill_auto_fill')!.review!.onText).toContain('“Read trip facts from Bitrix” is Unknown, so nothing is filled until it is on.');
+    expect(rows.find((r) => r.key === 'prefill_auto_fill')!.review!.onText).toContain('“Bitrix trip details” is Not known. Nothing is filled until it is on.');
   });
 });
 
@@ -98,7 +98,7 @@ describe('Bitrix rows and read-only rows', () => {
       ], syncSettings: { categoryIds: [1], stageIds: ['C1:NEW'], cutoffAt: null, leadIntakeMode: null, dealIntakeMode: null, autoSync: 'on', lastScopeChange: null, lastSaved: null } },
       { openStops: 2 },
     ).rows;
-    expect(rows.find((r) => r.key === 'lead_intake_unowned')!.review!.onText).toContain('This changes which deals or leads are in the CRM for everyone.');
+    expect(rows.find((r) => r.key === 'lead_intake_unowned')!.review!.onText).toContain('This changes which Deals or Leads are in the CRM for everyone.');
     expect(rows.find((r) => r.key === 'bitrix_id_proof_copy')!.review!.onText).toContain('closes 2 open automatic stops');
     expect(rows.find((r) => r.key === 'won_only_intake')).toMatchObject({ control: { kind: 'read_only' }, review: null });
     expect(rows.find((r) => r.key === 'bitrix_trip_facts_read')).toMatchObject({ state: 'unknown', control: { canChange: false } });
@@ -110,7 +110,7 @@ describe('Bitrix rows and read-only rows', () => {
       { kind: 'read_only', text: 'Changed by the CRM team with the owner’s approval, not here.' },
       { kind: 'read_only', text: 'Changed by the CRM team with the owner’s approval, not here.' },
     ]);
-    expect(rows[1]).toMatchObject({ state: 'unknown', lastChangeLine: 'Last change: could not be read.' });
+    expect(rows[1]).toMatchObject({ state: 'unknown', lastChangeLine: 'Last change did not load.' });
   });
 });
 
@@ -118,15 +118,15 @@ describe('Visa count (DA-258, lead rulings: shown first, not enforced; confirm d
   it('counts, zero, skipped, unreadable', () => {
     expect(visaPreviewModel({ switchState: 'off', wouldCreate: 3, skipped: 1, deals: 2 })).toEqual({
       state: 'counted', wouldCreate: 3, skipped: 1, deals: 2, canConfirm: true,
-      lines: ['Switching on now creates 3 Visa and passport tasks on 2 deals, one for each sold service that has no task yet.', '1 services on removed or lost deals get no task.'],
+      lines: ['Switching on now makes 3 Visa and passport tasks on 2 Deals. Each sold service with no task gets one.', '1 services on removed or lost Deals get no task.'],
     });
-    expect(visaPreviewModel({ switchState: 'off', wouldCreate: 0, skipped: 0, deals: 0 }).lines).toEqual(['Switching on now creates no tasks: no sold visa or passport service is waiting.']);
+    expect(visaPreviewModel({ switchState: 'off', wouldCreate: 0, skipped: 0, deals: 0 }).lines).toEqual(['Switching on now makes no tasks, as no sold visa or passport service is waiting.']);
     for (const load of [null, 'not_installed', 'error'] as const) expect(visaPreviewModel(load)).toMatchObject({ state: 'uncounted', canConfirm: false });
   });
 
   it('the result names the actual count, and the review count only when it differs', () => {
-    expect(visaResultText(3, 3)).toBe('Visa and passport tasks are on. 3 tasks were created.');
-    expect(visaResultText(4, 3)).toBe('Visa and passport tasks are on. 4 tasks were created (3 were counted in the review; services changed in between).');
+    expect(visaResultText(3, 3)).toBe('Visa and passport tasks are on. 3 tasks were made.');
+    expect(visaResultText(4, 3)).toBe('Visa and passport tasks are on. 4 tasks were made. The review counted 3, as services changed in between.');
   });
 });
 
@@ -171,7 +171,7 @@ describe('changeSettingSwitchAction', () => {
     const r = await changeSettingSwitchAction(null, post({ settingKey: 'visa_passport_tasks_enabled', state: 'on', reviewedCount: '3' }));
     expect(mocks.rpc).toHaveBeenCalledWith('admin_set_workflow_setting', { p_key: 'visa_passport_tasks_enabled', p_value: true, p_reason: 'Owner APPROVE 23 Oct 2026' });
     expect(r).toMatchObject({ ok: true, key: 'visa_passport_tasks_enabled', state: 'on', changed: true, tasksCreated: 4 });
-    expect(r.message).toBe('Visa and passport tasks are on. 4 tasks were created (3 were counted in the review; services changed in between). Recorded with your name and reason.');
+    expect(r.message).toBe('Visa and passport tasks are on. 4 tasks were made. The review counted 3, as services changed in between. Recorded with your name and reason.');
     expect(mocks.revalidatePath).toHaveBeenCalledWith('/app/admin/workflow');
     expect(mocks.revalidatePath).toHaveBeenCalledWith('/app/admin/integration');
   });
@@ -179,7 +179,7 @@ describe('changeSettingSwitchAction', () => {
   it('a Bitrix switch uses its own command; refusals come back in words with nothing changed', async () => {
     const { changeSettingSwitchAction } = await import('@/modules/settings/server/actions');
     mocks.rpc.mockResolvedValueOnce({ data: { changed: true, before: { tripFactsRead: false, leadIntakeUnowned: false }, after: { tripFactsRead: true, leadIntakeUnowned: false }, requeued: 0 }, error: null });
-    expect(await changeSettingSwitchAction(null, post({ settingKey: 'bitrix_trip_facts_read', state: 'on' }))).toMatchObject({ ok: true, message: 'Read trip facts from Bitrix is now on. Recorded with your name and reason.' });
+    expect(await changeSettingSwitchAction(null, post({ settingKey: 'bitrix_trip_facts_read', state: 'on' }))).toMatchObject({ ok: true, message: 'Bitrix trip details is now on. Recorded with your name and reason.' });
     expect(mocks.rpc).toHaveBeenLastCalledWith('integration_set_bitrix_read_switches', { p_trip_facts_read: true, p_lead_intake_unowned: null, p_reason: 'Owner APPROVE 23 Oct 2026' });
     mocks.rpc.mockResolvedValueOnce({ data: null, error: { code: '42501', message: 'not_authorized' } });
     expect(await changeSettingSwitchAction(null, post({ settingKey: 'referral_drafts', state: 'on' }))).toEqual({ ok: false, code: 'not_authorized', message: 'Only a Super Admin can change this. Nothing was changed.' });
@@ -232,10 +232,10 @@ describe('sync scope: preview then apply (M1); there is no one-step save', () =>
       { id: '2', name: 'Visa', stages: [{ id: 'C2:NEW', name: 'New', kind: 'open' }] },
     ]);
     expect(lines.changes).toEqual(['Pipelines removed: Visa', 'Stages removed: New (Visa)']);
-    expect(lines.hides).toBe('Hides 4 deals from everyone now.');
-    expect(lines.details).toContain('1 of them have CRM work (a booking, task, payment record or document). Their records are kept and come back with the deal.');
-    expect(lines.details).toContain('Bitrix is checked again for 2 skipped records. Some may come in at the next update; this number is not exact.');
-    expect(lines.confirmLabel).toBe('Save and hide 4 deals');
+    expect(lines.hides).toBe('Hides 4 Deals from everyone now.');
+    expect(lines.details).toContain('1 of them have CRM work. Their records are kept and come back with the Deal.');
+    expect(lines.details).toContain('Bitrix is checked again for about 2 skipped records. Some may come in at the next update.');
+    expect(lines.confirmLabel).toBe('Save and hide 4 Deals');
   });
 
   it('apply sends only the preview id and the reason; a stale review comes back with fresh numbers and nothing saved', async () => {
@@ -244,14 +244,14 @@ describe('sync scope: preview then apply (M1); there is no one-step save', () =>
     mocks.rpc.mockResolvedValueOnce({ data: { ...preview, previewId: '00000000-0000-4000-8000-0000000000bb', hide: { ...preview.hide, total: 5, pipelineNotEligible: 5 } }, error: null });
     const r = await applySyncScopeAction(null, draftForm({ previewId: preview.previewId, reason: 'Owner APPROVE 23 Oct 2026' }));
     expect(mocks.rpc.mock.calls[0]).toEqual(['integration_apply_sync_settings', { p_preview_id: preview.previewId, p_reason: 'Owner APPROVE 23 Oct 2026' }]);
-    expect(r).toMatchObject({ ok: false, code: 'preview_stale', hint: 'counts_changed', message: 'Not saved: the numbers changed after your review. Check the new numbers below and confirm again.' });
+    expect(r).toMatchObject({ ok: false, code: 'preview_stale', hint: 'counts_changed', message: 'Not saved. The numbers changed after your review. Check the new numbers, then save again.' });
     expect(r.review).toMatchObject({ state: 'ready', previewId: '00000000-0000-4000-8000-0000000000bb', hide: { total: 5 } });
   });
 
   it('a database without the two-phase commands says not installed; a short reason never reaches it', async () => {
     const { applySyncScopeAction, previewSyncScopeAction } = await import('@/modules/settings/server/actions');
     mocks.rpc.mockResolvedValueOnce({ data: null, error: { code: 'PGRST202', message: 'x' } });
-    expect(await previewSyncScopeAction(null, draftForm())).toMatchObject({ ok: false, code: 'not_installed', message: 'Reviewing these changes is not installed in this CRM yet, so they cannot be saved now. Nothing was changed.' });
+    expect(await previewSyncScopeAction(null, draftForm())).toMatchObject({ ok: false, code: 'not_installed', message: 'Reviewing these changes is not in this CRM yet, so they cannot be saved.' });
     mocks.rpc.mockReset();
     expect(await applySyncScopeAction(null, draftForm({ previewId: preview.previewId, reason: 'short' }))).toMatchObject({ ok: false, code: 'invalid_reason' });
     expect(await applySyncScopeAction(null, draftForm({ reason: 'Owner APPROVE 23 Oct 2026' }))).toMatchObject({ ok: false, code: 'preview_required' });

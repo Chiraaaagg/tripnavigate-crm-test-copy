@@ -272,7 +272,7 @@ export function FlightWorkTab({
         title={PA_FLIGHT_TEXT.farePayment}
         taskId={firstTaskId}
         data={paymentsMade.data}
-        agreedLabel="Approved budget"
+        agreedLabel="Budget"
         context={`Flights · ${ws.dealReference}`}
         payees={payeesOf(moneyOk, suppliers)}
         defaultSupplierId={moneyOk?.batches[0]?.supplierId ?? null}
@@ -291,7 +291,7 @@ export function FlightWorkTab({
           <p className="m-0 text-copy">The itinerary opens for work after a Flight colleague takes these flights.</p>
         )}
         {foldItinerary && ticketsStep ? (
-          <StepFold id="step-itinerary" title="Itinerary and flight changes" step={ticketsStep}>
+          <StepFold id="step-itinerary" title="Flight changes" step={ticketsStep}>
             {flightBlocks}
           </StepFold>
         ) : (

@@ -83,21 +83,21 @@ describe('P3-7: the charges step only jumps to a form that is there', () => {
       createElement(PurchaseTaskPage, {
         task: { ...hotelTask, assignedToYou: true },
         tabs: { tabs: ['details', 'work'], current: 'work' },
-        nextText: 'enter what the supplier keeps and refunds',
+        nextText: 'type what the supplier keeps and refunds',
         work: createElement('div'),
         chargesEntryShown,
       }),
     );
 
   it('shows "Enter the charges" when the form is on the Work tab (and when not told)', () => {
-    expect(page(true)).toContain('Enter the charges');
-    expect(page(undefined)).toContain('Enter the charges');
+    expect(page(true)).toContain('Add charges');
+    expect(page(undefined)).toContain('Add charges');
   });
 
   it('shows no button when the viewer has no charges form; the Next words stay', () => {
     const html = page(false);
-    expect(html).not.toContain('Enter the charges');
+    expect(html).not.toContain('Add charges');
     expect(html).not.toContain('href="#purchase-next-charges"');
-    expect(html).toContain('enter what the supplier keeps and refunds');
+    expect(html).toContain('type what the supplier keeps and refunds');
   });
 });

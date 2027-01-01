@@ -62,8 +62,8 @@ describe('bank card helpers', () => {
     expect(bankFormProblems({ holder: ' ', bank: '', ifsc: 'HDFC1234', account: '12345', again: '' })).toEqual({
       holder: PA_BANK_TEXT.holderMissing,
       bank: PA_BANK_TEXT.bankMissing,
-      ifsc: 'Enter a valid IFSC (for example HDFC0001234).',
-      account: 'Enter the account number: 6 to 18 digits.',
+      ifsc: 'Type a valid IFSC (for example HDFC0001234).',
+      account: 'Type the account number: 6 to 18 digits.',
     });
     expect(bankFormProblems({ holder: 'A', bank: 'B', ifsc: 'HDFC0001234', account: '12345678', again: '12345679' })).toEqual({ again: 'The two account numbers do not match.' });
   });
@@ -85,26 +85,26 @@ describe('BankCard', () => {
 
   it('to check, Purchase: badge in words, masked number, "Change bank details", no "Mark as checked"', () => {
     const html = render(card());
-    expect(html).toContain('To check by Accounts');
+    expect(html).toContain('Accounts to check');
     expect(html).toContain('ending 4321');
     expect(html).toContain('EXMP0001234');
     expect(html).toContain('Change bank details');
-    expect(html).not.toContain('Mark as checked');
+    expect(html).not.toContain('Mark checked');
     expect(html).not.toContain('50100012344321');
   });
 
   it('to check, Accounts: full number, "Mark as checked" and the waiting payments notice', () => {
     const html = render(card({ accountNumber: '50100012344321', waitingPayments: 2, can: { add: true, check: true }, typedByYou: false }));
     expect(html).toContain('50100012344321');
-    expect(html).toContain('Mark as checked');
+    expect(html).toContain('Mark checked');
     expect(html).toContain('2 approved payments wait for this check.');
     expect(PA_BANK_TEXT.waiting(1)).toBe('1 approved payment waits for this check.');
   });
 
   it('typed by you: no "Mark as checked", the line says another person checks them', () => {
     const html = render(card({ accountNumber: '50100012344321', waitingPayments: 1, can: { add: true, check: false }, typedByYou: true }));
-    expect(html).toContain('Typed by you. Another person in Accounts checks them.');
-    expect(html).not.toContain('Mark as checked');
+    expect(html).toContain('Typed by you. Another Accounts person checks them.');
+    expect(html).not.toContain('Mark checked');
   });
 
   it('checked: badge and line, no waiting notice', () => {

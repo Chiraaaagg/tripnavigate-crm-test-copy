@@ -59,10 +59,10 @@ export function countIssues(c: PassengerCounts, opts: { totalFromDeal?: boolean 
     ['children', children],
     ['infants', infants],
   ] as const) {
-    if (v !== null && (!Number.isSafeInteger(v) || v < 0 || v > PAX_TOTAL_MAX)) issues.push({ code: 'count_range', field, text: `Enter a whole number from 0 to ${PAX_TOTAL_MAX}.` });
+    if (v !== null && (!Number.isSafeInteger(v) || v < 0 || v > PAX_TOTAL_MAX)) issues.push({ code: 'count_range', field, text: `Type a whole number from 0 to ${PAX_TOTAL_MAX}.` });
   }
   if (total === null) {
-    issues.push({ code: 'total_missing', field: 'paxTotal', text: 'Enter the total number of passengers first.' });
+    issues.push({ code: 'total_missing', field: 'paxTotal', text: 'Type the total number of passengers first.' });
     return issues;
   }
   if (!Number.isSafeInteger(total) || total < 1 || total > PAX_TOTAL_MAX) {
@@ -71,11 +71,11 @@ export function countIssues(c: PassengerCounts, opts: { totalFromDeal?: boolean 
   }
   if (issues.length > 0) return issues;
   const sum = (adults ?? 0) + (children ?? 0) + (infants ?? 0);
-  const fix = opts.totalFromDeal ? `Change the counts so they add up to ${total}. If the total on the Deal is wrong, use Correct.` : `Change the counts so they add up to ${total}.`;
+  const fix = opts.totalFromDeal ? `Counts must add up to ${total}. If the Deal total is wrong, correct it in Bitrix.` : `Change the counts so they add up to ${total}.`;
   if (sum > total) {
     issues.push({ code: 'split_over_total', field: 'adults', text: `Adults, children and infants add up to ${sum}, but the trip has ${plural(total, 'passenger', 'passengers')}. ${fix}` });
   } else if (adults === null) {
-    issues.push({ code: 'split_incomplete', field: 'adults', text: `Enter the number of adults. Adults, children and infants must add up to ${total}.` });
+    issues.push({ code: 'split_incomplete', field: 'adults', text: `Type the number of adults. Adults, children and infants must add up to ${total}.` });
   } else if (sum < total) {
     issues.push({ code: 'split_under_total', field: 'adults', text: `Adults, children and infants add up to ${sum}, but the trip has ${plural(total, 'passenger', 'passengers')}. ${fix}` });
   }
@@ -185,14 +185,14 @@ export function planTravellerSave(input: { stored: readonly StoredTraveller[]; p
   const postedSeqs = new Set(input.posted.map((t) => t.seq));
   const remove = new Set(input.removeSeqs);
   const conflict = [...remove].filter((s) => postedSeqs.has(s));
-  if (conflict.length > 0) return { ok: false, code: 'removal_conflict', seqs: conflict, text: 'A passenger was both kept and removed. Reload the page and try again. Nothing was saved.' };
+  if (conflict.length > 0) return { ok: false, code: 'removal_conflict', seqs: conflict, text: 'A passenger was both kept and removed. Reload the page and try again.' };
   const missing = input.stored.filter((t) => !postedSeqs.has(t.seq) && !remove.has(t.seq)).map((t) => t.seq);
   if (missing.length > 0) {
     return {
       ok: false,
       code: 'removal_unconfirmed',
       seqs: missing,
-      text: `${missing.length === 1 ? 'A named passenger is' : `${missing.length} named passengers are`} missing from this save. Passengers are removed only with Remove passenger. Reload the page to see everyone. Nothing was saved.`,
+      text: `${missing.length === 1 ? 'A named passenger is' : `${missing.length} named passengers are`} missing from this save. Nothing was saved. Reload the page to see everyone. Passengers are removed only with Remove passenger.`,
     };
   }
   const seen = new Map<string, number>();
@@ -203,7 +203,7 @@ export function planTravellerSave(input: { stored: readonly StoredTraveller[]; p
     if (first !== undefined) dupes.push(t.seq);
     else seen.set(k, t.seq);
   }
-  if (dupes.length > 0) return { ok: false, code: 'duplicate_passenger', seqs: dupes, text: 'Two passengers have the same name. If they are two different people, add a middle name or an initial to one of them (for example "Ravi K Sharma"). Nothing was saved.' };
+  if (dupes.length > 0) return { ok: false, code: 'duplicate_passenger', seqs: dupes, text: '2 passengers have the same name. Add a middle name or initial to one.' };
   const storedSeqs = new Set(input.stored.map((t) => t.seq));
   return {
     ok: true,

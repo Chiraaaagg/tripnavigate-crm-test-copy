@@ -83,11 +83,11 @@ import { SettingsSectionHeading } from './settings/settings-frame';
  * chip only while open.
  */
 export const QUEUE_FILTERS: Array<{ value: AccountsQueueFilter; label: string; tab: boolean }> = [
-  { value: 'needs_review', label: 'Waiting for approval', tab: true },
+  { value: 'needs_review', label: 'Waiting for Accounts', tab: true },
   { value: 'returned', label: 'Returned to Sales', tab: true },
   { value: 'all', label: 'All', tab: true },
-  { value: 'awaiting_verification', label: 'Receipts not checked', tab: false },
-  { value: 'cheques_pending', label: 'Cheques waiting for the bank', tab: false },
+  { value: 'awaiting_verification', label: 'Receipts not verified', tab: false },
+  { value: 'cheques_pending', label: 'Cheques not cleared', tab: false },
 ];
 
 /** The queue opens on the packages waiting for approval; `?filter=all` lists everything. */
@@ -121,8 +121,8 @@ export function FinanceNoAccessView({ area }: { area: 'accounts' | 'policy' }) {
           title="You do not have access to this page"
           description={
             area === 'accounts'
-              ? 'Only Accounts staff of a company with finance switched on can open Accounts. People who also hold the Purchase role cannot, because Purchase never sees selling prices. Ask a Super Admin if you think this is wrong.'
-              : 'Only a Super Admin who does not also handle cash as Accounts can change the finance policy. Ask the owner if you think this is wrong.'
+              ? 'Only Accounts staff without the Purchase role can open Accounts. Purchase never sees selling prices. Ask a Super Admin if this looks wrong.'
+              : 'Only Super Admins outside Accounts change Money rules.'
           }
         />
       </Card>
@@ -143,7 +143,7 @@ export function FinanceUnavailableView({ code, title, inSettings = false }: { co
         <FinanceHeader eyebrow="Accounts" title={title} />
       )}
       <Notice tone="warning" title={FINANCE_ERROR_TEXT[code]}>
-        <p>Nothing can be recorded or read here until the owner sets it up.</p>
+        <p>Nothing can be recorded or read until the owner sets it up.</p>
       </Notice>
     </>
   );
@@ -158,7 +158,7 @@ export function AccountsDealNotFoundView() {
           icon={SearchX}
           headingLevel={2}
           title={FINANCE_ERROR_TEXT.not_found}
-          description="Look the deal up by its exact reference on Packages to approve."
+          description="Find it by reference on Packages to approve."
           action={
             <Link href="/app/accounts" className={buttonVariants({ variant: 'secondary' })}>
               Back to Packages to approve
@@ -184,11 +184,11 @@ export type LookupOutcome = { reference: string; results: AccountsDealLookup[]; 
 
 /** QU5: the words of the Packages to approve search (contract 5.3). */
 export const ACCOUNTS_SEARCH_TEXT = {
-  label: 'Find a deal by its reference',
-  placeholder: 'Deal reference, for example 12345',
-  more: 'More than 10 deals match. Type more of the reference.',
+  label: 'Deal reference',
+  placeholder: '12345',
+  more: 'More than 10 Deals match, so type more of the reference.',
   tooShort: 'Type at least 2 characters of the reference.',
-  none: (text: string) => `No deal with a reference containing “${text}” in your companies. Check the reference and try again.`,
+  none: (text: string) => `No Deal found for “${text}” in your companies. Check the reference and try again.`,
 } as const;
 
 /**
@@ -213,7 +213,7 @@ function LookupResult({ lookup }: { lookup: LookupOutcome }) {
                     {r.dealReference} · {r.dealTitle}
                   </p>
                   <p className="m-0 text-sm text-quiet">
-                    {r.branchName} · {r.hasConfirmedBooking ? 'Package submitted' : 'No package submitted yet'}
+                    {r.branchName} · {r.hasConfirmedBooking ? 'Package submitted' : 'No package yet'}
                   </p>
                 </div>
                 <Link href={`/app/accounts/deals/${r.dealId}`} className={cn(buttonVariants({ variant: 'secondary', size: 'sm' }), 'shrink-0')}>
@@ -250,7 +250,7 @@ function QueueBar({ current, total, reference }: { current: AccountsQueueFilter;
   return (
     <QueueToolbar
       action="/app/accounts"
-      label="Find a deal"
+      label="Find Deal"
       chipsLabel="Package filters"
       chipsTour="to-check-chips"
       search={{ name: 'ref', value: reference, label: ACCOUNTS_SEARCH_TEXT.label, placeholder: ACCOUNTS_SEARCH_TEXT.placeholder }}
@@ -270,9 +270,9 @@ export function queueRowNext(i: AccountsQueueItem): { text: string; button: { la
   if (i.reviewStatus === 'pending') {
     return { text: i.billingStatus ? 'Approve or return the package' : 'Add the billing details, then approve', button: { label: 'Open package', tab: 'package' } };
   }
-  if (!isZero(i.money.awaitingVerificationPaise)) return { text: 'A receipt is not checked yet', button: { label: 'Verify', tab: 'receipts' } };
-  if (i.reviewStatus === 'returned') return { text: 'Sales fixes it and sends it again', button: null };
-  if (!isZero(i.money.chequesAwaitingClearancePaise)) return { text: 'A cheque waits for the bank', button: { label: 'Open receipts', tab: 'receipts' } };
+  if (!isZero(i.money.awaitingVerificationPaise)) return { text: 'A receipt is not verified', button: { label: 'Verify', tab: 'receipts' } };
+  if (i.reviewStatus === 'returned') return { text: 'Sales fixes and resends it', button: null };
+  if (!isZero(i.money.chequesAwaitingClearancePaise)) return { text: 'A cheque is not cleared', button: { label: 'Open receipts', tab: 'receipts' } };
   return { text: 'Nothing waiting', button: null };
 }
 
@@ -290,7 +290,7 @@ function QueuePager({ filter, paging }: { filter: AccountsQueueFilter; paging: A
   const next = paging.hasMore ? paging.nextAfter : null;
   if (!next && !paging.laterPage) return null;
   return (
-    <nav className="mt-3 flex flex-wrap gap-2" aria-label="Accounts queue pages">
+    <nav className="mt-3 flex flex-wrap gap-2" aria-label="Accounts list pages">
       {paging.laterPage ? (
         <Link className={buttonVariants({ variant: 'secondary', size: 'sm' })} href={accountsQueueHref(filter)}>
           First page
@@ -307,13 +307,13 @@ function QueuePager({ filter, paging }: { filter: AccountsQueueFilter; paging: A
 
 const EMPTY_TEXT: Record<AccountsQueueFilter, { title: string; text: string }> = {
   needs_review: { title: 'No packages waiting', text: 'A package appears here when Sales submits it.' },
-  awaiting_verification: { title: 'No receipts left unchecked', text: 'No deal matches this filter right now. Choose “All” to see every deal.' },
+  awaiting_verification: { title: 'All receipts verified', text: 'No Deal matches this filter.' },
   all: {
     title: 'Nothing here yet',
-    text: 'A deal appears here when Sales submits a package or a receipt is recorded. To record a receipt for another deal, find it by reference above.',
+    text: 'No packages or receipts yet.',
   },
-  returned: { title: 'No packages returned to Sales', text: 'No deal matches this filter right now. Choose “All” to see every deal.' },
-  cheques_pending: { title: 'No cheques waiting for the bank', text: 'No deal matches this filter right now. Choose “All” to see every deal.' },
+  returned: { title: 'No returned packages', text: 'No Deal matches this filter.' },
+  cheques_pending: { title: 'No cheques waiting', text: 'No Deal matches this filter.' },
 };
 
 export function AccountsQueueView({
@@ -342,7 +342,7 @@ export function AccountsQueueView({
   return (
     <>
       <FinanceHeader eyebrow="Accounts" title="Packages to approve">
-        <p>{packageSingleApproval ? 'Approve each package once. That gives the go-ahead for all its hotels.' : 'Approve each package once.'}</p>
+        <p>{packageSingleApproval ? 'Approve each package once for all its hotels.' : 'Approve each package once.'}</p>
       </FinanceHeader>
       {sectionTabs}
       <QueueBar current={filter} total={total} reference={lookup?.reference ?? ''} />
@@ -350,7 +350,7 @@ export function AccountsQueueView({
       {page.hasMore ? (
         <Notice tone="warning" role="status" className="mb-3">
           <p>
-            Showing {items.length} of {total} {total === 1 ? 'deal' : 'deals'} under “{label}”. More deals are waiting: use Next page below the list.
+            Showing {items.length} of {total} {total === 1 ? 'Deal' : 'Deals'} under “{label}”, with more on Next page.
           </p>
         </Notice>
       ) : null}
@@ -359,8 +359,8 @@ export function AccountsQueueView({
           <EmptyState
             icon={ListEnd}
             headingLevel={2}
-            title="No more deals after this point"
-            description={`${total > 0 ? `The queue holds ${total} ${total === 1 ? 'deal' : 'deals'} under “${label}”. ` : ''}Go back to the first page to see them.`}
+            title="No more Deals after this point"
+            description={`${total > 0 ? `${total} ${total === 1 ? 'Deal' : 'Deals'} under “${label}”. ` : ''}Go back to the first page to see them.`}
           />
         </Card>
       ) : items.length === 0 ? (
@@ -371,7 +371,7 @@ export function AccountsQueueView({
         <div className="table-scroll" role="region" aria-label={`Packages to approve · ${label}`} tabIndex={0}>
           <table className="stack-table fin-queue">
             <caption>
-              {partial ? `Showing ${items.length} of ${total} ${total === 1 ? 'deal' : 'deals'}` : `${items.length} ${items.length === 1 ? 'deal' : 'deals'}`} · {label}
+              {partial ? `Showing ${items.length} of ${total} ${total === 1 ? 'Deal' : 'Deals'}` : `${items.length} ${items.length === 1 ? 'Deal' : 'Deals'}`} · {label}
             </caption>
             <thead>
               <tr>
@@ -390,7 +390,7 @@ export function AccountsQueueView({
                     <td data-label="Deal">
                       <Link href={`/app/accounts/deals/${i.dealId}`}>
                         <strong>{i.dealReference}</strong>
-                        <span className="visually-hidden"> — open in Accounts</span>
+                        <span className="visually-hidden"> : open in Accounts</span>
                       </Link>
                       <span className="fin-sub">{i.dealTitle}</span>
                       <span className="fin-sub">
@@ -441,9 +441,9 @@ export function UncheckedReceiptsList({ items, hasMore = false }: { items: Accou
   if (items.length === 0) return null;
   return (
     <section className="fin-card mt-6" aria-labelledby="fin-unchecked">
-      <h2 id="fin-unchecked">Receipts left unchecked</h2>
-      <p className="hint">Recorded, not checked yet. They count as money once someone presses Verify.</p>
-      <ul className="m-0 flex list-none flex-col gap-2 p-0" aria-label="Deals with receipts left unchecked">
+      <h2 id="fin-unchecked">Receipts not verified</h2>
+      <p className="hint">Not verified yet. They count as money only after Verify.</p>
+      <ul className="m-0 flex list-none flex-col gap-2 p-0" aria-label="Deals with receipts not verified">
         {items.map((i) => (
           <li key={i.dealId} className="m-0 flex flex-col gap-2 border-t border-line pt-2 first:border-t-0 first:pt-0 sm:flex-row sm:items-center sm:justify-between">
             <span className="min-w-0">
@@ -451,7 +451,7 @@ export function UncheckedReceiptsList({ items, hasMore = false }: { items: Accou
               <span className="fin-sub">Not checked yet: {formatInr(i.money.awaitingVerificationPaise)}</span>
             </span>
             <Link href={`/app/accounts/deals/${i.dealId}?tab=receipts`} className={cn(buttonVariants({ variant: 'secondary', size: 'sm' }), 'shrink-0')}>
-              Verify<span className="visually-hidden"> the receipts of {i.dealReference}</span>
+              Verify<span className="visually-hidden"> receipts of {i.dealReference}</span>
             </Link>
           </li>
         ))}
@@ -459,7 +459,7 @@ export function UncheckedReceiptsList({ items, hasMore = false }: { items: Accou
       {hasMore ? (
         <p className="m-0 mt-3">
           <Link href="/app/accounts?filter=awaiting_verification" className={cn('rounded-chip font-semibold text-brand-strong underline underline-offset-4 hover:text-brand-deep', focusRing)}>
-            See every deal with a receipt left unchecked
+            Open unverified receipts
           </Link>
         </p>
       ) : null}
@@ -501,7 +501,7 @@ function PackageSection({ d, actions, switchOn, servicePrices }: { d: AccountsDe
     return (
       <section id="fin-booking-section" className="fin-card" aria-labelledby="fin-booking">
         <h2 id="fin-booking">Package</h2>
-        <p className="m-0">No package submitted yet. Receipts can still be recorded on the Receipts tab.</p>
+        <p className="m-0">No package sent yet. Receipts can still be recorded on the Receipts tab.</p>
       </section>
     );
   }
@@ -521,13 +521,13 @@ function PackageSection({ d, actions, switchOn, servicePrices }: { d: AccountsDe
             <dd>
               {finDate(b.checkIn)} to {finDate(b.checkOut)}
             </dd>
-            <dt>Rooms and travellers</dt>
+            <dt>Rooms and passengers</dt>
             <dd>
               {b.rooms ?? '—'} {b.rooms === 1 ? 'room' : 'rooms'} · {travellers}
             </dd>
           </>
         )}
-        <dt>Selling total</dt>
+        <dt>Selling price</dt>
         <dd>
           <strong>{b.sellingTotalPaise ? formatInr(b.sellingTotalPaise) : 'Not recorded'}</strong>
         </dd>
@@ -556,7 +556,7 @@ function PackageSection({ d, actions, switchOn, servicePrices }: { d: AccountsDe
         </div>
       ) : null}
       {!b.canReturn && b.returnBlock ? (
-        <Notice tone="locked" className="mb-3" title="Return package is not possible">
+        <Notice tone="locked" className="mb-3" title="Cannot return package">
           <p>{REVIEW_RETURN_BLOCK_TEXT[b.returnBlock]}</p>
         </Notice>
       ) : null}
@@ -568,7 +568,7 @@ function PackageSection({ d, actions, switchOn, servicePrices }: { d: AccountsDe
           {b.canReturn ? <ReturnReviewForm dealId={d.dealId} booking={b} action={actions.returnReviewAction} /> : null}
         </div>
       ) : (
-        <p className="m-0">{switchOn ? 'Approved. Purchase has the go-ahead for every hotel in it.' : 'Approved.'}</p>
+        <p className="m-0">{switchOn ? 'Package approved for every hotel in it.' : 'Approved.'}</p>
       )}
     </section>
   );
@@ -640,7 +640,7 @@ function BillingSection({ d, actions }: { d: AccountsDealDetail; actions: Financ
       )}
       <details className="form-section work-form" open={!b || undefined}>
         <summary>
-          <span className="form-section-title">{b ? 'Edit billing details' : 'Enter billing details'}</span>
+          <span className="form-section-title">{b ? 'Edit billing details' : 'Add billing details'}</span>
         </summary>
         <BillingForm dealId={d.dealId} billing={b} action={actions.saveBillingAction} />
       </details>
@@ -675,7 +675,7 @@ function ReceiptDestination({ r }: { r: ReceiptView }) {
       {dest.unmapped ? (
         <dd>
           Unmapped
-          <span className="fin-sub">Recorded before company accounts were tracked. No account is guessed for it.</span>
+          <span className="fin-sub">Recorded before company accounts were tracked, so no account is guessed.</span>
         </dd>
       ) : (
         <dd>
@@ -780,7 +780,7 @@ function ReceiptRows({
   return (
     <div className="table-scroll" role="region" aria-label={`Receipts of ${d.dealReference}`} tabIndex={0}>
       <table className="stack-table fin-receipt-rows">
-        <caption className="visually-hidden">Customer receipts, not checked first, then newest</caption>
+        <caption className="visually-hidden">Customer receipts, not verified first, then newest</caption>
         <thead>
           <tr>
             <th scope="col">Receipt</th>
@@ -807,7 +807,7 @@ function ReceiptRows({
                 </td>
                 <td data-label="Status">
                   <ReceiptStatusPill status={r.status} isCheque={r.mode === 'cheque'} rejection={r.rejectionKind} reversal={r.reversalKind} />
-                  <span className="fin-sub">{r.verifiedByName ? `Checked by ${r.verifiedByName}` : r.recordedByName ? `Recorded by ${r.recordedByName}` : 'Recorded'}</span>
+                  <span className="fin-sub">{r.verifiedByName ? `Verified by ${r.verifiedByName}` : r.recordedByName ? `Recorded by ${r.recordedByName}` : 'Recorded'}</span>
                 </td>
                 <td data-label="Proof">{receiptProofSummary(files, r.hasPaymentReference) ?? <span className="text-quiet">No proof</span>}</td>
                 <td data-label="Next step">
@@ -876,10 +876,10 @@ export function accountsDealNext(d: AccountsDealDetail, tab: AccountsDealPageTab
   if (waiting.length > 0) {
     // The Deal's owner or seller never checks its money; with receipt_one_person Off, nor does the recorder.
     const otherPerson = waiting.every((r) => r.actions.verify === 'own_record' || r.actions.verify === 'deal_conflict');
-    if (otherPerson) return { text: `another Accounts person checks ${waiting.length === 1 ? 'the receipt' : 'the receipts'} waiting on this deal.` };
+    if (otherPerson) return { text: `someone else in Accounts checks ${waiting.length === 1 ? 'the receipt' : 'the receipts'} waiting on this Deal.` };
     return {
       text: `${waiting.length === 1 ? 'the receipt waiting here cannot' : 'the receipts waiting here cannot'} be verified yet; each row says why.`,
-      button: tab === 'receipts' ? undefined : { label: 'Open the receipts', href: hrefOf('receipts') },
+      button: tab === 'receipts' ? undefined : { label: 'Open receipts', href: hrefOf('receipts') },
     };
   }
   if (d.booking?.reviewStatus === 'pending') {
@@ -889,9 +889,9 @@ export function accountsDealNext(d: AccountsDealDetail, tab: AccountsDealPageTab
         button: tab === 'package' ? { label: 'Add billing details', jumpTo: 'fin-billing-section' } : { label: 'Add billing details', href: hrefOf('package') },
       };
     }
-    return { text: 'approve or return the package', button: tab === 'package' ? { label: 'Open the package', jumpTo: 'fin-booking-section' } : { label: 'Open the package', href: hrefOf('package') } };
+    return { text: 'approve or return the package', button: tab === 'package' ? { label: 'Open package', jumpTo: 'fin-booking-section' } : { label: 'Open package', href: hrefOf('package') } };
   }
-  if (d.booking?.reviewStatus === 'returned') return { text: 'Sales fixes the package and sends it again.' };
+  if (d.booking?.reviewStatus === 'returned') return { text: 'Sales fixes the package and resends it.' };
   return { text: 'nothing waiting.' };
 }
 
@@ -916,7 +916,7 @@ function ReceiptsTab({
     <>
       <section className="mb-5" aria-labelledby="fin-money-heading">
         <h2 id="fin-money-heading" className="visually-hidden">
-          Money for this deal
+          Deal money
         </h2>
         <MoneyFigures money={d.money} headingId="fin-money-heading" />
       </section>
@@ -955,7 +955,7 @@ function DocumentsTab({ d, documents }: { d: AccountsDealDetail; documents?: Rea
       <section className="fin-card" aria-labelledby="fin-documents">
         <h2 id="fin-documents">Receipt proof files</h2>
         <p id="fin-documents-hint" className="hint">
-          Private. Only Accounts can open them, and every opening is recorded.
+          Only Accounts can open them, and every opening is recorded.
         </p>
         {withFiles.length === 0 ? (
           <p className="m-0">No receipt proof files yet.</p>
@@ -1044,7 +1044,7 @@ export function AccountsDealView({
             <BillingPill status={d.billing?.status ?? null} />
             {d.isSynthetic ? (
               <StatusBadge tone="warning" icon={FlaskConical}>
-                Synthetic test deal
+                Test Deal
               </StatusBadge>
             ) : null}
           </>
@@ -1068,7 +1068,7 @@ export function AccountsDealView({
             <dt>Branch</dt>
             <dd>{d.branchName}</dd>
             <dt>Package</dt>
-            <dd>{b ? `Submitted ${finDateTime(b.confirmedAt)}${b.confirmedByName ? ` by ${b.confirmedByName}` : ''} · version ${b.versionNo}` : 'No package submitted yet'}</dd>
+            <dd>{b ? `Submitted ${finDateTime(b.confirmedAt)}${b.confirmedByName ? ` by ${b.confirmedByName}` : ''} · version ${b.versionNo}` : 'No package yet'}</dd>
           </dl>
         }
         className="mb-3"
@@ -1079,7 +1079,7 @@ export function AccountsDealView({
 
       <Tabs
         variant="pill"
-        label="Accounts deal sections"
+        label="Deal sections"
         className="mb-4"
         items={ACCOUNTS_DEAL_PAGE_TABS.map((t) => ({ href: hrefOf(t), label: ACCOUNTS_DEAL_PAGE_TAB_LABEL[t], current: t === tab, count: t === 'receipts' && waiting > 0 ? waiting : undefined }))}
       />

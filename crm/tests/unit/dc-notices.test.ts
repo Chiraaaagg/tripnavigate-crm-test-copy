@@ -43,10 +43,10 @@ const ID = 'a0000000-0000-4000-8000-000000000414';
 describe('notice words', () => {
   it('package approved: the number of hotels, plain, no amount; normal and silent', () => {
     const text = (status?: string) => noticeText(item({ kind: 'package_approved', params: { dealReference: 'SYN-JOD-201', ...(status ? { status } : {}) } }));
-    expect(text('1')).toBe('Package approved. You may book the hotel.');
-    expect(text('3')).toBe('Package approved. You may book all 3 hotels.');
-    expect(text()).toBe('Package approved. You may book its hotels.');
-    expect(text('abc')).toBe('Package approved. You may book its hotels.');
+    expect(text('1')).toBe('Package approved. Book the hotel.');
+    expect(text('3')).toBe('Package approved. Book all 3 hotels.');
+    expect(text()).toBe('Package approved. Book its hotels.');
+    expect(text('abc')).toBe('Package approved. Book its hotels.');
     expect(NOTICE_TONE.package_approved).toBe('none');
   });
 

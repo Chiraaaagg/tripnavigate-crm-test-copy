@@ -124,12 +124,12 @@ test.describe('hotel booking panel wording and structure', () => {
       if ((await panel.count()) === 0) continue;
       // Remove the frozen negative statements, then nothing may claim a confirmed or booked status.
       const text = (await panel.innerText())
-        .replace(/Confirm and create Purchase task/g, '')
+        .replace(/Confirm booking/g, '')
         .replace(/Nothing is confirmed\.|Nothing was confirmed\.|It is not confirmed yet\./g, '')
         .replace(/It does not book the hotel[^.]*\./g, '')
         .replace(/not booked yet/g, '')
-        .replace(/Booking confirmation is turned off[^.]*\./g, '')
-        .replace(/confirming|Review and confirm|then confirm|before confirming|to confirm|can confirm|Before you can confirm/gi, '');
+        .replace(/Booking confirmation is (turned |switched )?off[^.]*\./g, '')
+        .replace(/confirming|Review and confirm|then confirm|before confirming|to confirm|can confirm|Before you confirm/gi, '');
       expect(text, state).not.toMatch(/\bbooked\b/i);
       expect(text, state).not.toMatch(/\bconfirmed\b/i);
       await expect(panel.getByText('Confirmed · Purchase task created')).toHaveCount(0);
@@ -149,7 +149,7 @@ test.describe('hotel booking panel wording and structure', () => {
 
   test('repair list links to the exact fields and marks them invalid', async ({ page }) => {
     await page.goto('/preview/booking-draft-needs-repair');
-    const repair = page.getByRole('region', { name: 'Before you can confirm' });
+    const repair = page.getByRole('region', { name: 'Before you confirm' });
     await expect(repair.getByRole('listitem')).toHaveCount(6);
     await repair.getByRole('link', { name: 'Add the city.' }).click();
     await expect(page.getByLabel('City')).toHaveAttribute('aria-invalid', 'true');
@@ -161,44 +161,44 @@ test.describe('hotel booking panel wording and structure', () => {
   test('proof privacy note, upload hint, failed upload and remove buttons are explicit', async ({ page }) => {
     await page.goto('/preview/booking-draft-needs-repair');
     await expect(
-      page.getByText('Proof files are visible only to the Sales owner, assigned Sales and the branch Sales Manager — never to Purchase.'),
+      page.getByText('Only the Sales owner, assigned Sales and the Manager see proof files. Purchase never does.'),
     ).toBeVisible();
     await expect(page.getByLabel('File', { exact: true })).toHaveAccessibleDescription(/PDF, JPG, PNG or WebP, up to 4 MB/);
     await expect(page.getByRole('list', { name: 'Proof files' }).getByRole('listitem')).toContainText('Upload failed');
     await expect(page.getByRole('button', { name: 'Remove synthetic-bill.jpg' })).toBeVisible();
     await page.goto('/preview/booking-upload-failed');
-    await expect(page.locator('main').getByRole('alert')).toContainText('The proof was not accepted and does not count. Remove it if it is listed, then upload it again.');
+    await expect(page.locator('main').getByRole('alert')).toContainText('The proof was not accepted and does not count. Remove it if listed, then upload again.');
     await page.goto('/preview/booking-max-files');
-    await expect(page.getByText('You have uploaded the maximum of 10 files.')).toBeVisible();
+    await expect(page.getByText('Maximum 10 files.')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Upload proof' })).toHaveCount(0);
   });
 
   test('booking total field only when the DTO carries it; otherwise "hidden for your role"', async ({ page }) => {
     await page.goto('/preview/booking-draft-ready');
-    await expect(page.getByLabel('Booking total agreed with the customer')).toHaveValue('52000.00');
-    await expect(page.getByLabel('Booking total agreed with the customer')).toHaveAccessibleDescription(/not the deal selling price/);
+    await expect(page.getByLabel('Agreed booking total')).toHaveValue('52000.00');
+    await expect(page.getByLabel('Agreed booking total')).toHaveAccessibleDescription(/not the Deal selling price/);
     await page.goto('/preview/booking-draft-ready-assignee');
-    await expect(page.getByLabel('Booking total agreed with the customer')).toHaveCount(0);
+    await expect(page.getByLabel('Agreed booking total')).toHaveCount(0);
     const hiddenTotal = page
       .getByRole('region', { name: 'Hotel booking', exact: true })
-      .getByText('Booking total agreed with the customer', { exact: true })
+      .getByText('Agreed booking total', { exact: true })
       .locator('..');
     await expect(hiddenTotal).toContainText('Hidden for your role');
     await expect(hiddenTotal).not.toContainText('Not recorded yet');
-    await expect(page.locator('main')).toContainText('The deal owner or a Sales Manager for this branch can.');
+    await expect(page.locator('main')).toContainText('Ask the Sales owner or the Manager.');
     await expect(page.getByRole('button', { name: 'Review and confirm' })).toHaveCount(0);
   });
 
   test('typed work is kept and a conflict offers to load the latest details', async ({ page }) => {
     await page.goto('/preview/booking-save-conflict');
     const alert = page.locator('main').getByRole('alert');
-    await expect(alert).toContainText('Someone changed these booking details after you opened them. Nothing was confirmed.');
+    await expect(alert).toContainText('Someone changed these booking details. Nothing was submitted');
     // Finished sections start folded; open "Stay" to edit it.
     await page.locator('summary', { hasText: 'Stay' }).click();
     await page.getByLabel('Hotel name').fill('Synthetic changed name');
     await expect(page.getByText('You have unsaved changes.').first()).toBeVisible();
-    await expect(page.getByText('Save them before confirming')).toBeVisible();
-    await alert.getByRole('button', { name: 'Load the latest details' }).click();
+    await expect(page.getByText('Save your changes first')).toBeVisible();
+    await alert.getByRole('button', { name: 'Load latest details' }).click();
     await expect(page.getByLabel('Hotel name')).toHaveValue('Synthetic Lakeside Hotel');
   });
 
@@ -206,34 +206,34 @@ test.describe('hotel booking panel wording and structure', () => {
     await page.goto('/preview/booking-gate-off');
     const main = page.locator('main');
     await expect(main).toContainText('Confirmation is blocked.');
-    await expect(main).toContainText('Booking confirmation is turned off for real deals until the pilot is approved. Your draft is saved.');
+    await expect(main).toContainText('Booking confirmation is off for real Deals until the trial is approved. Your draft is saved.');
     await expect(page.getByRole('button', { name: 'Review and confirm' })).toHaveCount(0);
     await page.goto('/preview/booking-environment-unset');
-    await expect(page.locator('main')).toContainText('This CRM environment is not set up yet. Your draft is saved. Ask an admin.');
+    await expect(page.locator('main')).toContainText('This CRM is not set up yet. Your draft is saved. Ask a Super Admin.');
     await page.goto('/preview/booking-confirmed');
-    await expect(page.locator('main')).toContainText('Changes after confirmation aren’t supported yet');
+    await expect(page.locator('main')).toContainText('This booking is already confirmed.');
     await expect(page.getByRole('button', { name: 'Save booking details' })).toHaveCount(0);
-    await expect(page.getByRole('link', { name: 'View Purchase task' })).toBeVisible();
-    await expect(page.locator('main')).toContainText('Internal task — the hotel is not booked yet.');
+    await expect(page.getByRole('link', { name: 'Open Purchase task' })).toBeVisible();
+    await expect(page.locator('main')).toContainText('Internal task. The hotel is not booked yet.');
     await page.goto('/preview/booking-unavailable');
-    await expect(page.locator('main')).toContainText('The hotel booking did not load. Nothing was changed.');
-    await expect(page.locator('main')).not.toContainText('No booking details yet');
+    await expect(page.locator('main')).toContainText('Hotel booking did not load. Nothing changed.');
+    await expect(page.locator('main')).not.toContainText('No booking details');
   });
 
   test('a lost or rejected deal says why a booking cannot be started instead of offering it (Stage 7)', async ({ page }) => {
     await page.goto('/preview/booking-none');
-    await expect(page.getByRole('button', { name: 'Start hotel booking details' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Add hotel details' })).toBeVisible();
     await page.goto('/preview/booking-none-deal-not-active');
     const panel = page.getByRole('region', { name: 'Hotel booking', exact: true });
-    await expect(panel).toContainText('This deal is marked lost or rejected in Bitrix. Bookings can only be started on active deals.');
-    await expect(panel.locator('[data-slot="next-line"]')).toHaveText('Next: nothing while the deal is lost or rejected in Bitrix');
-    await expect(page.getByRole('button', { name: 'Start hotel booking details' })).toHaveCount(0);
+    await expect(panel).toContainText('This Deal is lost or rejected in Bitrix. Start bookings only on active Deals.');
+    await expect(panel.locator('[data-slot="next-line"]')).toHaveText('Next: nothing while the Deal is lost or rejected in Bitrix');
+    await expect(page.getByRole('button', { name: 'Add hotel details' })).toHaveCount(0);
     const step = panel.getByRole('list', { name: /hand-offs/ }).locator('li[aria-current="step"]');
     await expect(step).toContainText('Blocked:');
-    await expect(step).toContainText('The deal is lost or rejected in Bitrix.');
+    await expect(step).toContainText('The Deal is lost or rejected in Bitrix.');
     // Readers get the same explanation instead of "the owner adds the hotel details".
     await page.goto('/preview/booking-none-deal-not-active-read-only');
-    await expect(panel).toContainText('This deal is marked lost or rejected in Bitrix. Bookings can only be started on active deals.');
+    await expect(panel).toContainText('This Deal is lost or rejected in Bitrix. Start bookings only on active Deals.');
     await expect(panel).not.toContainText('adds the hotel details');
   });
 });
@@ -250,7 +250,7 @@ test.describe('confirm dialog keyboard path', () => {
     await expect(dialog).toHaveAccessibleDescription(/locks version 1.*does not book the hotel/s);
     await expect(dialog.getByRole('button', { name: 'Go back' })).toBeFocused();
     await page.keyboard.press('Tab');
-    await expect(dialog.getByRole('button', { name: 'Confirm and create Purchase task' })).toBeFocused();
+    await expect(dialog.getByRole('button', { name: 'Confirm booking' })).toBeFocused();
     // Focus stays inside the modal dialog.
     for (let i = 0; i < 4; i += 1) {
       await page.keyboard.press('Tab');
@@ -277,8 +277,8 @@ test.describe('confirm dialog keyboard path', () => {
     await page.goto('/preview/booking-confirm-conflict');
     const dialog = page.getByRole('dialog');
     await expect(dialog).toBeVisible();
-    await expect(dialog.getByRole('alert')).toContainText('Nothing was confirmed');
-    await expect(dialog.getByRole('link', { name: 'Load the latest details' })).toBeVisible();
+    await expect(dialog.getByRole('alert')).toContainText('Nothing was submitted');
+    await expect(dialog.getByRole('link', { name: 'Load latest details' })).toBeVisible();
   });
 });
 
@@ -310,19 +310,19 @@ test.describe('Purchase screens', () => {
       await expect(main, state).not.toContainText(/supplier[- ]booked|hotel is booked|has been booked/i);
     }
     await page.goto('/preview/purchase-task-open');
-    await expect(page.getByRole('button', { name: 'Take this task' })).toHaveCount(1);
+    await expect(page.getByRole('button', { name: 'Take task' })).toHaveCount(1);
     // Declutter (fixes-desks.md, Purchase task page; DC3 Purchase and integration 85830974): the take help sentence and
     // the "Internal task" note are gone. The status badge still says the task is not taken, and the not-booked rule
     // above (no booked claim on any state) still holds.
-    await expect(page.getByRole('button', { name: 'Take this task' })).toHaveAccessibleDescription('');
+    await expect(page.getByRole('button', { name: 'Take task' })).toHaveAccessibleDescription('');
     await expect(page.locator('main')).not.toContainText('does not book the hotel');
-    await expect(page.locator('main')).not.toContainText('Internal task — the hotel is not booked yet.');
-    await expect(page.locator('main')).toContainText('Waiting to be taken');
+    await expect(page.locator('main')).not.toContainText('Internal task. The hotel is not booked yet.');
+    await expect(page.locator('main')).toContainText('Not taken');
     await page.goto('/preview/purchase-task-claim-conflict');
     await expect(page.locator('main').getByRole('alert')).toContainText('Another Purchase colleague has already taken this task.');
-    await expect(page.getByRole('button', { name: 'Take this task' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Take task' })).toHaveCount(0);
     await page.goto('/preview/purchase-task-sales-view');
-    await expect(page.getByRole('button', { name: 'Take this task' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Take task' })).toHaveCount(0);
   });
 
   test('Purchase nav item is hidden from Sales', async ({ page }) => {
@@ -341,11 +341,11 @@ test.describe('booking health', () => {
   test('gate off is stated in words; unknown never looks healthy', async ({ page }) => {
     await page.goto('/preview/booking-health-off');
     await expect(page.locator('main')).toContainText('Real bookings: off');
-    await expect(page.getByRole('region', { name: 'Bookings and Purchase tasks' })).toContainText('Drafts needing details3');
+    await expect(page.getByRole('region', { name: 'Bookings and tasks' })).toContainText('Drafts needing details3');
     await page.goto('/preview/booking-health-unknown');
     const main = page.locator('main');
-    await expect(main).toContainText('Booking health: Unknown');
-    await expect(main).toContainText('Nothing is assumed healthy');
+    await expect(main).toContainText('Booking health: Not known');
+    await expect(main).toContainText('Nothing is assumed fine');
     await expect(main).not.toContainText('Real bookings: on');
     await page.goto('/preview/booking-health-environment-unset');
     await expect(page.locator('main')).toContainText('Not set up: bookings cannot be confirmed');
@@ -386,7 +386,7 @@ test.describe('review findings (contract §12 A4)', () => {
   test('readers who may not see proof are told it is hidden, never that none was uploaded (re-review M-NEW-1)', async ({ page }) => {
     await page.goto('/preview/booking-confirmed-proof-hidden');
     const panel = page.locator('#hotel-booking');
-    await expect(panel).toContainText('Proof files are only visible to the Sales owner, assigned Sales and the branch Sales Manager.');
+    await expect(panel).toContainText('Only the Sales owner, assigned Sales and the Manager can see proof files.');
     await expect(panel).not.toContainText('No proof uploaded yet.');
   });
 
@@ -429,7 +429,7 @@ test.describe('review findings (contract §12 A4)', () => {
     await page.getByRole('button', { name: 'Review and confirm' }).focus();
     await page.keyboard.press('Enter');
     await page.keyboard.press('Tab');
-    await expect(page.getByRole('button', { name: 'Confirm and create Purchase task' })).toBeFocused();
+    await expect(page.getByRole('button', { name: 'Confirm booking' })).toBeFocused();
     await page.keyboard.press('Enter');
     await expect
       .poll(() => page.evaluate(() => sessionStorage.getItem('tn-booking-confirm-submitted')))
@@ -443,10 +443,10 @@ test.describe('review findings (contract §12 A4)', () => {
 
   test('ask-owner issue is listed as text for viewers without the selling field', async ({ page }) => {
     await page.goto('/preview/booking-draft-ask-owner');
-    const repair = page.getByRole('region', { name: 'Before you can confirm' });
-    await expect(repair).toContainText('The deal owner still needs to add the booking total agreed with the customer.');
+    const repair = page.getByRole('region', { name: 'Before you confirm' });
+    await expect(repair).toContainText('The Sales owner still needs to add the booking total agreed with the customer.');
     await expect(repair.getByRole('link')).toHaveCount(0);
-    await expect(page.getByLabel('Booking total agreed with the customer')).toHaveCount(0);
+    await expect(page.getByLabel('Agreed booking total')).toHaveCount(0);
   });
 
   test('Sales/manager queue view does not invite them to take tasks', async ({ page }) => {
@@ -457,7 +457,7 @@ test.describe('review findings (contract §12 A4)', () => {
     await expect(main.getByRole('heading', { level: 1, name: 'Purchase tasks' })).toBeVisible();
     await expect(main).not.toContainText('Purchase colleagues take these tasks. You can follow progress here.');
     await expect(main).not.toContainText(/take it/i);
-    await expect(page.getByRole('button', { name: 'Take this task' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Take task' })).toHaveCount(0);
     await expect(main.getByRole('button', { name: /^Take\b/ })).toHaveCount(0);
   });
 
@@ -480,7 +480,7 @@ test.describe('Phase 3.5: who acts next', () => {
   // Batch 4 (DA-272): the Purchase task page shows one "Next:" line under the header instead of the hand-off track.
   for (const [state, next] of [
     ['purchase-task-open', 'Next: take this task'],
-    ['purchase-task-mine', 'Next: record the supplier’s confirmation'],
+    ['purchase-task-mine', 'Next: save the supplier’s confirmation'],
   ] as const) {
     test(`Purchase task: one Next line names the current step: ${state}`, async ({ page }) => {
       await page.goto(`/preview/${state}`);
@@ -505,10 +505,10 @@ test.describe('Phase 3.5: who acts next', () => {
     await page.goto('/preview/booking-gate-off-ready');
     const step = page.locator('li[aria-current="step"]');
     await expect(step).toContainText('Blocked:');
-    await expect(step).toContainText('Waiting for an admin');
+    await expect(step).toContainText('Waiting for a Super Admin');
     const nextStep = page.getByRole('region', { name: 'Hotel booking', exact: true }).locator('[data-slot="next-line"]');
-    await expect(nextStep.getByText('Admin', { exact: true })).toBeVisible();
-    await expect(nextStep).toContainText('An admin');
+    await expect(nextStep.getByText('Super Admin', { exact: true })).toBeVisible();
+    await expect(nextStep).toContainText('A Super Admin');
     await expect(page.getByRole('button', { name: 'Review and confirm' })).toHaveCount(0);
   });
 
@@ -532,11 +532,11 @@ test.describe('Phase 3.5: who acts next', () => {
     // An open task: Purchase takes it; the header says nobody has taken it yet.
     await page.goto('/preview/purchase-task-open');
     await expect(page.locator('main [data-slot="next-step"] p')).toContainText('Next: take this task');
-    await expect(page.locator('main')).toContainText('Taken by: Not taken yet');
+    await expect(page.locator('main')).toContainText('Taken by: Not taken');
     await page.goto('/preview/purchase-task-mine');
-    await expect(page.locator('main [data-slot="next-step"] p')).toContainText('Next: record the supplier’s confirmation');
+    await expect(page.locator('main [data-slot="next-step"] p')).toContainText('Next: save the supplier’s confirmation');
     await page.goto('/preview/booking-health-off');
-    await expect(page.locator('main [data-slot="health-next"]')).toContainText('Next: nothing here. Real bookings are switched on by the CRM team with the owner’s approval.');
+    await expect(page.locator('main [data-slot="health-next"]')).toContainText('Next: nothing here. The CRM team switches on real bookings with the owner’s approval.');
     await page.goto('/preview/booking-confirmed-taken');
     await expect(page.locator('#hotel-booking [data-slot="next-line"]')).toContainText('Synthetic Purchase Jodhpur');
   });
@@ -547,7 +547,11 @@ test.describe('Phase 3.5: deal selling price vs booking total', () => {
   test('the booking total stays on Services and tasks; the Money tab shows no deal value', async ({ page }) => {
     await page.goto('/preview/booking-draft-ready');
     await expect(page.locator('summary', { hasText: 'Money for this booking' })).toContainText('Booking total ₹52000.00');
-    await expect(page.locator('#hotel-booking')).not.toContainText(/Deal selling price|Deal value/);
+    // The help line under "Agreed booking total" names the Deal selling price to say this box is not it. Exactly that
+    // line is allowed, once; a label, a row or an amount for the Deal's price still fails.
+    const pieces = ((await page.locator('#hotel-booking').textContent()) ?? '').replace(/\s+/g, ' ').split('in rupees, not the Deal selling price. Purchase never sees it.');
+    expect(pieces).toHaveLength(2);
+    expect(pieces.join(' ')).not.toMatch(/Deal selling price|Deal value/i);
     await page.goto('/preview/booking-draft-ready-money');
     await expect(page.getByRole('region', { name: /Deal value/ })).toHaveCount(0);
     await expect(page.getByRole('region', { name: 'Money' })).not.toContainText(/Deal value|Estimated margin|Test figures/);
@@ -555,7 +559,7 @@ test.describe('Phase 3.5: deal selling price vs booking total', () => {
 
   test('an imported Bitrix deal never shows an invented amount', async ({ page }) => {
     await page.goto('/preview/deal-detail-bitrix-money');
-    await expect(page.getByRole('region', { name: 'Money' })).toContainText('No selling total yet. It shows here once the booking has a price.');
+    await expect(page.getByRole('region', { name: 'Money' })).toContainText('No selling price yet. It shows here once the booking has a price.');
     await expect(page.getByRole('region', { name: /Deal value/ })).toHaveCount(0);
   });
 });
@@ -568,7 +572,7 @@ test.describe('Phase 3.5: not recorded vs hidden for your role', () => {
     await page.goto('/preview/deal-detail-commercial-not-recorded-money');
     // Not recorded is never shown as hidden: the Money tab says nothing is recorded yet.
     const missing = page.getByRole('region', { name: 'Money' });
-    await expect(missing).toContainText('No selling total yet. It shows here once the booking has a price.');
+    await expect(missing).toContainText('No selling price yet. It shows here once the booking has a price.');
     await expect(missing).not.toContainText('Hidden for your role');
   });
 
@@ -576,21 +580,21 @@ test.describe('Phase 3.5: not recorded vs hidden for your role', () => {
     await page.goto('/preview/booking-draft-read-only');
     const panel = page.locator('#hotel-booking');
     await expect(panel.getByRole('region', { name: 'Stay' })).toContainText('Not recorded yet');
-    const money = panel.getByRole('region', { name: 'Money for this booking' });
+    const money = panel.getByRole('region', { name: 'Booking money' });
     await expect(money).toContainText('₹45,000.00');
     await expect(money).toContainText('Hidden for your role');
-    const proof = panel.getByRole('region', { name: 'Proof the customer accepted' });
+    const proof = panel.getByRole('region', { name: 'Customer acceptance proof' });
     await expect(proof).toContainText('Hidden for your role');
     await expect(proof).not.toContainText('No proof uploaded yet.');
     // Read-only viewers have no fields, so the repair list is plain text.
-    await expect(panel.getByRole('region', { name: 'Before you can confirm' }).getByRole('link')).toHaveCount(0);
+    await expect(panel.getByRole('region', { name: 'Before you confirm' }).getByRole('link')).toHaveCount(0);
   });
 
   test('a booking total that is not set reads "not recorded", never "hidden"', async ({ page }) => {
     await page.goto('/preview/booking-confirmed');
-    await expect(page.getByRole('region', { name: 'Money for this booking' })).toContainText('₹52,000.00');
+    await expect(page.getByRole('region', { name: 'Booking money' })).toContainText('₹52,000.00');
     await page.goto('/preview/booking-draft-needs-repair');
-    await expect(page.getByLabel('Booking total agreed with the customer')).toHaveValue('');
+    await expect(page.getByLabel('Agreed booking total')).toHaveValue('');
     await expect(page.locator('#hotel-booking')).not.toContainText('Hidden for your role');
   });
 });
@@ -608,10 +612,10 @@ test.describe('Phase 3.5: long booking form on a phone', () => {
     await expect(stay.locator('summary')).toContainText('Synthetic Lakeside Hotel, Udaipur · 14 Nov → 17 Nov');
     await page.goto('/preview/booking-draft-needs-repair');
     await page.waitForLoadState('networkidle');
-    const needs = section('Rooms and travellers');
+    const needs = section('Rooms and passengers');
     await expect(needs).toHaveAttribute('open');
     await expect(needs.locator('summary')).toContainText('1 to add');
-    await expect(section('Notes for Purchase')).toHaveAttribute('open');
+    await expect(section('Remarks for Purchase')).toHaveAttribute('open');
   });
 
   test('keyboard: Enter on a section summary opens it and the fields follow in order', async ({ page }) => {
@@ -645,7 +649,7 @@ test.describe('Phase 3.5: long booking form on a phone', () => {
     expect(box && box.y + box.height).toBeLessThanOrEqual(844 + 1);
     await expect(bar.getByRole('button', { name: 'Save booking details' })).toBeInViewport();
     await expect(page.getByLabel('Rooms', { exact: true })).toHaveAttribute('inputmode', 'numeric');
-    await expect(page.getByLabel('Approved Purchase budget')).toHaveAttribute('inputmode', 'decimal');
+    await expect(page.getByLabel('Purchase budget')).toHaveAttribute('inputmode', 'decimal');
     await expect(page.getByLabel('Hotel name')).toHaveAttribute('autocapitalize', 'words');
   });
 
@@ -714,18 +718,18 @@ test.describe('Phase 3.5: states', () => {
   test('loading announces politely and shows a calm placeholder', async ({ page }) => {
     // The deal page loading state (src/app/app/deals/[id]/loading.tsx), Lagoon skeleton.
     await page.goto('/preview/booking-loading');
-    await expect(page.locator('main').getByRole('status')).toHaveText('Loading deal…');
+    await expect(page.locator('main').getByRole('status')).toHaveText('Loading Deal…');
     await expect(page.locator('main [data-slot="skeleton"]').first()).toHaveAttribute('aria-hidden', 'true');
   });
 
   test('error, conflict and disabled-gate states use alert or note roles with words', async ({ page }) => {
     await page.goto('/preview/booking-unavailable');
-    await expect(page.locator('#hotel-booking, main').getByText('The hotel booking did not load. Nothing was changed. Reload the page. If it keeps happening, tell your admin.')).toBeVisible();
+    await expect(page.locator('#hotel-booking, main').getByText('Hotel booking did not load. Nothing changed. Reload the page.')).toBeVisible();
     await page.goto('/preview/booking-save-conflict');
-    await expect(page.locator('main').getByRole('alert')).toContainText('Nothing was confirmed');
+    await expect(page.locator('main').getByRole('alert')).toContainText('Nothing was submitted');
     await page.goto('/preview/booking-gate-off');
     await expect(page.locator('main').getByRole('note').filter({ hasText: 'Confirmation is blocked.' })).toBeVisible();
-    await expect(page.locator('main')).not.toContainText(/turn (it )?on|enable real booking/i);
+    await expect(page.locator('main')).not.toContainText(/(turn|switch) (it )?on|enable real booking/i);
     await expect(page.locator('main').getByRole('button', { name: /real booking/i })).toHaveCount(0);
   });
 
@@ -747,7 +751,7 @@ test.describe('Phase 3.5: states', () => {
     }
     await page.goto('/preview/booking-draft-ready');
     await expect(page.getByRole('region', { name: 'Hotel booking', exact: true })).toBeVisible();
-    await expect(page.getByRole('region', { name: 'Before you can confirm' })).toBeVisible();
-    await expect(page.getByRole('region', { name: 'Proof the customer accepted' })).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Before you confirm' })).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Customer acceptance proof' })).toBeVisible();
   });
 });

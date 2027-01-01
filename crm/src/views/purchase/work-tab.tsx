@@ -161,19 +161,19 @@ function byNames(c: { createdByName: string | null }, viewerIsAssignee: boolean,
 export function purchaseNextText(ws: PurchaseWorkspaceView): string {
   const t = ws.task;
   if (t.status === 'supplier_confirmed') return 'Nothing waiting.';
-  if (ws.cancellation) return ws.canWork || ws.cancellation.canEnter ? 'enter what the supplier keeps and refunds' : 'Purchase enters the supplier’s cancellation charges';
+  if (ws.cancellation) return ws.canWork || ws.cancellation.canEnter ? 'type what the supplier keeps and refunds' : 'Purchase types the supplier’s cancellation charges';
   if (!t.assignedToYou) return t.assigneeName ? `${t.assigneeName} works on this task` : t.canClaim ? 'take this task' : 'Purchase takes this task';
   const latestNo = latestCostVersionNo(ws);
   if (ws.quotes.filter((q) => q.status !== 'withdrawn').length === 0) return 'ask the supplier for rates, then add each rate you get';
   if (latestNo === 0) return 'choose the final rate';
-  if (ws.issues.includes('over_budget')) return 'wait for the branch Manager to approve the final rate above budget';
+  if (ws.issues.includes('over_budget')) return 'wait for Manager to approve the final rate above budget';
   if (t.serviceType === 'hotel' && bookingWaitsForPackage(ws.goAhead.state)) {
     return ws.issues.includes('booking_request_not_sent')
       ? 'wait for Accounts to approve the package, then send the booking request'
-      : 'wait for Accounts to approve the package, then record the supplier’s confirmation';
+      : 'wait for Accounts to approve the package, then save the supplier’s confirmation';
   }
-  if (ws.issues.includes('booking_request_not_sent')) return 'send the booking request from the final rate, then record the supplier’s confirmation';
-  return 'record the supplier’s confirmation';
+  if (ws.issues.includes('booking_request_not_sent')) return 'send the booking request from the final rate, then save the supplier’s confirmation';
+  return 'save the supplier’s confirmation';
 }
 
 // ---------------------------------------------------------------------------
@@ -239,8 +239,8 @@ function FinalTileActions({ ws, latest, quote, actions, sender, confirmState }: 
   const parts: React.ReactNode[] = [];
   if (waitingManager) {
     parts.push(
-      <Notice key="mgr" tone="warning" title="Above the approved budget">
-        <p>The branch Manager must approve this final rate before the booking request.</p>
+      <Notice key="mgr" tone="warning" title="Above budget">
+        <p>The Manager must approve this final rate before the booking request.</p>
         {ws.canApproveOverBudget ? <ApproveOverBudgetForm taskId={ws.task.taskId} versionNo={latest.versionNo} /> : null}
       </Notice>,
     );
@@ -257,7 +257,7 @@ function FinalTileActions({ ws, latest, quote, actions, sender, confirmState }: 
     return <>{parts}</>;
   }
   if (waitingManager) {
-    parts.push(<UnavailableAction key="wait" label={T.bookingRequestLabel} reason="Waiting for the branch Manager to approve this rate above budget." />);
+    parts.push(<UnavailableAction key="wait" label={T.bookingRequestLabel} reason="Waiting for Manager to approve this rate above budget." />);
     return <>{parts}</>;
   }
   if (!sent && waitingPackage) {
@@ -283,24 +283,24 @@ function FinalTileActions({ ws, latest, quote, actions, sender, confirmState }: 
   const blockers = ws.issues.filter((i) => i !== 'booking_request_not_sent' && i !== 'go_ahead_missing');
   if (waitingPackage) {
     // A booking request sent before the package rule: the confirmation still waits for the package approval.
-    parts.push(<UnavailableAction key="conf" label="Record supplier confirmation" reason={GO_AHEAD_MISSING_TEXT} />);
+    parts.push(<UnavailableAction key="conf" label="Add supplier confirmation" reason={GO_AHEAD_MISSING_TEXT} />);
     return <>{parts}</>;
   } else if (ws.changeWaiting) {
     // An approved change waits for this service: the confirmation follows it.
     parts.push(
       <div key="chg" id={NEXT_TARGET.confirmation}>
-        <UnavailableAction label="Record supplier confirmation" reason={changeWaitingText(ws.changeWaiting.refNo)} />
+        <UnavailableAction label="Add supplier confirmation" reason={changeWaitingText(ws.changeWaiting.refNo)} />
       </div>,
     );
   } else if (requestNeeded) {
     // The request above does not count for the latest details (a change was applied after it): a new one comes first.
-    parts.push(<UnavailableAction key="conf" label="Record supplier confirmation" reason={PROCUREMENT_ISSUE_TEXT.booking_request_not_sent} />);
+    parts.push(<UnavailableAction key="conf" label="Add supplier confirmation" reason={PROCUREMENT_ISSUE_TEXT.booking_request_not_sent} />);
   } else {
     parts.push(
       <div key="conf" id={NEXT_TARGET.confirmation} data-slot="work-primary">
         <ConfirmSupplierForm taskId={ws.task.taskId} latestVersionNo={latest.versionNo} issues={blockers} initialState={confirmState ?? null} action={actions.confirmSupplier} />
         {blockers.length > 0 ? (
-          <ul className="m-0 mt-2.5 flex list-disc flex-col gap-1 pl-5 text-sm text-quiet" aria-label="Still needed before the confirmation">
+          <ul className="m-0 mt-2.5 flex list-disc flex-col gap-1 pl-5 text-sm text-quiet" aria-label="Needed before confirmation">
             {blockers.map((code) => (
               <li key={code}>{PROCUREMENT_ISSUE_TEXT[code]}</li>
             ))}
@@ -408,14 +408,14 @@ function SentEmails({ emails }: { emails: SupplierEmailView[] }) {
   if (emails.length === 0) return null;
   return (
     <details className="rounded-control border border-line bg-canvas px-3.5 py-2.5">
-      <summary className={cn('cursor-pointer rounded-chip font-medium text-ink', focusRing)}>E-mails to the supplier ({emails.length})</summary>
-      <ul className="m-0 mt-3 flex list-none flex-col gap-3 p-0" aria-label="E-mails to the supplier, newest first">
+      <summary className={cn('cursor-pointer rounded-chip font-medium text-ink', focusRing)}>Supplier emails ({emails.length})</summary>
+      <ul className="m-0 mt-3 flex list-none flex-col gap-3 p-0" aria-label="Emails to supplier, newest first">
         {emails.map((e) => (
           <li key={e.emailId} className="m-0 flex flex-col gap-1 border-t border-line pt-3 first:border-t-0 first:pt-0">
             <p className="m-0 flex flex-wrap items-center gap-2 font-medium text-ink">
               {SUPPLIER_EMAIL_KIND_LABEL[e.kind]} · {e.supplierName}
               <StatusBadge tone={e.failed ? 'danger' : e.status === 'queued' ? 'info' : 'success'} icon={e.failed ? Ban : e.status === 'queued' ? Hourglass : CircleCheck}>
-                <span className="sr-only">E-mail: </span>
+                <span className="sr-only">Email: </span>
                 {SUPPLIER_EMAIL_STATUS_LABEL[e.status]}
               </StatusBadge>
             </p>
@@ -426,7 +426,7 @@ function SentEmails({ emails }: { emails: SupplierEmailView[] }) {
             </p>
             {e.failed ? <p className="m-0 text-sm text-status-danger">{PURCHASE_BUILD_TEXT.emailSendFailed}</p> : null}
             <details>
-              <summary className={cn('cursor-pointer rounded-chip text-sm text-brand-strong', focusRing)}>View e-mail</summary>
+              <summary className={cn('cursor-pointer rounded-chip text-sm text-brand-strong', focusRing)}>Open email</summary>
               <p className="m-0 mt-1.5 text-sm font-medium text-ink wrap-anywhere">{e.subject}</p>
               <pre className="m-0 mt-1.5 max-w-full font-sans text-sm whitespace-pre-wrap wrap-break-word text-copy">{e.body}</pre>
             </details>
@@ -544,7 +544,7 @@ export function RateNegotiationCard({
       ) : null}
       {askButton ? <div>{askButton}</div> : null}
       {tiles.length === 0 ? (
-        <p className="m-0 text-quiet">No rates yet. Ask the supplier for rates, then add each rate you get below.</p>
+        <p className="m-0 text-quiet">No rates yet. Ask the supplier for rates, then add each one below.</p>
       ) : (
         <ul className="m-0 grid list-none grid-cols-1 gap-3 p-0 md:grid-cols-2 xl:grid-cols-3" aria-label="Rates from suppliers">
           {tiles.map((q) => (
@@ -565,11 +565,11 @@ export function RateNegotiationCard({
       {ws.canWork && !confirmed && !ws.cancellation ? (
         latest ? (
           // O7: once a final rate is chosen, "Add a rate" folds to one line (one click opens it).
-          <WorkFold summary="Add a rate">{addRateForm}</WorkFold>
+          <WorkFold summary="Add rate">{addRateForm}</WorkFold>
         ) : (
           <section id={NEXT_TARGET.addRate} aria-labelledby="work-add-rate" className="flex flex-col gap-2 border-t border-line pt-4">
             <h3 id="work-add-rate" className="m-0 text-base font-semibold text-ink">
-              Add a rate
+              Add rate
             </h3>
             {addRateForm}
           </section>
@@ -595,8 +595,8 @@ export function CancellationCard({ ws, latestCostPaise, actions }: { ws: Purchas
   return (
     <WorkCard
       id="work-cancellation"
-      title={removal ? 'Service being removed: supplier charges' : 'Trip cancelled: supplier charges'}
-      description={removal ? 'Enter what this supplier keeps and refunds for this service. The branch Manager decides the removal once every charge is entered. The customer side is handled separately; it is not shown here.' : 'Enter what this supplier keeps and refunds. The customer side is handled separately; it is not shown here.'}
+      title={removal ? 'Service removal: charges' : 'Trip cancelled: charges'}
+      description={removal ? 'Type this supplier’s charges and refund, then the Manager decides the removal.' : 'Type this supplier’s charges and refund, not the customer side.'}
     >
       <div className="flex flex-wrap items-center gap-2">
         <StatusBadge tone={c.status === 'approved' ? 'success' : c.status === 'sent_to_manager' ? 'info' : 'warning'} icon={c.status === 'approved' ? CircleCheck : c.status === 'sent_to_manager' ? Hourglass : TriangleAlert} wrap>
@@ -612,7 +612,7 @@ export function CancellationCard({ ws, latestCostPaise, actions }: { ws: Purchas
         {c.openedByName ? ` by ${c.openedByName}` : ''}
       </p>
       {c.returnReason && c.status !== 'approved' ? (
-        <Notice tone="danger" title="The Manager sent the charges back">
+        <Notice tone="danger" title="Charges returned by Manager">
           <p className="whitespace-pre-wrap wrap-break-word">{c.returnReason}</p>
         </Notice>
       ) : null}
@@ -620,13 +620,13 @@ export function CancellationCard({ ws, latestCostPaise, actions }: { ws: Purchas
         <dl className="m-0 grid grid-cols-1 gap-x-4 gap-y-1.5 sm:grid-cols-[minmax(9rem,13rem)_1fr]">
           <dt className="text-sm font-medium text-quiet">Agreed cost</dt>
           <dd className="m-0 tabular-nums text-ink">{formatPaise(charge.committedCostPaise)}</dd>
-          <dt className="text-sm font-medium text-quiet">Supplier keeps</dt>
+          <dt className="text-sm font-medium text-quiet">Supplier charges</dt>
           <dd className="m-0 tabular-nums text-ink">{formatPaise(charge.supplierKeepsPaise)}</dd>
           <dt className="text-sm font-medium text-quiet">Supplier refunds</dt>
           <dd className="m-0 tabular-nums text-ink">{formatPaise(charge.supplierRefundPaise)}</dd>
           {charge.note ? (
             <>
-              <dt className="text-sm font-medium text-quiet">Note</dt>
+              <dt className="text-sm font-medium text-quiet">Remarks</dt>
               <dd className="m-0 whitespace-pre-wrap wrap-break-word text-ink">{charge.note}</dd>
             </>
           ) : null}
@@ -635,7 +635,7 @@ export function CancellationCard({ ws, latestCostPaise, actions }: { ws: Purchas
           <dt className="text-sm font-medium text-quiet">Entered</dt>
           <dd className="m-0 text-ink">
             {formatIst(charge.enteredAt)}
-            {charge.enteredByName ? ` by ${charge.enteredByName}` : ''} · revision {charge.revisionNo}
+            {charge.enteredByName ? ` by ${charge.enteredByName}` : ''} · version {charge.revisionNo}
           </dd>
         </dl>
       ) : (
@@ -644,10 +644,10 @@ export function CancellationCard({ ws, latestCostPaise, actions }: { ws: Purchas
       {c.canEnter ? (
         <details className="rounded-control border border-line px-3.5 py-2.5" open={!charge}>
           <summary id={NEXT_TARGET.charges} className={cn('cursor-pointer rounded-chip font-medium text-ink', focusRing)}>
-            {charge ? 'Change charges' : 'Enter charges'}
+            {charge ? 'Change charges' : 'Add charges'}
           </summary>
           <div className="mt-3">
-            {charge && c.status === 'sent_to_manager' ? <p className="m-0 mb-2 text-sm text-quiet">Changing a charge takes the case back from the Manager until you send it again.</p> : null}
+            {charge && c.status === 'sent_to_manager' ? <p className="m-0 mb-2 text-sm text-quiet">Changing a charge takes it back from the Manager until you resend.</p> : null}
             <CancellationChargeForm
               taskId={ws.task.taskId}
               expectedRevisionNo={charge?.revisionNo ?? 0}
@@ -665,7 +665,7 @@ export function CancellationCard({ ws, latestCostPaise, actions }: { ws: Purchas
         ) : ws.canWork || c.canEnter ? (
           <UnavailableAction
             label={T.sendChargesLabel}
-            reason={c.chargesMissing > 0 ? `${c.chargesMissing} ${c.chargesMissing === 1 ? 'service of this Deal still needs' : 'services of this Deal still need'} charges first.` : 'Enter this service’s charges first.'}
+            reason={c.chargesMissing > 0 ? `${c.chargesMissing} ${c.chargesMissing === 1 ? 'service of this Deal still needs' : 'services of this Deal still need'} charges first.` : 'Type this service’s charges first.'}
           />
         ) : null
       ) : null}
@@ -708,10 +708,10 @@ const STEP_LABEL: Record<StepKey, string> = {
 };
 
 const STEP_STATE_TEXT: Record<PurchaseProgressStep['state'], string> = {
-  done: 'Completed',
+  done: 'Done',
   current: 'Current step',
   blocked: 'Blocked',
-  pending: 'Pending',
+  pending: 'Not started',
 };
 
 /**
@@ -737,7 +737,7 @@ export function purchaseProgress(ws: PurchaseWorkspaceView, paidInFull: boolean)
     const reason = cancelled
       ? 'Trip cancelled'
       : key === 'confirm' && t.serviceType === 'hotel' && bookingWaitsForPackage(ws.goAhead.state)
-        ? 'Waiting for package approval'
+        ? 'Waiting for Accounts'
         : undefined;
     if (reason) return { key, label: STEP_LABEL[key], state: 'blocked', reason };
     return { key, label: STEP_LABEL[key], state: key === current ? 'current' : 'pending' };
@@ -825,7 +825,7 @@ export function PurchaseWorkTab({
       {ws.gateIssue ? <Notice tone="warning">{PROCUREMENT_ISSUE_TEXT[ws.gateIssue]}</Notice> : null}
       {!ws.canWork && !ws.canApproveOverBudget && !confirmed ? (
         <Notice tone="locked" role="status">
-          <p>{t.status === 'not_started' ? 'Take this task first. Only the person who takes it can add rates and send e-mails.' : `${t.assigneeName ?? 'A colleague'} is working on this. You can read it.`}</p>
+          <p>{t.status === 'not_started' ? 'Take task first to add rates and send emails.' : `${t.assigneeName ?? 'A colleague'} is working on this. You can read it.`}</p>
         </Notice>
       ) : null}
 
@@ -834,7 +834,7 @@ export function PurchaseWorkTab({
       {services ? (
         <Tabs
           variant="pill"
-          label={`Purchase services in ${t.dealReference}`}
+          label={`Services in ${t.dealReference}`}
           className="mb-0"
           items={services.map((x) => ({ href: `/app/purchase/${x.taskId}?tab=work`, label: `${x.label}${x.confirmed ? ' · confirmed' : ''}`, current: x.taskId === taskId }))}
         />
@@ -911,7 +911,7 @@ export function PurchaseWorkTab({
                     </p>
                     <p className={metaClass}>
                       {PURCHASE_EVIDENCE_KIND_LABEL[f.kind]} · {sizeLabel(f.sizeBytes)} ·{' '}
-                      {f.status === 'stored' ? 'Stored' : f.status === 'failed' ? 'Upload failed — does not count. Remove it and upload again.' : 'Upload not finished — does not count yet.'}
+                      {f.status === 'stored' ? 'Stored' : f.status === 'failed' ? 'Upload failed and does not count, so remove it and upload again.' : 'Upload not finished: does not count yet.'}
                     </p>
                   </div>
                   {ws.canWork && !confirmed ? (

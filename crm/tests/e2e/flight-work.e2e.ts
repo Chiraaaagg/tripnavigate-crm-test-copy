@@ -55,7 +55,7 @@ test.describe('R3 Flight Work tab (O9, O10)', () => {
   test('O9: once every ticket is confirmed, the itinerary folds to one line and opens on request', async ({ page }) => {
     await open(page, 'flight-ws-done');
     const fold = page.locator('details#step-itinerary');
-    await expect(fold.locator('summary')).toContainText('Itinerary and flight changes');
+    await expect(fold.locator('summary')).toContainText('Flight changes');
     await expect(fold.locator('summary')).toContainText('Confirm tickets: done');
     await expect(fold).not.toHaveAttribute('open', '');
     await fold.locator('summary').click();
@@ -69,15 +69,15 @@ test.describe('R3 Flight Work tab (O9, O10)', () => {
     // Issues batch 3, item 24: the Payments made content is the "Fare payment" section of "Finish this flight".
     const card = page.getByRole('region', { name: 'Fare payment' });
     await expect(card).toBeVisible();
-    await expect(card).toContainText('Approved budget');
+    await expect(card).toContainText('Budget');
     await expect(card).toContainText('Nothing paid yet');
     await expect(page.locator('details #payments')).toHaveCount(0);
     const main = page.getByRole('main');
     await expect(main.getByRole('button', { name: /^Record direct payment/ })).toHaveCount(0);
-    await expect(main.getByRole('button', { name: /^Raise payment request/ })).toHaveCount(0);
+    await expect(main.getByRole('button', { name: /^Request payment/ })).toHaveCount(0);
     await expect(main).not.toContainText('Invoice missing');
-    await card.getByRole('button', { name: 'Record a payment made' }).click();
-    const drawer = page.getByRole('dialog', { name: 'Record a payment made' });
+    await card.getByRole('button', { name: 'Record payment made' }).click();
+    const drawer = page.getByRole('dialog', { name: 'Record payment made' });
     await expect(drawer).toBeVisible();
     await expect(drawer.getByLabel(/^For tickets/)).toBeVisible();
   });
@@ -124,9 +124,9 @@ test.describe('R3 Flight Work tab (O9, O10)', () => {
     await open(page, 'flight-ws-flight-only');
     const change = page.getByRole('list', { name: /^Flight changes of / }).locator('details').first();
     await expect(change.locator('summary')).toContainText('Change 1');
-    await expect(change.getByText(/^Travellers:/)).toBeHidden();
+    await expect(change.getByText(/^Passengers:/)).toBeHidden();
     await change.locator('summary').click();
-    await expect(change.getByText(/^Travellers:/)).toBeVisible();
+    await expect(change.getByText(/^Passengers:/)).toBeVisible();
   });
 
   test('O10: ticking a flight shows the sticky bar and announces the count; its button opens the same popup', async ({ page }) => {

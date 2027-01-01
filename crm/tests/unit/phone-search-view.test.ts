@@ -94,16 +94,16 @@ describe('words the screens use (contract section 9, exact)', () => {
     // C12 splits today's hint from its keyboard line; read together they are today's words.
     const qs = read('components/ui/quick-search.tsx');
     const off = qs.match(/const TEXT_HINT = '([^']+)';/)?.[1];
-    expect(`${off} ${P.findKeys}`).toBe('By reference, Bitrix number, or customer and trip. Not by phone or e-mail. Arrow keys move, Enter opens.');
+    expect(`${off} ${P.findKeys}`).toBe('Search by reference, Bitrix number, or customer and trip. Not by phone or email. Arrow keys move, Enter opens.');
   });
 
   it('lists: LS-1 On, today\'s hint Off; the views read the one source', () => {
     expect(P.listHint('deals')).toBe(
-      'Searches all deals you can see, not just this page, by reference, Bitrix number, Customer and trip, or a full mobile number. Not by e-mail.',
+      'Search Deals by reference, Bitrix number, Customer and trip, or full mobile number. Not by email.',
     );
     expect(VIEW_SEARCH_TEXT).toBe(SEARCH_TEXT);
-    expect(SEARCH_TEXT.hint('leads')).toBe('Searches all leads you can see, not just this page, by reference, Bitrix number or Customer and trip. Not by phone or e-mail.');
-    expect(SEARCH_TEXT.placeholder).toBe('Reference, Bitrix number, customer or trip');
+    expect(SEARCH_TEXT.hint('leads')).toBe('Search Leads by reference, Bitrix number, or Customer and trip. Not by phone or email.');
+    expect(SEARCH_TEXT.placeholder).toBe('Customer or BX number');
   });
 
   it('MI and PH texts', () => {
@@ -116,12 +116,12 @@ describe('words the screens use (contract section 9, exact)', () => {
       '3 matches by mobile number.',
       'Showing the first 20 matches by mobile number.',
     ]);
-    expect(P.noResultsTitle('deals')).toBe('No deal you can see has this mobile number.');
+    expect(P.noResultsTitle('deals')).toBe('No Deal you can see has this mobile number.');
     expect(P.noResultsTitleFind).toBe('Nothing you can see has this mobile number.');
     expect(P.noResultsBody).toBe(
-      'Search checks the full number against booking and WhatsApp contacts, and Leads in Bitrix. Check the number, or find it in Bitrix.',
+      'Checks the full number in bookings, WhatsApp contacts and Bitrix Leads.',
     );
-    expect(P.leadsUnavailable).toBe('Leads could not be checked in Bitrix just now. Try again in a minute.');
+    expect(P.leadsUnavailable).toBe('Leads did not load from Bitrix, so try again soon.');
     expect(P.rateLimited(21)).toBe('Too many searches by mobile number. Try again in about 21 minutes.');
     expect(P.rateLimited(1)).toBe('Too many searches by mobile number. Try again in about 1 minute.');
   });

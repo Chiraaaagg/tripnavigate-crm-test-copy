@@ -126,11 +126,11 @@ describe('To approve tab', () => {
   });
 
   it('"Waiting on" words: you when the viewer may decide, another Manager otherwise', () => {
-    expect(waitingOnText(true)).toBe('Waiting on: you');
-    expect(waitingOnText(false)).toBe('Waiting on: another Manager');
+    expect(waitingOnText(true)).toBe('Waiting for you');
+    expect(waitingOnText(false)).toBe('Waiting for another Manager');
     const html = render({ costs: [cost(), cost({ taskId: uuid(2), dealReference: 'SYN-QU5-522', canApprove: false })] });
-    expect(html).toContain('data-slot="waiting-on">Waiting on: you</span>');
-    expect(html).toContain('data-slot="waiting-on">Waiting on: another Manager</span>');
+    expect(html).toContain('data-slot="waiting-on">Waiting for you</span>');
+    expect(html).toContain('data-slot="waiting-on">Waiting for another Manager</span>');
   });
 
   it('"Waiting on" words on the supplier payments group too (contract 5.2: every To approve row)', () => {
@@ -164,8 +164,8 @@ describe('To approve tab', () => {
       actions: { ...actions, decideSupplierPayment: noop },
     });
     const section = html.slice(html.indexOf('SP-2026-000901'));
-    expect(section).toContain('data-slot="waiting-on">Waiting on: you</span>');
-    expect(html.slice(html.indexOf('SP-2026-000902'))).toContain('data-slot="waiting-on">Waiting on: another Manager</span>');
+    expect(section).toContain('data-slot="waiting-on">Waiting for you</span>');
+    expect(html.slice(html.indexOf('SP-2026-000902'))).toContain('data-slot="waiting-on">Waiting for another Manager</span>');
   });
 
   it('a search narrows the rows; the total stays; no closing "Nothing waiting" line', () => {
@@ -202,8 +202,8 @@ describe('Decided tab', () => {
     for (const kind of DECIDED_KINDS) expect(html).toContain(DECIDED_KIND_LABEL[kind]);
     expect(html).toContain('CR-2026-000030');
     expect(html).toContain('SP-2026-000004');
-    expect(html).toContain('Raised by you');
-    expect(html).toContain('Raised by Synthetic Purchase');
+    expect(html).toContain('Sent by you');
+    expect(html).toContain('Sent by Synthetic Purchase');
     expect(html).toContain('>Approved<');
     expect(html).toContain('>Returned<');
     expect(html).toContain(`href="/app/deals/${uuid(201)}"`);
@@ -215,10 +215,10 @@ describe('Decided tab', () => {
   });
 
   it('request lines and "Decided by" words for each kind', () => {
-    expect(decidedRequestLines(ALL_KINDS[0]!)).toEqual({ label: 'Cost above budget', title: 'Example Palace Hotel, Udaipur', refNo: null, raised: 'Raised by Synthetic Purchase' });
-    expect(decidedRequestLines(ALL_KINDS[1]!)).toEqual({ label: 'Flight fares', title: null, refNo: null, raised: 'Raised by Synthetic Purchase' });
+    expect(decidedRequestLines(ALL_KINDS[0]!)).toEqual({ label: 'Cost above budget', title: 'Example Palace Hotel, Udaipur', refNo: null, raised: 'Sent by Synthetic Purchase' });
+    expect(decidedRequestLines(ALL_KINDS[1]!)).toEqual({ label: 'Flight fares', title: null, refNo: null, raised: 'Sent by Synthetic Purchase' });
     expect(decidedRequestLines(ALL_KINDS[2]!)).toEqual({ label: 'Trip cancellation charges', title: null, refNo: null, raised: null });
-    expect(decidedRequestLines(ALL_KINDS[3]!)).toEqual({ label: 'Change after confirmation', title: null, refNo: 'CR-2026-000030', raised: 'Raised by you' });
+    expect(decidedRequestLines(ALL_KINDS[3]!)).toEqual({ label: 'Change after confirmation', title: null, refNo: 'CR-2026-000030', raised: 'Sent by you' });
     expect(decidedRequestLines(ALL_KINDS[4]!)).toMatchObject({ label: 'Supplier payment', refNo: 'SP-2026-000004' });
     expect(decidedByText(ALL_KINDS[0]!)).toBe('You');
     expect(decidedByText(ALL_KINDS[3]!)).toBe('Synthetic Manager Delhi');
@@ -228,7 +228,7 @@ describe('Decided tab', () => {
   it('truncated: the line says to search', () => {
     const html = render({ view: 'decided', decided: { days: 30, truncated: true, items: ALL_KINDS } });
     expect(html).toContain('data-testid="approvals-decided-truncated"');
-    expect(html).toContain('Showing the newest 200. Search by Deal reference to find an older one.');
+    expect(html).toContain('Showing the newest 200. Search by Deal reference for older ones.');
   });
 
   it('the search keeps the Decided tab and narrows the rows; no match says so', () => {
@@ -237,17 +237,17 @@ describe('Decided tab', () => {
     expect(html).toContain('SYN-QU5-004');
     expect(html).not.toContain('SYN-QU5-001');
     const none = render({ view: 'decided', q: 'SYN-NONE', decided: { days: 30, truncated: false, items: ALL_KINDS } });
-    expect(none).toContain('No decision in the last 30 days for a Deal reference containing “SYN-NONE”.');
+    expect(none).toContain('No decision in 30 days for “SYN-NONE”.');
     expect(none).toContain('href="/app/approvals?view=decided"');
   });
 
   it('empty and failed states', () => {
     const empty = render({ view: 'decided', decided: { days: 30, truncated: false, items: [] } });
     expect(empty).toContain('Nothing decided in the last 30 days');
-    expect(empty).toContain('Approved and returned requests appear here for 30 days.');
+    expect(empty).toContain('Decided requests show here for 30 days.');
     expect(empty).not.toContain('<table');
     const failed = render({ view: 'decided', decided: 'error' });
-    expect(failed).toContain('Decided requests could not be loaded');
+    expect(failed).toContain('Decided requests did not load');
     expect(failed).toContain('Nothing was changed. Reload the page.');
     expect(failed).toContain('role="alert"');
   });

@@ -11,7 +11,7 @@ import { BillsNoAccess } from '@/views/customer-documents/bills-list';
 import { PilotCheckScreen, type PilotActions } from '@/views/customer-documents/pilot-check';
 import { branchChoices } from '../../records/desk-glue';
 
-export const metadata: Metadata = { title: 'Pilot check' };
+export const metadata: Metadata = { title: 'Trial check' };
 
 /**
  * Accounts › Bills › Pilot check (billing plan 3.4; bl-brief item 8): one

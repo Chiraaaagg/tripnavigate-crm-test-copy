@@ -8,6 +8,7 @@ import { Field } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { Notice } from '@/components/ui/notice';
 import { Select } from '@/components/ui/select';
+import { refusalTitle } from '@/lib/unknown-outcome';
 import { tallyExportCsvHref } from '@/modules/accounts-desk/contracts';
 import { Hidden, type DecisionAction } from '@/views/accounts/supplier-forms';
 import { refusedField, todayIst, useDeskCommand, useRefusedControl, type DeskResult } from './desk-kit';
@@ -62,7 +63,7 @@ export function TallyExportForm({
       <Hidden fields={{ [DESK_FIELD.requestId]: cmd.requestId }} />
       {cmd.state && !cmd.state.ok ? (
         <div id={summaryId}>
-        <ErrorSummary title="No export was made" description={cmd.state.message} focusOnMount={!refusedField(cmd.state)} items={target ? [{ fieldId: target.id, text: `Check: ${target.label}` }] : []}>
+        <ErrorSummary title={refusalTitle(cmd.state, 'No export made')} description={cmd.state.message} focusOnMount={!refusedField(cmd.state)} items={target ? [{ fieldId: target.id, text: `Check: ${target.label}` }] : []}>
           <p className="m-0 mt-[0.25rem] text-sm">Your choices are still here.</p>
         </ErrorSummary>
         </div>
@@ -119,9 +120,9 @@ export function TallyExportForm({
       ) : null}
       <label className="inline-flex min-h-9 cursor-pointer items-center gap-2 text-sm text-copy">
         <input type="checkbox" name={DESK_FIELD.includeExported} value="true" className="size-4 accent-brand-strong" />
-        Include records already exported but not yet matched
+        Include exported, not matched
       </label>
-      <p className="m-0 text-sm text-quiet">Matched records and records with an open exception are never exported. Exporting does not mark anything matched. PAN and mobile numbers are masked in the file.</p>
+      <p className="m-0 text-sm text-quiet">Matched records and records with open problems never go in the file. Making a file marks nothing matched, and hides PAN and mobile numbers.</p>
       <div>
         <Button
           type="submit"
@@ -130,7 +131,7 @@ export function TallyExportForm({
             if (cmd.pending) e.preventDefault();
           }}
         >
-          {cmd.pending ? 'Preparing the export…' : 'Create export'}
+          {cmd.pending ? 'Preparing export…' : 'Make export'}
         </Button>
       </div>
       <div ref={resultRef} tabIndex={-1} className="outline-none" role="status" aria-live="polite">

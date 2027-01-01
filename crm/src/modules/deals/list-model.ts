@@ -236,7 +236,7 @@ export const DEAL_FILTER_LABEL: Record<DealListFilter, string> = {
 /** Screen-reader words after a chip label: what the chip holds (the Home row's wording). */
 export const DEAL_FILTER_SR_SUFFIX: Partial<Record<DealListFilter, string>> = {
   assigned: ', owned by someone else',
-  needs_booking: ': confirmed deals with no booking yet',
+  needs_booking: ': confirmed Deals with no booking yet',
   drafts: ': booking drafts you can continue',
   missing_details: ': booking drafts missing details',
   returned: ': bookings returned by Accounts',

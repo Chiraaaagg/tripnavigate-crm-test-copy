@@ -2,6 +2,7 @@
 
 import { useCallback, useRef } from 'react';
 import { MoneyInput } from '@/components/ui/money-input';
+import { refusalPrefix } from '@/lib/unknown-outcome';
 import type { BookingFormServiceItemView, FlightFareTotals } from '@/modules/fulfilment/booking-form-contract';
 import { formatInr, paiseToRupeesText, rupeesToPaise } from '@/modules/fulfilment/booking-form-model';
 import type { BookTravellerView } from '@/modules/fulfilment/contracts';
@@ -89,7 +90,7 @@ export function FareBox({
     dirty: f.dirty,
     enabled: editable && Boolean(action),
     hasStored: Boolean(totals?.adultPaise || totals?.childPaise || totals?.infantPaise),
-    check: () => (types.some((k) => v[k].trim() !== '' && rupeesToPaise(v[k]) === undefined) ? ['Enter the total fare in rupees, with at most two decimal places.'] : []),
+    check: () => (types.some((k) => v[k].trim() !== '' && rupeesToPaise(v[k]) === undefined) ? ['Type the total fare in rupees, with at most two decimal places.'] : []),
     send: () => (formRef.current ? f.post(new FormData(formRef.current)) : Promise.resolve({ ok: false, code: 'unexpected', message: '' } as UiResult)),
   });
   const latest = useCardLatest(f, save);
@@ -138,12 +139,13 @@ export function FareBox({
         ) : null}
       </p>
       <p className="m-0 basis-full text-sm text-quiet">
-        {allAuto ? 'Our cost, not the customer price. Adds up from each flight’s fare.' : 'Our cost, not the customer price. One ticket for several flights? Type its total here.'}
+        {allAuto ? 'Our cost, not the selling price, added from each flight’s fare.' : 'Our cost, not the selling price. For one ticket on several flights, type its total here.'}
       </p>
       {missing.length > 0 ? <p className="m-0 basis-full text-sm text-status-warning">{missing.map(({ k, t }) => `${FARE_LABEL[k]}: flight ${t.missing.join(', ')} has no fare yet`).join(' · ')}.</p> : null}
       {save.state === 'fix' && save.reason ? (
         <p id="why-fares" role="alert" className="m-0 basis-full text-sm font-medium text-status-danger">
-          Not saved: {save.reason}
+          {refusalPrefix({ message: save.reason })}
+          {save.reason}
         </p>
       ) : null}
       {editable && action ? <SaveRecovery save={save} describedBy="why-fares" focusId="bf-fare-title" latest={latest.latest} onLoadLatest={latest.onLoadLatest} className="basis-full" /> : null}

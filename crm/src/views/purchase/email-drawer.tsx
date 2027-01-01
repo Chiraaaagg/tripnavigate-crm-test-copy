@@ -207,18 +207,18 @@ export function SupplierEmailDrawer(props: EmailDrawerProps) {
 
   const check = (): Problems => {
     const p: Problems = {};
-    if (!isEmailShaped(to.trim())) p.to = 'Enter the supplier’s e-mail address, like name@hotel.com.';
+    if (!isEmailShaped(to.trim())) p.to = 'Type the supplier’s email address, like name@hotel.com.';
     if (ccList.length > SUPPLIER_EMAIL_MAX_CC) p.cc = `At most ${SUPPLIER_EMAIL_MAX_CC} addresses in Cc.`;
-    else if (ccList.some((c) => !isEmailShaped(c))) p.cc = 'One Cc address is not an e-mail address. Separate addresses with commas.';
-    if (subject.trim().length === 0 || subject.length > SUPPLIER_EMAIL_SUBJECT_MAX) p.subject = `Write a subject of up to ${SUPPLIER_EMAIL_SUBJECT_MAX} characters.`;
-    if (body.trim().length === 0 || body.length > SUPPLIER_EMAIL_BODY_MAX) p.body = `Write a message of up to ${SUPPLIER_EMAIL_BODY_MAX} characters.`;
+    else if (ccList.some((c) => !isEmailShaped(c))) p.cc = 'One Cc address is not an email address. Put commas between addresses.';
+    if (subject.trim().length === 0 || subject.length > SUPPLIER_EMAIL_SUBJECT_MAX) p.subject = `Type a subject of up to ${SUPPLIER_EMAIL_SUBJECT_MAX} characters.`;
+    if (body.trim().length === 0 || body.length > SUPPLIER_EMAIL_BODY_MAX) p.body = `Type a message of up to ${SUPPLIER_EMAIL_BODY_MAX} characters.`;
     return p;
   };
 
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(draftAsText({ to: to.trim(), cc: ccList, subject, body }));
-      setCopied('Draft copied. Paste it into your e-mail.');
+      setCopied('Draft copied. Paste it into your email.');
     } catch {
       setCopied('Your browser did not allow copying. Select the message and copy it by hand.');
     }
@@ -235,7 +235,7 @@ export function SupplierEmailDrawer(props: EmailDrawerProps) {
   };
 
   const T = PURCHASE_BUILD_TEXT;
-  const title = kind === 'rate_request' ? 'Ask the supplier for rates' : 'Send the booking request';
+  const title = kind === 'rate_request' ? 'Ask for rates' : 'Send booking request';
   const submitLabel = sendingEnabled ? T.sendLabel : T.markAsSentLabel;
   const field = (name: keyof Problems) => `${base}-${name}`;
 
@@ -254,7 +254,7 @@ export function SupplierEmailDrawer(props: EmailDrawerProps) {
           </p>
         ) : null}
       </div>
-      <DrawerContent className="w-[min(40rem,100vw)] max-sm:rounded-none" closeLabel="Close the e-mail">
+      <DrawerContent className="w-[min(40rem,100vw)] max-sm:rounded-none" closeLabel="Close email">
         <DrawerHeader>
           <DrawerTitle className="m-0 text-lg font-semibold text-ink">{title}</DrawerTitle>
           <DrawerDescription className="m-0 text-sm text-quiet">
@@ -333,7 +333,7 @@ export function SupplierEmailDrawer(props: EmailDrawerProps) {
                   {serverError('supplierId') ? <OnlySupplierRefusedNotice /> : null}
                 </>
               )}
-              <Field htmlFor={field('to')} label="To" hint={supplier && !supplier.email ? 'No e-mail is saved for this supplier. Type it here; add it to the supplier record later.' : undefined} error={problems.to ?? serverError('to')}>
+              <Field htmlFor={field('to')} label="To" hint={supplier && !supplier.email ? 'No email is saved for this supplier, so type it here.' : undefined} error={problems.to ?? serverError('to')}>
                 <Input
                   id={field('to')}
                   name="to"

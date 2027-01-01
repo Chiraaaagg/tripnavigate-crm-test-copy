@@ -1,6 +1,6 @@
 'use server';
 
-import { revalidatePath } from 'next/cache';
+import { refresh, revalidatePath } from 'next/cache';
 import { createSupabaseAdminClient } from '@/lib/supabase/admin';
 import { asRpcClient } from '@/modules/fulfilment/commands';
 import { checkEvidenceFile } from '@/modules/fulfilment/evidence';
@@ -98,21 +98,15 @@ function isCode(error: unknown, code: FlightMoneyErrorCode): boolean {
   return error instanceof FlightMoneyCommandError && error.code === code;
 }
 
-/** Every page that shows flight money. */
-function revalidateFlightMoney(dealId?: string | null): void {
-  revalidatePath('/app/flight');
-  if (dealId) {
-    revalidatePath(`/app/flight/deals/${dealId}`);
-    revalidatePath(`/app/deals/${dealId}`);
-  } else {
-    revalidatePath('/app/flight/deals/[dealId]', 'page');
-    revalidatePath('/app/deals/[id]', 'page');
-  }
-  revalidatePath('/app/accounts/supplier-payments');
-  revalidatePath('/app/accounts/supplier-invoices');
-  revalidatePath('/app/accounts/expenses');
-  revalidatePath('/app/approvals');
-  revalidatePath('/app');
+/**
+ * Shows the person their own change (queue, flight page, Deal, approvals,
+ * Accounts lists and Home are read again when opened). See refreshAfterChange
+ * in src/modules/fulfilment/server/actions.ts for why this is not
+ * revalidatePath(). Neither call reaches another person's browser: their
+ * lists are read from the database whenever they open them.
+ */
+function refreshAfterMoneyChange(): void {
+  refresh();
 }
 
 // ---------------------------------------------------------------------------
@@ -148,14 +142,14 @@ export async function confirmFlightTicketsAction(
   const { dealId, requestId, fields } = parsed.value;
   try {
     const result = await flightTicketsConfirm(asRpcClient(staff.supabase), dealId, fields, requestId);
-    revalidateFlightMoney(dealId);
+    refreshAfterMoneyChange();
     return {
       ok: true,
       data: result,
       message: result.outcome === 'existing' ? FLIGHT_MONEY_DONE_TEXT.existing : FLIGHT_MONEY_DONE_TEXT.ticketsConfirmed(result.ticketCount),
     };
   } catch (error) {
-    if (isCode(error, 'version_changed') || isCode(error, 'booking_changed')) revalidateFlightMoney(dealId);
+    if (isCode(error, 'version_changed') || isCode(error, 'booking_changed')) refreshAfterMoneyChange();
     return failFrom(error);
   }
 }
@@ -171,7 +165,7 @@ export async function requestFlightFareApprovalAction(
   const { dealId, requestId, fields } = parsed.value;
   try {
     const result = await flightFareApprovalRequest(asRpcClient(staff.supabase), dealId, fields, requestId);
-    revalidateFlightMoney(dealId);
+    refreshAfterMoneyChange();
     return { ok: true, data: result, message: result.outcome === 'existing' ? FLIGHT_MONEY_DONE_TEXT.existing : FLIGHT_MONEY_DONE_TEXT.approvalRequested };
   } catch (error) {
     return failFrom(error);
@@ -189,11 +183,11 @@ export async function decideFlightFareApprovalAction(
   const v = parsed.value;
   try {
     const result = await flightFareApprovalDecide(asRpcClient(staff.supabase), v.approvalId, v.decision, v.reason, v.expectedRowVersion, v.requestId);
-    revalidateFlightMoney(v.dealId);
+    refreshAfterMoneyChange();
     const done = v.decision === 'approve' ? FLIGHT_MONEY_DONE_TEXT.approvalApproved : FLIGHT_MONEY_DONE_TEXT.approvalReturned;
     return { ok: true, data: result, message: result.outcome === 'existing' ? FLIGHT_MONEY_DONE_TEXT.existing : done };
   } catch (error) {
-    if (isCode(error, 'version_changed') || isCode(error, 'already_decided')) revalidateFlightMoney(v.dealId);
+    if (isCode(error, 'version_changed') || isCode(error, 'already_decided')) refreshAfterMoneyChange();
     return failFrom(error);
   }
 }
@@ -207,11 +201,10 @@ export async function withdrawFlightFareApprovalAction(
   const approvalId = readFlightUuid(formData, FM_FIELD.approvalId);
   const requestId = readFlightUuid(formData, FM_FIELD.requestId);
   const rv = readFlightRowVersion(formData);
-  const dealId = readFlightUuid(formData, FM_FIELD.dealId);
   if (!approvalId || !requestId || rv === null) return fail('invalid_input');
   try {
     const result = await flightFareApprovalWithdraw(asRpcClient(staff.supabase), approvalId, rv, requestId);
-    revalidateFlightMoney(dealId);
+    refreshAfterMoneyChange();
     return { ok: true, data: result, message: result.outcome === 'existing' ? FLIGHT_MONEY_DONE_TEXT.existing : FLIGHT_MONEY_DONE_TEXT.approvalWithdrawn };
   } catch (error) {
     return failFrom(error);
@@ -233,10 +226,10 @@ export async function saveFlightDirectPaymentAction(
   const v = parsed.value;
   try {
     const result = await flightDirectPaymentSave(asRpcClient(staff.supabase), v.batchId, v.expectedRowVersion, v.fields, v.requestId);
-    revalidateFlightMoney(v.dealId);
+    refreshAfterMoneyChange();
     return { ok: true, data: result, message: result.outcome === 'existing' ? FLIGHT_MONEY_DONE_TEXT.existing : FLIGHT_MONEY_DONE_TEXT.directPaymentSaved };
   } catch (error) {
-    if (isCode(error, 'version_changed') || isCode(error, 'cost_locked') || isCode(error, 'payment_in_progress')) revalidateFlightMoney(v.dealId);
+    if (isCode(error, 'version_changed') || isCode(error, 'cost_locked') || isCode(error, 'payment_in_progress')) refreshAfterMoneyChange();
     return failFrom(error);
   }
 }
@@ -258,11 +251,11 @@ export async function createFlightPaymentRequestAction(
     const result = v.paymentId
       ? await flightPaymentRequestResubmit(rpc, v.paymentId, v.fields, v.requestId)
       : await flightPaymentRequestCreate(rpc, v.batchId!, v.fields, v.requestId);
-    revalidateFlightMoney(v.dealId);
+    refreshAfterMoneyChange();
     const done = result.route === 'manager' ? FLIGHT_MONEY_DONE_TEXT.requestCreatedManager : FLIGHT_MONEY_DONE_TEXT.requestCreatedAccounts;
     return { ok: true, data: result, message: result.outcome === 'existing' ? FLIGHT_MONEY_DONE_TEXT.existing : done };
   } catch (error) {
-    if (isCode(error, 'payment_in_progress') || isCode(error, 'already_decided')) revalidateFlightMoney(v.dealId);
+    if (isCode(error, 'payment_in_progress') || isCode(error, 'already_decided')) refreshAfterMoneyChange();
     return failFrom(error);
   }
 }
@@ -276,11 +269,10 @@ export async function cancelFlightPaymentRequestAction(
   const paymentId = readFlightUuid(formData, FM_FIELD.paymentId);
   const requestId = readFlightUuid(formData, FM_FIELD.requestId);
   const rv = readFlightRowVersion(formData);
-  const dealId = readFlightUuid(formData, FM_FIELD.dealId);
   if (!paymentId || !requestId || rv === null) return fail('invalid_input');
   try {
     const result = await flightPaymentRequestCancel(asRpcClient(staff.supabase), paymentId, rv, requestId);
-    revalidateFlightMoney(dealId);
+    refreshAfterMoneyChange();
     return {
       ok: true,
       data: { id: result.id, status: result.status, rowVersion: result.rowVersion },
@@ -289,7 +281,7 @@ export async function cancelFlightPaymentRequestAction(
   } catch (error) {
     // Accounts phase (contract 5.4): name who may cancel; a decided or changed request also refreshes the card.
     if (isCode(error, 'not_authorized')) return { ok: false, code: 'not_authorized', message: FLIGHT_PAYMENT_CANCEL_NOT_AUTHORIZED_TEXT };
-    if (isCode(error, 'already_decided') || isCode(error, 'version_changed')) revalidateFlightMoney(dealId);
+    if (isCode(error, 'already_decided') || isCode(error, 'version_changed')) refreshAfterMoneyChange();
     return failFrom(error);
   }
 }
@@ -379,7 +371,6 @@ export async function uploadFlightSupplierFileAction(
   const staff = await requireStaff();
   const taskId = readFlightUuid(formData, FM_FIELD.taskId);
   const requestId = readFlightUuid(formData, FM_FIELD.requestId);
-  const dealId = readFlightUuid(formData, FM_FIELD.dealId);
   const kindRaw = formData.get(FM_FIELD.kind);
   const kind = kindRaw === 'proforma' || kindRaw === 'invoice' ? kindRaw : null;
   const file = formData.get(FM_FIELD.file);
@@ -410,7 +401,7 @@ export async function uploadFlightSupplierFileAction(
   }
   if (!uploaded && begun.outcome === 'created') {
     await evidenceFinish(rpc, begun.evidenceId, false).catch(() => undefined);
-    revalidateFlightMoney(dealId);
+    refreshAfterMoneyChange();
     return fail('upload_failed');
   }
   let status: 'stored' | 'failed' | null;
@@ -419,7 +410,7 @@ export async function uploadFlightSupplierFileAction(
   } catch {
     status = null;
   }
-  revalidateFlightMoney(dealId);
+  refreshAfterMoneyChange();
   if (status === 'stored') return { ok: true, data: { evidenceId: begun.evidenceId }, message: FLIGHT_MONEY_DONE_TEXT.fileUploaded };
   if (status === 'failed') return fail('upload_failed');
   return { ok: false, code: 'upload_failed', message: FLIGHT_MONEY_UNKNOWN_OUTCOME_TEXT };
@@ -451,7 +442,7 @@ export async function saveFlightSupplierInvoiceAction(
       ...(v.supplierId ? { supplierId: v.supplierId } : {}),
     };
     const result = await documentUpload(asRpcClient(staff.supabase), v.taskId, fields, v.requestId);
-    revalidateFlightMoney(v.dealId);
+    refreshAfterMoneyChange();
     return {
       ok: true,
       data: { id: result.id, status: result.status, rowVersion: result.rowVersion },

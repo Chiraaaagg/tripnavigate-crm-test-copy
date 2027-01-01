@@ -157,7 +157,7 @@ describe('Batch 3 refusal tokens map by message and SQLSTATE, with plain words',
   });
 
   it('the closed-draft words say how to repair it and that nothing was saved', () => {
-    expect(QUOTATION_ERROR_TEXT.draft_closed).toBe('This draft is closed. Reopen it to make changes. Nothing was saved.');
+    expect(QUOTATION_ERROR_TEXT.draft_closed).toBe('This draft is closed. Reopen it to make changes.');
   });
 });
 
@@ -171,19 +171,19 @@ describe('subject links never build an "undefined" address', () => {
   });
 
   it('quotation back links per subject kind, falling back to Home', () => {
-    expect(quotationSubjectLink({ kind: 'lead', leadId: 'l1', dealId: null })).toEqual({ href: '/app/leads/l1', label: 'Back to the Lead' });
-    expect(quotationSubjectLink({ kind: 'deal', leadId: null, dealId: DEAL })).toEqual({ href: `/app/deals/${DEAL}`, label: 'Back to the Deal' });
-    expect(quotationSubjectLink({ kind: 'referral', leadId: null, dealId: null, referralDraftId: DRAFT })).toEqual({ href: `/app/quotations/drafts/${DRAFT}`, label: 'Back to the Referral draft' });
-    expect(quotationSubjectLink({ kind: 'referral', leadId: null, dealId: null })).toEqual({ href: '/app', label: 'Back to home' });
+    expect(quotationSubjectLink({ kind: 'lead', leadId: 'l1', dealId: null })).toEqual({ href: '/app/leads/l1', label: 'Back to Lead' });
+    expect(quotationSubjectLink({ kind: 'deal', leadId: null, dealId: DEAL })).toEqual({ href: `/app/deals/${DEAL}`, label: 'Back to Deal' });
+    expect(quotationSubjectLink({ kind: 'referral', leadId: null, dealId: null, referralDraftId: DRAFT })).toEqual({ href: `/app/quotations/drafts/${DRAFT}`, label: 'Back to Referral draft' });
+    expect(quotationSubjectLink({ kind: 'referral', leadId: null, dealId: null })).toEqual({ href: '/app', label: 'Back to Home' });
     expect(quotationSubjectLink({ kind: 'deal', leadId: null, dealId: null }).href).not.toContain('undefined');
   });
 
   it('itinerary back links: Deal, else referral draft, else the quotation, else Home', () => {
     const none = { kind: 'none', id: null };
     expect(itineraryBackLink({ subject: { kind: 'deal', dealId: DEAL }, basis: none }).href).toBe(`/app/deals/${DEAL}`);
-    expect(itineraryBackLink({ subject: { kind: 'referral', dealId: null, referralDraftId: DRAFT }, basis: none })).toEqual({ href: `/app/quotations/drafts/${DRAFT}`, label: 'Back to the referral draft' });
+    expect(itineraryBackLink({ subject: { kind: 'referral', dealId: null, referralDraftId: DRAFT }, basis: none })).toEqual({ href: `/app/quotations/drafts/${DRAFT}`, label: 'Back to referral draft' });
     expect(itineraryBackLink({ subject: { kind: 'quotation', dealId: null }, basis: { kind: 'quotation_version', id: V1 } }).href).toBe(`/app/quotations/${V1}`);
-    expect(itineraryBackLink({ subject: { kind: 'referral', dealId: null }, basis: none })).toEqual({ href: '/app', label: 'Back to home' });
+    expect(itineraryBackLink({ subject: { kind: 'referral', dealId: null }, basis: none })).toEqual({ href: '/app', label: 'Back to Home' });
   });
 });
 

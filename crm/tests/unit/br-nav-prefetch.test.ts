@@ -14,8 +14,13 @@ import { BOOK_SAVE_REFRESH_MODE } from '@/modules/fulfilment/book-refresh';
  *
  * Gate M0 (build contract, addendum 2) showed that the 10 to 12 menu
  * prefetches per autosave came from the save itself: any revalidatePath in
- * the action empties the browser's route cache, and every visible menu link
- * then prefetches again. With BOOK_SAVE_REFRESH_MODE = 'server' (variant V2)
+ * the action, whatever path it names, empties the browser's prefetch cache,
+ * and every visible link then prefetches again. (Checked again on 1 January
+ * 2027 in the Next.js source: these are light requests, about two per visible
+ * link, for the route tree and the loading state. They are not page reloads,
+ * they run no page component, and the number follows the links on screen, so
+ * it differs by role and page. spd-cache-refresh.test.ts holds the desk
+ * actions to the same rule.) With BOOK_SAVE_REFRESH_MODE = 'server' (variant V2)
  * a draft save calls refresh() from next/cache instead, which re-renders the
  * current page and leaves the route cache alone: 0 prefetches. Switching the
  * menu links' prefetch off (V3b) removed the loading skeleton on a click, so

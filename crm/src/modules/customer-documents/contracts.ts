@@ -56,7 +56,7 @@ export const DOCUMENT_WARNINGS = ['flight_total_differs'] as const;
 export type DocumentWarning = (typeof DOCUMENT_WARNINGS)[number];
 
 export const DOCUMENT_WARNING_TEXT: Readonly<Record<DocumentWarning, string>> = Object.freeze({
-  flight_total_differs: 'The ticket batch totals differ from the booking total. The Invoice uses the ticket batch totals.',
+  flight_total_differs: 'Ticket batch totals differ from the booking total. The Invoice uses the ticket batch totals.',
 });
 
 /** The audit actions (Addendum L5). */
@@ -118,9 +118,9 @@ export type HoldCode = (typeof HOLD_CODES)[number];
 
 /** Frozen reason words of a held bill (6.3, "Held - reason"). */
 export const HOLD_REASON_TEXT: Readonly<Record<HoldCode, string>> = Object.freeze({
-  company_identity_missing: 'The company GSTIN cannot be printed for this branch. Tell the CRM team.',
-  billing_not_verified: 'Billing details for this Deal are not verified yet.',
-  amount_mismatch: 'The amount no longer matches the payment, the approved booking or the refund.',
+  company_identity_missing: 'Company GSTIN cannot be printed for this branch. Tell the CRM team.',
+  billing_not_verified: 'Billing details for this Deal are not checked yet.',
+  amount_mismatch: 'Amount no longer matches the payment, the approved booking or the refund.',
   amount_zero: 'The amount is zero.',
   newer_version_waiting: 'A newer booking version is waiting for Accounts approval.',
   receipt_not_money: 'This payment is no longer verified money.',
@@ -130,9 +130,9 @@ export const HOLD_REASON_TEXT: Readonly<Record<HoldCode, string>> = Object.freez
   duplicate_cover: 'Another bill already covers the same money.',
   number_conflict: 'Another Deal already uses this document number. Tell the CRM team.',
   // Billing (build contract section 3; wording to the owner with Q5). Issues batch 6: a service priced per service lost its price.
-  service_price_missing: 'A service on this bill has no selling price yet. The Sales owner prices it in Book now.',
-  grouping_changed: 'The services on this bill changed since the draft was made. Refresh the draft.',
-  flight_cost_split_needed: 'One ticket confirmation covers more than one flight bill. Accounts splits its cost between the bills.',
+  service_price_missing: 'A service on this bill has no selling price. The Sales owner adds it in Book now.',
+  grouping_changed: 'Services on this bill changed after the draft. Refresh the draft.',
+  flight_cost_split_needed: 'One ticket confirmation covers more than 1 flight bill. Accounts splits the cost.',
 });
 
 /** Deal history line of an automatic step (6.4): "by the CRM, rule: ...". */
@@ -213,14 +213,14 @@ export const DOCUMENT_ERROR_TEXT: Readonly<Record<DocumentErrorCode | 'session',
   billing_not_verified: 'Billing details for this Deal are not verified yet. Verify them first.',
   document_stale: 'The booking or money changed since this draft was made. Refresh the draft first.',
   receipt_not_verified: 'This payment is no longer verified money, so no Advance Invoice can be released for it.',
-  has_credit_notes: 'A released credit note refers to this document. It cannot be cancelled.',
-  company_identity_missing: 'The company GSTIN cannot be printed for this branch, so this document cannot be released. Tell the CRM team.',
+  has_credit_notes: 'It cannot be cancelled because a released credit note refers to it.',
+  company_identity_missing: 'The company GSTIN cannot be printed for this branch, so release is blocked. Tell the CRM team.',
   number_conflict: 'Another Deal already uses this document number. Tell the CRM team; nothing was released.',
   not_ready: 'This step is not available yet.',
-  already_recorded: 'This is already recorded. Refresh the page to see it.',
-  wrong_state: 'This document has moved on. Refresh the page to see where it is now.',
-  version_changed: 'Someone changed this document while you were looking at it. Refresh the page and try again.',
-  request_conflict: 'This request was already used for something else. Refresh the page and try again.',
+  already_recorded: 'This is already recorded. Reload the page to see it.',
+  wrong_state: 'This document has moved on, so reload the page.',
+  version_changed: 'Someone changed this document while you were looking at it. Reload the page and try again.',
+  request_conflict: 'This request was already used for something else. Reload the page and try again.',
   invalid_input: 'Check the highlighted field.',
   not_authorized: 'You cannot do this.',
   not_found: 'This document could not be found.',
@@ -232,17 +232,17 @@ export const DOCUMENT_ERROR_TEXT: Readonly<Record<DocumentErrorCode | 'session',
 /** The reason line each not_ready hint adds (section 9: "each module adds its reason line"). */
 export const NOT_READY_REASON_TEXT: Readonly<Record<string, string>> = Object.freeze({
   receiptId: 'The payment is not verified money yet.',
-  basis: 'Accounts has not approved the booking yet, so there is no Invoice. An Advance Invoice is still possible.',
+  basis: 'No Invoice until Accounts approves the booking. An Advance Invoice is still possible.',
   refundRequestId: 'There is no approved refund or settlement for a credit note yet.',
   replacesDocumentId: 'The document being replaced is not released.',
-  creditsDocumentId: 'The credit now belongs to another document. Discard this draft and make a new one.',
-  dealId: 'This Deal could not be read.',
+  creditsDocumentId: 'The credit now belongs to another bill. Discard this draft and make a new one.',
+  dealId: 'This Deal did not load.',
   // Billing (build contract 1.6; wording to the owner with Q5). Issues batch 6 (D8, D9): no typed split, so no pricesAddUp;
   // servicePrice also covers a booking priced as one package that would need more than one bill.
-  billGroup: 'Bills on this Deal are made per service. Use the bill of the service.',
-  servicePrice: 'Each service on this bill needs its own selling price first. A booking priced as one package gets one bill only.',
-  dealTotal: 'The released bills would add up to more than the Deal total. Check the bills of this Deal first.',
-  pilotBranch: 'Bills are made only for branches in the billing pilot.',
+  billGroup: 'Bills on this Deal are per service. Use the bill of the service.',
+  servicePrice: 'Each service on this bill needs a selling price. A package booking gets 1 bill only.',
+  dealTotal: 'Released bills would be more than the Deal total. Check this Deal\'s bills first.',
+  pilotBranch: 'Bills are made only for branches in the billing trial.',
   flightSplit: 'Split the ticket cost between the flight bills first.',
 });
 
@@ -256,25 +256,25 @@ export const WRONG_STATE_REASON_TEXT: Readonly<Record<string, string>> = Object.
 });
 
 /** number_conflict: "Another Deal (SYN-DEL-002) already uses this document number. …" (hint otherDealReference=<ref>). */
-export const NUMBER_CONFLICT_TEXT = 'Another Deal ({reference}) already uses this document number. Tell the CRM team; nothing was released.';
+export const NUMBER_CONFLICT_TEXT = 'Deal {reference} already uses this document number. Tell the CRM team. Nothing was released.';
 
 export const DOCUMENT_UNKNOWN_OUTCOME_TEXT =
-  'We could not confirm whether this was saved. Refresh the page before trying again.';
+  'We could not confirm whether this was saved. Reload the page before trying again.';
 
 export const DOCUMENT_DONE_TEXT = Object.freeze({
-  drafted: 'Draft made. Check it, then release it.',
-  refreshed: 'Draft refreshed with the latest booking and money.',
+  drafted: 'Draft made. Check, then release.',
+  refreshed: 'Draft updated from booking and money.',
   released: 'Released as {number}.',
   discarded: 'Draft discarded.',
   cancelled: 'Document cancelled.',
   replaceStarted: 'Replacement draft made. Release it to replace {number}.',
   tallyLinked: 'GST invoice number linked.',
-  tallyCleared: 'GST invoice number removed from the draft.',
+  tallyCleared: 'GST invoice number removed from draft.',
   renderRetried: 'The PDF will be made again.',
   switched: 'Saved.',
   existing: 'Already done. Nothing changed.',
   // Billing (agent B's "Mark cost as checked")
-  costChecked: 'Cost marked as checked. The bill total stays the same.',
+  costChecked: 'Cost marked checked. Bill total unchanged.',
 });
 
 // ---------------------------------------------------------------------------

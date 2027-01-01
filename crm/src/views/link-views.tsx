@@ -21,14 +21,14 @@ export function parseEmailLink(type: unknown, tokenHash: unknown): { type: Email
 export function AcceptEmailLinkView({ link }: { link: { type: EmailLinkType; tokenHash: string } | null }) {
   if (!link) {
     return (
-      <AuthCard title="This link cannot be used">
+      <AuthCard title="Link not valid">
         <div className="message error" role="alert">
           <strong>Error: </strong>The link is incomplete or invalid. It may have been copied only in part.
         </div>
         <ul>
-          <li>For a new invitation, ask your administrator to resend it.</li>
+          <li>For a new invitation, ask your Super Admin to resend it.</li>
           <li>
-            To reset your password, <Link href="/forgot-password">request a new reset email</Link>.
+            To reset your password, <Link href="/forgot-password">Send new reset email</Link>.
           </li>
         </ul>
         <Link href="/sign-in">Back to sign in</Link>
@@ -41,9 +41,9 @@ export function AcceptEmailLinkView({ link }: { link: { type: EmailLinkType; tok
       <p id="accept-help">
         {invite
           ? 'Select Continue to accept your TripNavigate CRM invitation. You will then choose a password and set up an authenticator app.'
-          : 'Select Continue to choose a new password. Your authenticator app is still required to sign in.'}
+          : 'Press Continue to set a new password. Your authenticator is still needed to sign in.'}
       </p>
-      <p className="hint">The link works once and expires. If it has expired, you will be asked to get a new one.</p>
+      <p className="hint">The link works once and expires. If it has expired, get a new one.</p>
       <form method="post" action="/auth/confirm">
         <input type="hidden" name="type" value={link.type} />
         <input type="hidden" name="token_hash" value={link.tokenHash} />

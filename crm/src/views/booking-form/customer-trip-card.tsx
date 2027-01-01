@@ -50,15 +50,15 @@ export const CUSTOMER_TYPE_LABEL: Record<CustomerType, string> = { individual: '
 export const MARKET_LABEL: Record<CustomerMarket, string> = { india: 'India', uae: 'UAE', other: 'Other' };
 
 export const CUSTOMER_REFS: FieldRef[] = [
-  { field: 'contactName', id: F.contactName, label: 'Enter the customer name.' },
-  { field: 'mobile', id: F.mobile, label: 'Mobile number: 10 digits starting with 6 to 9.' },
+  { field: 'contactName', id: F.contactName, label: 'Type the customer name.' },
+  { field: 'mobile', id: F.mobile, label: 'Phone: 10 digits starting with 6 to 9.' },
   { field: 'email', id: F.email, label: 'Check the email address.' },
-  { field: 'destination', id: F.destination, label: 'Enter the destination.' },
+  { field: 'destination', id: F.destination, label: 'Type the destination.' },
   { field: 'tripScope', id: F.tripScope, label: 'Choose domestic or international.' },
   { field: 'tripStart', id: F.tripStart, label: 'Choose a valid travel date.' },
   { field: 'tripEnd', id: F.tripEnd, label: 'Return date must be on or after the travel date.' },
-  { field: 'paxTotal', id: F.adults, label: `Travellers: 1 to ${PAX_TOTAL_MAX} in all.` },
-  { field: 'adults', id: F.adults, label: 'Enter the number of adults.' },
+  { field: 'paxTotal', id: F.adults, label: `Passengers: 1 to ${PAX_TOTAL_MAX} in all.` },
+  { field: 'adults', id: F.adults, label: 'Type the number of adults.' },
   { field: 'children', id: F.children, label: 'Children: a whole number.' },
   { field: 'infants', id: F.infants, label: 'Infants: a whole number.' },
   { field: 'customerType', id: F.customerType, label: 'Choose the customer type.' },
@@ -169,17 +169,17 @@ export function postedTotal(v: CustomerValues, deal: DealTripFactsView | null): 
 export function customerIssues(v: CustomerValues, deal: DealTripFactsView | null): string[] {
   const out: string[] = [];
   const n = countsOf(v);
-  if (!v.contactName.trim()) out.push('Enter the customer name.');
-  if (v.mobile.trim() && normalisePhone(v.mobile) === undefined) out.push('Mobile number: 10 digits starting with 6 to 9.');
+  if (!v.contactName.trim()) out.push('Type the customer name.');
+  if (v.mobile.trim() && normalisePhone(v.mobile) === undefined) out.push('Phone: 10 digits starting with 6 to 9.');
   if (v.email.trim() && !EMAIL_SHAPE.test(v.email.trim())) out.push('Check the email address.');
-  if (!v.mobile.trim() && !v.email.trim()) out.push('Enter a mobile number or email.');
-  if (!v.destination.trim()) out.push('Enter the destination.');
+  if (!v.mobile.trim() && !v.email.trim()) out.push('Type a phone number or email.');
+  if (!v.destination.trim()) out.push('Type the destination.');
   if (!v.start) out.push('Choose a valid travel date.');
   if (v.start && v.end && v.end < v.start) out.push('Return date must be on or after the travel date.');
   if (!v.scope) out.push('Choose domestic or international.');
-  if (n.a === null) out.push('Enter the number of adults.');
+  if (n.a === null) out.push('Type the number of adults.');
   else if (n.a < 1) out.push('At least one adult travels.');
-  else if (n.total !== null && n.total > PAX_TOTAL_MAX) out.push(`Travellers: 1 to ${PAX_TOTAL_MAX} in all.`);
+  else if (n.total !== null && n.total > PAX_TOTAL_MAX) out.push(`Passengers: 1 to ${PAX_TOTAL_MAX} in all.`);
   const from = dealBacked(deal);
   if (n.a !== null && from.total && !from.adults) {
     const split = countsProblem(v, true);
@@ -207,9 +207,9 @@ export function customerFirstFieldId(v: CustomerValues, deal: DealTripFactsView 
   return F.contactName;
 }
 
-/** "3 travellers (2 adults, 1 child)" */
+/** "3 passengers (2 adults, 1 child)" */
 export function travellersText(a: number, c: number, i: number) {
-  return `${plural(a + c + i, 'traveller', 'travellers')} (${plural(a, 'adult', 'adults')}${c ? `, ${plural(c, 'child', 'children')}` : ''}${i ? `, ${plural(i, 'infant', 'infants')}` : ''})`;
+  return `${plural(a + c + i, 'passenger', 'passengers')} (${plural(a, 'adult', 'adults')}${c ? `, ${plural(c, 'child', 'children')}` : ''}${i ? `, ${plural(i, 'infant', 'infants')}` : ''})`;
 }
 
 /** A Deal-sent value: a labelled, grey, read-only field. The value posts through its own hidden input. */
@@ -248,7 +248,7 @@ export function CustomerTripCard({
   const f = useSectionForm({
     id: 'customer',
     section: 'customer',
-    label: 'Customer & trip',
+    label: 'Customer and trip',
     order: 10,
     action,
     initial,
@@ -323,14 +323,14 @@ export function CustomerTripCard({
   const allCountsFromDeal = from.adults && from.children && from.infants;
   const totalHint =
     from.total && !from.adults
-      ? `Total: ${v.paxTotal} (from the Deal). A passenger row appears for each one below.`
+      ? `Total: ${v.paxTotal} from the Deal. A passenger row appears for each one below.`
       : n.total !== null
         ? `Total: ${n.total}. A passenger row appears for each one below.`
         : 'Set how many travel. A passenger row appears for each one below.';
   const reason = save.state === 'fix' ? save.reason : null;
   const scopeLabel = v.scope ? TRIP_SCOPE_LABEL[v.scope] : null;
   return (
-    <SectionCard id="customer" title="Customer & trip" icon={UserRound} action={<SaveStatus id="pill-customer" state={save.state} reason={save.reason} label="Customer & trip" />}>
+    <SectionCard id="customer" title="Customer and trip" icon={UserRound} action={<SaveStatus id="pill-customer" state={save.state} reason={save.reason} label="Customer and trip" />}>
       <form ref={setForm} onSubmit={(e) => e.preventDefault()} noValidate aria-labelledby="customer-heading">
         <div className="p-5 max-sm:p-4">
           {/* Old links to #trip land here. */}
@@ -393,7 +393,7 @@ export function CustomerTripCard({
           </div>
           <div role="group" aria-labelledby="bf-travellers-label" className="mt-4.5 border-t border-line pt-4">
             <div id="bf-travellers-label" className="mb-2.5 font-semibold text-ink">
-              Travellers
+              Passengers
             </div>
             <div className="grid grid-cols-1 gap-4 min-[381px]:grid-cols-2 sm:grid-cols-3">
               {stepper('adults', 'Adults', F.adults)}

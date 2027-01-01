@@ -117,8 +117,8 @@ describe('the plain lines (fixes-booknow.md item 2 and the header)', () => {
     expect(readyLeftLine(all)).toBe('All checks are done.');
     expect(readyLeftLine(leaving('bill-to'))).toBe('Left to do: Bill To.');
     expect(readyLeftLine(leaving('bill-to', 'payment-plan'))).toBe('Left to do: Bill To and Payment plan.');
-    expect(readyLeftLine(leaving('services', 'bill-to', 'payment-plan'))).toBe('Left to do: Trip & services, Bill To and Payment plan.');
-    expect(readyLeftLine(leaving('passengers', 'id-proofs', 'services', 'package-price', 'bill-to', 'payment-plan'))).toBe('6 things left. Start with Customer & passengers.');
+    expect(readyLeftLine(leaving('services', 'bill-to', 'payment-plan'))).toBe('Left to do: Trip and services, Bill To and Payment plan.');
+    expect(readyLeftLine(leaving('passengers', 'id-proofs', 'services', 'package-price', 'bill-to', 'payment-plan'))).toBe('6 things left. Start with Customer and passengers.');
   });
 
   it('"Next" names the first task, the step when it is elsewhere, and how many follow', () => {
@@ -127,15 +127,15 @@ describe('the plain lines (fixes-booknow.md item 2 and the header)', () => {
     expect(readyNextLine(items, 'travellers')).toBe('Next: name 4 passengers · 6 more after that');
     // An abbreviation keeps its capitals; a full stop is dropped mid-line.
     expect(readyNextLine(leaving('id-proofs').map((i) => (i.key === 'id-proofs' ? { ...i, why: 'ID proof needed for 2 adults.' } : i)), 'stay')).toBe('Next: ID proof needed for 2 adults (step 1)');
-    expect(readyNextLine(all, 'finish')).toBe('Everything is done. Submit at the bottom of this page.');
-    expect(readyNextLine(all, 'stay')).toBe('Everything is done. Submit on step 3.');
+    expect(readyNextLine(all, 'finish')).toBe('All done. Submit at the bottom of this page.');
+    expect(readyNextLine(all, 'stay')).toBe('All done. Submit on step 3.');
   });
 });
 
 describe('passengers footer (fixes-booknow.md "Passengers")', () => {
   it('counts the adults still without ID proof and says what to do', () => {
-    expect(idProofStillNeededText(1)).toBe('1 adult still needs ID proof. Type the name first, then attach it.');
-    expect(idProofStillNeededText(2)).toBe('2 adults still need ID proof. Type the name first, then attach it.');
+    expect(idProofStillNeededText(1)).toBe('1 adult still needs ID proof. Type the name first, then upload it.');
+    expect(idProofStillNeededText(2)).toBe('2 adults still need ID proof. Type the name first, then upload it.');
   });
 });
 
@@ -189,7 +189,7 @@ describe('shorter texts that name no quotation (fixes-booknow.md "Submit dialog"
   it('the submit dialog is two plain lines', () => {
     expect(BOOK_SUBMIT_DIALOG_TEXT.title).toBe('Submit this booking?');
     expect(BOOK_SUBMIT_DIALOG_TEXT.body).toEqual(['The details lock and each team gets a task for its service.', 'Nothing is booked or paid yet, and the customer is not contacted.']);
-    expect(BOOK_SUBMIT_DIALOG_TEXT.confirmLabel).toBe('Submit booking and create tasks');
+    expect(BOOK_SUBMIT_DIALOG_TEXT.confirmLabel).toBe('Submit booking');
   });
   it('the acceptance warnings no longer mention a quotation', () => {
     for (const text of [ISSUE_TEXT.quote_acceptance_stale, CHECKLIST_TEXT.quote_details_changed, CHECKLIST_TEXT.quote_party_differs]) expect(text).not.toMatch(/quotation/i);

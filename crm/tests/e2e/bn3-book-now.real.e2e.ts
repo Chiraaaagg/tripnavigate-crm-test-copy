@@ -127,7 +127,7 @@ async function signInAndEnrol(context: BrowserContext, email: string): Promise<P
   return page;
 }
 
-const SUBMIT_BUTTON = 'Submit booking and create tasks';
+const SUBMIT_BUTTON = 'Submit booking';
 const SUBMIT_DIALOG = 'Submit this booking?';
 const PROOF_FILE = 'synthetic-advance-proof.pdf';
 const syntheticPdf = (label: string) => Buffer.from(`%PDF-1.4\n% ${label}\n%%EOF\n`);
@@ -182,11 +182,11 @@ test.describe('BN3 Book now journey (real local stack)', () => {
       await main.getByLabel('Passenger 1 full name').fill(who);
       await expect.poll(() => db(async (client) => (await client.query<{ n: string }>(
         'select count(*)::text as n from public.deal_travellers where deal_id = $1', [dealId])).rows[0]!.n), { timeout: 30_000 }).toBe('1');
-      await main.getByRole('button', { name: `Attach ID proof for ${who}` }).click();
+      await main.getByRole('button', { name: `Upload ID proof for ${who}` }).click();
       const id = sales.getByRole('dialog', { name: `ID proof · ${who}` });
       await id.getByLabel('ID proof file').setInputFiles({ name: 'synthetic-id.pdf', mimeType: 'application/pdf', buffer: syntheticPdf(`Synthetic identity proof ${ref}`) });
       await expect(id.getByLabel('Customer agreed to share this ID for this booking')).toBeChecked();
-      await id.getByRole('button', { name: `Attach ID proof for ${who}` }).click();
+      await id.getByRole('button', { name: `Upload ID proof for ${who}` }).click();
       await expect(id).toBeHidden({ timeout: 60_000 });
       await main.getByRole('button', { name: 'Go to step 2' }).click();
       await expect(sales).toHaveURL(/\/book\/stay/, { timeout: 30_000 });
@@ -252,7 +252,7 @@ test.describe('BN3 Book now journey (real local stack)', () => {
       await car.getByLabel('Route', { exact: true }).fill('Udaipur sightseeing');
       await car.getByLabel('Tour start').fill(start);
       await car.getByLabel('Tour end').fill(end);
-      await car.getByLabel(/Our cost per vehicle, per day/).fill('3500');
+      await car.getByLabel(/Our cost \(per vehicle, per day\)/).fill('3500');
       await expect(car.getByText(/^5 days × 2 vehicles × .*3,500 = .*35,000$/)).toBeVisible();
       await car.getByRole('button', { name: 'Save car' }).click();
       await expect(car).toBeHidden({ timeout: 30_000 });
@@ -267,13 +267,13 @@ test.describe('BN3 Book now journey (real local stack)', () => {
       await car.getByRole('radio', { name: 'Airport pickup' }).click();
       // The short confirmation is the form's toast, outside the drawer, shown for about 3 seconds. The flight
       // above was typed without times, so the toast asks for the pickup time instead (contract 3.4).
-      await expect(sales.getByText(/^(Filled from flight .+ and the hotel\. Check and change if needed\.|The flight has no landing time yet\. Add the pickup time\.)$/)).toBeVisible();
+      await expect(sales.getByText(/^(Filled from flight .+ and the hotel\. Change if needed\.|Flight has no landing time yet, so add the pickup time\.)$/)).toBeVisible();
       await expect(sales.locator('#svc-flightItemId')).not.toHaveValue('');
       await expect(sales.locator('#svc-pickup')).toHaveValue(/UDR.*AI - 470/);
       await expect(sales.locator('#svc-date')).toHaveValue(start);
       if ((await sales.locator('#svc-pickupTime').inputValue()) === '') await sales.locator('#svc-pickupTime').fill('11:30');
       await sales.locator('#svc-vehicleType').selectOption('Sedan');
-      await car.getByLabel(/^Our cost per vehicle/).fill('1500');
+      await car.getByLabel(/^Our cost \(per vehicle\)/).fill('1500');
       await car.getByRole('button', { name: 'Save car' }).click();
       await expect(car).toBeHidden({ timeout: 30_000 });
       await expect.poll(() => db(async (client) => (await client.query<{ n: string }>(
@@ -285,7 +285,7 @@ test.describe('BN3 Book now journey (real local stack)', () => {
 
     await test.step('price and Bill To save themselves', async () => {
       const price = main.locator('section#price');
-      await price.getByLabel('Adult purchase per person, rupees').fill('40000');
+      await price.getByLabel('Adult cost per person, rupees').fill('40000');
       await price.getByLabel('Adult markup per person, rupees').fill('7500');
       await expect(price).toContainText('₹47,500');
       // As every other journey does: Bill To starts after the price save (and the page refresh after it) has
@@ -296,7 +296,7 @@ test.describe('BN3 Book now journey (real local stack)', () => {
          where v.deal_id = $1 and v.status = 'draft'`, [dealId])).rows[0]?.t ?? null), { timeout: 30_000 }).toBe('4750000');
       await expect(sales.locator('#pill-price')).toHaveAttribute('data-state', 'saved', { timeout: 30_000 });
       const bill = main.locator('section#billTo');
-      await bill.getByRole('button', { name: 'Type the details instead' }).click();
+      await bill.getByRole('button', { name: 'Type details instead' }).click();
       await bill.getByRole('button', { name: 'Use booking contact' }).click();
       await bill.getByLabel('Address', { exact: true }).fill('1 Synthetic Lane');
       const city = bill.getByLabel('City');
@@ -330,13 +330,13 @@ test.describe('BN3 Book now journey (real local stack)', () => {
       await expect(card).toHaveAttribute('open', '');
       await expect(card.locator('#bk-claim-mode')).toBeFocused();
       await expect(card.locator('#bk-claim-amount')).toHaveValue('10000');
-      const claim = sales.getByRole('form', { name: 'Tell Accounts about a payment' });
-      await claim.getByLabel('How they paid').selectOption('cash');
+      const claim = sales.getByRole('form', { name: 'Report payment' });
+      await claim.getByLabel('Payment mode').selectOption('cash');
       await claim.getByLabel('Paid on').fill(istToday());
       await claim.getByLabel('Paid by').fill('Synthetic BN3 Customer');
-      await claim.getByLabel('Proof of payment (optional)').setInputFiles({ name: PROOF_FILE, mimeType: 'application/pdf', buffer: syntheticPdf(`Synthetic advance proof ${ref}`) });
-      await claim.getByRole('button', { name: 'Send to Accounts' }).click();
-      await expect(main).toContainText('Sent to Accounts with the proof. It is not money until Accounts checks it.', { timeout: 60_000 });
+      await claim.getByLabel('Payment proof (optional)').setInputFiles({ name: PROOF_FILE, mimeType: 'application/pdf', buffer: syntheticPdf(`Synthetic advance proof ${ref}`) });
+      await claim.getByRole('button', { name: 'Report payment' }).click();
+      await expect(main).toContainText('Sent to Accounts with proof. It is not money until Accounts verifies it.', { timeout: 60_000 });
       await expect(main.getByRole('list', { name: 'Proof files' }).getByRole('link', { name: PROOF_FILE })).toBeVisible({ timeout: 30_000 });
       const proofs = await db(async (client) => (await client.query<{ status: string; uploaded_by: string }>(
         'select status, uploaded_by from public.customer_payment_claim_proofs where deal_id = $1', [dealId])).rows);
@@ -344,7 +344,7 @@ test.describe('BN3 Book now journey (real local stack)', () => {
     });
 
     await test.step('acceptance proof, then submit', async () => {
-      await sales.getByLabel('Screenshot or PDF of the customer saying yes').setInputFiles({ name: 'synthetic-acceptance.pdf', mimeType: 'application/pdf', buffer: syntheticPdf(`Synthetic acceptance ${ref}`) });
+      await sales.getByLabel('Customer’s OK (screenshot or PDF)').setInputFiles({ name: 'synthetic-acceptance.pdf', mimeType: 'application/pdf', buffer: syntheticPdf(`Synthetic acceptance ${ref}`) });
       await expect(sales.locator('section#ok')).toContainText('synthetic-acceptance.pdf', { timeout: 30_000 });
       await expect(sales.locator('#bf-ready').getByRole('heading', { name: 'Ready to submit' })).toBeVisible({ timeout: 30_000 });
       await sales.screenshot({ path: `${shotDir}/02-finish.png`, fullPage: true });
@@ -366,8 +366,8 @@ test.describe('BN3 Book now journey (real local stack)', () => {
          join public.service_item_facts f on f.service_item_id = t.service_item_id and f.booking_version_id = t.booking_version_id
          where t.deal_id = $1 and f.facts ->> 'rateBasis' = 'day'`, [dealId])).rows[0]!.id);
       await purchase.goto(`/app/purchase/${taskId}?tab=details`);
-      const budget = purchase.getByRole('region', { name: 'Travellers and budget' });
-      await expect(budget).toContainText('Approved budget', { timeout: 30_000 });
+      const budget = purchase.getByRole('region', { name: 'Passengers and budget' });
+      await expect(budget).toContainText('Budget', { timeout: 30_000 });
       await expect(budget).toContainText('₹35,000');
       const refused = await purchase.request.get(href, { maxRedirects: 0 });
       expect(refused.status()).toBe(404);
@@ -378,11 +378,11 @@ test.describe('BN3 Book now journey (real local stack)', () => {
     const a = await signInAndEnrol(aContext, USERS.a.email);
     await test.step('Accounts opens the reported payment; "Proof from Sales" links the file and the link answers', async () => {
       await a.goto(`/app/accounts/deals/${dealId}?tab=money`);
-      const claims = a.getByRole('region', { name: 'Payments reported by Sales' });
+      const claims = a.getByRole('region', { name: 'Reported payments' });
       await expect(claims).toContainText('Proof from Sales', { timeout: 30_000 });
       const link = claims.getByRole('link', { name: PROOF_FILE });
       await expect(link).toHaveAttribute('href', href);
-      await expect(claims).toContainText(`attached by ${USERS.sales.name}`);
+      await expect(claims).toContainText(`uploaded by ${USERS.sales.name}`);
       const signed = await a.request.get(href, { maxRedirects: 0 });
       expect(signed.status()).toBe(302);
       expect(signed.headers()['cache-control']).toContain('no-store');

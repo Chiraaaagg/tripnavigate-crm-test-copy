@@ -28,7 +28,7 @@ export function ChannelOffBox({ id, name, defaultChecked, label }: { id: string;
 export function EmailOverrideField({ id }: { id: string }) {
   const [value, setValue] = useState('');
   return (
-    <Field htmlFor={id} label="Corrected e-mail" optional hint="Only when the e-mail on the booking is wrong. Leave empty to keep it.">
+    <Field htmlFor={id} label="Corrected email" optional hint="Only if the booking email is wrong, else leave empty.">
       <Input id={id} name={value.trim() ? PREFS_FIELD.emailOverride : undefined} type="email" autoComplete="off" value={value} onChange={(e) => setValue(e.currentTarget.value)} aria-describedby={`${id}-hint`} />
     </Field>
   );
@@ -38,7 +38,7 @@ export function EmailOverrideField({ id }: { id: string }) {
 export function OffReasonField({ id }: { id: string }) {
   const [value, setValue] = useState('');
   return (
-    <Field htmlFor={id} label="Reason for switching a channel off" optional hint="Needed when you switch a channel off. 10 to 300 characters.">
+    <Field htmlFor={id} label="Switch-off reason" optional hint="Needed to switch a channel off, 10 to 300 characters.">
       <Input id={id} name={value.trim() ? PREFS_FIELD.offReason : undefined} maxLength={300} value={value} onChange={(e) => setValue(e.currentTarget.value)} aria-describedby={`${id}-hint`} />
     </Field>
   );

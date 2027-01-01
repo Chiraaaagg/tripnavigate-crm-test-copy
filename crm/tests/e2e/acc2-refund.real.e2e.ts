@@ -103,7 +103,7 @@ test('2. trip cancellation: charges approved by the Manager; refund screens cann
   const so = await session(browser, 'sales', secrets);
   await stubNotifications(so.ctx, 'granted');
   await so.page.goto(`/app/deals/${dealId}?tab=services#refunds`);
-  await expect(so.page.getByRole('region', { name: 'Trip cancellation' })).toContainText('Charges approved by the Manager', { timeout: 30_000 });
+  await expect(so.page.getByRole('region', { name: 'Trip cancellation' })).toContainText('Approved by Manager', { timeout: 30_000 });
   // DC1: the "moved cards" pointer (it pointed at the Money tab's Refunds card) is gone with the card.
   await expect(so.page.locator('[data-slot="deal-moved-cards"]')).toHaveCount(0);
   await expectNotFound(so.page, '/app/accounts/refunds');
@@ -111,10 +111,10 @@ test('2. trip cancellation: charges approved by the Manager; refund screens cann
   const main = so.page.locator('main');
   // Not vacuous: the Money tab is open and shows the receipt Accounts checked.
   await expect(so.page.getByRole('navigation', { name: 'Deal sections' }).getByRole('link', { name: 'Money' })).toHaveAttribute('aria-current', 'page');
-  await expect(main).toContainText('Receipts checked by Accounts', { timeout: 30_000 });
+  await expect(main).toContainText('Verified receipts', { timeout: 30_000 });
   await expect(main).toContainText(cash.receiptNo);
   await expect(so.page.getByRole('heading', { name: 'Refunds' })).toHaveCount(0);
-  await expect(so.page.getByRole('button', { name: 'Ask for a refund' })).toHaveCount(0);
+  await expect(so.page.getByRole('button', { name: 'Ask for refund' })).toHaveCount(0);
   await expect(main).not.toContainText('Money held');
   await expect(so.page.locator('nav[aria-label="Main"] a[href^="/app/accounts/refunds"]')).toHaveCount(0);
 

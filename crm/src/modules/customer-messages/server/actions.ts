@@ -164,7 +164,7 @@ export async function resendCustomerMessageAction(_prev: Prev<{ messageId: strin
     const result = await resendMessage(asRpcClient(staff.supabase), messageId, requestId);
     revalidateDeal(readUuid(formData, F.dealId));
     if (result.status === 'queued') scheduleCustomerMessageDispatch();
-    return { ok: true, message: result.status === 'queued' ? 'The message will be sent again.' : 'The message was not sent: check the reason.', data: { messageId: result.messageId } };
+    return { ok: true, message: result.status === 'queued' ? 'The message will be sent again.' : 'The message was not sent. Check the reason.', data: { messageId: result.messageId } };
   } catch (error) {
     return failFrom(error);
   }
@@ -269,7 +269,7 @@ export async function setPilotOnlyAction(_prev: Prev<undefined>, input: FormData
   try {
     await setPilotOnly(asRpcClient(staff.supabase), entityId, pilotOnly, r);
     settingsPath();
-    return { ok: true, message: pilotOnly ? 'Only pilot Deals get messages.' : 'Every Deal can get messages.' };
+    return { ok: true, message: pilotOnly ? 'Only trial Deals get messages.' : 'Every Deal can get messages.' };
   } catch (error) {
     return failFrom(error);
   }
@@ -288,7 +288,7 @@ export async function setPilotDealAction(_prev: Prev<undefined>, formData: FormD
   try {
     await setPilotDeal(asRpcClient(staff.supabase), entityId, dealId, inPilot, r);
     settingsPath();
-    return { ok: true, message: inPilot ? 'Deal added to the pilot list.' : 'Deal removed from the pilot list.' };
+    return { ok: true, message: inPilot ? 'Deal added to the trial list.' : 'Deal removed from the trial list.' };
   } catch (error) {
     return failFrom(error);
   }
@@ -350,7 +350,7 @@ export async function setPilotDealByReferenceAction(_prev: Prev<{ dealId: string
     if (!deal) return fail('not_found', F.dealReference, NOT_FOUND_DEAL_TEXT);
     await setPilotDeal(rpc, entityId, deal.dealId, inPilot, r);
     settingsPath();
-    return { ok: true, message: inPilot ? 'Deal added to the pilot list.' : 'Deal removed from the pilot list.', data: { dealId: deal.dealId } };
+    return { ok: true, message: inPilot ? 'Deal added to the trial list.' : 'Deal removed from the trial list.', data: { dealId: deal.dealId } };
   } catch (error) {
     return failFrom(error);
   }

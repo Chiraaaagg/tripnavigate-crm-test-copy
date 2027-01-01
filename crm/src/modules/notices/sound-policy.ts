@@ -13,7 +13,7 @@ import { type NoticeItemDTO, type NoticeTone, isUnread, noticeTone } from './con
  *   - At most one sound per 10 s per person (timestamp shared by every tab in
  *     localStorage, read and written inside try/catch).
  *   - Only one tab plays: the leader holds the Web Lock 'tn-notice-sound'
- *     (navigator.locks.request(..., { ifAvailable: true })); without Web Locks
+ *     of its person (navigator.locks.request(..., { ifAvailable: true })); without Web Locks
  *     a BroadcastChannel heartbeat elects the tab with the smallest id seen in
  *     the last HEARTBEAT_STALE_MS.
  *   - After a full reload audio is locked until the first click; the bell then

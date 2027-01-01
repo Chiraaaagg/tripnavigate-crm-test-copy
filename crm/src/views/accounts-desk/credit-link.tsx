@@ -19,19 +19,19 @@ export function CreditLinkButton({ documentId, number, invoices, action }: { doc
   const uid = useId();
   const opener = useRef<HTMLButtonElement | null>(null);
   if (done?.ok) return <DeskResultLine state={done} />;
-  if (invoices.length === 0) return <p className="m-0 text-sm text-quiet">No invoice of this supplier is listed to link this credit note to.</p>;
+  if (invoices.length === 0) return <p className="m-0 text-sm text-quiet">This supplier has no listed invoice to link this credit note to.</p>;
   return (
     <>
       <Button ref={opener} variant="secondary" size="sm" onClick={() => setOpen(true)}>
-        Link to its invoice<span className="sr-only"> (credit note {number})</span>
+        Link invoice<span className="sr-only"> (credit note {number})</span>
       </Button>
       {open ? (
         <DeskDialog
           open
           returnFocus={opener}
           onOpenChange={setOpen}
-          title={`Which invoice does credit note ${number} reduce?`}
-          description="This is set once. Ask a colleague to check if you are not sure."
+          title={`Which invoice does ${number} reduce?`}
+          description="This is set once, so ask a colleague if unsure."
           primaryLabel="Link credit note"
           pendingLabel="Linking…"
           action={action}

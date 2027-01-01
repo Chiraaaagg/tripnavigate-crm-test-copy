@@ -45,11 +45,11 @@ const KIND_OPTIONS = CAR_KINDS.map((k) => ({ value: k, label: CAR_KIND_LABEL[k] 
 type MeetKind = 'airport_pickup' | 'airport_drop';
 const isMeetKind = (k: CarKind): k is MeetKind => k === 'airport_pickup' || k === 'airport_drop';
 
-const FILLED_PICK = 'Filled from the flight and hotel. Check and change if needed.';
-const FILLED_AUTO = (n: string) => `Filled from flight ${n} and the hotel. Check and change if needed.`;
-const FILLED_UPDATE = 'Updated from the flight. Check and change if needed.';
-const NO_LANDING_TIME = 'The flight has no landing time yet. Add the pickup time.';
-const NEED_TOUR_END = 'Add the tour end date. The cost is worked out per day.';
+const FILLED_PICK = 'Filled from the flight and hotel. Change if needed.';
+const FILLED_AUTO = (n: string) => `Filled from flight ${n} and the hotel. Change if needed.`;
+const FILLED_UPDATE = 'Updated from the flight. Change if needed.';
+const NO_LANDING_TIME = 'Flight has no landing time yet, so add the pickup time.';
+const NEED_TOUR_END = 'Add the tour end date, as cost is counted per day.';
 
 export function CarEditor({ env }: { env: EditorEnv }) {
   const toast = useFormToast();
@@ -107,7 +107,7 @@ export function CarEditor({ env }: { env: EditorEnv }) {
             : full && v.end && v.end < v.start
               ? 'Tour end: on or after the start.'
               : v.rate.trim() !== '' && rupeesToPaise(v.rate) === undefined
-                ? 'Enter a valid supplier rate.'
+                ? 'Type a valid supplier rate.'
                 : perDay && !v.end && (v.rate.trim() !== '' || str(f?.rateBasis) === 'day')
                   ? NEED_TOUR_END
                   : '',
@@ -125,7 +125,7 @@ export function CarEditor({ env }: { env: EditorEnv }) {
       const a = autoFilled.current;
       autoFilled.current = null;
       if (a) setV((s) => ({ ...s, ...(s.pickup === a.pickup ? { pickup: '' } : {}), ...(s.drop === a.drop ? { drop: '' } : {}), ...(s.time === a.time ? { time: '' } : {}) }));
-      toast('This flight is a screenshot. Type the pickup, drop, date and time.');
+      toast('This flight is a screenshot, so type pickup, drop, date and time.');
       return;
     }
     const leg = legsOf(fl.facts)[0];
@@ -248,7 +248,7 @@ export function CarEditor({ env }: { env: EditorEnv }) {
     <EditorShell title={env.item ? 'Edit car' : 'Add car'} saveLabel="Save car" editable={env.editable} busy={busy} problem={live.problem} onSave={save} onClose={env.onClose}>
       <div className="flex flex-col gap-1.5">
         <span id="svc-carKind-label" className="font-semibold text-ink">
-          Type of car booking
+          Car booking type
         </span>
         <SegmentedControl<CarKind> id="svc-carKind" labelledBy="svc-carKind-label" options={KIND_OPTIONS} value={v.kind} onChange={changeKind} disabled={!env.editable} className="self-start" />
       </div>
@@ -257,7 +257,7 @@ export function CarEditor({ env }: { env: EditorEnv }) {
           <TextField id="svc-date" name="date" label="Tour start" type="date" value={v.start} onChange={(x) => set('start', x)} disabled={!env.editable} />
           <TextField id="svc-endDate" name="endDate" label="Tour end" type="date" min={v.start || undefined} value={v.end} onChange={(x) => set('end', x)} disabled={!env.editable} />
           <Field htmlFor="svc-route" label="Route" className="min-[381px]:col-span-2">
-            <Input id="svc-route" value={v.route} onChange={(e) => set('route', e.target.value)} maxLength={250} placeholder="For example: Jodhpur – Jaisalmer – Jodhpur" disabled={!env.editable} />
+            <Input id="svc-route" value={v.route} onChange={(e) => set('route', e.target.value)} maxLength={250} placeholder="Jodhpur – Jaisalmer – Jodhpur" disabled={!env.editable} />
           </Field>
         </div>
       ) : (
@@ -275,7 +275,7 @@ export function CarEditor({ env }: { env: EditorEnv }) {
                 </Select>
               ) : (
                 <p id="svc-flightItemId" className="m-0 text-sm text-quiet">
-                  Add the flights first and this fills itself. Or type below. For a train, choose Point to point and type the station, date and time.
+                  Add flights first to fill this, or type below. For a train, choose Point to point.
                 </p>
               )}
               {drift && linked ? (
@@ -297,7 +297,7 @@ export function CarEditor({ env }: { env: EditorEnv }) {
           <TextField id="svc-drop" name="drop" label="Drop" value={v.drop} onChange={(x) => set('drop', x)} maxLength={200} disabled={!env.editable} />
           <TextField id="svc-date" name="date" label="Date" type="date" value={v.date} onChange={(x) => set('date', x)} disabled={!env.editable} />
           <TextField id="svc-pickupTime" name="pickupTime" label="Pickup time" type="time" value={v.time} onChange={(x) => set('time', x)} disabled={!env.editable} />
-          {v.kind === 'airport_drop' ? <p className="m-0 text-sm text-quiet min-[381px]:col-span-2">Pickup time is set 3 hours before the flight. Change it if needed.</p> : null}
+          {v.kind === 'airport_drop' ? <p className="m-0 text-sm text-quiet min-[381px]:col-span-2">Pickup is set 3 hours before the flight. Change it if needed.</p> : null}
         </div>
       )}
       <div className="grid grid-cols-1 gap-4 min-[381px]:grid-cols-2">
@@ -325,13 +325,13 @@ export function CarEditor({ env }: { env: EditorEnv }) {
           {v.vehicleChoice === 'other' ? <TextField id="svc-vehicleOther" name="vehicleType" label="Other vehicle" maxLength={60} value={v.vehicle} onChange={(x) => set('vehicle', x)} disabled={!env.editable} /> : null}
         </div>
         <Field htmlFor="svc-quantity" label="Number of vehicles">
-          <NumberStepper id="svc-quantity" name="quantity" min={1} max={100} value={v.qty} onChange={(x) => set('qty', x)} unitLabel={{ decrease: 'One vehicle fewer', increase: 'One vehicle more' }} statusLabel="Number of vehicles: " disabled={!env.editable} />
+          <NumberStepper id="svc-quantity" name="quantity" min={1} max={100} value={v.qty} onChange={(x) => set('qty', x)} unitLabel={{ decrease: 'One vehicle fewer', increase: 'One vehicle more' }} statusLabel="Number of vehicles " disabled={!env.editable} />
         </Field>
         {env.estimatesVisible ? (
           <MoneyField
             id="svc-vehicleRateRupees"
             name="vehicleRateRupees"
-            label={perDay ? 'Our cost per vehicle, per day' : full ? 'Our cost per vehicle, whole trip' : 'Our cost per vehicle'}
+            label={perDay ? 'Our cost (per vehicle, per day)' : full ? 'Our cost (per vehicle, whole trip)' : 'Our cost (per vehicle)'}
             optional
             value={v.rate}
             onChange={(x) => set('rate', x)}
@@ -343,7 +343,7 @@ export function CarEditor({ env }: { env: EditorEnv }) {
                 </p>
               ) : full && env.editable ? (
                 <Button type="button" variant="link" size="sm" className="self-start" onClick={enterPerDay}>
-                  Enter a rate per day instead
+                  Use day rate
                 </Button>
               ) : null
             }

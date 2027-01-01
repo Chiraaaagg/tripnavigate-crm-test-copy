@@ -79,5 +79,5 @@ export function similarSupplier(a: { name: string; city: string | null }, b: { n
 
 /** One warning line: "Looks like Hotel X (same GSTIN) — check before saving". */
 export function duplicateWarningText(d: { name: string; reasons: readonly SupplierDuplicateReason[] }, words: Record<SupplierDuplicateReason, string>): string {
-  return `Looks like ${d.name} (${d.reasons.map((r) => words[r]).join(', ')}) — check before saving.`;
+  return `Looks like ${d.name} (${d.reasons.map((r) => words[r]).join(', ')}). Check before saving.`;
 }

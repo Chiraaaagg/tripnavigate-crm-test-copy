@@ -67,7 +67,7 @@ describe('trip details switch action', () => {
     expect(revalidatePath).toHaveBeenCalledWith('/app/admin/integration');
     rpc.mockResolvedValueOnce({ data: null, error: { code: '42501', message: 'not_authorized' } });
     expect(await setBitrixTripDetailsReadAction(null, form({ state: 'off', reason: REASON, confirm: 'yes' }))).toMatchObject({
-      ok: false, code: 'not_authorized', message: 'Only the Super Admin can change this setting. Nothing was changed.',
+      ok: false, code: 'not_authorized', message: 'Super Admin only. Nothing changed.',
     });
   });
 });

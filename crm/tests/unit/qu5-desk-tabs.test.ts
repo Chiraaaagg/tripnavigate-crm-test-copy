@@ -165,14 +165,14 @@ const refs = (rows: Array<{ dealReference: string }>) => rows.map((r) => r.dealR
 
 describe('tab labels and order', () => {
   it('New tasks · My tasks · Completed · All; the Manager has no My tasks', () => {
-    expect(QUEUE_SHOW_LABEL).toEqual({ not_taken: 'New tasks', mine: 'My tasks', completed: 'Completed', all: 'All' });
-    expect(queueShowsFor(true).map((s) => QUEUE_SHOW_LABEL[s])).toEqual(['New tasks', 'My tasks', 'Completed', 'All']);
-    expect(queueShowsFor(false).map((s) => QUEUE_SHOW_LABEL[s])).toEqual(['New tasks', 'Completed', 'All']);
+    expect(QUEUE_SHOW_LABEL).toEqual({ not_taken: 'New tasks', mine: 'My tasks', completed: 'Done', all: 'All' });
+    expect(queueShowsFor(true).map((s) => QUEUE_SHOW_LABEL[s])).toEqual(['New tasks', 'My tasks', 'Done', 'All']);
+    expect(queueShowsFor(false).map((s) => QUEUE_SHOW_LABEL[s])).toEqual(['New tasks', 'Done', 'All']);
   });
 
   it('empty tab words name the tabs by their new words, never an em dash', () => {
     expect(QUEUE_EMPTY_TEXT.not_taken.title).toBe('No new tasks');
-    expect(QUEUE_EMPTY_TEXT.mine.title).toBe('You have no open tasks');
+    expect(QUEUE_EMPTY_TEXT.mine.title).toBe('No open tasks');
     expect(QUEUE_EMPTY_TEXT.mine.description).toContain('New tasks');
     expect(QUEUE_EMPTY_TEXT.completed.title).toBe('Nothing completed yet');
     for (const { title, description } of Object.values(QUEUE_EMPTY_TEXT)) {
@@ -265,7 +265,7 @@ describe('tab links always name their tab and keep q and sort', () => {
     for (const show of ['not_taken', 'mine', 'completed', 'all']) {
       expect(html).toContain(`href="/app/purchase?show=${show}&amp;q=Udaipur&amp;sort=deal"`);
     }
-    for (const word of ['New tasks', 'My tasks', 'Completed', 'All']) expect(html).toContain(word);
+    for (const word of ['New tasks', 'My tasks', 'Done', 'All']) expect(html).toContain(word);
     expect(html).not.toMatch(/>Not taken<|>Mine</);
     // The "Confirmed" chip left the chip row.
     expect(html).not.toContain('chip=confirmed');

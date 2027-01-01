@@ -255,17 +255,17 @@ describe('admin page: failed runs of the last 24 hours are counted and shown', (
   });
 
   it('the health pill is not "Receiving deals" while runs failed', () => {
-    expect(integrationHealth(status(counts()), NOW, null)).toMatchObject({ tone: 'warn', label: '27 updates failed today', detail: '27 failed sync run(s) in the last 24 hours.' });
+    expect(integrationHealth(status(counts()), NOW, null)).toMatchObject({ tone: 'warn', label: '27 updates failed today', detail: '27 failed Bitrix update run(s) in the last 24 hours.' });
     const clean = counts({ worker: { ok: 300, partial: 0, providerError: 0, internalError: 0 }, reconcile: { ok: 300, partial: 0, providerError: 0, internalError: 0 }, itemsFailed: 0, lastFailedAt: null });
-    expect(integrationHealth(status(clean), NOW, null)).toMatchObject({ tone: 'ok', label: 'Receiving deals' });
+    expect(integrationHealth(status(clean), NOW, null)).toMatchObject({ tone: 'ok', label: 'Receiving Deals' });
   });
 
   it('the summary says how many runs failed and how many items they could not save', () => {
     const html = renderToStaticMarkup(createElement(RunProblemsLine, { status: status(counts()) }));
     expect(html).toContain('role="alert"');
-    expect(html).toContain('27 sync run(s) failed in the last 24 hours');
+    expect(html).toContain('27 Bitrix updates failed in the last 24 hours');
     expect(html).toContain('38 more finished only part of their work');
-    expect(html).toContain('could not confirm 549 item(s) as saved');
+    expect(html).toContain('could not check 549 item(s) as saved');
     expect(html).not.toContain('could not save');
   });
 
@@ -273,7 +273,7 @@ describe('admin page: failed runs of the last 24 hours are counted and shown', (
     const partial = counts({ worker: { ok: 10, partial: 2, providerError: 0, internalError: 0 }, itemsFailed: 0, lastFailedAt: null });
     const html = renderToStaticMarkup(createElement(RunProblemsLine, { status: status(partial) }));
     expect(html).not.toContain('role="alert"');
-    expect(html).toContain('5 sync run(s) in the last 24 hours finished only part of their work');
+    expect(html).toContain('5 Bitrix updates in the last 24 hours finished partly');
     const clean = counts({ worker: { ok: 1, partial: 0, providerError: 0, internalError: 0 }, reconcile: { ok: 1, partial: 0, providerError: 0, internalError: 0 }, itemsFailed: 0, lastFailedAt: null });
     expect(renderToStaticMarkup(createElement(RunProblemsLine, { status: status(clean) }))).toBe('');
     expect(renderToStaticMarkup(createElement(RunProblemsLine, { status: status(null) }))).toBe('');

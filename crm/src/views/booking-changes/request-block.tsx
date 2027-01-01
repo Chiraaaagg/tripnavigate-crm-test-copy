@@ -73,7 +73,7 @@ export function ChangeRequestBlock({
         <dd className="m-0 text-ink">{r.kind === 'add_service' ? 'A new service (details in the booking)' : itemNosText(r.itemNos)}</dd>
         <dt className="text-quiet">{r.kind === 'add_service' ? 'What to add' : 'What changes'}</dt>
         <dd className="m-0 wrap-anywhere text-ink">{r.changeSummary}</dd>
-        <dt className="text-quiet">Why</dt>
+        <dt className="text-quiet">Reason</dt>
         <dd className="m-0 wrap-anywhere text-ink">{r.reason}</dd>
         <dt className="text-quiet">Asked by</dt>
         <dd className="m-0 text-ink">
@@ -102,7 +102,7 @@ export function ChangeRequestBlock({
       </dl>
       {r.returnReason && r.status === 'returned' ? (
         <p className="m-0 rounded-control border border-status-danger-line bg-status-danger-tint px-3 py-2 text-sm text-ink">
-          <strong>Manager&apos;s reason: </strong>
+          <strong>Manager’s reason: </strong>
           {r.returnReason}
         </p>
       ) : null}
@@ -133,7 +133,7 @@ export function ChangeRequestBlock({
               <li key={l.taskId} className="flex flex-wrap items-center gap-2 text-sm">
                 <span className="text-ink">{l.serviceTitle}</span>
                 <StatusBadge tone={RECONFIRM_TONE[l.status]}>{RECONFIRM_WORD[l.status]}</StatusBadge>
-                {l.overBudget && l.status === 'recorded' ? <StatusBadge tone="warning">Above budget — Manager approves</StatusBadge> : null}
+                {l.overBudget && l.status === 'recorded' ? <StatusBadge tone="warning">Above budget · Manager approves</StatusBadge> : null}
                 {l.refusedReason ? <span className="w-full text-quiet">{l.refusedReason}</span> : null}
               </li>
             ))}
@@ -146,24 +146,24 @@ export function ChangeRequestBlock({
             <CommandButton
               action={actions?.openVersion}
               fields={{ changeRequestId: r.id }}
-              label="Start the change in the booking"
+              label="Start change"
               pendingLabel="Opening…"
               variant="primary"
               okTitle="Ready"
-              ariaLabel={`Start the change in the booking for ${r.refNo}`}
+              ariaLabel={`Start change ${r.refNo}`}
             />
           ) : null}
           {r.changeVersionId && editHref && (r.can.submit || r.status === 'draft' || r.status === 'returned') ? (
             <Link href={editHref} className={buttonVariants({ variant: r.can.openVersion ? 'secondary' : 'primary', size: 'sm' })}>
-              {r.can.submit ? (r.status === 'returned' ? 'Fix the change and send it again' : 'Fill in and send the change') : 'See the change version'}
+              {r.can.submit ? (r.status === 'returned' ? 'Fix and resend' : 'Finish change') : 'Open change'}
             </Link>
           ) : null}
           {r.can.resubmit ? (
             <DialogAction
-              buttonLabel="Edit the request details"
+              buttonLabel="Edit request"
               title={`Edit ${r.refNo}`}
-              description='Change what the request says and why. Then fix the booking and press "Send change" again; the Manager approves the version you send.'
-              primaryLabel="Save the details"
+              description='Change the request and booking, then press "Send change" again.'
+              primaryLabel="Save details"
               pendingLabel="Saving…"
               action={actions?.resubmit}
               fields={base}
@@ -181,12 +181,12 @@ export function ChangeRequestBlock({
               title={`Withdraw ${r.refNo}`}
               description={
                 r.status === 'approved' || r.status === 'submitted'
-                  ? 'The change version is thrown away and any supplier reconfirmation already recorded is called off. Purchase is told to ask the supplier to keep the earlier booking. The earlier booking stays as it is.'
+                  ? 'The change is discarded. Purchase asks the supplier to keep the earlier booking.'
                   : r.changeVersionId
-                    ? 'The request is closed and its change version is thrown away. The booking stays as it is.'
-                    : 'The request is closed. The booking stays as it is.'
+                    ? 'The request closes and its change version is discarded. The booking stays as it is.'
+                    : 'The request is closed and the booking stays as it is.'
               }
-              primaryLabel="Withdraw the request"
+              primaryLabel="Withdraw request"
               pendingLabel="Withdrawing…"
               action={actions?.withdraw}
               fields={base}

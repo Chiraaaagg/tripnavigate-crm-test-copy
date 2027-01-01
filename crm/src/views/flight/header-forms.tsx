@@ -17,7 +17,7 @@ export function ClaimGroupForm({ dealId, flightCount, action }: { dealId: string
   // Declutter (fixes-desks 107): the take help sentence is gone; only the flight count stays when it matters.
   const many = flightCount > 1;
   return (
-    <ActionForm action={action} fields={{ [FF.dealId]: dealId }} label="Take these flights" className="flex flex-col items-start gap-2 sm:items-end">
+    <ActionForm action={action} fields={{ [FF.dealId]: dealId }} label="Take task" className="flex flex-col items-start gap-2 sm:items-end">
       {(state) =>
         state?.ok ? null : (
           <>
@@ -49,7 +49,7 @@ function TakeButton({ describedBy }: { describedBy: string | undefined }) {
         if (pending) e.preventDefault();
       }}
     >
-      {pending ? 'Taking the flights…' : 'Take these flights'}
+      {pending ? 'Taking task…' : 'Take task'}
     </Button>
   );
 }
@@ -77,22 +77,22 @@ export function ReassignGroupDrawer({
     <Drawer open={open} onOpenChange={setOpen}>
       <DrawerTrigger asChild>
         <Button variant="secondary" className={finished ? 'h-auto min-h-10 max-w-full whitespace-normal' : undefined}>
-          {finished ? 'Move finished flights' : 'Move to another colleague'}
+          {finished ? 'Move finished flights' : 'Move to colleague'}
         </Button>
       </DrawerTrigger>
       <DrawerContent aria-describedby={`${base}-desc`}>
         <DrawerHeader>
-          <DrawerTitle className="m-0 text-lg font-semibold text-ink">{finished ? 'Move these finished flights' : 'Move these flights'}</DrawerTitle>
+          <DrawerTitle className="m-0 text-lg font-semibold text-ink">{finished ? 'Move finished flights' : 'Move these flights'}</DrawerTitle>
           <DrawerDescription id={`${base}-desc`} className="m-0 text-sm text-quiet">
             {finished
-              ? 'All finished flights of this Deal move together. The new colleague can then enter airline charges and take new flights of this Deal.'
-              : 'All flights of this Deal that are in progress move together. Finished flights keep their Flight colleague.'}
+              ? 'All finished flights of this Deal move to the new colleague.'
+              : 'All in-progress flights of this Deal move together. Finished flights keep their Flight colleague.'}
           </DrawerDescription>
         </DrawerHeader>
         <ActionForm
           action={action}
           fields={{ [FF.dealId]: dealId, [FF.expectedAssignee]: expectedAssignee }}
-          label={finished ? 'Move these finished flights' : 'Move these flights'}
+          label={finished ? 'Move finished flights' : 'Move flights'}
           className="flex flex-1 flex-col"
           onSubmit={(e) => {
             const p: typeof problem = {};
@@ -117,7 +117,7 @@ export function ReassignGroupDrawer({
                 ))}
               </Select>
             </Field>
-            <Field htmlFor={`${base}-reason`} label="Reason" hint="10 to 300 characters. Shown in the History." error={problem.reason}>
+            <Field htmlFor={`${base}-reason`} label="Reason" hint="10 to 300 characters, shown in History." error={problem.reason}>
               <Textarea
                 id={`${base}-reason`}
                 name={FF.reason}
@@ -131,7 +131,7 @@ export function ReassignGroupDrawer({
             </Field>
           </DrawerBody>
           <DrawerFooter>
-            <Submit label="Move the flights" pendingLabel="Moving…" />
+            <Submit label="Move flights" pendingLabel="Moving…" />
           </DrawerFooter>
         </ActionForm>
       </DrawerContent>

@@ -48,11 +48,11 @@ export const QUOTATION_STATUSES = ['draft', 'ready', 'sent', 'accepted', 'declin
 export const QUOTATION_STATUS_LABEL: Record<QuotationStatus, string> = {
   draft: 'Draft',
   ready: 'Ready to send',
-  sent: 'Sent to the customer',
-  accepted: 'Accepted by the customer',
-  declined: 'Declined by the customer',
+  sent: 'Sent to customer',
+  accepted: 'Accepted by customer',
+  declined: 'Declined by customer',
   expired: 'Expired',
-  superseded: 'Replaced by a newer version',
+  superseded: 'Old version',
   discarded: 'Discarded',
 };
 /** Editable in place (any edit moves ready back to draft). */
@@ -376,39 +376,39 @@ export const QUOTATION_CHECKLIST_CODES = [...QUOTATION_ISSUE_CODES, ...QUOTATION
 export type QuotationSection = 'details' | 'contact' | 'services' | 'narrative' | 'money' | 'plan';
 export const QUOTATION_SECTIONS = ['details', 'contact', 'services', 'narrative', 'money', 'plan'] as const satisfies readonly QuotationSection[];
 export const QUOTATION_SECTION_LABEL: Record<QuotationSection, string> = {
-  details: 'Trip, travellers and validity',
+  details: 'Trip, passengers and validity',
   contact: 'Customer contact',
   services: 'Services',
   narrative: 'Day-by-day and terms',
   money: 'Prices and totals',
-  plan: 'Payment schedule',
+  plan: 'Payment plan',
 };
 
 export const QUOTATION_ISSUE_TEXT: Record<QuotationChecklistCode, { text: string; blocking: boolean; section: QuotationSection }> = {
   trip_missing: { text: 'Add the destination, trip type and dates.', blocking: true, section: 'details' },
-  pax_missing: { text: 'Add how many travellers (at least one adult).', blocking: true, section: 'details' },
+  pax_missing: { text: 'Add how many passengers (at least one adult).', blocking: true, section: 'details' },
   no_items: { text: 'Add at least one service.', blocking: true, section: 'services' },
   item_facts_invalid: { text: 'A service is missing details. Open it and fill the highlighted fields.', blocking: true, section: 'services' },
-  contact_missing: { text: 'Add the customer’s name and a mobile number or e-mail.', blocking: true, section: 'contact' },
+  contact_missing: { text: 'Add the customer’s name and a mobile number or email.', blocking: true, section: 'contact' },
   tier_missing: { text: 'Name the quoted option.', blocking: true, section: 'money' },
   valid_until_past: { text: 'The validity date has passed. Choose a new date.', blocking: true, section: 'details' },
   quoted_total_missing: { text: 'Type the final quoted total.', blocking: true, section: 'money' },
   upgrade_total_missing: { text: 'Type the upgrade option’s total, or remove the upgrade option.', blocking: true, section: 'money' },
   plan_total_mismatch: { text: 'The payment schedule must add up exactly to the quoted total.', blocking: true, section: 'plan' },
-  plan_due_invalid: { text: 'A payment date is before today, or counts days before a trip start that is not set. Change it.', blocking: true, section: 'plan' },
-  traveller_count_missing: { text: 'Add the number of travellers.', blocking: true, section: 'details' },
-  unit_not_allowed: { text: 'A price line uses a unit that does not fit its service. Hotels are per room per night, cabs per trip, flights and visas a total for the line.', blocking: true, section: 'money' },
+  plan_due_invalid: { text: 'A payment date is before today, or needs a trip start date. Change it.', blocking: true, section: 'plan' },
+  traveller_count_missing: { text: 'Add the number of passengers.', blocking: true, section: 'details' },
+  unit_not_allowed: { text: 'A unit does not fit its service. Hotels are per room per night, cabs per trip, flights and visas a total.', blocking: true, section: 'money' },
   lines_missing: { text: 'Add at least one price line for the quoted option.', blocking: true, section: 'money' },
   upgrade_tier_missing: { text: 'The upgrade option has prices but no name. Name it, or remove its prices.', blocking: true, section: 'money' },
-  line_tier_mismatch: { text: 'A price line is in a different option than its service. Move the line or the service.', blocking: true, section: 'money' },
+  line_tier_mismatch: { text: 'A price line is in a different option than its service. Move one of them.', blocking: true, section: 'money' },
   // QE-08 (the item carries no amounts, so the sums are not repeated here)
-  component_mismatch: { text: 'The line prices do not add up to the quoted total. Allowed: the customer sees categories without amounts.', blocking: false, section: 'money' },
+  component_mismatch: { text: 'Line prices do not add up to the quoted total. That is allowed when the customer sees categories without amounts.', blocking: false, section: 'money' },
   // DA-182: internal warnings (price readers only, shown with the Internal tag).
   cost_incomplete: { text: 'Some of our costs are empty.', blocking: false, section: 'money' },
   margin_negative: { text: 'Total is below our cost.', blocking: false, section: 'money' },
   extra_bed_not_priced: { text: 'A hotel has extra beds but no extra-bed charge line. Fine if the hotel includes them.', blocking: false, section: 'money' },
-  child_no_bed_not_priced: { text: 'A hotel has children without a bed but no charge line for them. Fine if the hotel includes them.', blocking: false, section: 'money' },
-  per_person_not_exact: { text: 'The total does not divide evenly by the travellers, so no per-person price is printed.', blocking: false, section: 'money' },
+  child_no_bed_not_priced: { text: 'Children without a bed have no charge line. Fine if the hotel includes them.', blocking: false, section: 'money' },
+  per_person_not_exact: { text: 'The total does not divide evenly by the passengers, so no per-person price is printed.', blocking: false, section: 'money' },
 };
 
 // ---------------------------------------------------------------------------
@@ -726,12 +726,12 @@ export type QuotationErrorCode =
   | 'settings_busy';
 
 export const QUOTATION_ERROR_TEXT: Record<QuotationErrorCode | 'session' | 'upload_failed', string> = {
-  not_authorized: 'Only the Lead or Deal owner, an assigned salesperson or the branch Manager can do this.',
-  not_found: 'This quotation is not available to you. It may not exist, or you may not have access.',
+  not_authorized: 'Only the Lead or Deal owner, an assigned salesperson or the Manager can do this.',
+  not_found: 'No access to this quotation. It may not exist.',
   invalid_input: 'Some details are missing or not valid. Check the highlighted fields.',
-  version_changed: 'Not saved. Someone changed this quotation after you opened it. Your typed values are still on screen; reload to see the latest version.',
+  version_changed: 'Not saved because someone changed this quotation. Your values are still here. Reload to see the latest.',
   request_conflict: 'This form was already submitted with different details. Reload the page and try again.',
-  wrong_state: 'This is no longer possible for this version (it may have been sent already: make a new version for any change). Reload the page.',
+  wrong_state: 'This version may be sent already. Reload, then make a new version.',
   not_ready: 'Not ready to send yet. Fix the items listed.',
   valid_until_past: 'The validity date has passed. Choose a date from today on.',
   service_on_hold: 'Train bookings are deferred and can’t be added. Nothing was added.',
@@ -741,29 +741,29 @@ export const QUOTATION_ERROR_TEXT: Record<QuotationErrorCode | 'session' | 'uplo
   quotation_expired: 'This version’s validity date has passed. Make a new version with a new date.',
   acceptance_proof_required: 'Upload the customer’s written acceptance of this exact version first.',
   quotation_converted: 'This quotation was already turned into a booking. Change the booking instead (a revision).',
-  deal_not_from_lead: 'That Deal did not come from this Lead in Bitrix. Pick the Deal Sales converted from this Lead.',
+  deal_not_from_lead: 'Choose the Deal that Sales made from this Lead.',
   deal_already_linked: 'This Deal already has an accepted quotation. Nothing was changed.',
   quotation_already_linked: 'This quotation is already linked to a different Deal; links never change. Nothing was changed.',
-  branch_mismatch: 'That Deal belongs to another branch. Ask the branch Manager.',
+  branch_mismatch: 'That Deal belongs to another branch. Ask the Manager.',
   deal_link_required: 'Waiting for the Deal: convert the Lead into a Deal in Bitrix, then link it here.',
-  draft_not_empty: 'This Deal already has a booking draft with details. Finish or discard that draft first; nothing was copied.',
+  draft_not_empty: 'Nothing copied. Finish or discard this Deal’s booking draft first.',
   already_confirmed: 'This Deal’s booking is already submitted. Nothing was copied.',
-  service_items_disabled: 'Booking is switched off for this CRM. An admin can switch it on. Nothing was changed.',
+  service_items_disabled: 'Booking is switched off for this CRM. Nothing changed. A Super Admin can switch it on.',
   deal_not_active: 'This Deal is marked lost or rejected in Bitrix. Nothing was changed.',
-  deal_removed: 'This Deal was removed from the CRM by the Bitrix sync. Nothing was changed.',
-  evidence_rejected: 'File not accepted: PDF, JPG, PNG or WebP up to 4 MB, at most 10 files per version.',
+  deal_removed: 'This Deal was removed from the CRM by a Bitrix update. Nothing was changed.',
+  evidence_rejected: 'File not accepted. Upload PDF, JPG, PNG or WebP up to 4 MB, at most 10 files per version.',
   internal_wording: 'Customer text contains internal words (for example net rate or margin). Reword it; nothing was saved.',
-  prefill_unavailable: 'Bitrix values are not available for this Lead or Deal right now. Type the details instead. Nothing was changed.',
+  prefill_unavailable: 'Bitrix values did not load, so type the details.',
   // Batch 3: provisional plain words (copy DA-65, DA-69, DA-70, DA-75, DA-78); Mercury confirms.
   referral_drafts_disabled: 'Referral drafts are switched off, so no new draft was made. Existing drafts keep working.',
-  draft_closed: 'This draft is closed. Reopen it to make changes. Nothing was saved.',
+  draft_closed: 'This draft is closed. Reopen it to make changes.',
   draft_not_closed: 'This draft is already open. Nothing was changed.',
   draft_already_linked: 'This draft is already linked. Remove the wrong link first.',
-  link_locked: 'This link cannot be removed: a quotation from this draft is already tied to that deal for booking. Nothing was changed.',
-  deal_not_linked_to_draft: 'Link this draft to the confirmed deal first.',
-  settings_busy: 'The workflow switches are busy right now. Nothing was changed. Try again in a minute.',
+  link_locked: 'This link cannot be removed, and nothing changed. A quotation from this draft is tied to that Deal.',
+  deal_not_linked_to_draft: 'Link this draft to the confirmed Deal first.',
+  settings_busy: 'The workflow switches are busy. Try again in a minute.',
   session: 'Your session has ended. Sign in again; your typed values are still on screen.',
-  upload_failed: 'The file was not stored and does not count. Remove it if it is listed, then upload it again.',
+  upload_failed: 'The file was not stored and does not count. Remove it if listed, then upload again.',
 };
 
 /** SQLSTATE per token (Atlas shapes note). A token maps only when message AND state match (fail closed). */
@@ -805,13 +805,13 @@ export const QUOTATION_ERROR_STATES: Record<QuotationErrorCode, string | readonl
 };
 
 export const QUOTATION_TEXT = {
-  notAvailable: 'Quotations are not available to you here. They may not exist, or you may not have access.',
+  notAvailable: 'No access to quotations here, or they do not exist.',
   notInstalled: 'Quotations are not available on this CRM yet.',
   gstLine: 'GST as applicable',
-  notTaxInvoice: 'Quotation — not a tax invoice',
-  created: 'Quotation started. Nothing has been sent or booked.',
-  saved: 'Saved. Nothing has been sent or booked.',
-  itemAdded: 'Service added. Nothing has been booked.',
+  notTaxInvoice: 'Quotation: not a tax invoice',
+  created: 'Quotation started. Nothing is sent or booked.',
+  saved: 'Saved. Nothing sent or booked.',
+  itemAdded: 'Service added. Nothing is booked.',
   itemRemoved: 'Service removed.',
   // DA-183 / DA-188
   markedReady: 'Marked ready to share.',
@@ -819,22 +819,22 @@ export const QUOTATION_TEXT = {
   // QS-07
   accepted: 'Marked accepted. Nothing is booked yet.',
   declined: 'Marked declined.',
-  newVersion: 'New version opened as a draft. The earlier versions stay in history.',
-  existingVersion: 'This quotation already has a working version; opening it.',
-  discarded: 'Draft discarded. Earlier versions stay in history.',
+  newVersion: 'New version opened as a draft. Old versions stay in History.',
+  existingVersion: 'This quotation already has a working version. Opening it.',
+  discarded: 'Draft discarded. Old versions stay in History.',
   linked: 'Linked to the Deal. You can now start the booking from this quotation.',
-  converted: 'Booking draft started from this quotation. Check every step, add the travellers’ names, and submit when ready.',
-  convertedExisting: 'This quotation was already turned into a booking draft; opening it.',
+  converted: 'Booking draft started from this quotation. Check every step, add passenger names, then submit.',
+  convertedExisting: 'This quotation was already turned into a booking draft. Opening it.',
   evidenceUploaded: 'File uploaded.',
   evidenceRemoved: 'File removed.',
   // Q-09
-  waitingForDeal: 'Waiting for the deal. Convert the lead to a deal in Bitrix; it will appear here to link.',
+  waitingForDeal: 'Convert the Lead to a Deal in Bitrix, then link it here.',
   // Batch 3 referral quotations (DA-70; provisional words, Mercury confirms).
-  waitingForDraftLink: 'Booking waits for the confirmed Bitrix deal: link this referral draft to the deal first.',
+  waitingForDraftLink: 'Booking waits for the Bitrix Deal. Link this referral draft to the Deal first.',
   referralDraftClosed: 'This referral draft is closed. Reopen it to make changes.',
   /** Step 1 (bind) worked, step 2 (start booking) was refused: honest partial report; {reason} is the refusal text. */
-  boundNotBooked: 'This quotation is now tied to the linked deal. The booking was not started. {reason}',
-  mismatchWarning: 'Your components add up to {components}; the quoted total is {total} ({difference} {direction}).',
-  perPersonNotExact: 'No per-person price is printed: {total} does not divide evenly by {count} travellers. Nearest exact totals: {below} or {above}.',
-  totalForTravellers: '{total} for {count} travellers',
+  boundNotBooked: 'Quotation is now tied to the linked Deal. Booking was not started. {reason}',
+  mismatchWarning: 'Components {components}, quoted total {total}: {difference} {direction}',
+  perPersonNotExact: 'No per-person price is printed, because {total} does not divide evenly by {count} passengers. Nearest exact totals: {below} or {above}.',
+  totalForTravellers: '{total} for {count} passengers',
 } as const;

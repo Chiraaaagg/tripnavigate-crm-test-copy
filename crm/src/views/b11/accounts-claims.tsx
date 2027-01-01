@@ -52,10 +52,10 @@ export interface ClaimActions {
 /** DC4: the Accounts words of a reported payment. The Sales words (CLAIM_DISPLAY_STATUS_LABEL.sales) do not change. */
 export const ACCOUNTS_CLAIM_STATUS_LABEL: Record<PaymentClaimDisplayStatus, string> = {
   reported: 'To check',
-  recorded: 'Recorded, not checked yet',
-  verified: 'Checked',
-  pending_clearance: 'Cheque waiting for the bank',
-  cleared: 'Checked',
+  recorded: 'Recorded · not verified',
+  verified: 'Verified',
+  pending_clearance: 'Cheque not cleared',
+  cleared: 'Cheque cleared',
   bounced: 'Cheque not paid',
   rejected: 'Receipt rejected',
   reversed: 'Receipt reversed',
@@ -101,7 +101,7 @@ export function AccountsClaimsSection({
     <section aria-labelledby="fin-claims-heading" className="rounded-card border border-line bg-card px-4.5 py-4 font-sans text-base text-copy shadow-card">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <h2 id="fin-claims-heading" className="m-0 text-lg font-semibold text-ink">
-          Payments reported by Sales
+          Reported payments
         </h2>
         {toCheck !== '0' ? (
           <span className="text-sm text-quiet">
@@ -109,7 +109,7 @@ export function AccountsClaimsSection({
           </span>
         ) : null}
       </div>
-      <ol className="m-0 flex list-none flex-col gap-4 p-0" aria-label="Payments reported by Sales, newest first">
+      <ol className="m-0 flex list-none flex-col gap-4 p-0" aria-label="Reported payments, newest first">
         {claims.map((c) => (
           <li key={c.claimId} id={`claim-${c.claimId}`} className="m-0">
             <ClaimCard
@@ -169,7 +169,7 @@ function ClaimCard({
           </SummaryRow>
         ) : null}
         {claim.destination ? (
-          <SummaryRow label="Into company account">
+          <SummaryRow label="Company account">
             {claim.destination.label}
             {claim.destination.isCurrent ? '' : ' (no longer in use)'}
           </SummaryRow>
@@ -177,7 +177,7 @@ function ClaimCard({
         <SummaryRow label="Reported">
           {claim.reportedByName ?? 'Sales'} · {dateText(claim.reportedAt)}
         </SummaryRow>
-        {claim.note ? <SummaryRow label="Note from Sales">{claim.note}</SummaryRow> : null}
+        {claim.note ? <SummaryRow label="Remarks from Sales">{claim.note}</SummaryRow> : null}
         {claim.linkedReceiptNo ? (
           <SummaryRow label="Receipt">
             {claim.linkedReceiptNo} · {claim.linkKind === 'recorded_from_claim' ? 'recorded from this payment' : 'existing receipt linked'}
@@ -198,7 +198,7 @@ function ClaimCard({
 
       {open ? (
         <>
-          <div className="flex flex-wrap gap-2" role="group" aria-label="What to do with this payment">
+          <div className="flex flex-wrap gap-2" role="group" aria-label="Actions for this payment">
             {blocks.recordReceipt ? null : onePerson ? (
               <Button variant={panel === 'record' ? 'primary' : 'secondary'} aria-expanded={panel === 'record'} onClick={() => setPanel(panel === 'record' ? null : 'record')}>
                 Record receipt
@@ -254,25 +254,25 @@ function LinkReceiptForm({ claim, receipts, action }: { claim: AccountsClaimView
   const differs = chosen ? chosen.amountPaise !== claim.amountPaise || chosen.mode !== claim.mode : false;
   const fields = refusedFields(state);
   return (
-    <HandForm action={formAction} noValidate aria-label="Link an existing receipt to this payment" className="flex flex-col gap-3 rounded-control border border-line bg-card px-3.5 py-3">
-      <ResultBox result={state} successText="Linked to the existing receipt. No new money record was created." />
+    <HandForm action={formAction} noValidate aria-label="Link receipt to this payment" className="flex flex-col gap-3 rounded-control border border-line bg-card px-3.5 py-3">
+      <ResultBox result={state} successText="Linked to the existing receipt. No new money record was made." />
       <input type="hidden" name="claimId" value={claim.claimId} />
       <input type="hidden" name="requestId" value={requestId} />
       <SelectField
         id={`claim-${claim.claimId}-receipt`}
         name="receiptId"
-        label="Receipt on this deal"
+        label="Receipt on Deal"
         value={receiptId}
         onChange={setReceiptId}
         options={receipts.map((r) => ({ value: r.receiptId, label: `${r.receiptNo} · ${inr(r.amountPaise)} · ${RECEIPT_MODE_TEXT[r.mode]}${r.reference ? ` · ${r.reference}` : ''}` }))}
-        error={problemFor(fields, 'receiptId', 'Choose a receipt on this deal that is not linked to another claim.')}
+        error={problemFor(fields, 'receiptId', 'Choose a receipt on this Deal that is not linked to another reported payment.')}
       />
       <AreaField
         id={`claim-${claim.claimId}-link-reason`}
         name="mismatchReason"
-        label="Reason for the difference"
+        label="Reason for difference"
         optional={!differs}
-        hint={differs ? 'The receipt differs from the reported payment (amount or mode): 10 to 500 characters.' : 'Only needed when the receipt differs from the reported payment.'}
+        hint={differs ? 'Say why amount or mode differs, in 10 to 500 characters.' : 'Only needed when the receipt differs from the reported payment.'}
         value={reason}
         onChange={setReason}
         rows={2}
@@ -281,7 +281,7 @@ function LinkReceiptForm({ claim, receipts, action }: { claim: AccountsClaimView
       />
       <div>
         <PendingButton pendingLabel="Linking…" variant="primary">
-          Link this receipt
+          Link receipt
         </PendingButton>
       </div>
     </HandForm>
@@ -300,7 +300,7 @@ function NotReceivedForm({ claim, action }: { claim: AccountsClaimView; action: 
       <AreaField
         id={`claim-${claim.claimId}-nf-reason`}
         name="reason"
-        label="What did you check?"
+        label="What you checked"
         hint={`${CLAIM_TEXT.notReceivedReasonNote} 10 to 500 characters.`}
         value={reason}
         onChange={setReason}
@@ -310,7 +310,7 @@ function NotReceivedForm({ claim, action }: { claim: AccountsClaimView; action: 
       />
       <div>
         <PendingButton pendingLabel="Saving…" variant="danger">
-          Mark money not found
+          Mark not found
         </PendingButton>
       </div>
     </form>
@@ -320,7 +320,7 @@ function NotReceivedForm({ claim, action }: { claim: AccountsClaimView; action: 
 /** DC4: the Customer payments filters (`?filter=` values unchanged). "Money not found" lists closed payments, which include those Sales withdrew. */
 export const CUSTOMER_PAYMENTS_FILTER_LABEL: Record<AccountsClaimsFilter, string> = {
   reported: 'To check',
-  linked: 'Checked',
+  linked: 'Receipt linked',
   closed: 'Money not found',
   all: 'All',
 };
@@ -360,7 +360,7 @@ export function AccountsClaimsListView({
       <PageHeader eyebrow="Accounts" title="Customer payments" description="Payments Sales reported, for you to check." />
       {search ? <ClaimsSearchForm filter={filter} search={search} /> : null}
       <Tabs
-        label="Customer payment filters"
+        label="Payment filters"
         items={(Object.keys(CUSTOMER_PAYMENTS_FILTER_LABEL) as AccountsClaimsFilter[]).map((f) => ({ href: hrefs[f], label: CUSTOMER_PAYMENTS_FILTER_LABEL[f], current: f === filter, count: f === filter ? page.totalCount : undefined }))}
         className="mb-4"
       />
@@ -458,19 +458,19 @@ export function AccountsClaimsListView({
 /** QU5 (contract 5.4): who acts next on a reported payment, in words. */
 export const CLAIM_WAITING_ON: Record<AccountsClaimsPage['items'][number]['status'], string> = {
   reported: 'Accounts',
-  linked: 'Nobody, checked',
+  linked: 'Nobody, receipt linked',
   not_received: 'Sales',
   withdrawn: 'Nobody, withdrawn',
 };
 
 /** QU5 (contract 5.4): the words of the Deal reference search on Customer payments. */
 export const CLAIMS_SEARCH_TEXT = {
-  label: 'Find a payment by Deal reference',
-  placeholder: 'Deal reference, for example 12345',
+  label: 'Deal reference',
+  placeholder: '12345',
   button: 'Search',
   clear: 'Clear search',
   noneTitle: 'No payment found',
-  noneText: (text: string) => `No reported payment on a Deal reference containing “${text}” under this filter.`,
+  noneText: (text: string) => `No reported payment matches “${text}” in this filter.`,
   caption: (n: number, filterLabel: string, text: string) => `${n} ${n === 1 ? 'payment' : 'payments'} · ${filterLabel}, reference containing “${text}”`,
 } as const;
 

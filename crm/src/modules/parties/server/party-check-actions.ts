@@ -90,7 +90,7 @@ export async function returnPartyAction(_prev: VnResult<Done> | null, formData: 
   if (hidden) return hidden;
   const t = target(formData);
   const reason = readReturnReason(formData);
-  if ('bad' in t || reason === null) return vnFail('invalid_input', [...('bad' in t ? t.bad : []), ...(reason === null ? [PARTY_FIELD.reason] : [])], reason === null ? 'Write why you are returning this customer (10 to 500 characters). Nothing was changed.' : undefined);
+  if ('bad' in t || reason === null) return vnFail('invalid_input', [...('bad' in t ? t.bad : []), ...(reason === null ? [PARTY_FIELD.reason] : [])], reason === null ? 'Reason is missing. Write why you return this customer, 10 to 500 characters.' : undefined);
   try {
     const r = await checkParty(asRpcClient(staff.supabase), { partyId: t.partyId, expectedRowVersion: t.rowVersion, decision: 'returned', reason });
     revalidate(t.partyId);

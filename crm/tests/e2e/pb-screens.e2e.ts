@@ -12,7 +12,7 @@ import { pageReady } from '../helpers/page-ready';
  * only after the package approval.
  */
 
-const PACKAGE_WAITING = 'Waiting for package approval. Accounts approves the package once; then you can book.';
+const PACKAGE_WAITING = 'Waiting for Accounts to approve the package, then you can book.';
 
 const AXE_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 
@@ -108,14 +108,14 @@ test('booking request drawer: drafted with the Deal ID and the final rate, keybo
   const trigger = page.getByRole('button', { name: 'Send booking request' });
   await trigger.focus();
   await page.keyboard.press('Enter');
-  const drawer = page.getByRole('dialog', { name: 'Send the booking request' });
+  const drawer = page.getByRole('dialog', { name: 'Send booking request' });
   await expect(drawer).toBeVisible();
   await expect(drawer.getByLabel('Subject')).toHaveValue('Booking request · SYN-JOD-547 · Synthetic Fort Retreat, Jaisalmer · 6–8 Nov 2026');
   // The amount is exactly the final tile's cost version (₹1,04,000), never the budget (₹1,10,000).
   await expect(drawer.getByLabel('Message')).toHaveValue(/Agreed rate: ₹1,04,000 in total\./);
   await expect(drawer.getByLabel('Message')).not.toHaveValue(/1,10,000/);
   await settled(page);
-  await expect(drawer.getByRole('link', { name: 'Open in e-mail app' })).toHaveAttribute('href', /^mailto:reservations@fort-retreat\.example\?subject=/);
+  await expect(drawer.getByRole('link', { name: 'Open email app' })).toHaveAttribute('href', /^mailto:reservations@fort-retreat\.example\?subject=/);
   expect(await clippedControls(page, '[role="dialog"]')).toEqual([]);
   expect(await axe(page)).toEqual([]);
   await drawer.getByRole('button', { name: 'Mark as sent' }).click();
@@ -128,7 +128,7 @@ test('booking request drawer: drafted with the Deal ID and the final rate, keybo
 test('a wrong Cc address is refused in the drawer and the typed text stays', async ({ page }) => {
   await open(page, 'pb-task-work-no-rates');
   await page.getByRole('button', { name: 'Ask for rates' }).click();
-  const drawer = page.getByRole('dialog', { name: 'Ask the supplier for rates' });
+  const drawer = page.getByRole('dialog', { name: 'Ask for rates' });
   // Issues batch 2 (PU2, item 13): two suppliers and neither sells the booked hotel, so none starts chosen; pick one.
   await drawer.getByLabel('Supplier', { exact: true }).fill('Synthetic Fort');
   await drawer.getByRole('option', { name: /^Synthetic Fort Retreat \(example\), / }).first().click();
@@ -136,13 +136,13 @@ test('a wrong Cc address is refused in the drawer and the typed text stays', asy
   await drawer.getByLabel('Cc').fill('ops@example.test, not-an-address');
   await drawer.getByRole('button', { name: 'Mark as sent' }).click();
   await expect(drawer.getByLabel('Cc')).toBeFocused();
-  await expect(drawer).toContainText('One Cc address is not an e-mail address.');
+  await expect(drawer).toContainText('One Cc address is not an email address.');
   await expect(drawer.getByLabel('Cc')).toHaveValue('ops@example.test, not-an-address');
 });
 
 test('unavailable actions stay focusable with one short reason', async ({ page }) => {
   await open(page, 'pb-task-work-waiting-go-ahead');
-  const confirm = page.getByRole('button', { name: 'Record supplier confirmation' });
+  const confirm = page.getByRole('button', { name: 'Add supplier confirmation' });
   await expect(confirm).toHaveAttribute('aria-disabled', 'true');
   await expect(confirm).toHaveAccessibleDescription(PACKAGE_WAITING);
   await confirm.focus();
@@ -155,11 +155,11 @@ test('declutter DC3: a hotel booking request waits for the package approval; ask
   await expect(send).toHaveAttribute('aria-disabled', 'true');
   await expect(send).toHaveAccessibleDescription(PACKAGE_WAITING);
   // A final rate is chosen, so "Add a rate" is folded to one line (O7); it opens with one press.
-  const rateFold = page.locator('main [data-slot="fold"]').filter({ has: page.locator('summary', { hasText: 'Add a rate' }) });
+  const rateFold = page.locator('main [data-slot="fold"]').filter({ has: page.locator('summary', { hasText: 'Add rate' }) });
   await rateFold.locator('summary').click();
-  await expect(rateFold.getByRole('form', { name: 'Add a rate' })).toBeVisible();
+  await expect(rateFold.getByRole('form', { name: 'Add rate' })).toBeVisible();
   const header = page.locator('main [data-slot="record-header"]');
-  await expect(header).toContainText('Waiting for package approval');
+  await expect(header).toContainText('Waiting for Accounts');
   await expect(header.locator('[data-slot="next-step"]').getByRole('link')).toHaveCount(0);
   // No go-ahead notice, no Supplier payments card, no Cost card.
   const main = page.locator('main');
@@ -170,10 +170,10 @@ const PDF = { name: 'synthetic-proof.pdf', mimeType: 'application/pdf', buffer: 
 
 test('Accounts records a payment: the proof upload names the payment request, then the payment is recorded', async ({ page }) => {
   await open(page, 'pm-accounts-supplier-payments-to-record');
-  await page.getByText('Record the payment').first().click();
+  await page.getByText('Record payment').first().click();
   const form = page.getByRole('form', { name: 'Record that this supplier was paid?' }).first();
   await form.getByLabel('Paid on').fill('2026-11-01');
-  await form.getByLabel(/Bank reference|Cheque number/).fill('SYNUTR0042');
+  await form.getByLabel('Reference or UTR').fill('SYNUTR0042');
   await form.getByLabel('Payment proof').setInputFiles(PDF);
   await form.getByRole('button', { name: 'Record payment' }).click();
   // The preview upload refuses a payment proof without its payment request id (as the server does).
@@ -183,15 +183,15 @@ test('Accounts records a payment: the proof upload names the payment request, th
 
 test('after the supplier confirmed, the holder still records payments made and the other Purchase controls stay locked', async ({ page }) => {
   await open(page, 'pb-task-work-confirmed-pay');
-  await expect(page.getByRole('region', { name: 'Payments made' }).getByRole('button', { name: 'Record a payment made' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Payments made' }).getByRole('button', { name: 'Record payment made' })).toBeVisible();
   await expect(page.getByRole('button', { name: /^Request (advance )?payment$/ })).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Use as final rate' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Set final rate' })).toHaveCount(0);
 });
 
 test('the booking request result stays on the page after the drawer is gone', async ({ page }) => {
   await open(page, 'pb-task-work-final-rate');
   await page.getByRole('button', { name: 'Send booking request' }).click();
-  const drawer = page.getByRole('dialog', { name: 'Send the booking request' });
+  const drawer = page.getByRole('dialog', { name: 'Send booking request' });
   await drawer.getByRole('button', { name: 'Mark as sent' }).click();
   const flash = page.locator('[data-slot="work-flash"]');
   await expect(flash).toContainText('Booking request recorded.');
@@ -217,7 +217,7 @@ test.describe('R3 Purchase queue pattern', () => {
     // Issues batch 5 (QU5): "Mine" is "My tasks"; every tab link keeps the search.
     await expect(tabs.getByRole('link', { name: /^My tasks/ })).toHaveAttribute('href', '/app/purchase?show=mine&q=Udaipur');
     await expect(tabs.getByRole('link', { name: /^New tasks/ })).toHaveAttribute('href', '/app/purchase?show=not_taken&q=Udaipur');
-    await expect(tabs.getByRole('link', { name: /^Completed/ })).toHaveAttribute('href', '/app/purchase?show=completed&q=Udaipur');
+    await expect(tabs.getByRole('link', { name: /^Done/ })).toHaveAttribute('href', '/app/purchase?show=completed&q=Udaipur');
     await expect(tabs.getByRole('link', { name: /^All/ })).toHaveAttribute('href', '/app/purchase?show=all&q=Udaipur');
     await expect(tabs.getByRole('link', { name: 'Payment requests' })).toHaveCount(0);
     await expect(tabs).toHaveAttribute('data-variant', 'pill');
@@ -226,7 +226,7 @@ test.describe('R3 Purchase queue pattern', () => {
   test('a chip is a link that keeps the tab, search and sort; the current chip turns it off', async ({ page }) => {
     await open(page, 'pb-queue-chip');
     const chips = page.getByRole('navigation', { name: 'Filter by status' });
-    const current = chips.getByRole('link', { name: /^Waiting for package approval/ });
+    const current = chips.getByRole('link', { name: /^Waiting for Accounts/ });
     await expect(current).toHaveAttribute('aria-current', 'page');
     await expect(current).toHaveAttribute('href', '/app/purchase?show=all&sort=deal');
     // Contract section 5: every hotel state but not_needed and approved reads "Waiting for package approval", so the
@@ -243,23 +243,23 @@ test.describe('R3 Purchase queue pattern', () => {
     await open(page, 'pb-queue-nothing-matches');
     const status = page.locator('main').getByRole('status').filter({ hasText: 'Nothing matches' });
     await expect(status).toBeVisible();
-    await expect(status.getByRole('link', { name: 'Clear search and filter' })).toHaveAttribute('href', '/app/purchase?show=all');
+    await expect(status.getByRole('link', { name: 'Clear filters' })).toHaveAttribute('href', '/app/purchase?show=all');
   });
 
   test('rows: one status badge plus one plain fact, the Next step words and one row button', async ({ page }) => {
     await open(page, 'pb-queue');
     const table = page.getByRole('table', { name: /tasks/ });
-    await expect(table.getByRole('columnheader')).toHaveText(['What', 'Dates', 'Approved budget', 'Status', 'Next step', 'Who', 'Deal']);
+    await expect(table.getByRole('columnheader')).toHaveText(['What', 'Dates', 'Budget', 'Status', 'Next step', 'Who', 'Deal']);
     const mine = table.getByRole('row').filter({ hasText: 'Synthetic Fort Retreat, Jaisalmer' });
     await expect(mine).toContainText(/6–\u2060?8\sNov\s2026/);
     await expect(mine).toContainText('2 nights · 4 rooms · 8 adults, 1 child');
-    await expect(mine).toContainText('Waiting for package approval');
+    await expect(mine).toContainText('Waiting for Accounts');
     await expect(mine).toContainText('Wait for Accounts to approve the package, then send the booking request');
     await expect(mine.getByRole('link', { name: /^Continue/ })).toHaveCount(1);
     // Declutter DC3: "Take" on the row (the gallery has no take action, so the fallback opens the task); no repeated words.
     const open1 = table.getByRole('row').filter({ hasText: 'Example Lake Palace, Udaipur' });
-    await expect(open1.getByRole('link', { name: 'Take Example Lake Palace, Udaipur' })).toBeVisible();
-    await expect(open1).not.toContainText('Take this task');
+    await expect(open1.getByRole('link', { name: 'Take task Example Lake Palace, Udaipur' })).toBeVisible();
+    await expect(open1.getByText('Take task')).toHaveCount(1);
     await expect(open1).not.toContainText('Open to take');
     // One status badge per row: the package and trip facts are words, never a second badge.
     for (const row of await table.getByRole('row').all()) expect(await row.locator('[data-kind]').count()).toBeLessThanOrEqual(1);
@@ -269,8 +269,8 @@ test.describe('R3 Purchase queue pattern', () => {
     await open(page, 'pb-queue-manager');
     const main = page.locator('main');
     await expect(main).not.toContainText('Purchase colleagues take these tasks. You can follow progress here.');
-    // Issues batch 5 (QU5, contract 4.1): the Manager's tabs are New tasks · Completed · All.
-    await expect(main.getByRole('navigation', { name: 'Purchase task filters' }).getByRole('link')).toHaveText([/^New tasks/, /^Completed/, /^All/]);
+    // Issues batch 5 (QU5, contract 4.1): the Manager's tabs are New tasks · Done · All.
+    await expect(main.getByRole('navigation', { name: 'Purchase task filters' }).getByRole('link')).toHaveText([/^New tasks/, /^Done/, /^All/]);
     await expect(main.getByRole('link', { name: /^(Take|Open to take|Continue)/ })).toHaveCount(0);
   });
 });
@@ -283,9 +283,9 @@ test.describe('R3 Purchase task record header (C4, O6)', () => {
     await expect(header).toContainText('Hotel task · SYN-JOD-547');
     await expect(header.getByRole('heading', { level: 1 })).toHaveText('Synthetic Fort Retreat, Jaisalmer');
     await expect(header).toContainText('Taken by: You');
-    await expect(header).toContainText('Waiting for package approval');
+    await expect(header).toContainText('Waiting for Accounts');
     // The booking request went out before the package rule (old data): the confirmation waits for the package.
-    await expect(header.locator('[data-slot="next-step"] p')).toContainText('Next: wait for Accounts to approve the package, then record the supplier’s confirmation');
+    await expect(header.locator('[data-slot="next-step"] p')).toContainText('Next: wait for Accounts to approve the package, then save the supplier’s confirmation');
     // A waiting step has no button: nothing for this viewer to press.
     await expect(header.locator('[data-slot="next-step"]').getByRole('link')).toHaveCount(0);
     await expect(header.locator('details')).toHaveCount(0);
@@ -307,7 +307,7 @@ test.describe('R3 Purchase task record header (C4, O6)', () => {
   test('O6 on Work: the header button jumps to the control and moves focus there', async ({ page }) => {
     // Needs helper F's target ids inside the Work form (purchase-next-<step>).
     await open(page, 'pb-task-work-no-rates');
-    const jump = page.locator('main [data-slot="next-step"]').getByRole('link', { name: /^Add a rate/ });
+    const jump = page.locator('main [data-slot="next-step"]').getByRole('link', { name: /^Add rate/ });
     await expect(jump).toHaveAttribute('href', '#purchase-next-add-rate');
     await jump.click();
     await expect(page.locator('#purchase-next-add-rate')).toBeFocused();

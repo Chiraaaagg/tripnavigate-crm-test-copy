@@ -3933,13 +3933,13 @@ isOneToOne: false
                   ]
                 },"integration_sync_schedule": {
                   Row: {
-                    "enabled": boolean,"id": boolean,"interval_seconds": number,"kick_enabled": boolean,"last_dispatched_at": string | null,"last_request_id": number | null,"log_retention_days": number,"updated_at": string
+                    "enabled": boolean,"id": boolean,"inbox_retention_days": number | null,"interval_seconds": number,"kick_enabled": boolean,"last_dispatched_at": string | null,"last_request_id": number | null,"log_retention_days": number,"updated_at": string
                   }
                   Insert: {
-                    "enabled"?: boolean,"id"?: boolean,"interval_seconds"?: number,"kick_enabled"?: boolean,"last_dispatched_at"?: string | null,"last_request_id"?: number | null,"log_retention_days"?: number,"updated_at"?: string
+                    "enabled"?: boolean,"id"?: boolean,"inbox_retention_days"?: number | null,"interval_seconds"?: number,"kick_enabled"?: boolean,"last_dispatched_at"?: string | null,"last_request_id"?: number | null,"log_retention_days"?: number,"updated_at"?: string
                   }
                   Update: {
-                    "enabled"?: boolean,"id"?: boolean,"interval_seconds"?: number,"kick_enabled"?: boolean,"last_dispatched_at"?: string | null,"last_request_id"?: number | null,"log_retention_days"?: number,"updated_at"?: string
+                    "enabled"?: boolean,"id"?: boolean,"inbox_retention_days"?: number | null,"interval_seconds"?: number,"kick_enabled"?: boolean,"last_dispatched_at"?: string | null,"last_request_id"?: number | null,"log_retention_days"?: number,"updated_at"?: string
                   }
                   Relationships: [
 
@@ -7140,13 +7140,13 @@ isOneToOne: false
                   ]
                 },"traveller_id_proofs": {
                   Row: {
-                    "booking_version_id": string | null,"consent_at": string,"consent_by": string,"created_at": string,"deal_id": string,"file_name": string,"id": string,"legal_entity_id": string,"mime": string,"object_path": string,"removed_at": string | null,"removed_by": string | null,"removed_reason": string | null,"request_id": string,"row_version": number,"sha256": string,"size_bytes": number,"status": string,"stored_at": string | null,"traveller_id": string,"traveller_seq": number,"updated_at": string,"uploaded_by": string
+                    "booking_version_id": string | null,"consent_at": string,"consent_by": string,"created_at": string,"deal_id": string,"draft_version_id": string | null,"file_name": string,"id": string,"legal_entity_id": string,"mime": string,"object_path": string,"removed_at": string | null,"removed_by": string | null,"removed_reason": string | null,"request_id": string,"row_version": number,"sha256": string,"size_bytes": number,"status": string,"stored_at": string | null,"traveller_id": string,"traveller_seq": number,"updated_at": string,"uploaded_by": string
                   }
                   Insert: {
-                    "booking_version_id"?: string | null,"consent_at": string,"consent_by": string,"created_at"?: string,"deal_id": string,"file_name": string,"id"?: string,"legal_entity_id": string,"mime": string,"object_path": string,"removed_at"?: string | null,"removed_by"?: string | null,"removed_reason"?: string | null,"request_id": string,"row_version"?: number,"sha256": string,"size_bytes": number,"status"?: string,"stored_at"?: string | null,"traveller_id": string,"traveller_seq": number,"updated_at"?: string,"uploaded_by": string
+                    "booking_version_id"?: string | null,"consent_at": string,"consent_by": string,"created_at"?: string,"deal_id": string,"draft_version_id"?: string | null,"file_name": string,"id"?: string,"legal_entity_id": string,"mime": string,"object_path": string,"removed_at"?: string | null,"removed_by"?: string | null,"removed_reason"?: string | null,"request_id": string,"row_version"?: number,"sha256": string,"size_bytes": number,"status"?: string,"stored_at"?: string | null,"traveller_id": string,"traveller_seq": number,"updated_at"?: string,"uploaded_by": string
                   }
                   Update: {
-                    "booking_version_id"?: string | null,"consent_at"?: string,"consent_by"?: string,"created_at"?: string,"deal_id"?: string,"file_name"?: string,"id"?: string,"legal_entity_id"?: string,"mime"?: string,"object_path"?: string,"removed_at"?: string | null,"removed_by"?: string | null,"removed_reason"?: string | null,"request_id"?: string,"row_version"?: number,"sha256"?: string,"size_bytes"?: number,"status"?: string,"stored_at"?: string | null,"traveller_id"?: string,"traveller_seq"?: number,"updated_at"?: string,"uploaded_by"?: string
+                    "booking_version_id"?: string | null,"consent_at"?: string,"consent_by"?: string,"created_at"?: string,"deal_id"?: string,"draft_version_id"?: string | null,"file_name"?: string,"id"?: string,"legal_entity_id"?: string,"mime"?: string,"object_path"?: string,"removed_at"?: string | null,"removed_by"?: string | null,"removed_reason"?: string | null,"request_id"?: string,"row_version"?: number,"sha256"?: string,"size_bytes"?: number,"status"?: string,"stored_at"?: string | null,"traveller_id"?: string,"traveller_seq"?: number,"updated_at"?: string,"uploaded_by"?: string
                   }
                   Relationships: [
                     {
@@ -7155,6 +7155,12 @@ isOneToOne: false
 isOneToOne: false
       referencedRelation: "staff_profiles"
       referencedColumns: ["user_id"]
+    },{
+      foreignKeyName: "traveller_id_proofs_draft_version_fkey"
+      columns: ["legal_entity_id","deal_id","draft_version_id"]
+isOneToOne: false
+      referencedRelation: "booking_versions"
+      referencedColumns: ["legal_entity_id","deal_id","id"]
     },{
       foreignKeyName: "traveller_id_proofs_legal_entity_id_deal_id_booking_versio_fkey"
       columns: ["legal_entity_id","deal_id","booking_version_id"]
@@ -8638,6 +8644,9 @@ isOneToOne: false
 "my_session_status":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
+"my_staff_access":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
 "my_work_counts":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
@@ -9256,6 +9265,8 @@ isOneToOne: false
                            },
 "traveller_id_proof_begin":
 { Args: { "p_consent": boolean,"p_deal_id": string,"p_file_name": string,"p_mime": string,"p_request_id": string,"p_seq": number,"p_sha256": string,"p_size_bytes": number }; Returns: Json
+                           } |
+{ Args: { "p_consent": boolean,"p_deal_id": string,"p_file_name": string,"p_mime": string,"p_request_id": string,"p_seq": number,"p_sha256": string,"p_shown_name": string,"p_size_bytes": number }; Returns: Json
                            },
 "traveller_id_proof_finish":
 { Args: { "p_file_id": string,"p_ok": boolean }; Returns: Json
@@ -9271,6 +9282,8 @@ isOneToOne: false
                            },
 "traveller_identity_save":
 { Args: { "p_deal_id": string,"p_expected_row_version": number,"p_fields": Json,"p_seq": number }; Returns: Json
+                           } |
+{ Args: { "p_deal_id": string,"p_expected_row_version": number,"p_fields": Json,"p_seq": number,"p_shown_name": string }; Returns: Json
                            },
 "visa_application_cancellation_choice":
 { Args: { "p_application_id": string,"p_choice": string,"p_expected_row_version": number,"p_reason": string,"p_request_id": string }; Returns: Json

@@ -1,5 +1,6 @@
 import 'server-only';
 import { z } from 'zod';
+import { readDealRow } from '@/modules/fulfilment/server/intake';
 import { leadAccessDenied } from '@/modules/leads/server/queries';
 import type { StaffContext } from '@/modules/identity/server/session';
 
@@ -8,7 +9,8 @@ import type { StaffContext } from '@/modules/identity/server/session';
  *
  * The link appears only when a crm_leads row with the Deal's own source portal
  * and Bitrix LEAD_ID (deals.source_lead_id, written by the Deal apply) exists
- * AND the viewer may read it. Both reads use the viewer's own session client,
+ * AND the viewer may read it. The Deal row is the one the page's other loaders
+ * read (shared per render). Both reads use the viewer's own session client,
  * so row-level security decides; Purchase is refused before any query, as on
  * the Lead pages. Never matched by name, phone, title or contact. Any error or
  * missing row shows nothing: the link is a convenience, never a reason for the
@@ -29,14 +31,14 @@ interface QueryResult {
   error: unknown;
 }
 
-/** Minimal PostgREST surface for the two bounded reads below. */
+/** Minimal PostgREST surface for the bounded crm_leads read below. */
 interface LinkQuery extends PromiseLike<QueryResult> {
   eq(column: string, value: unknown): LinkQuery;
   limit(count: number): LinkQuery;
   maybeSingle(): PromiseLike<QueryResult>;
 }
 interface LinkClient {
-  from(table: 'deals' | 'crm_leads'): { select(columns: string): LinkQuery };
+  from(table: 'crm_leads'): { select(columns: string): LinkQuery };
 }
 
 const DealSourceSchema = z.object({
@@ -51,10 +53,9 @@ export async function loadDealLeadLink(staff: LinkStaff, dealId: string): Promis
   // The Deal page starts this read together with the deal read (speed plan C4), so the id can
   // still be the raw URL segment here: anything but a UUID shows nothing, without a query.
   if (!z.uuid().safeParse(dealId).success) return null;
-  // deals.source_lead_id is not in the generated Database types yet (lead owns them).
   const client = staff.supabase as unknown as LinkClient;
   try {
-    const deal = await client.from('deals').select('source_portal, source_lead_id').eq('id', dealId).maybeSingle();
+    const deal = await readDealRow(staff.supabase, dealId);
     if (deal.error || !deal.data) return null;
     const source = DealSourceSchema.safeParse(deal.data);
     if (!source.success) return null;

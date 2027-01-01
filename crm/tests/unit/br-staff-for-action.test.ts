@@ -11,20 +11,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const rpc = vi.fn();
 const getClaims = vi.fn();
 const getAal = vi.fn();
-const tables = new Map<string, { data: unknown; error: unknown }>();
+const from = vi.fn();
 let cookieNames: string[] = [];
-
-function chain(result: unknown) {
-  const c: Record<string, unknown> = {};
-  for (const m of ['select', 'eq', 'is', 'order']) c[m] = () => c;
-  c.maybeSingle = async () => result;
-  c.then = (resolve: (v: unknown) => unknown) => resolve(result);
-  return c;
-}
 
 const serverClient = {
   rpc,
-  from: (table: string) => chain(tables.get(table) ?? { data: [], error: null }),
+  from,
   auth: { getClaims, mfa: { getAuthenticatorAssuranceLevel: getAal } },
 };
 
@@ -56,21 +48,36 @@ async function outcome(fn: () => Promise<unknown>): Promise<Outcome> {
   }
 }
 
-const status = (state: string) => ({ data: { state, sessionMaxAgeSeconds: 43200, policyStatus: 'proposed' }, error: null });
+const session = (state: string) => ({ state, sessionMaxAgeSeconds: 43200, policyStatus: 'proposed' });
 
-function seed(opts: { claims?: boolean; cookie?: boolean; state?: string | null; rpcError?: boolean; factors?: number; profile?: 'active' | 'inactive' | null; memberships?: number; profileError?: boolean; branchError?: boolean }) {
+/** Parts of the my_staff_access() answer to leave out or break; the gate must fail closed on each. */
+type Broken = 'profile' | 'memberships' | 'branches' | 'legalEntities' | 'roles' | 'rolePermissions' | 'accessGrants';
+
+function seed(opts: { claims?: boolean; cookie?: boolean; state?: string; rpcError?: string; errorWithAnswer?: string; answerFor?: string | null; factors?: number; profile?: 'active' | 'inactive' | null; memberships?: number; missing?: Broken; notAList?: Broken }) {
   cookieNames = opts.cookie === false ? [] : ['sb-ref-auth-token'];
   getClaims.mockResolvedValue({ data: opts.claims === false ? null : { claims: { sub: USER, aal: 'aal2' } } });
   getAal.mockResolvedValue({ data: { currentLevel: 'aal1', nextLevel: (opts.factors ?? 1) > 0 ? 'aal2' : 'aal1' } });
-  rpc.mockResolvedValue(opts.rpcError ? { data: null, error: { code: '57014', message: 'timeout' } } : status(opts.state ?? 'ok'));
-  tables.clear();
-  tables.set('staff_profiles', opts.profileError ? { data: null, error: { message: 'x' } } : { data: opts.profile === null ? null : { display_name: 'Synthetic Sales', work_email: 'sales@example.test', status: opts.profile ?? 'active' }, error: null });
-  tables.set('memberships', { data: Array.from({ length: opts.memberships ?? 1 }, () => ({ legal_entity_id: 'e1', branch_id: 'b1', role_code: 'sales' })), error: null });
-  tables.set('branches', opts.branchError ? { data: null, error: { message: 'x' } } : { data: [{ id: 'b1', name: 'Delhi', is_head_office: false }], error: null });
-  tables.set('legal_entities', { data: [{ id: 'e1', legal_name: 'Synthetic Entity' }], error: null });
-  tables.set('roles', { data: [{ code: 'sales', name: 'Sales' }], error: null });
-  tables.set('role_permissions', { data: [], error: null });
-  tables.set('access_grants', { data: [], error: null });
+  const userId = opts.answerFor === undefined ? USER : opts.answerFor;
+  const state = opts.state ?? 'ok';
+  const answer: Record<string, unknown> = { userId, session: session(state) };
+  if (state === 'ok') {
+    Object.assign(answer, {
+      profile: opts.profile === null ? null : { display_name: 'Synthetic Sales', work_email: 'sales@example.test', status: opts.profile ?? 'active' },
+      memberships: Array.from({ length: opts.memberships ?? 1 }, () => ({ legal_entity_id: 'e1', branch_id: 'b1', role_code: 'sales' })),
+      branches: [{ id: 'b1', name: 'Delhi', is_head_office: false }],
+      legalEntities: [{ id: 'e1', legal_name: 'Synthetic Entity' }],
+      roles: [{ code: 'sales', name: 'Sales' }],
+      rolePermissions: [],
+      accessGrants: [],
+    });
+  }
+  if (opts.missing) delete answer[opts.missing];
+  if (opts.notAList) answer[opts.notAList] = 'unexpected';
+  if (opts.errorWithAnswer) {
+    rpc.mockResolvedValue({ data: answer, error: { code: opts.errorWithAnswer, message: 'x' } });
+    return;
+  }
+  rpc.mockResolvedValue(opts.rpcError ? { data: null, error: { code: opts.rpcError, message: 'x' } } : { data: answer, error: null });
 }
 
 const CASES: Array<[string, Parameters<typeof seed>[0], Outcome]> = [
@@ -85,12 +92,23 @@ const CASES: Array<[string, Parameters<typeof seed>[0], Outcome]> = [
   ['database: onboarding_incomplete', { state: 'onboarding_incomplete' }, { kind: 'redirect', to: '/onboarding/finish' }],
   ['database: inactive', { state: 'inactive' }, { kind: 'redirect', to: '/access-inactive' }],
   ['database: no_membership', { state: 'no_membership' }, { kind: 'redirect', to: '/access-inactive' }],
-  ['session read failed', { rpcError: true }, { kind: 'throw', message: 'Could not verify your session. Please retry.' }],
-  ['profile read failed', { profileError: true }, { kind: 'throw', message: 'Could not load staff access. Please retry.' }],
+  ['access read failed (timeout)', { rpcError: '57014' }, { kind: 'throw', message: 'Could not verify your session. Please retry.' }],
+  ['an error next to a complete, valid answer', { errorWithAnswer: '57014' }, { kind: 'throw', message: 'Could not verify your session. Please retry.' }],
+  ['access function not installed', { rpcError: 'PGRST202' }, { kind: 'throw', message: 'Could not verify your session. Please retry.' }],
+  ['unknown session state', { state: 'allowed' }, { kind: 'throw', message: 'Could not verify your session. Please retry.' }],
+  ['answer for another person', { answerFor: 'a0000000-0000-4000-8000-000000000002' }, { kind: 'throw', message: 'Could not verify your session. Please retry.' }],
+  ['answer without a person', { answerFor: null }, { kind: 'throw', message: 'Could not verify your session. Please retry.' }],
+  ['profile missing from the answer', { missing: 'profile' }, { kind: 'throw', message: 'Could not load staff access. Please retry.' }],
+  ['memberships missing from the answer', { missing: 'memberships' }, { kind: 'throw', message: 'Could not load staff access. Please retry.' }],
   ['profile inactive', { profile: 'inactive' }, { kind: 'redirect', to: '/access-inactive' }],
   ['no profile', { profile: null }, { kind: 'redirect', to: '/access-inactive' }],
   ['no active membership', { memberships: 0 }, { kind: 'redirect', to: '/access-inactive' }],
-  ['branch read failed', { branchError: true }, { kind: 'throw', message: 'Could not load staff access. Please retry.' }],
+  ...(['branches', 'legalEntities', 'roles', 'rolePermissions', 'accessGrants'] as const).flatMap((part): Array<[string, Parameters<typeof seed>[0], Outcome]> => [
+    [`${part} missing from the answer`, { missing: part }, { kind: 'throw', message: 'Could not load staff access. Please retry.' }],
+    [`${part} not a list`, { notAList: part }, { kind: 'throw', message: 'Could not load staff access. Please retry.' }],
+  ]),
+  // Same order as before: an inactive person is sent away before the lists are judged.
+  ['profile inactive and a list missing', { profile: 'inactive', missing: 'roles' }, { kind: 'redirect', to: '/access-inactive' }],
   ['allowed', {}, { kind: 'staff', userId: USER, email: 'sales@example.test', memberships: 1 }],
 ];
 
@@ -111,6 +129,25 @@ describe('staffForAction and requireStaff reach the same decision', () => {
     else expect(action).toEqual(page);
   });
 
+  it('asks the database once and reads no table, whatever the outcome', async () => {
+    for (const [, state] of CASES) {
+      vi.clearAllMocks();
+      seed(state);
+      await outcome(() => requireStaff());
+      expect(rpc.mock.calls).toEqual(state.claims === false ? [] : [['my_staff_access']]);
+      expect(from).not.toHaveBeenCalled();
+    }
+  });
+
+  it('remembers nothing: a refusal right after an allowed call is a refusal', async () => {
+    seed({});
+    expect((await outcome(() => requireStaff())).kind).toBe('staff');
+    for (const state of ['session_revoked', 'session_expired', 'inactive', 'no_membership'] as const) {
+      seed({ state });
+      expect((await outcome(() => requireStaff())).kind).toBe('redirect');
+    }
+  });
+
   it('reads the database session decision exactly as often as requireStaff', async () => {
     seed({});
     await requireStaff();
@@ -119,6 +156,6 @@ describe('staffForAction and requireStaff reach the same decision', () => {
     seed({});
     await staffForAction();
     expect(rpc.mock.calls.length).toBe(pageCalls);
-    expect(rpc).toHaveBeenCalledWith('my_session_status');
+    expect(rpc).toHaveBeenCalledWith('my_staff_access');
   });
 });

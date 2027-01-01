@@ -12,6 +12,7 @@ import {
 } from '../dto';
 import { loadRecordOwnerNames as loadOwnerNames } from '@/modules/identity/server/staff-names';
 import { loadBitrixNameMap } from '@/modules/integration/server/name-map';
+import { readActiveAssignments, readDealRow } from '@/modules/fulfilment/server/intake';
 import { loadMyWorkList } from '@/modules/fulfilment/server/work-list';
 import type { MyWorkListCursor } from '@/modules/fulfilment/work-list';
 import {
@@ -375,12 +376,9 @@ export async function getVisibleDeal(staff: StaffContext, rawId: string): Promis
   const id = z.uuid().safeParse(rawId);
   if (!id.success) return null;
   const [deal, assignments, commercial, names] = await Promise.all([
-    staff.supabase.from('deals').select(DEAL_COLUMNS).eq('id', id.data).maybeSingle(),
-    staff.supabase
-      .from('deal_assignments')
-      .select('deal_id, user_id, assignment_kind')
-      .eq('deal_id', id.data)
-      .is('ended_at', null),
+    // The Deal row and its assignments are shared with the other loaders of the page (one read per render).
+    readDealRow(staff.supabase, id.data),
+    readActiveAssignments(staff.supabase, id.data),
     staff.supabase
       .from('deal_commercials')
       .select('deal_id, currency, selling_total_paise, estimated_margin_paise')

@@ -57,10 +57,10 @@ test.describe('Book now: Price per service card', () => {
     await expect(block(page, 3)).toContainText('Adult × 2');
     await expect(block(page, 3)).toContainText('Child × 1');
     await expect(page.getByRole('textbox', { name: 'Hotel 1, whole stay, cost, rupees' })).toHaveValue('15000');
-    await expect(block(page, 1)).toContainText('From Trip & services');
+    await expect(block(page, 1)).toContainText('From Trip and services');
     await expect(hotelMarkup(page)).toHaveValue('');
     await expect(total(page)).toHaveText('Not worked out yet');
-    await expect(card(page).getByRole('button', { name: 'Add a discount' })).toHaveCount(0);
+    await expect(card(page).getByRole('button', { name: 'Add discount' })).toHaveCount(0);
     await expect(page.getByText('Price for each service').first()).toBeVisible();
   });
 
@@ -77,11 +77,11 @@ test.describe('Book now: Price per service card', () => {
     await open(page, 'bookform-sp-priced--finish');
     await expect(total(page)).toHaveText('₹68,300');
     await expect(card(page)).toContainText('Purchase, Flight and the Visa desk never see these prices.');
-    await expect(card(page)).toContainText('Each service has your markup and, where you know it, its cost.');
+    await expect(card(page)).toContainText('The Deal total is the sum of each service’s markup and cost');
     const tick = page.getByRole('checkbox', { name: 'Each flight is a separate ticket booking' });
     await expect(tick).toBeVisible();
     await expect(tick).not.toBeChecked();
-    await expect(page.getByText('Deal selling total').first()).toBeVisible();
+    await expect(page.getByText('Deal selling price').first()).toBeVisible();
   });
 
   test('typing a markup works out the selling price and the total at once, then saves itself (keyboard only)', async ({ page }) => {
@@ -106,7 +106,7 @@ test.describe('Book now: Price per service card', () => {
   test('no cost typed: the markup is the selling price', async ({ page }) => {
     await open(page, 'bookform-sp-no-cost--finish');
     await expect(page.getByRole('textbox', { name: 'Car 1, whole booking, cost, rupees' })).toHaveValue('');
-    await expect(block(page, 2)).toContainText('No cost typed. The markup is the selling price.');
+    await expect(block(page, 2)).toContainText('No cost typed, so the markup is the selling price.');
     await expect(block(page, 2)).toContainText('₹7,000');
   });
 
@@ -125,35 +125,35 @@ test.describe('Book now: Price per service card', () => {
 
   test('"Add a discount" offers only priced services not already discounted and moves the cursor there', async ({ page }) => {
     await open(page, 'bookform-sp-priced--finish');
-    await card(page).getByRole('button', { name: 'Add a discount' }).click();
+    await card(page).getByRole('button', { name: 'Add discount' }).click();
     const pick = page.locator('#sp-discount-item-0');
     await expect(pick).toBeFocused();
     await expect(pick.locator('option')).toHaveCount(5);
     await page.getByRole('button', { name: 'Remove the discount on Hotel 1' }).click();
     await expect(card(page).locator('[data-discount-line]')).toHaveCount(0);
-    await expect(card(page).getByRole('button', { name: 'Add a discount' })).toBeFocused();
+    await expect(card(page).getByRole('button', { name: 'Add discount' })).toBeFocused();
   });
 
   test('a discount above its service price is named in the card and in "Before you submit"', async ({ page }) => {
     await open(page, 'bookform-sp-discount-too-high--finish');
-    await expect(card(page)).toContainText('The discount on Car 1 cannot be more than its price (₹7,000).');
+    await expect(card(page)).toContainText('Discount on Car 1 cannot be more than its price of ₹7,000.');
     await expect(page.locator('main')).toContainText('The discount on Car 1 is more than its price');
     await expect(total(page)).toHaveText('Not worked out yet');
   });
 
   test('travellers changed: "Check this price" with "Keep these prices"', async ({ page }) => {
     await open(page, 'bookform-sp-out-of-date--finish');
-    await expect(block(page, 4)).toContainText('Check this price. The travellers on this service changed.');
-    await expect(block(page, 4).getByRole('button', { name: 'Keep these prices' })).toBeVisible();
+    await expect(block(page, 4)).toContainText('Check this price, as passengers on this service changed.');
+    await expect(block(page, 4).getByRole('button', { name: 'Keep prices' })).toBeVisible();
     await expect(page.locator('main')).toContainText('Check the price again for Flight 2');
     // Review minor 10: pressing it saves the prices as they are.
-    await block(page, 4).getByRole('button', { name: 'Keep these prices' }).click();
+    await block(page, 4).getByRole('button', { name: 'Keep prices' }).click();
     await expect(page.locator('#pill-price')).toContainText(/Saved/, { timeout: 15_000 });
   });
 
   test('review minor 10: a cost other than Trip & services offers "Use" with its amount', async ({ page }) => {
     await open(page, 'bookform-sp-suggested-differs--finish');
-    await expect(block(page, 1)).toContainText('Trip & services says ₹60,000.');
+    await expect(block(page, 1)).toContainText('Trip and services says ₹60,000.');
     await block(page, 1).getByRole('button', { name: 'Use ₹60,000' }).click();
     await expect(page.getByRole('textbox', { name: 'Hotel 1, whole stay, cost, rupees' })).toHaveValue('60000');
   });
@@ -187,9 +187,9 @@ test.describe('Book now: Price per service card', () => {
 
   test('a per-traveller service with nobody picked sends the user to Trip & services', async ({ page }) => {
     await open(page, 'bookform-sp-no-travellers--finish');
-    await expect(block(page, 5)).toContainText('Choose who takes this service in Trip & services first.');
-    await expect(block(page, 5).getByRole('button', { name: 'Go to Trip & services' })).toBeVisible();
-    await expect(page.locator('main')).toContainText('Choose who takes Activity 1 in Trip & services first');
+    await expect(block(page, 5)).toContainText('Choose who takes this service in Trip and services first.');
+    await expect(block(page, 5).getByRole('button', { name: 'Open Trip and services' })).toBeVisible();
+    await expect(page.locator('main')).toContainText('Choose who takes Activity 1 in Trip and services first');
   });
 
   test('a refused save keeps the typed value and names the box', async ({ page }) => {
@@ -204,7 +204,7 @@ test.describe('Book now: Price per service card', () => {
   test('read only: values shown, nothing to type or add', async ({ page }) => {
     await open(page, 'bookform-sp-read-only--finish');
     await expect(hotelMarkup(page)).toBeDisabled();
-    await expect(card(page).getByRole('button', { name: 'Add a discount' })).toHaveCount(0);
+    await expect(card(page).getByRole('button', { name: 'Add discount' })).toHaveCount(0);
     await expect(card(page).getByRole('button', { name: /^Remove/ })).toHaveCount(0);
     await expect(page.getByRole('checkbox', { name: 'Each flight is a separate ticket booking' })).toBeDisabled();
   });
@@ -214,9 +214,9 @@ test.describe('Book now: Price per service card', () => {
     await expect(card(page)).toHaveCount(0);
     await expect(page.locator('#sp-discounts-heading')).toHaveCount(0);
     // Review minor 10: the locked card says why, and no price word of the card shows.
-    await expect(page.locator('main')).toContainText('The selling price is not shown to you');
+    await expect(page.locator('main')).toContainText('Selling price hidden');
     await expect(page.locator('main')).not.toContainText('Discounts');
-    await expect(page.locator('main')).not.toContainText('Deal selling total');
+    await expect(page.locator('main')).not.toContainText('Deal selling price');
   });
 
   test('390 px: each row stacks with its labels', async ({ page }) => {

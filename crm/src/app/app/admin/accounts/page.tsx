@@ -52,8 +52,8 @@ export default async function AccountsSettingsRoute() {
     : [];
   if (!superAdmin && entityIds.length === 0) {
     return (
-      <Notice tone="restricted" title="For Super Admins only">
-        <p>Tally export, the exception owner and the other Accounts switches are set by a Super Admin who does not work in Accounts.</p>
+      <Notice tone="restricted" title="Super Admins only">
+        <p>A Super Admin outside Accounts sets Tally, the problem owner and switches.</p>
       </Notice>
     );
   }

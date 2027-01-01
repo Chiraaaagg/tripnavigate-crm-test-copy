@@ -83,20 +83,20 @@ test.describe('Booking reliability investigation: stress cases @investigation', 
         return;
       }
       const before = rec.requests.filter((r) => r.kind === 'server-action').length;
-      const button = card.getByRole('button', { name: /Save message settings|Saving…/ });
+      const button = card.getByRole('button', { name: /Save settings|Saving…/ });
       for (let i = 0; i < 5; i += 1) await button.click({ delay: 0, timeout: 5_000 }).catch(() => undefined);
-      await until(async () => /Save message settings/.test((await button.textContent()) ?? ''), 30_000, 'settled');
+      await until(async () => /Save settings/.test((await button.textContent()) ?? ''), 30_000, 'settled');
       await sleep(1_000);
       rec.facts.messageSaveActionsSent = rec.requests.filter((r) => r.kind === 'server-action').length - before;
       rec.facts.messageSaveResult = ((await card.locator('[role="status"], [role="alert"]').allTextContents()) ?? []).join(' | ');
     });
     await rec.run(page, 'Attach ID proof: attach button clicked 3 times fast', async () => {
-      await main.getByRole('button', { name: 'Attach ID proof for Synthetic Click Adult' }).click();
+      await main.getByRole('button', { name: 'Upload ID proof for Synthetic Click Adult' }).click();
       const dialog = page.getByRole('dialog', { name: 'ID proof · Synthetic Click Adult' });
       await expect(dialog).toBeVisible({ timeout: 30_000 });
       await dialog.getByLabel('ID proof file').setInputFiles({ name: 'synthetic-click.pdf', mimeType: 'application/pdf', buffer: syntheticPdf('Synthetic click proof') });
       await dialog.getByLabel('Customer agreed to share this ID for this booking').check();
-      const attach = dialog.getByRole('button', { name: /Attach ID proof for|Attaching/ });
+      const attach = dialog.getByRole('button', { name: /Upload ID proof for|Attaching|Uploading/ });
       for (let i = 0; i < 3; i += 1) await attach.click({ timeout: 3_000 }).catch(() => undefined);
       await expect(dialog).toBeHidden({ timeout: 30_000 }).catch(() => undefined);
       await sleep(1_500);
@@ -144,7 +144,7 @@ test.describe('Booking reliability investigation: stress cases @investigation', 
     await rec.run(page, 'with 3 s delay: Save message settings, step move', async () => {
       if (await page.locator('#book-message-prefs').count()) await saveMessageSettings(rec, page, 'slow');
       await rec.timed('Go to step 2 (slow)', () => main.getByRole('button', { name: 'Go to step 2' }).click(), () => expect(page).toHaveURL(/\/book\/stay/, { timeout: 30_000 }));
-      await gotoStep(rec, page, /Customer & passengers/, /\/book\/travellers/, 'back to step 1 (slow)');
+      await gotoStep(rec, page, /Customer and passengers/, /\/book\/travellers/, 'back to step 1 (slow)');
     });
     await rec.run(page, 'offline: edit a name, wait 15 s, see what shows', async () => {
       await context.setOffline(true);
@@ -215,13 +215,13 @@ test.describe('Booking reliability investigation: stress cases @investigation', 
       rec.facts.travellersAfterDrop = (await dbSnapshot(deal.id)).travellers;
     });
     await rec.run(page, 'ID proof upload: answer delayed 4 s, page reloaded mid-flight', async () => {
-      await main.getByRole('button', { name: 'Attach ID proof for Synthetic Lost Adult One' }).click();
+      await main.getByRole('button', { name: 'Upload ID proof for Synthetic Lost Adult One' }).click();
       const dialog = page.getByRole('dialog', { name: 'ID proof · Synthetic Lost Adult One' });
       await expect(dialog).toBeVisible({ timeout: 30_000 });
       await dialog.getByLabel('ID proof file').setInputFiles({ name: 'synthetic-lost.pdf', mimeType: 'application/pdf', buffer: syntheticPdf('Synthetic lost proof') });
       await dialog.getByLabel('Customer agreed to share this ID for this booking').check();
       mode = 'delay';
-      await dialog.getByRole('button', { name: 'Attach ID proof for Synthetic Lost Adult One' }).click();
+      await dialog.getByRole('button', { name: 'Upload ID proof for Synthetic Lost Adult One' }).click();
       await sleep(1_500);
       await page.reload();
       await expect(main.getByLabel('Passenger 1 full name')).toBeVisible({ timeout: 30_000 });
@@ -380,7 +380,7 @@ test.describe('Booking reliability investigation: stress cases @investigation', 
       if (opened) {
         await dialog.getByLabel('ID proof file').setInputFiles({ name: 'synthetic-space.pdf', mimeType: 'application/pdf', buffer: syntheticPdf('Synthetic space proof') });
         await dialog.getByLabel('Customer agreed to share this ID for this booking').check();
-        await dialog.getByRole('button', { name: /^Attach ID proof for/ }).click();
+        await dialog.getByRole('button', { name: /^Upload ID proof for/ }).click();
         rec.facts.closedAfterAttach = await dialog.waitFor({ state: 'hidden', timeout: 30_000 }).then(() => true, () => false);
         rec.facts.dialogTextAfterAttach = ((await dialog.textContent().catch(() => '')) ?? '').replace(/\s+/g, ' ').slice(-300);
         rec.facts.proofs = (await dbSnapshot(deal.id)).idProofs;

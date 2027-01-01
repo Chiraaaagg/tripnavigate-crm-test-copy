@@ -70,13 +70,13 @@ export function RateSheetImportView({ check, apply, canImport, noAccessText }: {
     <div className="flex flex-col gap-5 font-sans text-base text-copy">
       <Card>
         <CardHeader>
-          <CardTitle>1. Check the rate sheet</CardTitle>
-          <CardDescription>CSV saved from Excel (CSV UTF-8), up to 5,000 rows. The first row holds the column names below. Nothing is imported in this step.</CardDescription>
+          <CardTitle>1. Check file</CardTitle>
+          <CardDescription>CSV UTF-8 saved from Excel, up to 5,000 rows. Nothing is imported in this step.</CardDescription>
         </CardHeader>
         <CardBody className="flex flex-col gap-4">
           <RateSheetColumns />
           {canImport && check ? (
-            <form noValidate onSubmit={(e) => cmd.submit(e)} className="flex flex-col gap-3" aria-label="Check a rate sheet file">
+            <form noValidate onSubmit={(e) => cmd.submit(e)} className="flex flex-col gap-3" aria-label="Check rate sheet file">
               <input type="hidden" name="requestId" value={cmd.requestId} />
               <Field htmlFor={`${id}-file`} label="Rate sheet (CSV)">
                 <Input id={`${id}-file`} name="file" type="file" accept=".csv,text/csv" required />
@@ -98,17 +98,17 @@ export function RateSheetImportView({ check, apply, canImport, noAccessText }: {
           <CardHeader>
             <CardTitle>2. Import {data.fileName}</CardTitle>
             <CardDescription>
-              {data.rowCount} rows read.{data.unknownHeaders.length ? ` Columns not imported: ${data.unknownHeaders.join(', ')}.` : ''} Import makes draft contracts only; a Manager approves each one.
+              {data.rowCount} rows read.{data.unknownHeaders.length ? ` Columns not imported: ${data.unknownHeaders.join(', ')}.` : ''} Import makes draft contracts only. A Manager approves each one.
             </CardDescription>
           </CardHeader>
           <CardBody className="flex flex-col gap-4">
             <RateSheetImportDetails sheet={rateSheetSummary(data)} />
             <DialogAction
-              buttonLabel="Import as draft contracts"
+              buttonLabel="Import as drafts"
               buttonVariant="primary"
               blockedReason={data.contracts === 0 ? 'No contract can be made from this file.' : !data.proposalHash ? 'Check the file again first.' : null}
               title={`Import ${data.contracts} draft contract${data.contracts === 1 ? '' : 's'}?`}
-              description="The CRM checks the file again and creates draft contracts only. Active contracts are never changed."
+              description="Creates draft contracts only. Active contracts are never changed."
               primaryLabel="Import"
               pendingLabel="Importing…"
               action={apply}

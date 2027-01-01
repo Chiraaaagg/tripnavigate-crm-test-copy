@@ -36,10 +36,10 @@ describe('9.1 frozen kinds and templates', () => {
       expect(text.replace(/SP-2026-000001|BX-1001/g, ''), kind).not.toMatch(/₹|INR|\d{4,}/);
     }
     expect(noticeText({ kind: 'booking_changed', params: { dealReference: 'BX-1001' }, dealReference: 'BX-1001', department: 'purchase' } as never))
-      .toBe('BX-1001 booking changed — check the details');
+      .toBe('BX-1001 booking changed. Check the details.');
     expect(noticeText({ kind: 'payment_to_record', params: { refNo: 'SP-2026-000001' }, dealReference: 'BX-1001', department: null } as never))
       // Issues batch 3 (contract 8.6): Accounts pays from the bank, then records it.
-      .toBe('Payment request SP-2026-000001 approved. Pay the supplier, then record it.');
+      .toBe('Payment request SP-2026-000001 approved. Pay, then record.');
   });
   it('urgent tone for 3, 4, 8, 16 (urgent), 19, 20; normal tone only for 1, 2 and task_moved_away; others silent', () => {
     const urgent = Object.entries(NOTICE_TONE).filter(([, t]) => t === 'urgent').map(([k]) => k).sort();
@@ -117,7 +117,7 @@ describe('9.4 live catch-up', () => {
   }
   const inbox = (latestSeq: number | null) => ({ enabled: true, unreadCount: 0, urgentCount: 0, latestSeq, soundOn: false, items: [] });
 
-  it('first page on start and on every (re)subscribe; after-seq every 30 s; focus re-reads the first page', async () => {
+  it('first page on start and on every (re)subscribe; no 30 s poll while live; after-seq every 30 s once the link is down; focus re-reads the first page', async () => {
     const t = fakeTimers();
     const reads: Array<number | null> = [];
     let status: ((s: 'SUBSCRIBED' | 'CLOSED') => void) | null = null;
@@ -130,6 +130,11 @@ describe('9.4 live catch-up', () => {
     await t.advance(0);
     expect(reads.filter((r) => r === null).length).toBeGreaterThanOrEqual(2);
     expect(NOTICE_POLL_MS).toBe(30_000);
+    const live0 = reads.length;
+    await t.advance(300_000);
+    expect(reads.length, 'speed plan A3: the live link replaces the poll').toBe(live0);
+    status!('CLOSED');
+    await t.advance(0);
     const before = reads.length;
     await t.advance(30_000);
     expect(reads.slice(before)).toContain(7);

@@ -201,9 +201,9 @@ describe('rows: one action each, never an "undefined" address', () => {
     expect(workQuotationRowVM(qRow()).action).toEqual({ kind: 'continue', label: 'Continue', href: `/app/quotations/${V}` });
     const closed = workQuotationRowVM(qRow({ draft: { status: 'closed', closedReason: 'no_activity', closedAt: '2026-10-10T00:00:00Z', autoClose: { state: 'closed', dueOn: '2026-10-10' }, reference: 'TD-298' } }));
     expect(closed.action).toEqual({ kind: 'reopen', label: 'Reopen draft', href: `/app/quotations/drafts/${DRAFT}` });
-    expect(closed.draft?.statusText).toBe('Closed after 90 days without activity');
+    expect(closed.draft?.statusText).toBe('Closed · 90 days without activity');
     const toLink = workQuotationRowVM(qRow({ accepted: true, acceptedNotLinked: true, currentVersion: { versionId: V, versionNo: 1, status: 'accepted', validUntil: null } }));
-    expect(toLink.action).toEqual({ kind: 'link_to_deal', label: 'Link to deal', href: `/app/quotations/drafts/${DRAFT}?tab=link` });
+    expect(toLink.action).toEqual({ kind: 'link_to_deal', label: 'Link to Deal', href: `/app/quotations/drafts/${DRAFT}?tab=link` });
     // Mercury F1: the list row does not know whether the draft is linked, so the subject claims nothing.
     expect(toLink.subject.text).toBe('Referral draft TD-301');
   });
@@ -255,7 +255,7 @@ describe('referral draft page', () => {
     const vm = referralDraftVM(draftRecord(), parseReferralTab('nope'));
     expect(vm.tab).toBe('overview');
     expect(vm.header).toMatchObject({ title: 'Ishaan Mehra · referral draft', refLine: 'Referral draft TD-301 · not linked to Bitrix yet', primary: 'link', ownerName: 'You', privacyLine: WORK_TEXT.privacyNotLinked });
-    expect(vm.header.nextLine).toBe('Next: link this draft to the Bitrix lead or deal once it exists. Booking needs the confirmed deal.');
+    expect(vm.header.nextLine).toBe('Next: link this draft to the Bitrix Lead or Deal once it exists. Booking needs the Deal.');
     expect(vm.defaultTitle).toBe('Trip for Ishaan Mehra');
     expect(vm.header.startBooking).toBeNull();
     // Echo M2: newest first, India time, never a raw ISO string.
@@ -282,12 +282,12 @@ describe('referral draft page', () => {
       'overview',
     );
     expect(linked.header).toMatchObject({
-      refLine: 'Referral draft TD-301 · linked to deal D-5109',
+      refLine: 'Referral draft TD-301 · linked to Deal D-5109',
       primary: 'start_booking',
       // Echo M4: the button says what it does.
       startBooking: { label: 'Open TQ-7003 to start booking', href: `/app/quotations/${V}` },
       // DA-219: linked drafts name who else can open them.
-      privacyLine: 'The owner, the branch Manager and Sales on deal D-5109 can open this draft.',
+      privacyLine: 'Owner, Manager and Sales on deal D-5109 can open this draft.',
     });
     expect(linked.history.map((h) => h.text)).toEqual(['Linked to deal D-5109.', 'Draft TD-301 created by you.']);
     expect(linked.links[0]).toMatchObject({ href: `/app/deals/${DEAL}`, canRemove: true, linkedText: 'Linked on 18 Oct 2026 by you' });
@@ -306,7 +306,7 @@ describe('linking and the Deal section', () => {
     expect(vm.confirmTemplate).toBe(WORK_TEXT.linkConfirm.deal);
     expect(vm.loadError).toBeNull();
     expect(vm.candidates[0]).toMatchObject({ flags: ['Made from the linked lead'], refusedText: null });
-    expect(vm.candidates[1]).toMatchObject({ linkable: false, refusedText: 'That deal already has an accepted quotation.' });
+    expect(vm.candidates[1]).toMatchObject({ linkable: false, refusedText: 'That Deal already has an accepted quotation.' });
     expect(JSON.stringify(vm)).not.toMatch(/selected|checked/i);
     expect(vm.confirmTemplate).toContain('{ref}');
     expect(referralLinkStepVM({ kind: 'lead', branchName: 'Jodhpur', query: 'zz', candidates: [] }).emptyText).toBe(WORK_TEXT.linkNone);
@@ -339,7 +339,7 @@ describe('referral form parsers keep typed values safe', () => {
 describe('declutter: referral drafts sit in the closed quotations area', () => {
   it('create, link and reopen refuse in plain words and send nothing', async () => {
     gate.reopen = false;
-    const closed = { ok: false, code: 'not_authorized', message: 'This part of the CRM is not available.' };
+    const closed = { ok: false, code: 'not_authorized', message: 'This part is not available.' };
     const createForm = { requestId: REQ, branchId: BRANCH, customerName: 'Ishaan Mehra', mobile: '', email: '', companyName: '', sourceKind: '', sourceNote: '', title: 'Kerala' };
     await expect(referralActions.createReferralQuotationAction(null, form(createForm))).resolves.toMatchObject(closed);
     await expect(referralActions.linkReferralDraftAction(null, form({ draftId: DRAFT, rowVersion: '3', targetKind: 'deal', targetId: DEAL, note: '' }))).resolves.toMatchObject(closed);
@@ -367,7 +367,7 @@ describe('referral actions (one command under the staff session)', () => {
 
   it('link refusals use the referral words (DA-65); an unexplained failure is never "nothing changed"', async () => {
     rpcReplies({ referral_draft_link: { error: { code: '22023', message: 'branch_mismatch' } } });
-    await expect(referralActions.linkReferralDraftAction(null, form({ draftId: DRAFT, rowVersion: '3', targetKind: 'deal', targetId: DEAL, note: '' }))).resolves.toEqual({ ok: false, code: 'branch_mismatch', message: 'That deal is in another branch. Ask that branch’s Manager.' });
+    await expect(referralActions.linkReferralDraftAction(null, form({ draftId: DRAFT, rowVersion: '3', targetKind: 'deal', targetId: DEAL, note: '' }))).resolves.toEqual({ ok: false, code: 'branch_mismatch', message: "That Deal is in another branch. Ask that branch's Manager." });
     rpcReplies({ referral_draft_unlink: { error: { code: 'XX000', message: 'boom' } } });
     await expect(referralActions.unlinkReferralDraftAction(null, form({ linkId: LINK, rowVersion: '3', reason: 'other', note: 'Linked by mistake today.' }))).rejects.toThrow('Reload the page to check');
   });
@@ -475,7 +475,7 @@ describe('quotation view of a referral quotation', async () => {
     // Mercury F31: the waiting sentence is the page notice's; it is not repeated as the next-step text.
     expect(v.nextStepText).toBeNull();
     expect(v.referral).toMatchObject({ canLink: true, activeDealReference: null });
-    expect(quoteHeader({ version: v, ownerName: null }).nextLine).toBe('Next: link the referral draft to the confirmed Bitrix deal');
+    expect(quoteHeader({ version: v, ownerName: null }).nextLine).toBe('Next: link the referral draft to the confirmed Bitrix Deal');
   });
 
   it('closed draft: every write is off and the next line says reopen', () => {
@@ -496,7 +496,7 @@ describe('fix round: link step failures, F4 words, result notices, rows from the
     const failed = referralLinkStepVM({ kind: 'deal', branchName: 'Jodhpur', query: '', candidates: null });
     expect(failed).toMatchObject({ candidates: [], emptyText: null, loadError: WORK_TEXT.linkLoadError });
     const c = { kind: 'deal' as const, id: DEAL, reference: 'D-1', title: 'x', branchName: null, active: true, fromLinkedLead: false, alreadyHasAcceptedQuotation: false, linkable: false };
-    expect(referralLinkStepVM({ kind: 'deal', branchName: 'Jodhpur', query: '', candidates: [c], draftLeadLinked: true }).candidates[0]?.refusedText).toBe('That deal was not made from the linked lead in Bitrix.');
+    expect(referralLinkStepVM({ kind: 'deal', branchName: 'Jodhpur', query: '', candidates: [c], draftLeadLinked: true }).candidates[0]?.refusedText).toBe('That Deal was not made from the linked Lead in Bitrix.');
     expect(referralLinkStepVM({ kind: 'lead', branchName: 'Jodhpur', query: '', candidates: [] })).toMatchObject({ heading: 'Leads in Jodhpur that you can work on', confirmTemplate: WORK_TEXT.linkConfirm.lead });
   });
 
@@ -526,7 +526,7 @@ describe('fix round: link step failures, F4 words, result notices, rows from the
 
   it('per-action not-authorized words (DA-236); link success returns to the Link tab with the record named', async () => {
     rpcReplies({ referral_draft_reassign: { error: { code: '42501', message: 'not_authorized' } } });
-    await expect(referralActions.reassignReferralDraftAction(null, form({ draftId: DRAFT, rowVersion: '3', newOwner: USER, reason: 'Moving to the Delhi team' }))).resolves.toMatchObject({ message: 'Only the branch Manager can change the owner. Nothing was changed.' });
+    await expect(referralActions.reassignReferralDraftAction(null, form({ draftId: DRAFT, rowVersion: '3', newOwner: USER, reason: 'Moving to the Delhi team' }))).resolves.toMatchObject({ message: 'Only the Manager can change the owner. Nothing was changed.' });
     rpcReplies({ referral_draft_link: { data: { linkId: LINK, targetKind: 'deal', targetId: DEAL, rowVersion: 4, existing: false } } });
     await expect(referralActions.linkReferralDraftAction(null, form({ draftId: DRAFT, rowVersion: '3', targetKind: 'deal', targetId: DEAL, note: '' }))).rejects.toThrow('NEXT_REDIRECT');
     rpcReplies({ referral_draft_unlink: { data: { linkId: LINK, ended: true, rowVersion: 5 } } });

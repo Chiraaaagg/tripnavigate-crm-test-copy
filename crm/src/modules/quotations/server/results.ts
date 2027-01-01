@@ -11,7 +11,7 @@ import { issuesFromHint, QuotationCommandError } from '../commands';
  */
 
 // DA-288 (G-05)
-export const UNKNOWN_QUOTATION_OUTCOME = 'We could not confirm this was saved. Reload the page to check before you try again. Your typed details are still here.';
+export const UNKNOWN_QUOTATION_OUTCOME = 'Save not confirmed. Reload the page to check before you try again.';
 
 export function qfail(code: QuotationErrorCode | 'session' | 'upload_failed', fields?: string[], message?: string): QuotationActionResult<never> {
   return { ok: false, code, message: message ?? QUOTATION_ERROR_TEXT[code], ...(fields && fields.length > 0 ? { fields: [...new Set(fields)] } : {}) };

@@ -71,15 +71,15 @@ describe('8.2 payload: the bell text only', () => {
 describe('8.6 Release A kinds: text, links, tone', () => {
   it('frozen texts', () => {
     const t = (kind: NoticeKind, params: Record<string, unknown> = {}) => noticeText(item(kind, { dealReference: 'BX-1234', ...params }));
-    expect(t('bill_held')).toBe('BX-1234: a bill is held — check it');
-    expect(t('write_off_to_approve', { refNo: 'WO-2026-000001' })).toBe('Write-off WO-2026-000001 on BX-1234 waiting for your approval');
+    expect(t('bill_held')).toBe('BX-1234: a bill is held. Check it.');
+    expect(t('write_off_to_approve', { refNo: 'WO-2026-000001' })).toBe('Write-off WO-2026-000001 on BX-1234 needs your approval.');
     for (const s of ['approved', 'returned', 'undone']) {
       expect(t('write_off_decided', { refNo: 'WO-2026-000001', status: s })).toBe(`Write-off WO-2026-000001 on BX-1234 ${s}`);
     }
-    expect(t('message_failed')).toBe('BX-1234: a customer message could not be sent');
+    expect(t('message_failed')).toBe('BX-1234: a customer message was not sent.');
     expect(t('whatsapp_stopped')).toBe('BX-1234: the customer stopped WhatsApp messages');
-    expect(t('boarding_pass_due')).toBe('BX-1234: boarding pass due — flight within 24 hours');
-    expect(t('timer_stalled')).toBe('Background jobs are late — check the timer');
+    expect(t('boarding_pass_due')).toBe('BX-1234: boarding pass due. Flight is within 24 hours.');
+    expect(t('timer_stalled')).toBe('Background jobs are late. Check the timer.');
   });
   it('links open the right page', () => {
     const h = (kind: NoticeKind, link: NoticeLinkKind) => noticeHref({ ...item(kind, {}, link) });

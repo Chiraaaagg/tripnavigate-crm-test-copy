@@ -357,7 +357,7 @@ describe('deal workspace page', () => {
     const draft = { versionId: 'v1', versionNo: 1, status: 'draft', serviceType: 'package', savedAt: null, savedByName: null, revisesVersionId: null };
     const scenarios: Array<[string, Record<string, unknown>]> = [
       ['not started (DA-20)', { ...base, version: null, checklist: [] }],
-      ['draft with things to finish (DA-23)', { ...base, version: draft, checklist: [{ blocking: true }] }],
+      ['draft with things to finish (DA-23)', { ...base, version: draft, checklist: [{ code: 'missing_acceptance_proof', section: 'payment', blocking: true, owner: 'sales', text: 'Synthetic', itemNos: [], travellerSeqs: [] }] }],
       ['draft ready (DA-24)', { ...base, version: draft, checklist: [] }],
       ['returned (DA-26)', { ...base, version: { ...draft, status: 'confirmed' }, checklist: [], accountsReview: { status: 'returned', reviewedAt: null, reason: null, reasonHidden: true } }],
     ];
@@ -398,7 +398,7 @@ describe('deal workspace page', () => {
     getVisibleDeal.mockResolvedValue(purchaseDeal);
     const { workspace } = await render();
     expect(workspace.header).not.toHaveProperty('status');
-    expect(workspace.header.next).toEqual({ text: 'see Services and tasks' });
+    expect(workspace.header.next).toEqual({ text: 'open Services and tasks' });
     expect(workspace.header.primary).toBeNull();
   });
 
@@ -413,7 +413,7 @@ describe('deal workspace page', () => {
       canConfirm: false,
     });
     const { workspace } = await render();
-    expect(workspace.header.status).toEqual({ state: 'own_task', word: 'Waiting to be taken' });
+    expect(workspace.header.status).toEqual({ state: 'own_task', word: 'Not taken' });
     expect(workspace.header.primary).toMatchObject({ kind: 'see_team_tasks' });
   });
 });

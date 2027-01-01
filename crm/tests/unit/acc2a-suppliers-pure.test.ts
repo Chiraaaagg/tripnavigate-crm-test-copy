@@ -47,7 +47,7 @@ describe('validators (mirror of 5.1 checks)', () => {
     expect(similarSupplier({ name: 'Test Lakeview', city: 'Udaipur' }, { name: 'Test Lakeview Hotels', city: ' udaipur ' })).toBe(true);
     expect(similarSupplier({ name: 'Test Lakeview', city: 'Udaipur' }, { name: 'Test Lakeview Hotels', city: 'Jaipur' })).toBe(false);
     expect(similarSupplier({ name: 'The Lakeview Resort', city: 'Udaipur' }, { name: 'Test Lakeview Hotels', city: 'Udaipur' })).toBe(false);
-    expect(duplicateWarningText({ name: 'Hotel X', reasons: ['same_gstin'] }, SUPPLIER_DUPLICATE_TEXT)).toBe('Looks like Hotel X (same GSTIN) — check before saving.');
+    expect(duplicateWarningText({ name: 'Hotel X', reasons: ['same_gstin'] }, SUPPLIER_DUPLICATE_TEXT)).toBe('Looks like Hotel X (same GSTIN). Check before saving.');
   });
 });
 

@@ -72,52 +72,52 @@ export const WORK_TEXT = {
     itineraries: { mine: 'Itineraries you made or own', all: 'Itineraries you can open' },
   },
   /** DA-204 (amends DA-77) */
-  hiddenClosed: 'Closed drafts that were never linked are not in this list. Choose “Closed drafts” or open one by its reference.',
+  hiddenClosed: 'Closed drafts never linked are not listed here. Choose “Closed drafts” or open one by its reference.',
   /** DA-205: both lists accept TQ-n and TD-n (a TD-n opens the draft itself). */
-  referenceMiss: 'Nothing with that reference that you can open. Check the reference (for example TQ-12 or TD-301).',
+  referenceMiss: 'Nothing you can open has that reference. Check it, for example TQ-12 or TD-301.',
   empty: {
-    quotations: { title: 'No quotations here', text: 'Nothing matches this filter. Try another filter, or start a new quotation.' },
-    itineraries: { title: 'No itineraries here', text: 'Nothing matches this filter. Try another filter, or start a new itinerary.' },
+    quotations: { title: 'No quotations here', text: 'No match. Try another filter, or start a new quotation.' },
+    itineraries: { title: 'No itineraries here', text: 'No match. Try another filter, or start a new itinerary.' },
   },
-  notApplicable: 'Quotations and itineraries are for Sales and branch Managers.',
+  notApplicable: 'Quotations and itineraries are for Sales and Managers.',
   /** DA-212 (amends DA-78) */
-  switchOff: 'Referral drafts are switched off, so you cannot start a new one. Existing drafts keep working.',
-  switchUnknown: 'The CRM could not check whether referral drafts are switched on, so you cannot start a new one right now. Existing drafts keep working. Reload to try again.',
+  switchOff: 'Referral drafts are off, so you cannot start one. Old drafts keep working.',
+  switchUnknown: 'Referral draft switch is not known, so you cannot start one. Reload to try again. Old drafts keep working.',
   /** DA-211 */
   fromBitrix: {
-    quotations: 'Open the lead or deal, then press “Create quotation” on its Quotations tab.',
-    itineraries: 'Open the deal or the quotation, then press “Make branded itinerary” there.',
+    quotations: 'Open the Lead or Deal and use its Quotations tab.',
+    itineraries: 'Open the Deal or the quotation, then press “Make branded itinerary” there.',
   },
   /** DA-213 */
   titleHint: {
-    quotations: 'Printed at the top of the quotation. You cannot change it later. Left empty, it reads “Trip for {customer name}”.',
+    quotations: 'Printed at the top of the quotation and cannot change later. Left empty, it reads “Trip for {customer name}”.',
     itineraries: 'Printed at the top of the itinerary. Left empty, it reads “Trip for {customer name}”.',
   },
   statusOpen: 'Open',
   statusClosed: 'Closed',
   /** DA-74 */
-  statusClosedNoActivity: 'Closed after 90 days without activity',
+  statusClosedNoActivity: 'Closed · 90 days without activity',
   /** DA-218 */
   closesOn: 'Closes on {date} if nothing changes.',
-  autoClosePaused: 'Automatic closing is paused while referral drafts are switched off. The 90 days start again when they are switched on.',
-  closedAutomatically: 'Closed automatically on {date} after 90 days without activity. Nothing was deleted.',
-  closedAutomaticallyNoDate: 'Closed automatically after 90 days without activity. Nothing was deleted.',
+  autoClosePaused: 'Automatic closing is paused while referral drafts are off. The 90 days start again when they are switched on.',
+  closedAutomatically: 'Closed automatically on {date} after 90 days with no change. Nothing was deleted.',
+  closedAutomaticallyNoDate: 'Closed automatically after 90 days with no change. Nothing was deleted.',
   /** DA-219 (amends DA-59) */
-  privacyNotLinked: 'Only the owner and the branch Manager can open this draft.',
-  privacyLinked: 'The owner, the branch Manager and Sales on {kind} {ref} can open this draft.',
+  privacyNotLinked: 'Only the owner and the Manager can open this draft.',
+  privacyLinked: 'Owner, Manager and Sales on {kind} {ref} can open this draft.',
   notGiven: 'Not given',
   /** DA-227 */
   linkHeading: { deal: 'Deals in {branch} that you can work on', lead: 'Leads in {branch} that you can work on' },
   /** DA-229 (amends DA-63): the dialog body; the title "Link this draft to {ref}?" is the view's. */
   linkConfirm: {
-    deal: 'Sales on deal {ref} will be able to open and change this draft, including the customer’s mobile and email. Nothing changes in Bitrix.',
-    lead: 'Sales on lead {ref} will be able to open and change this draft, including the customer’s mobile and email. Nothing changes in Bitrix.',
+    deal: 'Sales on Deal {ref} can then open and change this draft. That includes the customer\'s mobile and email, and Bitrix does not change.',
+    lead: 'Sales on Lead {ref} can then open and change this draft. That includes the customer\'s mobile and email, and Bitrix does not change.',
   },
   linkFlagFromLead: 'Made from the linked lead',
   linkFlagAccepted: 'Already has an accepted quotation',
-  linkNone: 'No leads or deals in this branch match. Check the reference, or wait until Bitrix sends the record.',
+  linkNone: 'No match in this branch. Check the reference, or wait for Bitrix to send it.',
   /** Echo M3 (DA-226 load-failure pattern). */
-  linkLoadError: 'Leads and deals did not load. Nothing was changed. Reload the page to try again.',
+  linkLoadError: 'Leads and Deals did not load. Reload the page to try again.',
   /** DA-231: the dialog body; the title "Remove the link to {ref}?" is the view's. */
   unlinkConfirm: 'Sales on {ref} lose access to this draft at once. The link stays in History.',
   /** DA-64 / DA-68 */
@@ -126,8 +126,8 @@ export const WORK_TEXT = {
   /** Echo M4 */
   startBooking: 'Open {ref} to start booking',
   /** DA-71 */
-  subjectDraftsHeading: 'Referral drafts for this deal',
-  subjectDraftsNote: 'Only one quotation per deal can be accepted. Close the others as duplicates.',
+  subjectDraftsHeading: 'Referral drafts',
+  subjectDraftsNote: 'Only 1 quotation per Deal can be accepted, so close the others.',
 } as const;
 
 const fill = (template: string, values: Record<string, string>): string => template.replace(/\{(\w+)\}/g, (m, k: string) => values[k] ?? m);
@@ -271,7 +271,7 @@ export function rowStatusWord(status: QuotationStatus, converted: boolean): Quot
     case 'expired':
       return 'Expired';
     case 'superseded':
-      return 'Replaced by a newer version';
+      return 'Old version';
     case 'discarded':
       return 'Discarded';
   }
@@ -290,7 +290,7 @@ function quotationRowAction(r: WorkQuotationRow, closed: boolean): WorkRowAction
   if (r.acceptedNotLinked) {
     // Referral: link the draft to the confirmed deal on the draft page; Lead: the quotation's own link step.
     const href = r.subjectKind === 'referral' && r.referralDraftId ? `${referralDraftHref(r.referralDraftId)}?tab=link` : editor;
-    return { kind: 'link_to_deal', label: 'Link to deal', href };
+    return { kind: 'link_to_deal', label: 'Link to Deal', href };
   }
   // Atlas §7: readyToBook = accepted, not converted, with a deal to book into (older database: accepted).
   if (r.readyToBook ?? r.accepted) return { kind: 'start_booking', label: 'Start booking', href: editor };
@@ -334,7 +334,7 @@ export function workItineraryRowVM(r: WorkItineraryRow): WorkItineraryRowVM {
     documentId: r.documentId,
     title: r.title,
     href: `/app/itineraries/${encodeURIComponent(r.documentId)}`,
-    statusText: r.latestFinal ? 'Final PDF made' : r.factsStatus === 'ready' ? 'Ready for final PDF' : 'Draft',
+    statusText: r.latestFinal ? 'Final PDF made' : r.factsStatus === 'ready' ? 'Ready for PDF' : 'Draft',
     basisText: BASIS_TEXT[r.basisKind],
     subject: subjectVM(r.subject, draftLinkSuffix(r)),
     draft: r.draft ? draftStateVM(r.draft) : null,
@@ -395,7 +395,7 @@ export function quotationListPageVM(q: WorkListQuery<QuotationListFilter>, resul
   const off = { rows: [], pager: pager('quotations', q, 0, null, null, false) };
   if (result === 'not_installed') return { ...base, ...off, state: 'not_installed' };
   if (result === 'error') return { ...base, ...off, state: 'error' };
-  if (result === null || !result.applies) return { ...base, ...off, state: 'not_applicable', empty: { title: 'Nothing here for you', text: WORK_TEXT.notApplicable } };
+  if (result === null || !result.applies) return { ...base, ...off, state: 'not_applicable', empty: { title: 'Nothing for you', text: WORK_TEXT.notApplicable } };
   const rows = result.rows.map(workQuotationRowVM);
   return {
     ...base,
@@ -412,7 +412,7 @@ export function itineraryListPageVM(q: WorkListQuery<ItineraryListFilter>, resul
   const off = { rows: [], pager: pager('itineraries', q, 0, null, null, false) };
   if (result === 'not_installed') return { ...base, ...off, state: 'not_installed' };
   if (result === 'error') return { ...base, ...off, state: 'error' };
-  if (result === null || !result.applies) return { ...base, ...off, state: 'not_applicable', empty: { title: 'Nothing here for you', text: WORK_TEXT.notApplicable } };
+  if (result === null || !result.applies) return { ...base, ...off, state: 'not_applicable', empty: { title: 'Nothing for you', text: WORK_TEXT.notApplicable } };
   const rows = result.rows.map(workItineraryRowVM);
   return {
     ...base,
@@ -470,7 +470,7 @@ export const REFERRAL_TAB_LABEL: Record<ReferralDraftTab, string> = {
   overview: 'Overview',
   quotations: 'Quotations',
   itineraries: 'Itineraries',
-  link: 'Link to Bitrix',
+  link: 'Bitrix link',
   history: 'History',
 };
 
@@ -532,16 +532,16 @@ export function referralDraftVM(r: ReferralDraftRecord, tab: ReferralDraftTab, r
   const active = activeDeal ?? activeLead;
   const toBook = r.quotations.find((q) => q.accepted && !q.converted) ?? null;
   // DA-216: lower case "deal" / "lead" mid-sentence.
-  const refLine = `Referral draft ${r.reference} · ${activeDeal ? `linked to deal ${activeDeal.reference}` : activeLead ? `linked to lead ${activeLead.reference}` : 'not linked to Bitrix yet'}`;
+  const refLine = `Referral draft ${r.reference} · ${activeDeal ? `linked to Deal ${activeDeal.reference}` : activeLead ? `linked to Lead ${activeLead.reference}` : 'not linked to Bitrix yet'}`;
   // DA-217
   const nextLine = closed
     ? 'Next: reopen the draft to make changes'
     : !active
-      ? 'Next: link this draft to the Bitrix lead or deal once it exists. Booking needs the confirmed deal.'
+      ? 'Next: link this draft to the Bitrix Lead or Deal once it exists. Booking needs the Deal.'
       : toBook && activeDeal
         ? 'Next: start the booking from the accepted quotation'
         : toBook
-          ? 'Next: link the deal Bitrix made from this lead, then start the booking'
+          ? 'Next: link the Deal made from this Lead, then start the booking'
           : r.quotations.length === 0 && r.itineraries.length === 0
             ? 'Next: add a quotation or itinerary'
             : 'Next: open the quotation to see its next step';
@@ -561,7 +561,7 @@ export function referralDraftVM(r: ReferralDraftRecord, tab: ReferralDraftTab, r
       text:
         state.closedReason === 'no_activity'
           ? (state.autoCloseLine ?? WORK_TEXT.closedAutomaticallyNoDate)
-          : `Closed${r.closedReason && r.closedReason !== 'no_activity' ? ` (${REFERRAL_CLOSE_REASON_LABEL[r.closedReason]})` : ''}. Closed drafts stay readable and can be reopened.`,
+          : `Closed${r.closedReason && r.closedReason !== 'no_activity' ? ` (${REFERRAL_CLOSE_REASON_LABEL[r.closedReason]})` : ''}. Closed drafts can still be read and reopened.`,
     });
   }
   const time = (iso: string) => {
@@ -606,7 +606,7 @@ export function referralDraftVM(r: ReferralDraftRecord, tab: ReferralDraftTab, r
           documentId: i.documentId,
           title: i.title,
           href: `/app/itineraries/${encodeURIComponent(i.documentId)}`,
-          statusText: i.factsStatus === 'ready' ? 'Ready for final PDF' : 'Draft',
+          statusText: i.factsStatus === 'ready' ? 'Ready for PDF' : 'Draft',
           basisText: i.quotationId ? 'From a quotation' : 'Not from a quotation',
           subject: subjectVM(draftSubject),
           draft: state,
@@ -645,9 +645,9 @@ export function referralDraftVM(r: ReferralDraftRecord, tab: ReferralDraftTab, r
       { label: 'Mobile', value: r.customer.mobile ?? WORK_TEXT.notGiven },
       { label: 'Email', value: r.customer.email ?? WORK_TEXT.notGiven },
       { label: 'Company', value: r.customer.companyName ?? WORK_TEXT.notGiven },
-      { label: 'How they reached us', value: source ?? WORK_TEXT.notGiven },
+      { label: 'Source', value: source ?? WORK_TEXT.notGiven },
       { label: 'Branch', value: r.branchName },
-      { label: 'Owner', value: r.ownerIsYou ? 'You' : r.ownerName },
+      { label: 'Sales owner', value: r.ownerIsYou ? 'You' : r.ownerName },
       { label: 'Last activity', value: workDateText(r.lastActivityAt) },
     ],
     quotations: quotationRows,
@@ -681,10 +681,10 @@ export function referralLinkStepVM(input: {
     const refusedText = c.linkable
       ? null
       : !c.active
-        ? 'That deal is lost or rejected in Bitrix.'
+        ? 'That Deal is lost or rejected in Bitrix.'
         : c.kind === 'deal' && input.draftLeadLinked && !c.fromLinkedLead
-          ? 'That deal was not made from the linked lead in Bitrix.'
-          : 'That deal already has an accepted quotation.';
+          ? 'That Deal was not made from the linked Lead in Bitrix.'
+          : 'That Deal already has an accepted quotation.';
     return { kind: c.kind, id: c.id, reference: c.reference, title: c.title, branchName: c.branchName ?? input.branchName, flags, linkable: c.linkable, refusedText };
   });
   const failed = input.candidates === null;

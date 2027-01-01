@@ -60,7 +60,7 @@ const ALL = [...LISTS, ...TASKS];
 const NEVER_IN_HTML = [/12,345\.67/, /2,345\.67/, /24,691\.34/, /sellingTotal/, /selling_total/, /margin/i, /markup/i, /paymentPlan/, /instalments/, /"claims"/, /"receipts"/, /finance_evidence/, /acceptance_message/, /(?<!direct_)payment_proof/, /synthetic-acceptance/];
 // `direct_payment_proof` is the department's own company-payment proof (allowed, T-B4-07); the customer's `payment_proof` never appears.
 /** The Files tab states the rule in words (DA-270); a rule is not data. */
-const FILES_RULE = 'Only files for this task. Customer payment proofs and acceptance messages are never listed here.';
+const FILES_RULE = "Only this task's files. Customer payment proofs and acceptance messages are never listed here.";
 
 accessibilitySuite('Batch 4 department screens: accessibility (1440, 390, 200 % zoom)', ALL);
 cspSuite('Batch 4 department screens: production style policy', ALL);
@@ -107,7 +107,7 @@ test.describe('Batch 4 department privacy (money-privacy-settings §10)', () => 
     await expect(page.getByRole('navigation', { name: 'Task sections' })).toHaveCount(0);
     await expect(main).toContainText('Confirmed by supplier');
     await expect(main).toContainText('Nothing waiting.');
-    for (const hidden of ['Rate negotiation', 'Supplier payments', 'Purchase files', 'SYN-CONF-0001', 'Synthetic Stays', 'Traveller ID proofs']) await expect(main).not.toContainText(hidden);
+    for (const hidden of ['Rate negotiation', 'Supplier payments', 'Purchase files', 'SYN-CONF-0001', 'Synthetic Stays', 'Passenger ID proofs']) await expect(main).not.toContainText(hidden);
     const html = await (await page.request.get('/preview/b4-purchase-task-sales')).text();
     expect(html).not.toContain('/app/purchase/files/');
   });
@@ -121,36 +121,36 @@ test.describe('Batch 4 department privacy (money-privacy-settings §10)', () => 
     // Stored files only: the failed upload is not offered for download.
     await expect(purchaseFiles.getByRole('link')).toHaveCount(1);
     await expect(purchaseFiles.getByRole('link', { name: 'synthetic-quote.pdf' })).toHaveAttribute('href', /^\/app\/purchase\/files\//);
-    await expect(main.getByRole('list', { name: 'Traveller ID proofs' }).getByRole('link')).toHaveCount(1);
+    await expect(main.getByRole('list', { name: 'Passenger ID proofs' }).getByRole('link')).toHaveCount(1);
     await open(page, 'b4-purchase-task-files-empty');
     await expect(page.locator('main')).toContainText('No files on this task yet.');
     await open(page, 'b4-purchase-task-files-id-error');
-    await expect(page.locator('main')).toContainText('The ID proofs could not be loaded just now.');
+    await expect(page.locator('main')).toContainText('ID proofs did not load.');
   });
 
   test('History: only this task, names only "you" or people already shown, failure never reads as "none" (T-B4-05)', async ({ page }) => {
     await open(page, 'b4-purchase-task-history');
     const history = page.getByRole('list', { name: 'Task history, newest first' });
     await expect(history.getByRole('listitem')).toHaveCount(6);
-    await expect(history).toContainText('Task moved to you');
-    await expect(history).toContainText('by Another staff member');
+    await expect(history).toContainText('Task moved');
+    await expect(history).toContainText('by Someone else');
     await expect(history).toContainText('by you');
     await expect(history).not.toContainText('₹');
     await open(page, 'b4-purchase-task-history-empty');
-    await expect(page.locator('main')).toContainText('No history you can see on this task yet.');
+    await expect(page.locator('main')).toContainText('No history you can see yet.');
     await open(page, 'b4-purchase-task-history-error');
-    await expect(page.locator('main').getByRole('status')).toContainText('History did not load. Nothing was changed.');
+    await expect(page.locator('main').getByRole('status')).toContainText('History did not load. Reload the page.');
     await expect(page.locator('main')).not.toContainText('No history you can see');
     await open(page, 'b4-purchase-task-history-not-installed');
-    await expect(page.locator('main').getByRole('status')).toContainText('History is not available in this CRM yet.');
+    await expect(page.locator('main').getByRole('status')).toContainText('History is not in this CRM yet.');
   });
 
   test('a branch Manager reads Purchase work read-only and never sees prices', async ({ page }) => {
     await open(page, 'b4-purchase-task-manager');
     const main = page.locator('main');
-    await expect(main).toContainText('You can view this but not change it. Purchase in Delhi works on it.');
-    await expect(main.getByRole('button', { name: 'Record supplier confirmation' })).toHaveCount(0);
-    await expect(main.getByRole('button', { name: /Approve this cost above budget/ })).toBeVisible();
+    await expect(main).toContainText('View only. Purchase in Delhi works on it.');
+    await expect(main.getByRole('button', { name: 'Add supplier confirmation' })).toHaveCount(0);
+    await expect(main.getByRole('button', { name: /Approve extra cost/ })).toBeVisible();
     await expect(main).not.toContainText(/selling|margin/i);
   });
 });
@@ -165,7 +165,7 @@ test.describe('Batch 4 department lists (QU5: New tasks · My tasks · Completed
     await expect(filters.locator('a[href="/app/purchase/payments"]')).toHaveCount(0);
     await expect(filters.getByRole('link', { name: /^New tasks/ })).toHaveAttribute('aria-current', 'page');
     await expect(filters.getByRole('link', { name: /^My tasks/ })).toHaveAttribute('href', '/app/purchase?show=mine');
-    await expect(filters.getByRole('link', { name: /^Completed/ })).toHaveAttribute('href', '/app/purchase?show=completed');
+    await expect(filters.getByRole('link', { name: /^Done/ })).toHaveAttribute('href', '/app/purchase?show=completed');
     await expect(filters.getByRole('link', { name: /^All/ })).toContainText('4');
     await expect(page.getByRole('table', { name: '2 tasks' })).toBeVisible();
     await open(page, 'b4-purchase-queue-all');
@@ -196,16 +196,16 @@ test.describe('Batch 4 department lists (QU5: New tasks · My tasks · Completed
     await open(page, 'b4-purchase-queue-empty');
     await expect(page.locator('main').getByRole('status')).toContainText('Tasks appear after Sales submits a booking with a hotel, transfer or activity.');
     await open(page, 'b4-purchase-queue-mine-empty');
-    await expect(page.locator('main').getByRole('status')).toContainText('You have no open tasks');
+    await expect(page.locator('main').getByRole('status')).toContainText('No open tasks');
   });
 
   test('Visa desk: Off says not started; Unknown says it could not be read and never "not started"', async ({ page }) => {
     await open(page, 'b4-visa-queue-off');
     await expect(page.locator('main')).toContainText('Not started yet');
-    await expect(page.locator('main')).toContainText('The Visa desk is not started yet.');
+    await expect(page.locator('main')).toContainText('The Visa desk has not started yet.');
     await open(page, 'b4-visa-queue-unknown');
     const main = page.locator('main');
-    await expect(main).toContainText('Desk state could not be read');
+    await expect(main).toContainText('Tasks did not load');
     await expect(main).not.toContainText('Not started yet');
     await expect(main).not.toContainText('Not launched yet');
     // R3: the row button ("Review and take Visa · …") names the same task; check the task's own name link.
@@ -218,21 +218,21 @@ test.describe('Batch 4 department task pages', () => {
     await open(page, 'b4-purchase-task-details');
     const main = page.locator('main');
     // R3 (C4): the shared record header; its "Next:" line keeps the same words.
-    await expect(main.locator('[data-slot="next-step"] p')).toHaveText('Next: record the supplier’s confirmation');
+    await expect(main.locator('[data-slot="next-step"] p')).toHaveText('Next: save the supplier’s confirmation');
     await expect(main).toContainText('Taken by: You');
     // O6: off the Work tab the one primary opens Work at the matching control.
-    await expect(main.getByRole('link', { name: /^Record supplier confirmation/ })).toHaveAttribute('href', /\?tab=work#purchase-next-confirmation$/);
-    await expect(main.getByRole('heading', { name: 'Traveller ID proofs' })).toBeVisible();
+    await expect(main.getByRole('link', { name: /^Add supplier confirmation/ })).toHaveAttribute('href', /\?tab=work#purchase-next-confirmation$/);
+    await expect(main.getByRole('heading', { name: 'Passenger ID proofs' })).toBeVisible();
     await pillsHaveIconAndWord(page);
     // Who acts next / Next step cards are gone (G-18).
     await expect(main).not.toContainText('Who acts next');
     await open(page, 'b4-purchase-task-work');
     // O6: on Work the header button jumps to the confirmation control on the same page (no page load).
-    await expect(page.locator('main').getByRole('link', { name: /^Record supplier confirmation/ })).toHaveAttribute('href', '#purchase-next-confirmation');
-    await expect(page.locator('main').getByRole('button', { name: 'Record supplier confirmation' })).toHaveCount(1);
+    await expect(page.locator('main').getByRole('link', { name: /^Add supplier confirmation/ })).toHaveAttribute('href', '#purchase-next-confirmation');
+    await expect(page.locator('main').getByRole('button', { name: 'Add supplier confirmation' })).toHaveCount(1);
     await expect(page.getByRole('region', { name: 'Rate negotiation' })).toContainText('₹45,000.00');
     // R13: the proof upload stays on Work, next to the confirmation.
-    await expect(page.locator('main').getByRole('form', { name: 'Upload a Purchase file' })).toBeVisible();
+    await expect(page.locator('main').getByRole('form', { name: 'Upload Purchase file' })).toBeVisible();
   });
 
   test('not taken: Take this task is the one primary', async ({ page }) => {
@@ -241,15 +241,15 @@ test.describe('Batch 4 department task pages', () => {
     for (const state of ['b4-purchase-task-not-taken', 'b4-visa-task-not-taken']) {
       await open(page, state);
       const main = page.locator('main');
-      await expect(main.getByRole('button', { name: 'Take this task' }), state).toHaveCount(1);
+      await expect(main.getByRole('button', { name: 'Take task' }), state).toHaveCount(1);
       // R3: Purchase and Visa both use the shared record header ("next-step"), same words.
       await expect(main.locator('[data-slot="next-step"] p'), state).toHaveText('Next: take this task');
     }
     await open(page, 'b4-flight-task-not-taken');
     const flight = page.locator('main');
-    await expect(flight.getByRole('button', { name: 'Take these flights' })).toHaveCount(1);
-    await expect(flight.getByRole('button', { name: 'Take this task' })).toHaveCount(0);
-    await expect(flight).toContainText('Next: take these flights');
+    await expect(flight.getByRole('button', { name: 'Take task' })).toHaveCount(1);
+    await expect(flight.getByRole('button', { name: /^Take/ })).toHaveCount(1);
+    await expect(flight).toContainText('Next: take task');
   });
 
   test('Flight: details show traveller names (F-04 retired); Work holds cost and payment; Files list the screenshot', async ({ page }) => {
@@ -257,13 +257,13 @@ test.describe('Batch 4 department task pages', () => {
     // shown to Flight on every state, including not taken; the manual cost card with "Accounts returned it" is retired
     // (D3 / B13) in favour of the "Cost and payment" card; history shows no amounts.
     await open(page, 'b4-flight-task-details');
-    await expect(page.getByRole('list', { name: /^Travellers on / }).first()).toContainText('Example Traveller One');
+    await expect(page.getByRole('list', { name: /^Passengers on / }).first()).toContainText('Example Traveller One');
     await open(page, 'b4-flight-task-not-taken');
-    await expect(page.locator('main')).not.toContainText('Traveller names are not shown to the Flight team in this version.');
-    await expect(page.getByRole('list', { name: /^Travellers on / }).first()).toContainText('Example Traveller One');
+    await expect(page.locator('main')).not.toContainText('Passenger names are not shown to the Flight team in this version.');
+    await expect(page.getByRole('list', { name: /^Passengers on / }).first()).toContainText('Example Traveller One');
     await open(page, 'b4-flight-task-work');
     // Issues batch 3, item 24: the card is "Fare breakup and supplier invoices", folded to one line before Finish.
-    await expect(page.locator('details#step-payment > summary')).toContainText('Fare breakup and supplier invoices');
+    await expect(page.locator('details#step-payment > summary')).toContainText('Fares and invoices');
     await expect(page.getByRole('region', { name: 'Cost', exact: true })).toHaveCount(0);
     await open(page, 'b4-flight-task-files');
     // Kept: the screenshot is listed on Files (now one list item per file, opening in a new tab).
@@ -281,8 +281,8 @@ test.describe('Batch 4 department task pages', () => {
     // "Continue the applications" link to Work) is kept.
     // Declutter DC3 (owner, 3 December 2026): the "Private applicant documents" notice is removed from Details.
     await open(page, 'b4-visa-task-details');
-    await expect(page.locator('main')).not.toContainText('Private applicant documents');
-    await expect(page.locator('main').getByRole('link', { name: 'Continue the applications' })).toHaveAttribute('href', /\?tab=work$/);
+    await expect(page.locator('main')).not.toContainText('Private passenger documents');
+    await expect(page.locator('main').getByRole('link', { name: 'Continue applications' })).toHaveAttribute('href', /\?tab=work$/);
     await open(page, 'b4-visa-task-work');
     await expect(page.locator('main').getByRole('region', { name: /Passengers and documents/ }).first()).toBeVisible();
     await expect(page.locator('main').getByLabel(/^Visa progress/).first()).toBeVisible();

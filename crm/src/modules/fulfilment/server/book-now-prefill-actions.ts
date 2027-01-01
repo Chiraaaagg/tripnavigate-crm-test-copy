@@ -130,7 +130,7 @@ export async function markPrefillCheckedAction(_prev: Prev<PrefillCheckedResult>
 const FILL_EMPTY_TEXT = {
   filled: 'Filled from Bitrix: {fields}. Check them with the customer.',
   none: 'Nothing was filled from Bitrix.',
-  dismissed: 'Kept your value. The Bitrix change is hidden until Bitrix changes it again.',
+  dismissed: 'Your value is kept. The Bitrix change is hidden.',
 } as const;
 
 const DISMISS_HINTS = { field: PREFILL_FIELD.field, sourceModifiedAt: PREFILL_FIELD.sourceModifiedAt, targetKind: PREFILL_FIELD.target };

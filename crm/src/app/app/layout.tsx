@@ -2,8 +2,10 @@ import type { ReactNode } from 'react';
 import { PhoneSearchFlagProvider } from '@/components/ui/phone-search-flag';
 import { getAppConfig } from '@/lib/config';
 import { financeEnabledEntityIds } from '@/modules/finance/server/queries';
+import { isDraftSaveRender } from '@/modules/fulfilment/server/b11-results';
 import { markAllNoticesReadAction, markNoticeAction, setNoticePopupsAction, setNoticeSoundAction } from '@/modules/notices/server/actions';
 import { listPushDevicesAction, registerPushDeviceAction, removeCurrentPushDeviceAction, removePushDeviceAction, sendPushTestAction } from '@/modules/notices/server/push-actions';
+import { knownCompanyName } from '@/modules/identity/contracts';
 import { requireStaff } from '@/modules/identity/server/session';
 import { searchDealsAction, searchLeadsAction, searchPhoneAction } from '@/modules/search/server/actions';
 import { loadPhoneSearchEnabled } from '@/modules/search/server/phone-switch';
@@ -13,7 +15,7 @@ import { loadWalkthroughAction, markTourAction } from '@/modules/walkthrough/ser
 import { loadWalkthrough } from '@/modules/walkthrough/server/load';
 import { rememberedQuiet } from '@/modules/walkthrough/server/quiet';
 import { StaffShell } from '@/views/StaffShell';
-import { accountsDeskLinks, loadBillsFlag, loadMenuCounts, loadSupplierPaymentsFlag, shellPermissions } from './shell-permissions';
+import { accountsDeskLinks, loadBillsFlag, loadSupplierPaymentsFlag, menuCountsFor, shellPermissions } from './shell-permissions';
 
 // Every staff page depends on the signed-in session; never prerender or cache.
 export const dynamic = 'force-dynamic';
@@ -25,7 +27,7 @@ export default async function StaffLayout({ children }: { children: ReactNode })
   // Phone search (phone-search-contract.md 7.3), read alongside: the switch decides hints and holding back
   // an incomplete number only; every phone search is checked again by the database. Any read error is Off.
   // Staff walkthrough (plan 5.3): what this sign-in remembers ("nothing to show"), from one small cookie; no read.
-  const [financeEntities, phoneSearchEnabled, walkthroughQuiet] = await Promise.all([financeEnabledEntityIds(staff), loadPhoneSearchEnabled(staff), rememberedQuiet(staff.sessionId)]);
+  const [financeEntities, phoneSearchEnabled, walkthroughQuiet, draftSaveOnly] = await Promise.all([financeEnabledEntityIds(staff), loadPhoneSearchEnabled(staff), rememberedQuiet(staff.sessionId), isDraftSaveRender()]);
   const config = getAppConfig();
   const flags = shellPermissions(staff, financeEntities);
   // Payment approval (batch 3, contract 9.2): the Accounts · Supplier payments link (Accounts only; one cached
@@ -60,8 +62,8 @@ export default async function StaffLayout({ children }: { children: ReactNode })
         primaryRole: primary?.roleName ?? '',
         primaryBranch: primary?.branchName ?? '',
         // Account panel (FP-004): the person's own memberships, already loaded by requireStaff. R1 (N6): with the
-        // company name (requireStaff's 'Unknown entity' placeholder is left out, so the frame falls back to the company).
-        memberships: staff.memberships.map((m) => ({ roleName: m.roleName, branchName: m.branchName, isHeadOffice: m.isHeadOffice, companyName: m.legalEntityName === 'Unknown entity' ? undefined : m.legalEntityName })),
+        // company name (requireStaff's COMPANY_NOT_KNOWN placeholder is left out, so the frame falls back to the company).
+        memberships: staff.memberships.map((m) => ({ roleName: m.roleName, branchName: m.branchName, isHeadOffice: m.isHeadOffice, companyName: knownCompanyName(m.legalEntityName) })),
         ...flags,
         ...accountsDeskLinks(staff, financeEntities),
         canSeeSupplierPayments,
@@ -69,7 +71,8 @@ export default async function StaffLayout({ children }: { children: ReactNode })
       }}
       // UX redesign R1 (N3): menu counts from the reads Home already makes, not awaited: the promise
       // streams to the menu, so the page never waits for it; each read fails on its own to "count not known".
-      counts={loadMenuCounts(staff, financeEntities)}
+      // After a Book now draft save they are not read again: the menu keeps its numbers (menuCountsFor).
+      counts={menuCountsFor(staff, financeEntities, draftSaveOnly)}
       // UX redesign R1 (C9): the quick search uses the two existing search actions. The Leads one only for
       // people the Leads page lets in (same flag as the Leads link); the action re-checks on every call.
       // Phone search: one call for both kinds (one count); the database keeps only rows the person can open.

@@ -145,7 +145,7 @@ test.describe('production Content Security Policy (T14)', () => {
     await page.goto('/forgot-password', { waitUntil: 'networkidle' });
     await page.getByLabel(/email/i).first().fill('nobody@example.test');
     await page.getByRole('button').filter({ hasText: /send|reset|email/i }).first().click();
-    await expect(page.getByText(/asked the mail service to send a reset link/i)).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByText(/Reset link sent if it is a staff email/i)).toBeVisible({ timeout: 20_000 });
 
     expect(violations).toEqual([]);
   });

@@ -121,7 +121,7 @@ export function RefundRequestBlock({
         <li>
           Asked {whenText(r.requestedAt)}
           {r.requestedByName ? ` by ${r.requestedByName}` : ''}
-          {r.requestedAs === 'manager' ? ' (branch Manager, no Sales owner)' : ''}.
+          {r.requestedAs === 'manager' ? ' (Manager, no Sales owner)' : ''}.
         </li>
         {r.decidedAt ? (
           <li>
@@ -139,7 +139,7 @@ export function RefundRequestBlock({
               <>
                 {' '}
                 <a href={`/app/accounts/refunds/evidence/${r.payout.evidenceId}`} className="font-semibold text-brand-strong underline underline-offset-4" target="_blank" rel="noopener">
-                  Open the proof<span className="sr-only"> of refund {r.refNo} (opens in a new tab)</span>
+                  Open proof<span className="sr-only"> of refund {r.refNo} (new tab)</span>
                 </a>
               </>
             ) : null}
@@ -169,7 +169,7 @@ export function RefundRequestBlock({
               buttonVariant="primary"
               blockedReason={off}
               title={`Approve refund ${r.refNo}?`}
-              description={`You approve exactly: ${amountWords}, ${OUTCOME_WORD[r.outcome].toLowerCase()}. If the amounts change meanwhile, nothing is approved and you are asked to look again.`}
+              description={`You approve exactly: ${amountWords}, ${OUTCOME_WORD[r.outcome].toLowerCase()}. If the amounts change meanwhile, nothing is approved and you look again.`}
               primaryLabel="Approve"
               pendingLabel="Approving…"
               action={actions.decide}
@@ -181,12 +181,12 @@ export function RefundRequestBlock({
           ) : null}
           {r.can.return ? (
             <DialogAction
-              buttonLabel="Return with reason"
-              ariaLabel={`Return with reason refund ${r.refNo}`}
+              buttonLabel="Return"
+              ariaLabel={`Return refund ${r.refNo}`}
               blockedReason={off}
               title={`Return refund ${r.refNo} to the requester?`}
               description="The requester can change it and send it again, or withdraw it."
-              primaryLabel="Return it"
+              primaryLabel="Return"
               pendingLabel="Returning…"
               action={actions.decide}
               fields={{ ...base, decision: 'return', expectedAmountPaise: r.amountPaise, expectedChargePaise: r.customerChargePaise }}
@@ -199,16 +199,16 @@ export function RefundRequestBlock({
           ) : null}
           {r.can.payout ? (
             <DialogAction
-              buttonLabel={`Pay out and verify ${r.refNo}`}
+              buttonLabel={`Pay and verify ${r.refNo}`}
               buttonVariant="primary"
               blockedReason={off}
-              title={`Pay out and verify ${r.refNo}`}
-              description={`Record the ${inr(r.amountPaise)} paid to ${r.payeeName ?? 'the payee'}. You record and verify it in one step; the journal entry is posted at once. You cannot pay out a refund you asked for or approved.`}
-              primaryLabel={`Pay out and verify ${inr(r.amountPaise)}`}
+              title={`Pay and verify ${r.refNo}`}
+              description={`Record the ${inr(r.amountPaise)} paid to ${r.payeeName ?? 'the payee'}. You cannot pay a refund you asked for or approved.`}
+              primaryLabel={`Pay and verify ${inr(r.amountPaise)}`}
               pendingLabel="Recording…"
               action={actions.payOut}
               fields={base}
-              okTitle="Paid out"
+              okTitle="Refund paid"
               initialOpen={!!o('payout')}
               initialState={o('payout')?.state}
             >
@@ -217,13 +217,13 @@ export function RefundRequestBlock({
           ) : null}
           {r.can.resubmit ? (
             <DialogAction
-              buttonLabel="Change and send again"
-              ariaLabel={`Change and send again refund ${r.refNo}`}
+              buttonLabel="Fix and resend"
+              ariaLabel={`Fix and resend refund ${r.refNo}`}
               buttonVariant="primary"
               blockedReason={off}
               title={`Change refund ${r.refNo}`}
               description="Fix what the Manager asked for, then send it again for approval."
-              primaryLabel="Send again"
+              primaryLabel="Resend"
               pendingLabel="Sending…"
               action={actions.resubmit}
               fields={base}
@@ -248,8 +248,8 @@ export function RefundRequestBlock({
               ariaLabel={`Withdraw refund ${r.refNo}`}
               buttonVariant="ghost"
               title={`Withdraw refund ${r.refNo}?`}
-              description="It stays in the history as withdrawn. A new request can be made afterwards."
-              primaryLabel="Withdraw the refund"
+              description="It stays in History as withdrawn. A new request can be made afterwards."
+              primaryLabel="Withdraw refund"
               pendingLabel="Withdrawing…"
               danger
               cancelLabel="Keep it"
@@ -259,7 +259,7 @@ export function RefundRequestBlock({
               initialOpen={!!o('withdraw')}
               initialState={o('withdraw')?.state}
             >
-              <ReasonField id={`withdraw-${r.id}`} label="Why it is withdrawn" />
+              <ReasonField id={`withdraw-${r.id}`} label="Reason for withdrawing" />
             </DialogAction>
           ) : null}
         </div>

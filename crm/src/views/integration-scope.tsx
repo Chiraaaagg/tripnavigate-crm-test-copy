@@ -78,34 +78,34 @@ interface ScopeState extends Health {
 
 /** Headline state of the import list, most serious first. Never reads as healthy while records failed or wait. */
 export function intakeScopeState(scope: IntakeScopeView, configured: boolean, now: number): ScopeState {
-  const admin: HandoffRole[] = ['Admin'];
+  const admin: HandoffRole[] = ['Super Admin'];
   const m = scope.manifest;
   if (!m) {
     return {
       tone: 'warn',
       glyph: '■',
-      label: 'No approved import list: nothing is imported',
+      label: 'No import list · nothing imported',
       copy: {
-        sentence: 'There is no approved import list, so no Bitrix record is copied, even if intake is switched on.',
+        sentence: 'No approved import list, so no Bitrix record is copied.',
         roles: admin,
-        actor: 'An admin, after the owner approves the records',
-        repair: 'The CRM team prepares the list of records to bring in, and the owner approves it.',
-        teamDetail: 'Run the selection script, get the owner’s approval, then create the list with the manifest command (intake runbook).',
+        actor: 'A Super Admin · after the owner approves',
+        repair: 'The CRM team prepares the import list, and the owner approves it.',
+        teamDetail: 'Run the selection script, get owner approval, then create the list.',
       },
     };
   }
-  const plural = OBJECT_PLURAL[m.sourceObject].toLowerCase();
+  const plural = OBJECT_PLURAL[m.sourceObject];
   if (m.status === 'closed') {
     return {
       tone: 'warn',
       glyph: '■',
-      label: 'Import list closed: nothing more is imported',
+      label: 'Import list closed · nothing more imported',
       copy: {
-        sentence: `The import list was closed${m.closedAt ? ` on ${formatIst(m.closedAt)}` : ''}. No further Bitrix ${plural} are copied. ${OBJECT_PLURAL[m.sourceObject]} already imported stay.`,
+        sentence: `The import list was closed${m.closedAt ? ` on ${formatIst(m.closedAt)}` : ''}. No more Bitrix ${plural} are copied. ${OBJECT_PLURAL[m.sourceObject]} already imported stay.`,
         roles: [],
         actor: NOBODY,
-        repair: 'To import more, the owner approves a new list and the CRM team creates it.',
-        teamDetail: 'Create the list with the manifest command (intake runbook).',
+        repair: 'To import more, the owner must approve a new list.',
+        teamDetail: 'Create the list with the manifest command in the runbook.',
       },
     };
   }
@@ -114,12 +114,12 @@ export function intakeScopeState(scope: IntakeScopeView, configured: boolean, no
     return {
       tone: 'danger',
       glyph: '✕',
-      label: 'List active, but intake is switched off',
+      label: 'List active · import is off',
       copy: {
-        sentence: `The import list is active, but intake is switched off or not allowed in this environment, so no ${plural} are copied.`,
+        sentence: `The import list is on, but import is off. No ${plural} are copied.`,
         roles: admin,
-        actor: 'An admin',
-        repair: 'If intake was stopped on purpose, close the list too. Otherwise fix what “What needs fixing” lists.',
+        actor: 'A Super Admin',
+        repair: 'If stopped on purpose, close the list too. Otherwise fix the problems listed.',
       },
     };
   }
@@ -131,8 +131,8 @@ export function intakeScopeState(scope: IntakeScopeView, configured: boolean, no
       copy: {
         sentence: `${failed} of ${m.expectedCount} approved ${plural} failed to copy.`,
         roles: admin,
-        actor: 'An admin',
-        repair: 'Read each failed row under “Needs attention”, fix the cause, then press Retry.',
+        actor: 'A Super Admin',
+        repair: 'Fix each failed row under “Needs attention”, then press Try again.',
       },
     };
   }
@@ -142,10 +142,10 @@ export function intakeScopeState(scope: IntakeScopeView, configured: boolean, no
       glyph: '◷',
       label: `${heldForReview} held for review`,
       copy: {
-        sentence: `${heldForReview} of ${m.expectedCount} approved ${plural} are held for review and not copied yet.`,
+        sentence: `${heldForReview} of ${m.expectedCount} approved ${plural} are held for review, not copied.`,
         roles: admin,
-        actor: 'An admin',
-        repair: 'Read each held row under “Needs attention”, fix the cause, then press Retry.',
+        actor: 'A Super Admin',
+        repair: 'Fix each held row under “Needs attention”, then press Try again.',
       },
     };
   }
@@ -157,9 +157,9 @@ export function intakeScopeState(scope: IntakeScopeView, configured: boolean, no
       copy: {
         sentence: `All ${m.expectedCount} approved ${plural} are in the CRM.`,
         roles: admin,
-        actor: 'An admin',
-        repair: 'The CRM team checks the match, then closes the list when the owner says so.',
-        teamDetail: 'Run the comparator with the manifest file to confirm the match, then close the list when the owner says so.',
+        actor: 'A Super Admin',
+        repair: 'The CRM team checks, then closes when the owner says so.',
+        teamDetail: 'Run the comparator to confirm the match. Close the list when the owner says so.',
       },
     };
   }
@@ -168,14 +168,14 @@ export function intakeScopeState(scope: IntakeScopeView, configured: boolean, no
     return {
       tone: 'warn',
       glyph: '◷',
-      label: scope.lastSuccessfulSyncAt ? `No successful sync for over ${STALE_SYNC_HOURS_PROPOSED} hours` : 'No successful sync yet',
+      label: scope.lastSuccessfulSyncAt ? `No Bitrix update · over ${STALE_SYNC_HOURS_PROPOSED} hours` : 'No Bitrix update yet',
       copy: {
         sentence: `${m.expectedCount - imported} approved ${plural} are not in the CRM yet and nothing was copied ${
           scope.lastSuccessfulSyncAt ? `since ${formatIst(scope.lastSuccessfulSyncAt)}` : 'so far'
         }.`,
         roles: admin,
-        actor: 'An admin',
-        repair: 'Check that background updates run, then press “Check Bitrix now” to fetch the listed records.',
+        actor: 'A Super Admin',
+        repair: 'Check that Bitrix updates run, then press “Check Bitrix now”.',
       },
     };
   }
@@ -184,7 +184,7 @@ export function intakeScopeState(scope: IntakeScopeView, configured: boolean, no
     glyph: '…',
     label: `Importing: ${imported} of ${m.expectedCount}`,
     copy: {
-      sentence: `${imported} of ${m.expectedCount} approved ${plural} are in the CRM; the rest are on their way.`,
+      sentence: `${imported} of ${m.expectedCount} approved ${plural} are in the CRM, and the rest are coming.`,
       roles: [],
       actor: AUTOMATIC,
       repair: 'Nothing to do unless this stays the same for a day.',
@@ -206,8 +206,7 @@ export function IntakeScopePanel({ scope, configured, now }: { scope: IntakeScop
         <StatusPill health={state} />
       </div>
       <p>
-        Only Bitrix records on the owner-approved list are copied. Records outside it stay in Bitrix only. This page
-        cannot create, widen or close the list.
+        Only records on the owner-approved list are copied. Others stay in Bitrix only.
       </p>
 
       {m ? (
@@ -225,7 +224,7 @@ export function IntakeScopePanel({ scope, configured, now }: { scope: IntakeScop
             <dd>
               From {formatIst(m.intervalFrom)} up to, not including, {formatIst(m.intervalTo)}
             </dd>
-            <dt>Last successful sync</dt>
+            <dt>Last good update</dt>
             <dd>{scope.lastSuccessfulSyncAt ? formatIst(scope.lastSuccessfulSyncAt) : 'Nothing copied yet'}</dd>
             <dt>List created</dt>
             <dd>
@@ -270,7 +269,7 @@ export function IntakeScopePanel({ scope, configured, now }: { scope: IntakeScop
               <dd>{m.counts.excluded}</dd>
             </div>
           </dl>
-          <p className="hint">Excluded records are not part of the expected total. They were acknowledged and not copied.</p>
+          <p className="hint">Excluded records are not in the expected total and not copied.</p>
         </>
       ) : null}
 
@@ -283,23 +282,23 @@ export function IntakeScopePanel({ scope, configured, now }: { scope: IntakeScop
 
       {m?.status === 'active' ? (
         <div className="action-block">
-          <h3>How to stop intake</h3>
-          <p>Either step stops every further CRM write. The CRM team does it on the server; this page cannot.</p>
+          <h3>Stop incoming Deals</h3>
+          <p>Either step stops all copying. Only the CRM team can do it, on the server.</p>
           <ol className="stop-steps">
             <li>
-              <strong>Close the import list.</strong> The CRM team closes it on the server. New Bitrix events are then
-              acknowledged and not copied.
+              <strong>Close the import list.</strong> The CRM team closes it on the server. New Bitrix changes are
+              then noted but not copied.
               <details>
-                <summary>Details for the CRM team</summary>
-                <p className="mb-0">Run the manifest close command (intake runbook, “Stop intake”).</p>
+                <summary>Technical details</summary>
+                <p className="mb-0">Run the manifest close command from the runbook.</p>
               </details>
             </li>
             <li>
-              <strong>Or switch off the intake configuration</strong> on the server. Every intake path then refuses.
+              <strong>Or switch off incoming Deals</strong> on the server. Nothing comes in then.
             </li>
           </ol>
           <p className="hint mb-0">
-            {plural} already imported stay in the CRM. Nothing is deleted and nothing is written back to Bitrix.
+            {plural} already imported stay in the CRM. Nothing is deleted or written to Bitrix.
           </p>
         </div>
       ) : null}
@@ -319,16 +318,15 @@ export function IntakeScopeUnavailable() {
           <span aria-hidden="true" className="status-glyph">
             !
           </span>
-          Could not be read
+          Did not load
         </span>
       </div>
       <div className="note warn" role="note">
         <p className="mb-0">
-          The CRM could not read the approved import list just now, so this page cannot say which leads are expected or
-          copied. Lead intake itself is not changed by this.
+          The import list did not load, but Lead import is unchanged.
         </p>
         <ProblemNextLine
-          copy={{ sentence: '', roles: ['Admin'], actor: 'An admin', repair: 'Reload this page. If the list still cannot be read, check that your admin access is active in the company that owns the Bitrix connection.' }}
+          copy={{ sentence: '', roles: ['Super Admin'], actor: 'A Super Admin', repair: 'Reload this page. Then check your Super Admin access in the company that owns Bitrix.' }}
         />
       </div>
     </section>

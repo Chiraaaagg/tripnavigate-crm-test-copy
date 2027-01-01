@@ -284,7 +284,7 @@ describe('actions', () => {
     expect(await actions.saveBookingPricesAction(null, fd)).toMatchObject({ ok: false, fields: ['priceQuantity[adult]'] });
     rpcReplies({ booking_prices_save: { error: { code: '42501', message: 'not_authorized' } } });
     const refused = await actions.saveBookingPricesAction(null, fd);
-    expect(refused).toMatchObject({ ok: false, code: 'not_authorized', message: 'You can’t change the prices on this deal. Ask the deal owner.' });
+    expect(refused).toMatchObject({ ok: false, code: 'not_authorized', message: 'You cannot change prices on this Deal. Ask the Sales owner.' });
     expect(JSON.stringify(refused)).not.toMatch(/10000|12000|1200000/);
   });
 
@@ -300,7 +300,7 @@ describe('actions', () => {
     expect(r).toMatchObject({ ok: true, data: { itemId: ITEM, rowVersion: 9 }, message: 'Hotel saved.' });
     expect(rpc.mock.calls[0]![1]).toMatchObject({ p_item_id: null, p_service_type: 'hotel', p_participants: [1, 2], p_estimate: { kind: 'hotel', roomRatePaise: '500000' } });
     rpcReplies({ booking_service_save: { error: { code: 'XX000', message: 'boom' } } });
-    await expect(actions.saveBookingServiceAction(null, form({ ...draft, serviceType: 'hotel', hotelName: 'Test Resort', city: 'Goa', checkIn: '2026-12-10', nights: '2', rooms: '1', adults: '2' }))).rejects.toThrow(/could not confirm this was saved/);
+    await expect(actions.saveBookingServiceAction(null, form({ ...draft, serviceType: 'hotel', hotelName: 'Test Resort', city: 'Goa', checkIn: '2026-12-10', nights: '2', rooms: '1', adults: '2' }))).rejects.toThrow(/Save not confirmed/);
   });
 
   it('Bill To: draft proposal, never a verified status; verified profile refused in words', async () => {
@@ -330,7 +330,7 @@ describe('actions', () => {
     expect(rpc).not.toHaveBeenCalled();
 
     rpcReplies({ service_item_file_begin: { error: { code: '55000', message: 'item_file_limit' } } });
-    expect(await actions.uploadServiceFileAction(null, fd)).toMatchObject({ ok: false, code: 'item_file_limit', message: 'A flight can have at most 5 screenshots. Remove one first. Nothing was uploaded.' });
+    expect(await actions.uploadServiceFileAction(null, fd)).toMatchObject({ ok: false, code: 'item_file_limit', message: 'A flight can have at most 5 screenshots. Remove one first.' });
   });
 
   it('start: booking_form_start, falling back on an older database', async () => {
@@ -356,7 +356,7 @@ describe('actions', () => {
 
   it('Echo M3 · older database: new step 2/3 commands refuse in plain words, nothing saved', async () => {
     const missing = { error: { code: 'PGRST202', message: 'Could not find the function' } };
-    const notInstalled = { ok: false, code: 'wrong_state', message: 'This form needs the database update; try again in a few minutes. Nothing was saved.' };
+    const notInstalled = { ok: false, code: 'wrong_state', message: 'This form is not ready yet. Try again in a few minutes. Nothing was saved.' };
     rpcReplies({ booking_prices_save: missing });
     const prices = form({ ...draft, priceCategory: [...PRICE_CATEGORIES], priceQuantity: ['2', '0', '0', '0'], pricePurchaseRupees: ['', '', '', ''], priceMarkupRupees: ['', '', '', ''], priceSaleRupees: ['', '', '', ''] });
     expect(await actions.saveBookingPricesAction(null, prices)).toMatchObject(notInstalled);

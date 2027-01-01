@@ -102,7 +102,7 @@ beforeEach(() => {
   });
 });
 
-const NO_PROOF_LINE = 'Payment reported to Accounts. It shows as "Reported, not checked yet" until a second Accounts person checks the receipt.';
+const NO_PROOF_LINE = 'Payment reported to Accounts. It is not money until a second Accounts person verifies the receipt.';
 
 describe('report a payment with a proof file', () => {
   it('reports, then begins, uploads and finishes in that order with the derived request id', async () => {

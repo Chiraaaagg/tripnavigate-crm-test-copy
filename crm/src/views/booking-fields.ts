@@ -45,11 +45,11 @@ export const ISSUE_FIELD: Partial<Record<BookingIssueCode, keyof typeof FIELD_ID
  * number from the deal selling price (deal record / Bitrix); the labels never
  * share a name, and each hint says which one it is.
  */
-export const BOOKING_TOTAL_LABEL = 'Booking total agreed with the customer';
+export const BOOKING_TOTAL_LABEL = 'Agreed booking total';
 export const BOOKING_TOTAL_HINT =
-  'In rupees. What the customer agreed to pay for this hotel booking — not the deal selling price. Sales and managers only; Purchase never sees it.';
-export const PURCHASE_BUDGET_LABEL = 'Approved Purchase budget';
-export const PURCHASE_BUDGET_HINT = 'In rupees. The most Purchase may spend on this hotel. Purchase sees this amount.';
+  'Customer’s price for this hotel in rupees, not the Deal selling price. Purchase never sees it.';
+export const PURCHASE_BUDGET_LABEL = 'Purchase budget';
+export const PURCHASE_BUDGET_HINT = 'In rupees. The most Purchase may spend on this hotel, and Purchase sees it.';
 
 /** Form sections of the booking draft (progressive disclosure on small screens). */
 export type SectionKey = 'stay' | 'rooms' | 'money' | 'notes';

@@ -12,8 +12,7 @@ export default async function ForgotPasswordPage() {
   return (
     <AuthCard title="Reset your password">
       <p>
-        Enter your work email. If it belongs to an active staff account, we send a link to choose a new password. You
-        will still need your authenticator app to sign in.
+        Type your work email to get a new password link. You still need your authenticator to sign in.
       </p>
       <ForgotPasswordForm />
       <p className="mt-15">

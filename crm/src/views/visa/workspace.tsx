@@ -10,6 +10,7 @@ import { RecordHeader } from '@/components/ui/record-header';
 import { Skeleton } from '@/components/ui/skeleton';
 import type { DepartmentTaskTabsVM, TaskHistoryVM } from '@/modules/settings/contracts';
 import { VISA_TEXT } from '@/modules/visa/contracts';
+import { visaAddedAfterCompletionText } from '@/modules/visa/status';
 import { formatIst } from '../deal-labels';
 import { defaultTaskTab } from '../department/task-default-tab';
 import { TaskHistoryPanel, TaskTabsNav } from '../department/task-frame';
@@ -39,8 +40,8 @@ import type { Popup, PopupSeed } from './work-model';
 
 export function visaNextText(ws: VisaWorkspace): string {
   if (ws.status.code === 'completed') return 'Nothing waiting.';
-  if (!ws.assignee.name && !ws.assignee.isYou) return ws.canClaim ? 'take this task' : 'the Visa and passport desk takes this task';
-  if (!ws.assignee.isYou) return `${ws.assignee.name ?? 'Another staff member'} works on this task`;
+  if (!ws.assignee.name && !ws.assignee.isYou) return ws.canClaim ? 'take this task' : 'Visa takes this task';
+  if (!ws.assignee.isYou) return `${ws.assignee.name ?? 'Someone else'} works on this task`;
   return ws.status.step ? STEP_NEXT_TEXT[ws.status.step] : 'finish the steps on the Work tab';
 }
 
@@ -54,12 +55,12 @@ function SummaryCard({ ws }: { ws: VisaWorkspace }) {
   const passengers = ws.applicants.filter((a) => !a.removed).length;
   const rows: Array<[string, ReactNode]> = [
     ['Deal ID', ws.dealReference],
-    [v ? 'Country / Visa category' : 'Passport application', v ? [v.country, v.purpose].filter(Boolean).join(' · ') || 'Not set' : `${PASSPORT_APPLICATION_LABEL[p?.applicationType ?? ''] ?? p?.applicationType ?? 'Passport'}${p?.officeCity ? ` · ${p.officeCity}` : ''}`],
+    [v ? 'Country and visa category' : 'Passport application', v ? [v.country, v.purpose].filter(Boolean).join(' · ') || 'Not set' : `${PASSPORT_APPLICATION_LABEL[p?.applicationType ?? ''] ?? p?.applicationType ?? 'Passport'}${p?.officeCity ? ` · ${p.officeCity}` : ''}`],
     [v ? 'Travel date' : 'Needed by', dayText(v ? v.travelDate : (p?.neededBy ?? null))],
     ['Passengers', ws.status.code === 'not_taken' ? 'Shown when taken' : String(passengers)],
     ['Branch', ws.branchName || '—'],
     [
-      'Assigned executive',
+      'Taken by',
       <>
         {ws.assignee.isYou ? 'You' : (ws.assignee.name ?? 'Not taken yet')}
         {ws.assignee.takenAt ? <span className="block text-sm font-normal text-quiet">Taken {formatIst(ws.assignee.takenAt)}</span> : null}
@@ -83,12 +84,12 @@ function SummaryCard({ ws }: { ws: VisaWorkspace }) {
 function BookingChanges({ ws }: { ws: VisaWorkspace }) {
   const c = ws.bookingChange;
   if (!c) return null;
-  const who = (x: { seq: number; name: string | null }) => x.name ?? `Traveller ${x.seq}`;
+  const who = (x: { seq: number; name: string | null }) => x.name ?? `Passenger ${x.seq}`;
   const lines: string[] = [];
   if (c.added.length) lines.push(`Added: ${c.added.map(who).join(', ')}. ${c.added.length === 1 ? 'They have' : 'They each have'} a new application.`);
   if (c.removed.length) lines.push(`Removed from the booking: ${c.removed.map(who).join(', ')}. Their records are kept here.`);
   if (c.back.length) lines.push(`Back on the booking: ${c.back.map(who).join(', ')}.`);
-  for (const r of c.renamed) lines.push(`Renamed: ${r.oldName ?? 'no name'} → ${r.newName ?? 'no name'}. Check their documents and press “OK, checked”.`);
+  for (const r of c.renamed) lines.push(`Renamed: ${r.oldName ?? 'no name'} → ${r.newName ?? 'no name'}. Check their documents and press “Mark checked”.`);
   if (c.documentsAdded) lines.push(`${plural(c.documentsAdded, 'document')} added to passengers not applied yet.`);
   for (const f of c.fields) lines.push(`Changed: ${f}`);
   return (
@@ -124,7 +125,8 @@ function DetailsTab({ ws, idProofs }: { ws: VisaWorkspace; idProofs?: ReactNode 
   const notes = v?.notes ?? p?.notes;
   if (notes) facts.push(['Requirements from Sales', notes]);
   facts.push(['From', `Accepted version ${ws.versionNo}${ws.confirmedAt ? ` · ${formatIst(ws.confirmedAt)}` : ''}`]);
-  facts.push(['Applicants', ws.status.code === 'not_taken' ? 'Shown when the task is taken' : ws.applicants.length ? ws.applicants.map(nameOf).join(', ') : 'None came with this task']);
+  // Everybody with an application on this task, removed passengers too. The summary's "Passengers" counts the current ones only.
+  facts.push(['Names on record', ws.status.code === 'not_taken' ? 'Shown when the task is taken' : ws.applicants.length ? ws.applicants.map(nameOf).join(', ') : 'None came with this task']);
   return (
     <div className="flex flex-col gap-5">
       <Card>
@@ -207,7 +209,7 @@ export interface VisaTaskPageProps {
   history?: TaskHistoryVM | null;
   /** Details tab: ID proofs card (assignee only). */
   idProofs?: ReactNode;
-  /** Work tab: the shared "Payments made" card ("Fees for all travellers"), after the passenger tables. */
+  /** Work tab: the shared "Payments made" card ("Fees, all passengers"), after the passenger tables. */
   paymentsMade?: ReactNode;
   /** Preview gallery only. */
   preview?: { popup?: Popup | null; claimState?: VisaResult | null; editId?: string | null; selected?: string[]; seed?: PopupSeed };
@@ -217,7 +219,7 @@ export function VisaTaskPage({ ws, tabs, actions, history, idProofs, paymentsMad
   const base = `/app/visa/${ws.taskId}`;
   const current = tabs.current;
   const passport = ws.serviceType === 'passport';
-  const taken = ws.assignee.isYou ? 'You' : (ws.assignee.name ?? 'Not taken yet');
+  const taken = ws.assignee.isYou ? 'You' : (ws.assignee.name ?? 'Not taken');
   // UX redesign R3 (C4): "Take this task" stays the existing claim form (beside the title); "Continue the
   // applications" is the record header's one primary button, with the same label and address as before.
   const continueWork = ws.canWork && ws.status.code === 'in_progress' && current !== 'work';
@@ -232,7 +234,7 @@ export function VisaTaskPage({ ws, tabs, actions, history, idProofs, paymentsMad
         owner={taken}
         ownerLabel="Taken by"
         actions={ws.canClaim ? <ClaimTaskForm taskId={ws.taskId} dealId={ws.dealId} action={actions.claim} initialState={preview?.claimState ?? null} /> : undefined}
-        next={{ text: visaNextText(ws), button: continueWork ? { label: 'Continue the applications', href: `${base}?tab=work` } : undefined }}
+        next={{ text: visaNextText(ws), button: continueWork ? { label: 'Continue applications', href: `${base}?tab=work` } : undefined }}
         className="mb-4"
       />
       {ws.isManagerView ? (
@@ -243,7 +245,7 @@ export function VisaTaskPage({ ws, tabs, actions, history, idProofs, paymentsMad
       <BookingChanges ws={ws} />
       {ws.status.code === 'completed' && ws.addedAfterCompletion > 0 ? (
         <Notice tone="warning" className="mb-4">
-          {VISA_TEXT.addedAfterCompletion.replace('{n}', String(ws.addedAfterCompletion)).replace(/^1 travellers added after completion have/, '1 traveller added after completion has')}.
+          {visaAddedAfterCompletionText(ws.addedAfterCompletion)}.
         </Notice>
       ) : null}
       <SummaryCard ws={ws} />
@@ -254,7 +256,7 @@ export function VisaTaskPage({ ws, tabs, actions, history, idProofs, paymentsMad
       ) : current === 'files' ? (
         <FilesTab ws={ws} />
       ) : current === 'history' ? (
-        history ? <TaskHistoryPanel history={history} /> : <Notice tone="locked">History is not available to you on this task.</Notice>
+        history ? <TaskHistoryPanel history={history} /> : <Notice tone="locked">No access to this task&apos;s History.</Notice>
       ) : (
         <DetailsTab ws={ws} idProofs={idProofs} />
       )}

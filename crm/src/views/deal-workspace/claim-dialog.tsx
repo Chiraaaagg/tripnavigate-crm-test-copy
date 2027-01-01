@@ -43,13 +43,13 @@ export function ReportPaymentDialog({
         {/* Secondary: the Deal header's "Next" action is the page's one primary (R2 review). */}
         <Button variant="secondary">
           <HandCoins aria-hidden="true" />
-          Tell Accounts about a payment
+          Report payment
         </Button>
       </DialogTrigger>
       <DialogContent className="max-w-2xl">
         <DialogHeader>
-          <DialogTitle>Tell Accounts about a payment</DialogTitle>
-          <DialogDescription>What the customer says they paid. It is not money until Accounts checks it.</DialogDescription>
+          <DialogTitle>Report payment</DialogTitle>
+          <DialogDescription>What the customer says they paid. It is not money until Accounts verifies it.</DialogDescription>
         </DialogHeader>
         <DialogBody>
           <SalesClaimsPanel

@@ -248,12 +248,16 @@ describe('S4 notices: ended mode', () => {
     h.channel.handlers[1]!.onStatus('SUBSCRIBED');
     await vi.advanceTimersByTimeAsync(0);
     expect(h.last()).toMatchObject({ mode: 'live', stale: false });
-    // The 30 s poll is back (read after latestSeq) and no probe timer is left.
-    const before = h.reads.length;
-    await vi.advanceTimersByTimeAsync(NOTICE_POLL_MS);
-    expect(h.reads.slice(before)).toEqual([{ at: expect.any(Number), afterSeq: 7 }]);
+    // Live again: only the 5-minute safety read (speed plan A3), and no probe timer is left.
+    const first = h.reads.length;
     await vi.advanceTimersByTimeAsync(2 * HOUR);
-    expect(h.reads.length).toBe(before + 1 + (2 * HOUR) / NOTICE_POLL_MS);
+    expect(h.reads.slice(first).map((r) => r.afterSeq)).toEqual(Array(24).fill(null));
+    expect(vi.getTimerCount(), 'the one timer of the safety read').toBe(1);
+    const before = h.reads.length;
+    // The link drops: a full catch-up read, then the 30 s poll (read after latestSeq) is back.
+    h.channel.handlers[1]!.onStatus('CHANNEL_ERROR');
+    await vi.advanceTimersByTimeAsync(NOTICE_POLL_MS);
+    expect(h.reads.slice(before).map((r) => r.afterSeq)).toEqual([null, 7]);
     h.live.stop();
   });
 
@@ -324,7 +328,7 @@ describe('S4 notices: ended mode', () => {
 describe('S4 notices: the provider maps a session refusal and exposes the ended state', () => {
   it('read throws NoticeSessionEnded for code session; the state carries sessionEnded from mode ended', () => {
     const src = readFileSync(join(process.cwd(), 'src/views/notices/provider.tsx'), 'utf8');
-    expect(src).toMatch(/if \(r\.code === 'session'\) throw new NoticeSessionEnded\(\);\s*\/\/[^\n]*\n\s*throw new Error\(r\.message\);/);
+    expect(src).toMatch(/if \(r\.code === 'session'\) throw new NoticeSessionEnded\(r\.otherPerson\);\s*\/\/[^\n]*\n\s*throw new Error\(r\.message\);/);
     expect(src).toContain("sessionEnded: s.mode === 'ended',");
     expect(src).toContain('sessionEnded: false,');
   });
@@ -336,7 +340,7 @@ describe('S4 notices: the provider maps a session refusal and exposes the ended 
     const line = src.slice(start, src.indexOf('</p>', start));
     // One status element: the session text replaces the retrying text inside it.
     expect(line.match(/<p /g)).toHaveLength(1);
-    expect(line).toMatch(/\{state\.sessionEnded \? NOTICE_ERROR_TEXT\.session : `\$\{NOTICE_TEXT\.outOfDate\}\. Your work lists and Home counts are not affected\.`\}/);
+    expect(line).toMatch(/\{state\.sessionEnded \? NOTICE_ERROR_TEXT\.session : `\$\{NOTICE_TEXT\.outOfDate\} Your work lists and Home counts are not affected\.`\}/);
     // The spinning refresh icon is only in the not-ended branch.
     expect(line).toMatch(/\{state\.sessionEnded \? \(\s*<TriangleAlert [^>]*\/>\s*\) : \(\s*<RefreshCw [^>]*motion-safe:animate-spin[^>]*\/>\s*\)\}/);
     expect(line.slice(line.indexOf('<TriangleAlert'), line.indexOf('/>', line.indexOf('<TriangleAlert')))).not.toContain('animate-spin');
@@ -560,7 +564,7 @@ describe('S4 notices: the read-ok signal adapter', () => {
   it('the provider posts on every successful read, wires the signal to sessionOk, stops it, and probes on focus and on visible', () => {
     const src = readFileSync(join(process.cwd(), 'src/views/notices/provider.tsx'), 'utf8');
     expect(src).toMatch(/if \(r\.ok\) \{\s*\/\/[^\n]*\n\s*readOk\?\.post\(\);\s*return r\.data;\s*\}/);
-    expect(src).toContain('readOk = startNoticeReadOkSignal(() => handle.sessionOk());');
+    expect(src).toContain('readOk = startNoticeReadOkSignal(() => handle.sessionOk(), undefined, () => handle.news());');
     expect(src).toContain('readOk?.stop();');
     expect(src).toContain('const onFocus = () => handle.focus();');
     expect(src).toMatch(/if \(document\.visibilityState === 'visible'\) handle\.focus\(\);/);

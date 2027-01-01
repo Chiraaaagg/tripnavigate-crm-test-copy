@@ -72,7 +72,7 @@ export async function saveBillFlightsSeparateAction(
   const rpc = asRpcClient(staff.supabase);
   try {
     const result = await billFlightsSeparateSave(rpc, { versionId, expectedRowVersion, separate: raw === 'true' });
-    refreshAfterDraftSave();
+    refreshAfterDraftSave('keep_menu_counts');
     return { ok: true, data: result, message: SAVED };
   } catch (error) {
     if (error instanceof BillCommandError && error.code === 'version_changed') refreshAfterDraftSave();

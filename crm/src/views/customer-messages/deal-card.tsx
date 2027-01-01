@@ -10,7 +10,7 @@ import type { DeskResult } from '@/views/accounts-desk/desk-kit';
 import { whenText } from '@/views/accounts-desk/labels';
 import { CustomerLanguageFields } from './language-fields';
 import { ChannelOffBox, EmailOverrideField, OffReasonField } from './prefs-fields';
-import { CHANNEL_LABEL, PREFS_FIELD, TYPE_LABEL, messageStatusAt, messageStatusWord } from './labels';
+import { CHANNEL_LABEL, PREFS_FIELD, TYPE_LABEL, messageStatusAt, messageStatusShort, messageStatusWord } from './labels';
 import type { CustomerMessageRow, DealCustomerMessages } from './types';
 
 /*
@@ -60,7 +60,7 @@ export function DealCustomerMessagesCard({
     return (
       <Frame description="Could not load">
         <Notice tone="warning" role="status">
-          <p>The customer messages could not be loaded just now. Nothing was changed. Reload the page.</p>
+          <p>Customer messages did not load. Nothing was changed. Reload the page.</p>
         </Notice>
       </Frame>
     );
@@ -68,24 +68,24 @@ export function DealCustomerMessagesCard({
   const d = data;
   const p = d.prefs;
   const last = d.messages[0];
-  const summary = d.messages.length === 0 ? 'No messages yet' : `${d.messages.length} ${d.messages.length === 1 ? 'message' : 'messages'}, latest ${messageStatusWord(last!).label.split(' — ')[0]!.toLowerCase()}`;
+  const summary = d.messages.length === 0 ? 'No messages yet' : `${d.messages.length} ${d.messages.length === 1 ? 'message' : 'messages'}, latest ${messageStatusShort(last!)}`;
   return (
     <Frame description={summary}>
       {!d.contactConfirmed ? (
-        <Notice tone="warning" title="Booking contact not confirmed">
-          <p>No message goes to the customer until the contact on the confirmed booking is marked as checked with the customer. Messages that were due show as skipped below.</p>
+        <Notice tone="warning" title="Contact not confirmed">
+          <p>No message goes until the booking contact is checked with the customer.</p>
         </Notice>
       ) : null}
 
       {p.optedOut ? (
         <Notice tone="warning" title="Customer stopped WhatsApp">
-          <p>The customer replied STOP. No WhatsApp message goes to this number. E-mails still go.</p>
+          <p>Customer replied STOP, so WhatsApp is off and emails still go.</p>
           {d.can.restartWhatsapp ? (
             <div className="pt-1">
               <DialogAction
                 buttonLabel="Restart WhatsApp"
                 title="Restart WhatsApp messages"
-                description="Only when the customer asked you to start WhatsApp messages again. Your reason is saved in the history."
+                description="Only when the customer asked to start WhatsApp messages again. Your reason is saved."
                 primaryLabel="Restart WhatsApp"
                 pendingLabel="Restarting…"
                 action={actions?.restartWhatsapp}
@@ -94,7 +94,7 @@ export function DealCustomerMessagesCard({
                 initialOpen={preview?.restartOpen}
                 initialState={preview?.restartState}
               >
-                <ReasonField id="cmsg-restart-reason" max={300} hint="10 to 300 characters, e.g. who asked and when." defaultValue={preview?.restartReason} />
+                <ReasonField id="cmsg-restart-reason" max={300} hint="10 to 300 characters, such as who asked and when." defaultValue={preview?.restartReason} />
               </DialogAction>
             </div>
           ) : null}
@@ -102,15 +102,15 @@ export function DealCustomerMessagesCard({
       ) : null}
 
       <dl className="m-0 grid grid-cols-1 gap-x-6 gap-y-3 sm:grid-cols-2">
-        <Fact label="WhatsApp" value={p.whatsappMasked ?? 'No number'} state={p.whatsappOff ? 'Off on this Deal' : p.optedOut ? 'Stopped by the customer' : 'On'} on={!p.whatsappOff && !p.optedOut} />
-        <Fact label="E-mail" value={p.emailMasked ?? 'No e-mail address'} state={p.emailOff ? 'Off on this Deal' : 'On'} on={!p.emailOff} />
+        <Fact label="WhatsApp" value={p.whatsappMasked ?? 'No number'} state={p.whatsappOff ? 'Off on this Deal' : p.optedOut ? 'Stopped by customer' : 'On'} on={!p.whatsappOff && !p.optedOut} />
+        <Fact label="Email" value={p.emailMasked ?? 'No email address'} state={p.emailOff ? 'Off on this Deal' : 'On'} on={!p.emailOff} />
       </dl>
 
       {d.can.editPrefs ? (
         <DialogAction
-          buttonLabel="Change contact or channels"
-          title="Contact and channels for this Deal"
-          description="Applies to messages queued from now on. Switching a channel off needs a reason; it is saved in the history."
+          buttonLabel="Change contact"
+          title="Contact and channels"
+          description="Applies to messages from now on. Switching a channel off needs a reason."
           primaryLabel="Save"
           pendingLabel="Saving…"
           action={actions?.setPrefs}
@@ -123,15 +123,15 @@ export function DealCustomerMessagesCard({
             <CustomerLanguageFields idPrefix="cmsg-prefs" defaultSameAsMobile={p.whatsappSameAsMobile ?? true} mobileHint={p.whatsappMasked ? `Number now: ${p.whatsappMasked}` : undefined} />
             <EmailOverrideField id="cmsg-prefs-email" />
             <fieldset className="m-0 flex min-w-0 flex-col gap-2 border-0 p-0">
-              <legend className="mb-1 p-0 text-base font-semibold text-ink">Channels on this Deal</legend>
+              <legend className="mb-1 p-0 text-base font-semibold text-ink">Channels</legend>
               <ChannelOffBox id="cmsg-prefs-wa-off" name={PREFS_FIELD.whatsappOff} defaultChecked={p.whatsappOff} label="Switch WhatsApp off" />
-              <ChannelOffBox id="cmsg-prefs-email-off" name={PREFS_FIELD.emailOff} defaultChecked={p.emailOff} label="Switch e-mail off" />
+              <ChannelOffBox id="cmsg-prefs-email-off" name={PREFS_FIELD.emailOff} defaultChecked={p.emailOff} label="Switch email off" />
             </fieldset>
             <OffReasonField id="cmsg-prefs-reason" />
           </div>
         </DialogAction>
       ) : (
-        <p className="m-0 text-sm text-quiet">Only the Sales owner or the branch Manager can change the contact or channels.</p>
+        <p className="m-0 text-sm text-quiet">Only the Sales owner or Manager can change contact or channels.</p>
       )}
 
       <section aria-labelledby="cmsg-list-heading" className="flex flex-col gap-3">
@@ -139,7 +139,7 @@ export function DealCustomerMessagesCard({
           Messages
         </h3>
         {d.messages.length === 0 ? (
-          <p className="m-0 text-copy">No message for this Deal yet. Messages appear here when the booking is confirmed, a payment is verified, a file is ready and so on — only for the types a Super Admin has switched on.</p>
+          <p className="m-0 text-copy">No message yet, and only switched-on types show here.</p>
         ) : (
           <ul className="m-0 flex list-none flex-col divide-y divide-line p-0">
             {d.messages.map((m) => (
@@ -177,7 +177,7 @@ function MessageLine({ m, dealId, action, state }: { m: CustomerMessageRow; deal
           {word.label}
         </StatusBadge>
         {m.can.resend ? (
-          <CommandButton action={action} fields={{ messageId: m.id, dealId }} label="Send again" pendingLabel="Queuing…" okTitle="Queued" initialState={state} ariaLabel={`Send again: ${TYPE_LABEL[m.type]} by ${CHANNEL_LABEL[m.channel]}`} />
+          <CommandButton action={action} fields={{ messageId: m.id, dealId }} label="Resend" pendingLabel="Sending…" okTitle="Waiting to send" initialState={state} ariaLabel={`Resend ${TYPE_LABEL[m.type]} by ${CHANNEL_LABEL[m.channel]}`} />
         ) : null}
       </div>
     </li>

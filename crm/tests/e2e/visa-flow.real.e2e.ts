@@ -385,7 +385,7 @@ async function selectByText(select: Locator, text: RegExp) {
 }
 /** Appointment table: "Record decision for {name}" menu -> Approved / Rejected / Withdrawn by customer. */
 async function decisionChoice(page: Page, name: string, choice: RegExp) {
-  await page.getByRole('button', { name: `Record decision for ${name}` }).click();
+  await page.getByRole('button', { name: `Save decision for ${name}` }).click();
   await page.getByRole('menuitem', { name: choice }).click();
 }
 /** Appointment table: "Mark as applied for {name}". */
@@ -451,13 +451,14 @@ test.describe('Visa and Passport desk: real end-to-end flow (Visa build)', () =>
         // DC3: the queue has no description; a task nobody holds has one "Take" button that takes it and opens Work.
         await expect(page.locator('main')).not.toContainText('Visa and passport tasks from accepted bookings.');
         const stickerRow = page.getByRole('region', { name: 'Visa and passport tasks' }).getByRole('row').filter({ hasText: b.dealRef }).filter({ hasText: 'France' });
-        await expect(stickerRow).not.toContainText('Take this task');
+        await expect(stickerRow).not.toContainText('Visa takes this task');
+        await expect(stickerRow.getByText('Take task')).toHaveCount(1);
         await stickerRow.getByRole('button', { name: /^Take\b/ }).click();
         await expect.poll(() => taskStatus(b.sticker), { timeout: 30_000 }).toBe('in_progress');
         await expect(page).toHaveURL(new RegExp(`/app/visa/${b.sticker}\\?tab=work$`), { timeout: 30_000 });
         for (const taskId of [b.evisa, b.passport]) {
           await page.goto(taskUrl(taskId, 'details'));
-          await page.getByRole('button', { name: 'Take this task' }).click();
+          await page.getByRole('button', { name: 'Take task' }).click();
           await expect.poll(() => taskStatus(taskId), { timeout: 30_000 }).toBe('in_progress');
         }
         for (const tab of ['details', 'work', 'files', 'history']) {
@@ -466,7 +467,7 @@ test.describe('Visa and Passport desk: real end-to-end flow (Visa build)', () =>
           // DC3 text cuts: no "Internal task" line; Details without the private documents box and with "Company pays".
           await expect(page.locator('main')).not.toContainText('Internal task');
           if (tab === 'details') {
-            await expect(page.locator('main')).not.toContainText('Private applicant documents');
+            await expect(page.locator('main')).not.toContainText('Private passenger documents');
             await expect(page.locator('main')).toContainText('Company pays');
           }
           if (tab === 'history') await expect(page.locator('main')).toContainText('Newest first.');
@@ -474,9 +475,9 @@ test.describe('Visa and Passport desk: real end-to-end flow (Visa build)', () =>
         const M = await signIn(browser, 'manager', secrets.manager);
         contexts.push(M.context);
         await M.page.goto(taskUrl(b.sticker));
-        await expect(M.page.locator('main')).toContainText('View only. The Visa desk does this work.');
-        check('1 · Manager sees no Take or Edit', (await M.page.locator('main').getByRole('button', { name: /^(Take this task|Edit)/ }).count()) === 0, 'read-only');
-        await expect(M.page.locator('main')).toContainText('Passport shown to the assigned executive');
+        await expect(M.page.locator('main')).toContainText('View only. Visa does this work.');
+        check('1 · Manager sees no Take or Edit', (await M.page.locator('main').getByRole('button', { name: /^(Take task|Edit)/ }).count()) === 0, 'read-only');
+        await expect(M.page.locator('main')).toContainText('Passport shown to the colleague who took the task');
         await a11y(M.page, 'Manager task view');
       });
 
@@ -545,7 +546,7 @@ test.describe('Visa and Passport desk: real end-to-end flow (Visa build)', () =>
         const appt = page.getByRole('region', { name: /^Appointment/ }).first();
         for (const name of ['Synthetic Visa One', 'Synthetic Visa Two', 'Synthetic Visa Three']) await apptRow(page, name).getByRole('checkbox').check();
         await expect(appt).toContainText(/3 of \d selected/);
-        const confirm = page.getByRole('button', { name: 'Confirm applied' }).first();
+        const confirm = page.getByRole('button', { name: 'Mark as applied' }).first();
         await confirm.click();
         const d = dialog(page);
         const refs = d.getByLabel(/Reference/);
@@ -554,13 +555,13 @@ test.describe('Visa and Passport desk: real end-to-end flow (Visa build)', () =>
         // First passenger's fees fill the empty boxes below (never split).
         check('2b · fees copied down', (await d.getByLabel(/Government fee/).nth(2).inputValue()).replace(/[^\d]/g, '').startsWith('6500'), 'copied');
         await selectByText(d.getByLabel('Paid by'), /Company/);
-        await selectByText(d.getByLabel('How it was paid'), /UPI/i);
+        await selectByText(d.getByLabel('Payment mode'), /UPI/i);
         await d.getByLabel(/receipt/i).first().setInputFiles(pdf('club-receipt'));
         // DC3: no "Passport taken from the customer" tick and no Accounts review note.
         await expect(d).not.toContainText(/Passports? taken from the customers?/);
         await expect(d).not.toContainText('Accounts');
         await a11y(page, 'Confirm applied popup', { include: '[role="dialog"]' });
-        await d.getByRole('button', { name: 'Confirm applied' }).click();
+        await d.getByRole('button', { name: 'Mark as applied' }).click();
         await expect.poll(async () => (await apps(b.sticker)).filter((a) => a.state === 'decision_pending').length, { timeout: 30_000 }).toBe(3);
         const club = await q<{ n: number; clubs: number }>('select count(*)::int as n, count(distinct club_id)::int as clubs from public.visa_applications where task_id = $1 and club_id is not null', [b.sticker]);
         check('2b · one club of three', club[0]!.n === 3 && club[0]!.clubs === 1, JSON.stringify(club[0]));
@@ -583,7 +584,7 @@ test.describe('Visa and Passport desk: real end-to-end flow (Visa build)', () =>
         await one.getByLabel(/Reference/).first().fill(`VFS-E2E-${stamp}-4`);
         await one.getByLabel(/Government fee/).first().fill('3,250');
         await selectByText(one.getByLabel('Paid by'), /Company/);
-        await selectByText(one.getByLabel('How it was paid'), /UPI/i);
+        await selectByText(one.getByLabel('Payment mode'), /UPI/i);
         await a11y(page, 'Mark as applied popup', { include: '[role="dialog"]' });
         await one.getByRole('button', { name: /Save as applied/ }).click();
         const four = async () => (await q<{ expense_status: string }>(`select e.expense_status from public.department_cost_entries e join public.visa_applications a on a.id = e.application_id
@@ -593,8 +594,8 @@ test.describe('Visa and Passport desk: real end-to-end flow (Visa build)', () =>
         await page.reload();
         const main = page.locator('main');
         await expect(main.getByRole('region', { name: /^Appointment/ }).first()).toBeVisible();
-        await expect(main.getByRole('button', { name: /^(Send fee to Accounts|Fix fee)/ })).toHaveCount(0);
-        await expect(main).not.toContainText('waiting for a receipt');
+        await expect(main.getByRole('button', { name: /^(Send (fee )?to Accounts|Fix fee)/ })).toHaveCount(0);
+        await expect(main).not.toContainText('waiting for receipt');
         await expect(main.getByRole('columnheader', { name: 'Accounts status' })).toHaveCount(0);
         check('2b · the draft fee stays as recorded', (await four()) === 'draft', String(await four()));
       });
@@ -606,7 +607,7 @@ test.describe('Visa and Passport desk: real end-to-end flow (Visa build)', () =>
           await decisionChoice(page, name, /Approved/);
           const d = dialog(page);
           await d.getByLabel(/Proof|visa document/i).first().setInputFiles(pdf(`visa-${name.replace(/\s/g, '')}`));
-          await selectByText(d.getByLabel('How the passport goes back'), method);
+          await selectByText(d.getByLabel('Passport handover'), method);
           if (courier) await d.getByLabel('Courier number').fill(courier);
           await d.getByRole('button', { name: 'Save approval' }).click();
           await expect(d).toBeHidden({ timeout: 30_000 });
@@ -621,7 +622,7 @@ test.describe('Visa and Passport desk: real end-to-end flow (Visa build)', () =>
         const r = dialog(page);
         await r.getByLabel(/Reason/).first().fill('Synthetic refusal: bank statement too short');
         await r.getByLabel('Refusal letter').setInputFiles(pdf('refusal'));
-        await selectByText(r.getByLabel('How the passport goes back'), /office/i);
+        await selectByText(r.getByLabel('Passport handover'), /office/i);
         await a11y(page, 'Reject popup', { include: '[role="dialog"]' });
         await r.getByRole('button', { name: 'Save rejection' }).click();
         await expect.poll(async () => (await current(b.sticker, 3)).state, { timeout: 30_000 }).toBe('refused');
@@ -633,7 +634,7 @@ test.describe('Visa and Passport desk: real end-to-end flow (Visa build)', () =>
         // Apply again -> new application -> applied -> approved -> not with us.
         await page.reload();
         await page.getByRole('button', { name: 'Apply again for Synthetic Visa Three' }).click();
-        await dialog(page).getByRole('button', { name: 'Start a new application' }).click();
+        await dialog(page).getByRole('button', { name: 'Start new application' }).click();
         await expect.poll(async () => (await apps(b.sticker)).filter((a) => a.traveller_seq === 3).length, { timeout: 30_000 }).toBe(2);
         await expect(page.locator('main')).toContainText('Second application');
         const second = await current(b.sticker, 3);
@@ -662,24 +663,24 @@ test.describe('Visa and Passport desk: real end-to-end flow (Visa build)', () =>
           await expect(row.getByRole('button', { name: /^Edit/ })).toBeVisible({ timeout: 30_000 });
         }
         for (const name of ['Synthetic Visa One', 'Synthetic Visa Two']) await apptRow(page, name).getByRole('checkbox').check();
-        await page.getByRole('button', { name: 'Confirm applied' }).first().click();
+        await page.getByRole('button', { name: 'Mark as applied' }).first().click();
         const d = dialog(page);
         const refs = d.getByLabel(/Reference/);
         for (let i = 0; i < 2; i += 1) await refs.nth(i).fill(`VFS-E2E-${stamp}-E${i + 1}`);
         await d.getByLabel(/Government fee/).first().fill('4,000');
         await selectByText(d.getByLabel('Paid by'), /Company/);
-        await selectByText(d.getByLabel('How it was paid'), /UPI/i);
+        await selectByText(d.getByLabel('Payment mode'), /UPI/i);
         await d.getByLabel(/receipt/i).first().setInputFiles(pdf('evisa-receipt'));
-        await d.getByRole('button', { name: 'Confirm applied' }).click();
+        await d.getByRole('button', { name: 'Mark as applied' }).click();
         await expect.poll(async () => (await apps(b.evisa)).filter((a) => a.state === 'decision_pending').length, { timeout: 30_000 }).toBe(2);
         // Approve traveller 1 with the typed e-mail (empty by default, QB2).
         await page.reload();
         await decisionChoice(page, 'Synthetic Visa One', /Approved/);
         const ap = dialog(page);
-        await expect(ap.getByLabel('Customer e-mail')).toHaveValue('');
+        await expect(ap.getByLabel('Customer email')).toHaveValue('');
         await expect(ap).toContainText('Record where you sent the e-visa. The CRM does not send it.');
         await ap.getByLabel(/Proof|visa document/i).first().setInputFiles(pdf('evisa'));
-        await ap.getByLabel('Customer e-mail').fill(EVISA_EMAIL);
+        await ap.getByLabel('Customer email').fill(EVISA_EMAIL);
         await a11y(page, 'Approve e-visa popup', { include: '[role="dialog"]' });
         await ap.getByRole('button', { name: 'Save approval' }).click();
         await expect.poll(async () => (await current(b.evisa, 1)).closed_reason, { timeout: 30_000 }).toBe('evisa_sent');
@@ -693,7 +694,7 @@ test.describe('Visa and Passport desk: real end-to-end flow (Visa build)', () =>
         await w.getByLabel('Reason').fill('Synthetic: the customer is not travelling');
         // DC3 (owner, 24 November 2026): no "customer has been told" tick; saving records it.
         await expect(w.getByRole('checkbox')).toHaveCount(0);
-        await expect(w).toContainText('Saving closes this passenger and records that the customer was told.');
+        await expect(w).toContainText('Saving closes this passenger and marks the customer told.');
         await a11y(page, 'Withdraw popup', { include: '[role="dialog"]' });
         await w.getByRole('button', { name: 'Save withdrawal' }).click();
         await expect.poll(async () => (await current(b.evisa, 3)).closed_reason, { timeout: 30_000 }).toBe('customer_informed');
@@ -704,14 +705,14 @@ test.describe('Visa and Passport desk: real end-to-end flow (Visa build)', () =>
         await asUser(USERS.accA.id, 'select public.expense_record_return($1, $2, $3, $4) as r', [fee.id, fee.row_version, 'Synthetic: receipt shows another amount', randomUUID()]);
         await page.reload();
         await expect(page.locator('main').getByRole('region', { name: /^Appointment/ }).first()).toBeVisible();
-        await expect(page.locator('main').getByRole('button', { name: /^(Fix fee|Send fee to Accounts)/ })).toHaveCount(0);
+        await expect(page.locator('main').getByRole('button', { name: /^(Fix fee|Send (fee )?to Accounts)/ })).toHaveCount(0);
         await expect(page.locator('main')).not.toContainText('Synthetic: receipt shows another amount');
-        await expect(page.locator('main')).not.toContainText(/Accounts returned/);
+        await expect(page.locator('main')).not.toContainText(/Accounts returned|returned by Accounts/);
         // Traveller 2: approve too (keeps the task moving; e-visa closes at once).
         await page.reload();
         await decisionChoice(page, 'Synthetic Visa Two', /Approved/);
         await dialog(page).getByLabel(/Proof|visa document/i).first().setInputFiles(pdf('evisa-2'));
-        await dialog(page).getByLabel('Customer e-mail').fill(EVISA_EMAIL);
+        await dialog(page).getByLabel('Customer email').fill(EVISA_EMAIL);
         await dialog(page).getByRole('button', { name: 'Save approval' }).click();
         await expect.poll(() => taskStatus(b.evisa), { timeout: 30_000 }).toBe('completed');
       });
@@ -728,20 +729,20 @@ test.describe('Visa and Passport desk: real end-to-end flow (Visa build)', () =>
         const page = V.page;
         await page.goto(taskUrl(b.sticker));
         const card = page.getByRole('region', { name: 'Payments made' });
-        await expect(card).toContainText('Fees for all travellers');
+        await expect(card).toContainText('Fees, all passengers');
         // The card comes after the passenger tables and before the costs card.
         const order = await page.locator('main').evaluate((main) => {
           const headings = [...main.querySelectorAll('h2, h3')].map((h) => h.textContent?.trim() ?? '');
           const at = (t: string) => headings.findIndex((h) => h.startsWith(t));
-          return [at('Passengers and documents'), at('Appointment'), at('Payments made'), at('Visa costs per traveller')];
+          return [at('Passengers and documents'), at('Appointment'), at('Payments made'), at('Visa costs')];
         });
         check('3b · Payments made after the passenger tables, before the costs', order.every((i) => i >= 0) && [...order].sort((x, y) => x - y).join() === order.join(), order.join(','));
-        await card.getByRole('button', { name: 'Record a payment made' }).click();
-        const drawer = page.getByRole('dialog', { name: 'Record a payment made' });
+        await card.getByRole('button', { name: 'Record payment made' }).click();
+        const drawer = page.getByRole('dialog', { name: 'Record payment made' });
         await expect(drawer).toContainText(`Visa · ${b.dealRef}`);
         // Visa has no supplier list: "Paid to" asks for a typed name.
         await expect(drawer.getByLabel('Paid to').locator('option')).toHaveCount(1);
-        await drawer.getByLabel('Name, if not in the list').fill('E2E Synthetic Visa Centre');
+        await drawer.getByLabel('Name (if not listed)').fill('E2E Synthetic Visa Centre');
         await drawer.getByLabel('Amount (₹)').fill('5000');
         await drawer.getByLabel('Paid on').fill(istToday(-1));
         await drawer.getByLabel('How it was paid').selectOption({ label: 'UPI' });
@@ -794,8 +795,8 @@ test.describe('Visa and Passport desk: real end-to-end flow (Visa build)', () =>
         await expect.poll(async () => (await current(b.passport, 1)).state, { timeout: 30_000 }).toBe('decision_pending');
         await page.reload();
         await decisionChoice(page, 'Synthetic Visa One', /Approved/);
-        await dialog(page).getByLabel('Proof of the passport').setInputFiles(pdf('passport-issued'));
-        await selectByText(dialog(page).getByLabel('How the passport goes back'), /executive/i);
+        await dialog(page).getByLabel('Passport proof').setInputFiles(pdf('passport-issued'));
+        await selectByText(dialog(page).getByLabel('Passport handover'), /executive/i);
         await dialog(page).getByRole('button', { name: 'Save approval' }).click();
         await expect.poll(async () => (await current(b.passport, 1)).state, { timeout: 30_000 }).toBe('issued');
         await page.reload();
@@ -818,15 +819,15 @@ test.describe('Visa and Passport desk: real end-to-end flow (Visa build)', () =>
         const notices = await q<{ n: number }>('select count(*)::int as n from public.visa_result_notices where deal_id = $1', [b.dealId]);
         check('5 · one notice per outcome', notices[0]!.n === 6, `${notices[0]!.n} notices (sticker 1,2 approved, 3 rejected; e-visa 1,2; passport 1)`);
         await a11y(SO.page, 'Deal visa card', { shotName: 'deal-visa-card' });
-        while ((await card.getByRole('button', { name: 'OK, seen' }).count()) > 0) {
-          await card.getByRole('button', { name: 'OK, seen' }).first().click();
+        while ((await card.getByRole('button', { name: 'Mark seen' }).count()) > 0) {
+          await card.getByRole('button', { name: 'Mark seen' }).first().click();
           await SO.page.waitForTimeout(500);
         }
         await expect.poll(async () => (await q<{ n: number }>('select count(*)::int as n from public.visa_result_notices where deal_id = $1 and seen_at is null', [b.dealId]))[0]!.n,
           { timeout: 30_000 }).toBe(0);
         await SO.page.goto(`/app/deals/${b.dealId}?tab=history`);
         await expect(SO.page.locator('main')).toContainText('Visa and passport');
-        await expect(SO.page.locator('main')).toContainText(/Applied together: 3 travellers/);
+        await expect(SO.page.locator('main')).toContainText(/Applied together: 3 passengers/);
         const S2 = await signIn(browser, 'sales2', secrets.sales2);
         contexts.push(S2.context);
         await S2.page.goto('/app');
@@ -869,12 +870,12 @@ test.describe('Visa and Passport desk: real end-to-end flow (Visa build)', () =>
         const page = V.page;
         await page.goto(taskUrl(b.sticker));
         await expect(page.locator('main')).toContainText(/Booking version 2 changed this task/);
-        await expect(page.locator('main')).toContainText('Traveller changed');
+        await expect(page.locator('main')).toContainText('Passenger changed');
         await a11y(page, 'Booking changes banner');
         // DC3 lead round 2 (owner, 3 December 2026): "OK, checked" shows only on the renamed traveller (traveller_changed
         // hold). The desk presses it on screen; this clears the hold through the real server action.
-        await expect(page.locator('main')).toContainText('Check the documents before applying.');
-        const okChecked = page.locator('main').getByRole('button', { name: /^OK, checked/ });
+        await expect(page.locator('main')).toContainText('so check documents first.');
+        const okChecked = page.locator('main').getByRole('button', { name: /^Mark checked/ });
         await expect(okChecked).toHaveCount(1);
         await okChecked.click();
         await expect.poll(async () => (await q<{ s: string }>('select traveller_name_snapshot as s from public.visa_applications where task_id = $1 and traveller_seq = 3 and superseded_at is null', [b.sticker]))[0]?.s,
@@ -883,10 +884,10 @@ test.describe('Visa and Passport desk: real end-to-end flow (Visa build)', () =>
         // traveller 4 (applied) and of the added traveller 5 are withdrawn with the customer told.
         await page.reload();
         // The hold is cleared, so the button is gone again.
-        await expect(page.locator('main').getByRole('button', { name: /OK, checked/ })).toHaveCount(0);
+        await expect(page.locator('main').getByRole('button', { name: /Mark checked/ })).toHaveCount(0);
         await decisionChoice(page, 'Synthetic Visa Third', /Approved/);
         await dialog(page).getByLabel(/Proof|visa document/i).first().setInputFiles(pdf('visa-3b'));
-        await selectByText(dialog(page).getByLabel('How the passport goes back'), /not with us/i);
+        await selectByText(dialog(page).getByLabel('Passport handover'), /not with us/i);
         await dialog(page).getByRole('button', { name: 'Save approval' }).click();
         await expect.poll(async () => (await current(b.sticker, 3)).closed_reason, { timeout: 30_000 }).toBe('not_with_us');
         const ws = await asUser<{ applicants: Array<{ applicationId: string; seq: number; rowVersion: number; closed: unknown }> }>(USERS.visaA.id,

@@ -7,9 +7,9 @@ import { signOutAction } from '@/modules/identity/server/actions';
 import { CopyCodeButton, RegisterRecoveryFactorForm } from './recovery-forms';
 
 const STEPS = [
-  'Administrator starts recovery',
+  'Super Admin starts authenticator reset',
   'Set up a new authenticator',
-  'Read your code to the administrator',
+  'Read your code to the Super Admin',
   'Sign in again with the new authenticator',
 ] as const;
 
@@ -25,7 +25,7 @@ const STEP_FOR: Record<OwnRecoveryView['status'], number> = {
 function RecoverySteps({ status }: { status: OwnRecoveryView['status'] }) {
   const current = STEP_FOR[status];
   return (
-    <ol className="step-indicator" aria-label="Recovery progress">
+    <ol className="step-indicator" aria-label="Reset progress">
       {STEPS.map((label, i) => {
         const state = i < current || status === 'completed' ? 'done' : i === current ? 'current' : 'todo';
         return (
@@ -57,7 +57,7 @@ function SignOutButton() {
 }
 
 const BLOCKED_NOTE =
-  'While recovery is open, this account cannot see or change CRM data on any device, including sessions that were open before recovery started.';
+  'While authenticator reset is open, this account cannot use the CRM on any device.';
 
 /** What a staff member under authenticator recovery sees, by case status. */
 export function AccountRecoveryView({
@@ -70,10 +70,10 @@ export function AccountRecoveryView({
 }) {
   if (!recovery) {
     return (
-      <AuthCard title="No authenticator recovery in progress">
-        <p>Your account is not under authenticator recovery.</p>
+      <AuthCard title="No authenticator reset">
+        <p>Your account is not under authenticator reset.</p>
         <Link className="button" href="/app">
-          Go to the CRM home page
+          Go to Home
         </Link>
         <SignOutButton />
       </AuthCard>
@@ -84,13 +84,13 @@ export function AccountRecoveryView({
     case 'provider_pending':
     case 'provider_failed':
       return (
-        <AuthCard title="Authenticator recovery in progress">
+        <AuthCard title="Authenticator reset">
           <RecoverySteps status={recovery.status} />
           <div className="message info" role="status">
-            Your administrator has started recovery. Wait for them to finish.
+            Your Super Admin started the reset. Wait for them to finish.
           </div>
           <p>{BLOCKED_NOTE}</p>
-          <p>Your administrator will tell you when to sign in again and set up a new authenticator app.</p>
+          <p>Your Super Admin will tell you when to sign in again.</p>
           <SignOutButton />
         </AuthCard>
       );
@@ -99,15 +99,15 @@ export function AccountRecoveryView({
         <AuthCard title="Set up a new authenticator">
           <RecoverySteps status={recovery.status} />
           <div className="message info" role="status">
-            Your old authenticator has been removed. Set up a new authenticator app to continue recovery.
+            Old authenticator removed. Set up a new one.
           </div>
           <p>{BLOCKED_NOTE}</p>
           <ol className="steps">
             <li>
-              <Link href="/mfa/enroll">Set up a new authenticator app</Link>.
+              <Link href="/mfa/enroll">Set up authenticator</Link>.
             </li>
             <li>Come back to this page and get your confirmation code.</li>
-            <li>Read the code to your administrator over the channel you agreed with them.</li>
+            <li>Read the code to your Super Admin in the way you agreed.</li>
           </ol>
           <RegisterRecoveryFactorForm caseId={recovery.caseId} initialState={registerInitialState} />
           <SignOutButton />
@@ -115,7 +115,7 @@ export function AccountRecoveryView({
       );
     case 'awaiting_admin_confirmation':
       return (
-        <AuthCard title="Read this code to your administrator">
+        <AuthCard title="Read code aloud">
           <RecoverySteps status={recovery.status} />
           {recovery.confirmationCode ? (
             <>
@@ -126,19 +126,18 @@ export function AccountRecoveryView({
               <CopyCodeButton code={recovery.confirmationCode} />
               <ol className="steps">
                 <li>
-                  Contact your administrator over the channel you agreed with them (for example in person or by a phone
-                  number they already know). Do not send the code by email or chat.
+                  Contact your Super Admin in the way you agreed. Do not send the code by email or chat.
                 </li>
-                <li>Read the code to them. They will check it and confirm your identity.</li>
+                <li>Read the code to them so they can check who you are.</li>
                 <li>
-                  When they have confirmed, sign out and sign in again with your password and your new authenticator
-                  app. Confirming ends every earlier session, including this one.
+                  After that, sign in again with your password and new authenticator. This ends every earlier session,
+                  including this one.
                 </li>
               </ol>
             </>
           ) : (
             <div className="message info" role="status">
-              Your confirmation code is shown on the device where you set up the new authenticator.
+              Your code is on the device with the new authenticator.
             </div>
           )}
           <p>{BLOCKED_NOTE}</p>
@@ -147,19 +146,18 @@ export function AccountRecoveryView({
       );
     case 'completed':
       return (
-        <AuthCard title="Recovery complete">
+        <AuthCard title="Reset complete">
           <RecoverySteps status={recovery.status} />
           <div className="message success" role="status">
-            Your administrator has confirmed your identity. For security, every earlier session has ended.
+            Identity confirmed. Earlier sessions ended.
           </div>
-          <p>Sign in again with your password and your new authenticator app to continue.</p>
+          <p>Sign in again with your password and new authenticator.</p>
           <p className="hint">
-            Your administrator must also finish removing your old authenticators. If you still cannot get in after
-            signing in again, ask them to check that step.
+            If sign-in still fails, ask your Super Admin to remove old authenticators.
           </p>
           <PushSignOutForm action={signOutAction}>
             <button type="submit" className="button">
-              Sign out and sign in again
+              Sign in again
             </button>
           </PushSignOutForm>
         </AuthCard>

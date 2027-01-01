@@ -27,8 +27,8 @@ const DOC_MAX_BYTES = 4 * 1024 * 1024;
 const BUSINESS_DOCS_MAX = 3;
 
 const TEXT = {
-  searchUnavailable: 'Customers cannot be searched right now. Enter the Bill To details by hand.',
-  pickUnavailable: 'This customer cannot be opened right now. Search again or enter the Bill To details by hand.',
+  searchUnavailable: 'Customers cannot be searched right now. Type the Bill To details by hand.',
+  pickUnavailable: 'This customer cannot be opened now. Search again or type the Bill To details.',
   added: 'Customer added. Accounts checks new customers before use.',
   docTooBig: 'is over 4 MB',
   docBadType: 'is not a PDF, JPG, PNG or WebP file',
@@ -98,11 +98,11 @@ function chosenFiles(formData: FormData, type: 'personal' | 'business'): ChosenF
   const out: ChosenFile[] = [];
   if (type === 'personal') {
     const f = formData.get(PARTY_FIELD.idFile);
-    if (f instanceof File && f.size > 0) out.push({ file: f, kind: 'id_proof', consent: formData.get(PARTY_FIELD.idConsent) === 'on', label: 'The ID file' });
+    if (f instanceof File && f.size > 0) out.push({ file: f, kind: 'id_proof', consent: formData.get(PARTY_FIELD.idConsent) === 'on', label: 'ID file' });
   } else {
     const docs = formData.getAll(PARTY_FIELD.documents).filter((f): f is File => f instanceof File && f.size > 0);
     if (docs.length > BUSINESS_DOCS_MAX) return { field: PARTY_FIELD.documents };
-    docs.forEach((file, i) => out.push({ file, kind: 'other', consent: false, label: docs.length === 1 ? 'The document' : `Document ${i + 1}` }));
+    docs.forEach((file, i) => out.push({ file, kind: 'other', consent: false, label: docs.length === 1 ? 'Document' : `Document ${i + 1}` }));
   }
   return out;
 }
@@ -123,7 +123,7 @@ export async function createPartyAction(_prev: VnResult<{ party: PartyOption }> 
   const bad = [...(dealId ? [] : [PARTY_FIELD.dealId]), ...(requestId ? [] : [PARTY_FIELD.requestId]), ...(parsed.ok ? [] : parsed.fields)];
   if (!parsed.ok || bad.length > 0) return vnFail('invalid_input', bad);
   const files = chosenFiles(formData, parsed.fields.partyType);
-  if (!Array.isArray(files)) return vnFail('invalid_input', [files.field], 'Attach at most 3 documents. Nothing was saved.');
+  if (!Array.isArray(files)) return vnFail('invalid_input', [files.field], 'Upload 3 documents at most. Nothing was saved.');
   // Check every file before anything is written (a refused file leaves the typed details on screen).
   const checked = [];
   for (const f of files) {
@@ -185,6 +185,6 @@ export async function createPartyAction(_prev: VnResult<{ party: PartyOption }> 
   }
   revalidatePath('/app/accounts/customers');
   if (!party) return vnFail('not_found', undefined, 'Customer added, but it could not be shown here. Search for it by name.');
-  const docWords = failed.length > 0 ? ` ${failed.join(' and ')} ${TEXT.docFailed}; the customer was added without ${failed.length === 1 ? 'it' : 'them'}.` : '';
+  const docWords = failed.length > 0 ? ` ${failed.join(' and ')} ${TEXT.docFailed}. The customer was added without ${failed.length === 1 ? 'it' : 'them'}.` : '';
   return { ok: true, data: { party }, message: `${TEXT.added}${docWords}` };
 }

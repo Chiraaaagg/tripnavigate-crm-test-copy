@@ -56,7 +56,7 @@ export const FARE_PAYMENT_WHY = PA_FLIGHT_TEXT.whyPayment;
 
 function whyTexts(ws: FlightWorkspace): Record<string, string> {
   const flights = ws.flights;
-  const name = (seq: number) => flights.flatMap((f) => f.travellers).find((t) => t.seq === seq)?.fullName ?? `Traveller ${seq}`;
+  const name = (seq: number) => flights.flatMap((f) => f.travellers).find((t) => t.seq === seq)?.fullName ?? `Passenger ${seq}`;
   const pendingPairs = flights.flatMap((f) =>
     f.sectors
       .filter((s) => s.displayState === 'active')
@@ -67,24 +67,24 @@ function whyTexts(ws: FlightWorkspace): Record<string, string> {
   const changedNames = flights.flatMap((f) => f.sectors.flatMap((s) => s.travellers.filter((t) => t.ticket?.travellerChanged).map((t) => name(t.seq))));
   return {
     booking_changed: `Sales sent a new booking for ${flights.filter((f) => f.bookingChanged).map((f) => f.title).join(', ') || 'a flight'}. Review it.`,
-    travellers_unnamed: `${plural(flights.reduce((n, f) => n + f.unnamedCount, 0), 'traveller')} not named yet. Sales has been told.`,
-    traveller_without_flight: `Not on a flight yet: ${without.join(', ') || 'a traveller'}.`,
+    travellers_unnamed: `${plural(flights.reduce((n, f) => n + f.unnamedCount, 0), 'passenger')} not named yet. Sales has been told.`,
+    traveller_without_flight: `Not on a flight yet: ${without.join(', ') || 'a passenger'}.`,
     change_pending: pending.length ? pending.map((c) => `${c.deciderKind === 'flight_owner' ? 'You' : (c.deciderName ?? (c.deciderKind === 'sales_owner' ? 'Sales' : 'The Manager'))} still has to decide change ${c.changeNo}`).join('; ') + '.' : 'A change is waiting for a decision.',
-    tickets_pending: pendingPairs.length ? `Still pending: ${pendingPairs.slice(0, 6).join(', ')}${pendingPairs.length > 6 ? ` and ${pendingPairs.length - 6} more` : ''}.` : 'Every flight needs its travellers ticketed.',
-    traveller_changed: `${[...new Set(changedNames)].join(', ') || 'A traveller'} changed in the booking after ticketing. Correct the ticket.`,
+    tickets_pending: pendingPairs.length ? `Still waiting: ${pendingPairs.slice(0, 6).join(', ')}${pendingPairs.length > 6 ? ` and ${pendingPairs.length - 6} more` : ''}.` : 'Every flight needs its passengers ticketed.',
+    traveller_changed: `${[...new Set(changedNames)].join(', ') || 'A passenger'} changed in the booking after ticketing. Correct the ticket.`,
     fare_approval_pending: 'The Manager still has to approve the fares.',
     // DC3: one payment made on the Deal counts. PA item 24: it is recorded under "Fare payment" in this card.
     payment_missing: FARE_PAYMENT_WHY,
     payment_returned: FARE_PAYMENT_WHY,
-    eticket_missing: 'Attach the issued e-tickets.',
+    eticket_missing: 'Upload the issued e-tickets.',
   };
 }
 
 /** The short word for each open item on the "Still to do" line (fixes-desks: "Still to do: PNR, e-ticket, fare payment."). */
 const TODO_WORD: Record<string, string> = {
   booking_changed: 'booking change',
-  travellers_unnamed: 'traveller names',
-  traveller_without_flight: 'travellers without a flight',
+  travellers_unnamed: 'passenger names',
+  traveller_without_flight: 'passengers without a flight',
   change_pending: 'change decision',
   tickets_pending: 'tickets',
   traveller_changed: 'ticket names',
@@ -173,8 +173,8 @@ export function FinishCard({
               </h3>
               <StatList>
                 <StatItem label="Tickets confirmed" value={String(confirmed)} />
-                <StatItem label="Tickets pending" value={String(Math.max(0, required - confirmed))} />
-                <StatItem label="E-tickets attached" value={String(ws.eTickets.length)} />
+                <StatItem label="Tickets not confirmed" value={String(Math.max(0, required - confirmed))} />
+                <StatItem label="E-tickets uploaded" value={String(ws.eTickets.length)} />
               </StatList>
               <ETicketSection ws={ws} actions={actions} eTicketBase={eTicketBase} />
             </section>
@@ -184,7 +184,7 @@ export function FinishCard({
             <Notice tone="success" title="Done · ticket issued">
               <p>
                 {ws.completedAt ? `Marked done ${formatIst(ws.completedAt)}` : 'Marked done'}
-                {ws.completedByName ? ` by ${ws.completedByName}` : ''}. Ticket details stay correctable with a reason.
+                {ws.completedByName ? ` by ${ws.completedByName}` : ''}. Ticket details can be corrected with a reason.
               </p>
             </Notice>
           ) : ws.canWork ? (
@@ -257,20 +257,20 @@ function ETicketSection({ ws, actions, eTicketBase }: { ws: FlightWorkspace; act
           ))}
         </ul>
       ) : (
-        <p className="m-0 text-sm text-quiet">No e-ticket attached yet.</p>
+        <p className="m-0 text-sm text-quiet">No e-ticket uploaded yet.</p>
       )}
       {ws.canUploadETicket ? (
         <div className="flex flex-col gap-2">
           <label htmlFor={`${base}-file`} className="text-sm font-semibold text-ink">
-            Attach e-tickets
+            Upload e-tickets
           </label>
           <input id={`${base}-file`} ref={file} type="file" multiple accept={E_TICKET_ACCEPT} aria-describedby={`${base}-hint`} className="text-sm" />
           <p id={`${base}-hint`} className="m-0 text-sm text-quiet">
-            One or more PDF, JPG, PNG or WebP files. Maximum 4 MB per file.
+            PDF, JPG, PNG or WebP files, up to 4 MB each.
           </p>
           <div>
             <Button variant="secondary" size="sm" onClick={send} aria-disabled={pending || undefined}>
-              {pending ? 'Attaching…' : 'Attach selected files'}
+              {pending ? 'Uploading…' : 'Upload selected files'}
             </Button>
           </div>
           <div role="status" aria-live="polite">
@@ -279,7 +279,7 @@ function ETicketSection({ ws, actions, eTicketBase }: { ws: FlightWorkspace; act
                 {results.map((r, i) => (
                   <li key={i} className={r.state.ok ? 'text-ink' : 'font-medium text-status-danger'}>
                     {r.name ? `${r.name}: ` : ''}
-                    {r.state.ok ? 'attached. Reload to see it in the list.' : messageOf(r.state)}
+                    {r.state.ok ? 'uploaded. Reload to see it in the list.' : messageOf(r.state)}
                   </li>
                 ))}
               </ul>

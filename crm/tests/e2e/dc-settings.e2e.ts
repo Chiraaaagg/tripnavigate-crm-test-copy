@@ -33,7 +33,7 @@ cspSuite('Declutter Settings and bell: production style policy', STATES);
 // Issues batch 6 (contract section 9): Settings › Accounts (with the Bills block) is open again.
 const AREAS = ['Overview', 'People and access', 'Company and branches', 'Money rules', 'Accounts', 'Bitrix connection', 'Features', 'Customer messages', 'Imports', 'System health'];
 const DC_ROWS = [
-  ['package_single_approval', 'One approval per package'],
+  ['package_single_approval', 'One package approval'],
   ['payments_tracking', 'Payments made tracking'],
   ['receipt_one_person', 'One-person payment check'],
   // Issues batch 3 (contract 8.7).
@@ -79,18 +79,18 @@ test.describe('Money rules', () => {
       await expect(main, gone).not.toContainText(gone);
     }
     await expect(main.locator('a[href^="/app/accounts/destinations"]')).toHaveCount(0);
-    await expect(main.getByRole('button', { name: 'Change the policy' })).toBeVisible();
+    await expect(main.getByRole('button', { name: 'Change rules' })).toBeVisible();
   });
 
   test('the change dialog asks for the three limits, the date and a reason; deposit days and the daily count go unchanged as hidden fields', async ({ page }) => {
     await open(page, 'dc-settings-money-rules-edit');
     await waitForHydration(page);
-    const dialog = page.getByRole('dialog', { name: 'Change the policy' });
+    const dialog = page.getByRole('dialog', { name: 'Change rules' });
     await expect(dialog).toBeVisible();
     await expect(dialog.getByLabel('Largest single receipt (₹)')).toBeVisible();
     await expect(dialog.getByLabel('Cash per payer per day (₹)')).toBeVisible();
     await expect(dialog.getByLabel('Cash per trip (₹)')).toBeVisible();
-    await expect(dialog.getByLabel('Reason for the change')).toHaveAttribute('aria-invalid', 'true');
+    await expect(dialog.getByLabel('Reason for change')).toHaveAttribute('aria-invalid', 'true');
     await expect(dialog).not.toContainText('Days to deposit cash');
     await expect(dialog).not.toContainText('Daily cash count');
     await expect(dialog.getByRole('checkbox')).toHaveCount(0);
@@ -100,8 +100,8 @@ test.describe('Money rules', () => {
 
   test('read only: no Change, the reason who may change it', async ({ page }) => {
     await open(page, 'dc-settings-money-rules-read-only');
-    await expect(page.locator('main').getByRole('button', { name: 'Change the policy' })).toHaveCount(0);
-    await expect(page.locator('main')).toContainText('You can read this policy but not change it.');
+    await expect(page.locator('main').getByRole('button', { name: 'Change rules' })).toHaveCount(0);
+    await expect(page.locator('main')).toContainText('You can read these rules but not change them.');
   });
 });
 
@@ -115,18 +115,18 @@ test.describe('Features: the three change-over switches', () => {
       await expect(row, key).toContainText(title);
       await expect(row.getByRole('button', { name: `Change ${title}` }), key).toBeEnabled();
     }
-    await expect(page.locator('[data-slot="setting-row"][data-key="package_single_approval"]')).toContainText('State: On');
-    await expect(page.locator('[data-slot="setting-row"][data-key="payments_tracking"]')).toContainText('State: Off');
-    await expect(page.locator('[data-slot="setting-row"][data-key="receipt_one_person"]')).toContainText('State: Off');
-    await expect(page.locator('[data-slot="setting-row"][data-key="package_single_approval"]')).toContainText('Accounts approves each package once');
+    await expect(page.locator('[data-slot="setting-row"][data-key="package_single_approval"]')).toContainText('Status: On');
+    await expect(page.locator('[data-slot="setting-row"][data-key="payments_tracking"]')).toContainText('Status: Off');
+    await expect(page.locator('[data-slot="setting-row"][data-key="receipt_one_person"]')).toContainText('Status: Off');
+    await expect(page.locator('[data-slot="setting-row"][data-key="package_single_approval"]')).toContainText('Purchase books hotels only after Accounts approves the package.');
   });
 
   test('a row that could not be read says Not known, never Off, and cannot be changed', async ({ page }) => {
     await open(page, 'dc-settings-features-dc-unknown');
     for (const [key] of DC_ROWS) {
       const row = page.locator(`[data-slot="setting-row"][data-key="${key}"]`);
-      await expect(row, key).toContainText('State: Not known');
-      await expect(row, key).not.toContainText('State: Off');
+      await expect(row, key).toContainText('Status: Not known');
+      await expect(row, key).not.toContainText('Status: Off');
       await expect(row.getByRole('button', { name: 'Change', exact: true }), key).toBeDisabled();
     }
   });
@@ -139,7 +139,7 @@ test.describe('Features: the three change-over switches', () => {
     await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeFocused();
     const reason = dialog.getByLabel('Why are you changing it?');
     await expect(reason).toHaveAccessibleDescription(/10 to 500 characters/);
-    await expect(reason).not.toHaveAccessibleDescription(/Leave it empty/);
+    await expect(reason).not.toHaveAccessibleDescription(/Leave (it )?empty/);
     await dialog.locator('button[type="submit"]').click();
     await expect(reason).toHaveAttribute('aria-invalid', 'true');
     await expect(dialog).toBeVisible();
@@ -154,16 +154,16 @@ test.describe('Bell', () => {
     await expect(panel).toBeVisible();
     await expect(panel).toContainText('Accounts returned package SYN-JOD-215');
     await expect(panel).toContainText('Accounts approved package SYN-JOD-213');
-    await expect(panel).toContainText('Package approved. You may book all 3 hotels.');
-    await expect(panel.getByRole('link', { name: /^Open\W+Package approved\. You may book all 3 hotels\.$/ })).toHaveAttribute('href', /^\/app\/purchase\/[0-9a-f-]+$/);
+    await expect(panel).toContainText('Package approved. Book all 3 hotels.');
+    await expect(panel.getByRole('link', { name: /^Open\W+Package approved\. Book all 3 hotels\.$/ })).toHaveAttribute('href', /^\/app\/purchase\/[0-9a-f-]+$/);
     await expect(panel.getByRole('link', { name: /^Open\W+Accounts returned package SYN-JOD-215$/ })).toHaveAttribute('href', /^\/app\/deals\//);
     // Older notices of closed areas: the text stays, there is no Open link and no link to a closed page.
     // Issues batch 3 (contract 7.4): Supplier payments is no longer a closed area; its notice opens the Accounts page
     // (the page itself answers not found while the switch is Off and nothing waits).
-    await expect(panel).toContainText('Payment request SP-2026-000043 approved. Pay the supplier, then record it.');
-    await expect(panel).toContainText('Go-ahead on SYN-JOD-211 approved');
+    await expect(panel).toContainText('Payment request SP-2026-000043 approved. Pay, then record.');
+    await expect(panel).toContainText('Package approval on SYN-JOD-211 approved');
     await expect(panel.getByRole('link', { name: /^Open\W+Payment request SP-2026-000043/ })).toHaveAttribute('href', '/app/accounts/supplier-payments');
-    await expect(panel.getByRole('link', { name: /^Open\W+Go-ahead on SYN-JOD-211/ })).toHaveCount(0);
+    await expect(panel.getByRole('link', { name: /^Open\W+Package approval on SYN-JOD-211/ })).toHaveCount(0);
     await expect(panel.locator('a[href^="/app/accounts/"]:not([href="/app/accounts/supplier-payments"])')).toHaveCount(0);
   });
 
@@ -174,10 +174,10 @@ test.describe('Bell', () => {
     await expect(panel).toBeVisible();
     for (const text of [
       'Accounts returned package SYN-JOD-215',
-      'Package approved. You may book all 3 hotels.',
+      'Package approved. Book all 3 hotels.',
       'Accounts approved package SYN-JOD-213',
-      'Payment request SP-2026-000043 approved. Pay the supplier, then record it.',
-      'Go-ahead on SYN-JOD-211 approved',
+      'Payment request SP-2026-000043 approved. Pay, then record.',
+      'Package approval on SYN-JOD-211 approved',
     ]) {
       await expect(panel, text).toContainText(text);
     }

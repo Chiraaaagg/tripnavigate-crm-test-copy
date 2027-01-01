@@ -178,7 +178,7 @@ test.describe('Switch rows (DA-253 to DA-256, R1 C6)', () => {
     await expect(rows).toHaveCount(13);
     await expect(page.locator('#feature-switches')).not.toContainText('Referral drafts');
     await expect(rows.nth(0)).toContainText('Book now (service list)');
-    await expect(rows.nth(0)).toContainText('State: On');
+    await expect(rows.nth(0)).toContainText('Status: On');
     await expect(rows.nth(0)).toContainText('Last change: Synthetic Owner Jodhpur');
     // Who it affects and the full line with its reason sit behind "More".
     await expect(rows.nth(0)).toContainText('Affects: every branch');
@@ -202,21 +202,21 @@ test.describe('Switch rows (DA-253 to DA-256, R1 C6)', () => {
     // D3: the Bitrix switches moved; the page links there.
     await expect(page.getByRole('link', { name: 'Open Bitrix connection' })).toHaveAttribute('href', '/app/admin/integration');
     // Echo-B L9: a Super Admin is not told "only a Super Admin" under their own Change buttons.
-    await expect(page.locator('main')).not.toContainText('Only a Super Admin can change them.');
+    await expect(page.locator('main')).not.toContainText('Only a Super Admin can change these switches.');
   });
 
   test('Change opens one confirm dialog: Cancel first, the effect, who is affected, an optional reason; Escape returns focus', async ({ page }) => {
     await open(page, 'acc2-settings-features');
     const row = page.locator('[data-slot="setting-row"][data-key="intake_prompt_enabled"]');
-    const change = row.getByRole('button', { name: 'Change Count of won deals with no booking (on Home)' });
+    const change = row.getByRole('button', { name: 'Change Count of won Deals with no booking (on Home)' });
     await change.click();
-    const dialog = page.getByRole('alertdialog', { name: 'Turn Count of won deals with no booking (on Home) off?' });
+    const dialog = page.getByRole('alertdialog', { name: 'Switch Count of won Deals with no booking (on Home) off?' });
     await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeFocused();
-    await expect(dialog).toContainText('The count is hidden. Nothing else changes.');
+    await expect(dialog).toContainText('Hides the count and changes nothing else.');
     await expect(dialog).toContainText('Who is affected: Every branch.');
-    await expect(dialog).toContainText('Changing this in the live CRM needs the owner’s APPROVE first. Write it in the reason.');
-    await expect(dialog.getByLabel('Why are you changing it?')).toHaveAccessibleDescription(/Leave it empty, or write 10 to 500 characters/);
-    await expect(dialog.getByRole('button', { name: 'Turn Count of won deals with no booking (on Home) off' })).toBeVisible();
+    await expect(dialog).toContainText("Changing this in the live CRM needs the owner's APPROVE first. Write it in the reason.");
+    await expect(dialog.getByLabel('Why are you changing it?')).toHaveAccessibleDescription(/Leave empty, or write 10 to 500 characters/);
+    await expect(dialog.getByRole('button', { name: 'Switch Count of won Deals with no booking (on Home) off' })).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(dialog).toHaveCount(0);
     await expect(change).toBeFocused();
@@ -225,17 +225,17 @@ test.describe('Switch rows (DA-253 to DA-256, R1 C6)', () => {
   test('D9: confirm with the reason left empty saves; the result says no reason was given', async ({ page }) => {
     await open(page, 'acc2-settings-features');
     const row = page.locator('[data-slot="setting-row"][data-key="intake_prompt_enabled"]');
-    await row.getByRole('button', { name: 'Change Count of won deals with no booking (on Home)' }).click();
+    await row.getByRole('button', { name: 'Change Count of won Deals with no booking (on Home)' }).click();
     const dialog = page.getByRole('alertdialog');
-    await dialog.getByRole('button', { name: 'Turn Count of won deals with no booking (on Home) off' }).click();
+    await dialog.getByRole('button', { name: 'Switch Count of won Deals with no booking (on Home) off' }).click();
     await expect(dialog).toHaveCount(0);
-    await expect(row.getByRole('status')).toContainText('Count of won deals with no booking (on Home) is now off. Recorded with your name and the time (no reason given).');
+    await expect(row.getByRole('status')).toContainText('Count of won Deals with no booking (on Home) is now off. Recorded with your name and the time, no reason given.');
   });
 
   test('a refusal keeps the dialog open with the typed reason (reason too short, and not authorized)', async ({ page }) => {
     await open(page, 'acc2-settings-features-refused');
     // Declutter (DC6): shown on "One approval per package" (Referral drafts has no row any more; its reason is required).
-    const dialog = page.getByRole('alertdialog', { name: 'Turn One approval per package on?' });
+    const dialog = page.getByRole('alertdialog', { name: 'Switch One package approval on?' });
     await expect(dialog.getByRole('alert')).toContainText('Not saved: say why, in 10 to 500 characters.');
     await expect(dialog.getByLabel('Why are you changing it?')).toHaveValue('Pilot');
     await expect(dialog.getByLabel('Why are you changing it?')).toHaveAttribute('aria-invalid', 'true');
@@ -249,7 +249,7 @@ test.describe('Switch rows (DA-253 to DA-256, R1 C6)', () => {
     await row.getByRole('button', { name: 'Change Book now (service list)' }).click();
     const d3 = page.getByRole('alertdialog');
     await d3.getByLabel('Why are you changing it?').fill('Owner APPROVE on 23 Oct (synthetic).');
-    await d3.getByRole('button', { name: 'Turn Book now (service list) off' }).click();
+    await d3.getByRole('button', { name: 'Switch Book now (service list) off' }).click();
     await expect(d3.getByRole('alert')).toContainText('Only a Super Admin can change this. Nothing was changed.');
     await expect(d3.getByLabel('Why are you changing it?')).toHaveValue('Owner APPROVE on 23 Oct (synthetic).');
   });
@@ -258,41 +258,41 @@ test.describe('Switch rows (DA-253 to DA-256, R1 C6)', () => {
     await open(page, 'settings-features');
     const row = page.locator('[data-slot="setting-row"][data-key="visa_passport_tasks_enabled"]');
     await row.getByRole('button', { name: 'Change Visa and passport tasks' }).click();
-    const dialog = page.getByRole('alertdialog', { name: 'Turn Visa and passport tasks on?' });
+    const dialog = page.getByRole('alertdialog', { name: 'Switch Visa and passport tasks on?' });
     const count = dialog.locator('[data-slot="visa-count"]');
-    await expect(count).toContainText('Switching on now creates 4 Visa and passport tasks on 3 deals, one for each sold service that has no task yet.');
-    await expect(count).toContainText('1 services on removed or lost deals get no task.');
+    await expect(count).toContainText('Switching on now makes 4 Visa and passport tasks on 3 Deals. Each sold service with no task gets one.');
+    await expect(count).toContainText('1 services on removed or lost Deals get no task.');
     await dialog.getByLabel('Why are you changing it?').fill('Owner APPROVE: start the Visa desk (synthetic).');
-    await dialog.getByRole('button', { name: 'Turn Visa and passport tasks on' }).click();
-    await expect(row.getByRole('status')).toContainText('Visa and passport tasks are on. 3 tasks were created (4 were counted in the review; services changed in between).');
+    await dialog.getByRole('button', { name: 'Switch Visa and passport tasks on' }).click();
+    await expect(row.getByRole('status')).toContainText('Visa and passport tasks are on. 3 tasks were made. The review counted 4, as services changed in between.');
 
     await open(page, 'settings-features-visa-uncounted');
     const row2 = page.locator('[data-slot="setting-row"][data-key="visa_passport_tasks_enabled"]');
     await row2.getByRole('button', { name: 'Change Visa and passport tasks' }).click();
     const d2 = page.getByRole('alertdialog');
-    await expect(d2).toContainText('The CRM could not count the waiting services, so this cannot be switched on now.');
-    await expect(d2.getByRole('button', { name: 'Turn Visa and passport tasks on' })).toBeDisabled();
+    await expect(d2).toContainText('Waiting services could not be counted, so this stays off.');
+    await expect(d2.getByRole('button', { name: 'Switch Visa and passport tasks on' })).toBeDisabled();
   });
 
   test('Not known is never Off and never offers a change (one row, a whole section, not installed, read only)', async ({ page }) => {
     await open(page, 'settings-features-unknown');
     const visa = page.locator('[data-slot="setting-row"][data-key="visa_passport_tasks_enabled"]');
-    await expect(visa).toContainText('State: Not known');
-    await expect(visa).toContainText('Unknown is not Off. It cannot be changed until the CRM can read it.');
-    await expect(visa).toContainText('Last change: could not be read.');
+    await expect(visa).toContainText('Status: Not known');
+    await expect(visa).toContainText('This setting is not known, which is not Off. It cannot change until the CRM reads it.');
+    await expect(visa).toContainText('Last change did not load.');
     await expect(visa.getByRole('button', { name: 'Change', exact: true })).toBeDisabled();
     await expect(visa.getByRole('button', { name: /^Change ./ })).toHaveCount(0);
     await open(page, 'settings-features-unreadable');
-    await expect(page.locator('#feature-switches')).toContainText('every switch here shows as Unknown. Nothing is assumed on or off.');
-    await expect(page.locator('#feature-switches [data-slot="setting-row"]').filter({ hasText: 'State: Off' })).toHaveCount(0);
+    await expect(page.locator('#feature-switches')).toContainText('These settings are not known. Nothing is assumed on or off.');
+    await expect(page.locator('#feature-switches [data-slot="setting-row"]').filter({ hasText: 'Status: Off' })).toHaveCount(0);
     await expect(page.locator('#feature-switches').getByRole('button', { name: /^Change ./ })).toHaveCount(0);
     await open(page, 'settings-features-not-installed');
-    await expect(page.locator('#feature-switches')).toContainText('These settings are not installed in this CRM yet. Nothing is assumed on or off.');
+    await expect(page.locator('#feature-switches')).toContainText('These settings are not in this CRM yet. Nothing is assumed on or off.');
     await expect(page.locator('#feature-switches').getByRole('button', { name: /^Change ./ })).toHaveCount(0);
     await open(page, 'settings-features-read-only');
     await expect(page.locator('#feature-switches').getByRole('button', { name: /^Change ./ })).toHaveCount(0);
     await expect(page.locator('#feature-switches')).toContainText('Only a Super Admin can change this.');
-    await expect(page.locator('main')).toContainText('You can view these switches. Only a Super Admin can change them.');
+    await expect(page.locator('main')).toContainText('Only a Super Admin can change these switches.');
   });
 
   test('D12: the staff notices switch is a row on Features (Super Admin), with its own dialog and an optional reason', async ({ page }) => {
@@ -303,16 +303,16 @@ test.describe('Switch rows (DA-253 to DA-256, R1 C6)', () => {
     // staff notices row.
     await expect(page.locator('#feature-switches [data-slot="setting-row"]')).toHaveCount(14);
     await expect(row).toContainText('Staff notices (the bell)');
-    await expect(row).toContainText('State: On');
+    await expect(row).toContainText('Status: On');
     await row.getByRole('button', { name: 'Change Staff notices (the bell)' }).click();
-    const dialog = page.getByRole('alertdialog', { name: 'Turn Staff notices (the bell) off?' });
+    const dialog = page.getByRole('alertdialog', { name: 'Switch Staff notices (the bell) off?' });
     await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeFocused();
-    await dialog.getByRole('button', { name: 'Turn Staff notices (the bell) off' }).click();
+    await dialog.getByRole('button', { name: 'Switch Staff notices (the bell) off' }).click();
     await expect(dialog).toHaveCount(0);
     await expect(row.getByRole('status')).toContainText('Staff notices are switched off.');
     await open(page, 'acc2-settings-features-notices-unknown');
     const unknown = page.locator('[data-slot="setting-row"][data-key="staff_notices"]');
-    await expect(unknown).toContainText('State: Not known');
+    await expect(unknown).toContainText('Status: Not known');
     await expect(unknown.getByRole('button', { name: 'Change', exact: true })).toBeDisabled();
     // Big switches card and the closing line.
     await open(page, 'acc2-settings-features');
@@ -326,8 +326,8 @@ test.describe('Each switch posts the same fields as before (R1)', () => {
     await recordPosts(page);
     await open(page, 'acc2-settings-features');
     const row = page.locator('[data-slot="setting-row"][data-key="intake_prompt_enabled"]');
-    await row.getByRole('button', { name: 'Change Count of won deals with no booking (on Home)' }).click();
-    await page.getByRole('alertdialog').getByRole('button', { name: /^Turn / }).click();
+    await row.getByRole('button', { name: 'Change Count of won Deals with no booking (on Home)' }).click();
+    await page.getByRole('alertdialog').getByRole('button', { name: /^Switch / }).click();
     await expect(row.getByRole('status')).not.toBeEmpty();
     const post = await lastPost(page);
     expect(keysOf(post)).toEqual([...OLD_FIELDS.features]);
@@ -336,18 +336,18 @@ test.describe('Each switch posts the same fields as before (R1)', () => {
     const visa = page.locator('[data-slot="setting-row"][data-key="visa_passport_tasks_enabled"]');
     await visa.getByRole('button', { name: 'Change Visa and passport tasks' }).click();
     const dialog = page.getByRole('alertdialog');
-    await expect(dialog.locator('[data-slot="visa-count"]')).toContainText('Switching on now creates 4');
+    await expect(dialog.locator('[data-slot="visa-count"]')).toContainText('Switching on now makes 4');
     // Real department work (lead ruling on Q1): the reason is required here; an empty one is stopped in the dialog.
-    await dialog.getByRole('button', { name: 'Turn Visa and passport tasks on' }).click();
+    await dialog.getByRole('button', { name: 'Switch Visa and passport tasks on' }).click();
     await expect(dialog.getByLabel('Why are you changing it?')).toHaveAttribute('aria-invalid', 'true');
     await dialog.getByLabel('Why are you changing it?').fill('Owner APPROVE: start the Visa desk (synthetic).');
-    await dialog.getByRole('button', { name: 'Turn Visa and passport tasks on' }).click();
+    await dialog.getByRole('button', { name: 'Switch Visa and passport tasks on' }).click();
     await expect(visa.getByRole('status')).not.toBeEmpty();
     expect(keysOf(await lastPost(page))).toEqual([...OLD_FIELDS.visaOn]);
 
     const notices = page.locator('[data-slot="setting-row"][data-key="staff_notices"]');
     await notices.getByRole('button', { name: 'Change Staff notices (the bell)' }).click();
-    await page.getByRole('alertdialog').getByRole('button', { name: /^Turn / }).click();
+    await page.getByRole('alertdialog').getByRole('button', { name: /^Switch / }).click();
     await expect(notices.getByRole('status')).not.toBeEmpty();
     expect(keysOf(await lastPost(page))).toEqual([...OLD_FIELDS.notices]);
   });
@@ -359,8 +359,8 @@ test.describe('Each switch posts the same fields as before (R1)', () => {
     const co = 'Holiday Chacha Pvt LTD';
     const cases: Array<[string, string, readonly string[], boolean]> = [
       ['tally_export', `Change Tally export for ${co}`, OLD_FIELDS.tallyExport, true],
-      ['exception_owner', `Change Tally exception owner for ${co}`, OLD_FIELDS.owner, false],
-      ['customer_documents', `Change Customer documents for ${co}`, OLD_FIELDS.documents, true],
+      ['exception_owner', `Change Problem owner for ${co}`, OLD_FIELDS.owner, false],
+      ['customer_documents', `Change Customer bills for ${co}`, OLD_FIELDS.documents, true],
       ['refunds', `Change Refunds for ${co}`, OLD_FIELDS.refunds, true],
       ['auto_drafts', `Change Automatic drafts for ${co}`, OLD_FIELDS.autoBills, true],
       ['auto_release', `Change Automatic release for ${co}`, OLD_FIELDS.autoBills, true],
@@ -384,7 +384,7 @@ test.describe('Each switch posts the same fields as before (R1)', () => {
         await expect(row.locator('[role="status"]'), key).toBeEmpty();
         await reason.fill('Owner approved on 17 Nov (synthetic).');
       } else {
-        await expect(reason, key).toHaveAccessibleDescription(/Leave it empty, or write 10 to 500 characters/);
+        await expect(reason, key).toHaveAccessibleDescription(/Leave empty, or write 10 to 500 characters/);
       }
       await dialog.locator('button[type="submit"]').click();
       await expect(dialog, key).toHaveCount(0);
@@ -399,10 +399,10 @@ test.describe('Bitrix connection: switches and which deals come in (DA-257, DA-2
     await open(page, 'settings-bitrix');
     const rows = page.locator('#bitrix-switches [data-slot="setting-row"]');
     await expect(rows).toHaveCount(4);
-    await expect(rows.nth(0)).toContainText('Read trip facts from Bitrix');
-    await expect(rows.nth(2)).toContainText('Copy ID proofs to the Bitrix deal');
-    await expect(rows.nth(3)).toContainText('Change it in “Bring in deals only when won” below.');
-    await expect(page.getByRole('region', { name: 'Bring in deals only when won' })).toBeVisible();
+    await expect(rows.nth(0)).toContainText('Bitrix trip details');
+    await expect(rows.nth(2)).toContainText('Copy ID proofs');
+    await expect(rows.nth(3)).toContainText('Change it in “Won Deals only” below.');
+    await expect(page.getByRole('region', { name: 'Won Deals only' })).toBeVisible();
     await expect(page.getByRole('heading', { level: 2, name: 'Bitrix connection' })).toBeVisible();
   });
 
@@ -410,11 +410,11 @@ test.describe('Bitrix connection: switches and which deals come in (DA-257, DA-2
     await open(page, 'settings-bitrix');
     await waitForHydration(page);
     const row = page.locator('[data-slot="setting-row"][data-key="lead_intake_unowned"]');
-    await row.getByRole('button', { name: 'Change Bring in leads whose Bitrix owner is not a CRM salesperson' }).click();
+    await row.getByRole('button', { name: 'Change Bring in Leads whose Bitrix owner is not a CRM salesperson' }).click();
     // R1 (C7): one confirm dialog in place of the in-row review form.
-    const dialog = page.getByRole('alertdialog', { name: /^Turn Bring in leads whose Bitrix owner is not a CRM salesperson (on|off)\?$/ });
+    const dialog = page.getByRole('alertdialog', { name: /^Switch Bring in Leads whose Bitrix owner is not a CRM salesperson (on|off)\?$/ });
     await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeFocused();
-    await expect(dialog).toContainText('This changes which deals or leads are in the CRM for everyone.');
+    await expect(dialog).toContainText('This changes which Deals or Leads are in the CRM for everyone.');
     const reason = dialog.getByLabel('Why are you changing it?');
     await expect(reason).toHaveAccessibleDescription(/10 to 500 characters/);
     await dialog.locator('button[type="submit"]').click();
@@ -427,29 +427,29 @@ test.describe('Bitrix connection: switches and which deals come in (DA-257, DA-2
   test('two phases: Review changes counts the deals, then one confirm dialog saves and hides {n} deals; nothing is saved before the confirm', async ({ page }) => {
     await open(page, 'settings-bitrix');
     await waitForHydration(page);
-    const section = page.getByRole('region', { name: 'Which deals come in from Bitrix' });
-    await expect(section).toContainText('Unticking a stage or pipeline hides its deals from everyone in the CRM.');
+    const section = page.getByRole('region', { name: 'Incoming Deals' });
+    await expect(section).toContainText('Unticking hides its Deals from everyone.');
     await expect(section).toContainText('Automatic updates: On');
     await expect(section).toContainText('by Synthetic Integration Admin.');
-    await expect(section).toContainText('Hid 4 and brought back 0 deals.');
-    const edit = section.getByRole('form', { name: 'Change which deals come in from Bitrix' });
+    await expect(section).toContainText('Hid 4 and brought back 0 Deals.');
+    const edit = section.getByRole('form', { name: 'Change incoming Deals' });
     await edit.getByRole('checkbox', { name: 'Pipeline: Synthetic corporate pipeline' }).uncheck();
     await expect(edit.getByRole('checkbox', { name: 'New request' })).toBeDisabled();
     // R1 (S3, C7): the reason is asked in the confirm dialog, no longer on the page.
     await expect(edit.getByLabel('Why are you changing it?')).toHaveCount(0);
     await edit.getByRole('button', { name: 'Review changes' }).click();
-    const review = page.getByRole('alertdialog', { name: 'Review: which deals come in from Bitrix' });
+    const review = page.getByRole('alertdialog', { name: 'Review: incoming Deals' });
     await expect(review.getByRole('button', { name: 'Cancel' })).toBeFocused();
     await expect(review).toContainText('Pipelines removed: Synthetic corporate pipeline');
-    await expect(review).toContainText('Hides 12 deals from everyone now.');
-    await expect(review).toContainText('0 created before the date · 9 in a pipeline no longer ticked · 3 in a stage no longer ticked');
+    await expect(review).toContainText('Hides 12 Deals from everyone now.');
+    await expect(review).toContainText('0 before the date · 9 in an unticked pipeline · 3 in an unticked stage');
     await expect(review).toContainText('2 of them have CRM work');
-    await expect(review).toContainText('Brings back 1 hidden deals.');
-    await expect(review).toContainText('this number is not exact.');
-    await expect(review).toContainText('Get the owner’s APPROVE first and write it in the reason.');
+    await expect(review).toContainText('Brings back 1 hidden Deals.');
+    await expect(review).toContainText('Some may come in at the next update.');
+    await expect(review).toContainText("Get the owner's APPROVE first and write it in the reason.");
     await expect(review).toContainText('This review is valid for 10 minutes.');
     // Nothing is saved before the confirm: without a reason the dialog stays open and nothing is sent.
-    await review.getByRole('button', { name: 'Save and hide 12 deals' }).click();
+    await review.getByRole('button', { name: 'Save and hide 12 Deals' }).click();
     await expect(review.getByLabel('Why are you changing it?')).toHaveAttribute('aria-invalid', 'true');
     await expect(review).toBeVisible();
     await expect(section.getByRole('status').filter({ hasText: 'Saved.' })).toHaveCount(0);
@@ -458,41 +458,41 @@ test.describe('Bitrix connection: switches and which deals come in (DA-257, DA-2
     await expect(review).toHaveCount(0);
     await expect(edit.getByRole('checkbox', { name: 'Pipeline: Synthetic corporate pipeline' })).not.toBeChecked();
     await section.getByRole('button', { name: 'Show the count again' }).click();
-    const again = page.getByRole('alertdialog', { name: 'Review: which deals come in from Bitrix' });
+    const again = page.getByRole('alertdialog', { name: 'Review: incoming Deals' });
     await again.getByLabel('Why are you changing it?').fill('Owner APPROVE on 23 Oct: stop the corporate pipeline (synthetic).');
-    await again.getByRole('button', { name: 'Save and hide 12 deals' }).click();
+    await again.getByRole('button', { name: 'Save and hide 12 Deals' }).click();
     await expect(page.getByRole('alertdialog')).toHaveCount(0);
-    await expect(section.getByRole('status').filter({ hasText: 'Saved. 12 deals hidden and 1 brought back. Recorded with your name and reason.' })).toBeVisible();
+    await expect(section.getByRole('status').filter({ hasText: 'Saved. 12 hidden, 1 brought back.' })).toBeVisible();
   });
 
   test('numbers changed after the review: refused, and the review comes back with the new numbers', async ({ page }) => {
     await open(page, 'settings-bitrix-sync-stale');
     await waitForHydration(page);
     // The state opens on the confirm dialog with the typed reason (R1: the review is the dialog).
-    const dialog = page.getByRole('alertdialog', { name: 'Review: which deals come in from Bitrix' });
+    const dialog = page.getByRole('alertdialog', { name: 'Review: incoming Deals' });
     await expect(dialog.getByLabel('Why are you changing it?')).toHaveValue('Owner APPROVE on 23 Oct: stop the corporate pipeline (synthetic).');
-    await dialog.getByRole('button', { name: 'Save and hide 12 deals' }).click();
-    const again = page.getByRole('alertdialog', { name: 'Review: which deals come in from Bitrix' });
-    await expect(again.getByRole('alert')).toContainText('Not saved: the numbers changed after your review. Check the new numbers below and confirm again.');
-    await expect(again).toContainText('Hides 13 deals from everyone now.');
-    await expect(again.getByRole('button', { name: 'Save and hide 13 deals' })).toBeVisible();
+    await dialog.getByRole('button', { name: 'Save and hide 12 Deals' }).click();
+    const again = page.getByRole('alertdialog', { name: 'Review: incoming Deals' });
+    await expect(again.getByRole('alert')).toContainText('Not saved. The numbers changed after your review. Check the new numbers, then save again.');
+    await expect(again).toContainText('Hides 13 Deals from everyone now.');
+    await expect(again.getByRole('button', { name: 'Save and hide 13 Deals' })).toBeVisible();
     await expect(again.getByLabel('Why are you changing it?')).toHaveValue('Owner APPROVE on 23 Oct: stop the corporate pipeline (synthetic).');
   });
 
   test('not installed, unknown and read-only: never a one-step save, never Off for an unread state', async ({ page }) => {
     await open(page, 'settings-bitrix-sync-not-installed');
-    const section = page.getByRole('region', { name: 'Which deals come in from Bitrix' });
-    await expect(section).toContainText('Reviewing these changes is not installed in this CRM yet, so they cannot be saved now. Nothing was changed.');
+    const section = page.getByRole('region', { name: 'Incoming Deals' });
+    await expect(section).toContainText('Reviewing these changes is not in this CRM yet, so they cannot be saved.');
     await expect(section.getByRole('button')).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Save sync settings' })).toHaveCount(0);
     await open(page, 'settings-bitrix-sync-unknown');
-    await expect(page.getByRole('region', { name: 'Which deals come in from Bitrix' })).toContainText('every switch here shows as Unknown');
-    await expect(page.getByRole('region', { name: 'Which deals come in from Bitrix' }).getByRole('checkbox')).toHaveCount(0);
+    await expect(page.getByRole('region', { name: 'Incoming Deals' })).toContainText('These settings are not known.');
+    await expect(page.getByRole('region', { name: 'Incoming Deals' }).getByRole('checkbox')).toHaveCount(0);
     await open(page, 'settings-bitrix-sync-read-only');
-    await expect(page.getByRole('region', { name: 'Which deals come in from Bitrix' })).toContainText('Only staff who manage the Bitrix connection can change this.');
+    await expect(page.getByRole('region', { name: 'Incoming Deals' })).toContainText('Only staff who manage the Bitrix connection can change this.');
     await open(page, 'settings-bitrix-sync-auto-unknown');
-    const auto = page.getByRole('region', { name: 'Which deals come in from Bitrix' });
-    await expect(auto).toContainText('Automatic updates: Unknown');
+    const auto = page.getByRole('region', { name: 'Incoming Deals' });
+    await expect(auto).toContainText('Automatic updates: Not known');
     await expect(auto).not.toContainText('Automatic updates: Off');
     // Echo-A L4: no default when Unknown; Review asks for a choice first.
     const group = auto.getByRole('group', { name: 'Automatic updates from Bitrix' });
@@ -503,10 +503,10 @@ test.describe('Bitrix connection: switches and which deals come in (DA-257, DA-2
     await expect(auto.getByLabel('Why are you changing it?')).toHaveCount(0);
     await auto.getByRole('button', { name: 'Review changes' }).click();
     await expect(group).toContainText('Choose whether automatic updates are on.');
-    await expect(page.getByRole('alertdialog', { name: 'Review: which deals come in from Bitrix' })).toHaveCount(0);
+    await expect(page.getByRole('alertdialog', { name: 'Review: incoming Deals' })).toHaveCount(0);
     await group.getByRole('radio', { name: 'Off' }).check();
     await auto.getByRole('button', { name: 'Review changes' }).click();
-    await expect(page.getByRole('alertdialog', { name: 'Review: which deals come in from Bitrix' })).toBeVisible();
+    await expect(page.getByRole('alertdialog', { name: 'Review: incoming Deals' })).toBeVisible();
   });
 });
 
@@ -518,9 +518,9 @@ test.describe('Read-only areas (DA-261, DA-262)', () => {
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Company and branches');
     await expect(main).toContainText('Holiday Chacha Pvt LTD');
     const table = main.getByRole('region', { name: 'Branches' });
-    await expect(table.getByRole('row', { name: /Jodhpur/ })).toContainText('Pilot branch');
+    await expect(table.getByRole('row', { name: /Jodhpur/ })).toContainText('Trial branch');
     // Declutter (DC6): bill wording.
-    await expect(table.getByRole('row', { name: /Delhi/ })).toContainText('Not given yet. Bill PDFs are blocked.');
+    await expect(table.getByRole('row', { name: /Delhi/ })).toContainText('Not given yet, so bill PDFs are blocked.');
     await expect(main).toContainText('Deal number, service and count, for example 10101-PKG-INV-1');
     await expect(main).toContainText('Bills are titled Invoice.');
     await expect(main).not.toContainText('quotations and itineraries');
@@ -528,10 +528,10 @@ test.describe('Read-only areas (DA-261, DA-262)', () => {
     await expect(main.getByRole('button')).toHaveCount(0);
     await expect(main.locator(PAGE_CONTROLS)).toHaveCount(0);
     await open(page, 'settings-company-pilot-unknown');
-    await expect(page.locator('main')).toContainText('Not known (could not be read)');
+    await expect(page.locator('main')).toContainText('Not known');
     await expect(page.locator('main')).toContainText('Synthetic Udaipur is not in the approved company details yet.');
     await open(page, 'settings-company-error');
-    await expect(page.locator('main').getByRole('alert')).toContainText('Company details did not load. Nothing was changed.');
+    await expect(page.locator('main').getByRole('alert')).toContainText('Company details did not load. Nothing changed.');
   });
 
   test('System health: facts in words, never healthy when unknown, no control', async ({ page }) => {
@@ -547,9 +547,9 @@ test.describe('Read-only areas (DA-261, DA-262)', () => {
     await pillsHaveIconAndWord(page);
     await open(page, 'settings-health-unknown');
     const u = page.locator('main');
-    await expect(u).toContainText('Booking health: Unknown');
-    await expect(u).toContainText('Nothing is assumed healthy');
-    await expect(u).not.toContainText('Receiving deals');
+    await expect(u).toContainText('Booking health: Not known');
+    await expect(u).toContainText('Nothing is assumed fine');
+    await expect(u).not.toContainText('Receiving Deals');
     await expect(u).toContainText('Online PDF maker');
     await expect(u.locator('[data-slot="status-badge"]', { hasText: 'Off' })).toHaveCount(0);
   });
@@ -561,7 +561,7 @@ test.describe('Read-only areas (DA-261, DA-262)', () => {
     await expect(modes).toContainText('Bank transfer');
     await expect(modes).toContainText('Available');
     await expect(modes).toContainText('Not available yet');
-    await expect(modes.locator('[data-key="finance_mode"]').filter({ hasText: 'State: Not known' })).toHaveCount(1);
+    await expect(modes.locator('[data-key="finance_mode"]').filter({ hasText: 'Status: Not known' })).toHaveCount(1);
     await expect(modes).toContainText('Changed by the CRM team with the owner’s approval, not here.');
     await expect(modes.getByRole('button')).toHaveCount(0);
     await expect(page.getByRole('heading', { level: 2, name: 'Money rules' })).toBeVisible();

@@ -1,7 +1,7 @@
 import { ChevronRight, ChevronsUpDown, LogOut } from 'lucide-react';
 import type { ReactNode } from 'react';
-import { type MenuCounts, sectionsFor } from '@/app/app/sections';
-import { AccountAccessLink, NavLinks } from '@/components/NavLinks';
+import { sectionsFor } from '@/app/app/sections';
+import { AccountAccessLink, type MenuCountsInput, NavLinks } from '@/components/NavLinks';
 import { PushSignOutForm } from '@/components/PushSignOutForm';
 import { buttonVariants } from '@/components/ui/button';
 import { cn, focusRing } from '@/components/ui/cn';
@@ -211,11 +211,11 @@ function AccountPanel({
               aria-hidden="true"
               className="size-4 shrink-0 transition-transform duration-(--ui-duration-quick) group-open/more:rotate-90 motion-reduce:transition-none"
             />
-            More sign-out options
+            More
           </summary>
           <div className="mt-1.5 rounded-control border border-status-danger-line bg-status-danger-tint p-3">
             <p id={helpId} className="m-0 mb-3 text-sm text-copy">
-              Signs you out on this and every other device. You will need your password and authenticator app to sign in again.
+              Signs you out on every device. You need your password and authenticator to sign in again.
             </p>
             <PushSignOutForm action={signOutEverywhereAction} className="m-0">
               <button type="submit" className={cn(buttonVariants({ variant: 'danger' }), 'w-full')} aria-describedby={helpId}>
@@ -262,10 +262,10 @@ export function StaffShell({
   /** Accounts phase (contract 9.4, 11.5): the notification bell on every page; null or absent = no bell. */
   notices?: NoticesConfig | null;
   /**
-   * R1 (N3): menu counts per address, or the promise the layout streams in
-   * (loadMenuCounts). Absent = no badges.
+   * R1 (N3): menu counts per address, the read the layout streams in, or
+   * "not read this time" (menuCountsFor). Absent = no badges.
    */
-  counts?: MenuCounts | Promise<MenuCounts>;
+  counts?: MenuCountsInput;
   /**
    * R1 (C9): the existing search actions for the quick search dialog; the
    * Leads one only for people who may open Leads. Absent = no find box.

@@ -40,7 +40,7 @@ export type ManagerFlightCharge = FlightCancellationChargeView;
 export type ManagerCancellationKeys = Partial<CancellationManagerAdditions>;
 
 /** Frozen refusal wording (contract 9, Visa). */
-export const TRIP_CANCELLED_VISA_TEXT = 'The trip is cancelled. New fees, applications and payments are stopped.';
+export const TRIP_CANCELLED_VISA_TEXT = 'Trip is cancelled, so new fees, applications and payments are stopped.';
 
 /** Paise decimal string → rupees text for an input default ("1250.50"); empty for null. */
 export function paiseToRupees(paise: Paise | null | undefined): string {

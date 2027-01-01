@@ -99,7 +99,7 @@ const numberForms = (m: string) => [m, `+91${m}`, `91${m}`, `0${m}`, `${m.slice(
 const TEXT = {
   ph1: 'Matched by mobile number',
   ph4Find: 'Nothing you can see has this mobile number.',
-  ph6: 'Leads could not be checked in Bitrix just now. Try again in a minute.',
+  ph6: 'Leads did not load from Bitrix, so try again soon.',
   ph2Leads: 'Leads matched by mobile number',
 };
 
@@ -390,8 +390,8 @@ async function signInAndEnrol(browser: Browser, email: string): Promise<Page> {
 }
 
 /** The find box is named for what the person may search: Sales gets Leads too, a desk person (no Leads) Deals only. */
-const FIND_LEADS = 'Find a Deal or Lead';
-const FIND_DEALS = 'Find a Deal';
+const FIND_LEADS = 'Find Deal or Lead';
+const FIND_DEALS = 'Find Deal';
 type FindLabel = typeof FIND_LEADS | typeof FIND_DEALS;
 
 /** Opens the find box, types the number, and waits until the answer (rows, nothing, or the Leads line) shows. */
@@ -504,7 +504,7 @@ test.describe('Phone search through the real stack and a fake Bitrix on loopback
       await test.step('(a) Sales, Leads list box: the same Lead, by the plain number, matched by mobile number', async () => {
         const asked = fake.requests.length;
         await sales.goto('/app/leads');
-        await sales.getByRole('searchbox', { name: 'Search leads', exact: true }).fill(SALES_MOBILE);
+        await sales.getByRole('searchbox', { name: 'Search Leads', exact: true }).fill(SALES_MOBILE);
         await sales.getByRole('button', { name: 'Search', exact: true }).click();
         const results = sales.locator('[data-slot="search-results"]');
         await expect(results).toBeVisible({ timeout: 30_000 });

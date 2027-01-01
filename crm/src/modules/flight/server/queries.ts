@@ -1,4 +1,5 @@
 import 'server-only';
+import { cache } from 'react';
 import { z } from 'zod';
 import { asRpcClient } from '@/modules/fulfilment/commands';
 import type { StaffContext } from '@/modules/identity/server/session';
@@ -81,11 +82,11 @@ export async function loadDealFlightHistory(staff: Staff, dealId: string): Promi
   }
 }
 
-/** Home rows of the Flight build; null when the read is missing or refused (the Home page leaves them out). */
-export async function loadFlightHomeCounts(staff: Staff): Promise<FlightHomeCountsDTO | null> {
+/** Home rows of the Flight build; null when the read is missing or refused (the Home page leaves them out). Cached per request: the menu and Home share one read. */
+export const loadFlightHomeCounts = cache(async (staff: Staff): Promise<FlightHomeCountsDTO | null> => {
   try {
     return await flightHomeCounts(asRpcClient(staff.supabase));
   } catch {
     return null;
   }
-}
+});

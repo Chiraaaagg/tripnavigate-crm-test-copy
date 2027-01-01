@@ -26,13 +26,13 @@ test.describe('B1.2 Bitrix copy of ID proofs', () => {
       await expect(a).toContainText('Bitrix copy: Copied to Bitrix');
       await expect(a).toContainText('Bitrix copy: Not copied to Bitrix');
       // The full reason stays behind "Why?" (BI-08).
-      await expect(a).toContainText('Not copied to the Bitrix deal. Bitrix did not accept the file just now. (tried 5 of 5 times)');
+      await expect(a).toContainText('Not copied to the Bitrix Deal. Bitrix did not accept the file just now. (tried 5 of 5 times)');
       const b = page.getByRole('list', { name: 'ID proof files of Sample Traveller B' });
-      await expect(b).toContainText('The Super Admin checks the deal in Bitrix and tries again.');
+      await expect(b).toContainText('The Super Admin checks Bitrix and tries again.');
       await expect(b).toContainText('Only the Super Admin can try this copy again.');
       await expect(b.getByRole('button', { name: /Try again/ })).toHaveCount(0);
       await a.getByRole('button', { name: /Try again/ }).click();
-      await expect(a.getByRole('status').filter({ hasText: 'The copy will be tried again shortly.' })).toBeVisible();
+      await expect(a.getByRole('status').filter({ hasText: 'Copy will be tried again soon' })).toBeVisible();
     });
   }
 
@@ -42,14 +42,14 @@ test.describe('B1.2 Bitrix copy of ID proofs', () => {
     await expect(card).toContainText('1 open · 1 to check');
     await expect(card).toContainText('Switching copying on again with a reason closes every open stop.');
     const items = card.getByRole('list', { name: 'Automatic stops' }).getByRole('listitem');
-    await expect(items.first()).toContainText('Open · Bitrix deal 50417');
-    await expect(items.nth(1)).toContainText('Closed · Bitrix deal 50391');
+    await expect(items.first()).toContainText('Open · Bitrix Deal 50417');
+    await expect(items.nth(1)).toContainText('Closed · Bitrix Deal 50391');
     await expect(items.nth(1)).toContainText('when copying was switched on again');
-    const checks = card.getByRole('list', { name: 'Copies to check by hand' });
-    await expect(checks).toContainText('Bitrix deal 50402');
-    await expect(card).toContainText('the CRM reads the deal first and sends the file only if it is not there');
+    const checks = card.getByRole('list', { name: 'Copies to check' });
+    await expect(checks).toContainText('Bitrix Deal 50402');
+    await expect(card).toContainText('Check the "Aadhar and Passports" field in Bitrix, then press Try again.');
     await checks.getByRole('button', { name: /Try again/ }).click();
-    await expect(checks.getByRole('status').filter({ hasText: 'The copy will be tried again shortly.' })).toBeVisible();
+    await expect(checks.getByRole('status').filter({ hasText: 'Copy will be tried again soon' })).toBeVisible();
   });
 
   test('Super Admin: no stops, and an unread list is said, never shown as none', async ({ page }) => {
@@ -58,7 +58,7 @@ test.describe('B1.2 Bitrix copy of ID proofs', () => {
     await expect(page.getByRole('region', { name: 'Bitrix copy stopped' })).toContainText('Nothing to check by hand.');
     await open(page, 'b12-admin-copy-alerts-unknown');
     const card = page.getByRole('region', { name: 'Bitrix copy stopped' });
-    await expect(card).toContainText('The copy alerts could not be read. Nothing is assumed.');
+    await expect(card).toContainText('Copy alerts did not load.');
     await expect(card).not.toContainText('No automatic stops.');
   });
 });

@@ -21,7 +21,7 @@ on:
         description: 'Run only this job (all = the full run)'
         type: choice
         default: all
-        options: [all, checks, browser-e2e, supabase-integration, real-browser-journey]
+        options: [all, checks, browser-e2e, supabase-integration, real-browser-journey, frozen-forms-visual]
       files:
         description: 'Playwright test files for browser-e2e or real-browser-journey, space separated (empty = all files of that job)'
         type: string
@@ -270,6 +270,8 @@ jobs:
       # Mailpit (inbucket) stays running: tests read invitation/recovery emails.
       # Retries rate-limited image pulls; leaves out the services no test uses.
       - name: Start the local Supabase stack
+        env:
+          START_REALTIME: '1' # tests/supabase/realtime-link.real.test.ts
         run: bash scripts/ci/supabase-start.sh
       - name: Export local stack connection values
         run: >
@@ -377,7 +379,7 @@ jobs:
           node --input-type=module -e '
             import { readFileSync } from "node:fs";
             const reports = {
-              "vitest-supabase": ["intake", "intake-routes", "intake-receiver", "finance-concurrency", "b1-journey", "b11-won-only", "booking-form", "booking", "booking-flow", "deals-work-list-api"],
+              "vitest-supabase": ["intake", "intake-routes", "intake-receiver", "finance-concurrency", "b1-journey", "b11-won-only", "booking-form", "booking", "booking-flow", "deals-work-list-api", "spd-staff-access", "realtime-link", "speed-book-readers"],
             };
             // Speed suites must run, but a missed budget is only a warning (owner, 17 November 2026).
             const informational = {
@@ -397,6 +399,15 @@ jobs:
                   console.log(`::notice title=Required real suite::${file}: ${passed}/${tests.length} passed`);
                 }
               }
+            }
+            // Inbox clean-up on real Postgres (a held row, a real timeout, 26,000 rows): PGlite skips this file.
+            {
+              const report = JSON.parse(readFileSync("test-results/vitest-db-real.json", "utf8"));
+              const tests = report.testResults.find((r) => r.name.endsWith("/tests/db/spd-inbox-prune-real.test.ts"))?.assertionResults ?? [];
+              const passed = tests.filter((t) => t.status === "passed").length;
+              const ok = tests.length > 0 && passed === tests.length;
+              console.log(`::${ok ? "notice" : "error"} title=Required real suite::spd-inbox-prune-real: ${passed}/${tests.length} passed`);
+              if (!ok) failed = true;
             }
             for (const [name, files] of Object.entries(informational)) {
               let report;
@@ -616,7 +627,7 @@ jobs:
     name: Frozen forms pictures (pull request against its base, zero tolerance)
     # Also on a manual run, compared against main (owner, 18 November 2026:
     # the public test copy runs no pull requests).
-    if: github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.only == 'all')
+    if: github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && (inputs.only == 'all' || inputs.only == 'frozen-forms-visual'))
     runs-on: ubuntu-latest
     timeout-minutes: 60
     defaults:

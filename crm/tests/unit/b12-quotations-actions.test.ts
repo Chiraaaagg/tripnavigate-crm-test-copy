@@ -98,7 +98,7 @@ beforeEach(() => {
 describe('declutter: the quotations area is closed', () => {
   it('create, convert, lines and evidence refuse in plain words; no database or storage call', async () => {
     gate.reopen = false;
-    const closed = { ok: false, code: 'not_authorized', message: 'This part of the CRM is not available.' };
+    const closed = { ok: false, code: 'not_authorized', message: 'This part is not available.' };
     await expect(actions.createQuotationAction(null, form({ subjectKind: 'deal', subjectId: DEAL, title: 'x', requestId: REQ }))).resolves.toMatchObject(closed);
     await expect(actions.convertQuotationAction(null, form({ versionId: V, contentHash: HASH, requestId: REQ }))).resolves.toMatchObject(closed);
     await expect(money.saveQuotationLinesAction(null, form({ versionId: V, rowVersion: '1' }))).resolves.toMatchObject(closed);
@@ -364,7 +364,7 @@ describe('loaders and download', () => {
     await expect(queries.loadQuotation(staff, V)).resolves.toBeNull();
     await expect(queries.loadQuotation(staff, 'nope')).resolves.toBeNull();
     rpcReplies({ quotation_get: { error: { code: 'XX000', message: 'boom SECRET' } } });
-    await expect(queries.loadQuotation(staff, V)).rejects.toThrow('Could not load the quotation. Please retry.');
+    await expect(queries.loadQuotation(staff, V)).rejects.toThrow('Quotation did not load. Try again.');
     rpcReplies({ quotation_link_candidates: { data: [{ dealId: DEAL, reference: 'D-1', title: 'Synthetic', branchName: 'Jodhpur', sameBranch: true, active: true, linkable: true }] } });
     await expect(queries.loadQuotationLinkCandidates(staff, Q)).resolves.toEqual([{ dealId: DEAL, reference: 'D-1', title: 'Synthetic', branchName: 'Jodhpur', sameBranch: true, active: true, linkable: true }]);
   });

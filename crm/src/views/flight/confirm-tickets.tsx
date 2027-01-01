@@ -157,7 +157,7 @@ export function ConfirmTicketsBar({
       <h2 id="confirm-tickets-heading" className="m-0 text-lg font-semibold text-ink">
         Confirm tickets
       </h2>
-      <p className="m-0 text-copy">Tick the flights booked together on one ticket, then Confirm tickets. They get the same PNR and one ticket number per traveller.</p>
+      <p className="m-0 text-copy">Tick the flights booked on one ticket, then press Confirm tickets.</p>
       <div role="status" aria-live="polite">
         {flash ? (
           <Notice tone="success">
@@ -189,9 +189,12 @@ export function ConfirmTicketsBar({
           </p>
         ) : null}
         {approvedSet && !blockedReason ? (
-          <Button variant="secondary" onClick={() => applyApproved(approvedSet)}>
-            Confirm with the approved fares (request {approvedSet.approvalNo})
-          </Button>
+          <>
+            <Button variant="secondary" onClick={() => applyApproved(approvedSet)}>
+              Use approved fares
+            </Button>
+            <span className="text-sm text-quiet">Request {approvedSet.approvalNo}</span>
+          </>
         ) : null}
       </div>
       <Dialog
@@ -384,8 +387,8 @@ function ConfirmDialog({
     lines.forEach((l, i) => {
       const who = l.seq ? (travellers.get(l.seq)?.fullName ?? `Line ${i + 1}`) : `Line ${i + 1}`;
       const at = (k: string, m: string) => (e[`${i}-${k}`] = `${who}: ${m}`);
-      if (!l.seq) at('seq', 'choose the traveller.');
-      else if (lines.findIndex((x) => x.seq === l.seq) !== i) at('seq', 'this traveller is already on another line.');
+      if (!l.seq) at('seq', 'choose the passenger.');
+      else if (lines.findIndex((x) => x.seq === l.seq) !== i) at('seq', 'this passenger is already on another line.');
       if (!l.crsType) at('crs', 'choose the CRS type.');
       if (l.crsType && l.crsType !== 'airline_direct' && !PNR_PATTERN.test(normalizePnr(l.crsPnr))) at('crsPnr', 'CRS PNR is 5 to 8 letters or digits.');
       if (!PNR_PATTERN.test(normalizePnr(l.airlinePnr))) at('airlinePnr', 'Airline PNR is 5 to 8 letters or digits.');
@@ -402,7 +405,7 @@ function ConfirmDialog({
       for (const c of cols) {
         if (f[c.key].trim() && rupeesToPaise(f[c.key]) === null) e[`fare-${t}-${c.key}`] = `${PAX_LABEL[t]} ${c.label}: a whole rupee amount (paise allowed), not negative.`;
       }
-      if (!f.basic.trim()) e[`fare-${t}-basic`] = `${PAX_LABEL[t]}: enter the basic amount.`;
+      if (!f.basic.trim()) e[`fare-${t}-basic`] = `${PAX_LABEL[t]}: type the basic amount.`;
       const row = fareRows.find((r) => r.type === t);
       if (row && row.total !== null && row.total < 0n) e[`fare-${t}-discount`] = 'The discount is more than the fare.';
     });
@@ -428,7 +431,7 @@ function ConfirmDialog({
         <DialogTitle>
           Confirm tickets · {ticked.length} {ticked.length === 1 ? 'flight' : 'flights'}
         </DialogTitle>
-        <DialogDescription id={`${base}-desc`}>The same CRS type, PNRs and ticket number go on every ticked flight the traveller is on.</DialogDescription>
+        <DialogDescription id={`${base}-desc`}>Same CRS type, PNRs and ticket number go on every ticked flight.</DialogDescription>
       </DialogHeader>
       <ActionForm
         action={actions.confirmTickets}
@@ -485,7 +488,7 @@ function ConfirmDialog({
                     To confirm:{' '}
                     {s.travellers
                       .filter((t) => !t.ticket && !t.held)
-                      .map((t) => travellers.get(t.seq)?.fullName ?? `Traveller ${t.seq}`)
+                      .map((t) => travellers.get(t.seq)?.fullName ?? `Passenger ${t.seq}`)
                       .join(', ') || 'nobody'}
                   </span>
                 </li>
@@ -530,7 +533,7 @@ function ConfirmDialog({
             </h3>
             {lines.length >= eligible.length ? (
               <p id={`${base}-all-lines`} className="m-0 text-xs text-quiet">
-                Every traveller still to ticket already has a line, so “+” adds no more.
+                Every passenger to ticket already has a line.
               </p>
             ) : null}
             <ol className="m-0 flex list-none flex-col gap-2 p-0">
@@ -580,7 +583,7 @@ function ConfirmDialog({
                         <Button
                           size="icon"
                           variant="secondary"
-                          aria-label={`Copy line ${i + 1} for the next passenger`}
+                          aria-label={`Copy line ${i + 1} to next passenger`}
                           aria-disabled={lines.length >= eligible.length ? 'true' : undefined}
                           aria-describedby={lines.length >= eligible.length ? `${base}-all-lines` : undefined}
                           onClick={(e) => {
@@ -626,7 +629,7 @@ function ConfirmDialog({
             <h3 id={`${base}-fare`} className="m-0 text-sm font-semibold text-ink">
               Fare per passenger
             </h3>
-            <p className="m-0 text-sm text-quiet">Total = Basic + K + YQ + YR + Other charges{flightOnly ? ' + Markup − Discount' : ''}. It covers all the ticked flights.</p>
+            <p className="m-0 text-sm text-quiet">Total = Basic + K + YQ + YR + Other charges{flightOnly ? ' + Markup − Discount' : ''}, for all ticked flights.</p>
             {typesPresent.length === 0 ? <p className="m-0 text-sm text-quiet">Choose the passengers first.</p> : null}
             {typesPresent.map((t) => {
               const row = fareRows.find((r) => r.type === t)!;
@@ -668,15 +671,15 @@ function ConfirmDialog({
             ) : preview ? (
               preview.overBudget ? (
                 approvedMatching ? (
-                  <Notice tone="success" role="status" title="The Manager approved these fares">
+                  <Notice tone="success" role="status" title="Fares approved by Manager">
                     <p>Supplier cost after these tickets: {inr(preview.dealSupplierCostAfterPaise)} (budget {inr(preview.dealBudgetPaise, 'not set')}).</p>
                   </Notice>
                 ) : (
-                  <Notice tone="warning" icon={TriangleAlert} role="status" title={preview.dealBudgetPaise ? `Above the approved budget by ${inr((BigInt(preview.dealSupplierCostAfterPaise) - BigInt(preview.dealBudgetPaise)).toString())}` : 'No approved budget is set'}>
+                  <Notice tone="warning" icon={TriangleAlert} role="status" title={preview.dealBudgetPaise ? `Above budget by ${inr((BigInt(preview.dealSupplierCostAfterPaise) - BigInt(preview.dealBudgetPaise)).toString())}` : 'No budget set'}>
                     <p>The Manager must approve these fares before you confirm.</p>
-                    {lastApproved && !approvedMatching ? <p>Changed after approval: the Manager approved different fares. Ask again.</p> : null}
+                    {lastApproved && !approvedMatching ? <p>Fares changed after the Manager approved. Send for approval again.</p> : null}
                     {pending ? (
-                      <p>Waiting for the Manager (request {pending.approvalNo}). Your typed details stay here.</p>
+                      <p>Waiting for Manager, request {pending.approvalNo}. Your typed details stay here.</p>
                     ) : (
                       <AskManager dealId={ws.dealId} action={actions.requestFareApproval} payload={JSON.stringify({ sectorIds: ticked.map((s) => s.sectorId), supplierId, fares: faresPayload, travellers: lines.filter((l) => l.seq).map((l) => ({ seq: l.seq })) })} />
                     )}
@@ -685,12 +688,12 @@ function ConfirmDialog({
               ) : (
                 <Notice tone="info" role="status">
                   <p>
-                    Within the approved budget: supplier cost after these tickets {inr(preview.dealSupplierCostAfterPaise)} of {inr(preview.dealBudgetPaise, 'no budget')}.
+                    Within budget: supplier cost after these tickets {inr(preview.dealSupplierCostAfterPaise)} of {inr(preview.dealBudgetPaise, 'no budget')}.
                   </p>
                 </Notice>
               )
             ) : (
-              <p className="m-0 text-sm text-quiet">The budget check appears after you choose the supplier and type the basic amounts.</p>
+              <p className="m-0 text-sm text-quiet">The budget check shows after you choose the supplier and type the basic amounts.</p>
             )}
           </section>
         </DialogBody>
@@ -753,7 +756,7 @@ function AskManager({ dealId, action, payload }: { dealId: string; action: Fligh
           }
         }}
       >
-        {pending ? 'Asking…' : 'Ask the Manager to approve'}
+        {pending ? 'Asking…' : 'Send to Manager'}
       </Button>
       {state ? <p className={state.ok ? 'm-0 text-sm text-ink' : 'm-0 text-sm font-medium text-status-danger'} role={state.ok ? 'status' : 'alert'}>{messageOf(state)}</p> : null}
     </div>
@@ -787,7 +790,7 @@ function AddSupplierInline({ action, onAdded, onCancel }: { action: FlightWorkAc
       const data = r.ok ? (r.data as { supplierId?: string } | undefined) : undefined;
       if (r.ok && data?.supplierId) onAdded({ supplierId: data.supplierId, name: name.trim(), city: city.trim() || null, status: 'active', bankDetailsApproved: false });
     } catch {
-      setState({ ok: false, code: 'unexpected', message: 'We could not confirm the result. Reload the page to see what was saved.' });
+      setState({ ok: false, code: 'unexpected', message: 'Result not known. Reload to check.' });
     } finally {
       setPending(false);
     }

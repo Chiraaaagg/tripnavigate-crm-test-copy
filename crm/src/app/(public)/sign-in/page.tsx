@@ -7,7 +7,7 @@ export const metadata: Metadata = { title: 'Sign in' };
 
 const NOTICES: Record<string, string> = {
   link_invalid:
-    'That link is invalid or has expired. Ask your administrator for a new invitation, or request a new password reset email.',
+    'This link is old or wrong. Ask your Super Admin for a new invitation, or use Forgot password.',
 };
 
 export default async function SignInPage({
@@ -24,14 +24,14 @@ export default async function SignInPage({
           {noticeText}
         </div>
       ) : null}
-      <p>Staff accounts are created by invitation only. Every sign-in requires your authenticator app.</p>
+      <p>Staff join by invitation, and every sign-in needs your authenticator.</p>
       <SignInForm next={next} />
       <ul className="mt-15">
         <li>
-          <Link href="/forgot-password">Forgot your password?</Link>
+          <Link href="/forgot-password">Forgot password?</Link>
         </li>
         <li>
-          <Link href="/mfa/recovery">Lost access to your authenticator app?</Link>
+          <Link href="/mfa/recovery">Lost your authenticator?</Link>
         </li>
       </ul>
     </AuthCard>

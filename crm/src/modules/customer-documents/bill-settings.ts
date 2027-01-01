@@ -25,7 +25,7 @@ export const BILL_PILOT_MAX_BRANCHES = 50;
  * wrong_state from admin_set_bill_pilot_branches (contract D9 d): the list would
  * become empty while customer documents are On. Wording to the owner with Q5.
  */
-export const BILL_PILOT_EMPTY_TEXT = 'Bills are switched on, so keep at least one branch in the billing pilot. Switch bills off first to empty the list.';
+export const BILL_PILOT_EMPTY_TEXT = 'Switch off bills before emptying the trial list.';
 
 const BillPilotBranchesSchema = z
   .object({

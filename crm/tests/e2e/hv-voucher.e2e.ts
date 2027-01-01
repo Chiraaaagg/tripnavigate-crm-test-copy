@@ -10,7 +10,7 @@ import { COMMERCIAL_WORDS, accessibilitySuite, axe, cspSuite, open, pillsHaveIco
  * reason per database gate code, switch Off shows files only, read only for
  * Accounts, each send outcome), the Purchase "Customer voucher" panel with
  * the `sales_sends_voucher` switch On and Off and the Off drain, the
- * read-only "Price per service" table and the "Completed" chip. Synthetic
+ * read-only "Price per service" table and the "Done" chip. Synthetic
  * view models and stand-in actions that read and write nothing: interaction
  * evidence only.
  */
@@ -59,7 +59,7 @@ const main = (page: Page) => page.locator('main');
 const card = (page: Page) => main(page).locator('#hotel-vouchers');
 const dialog = (page: Page) => page.getByRole('dialog');
 const sendButton = (page: Page) => card(page).getByRole('button', { name: 'Send to customer' });
-const QUEUED = /Queued for the customer\. The state of each voucher shows below\.|Queued\. It goes out at 8:00 in the morning\./;
+const QUEUED = /Waiting to send to the customer\. Each voucher's status shows below\.|Waiting to send\. It goes at 8:00 in the morning\./;
 
 test.describe('Deal page: Hotel vouchers card', () => {
   test('lists each hotel with its stay, the file line with "Open", and the state per channel; no amount', async ({ page }) => {
@@ -87,7 +87,7 @@ test.describe('Deal page: Hotel vouchers card', () => {
     await sendButton(page).focus();
     await page.keyboard.press('Enter');
     const d = dialog(page);
-    await expect(d.getByRole('heading', { name: 'Send 2 hotel vouchers to the customer by e-mail and WhatsApp?' })).toBeVisible();
+    await expect(d.getByRole('heading', { name: 'Send 2 hotel vouchers to the customer by email and WhatsApp?' })).toBeVisible();
     await expect(d).toContainText('Sample Hill Resort, Mount Abu, Sample Lake Hotel, Udaipur.');
     await expect(d.locator('input[type="hidden"][name="dealId"]')).toHaveValue('a0006001-0000-4000-8000-000000006001');
     await expect(d.locator('input[type="hidden"][name="evidenceIds"]')).toHaveCount(2);
@@ -114,17 +114,17 @@ test.describe('Deal page: Hotel vouchers card', () => {
   });
 
   const GATES: Array<[string, string]> = [
-    ['b6-vouchers-balance-due', 'Balance still due. The voucher can be sent when the Deal is fully paid.'],
+    ['b6-vouchers-balance-due', 'Voucher can be sent once the Deal is fully paid.'],
     ['b6-vouchers-payment-to-check', 'A payment is waiting for Accounts to check.'],
     ['b6-vouchers-cheque-not-cleared', 'A cheque has not cleared yet.'],
     ['b6-vouchers-not-approved', 'Accounts has not approved this package yet.'],
     ['b6-vouchers-cancelled', 'This booking is being cancelled.'],
-    ['b6-vouchers-read-only', 'Only the Deal’s Sales person or the branch Manager sends vouchers.'],
+    ['b6-vouchers-read-only', 'Only the Sales owner or Manager sends vouchers.'],
     ['b6-vouchers-none-uploaded', 'Purchase has not marked a voucher ready yet.'],
     ['b6-vouchers-sent', 'Every voucher that is ready has been sent.'],
     // Review M3: a failed send and a reopened hotel task are not "has been sent".
-    ['b6-vouchers-failed', 'The last send failed. Use “Send again” on the Messages to customer card.'],
-    ['b6-vouchers-reopened', 'Purchase reopened this hotel booking. The voucher can be sent once the supplier confirms it again.'],
+    ['b6-vouchers-failed', 'The last send failed. Use “Resend” on the Messages to customer card.'],
+    ['b6-vouchers-reopened', 'Purchase reopened this hotel booking. The voucher can be sent once the supplier confirms again.'],
   ];
   for (const [state, reason] of GATES) {
     test(`closed button stays visible with one reason: ${state}`, async ({ page }) => {
@@ -147,22 +147,22 @@ test.describe('Deal page: Hotel vouchers card', () => {
 
   test('outcomes: queued, quiet hours, message Off, already sent', async ({ page }) => {
     await open(page, 'b6-vouchers-queued');
-    await expect(card(page).getByRole('status')).toContainText('Queued for the customer. The state of each voucher shows below.');
+    await expect(card(page).getByRole('status')).toContainText("Waiting to send to the customer. Each voucher's status shows below.");
     await open(page, 'b6-vouchers-quiet-hours');
-    await expect(card(page).getByRole('status')).toContainText('Queued. It goes out at 8:00 in the morning.');
+    await expect(card(page).getByRole('status')).toContainText('Waiting to send. It goes at 8:00 in the morning.');
     await open(page, 'b6-vouchers-message-off');
-    await expect(card(page).getByRole('status')).toContainText('The hotel voucher message is switched Off in Settings. Nothing was sent.');
+    await expect(card(page).getByRole('status')).toContainText('Voucher message is off in Settings. Nothing was sent.');
     await open(page, 'b6-vouchers-already-sent');
     await expect(card(page).getByRole('status')).toContainText('These vouchers were already sent.');
     await open(page, 'b6-vouchers-not-deliverable');
-    await expect(card(page).getByRole('status')).toContainText('Not sent: the customer has no usable email or WhatsApp, or has opted out.');
+    await expect(card(page).getByRole('status')).toContainText('Not sent. Customer has no working email or WhatsApp, or has opted out.');
     await open(page, 'b6-vouchers-not-queued');
-    await expect(card(page).getByRole('status')).toContainText('Not sent: the message could not be queued. Try again.');
+    await expect(card(page).getByRole('status')).toContainText('Message not sent. Try again.');
   });
 
   test('a read that failed says so and changes nothing', async ({ page }) => {
     await open(page, 'b6-vouchers-error');
-    await expect(card(page)).toContainText('The hotel vouchers could not be loaded just now. Nothing was changed. Reload the page.');
+    await expect(card(page)).toContainText('Hotel vouchers did not load, and nothing changed. Reload the page.');
     await expect(card(page).getByRole('button')).toHaveCount(0);
   });
 });
@@ -170,32 +170,32 @@ test.describe('Deal page: Hotel vouchers card', () => {
 test.describe('Purchase: Customer voucher panel', () => {
   test('switch On: the panel says Sales sends the voucher once the Deal is fully paid', async ({ page }) => {
     await open(page, 'b6-vouchers-purchase-on');
-    await expect(main(page)).toContainText('The hotel voucher Sales sends to the customer once the Deal is fully paid. Upload it, check it, then press “Ready for customer”.');
+    await expect(main(page)).toContainText('Upload the hotel voucher, check it, then press “Ready for customer”.');
     await expect(main(page).getByText('Ready, not sent')).toHaveCount(0);
     await open(page, 'b6-vouchers-purchase-on-upload-open');
-    await expect(dialog(page)).toContainText('The file is private. Sales sends it to the customer after you press “Ready for customer”.');
+    await expect(dialog(page)).toContainText('Private file. Sales sends it to the customer after “Ready for customer”.');
   });
 
   test('switch On: "Ready for customer" says exactly "Voucher marked ready. Sales will send it." once (review M2)', async ({ page }) => {
     await open(page, 'b6-vouchers-purchase-on-marked');
-    const line = main(page).locator('#customer-voucher').getByRole('status').filter({ hasText: 'Voucher marked ready' });
-    await expect(line).toHaveText('Voucher marked ready. Sales will send it.');
+    const line = main(page).locator('#customer-voucher').getByRole('status').filter({ hasText: 'Voucher ready for Sales to send' });
+    await expect(line).toHaveText('Voucher ready for Sales to send');
     await open(page, 'b6-vouchers-purchase-on');
     await main(page).getByRole('button', { name: 'Ready for customer: synthetic-hill-resort-room-2.pdf' }).click();
-    await expect(main(page).locator('#customer-voucher').getByRole('status').filter({ hasText: 'Voucher marked ready' })).toHaveText('Voucher marked ready. Sales will send it.', { timeout: 15_000 });
+    await expect(main(page).locator('#customer-voucher').getByRole('status').filter({ hasText: 'Voucher ready for Sales to send' })).toHaveText('Voucher ready for Sales to send', { timeout: 15_000 });
   });
 
   test('switch Off: today’s words; a ready file with no message shows "Ready, not sent" and sends again', async ({ page }) => {
     await open(page, 'b6-vouchers-purchase-off');
-    await expect(main(page)).toContainText('The CRM sends it; you see only whether it went.');
+    await expect(main(page)).toContainText('Upload the voucher, check it, then press “Ready for customer”.');
     await expect(main(page).getByText('Ready, not sent')).toHaveCount(0);
     await open(page, 'b6-vouchers-purchase-drain');
     const drain = main(page).locator('[data-slot="voucher-not-sent"]');
     await expect(drain).toContainText('Ready, not sent');
     await drain.getByRole('button', { name: 'Send to customer: synthetic-hill-resort-voucher.pdf' }).click();
-    await expect(drain.getByRole('status')).toHaveText('Queued for the customer.', { timeout: 15_000 });
+    await expect(drain.getByRole('status')).toHaveText('Waiting to send to the customer.', { timeout: 15_000 });
     await open(page, 'b6-vouchers-purchase-drain-done');
-    await expect(main(page).locator('[data-slot="voucher-not-sent"]').getByRole('status')).toHaveText('Queued for the customer.');
+    await expect(main(page).locator('[data-slot="voucher-not-sent"]').getByRole('status')).toHaveText('Waiting to send to the customer.');
   });
 
   for (const state of PURCHASE_STATES) {
@@ -213,11 +213,11 @@ test.describe('Read-only Price per service table', () => {
     await open(page, 'b6-sp-table-accounts');
     const t = main(page).locator('[data-slot="service-prices-table"]');
     await expect(t.getByRole('heading', { name: 'Price per service' })).toBeVisible();
-    for (const col of ['Service', 'Row', 'Cost', 'Markup', 'Selling price', 'Travellers', 'Total']) await expect(t.getByRole('columnheader', { name: col })).toBeVisible();
+    for (const col of ['Service', 'Row', 'Cost', 'Markup', 'Selling price', 'Passengers', 'Total']) await expect(t.getByRole('columnheader', { name: col })).toBeVisible();
     await expect(t.getByRole('row')).toHaveCount(5);
     await expect(t).toContainText('Whole stay');
     await expect(t).toContainText('Adult');
-    await expect(t).toContainText('Deal selling total');
+    await expect(t).toContainText('Deal selling price');
     await expect(t.getByRole('textbox')).toHaveCount(0);
     await expect(t.getByRole('button')).toHaveCount(0);
   });
@@ -242,12 +242,12 @@ test.describe('Read-only Price per service table', () => {
   });
 });
 
-test.describe('Completed chip', () => {
+test.describe('Done chip', () => {
   test('a completed Deal shows the chip with icon and word; an open one shows none', async ({ page }) => {
     await open(page, 'b6-completed-chip');
     const chips = main(page).locator('[data-slot="deal-completed"]');
-    await expect(chips.first()).toContainText('Completed');
-    await expect(chips.nth(1)).toContainText(/Completed on .*26.*Dec/);
+    await expect(chips.first()).toContainText('Done');
+    await expect(chips.nth(1)).toContainText(/Done on .*26.*Dec/);
     await pillsHaveIconAndWord(page);
     await open(page, 'b6-completed-open');
     await expect(main(page).locator('[data-slot="deal-completed"]')).toHaveCount(0);

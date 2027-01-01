@@ -46,7 +46,7 @@ export const TRIP = { start: '2026-12-10', end: '2026-12-13', nights: '3' } as c
 const outDir = 'test-results/real-journey/booking-reliability';
 const noPersist = { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } as const;
 export const db = <T>(fn: Parameters<typeof withDb<T>>[1]) => withDb(databaseUrl!, fn);
-export const SUBMIT_BUTTON = 'Submit booking and create tasks';
+export const SUBMIT_BUTTON = 'Submit booking';
 export const SUBMIT_DIALOG = 'Submit this booking?';
 export const syntheticPdf = (label: string) => Buffer.from(`%PDF-1.4\n% ${label}\n%%EOF\n`);
 export const IDLE_MS = Number(process.env.BOOKING_INVESTIGATION_IDLE_MS ?? 360_000);
@@ -201,13 +201,13 @@ interface ProblemRow {
 }
 
 const SURFACES: Array<{ kind: string; text: string | RegExp }> = [
-  { kind: 'area-could-not-be-shown', text: 'This area could not be shown' },
-  { kind: 'booking-did-not-load', text: 'The booking did not load' },
+  { kind: 'area-could-not-be-shown', text: 'This area did not load' },
+  { kind: 'booking-did-not-load', text: /(The|Hotel|old and new) booking did not load/i },
   { kind: 'booking-did-not-load-title', text: 'Booking did not load' },
   { kind: 'page-did-not-load', text: 'This page did not load' },
   { kind: 'something-went-wrong', text: 'Something went wrong' },
   { kind: 'page-not-found', text: 'Page not found' },
-  { kind: 'unknown-outcome', text: /couldn.t confirm whether it worked|could not confirm whether/i },
+  { kind: 'unknown-outcome', text: /couldn.t confirm whether it worked|could not confirm whether|Save not confirmed|could not confirm this|could not check if this was saved|Result not known|check your last save/i },
 ];
 
 export class Recorder {
@@ -488,7 +488,7 @@ export async function until(cond: () => Promise<boolean>, timeout = 30_000, what
 
 export const footer = (page: Page) => page.locator('[data-slot="step-footer"] p').first();
 export const footerText = async (page: Page) => ((await footer(page).textContent({ timeout: 2_000 }).catch(() => '')) ?? '').replace(/\s+/g, ' ').trim();
-export const footerSettled = (page: Page, timeout = 30_000) => until(async () => /All changes saved|Not saved/.test(await footerText(page)), timeout, 'footer: All changes saved or Not saved');
+export const footerSettled = (page: Page, timeout = 30_000) => until(async () => /All changes saved|Not saved|Save not confirmed/.test(await footerText(page)), timeout, 'footer: All changes saved, Not saved or Save not confirmed');
 export const footerSaving = (page: Page, timeout = 10_000) => until(async () => /Saving/.test(await footerText(page)), timeout, 'footer: Saving…');
 export const pillState = (page: Page, id: string) => page.locator(`#${id}`).getAttribute('data-state', { timeout: 2_000 }).catch(() => null);
 export const pillIs = (page: Page, id: string, state: RegExp, timeout = 30_000) => until(async () => state.test((await pillState(page, id)) ?? ''), timeout, `${id} ${state}`);
@@ -570,7 +570,7 @@ export async function nameRow(rec: Recorder, page: Page, row: number, name: stri
 }
 
 export async function attachProof(rec: Recorder, page: Page, who: string, label: string, unsaved: boolean) {
-  const open = page.locator('main').getByRole('button', { name: `Attach ID proof for ${who}` });
+  const open = page.locator('main').getByRole('button', { name: `Upload ID proof for ${who}` });
   const dialog = page.getByRole('dialog', { name: `ID proof · ${who}` });
   await rec.timed(
     `Attach ID proof (${unsaved ? 'unsaved' : 'saved'} traveller) → dialog open`,
@@ -584,9 +584,9 @@ export async function attachProof(rec: Recorder, page: Page, who: string, label:
   await dialog.getByLabel('Customer agreed to share this ID for this booking').check();
   await rec.timed(
     `upload 2 ID proof files (${unsaved ? 'unsaved' : 'saved'} traveller) → dialog closes`,
-    () => dialog.getByRole('button', { name: `Attach ID proof for ${who}` }).click(),
+    () => dialog.getByRole('button', { name: `Upload ID proof for ${who}` }).click(),
     () => expect(dialog).toBeHidden({ timeout: 30_000 }),
-    () => expect(dialog.getByRole('button', { name: /Attaching/ })).toBeVisible({ timeout: 10_000 }),
+    () => expect(dialog.getByRole('button', { name: 'Uploading…' })).toBeVisible({ timeout: 10_000 }),
   );
 }
 
@@ -600,14 +600,14 @@ export async function gotoStep(rec: Recorder, page: Page, name: RegExp, url: Reg
 
 export async function saveMessageSettings(rec: Recorder, page: Page, label: string) {
   const card = page.locator('#book-message-prefs');
-  const button = card.getByRole('button', { name: /Save message settings|Saving…/ });
+  const button = card.getByRole('button', { name: /Save settings|Saving…/ });
   const before = (await card.textContent().catch(() => '')) ?? '';
   let result = '';
   await rec.timed(
     `Save message settings (${label})`,
     () => button.click(),
     async () => {
-      await until(async () => /Save message settings/.test((await button.textContent().catch(() => '')) ?? ''), 30_000, 'button back to "Save message settings"');
+      await until(async () => /Save settings/.test((await button.textContent().catch(() => '')) ?? ''), 30_000, 'button back to "Save message settings"');
       await sleep(150);
       result = ((await card.locator('[role="status"], [role="alert"]').allTextContents().catch(() => [])) ?? []).join(' | ').replace(/\s+/g, ' ').trim();
     },

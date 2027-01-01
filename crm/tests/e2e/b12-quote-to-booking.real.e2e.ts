@@ -199,12 +199,12 @@ async function signInAndEnrol(context: BrowserContext, email: string): Promise<P
 
 // Booking form (owner-approved preview, 22 October 2026; Book now v2): three steps on one screen; the cards
 // save themselves and the footer only moves between steps.
-const STEP_NAME = { travellers: 'Customer & passengers', stay: 'Trip & services', finish: 'Price & Bill To' } as const;
+const STEP_NAME = { travellers: 'Customer and passengers', stay: 'Trip and services', finish: 'Price and Bill To' } as const;
 const goToStep = async (page: Page, next: string) => {
   await page.getByRole('button', { name: next === STEP_NAME.stay ? 'Go to step 2' : 'Go to step 3' }).click();
   await expect(page).toHaveURL(new RegExp(`/book/${next === STEP_NAME.stay ? 'stay' : 'finish'}`), { timeout: 30_000 });
 };
-const SUBMIT_BUTTON = 'Submit booking and create tasks';
+const SUBMIT_BUTTON = 'Submit booking';
 const SUBMIT_DIALOG = 'Submit this booking?';
 const syntheticPdf = (label: string) => Buffer.from(`%PDF-1.4\n% ${label}\n%%EOF\n`);
 
@@ -304,11 +304,11 @@ test.describe('B1.2 Lead to booking journey, no quotation (real local stack)', (
         'select count(*)::text as n from public.deal_travellers where deal_id = $1', [dealId])).rows[0]!.n), { timeout: 30_000 }).toBe('2');
       // Each passenger row has a visible "Attach ID proof" button that opens the ID proof dialog; it closes once stored.
       for (const who of ['Synthetic Lead Traveller One', 'Synthetic Lead Traveller Two']) {
-        await main.getByRole('button', { name: `Attach ID proof for ${who}` }).click();
+        await main.getByRole('button', { name: `Upload ID proof for ${who}` }).click();
         const dialog = sales.getByRole('dialog', { name: `ID proof · ${who}` });
         await dialog.getByLabel('ID proof file').setInputFiles({ name: 'synthetic-id.pdf', mimeType: 'application/pdf', buffer: syntheticPdf(`Synthetic identity proof for ${who} ${tag}`) });
         await dialog.getByLabel('Customer agreed to share this ID for this booking').check();
-        await dialog.getByRole('button', { name: `Attach ID proof for ${who}` }).click();
+        await dialog.getByRole('button', { name: `Upload ID proof for ${who}` }).click();
         await expect(dialog).toBeHidden({ timeout: 60_000 });
       }
       await expect(main).not.toContainText('still need ID proof', { timeout: 30_000 });
@@ -336,9 +336,9 @@ test.describe('B1.2 Lead to booking journey, no quotation (real local stack)', (
     await test.step('step 3: per-person price, Bill To, the payment plan and the written OK typed here; submit', async () => {
       const main = sales.locator('main');
       const price = main.locator('section#price');
-      await price.getByLabel('Adult purchase per person, rupees').fill('12000');
+      await price.getByLabel('Adult cost per person, rupees').fill('12000');
       await price.getByLabel('Adult markup per person, rupees').fill('3000');
-      await expect(price.getByLabel('Adult final sale per person, rupees')).toHaveValue('15000.00');
+      await expect(price.getByLabel('Adult selling price per person, rupees')).toHaveValue('15000.00');
       await expect(price).toContainText('₹30,000');
       await expect.poll(() => db(async (client) => (await client.query<{ t: string | null }>(
         `select c.selling_total_paise::text as t from public.booking_version_commercials c join public.booking_versions v on v.id = c.version_id
@@ -346,7 +346,7 @@ test.describe('B1.2 Lead to booking journey, no quotation (real local stack)', (
 
       const bill = main.locator('section#billTo');
       // Voice-note batch: Bill To is search first; the typed form opens with "Type the details instead".
-      await bill.getByRole('button', { name: 'Type the details instead' }).click();
+      await bill.getByRole('button', { name: 'Type details instead' }).click();
       await bill.getByRole('button', { name: 'Use booking contact' }).click();
       await bill.getByLabel('Address', { exact: true }).fill('1 Synthetic Lane');
       await bill.getByLabel('City').fill('Jodhpur');
@@ -384,7 +384,7 @@ test.describe('B1.2 Lead to booking journey, no quotation (real local stack)', (
       // Declutter DC2 (dc2-brief step 3): the card is "Customer’s written OK" and the file label reads
       // "Screenshot or PDF of the customer saying yes" (was "Acceptance file").
       await expect(main.locator('section#ok')).toContainText('Customer’s written OK');
-      await sales.getByLabel('Screenshot or PDF of the customer saying yes', { exact: true }).setInputFiles({ name: 'synthetic-acceptance.pdf', mimeType: 'application/pdf', buffer: syntheticPdf(`Synthetic acceptance ${tag}`) });
+      await sales.getByLabel('Customer’s OK (screenshot or PDF)', { exact: true }).setInputFiles({ name: 'synthetic-acceptance.pdf', mimeType: 'application/pdf', buffer: syntheticPdf(`Synthetic acceptance ${tag}`) });
       await expect(main.locator('section#ok')).toContainText('synthetic-acceptance.pdf', { timeout: 30_000 });
       await expect(main.locator('section#ok')).not.toContainText(/Customer said yes to quotation/);
       await expect(sales.locator('#bf-ready').getByRole('heading', { name: 'Ready to submit' })).toBeVisible({ timeout: 30_000 });
@@ -396,7 +396,7 @@ test.describe('B1.2 Lead to booking journey, no quotation (real local stack)', (
       await expect(sales.locator('#bf-submit-trigger')).toBeInViewport();
       await main.getByRole('region', { name: 'Submit' }).getByRole('button', { name: SUBMIT_BUTTON }).click();
       const dialog = sales.getByRole('dialog', { name: SUBMIT_DIALOG });
-      await expect(dialog).toContainText('Tasks: 1 task for the Purchase team.', { timeout: 30_000 });
+      await expect(dialog).toContainText('Tasks: 1 task for Purchase.', { timeout: 30_000 });
       await dialog.getByRole('button', { name: SUBMIT_BUTTON }).click();
       await expect(sales).toHaveURL(new RegExp(`/app/deals/${dealId}/book$`), { timeout: 60_000 });
       await expect(sales.locator('main')).toContainText('Submitted · accepted version 1');
@@ -443,13 +443,15 @@ test.describe('B1.2 Lead to booking journey, no quotation (real local stack)', (
       '30,000',
       'Selling price',
       'selling total',
-      'Final selling total',
+      'selling price',
+      'Final selling price',
       'Deal value',
       'Estimated margin',
       'Payment plan',
-      'Reported, not checked',
-      'Checked by Accounts',
+      'Reported, not verified',
+      'Verified by Accounts',
       'Still to pay',
+      'Dues',
       'Receipt',
       'Payment proof',
       'payment_proof',
@@ -458,6 +460,7 @@ test.describe('B1.2 Lead to booking journey, no quotation (real local stack)', (
       'Came from Lead',
       'From lead',
       'from lead',
+      'from Lead',
       'sellingTotal',
       'estimatedMargin',
       'amountPaise',
@@ -474,7 +477,7 @@ test.describe('B1.2 Lead to booking journey, no quotation (real local stack)', (
       await sales.goto(`/app/deals/${dealId}?tab=overview`);
       const bitrixRow = sales.locator('main [data-slot="overview-bitrix"]');
       await expect(bitrixRow).toContainText(`Deal #${sourceDealId}`);
-      await expect(bitrixRow).toContainText(`from lead BXL-${sourceLeadId}`);
+      await expect(bitrixRow).toContainText(`from Lead BXL-${sourceLeadId}`);
       await expect(bitrixRow.getByRole('link', { name: `BXL-${sourceLeadId}` })).toHaveAttribute('href', `/app/leads/${leadId}`);
       await sales.goto(`/app/deals/${dealId}?tab=money`);
       await expect(sales.locator('main')).toContainText('₹30,000.00');
@@ -524,7 +527,7 @@ test.describe('B1.2 Lead to booking journey, no quotation (real local stack)', (
       await buyer.goto(`/app/deals/${dealId}?tab=documents`);
       const documents = buyer.locator('main');
       await expect(buyer.getByRole('heading', { name: 'Documents', exact: true })).toBeVisible();
-      for (const hidden of ['Customer’s acceptance message', 'Acceptance file', 'Screenshot or PDF of the customer saying yes', 'Payment proof', 'Booking version', 'Booking file']) {
+      for (const hidden of ['Customer’s acceptance message', 'Acceptance file', 'Customer’s OK (screenshot or PDF)', 'Payment proof', 'Booking version', 'Booking file']) {
         await expect(documents, `documents: ${hidden}`).not.toContainText(hidden);
       }
       await buyer.screenshot({ path: `${shotDir}/purchase-deal-documents.png`, fullPage: true });

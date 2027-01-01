@@ -41,35 +41,37 @@ export const GOOGLE_REVIEW_TEXT = {
   notReceived: 'Not received yet',
   receivedOn: (date: string) => `Received on ${date}`,
   markedBy: (name: string) => `Marked by ${name}`,
-  openReview: 'Open the review',
+  openReview: 'Open review',
   newTab: '(opens in a new tab)',
-  mark: 'Mark as received',
+  mark: 'Mark received',
   undo: 'Undo',
-  dialogTitle: 'Mark the Google review as received',
-  dateLabel: 'Date the review was seen',
+  dialogTitle: 'Google review received',
+  dateLabel: 'Review date',
   dateError: 'Choose a date, not later than today.',
-  linkLabel: 'Link to the review',
+  linkLabel: 'Review link',
   linkHint: 'Starts with https://',
-  linkError: 'Enter a link that starts with https://, or leave it empty.',
+  linkError: 'Type a link that starts with https://, or leave it empty.',
   saving: 'Saving…',
   cancel: 'Cancel',
   marked: 'Google review marked as received.',
   undoTitle: 'Undo the Google review mark?',
-  undoText: 'The Deal goes back to "Not received yet". The date and link are cleared.',
+  undoText: 'The Deal goes back to "Not received yet" and the date and link are cleared.',
   undoConfirm: 'Undo the mark',
-  keep: 'Keep it',
+  keep: 'Keep',
   undone: 'Google review mark removed.',
 } as const;
 
 /** Refusal words (contract 5.6). `hint` is the database hint of a wrong_state refusal. */
 export const GOOGLE_REVIEW_REFUSAL_TEXT = {
-  not_authorized: "Only the Deal's Sales person or the branch Manager can mark the Google review.",
+  not_authorized: "Only the Sales owner or the Manager can mark the Google review.",
   booking_not_confirmed: 'This Deal has no confirmed booking yet.',
   already_received: 'Someone already marked this review as received. Reload the page.',
   not_received: 'This review is not marked as received. Reload the page.',
   version_changed: 'Someone changed this just now. Reload the page and try again.',
   invalid_input: 'Check the highlighted field and try again.',
-  failed: 'Not saved. Try again.',
+  refused: 'Not saved. Try again.',
+  /** No clear answer from the database: the mark may be stored, so this never says "Not saved". */
+  failed: 'Save not confirmed. Reload the page to check before you try again.',
 } as const;
 
 export function googleReviewRefusalText(code: GoogleReviewRefusal, hint?: string | null): string {
@@ -86,7 +88,7 @@ export function googleReviewRefusalText(code: GoogleReviewRefusal, hint?: string
       if (hint === 'booking_not_confirmed') return GOOGLE_REVIEW_REFUSAL_TEXT.booking_not_confirmed;
       if (hint === 'already_received') return GOOGLE_REVIEW_REFUSAL_TEXT.already_received;
       if (hint === 'not_received') return GOOGLE_REVIEW_REFUSAL_TEXT.not_received;
-      return GOOGLE_REVIEW_REFUSAL_TEXT.failed;
+      return GOOGLE_REVIEW_REFUSAL_TEXT.refused;
     default:
       return GOOGLE_REVIEW_REFUSAL_TEXT.failed;
   }

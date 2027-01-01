@@ -46,7 +46,7 @@ const OPTIONS = HOTEL_REQUEST_SUGGESTIONS.map((s) => ({ value: s, label: s }));
 const RATE_ROWS = [
   { qty: 'rooms', rate: 'roomRate', label: 'Rooms', one: 'room', post: ['rooms', 'roomRateRupees'] },
   { qty: 'extra', rate: 'extraRate', label: 'Extra beds', one: 'extra bed', post: ['extraBeds', 'extraBedRateRupees'] },
-  { qty: 'nobed', rate: 'nobedRate', label: 'No bed', one: 'no-bed guest', post: ['childrenWithoutBed', 'noBedRateRupees'] },
+  { qty: 'nobed', rate: 'nobedRate', label: 'No bed', one: 'no-bed passenger', post: ['childrenWithoutBed', 'noBedRateRupees'] },
 ] as const;
 
 export function HotelEditor({ env }: { env: EditorEnv }) {
@@ -85,7 +85,7 @@ export function HotelEditor({ env }: { env: EditorEnv }) {
   const nights = parseCount(v.nights);
   const checkOut = isIsoDate(v.checkin) && nights !== null && nights >= 1 && nights <= 365 ? addDays(v.checkin, nights) : '';
   const live = useLiveProblem(() =>
-    !v.city.trim() ? 'Add the city.' : !v.hotel.trim() ? 'Add the hotel name.' : !isIsoDate(v.checkin) ? 'Add the check-in date.' : !(nights !== null && nights >= 1 && nights <= 365) ? 'Nights: 1 to 365.' : !(Number(v.rooms) >= 1) ? 'Add at least one room.' : RATE_ROWS.some((r) => v[r.rate].trim() !== '' && rupeesToPaise(v[r.rate]) === undefined) ? 'Enter a valid amount, with at most two decimal places.' : '',
+    !v.city.trim() ? 'Add the city.' : !v.hotel.trim() ? 'Add the hotel name.' : !isIsoDate(v.checkin) ? 'Add the check-in date.' : !(nights !== null && nights >= 1 && nights <= 365) ? 'Nights: 1 to 365.' : !(Number(v.rooms) >= 1) ? 'Add at least one room.' : RATE_ROWS.some((r) => v[r.rate].trim() !== '' && rupeesToPaise(v[r.rate]) === undefined) ? 'Type a valid amount, with at most two decimal places.' : '',
   );
   const p = (k: 'roomRate' | 'extraRate' | 'nobedRate') => {
     const r = rupeesToPaise(v[k]);
@@ -140,19 +140,19 @@ export function HotelEditor({ env }: { env: EditorEnv }) {
       {isCopy ? (
         <div className="flex gap-2.5 rounded-control border border-status-info-line bg-status-info-tint px-3.5 py-3 text-sm text-copy">
           <Copy aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-status-info" />
-          <p className="m-0">Copy of a stay. Check the dates.</p>
+          <p className="m-0">Copy of a stay, so check the dates.</p>
         </div>
       ) : null}
       {preferencesOnly ? <p className="m-0 text-sm text-quiet">Saved as preferences: {str(f?.preferences)}. Add the hotel name to save this stay.</p> : null}
       <div className="grid grid-cols-1 gap-4 min-[381px]:grid-cols-2">
         <CityField id="svc-city" name="city" value={v.city} onChange={(x) => set('city', x)} maxLength={120} disabled={!env.editable} />
         {env.searchHotels ? (
-          <Field htmlFor="svc-hotelName" label="Hotel" hint="Not in the hotel list? Keep typing the name; Purchase checks it.">
+          <Field htmlFor="svc-hotelName" label="Hotel" hint="If not in the hotel list, keep typing the name. Purchase checks it.">
             <SearchCombobox<HotelOption>
               id="svc-hotelName"
               name="hotelName"
               value={v.hotel}
-              placeholder="Type 2 letters to search"
+              placeholder="Delhi"
               onValueChange={(x) => setV((s) => ({ ...s, hotel: x, hotelId: '' }))}
               search={(q) => env.searchHotels!(q, { city: v.city })}
               keyOf={(h) => h.hotelId}
@@ -164,15 +164,15 @@ export function HotelEditor({ env }: { env: EditorEnv }) {
                 </>
               )}
               onPick={(h) => setV((s) => ({ ...s, hotel: h.name, hotelId: h.hotelId, city: s.city.trim().toLowerCase() === h.city.toLowerCase() ? s.city : h.city }))}
-              noMatchText="Not in the hotel list. Keep typing the name; Purchase checks it."
+              noMatchText="Not in the hotel list. Keep typing the name and Purchase checks it."
               maxLength={200}
               aria-describedby={fieldDescribedBy('svc-hotelName', { hint: true })}
               disabled={!env.editable}
             />
           </Field>
         ) : (
-          <Field htmlFor="svc-hotelName" label="Hotel" hint="Not in the hotel list? Keep typing the name; Purchase checks it.">
-            <Input id="svc-hotelName" value={v.hotel} onChange={(e) => set('hotel', e.target.value)} maxLength={200} placeholder="Type 2 letters to search" aria-describedby={fieldDescribedBy('svc-hotelName', { hint: true })} disabled={!env.editable} />
+          <Field htmlFor="svc-hotelName" label="Hotel" hint="If not in the hotel list, keep typing the name. Purchase checks it.">
+            <Input id="svc-hotelName" value={v.hotel} onChange={(e) => set('hotel', e.target.value)} maxLength={200} placeholder="Delhi" aria-describedby={fieldDescribedBy('svc-hotelName', { hint: true })} disabled={!env.editable} />
           </Field>
         )}
       </div>
@@ -204,7 +204,7 @@ export function HotelEditor({ env }: { env: EditorEnv }) {
         <div className={env.estimatesVisible ? 'grid grid-cols-[minmax(5.625rem,1fr)_4.375rem_minmax(6.875rem,1fr)] items-center gap-x-3 gap-y-2 max-sm:grid-cols-[minmax(4.375rem,0.9fr)_3.5rem_minmax(6rem,1fr)]' : 'grid grid-cols-[minmax(5.625rem,1fr)_4.375rem] items-center gap-x-3 gap-y-2'}>
           <span />
           <span className="text-xs font-medium text-quiet">Qty</span>
-          {env.estimatesVisible ? <span className="text-xs font-medium text-quiet">Our cost</span> : null}
+          {env.estimatesVisible ? <span className="text-xs font-medium text-quiet">Cost</span> : null}
           {RATE_ROWS.map((r) => (
             <div key={r.qty} className="contents">
               <span className="text-sm font-medium text-copy">{r.label}</span>
@@ -218,7 +218,7 @@ export function HotelEditor({ env }: { env: EditorEnv }) {
         </p>
         {env.estimatesVisible ? (
           <div className="rounded-control bg-wash px-3.5 py-3" aria-live="polite">
-            <span className="text-sm text-quiet">Estimated supplier cost</span>
+            <span className="text-sm text-quiet">Estimated cost</span>
             <strong className="my-0.5 block text-xl font-semibold text-ink tabular-nums">{estimate ? formatInr(estimate) : 'Not priced'}</strong>
             {estimate ? <span className="text-sm text-quiet">{`${v.nights} nights × (${parts.map((r) => `${v[r.qty]} ${r.one}${Number(v[r.qty]) > 1 ? 's' : ''} × ${formatInr(rupeesToPaise(v[r.rate]) ?? null)}`).join(' + ')})`}</span> : null}
           </div>
@@ -238,7 +238,7 @@ export function HotelEditor({ env }: { env: EditorEnv }) {
         <SuggestMultiSelect
           id="svc-hotel-requests"
           label="Special requests"
-          hint="Choose from the list or type your own and press Enter. Change “for everyone” to pick one person."
+          hint="Choose from the list or type your own and press Enter."
           options={OPTIONS}
           items={v.reqs}
           onChange={(x) => set('reqs', x)}
@@ -248,7 +248,7 @@ export function HotelEditor({ env }: { env: EditorEnv }) {
           disabled={!env.editable}
         />
         )}
-        <AreaField id="svc-inclusions" name="inclusions" label="Inclusions, exclusions or other notes" optional hint="Purchase reads this. Do not type the customer price." rows={2} maxLength={2000} value={v.notes} onChange={(x) => set('notes', x)} disabled={!env.editable} />
+        <AreaField id="svc-inclusions" name="inclusions" label="Inclusions, exclusions, remarks" optional hint="Purchase reads this, so do not type the selling price." rows={2} maxLength={2000} value={v.notes} onChange={(x) => set('notes', x)} disabled={!env.editable} />
       </section>
     </EditorShell>
   );

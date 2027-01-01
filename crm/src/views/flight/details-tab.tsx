@@ -22,8 +22,8 @@ const dl = 'm-0 grid grid-cols-1 gap-x-4 gap-y-1.5 sm:grid-cols-[minmax(7rem,11r
 
 const BUDGET_SOURCE: Record<'typed' | 'estimate' | 'none', string> = {
   typed: 'Budget typed by Sales',
-  estimate: 'From the Sales fare estimate × travellers on this flight',
-  none: 'No budget set: every fare set needs the Manager’s approval',
+  estimate: 'From the Sales fare estimate × passengers on this flight',
+  none: 'No budget set: every fare set needs Manager approval',
 };
 
 function Row({ term, children }: { term: string; children: ReactNode }) {
@@ -47,14 +47,14 @@ function FlightBlock({ f, money }: { f: WorkspaceFlight; money: FlightMoney | nu
           <div className="min-w-0">
             <CardTitle id={headingId}>{f.title}</CardTitle>
             <CardDescription>
-              Flight {f.itemNo} · {f.entryMode === 'screenshot' ? 'From screenshot' : plural(b.legs.length, 'leg')} · booking version {f.currentVersionNo}
+              Flight {f.itemNo} · {f.entryMode === 'screenshot' ? 'From screenshot' : plural(b.legs.length, 'sector')} · booking version {f.currentVersionNo}
             </CardDescription>
           </div>
           <Plane aria-hidden="true" className="size-4 text-faint" />
         </CardHeader>
         <CardBody className="flex flex-col gap-4">
           {b.legs.length > 0 ? (
-            <Table label={`Booked legs of ${f.title}`} stackOnMobile className="text-sm">
+            <Table label={`Booked sectors of ${f.title}`} stackOnMobile className="text-sm">
               <TableHeader>
                 <TableRow className="hover:bg-transparent">
                   <TableHead>Date</TableHead>
@@ -90,7 +90,7 @@ function FlightBlock({ f, money }: { f: WorkspaceFlight; money: FlightMoney | nu
                 <ImageIcon aria-hidden="true" className="size-4" />
                 From screenshot
               </p>
-              <p className="m-0">Sales attached the chosen flight or fare quote instead of typing it. Type the sectors from it on the Work tab before ticketing.</p>
+              <p className="m-0">Sales uploaded a screenshot, so type its sectors on Work before ticketing.</p>
               {f.screenshotNote ? <p className="m-0 mt-[0.25rem]">Note for the Flight team: {f.screenshotNote}</p> : null}
               {f.screenshots.length > 0 ? (
                 <ul className="m-0 mt-[0.5rem] flex list-none flex-col gap-1 p-0" aria-label="Flight screenshots">
@@ -108,7 +108,7 @@ function FlightBlock({ f, money }: { f: WorkspaceFlight; money: FlightMoney | nu
                   ))}
                 </ul>
               ) : (
-                <p className="m-0 mt-[0.25rem] text-quiet">The screenshots are shown to the Flight colleague who takes these flights and to the branch Manager.</p>
+                <p className="m-0 mt-[0.25rem] text-quiet">Only the Flight colleague on these flights and the Manager see screenshots.</p>
               )}
             </div>
           ) : null}
@@ -117,27 +117,27 @@ function FlightBlock({ f, money }: { f: WorkspaceFlight; money: FlightMoney | nu
             {b.preferredTime ? <Row term="Preferred time">{b.preferredTime}</Row> : null}
             {b.preferences ? <Row term="Preferences">{b.preferences}</Row> : null}
             {b.assistance ? <Row term="Assistance">{b.assistance}</Row> : null}
-            {b.notes ? <Row term="Notes from Sales">{b.notes}</Row> : null}
-            <Row term="Travellers on this flight">{counts.length ? counts.map(([t, n]) => `${n} ${PAX_LABEL[t].toLowerCase()}${n === 1 ? '' : 's'}`).join(', ') : 'None named yet'}</Row>
+            {b.notes ? <Row term="Remarks from Sales">{b.notes}</Row> : null}
+            <Row term="Passengers on this flight">{counts.length ? counts.map(([t, n]) => `${n} ${PAX_LABEL[t].toLowerCase()}${n === 1 ? '' : 's'}`).join(', ') : 'None named yet'}</Row>
             {f.salesFare ? <Row term="Sales fare given"><SalesFare fare={f.salesFare} /></Row> : null}
             {money ? (
-              <Row term="Approved budget">
+              <Row term="Budget">
                 {budgetText(budget?.budgetPaise ?? null)}
                 <span className="block text-sm text-quiet">{BUDGET_SOURCE[budget?.source ?? 'none']}</span>
               </Row>
             ) : null}
           </dl>
           <div className="flex flex-col gap-2">
-            <h3 className="m-0 text-base font-semibold text-ink">Travellers on {f.title}</h3>
+            <h3 className="m-0 text-base font-semibold text-ink">Passengers on {f.title}</h3>
             {f.unnamedCount > 0 ? (
               <Notice tone="warning" icon={UserX} role="status">
                 <p>
-                  {plural(f.unnamedCount, 'traveller')} not named yet. Sales has been told; they cannot get a ticket until Sales names them in the booking.
+                  {plural(f.unnamedCount, 'passenger')} not named yet. Sales was told, and no ticket comes until Sales names them.
                 </p>
               </Notice>
             ) : null}
             {f.travellers.length > 0 ? (
-              <ul className="m-0 flex list-none flex-col gap-1.5 p-0" aria-label={`Travellers on ${f.title}`}>
+              <ul className="m-0 flex list-none flex-col gap-1.5 p-0" aria-label={`Passengers on ${f.title}`}>
                 {f.travellers.map((t) => (
                   <li key={t.seq} className="m-0 text-copy">
                     {t.fullName} <span className="text-sm text-quiet">({PAX_LABEL[t.type]}{t.ageYears !== null ? `, ${t.ageYears}` : ''})</span>
@@ -152,7 +152,7 @@ function FlightBlock({ f, money }: { f: WorkspaceFlight; money: FlightMoney | nu
                 ))}
               </ul>
             ) : (
-              <p className="m-0 text-sm text-quiet">No traveller is named on this flight yet.</p>
+              <p className="m-0 text-sm text-quiet">No passenger is named on this flight yet.</p>
             )}
           </div>
         </CardBody>
@@ -181,7 +181,7 @@ function SalesFare({ fare }: { fare: NonNullable<WorkspaceFlight['salesFare']> }
       ))}
       <span className="font-semibold">Total {inr(total.toString())}</span>
       <span className="text-sm text-quiet">
-        {fare.source === 'item' ? 'This flight’s estimate' : 'The booking’s fare for all flights'}. An estimate of our cost only; not a price.
+        {fare.source === 'item' ? 'This flight’s estimate' : 'The booking’s fare for all flights'}. An estimate of our cost only, not a price.
       </span>
     </span>
   );
@@ -196,14 +196,14 @@ export function FlightDetailsTab({ ws, idProofs, money }: { ws: FlightWorkspace;
       <Card>
         <section aria-labelledby="flight-origin-heading">
           <CardHeader>
-            <CardTitle id="flight-origin-heading">Where this came from</CardTitle>
+            <CardTitle id="flight-origin-heading">Source</CardTitle>
           </CardHeader>
           <CardBody>
             <dl className={dl}>
               <Row term="Deal">{ws.dealReference}</Row>
               <Row term="Branch">{ws.branchName}</Row>
-              <Row term="Kind of Deal">{ws.dealKind === 'package' ? 'Package (changes need the Sales owner’s approval)' : 'Flight only (the Flight owner decides changes)'}</Row>
-              {money ? <Row term="Approved budget (all flights)">{budgetText(money.budget.dealPaise)}</Row> : null}
+              <Row term="Deal type">{ws.dealKind === 'package' ? 'Package (changes need the Sales owner’s approval)' : 'Flight only (the Flight owner decides changes)'}</Row>
+              {money ? <Row term="Budget (all flights)">{budgetText(money.budget.dealPaise)}</Row> : null}
             </dl>
           </CardBody>
         </section>

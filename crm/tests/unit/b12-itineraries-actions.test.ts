@@ -106,7 +106,7 @@ describe('declutter: the itineraries area is closed', () => {
     await expect(actions.createItineraryAction(null, form({ subjectKind: 'quotation', subjectId: Q, title: 'Goa itinerary', requestId: REQ }))).resolves.toMatchObject({
       ok: false,
       code: 'not_authorized',
-      message: 'This part of the CRM is not available.',
+      message: 'This part is not available.',
     });
     expect(rpc).not.toHaveBeenCalled();
     expect(adminFactory).not.toHaveBeenCalled();
@@ -297,7 +297,7 @@ describe('render requests', () => {
 });
 
 describe('DEC-50: final render of a Delhi itinerary (company GSTIN not approved yet)', () => {
-  const DELHI = 'The company GSTIN for Delhi is not approved yet. Ask Accounts; there is nothing for you to fill in.';
+  const DELHI = 'Company GSTIN for Delhi is not approved yet. Ask Accounts. You do not need to fill in anything.';
 
   it('the real adapter (LD1): a Delhi view is blocked only by its open facts; a view with no branch adds the CRM-team GSTIN line', async () => {
     const real = await vi.importActual<typeof import('@/modules/documents/itinerary-adapter')>('@/modules/documents/itinerary-adapter');
@@ -333,7 +333,7 @@ describe('DEC-50: final render of a Delhi itinerary (company GSTIN not approved 
     await expect(actions.requestItineraryRenderAction(null, form({ documentId: DOC, renderKind: 'final' }))).resolves.toMatchObject({
       ok: false,
       code: 'document_blocked',
-      blocks: ['The branch of this document is not known, so the company GSTIN cannot be printed. Tell the CRM team.'],
+      blocks: ['The branch is not known, so the company GSTIN cannot be printed. Tell the CRM team.'],
     });
   });
 });
@@ -346,7 +346,7 @@ describe('loaders and downloads', () => {
     rpcReplies({ itinerary_document_get: { error: { code: 'PGRST202', message: 'missing' } } });
     await expect(queries.loadItineraryEditor(staff, DOC)).resolves.toBe('not_installed');
     rpcReplies({ itinerary_document_get: { error: { code: 'XX000', message: 'boom SECRET' } } });
-    await expect(queries.loadItineraryEditor(staff, DOC)).rejects.toThrow('Could not load the itinerary. Please retry.');
+    await expect(queries.loadItineraryEditor(staff, DOC)).rejects.toThrow('Itinerary did not load. Try again.');
     rpcReplies({ itinerary_document_list: { data: [{ documentId: DOC, title: 'Goa', subjectKind: 'deal', draftStatus: 'ready', factsHash: HASH, createdAt: '2026-10-12T08:00:00Z', latestFinal: { renderedId: RENDERED, createdAt: '2026-10-12T09:00:00Z' } }] } });
     await expect(queries.loadItinerariesForDeal(staff, 'd0000000-0000-4000-8000-000000000001')).resolves.toMatchObject({ documents: [{ draftStatus: 'ready', latestFinal: { downloadHref: `/app/itineraries/rendered/${RENDERED}` } }] });
   });

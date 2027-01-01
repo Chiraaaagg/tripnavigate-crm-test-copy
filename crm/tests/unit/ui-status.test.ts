@@ -69,7 +69,7 @@ describe('<Status>', () => {
   it('uses the page words when given, and adds the second fact beside the badge', () => {
     const out = html({ kind: 'waiting_for_manager', label: 'Needs the branch Manager', second: 'Raised 6 Nov 2026' });
     expect(out).toContain('Needs the branch Manager');
-    expect(out).not.toContain('Waiting for the Manager');
+    expect(out).not.toContain('Waiting for Manager');
     expect(out).toContain('data-slot="status"');
     expect(out).toContain('Raised 6 Nov 2026');
   });

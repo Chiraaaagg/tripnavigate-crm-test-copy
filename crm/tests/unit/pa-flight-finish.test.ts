@@ -50,8 +50,8 @@ describe('fareFoldOpen: the folded fare breakup opens by itself only when it nee
   });
 
   it('the fold line and the card title are the new words', () => {
-    expect(FARE_FOLD_TITLE).toBe('Fare breakup and supplier invoices');
-    expect(FARE_BREAKUP_TITLE).toBe('Fare breakup and supplier invoices');
+    expect(FARE_FOLD_TITLE).toBe('Fares and invoices');
+    expect(FARE_BREAKUP_TITLE).toBe('Fares and invoices');
     expect(FARE_FOLD_ID).toBe('step-payment');
   });
 });
@@ -62,7 +62,7 @@ describe('PaymentsMadeCard embedded', () => {
     expect(out).toMatch(/^<section id="payments" aria-labelledby="payments-title"/);
     expect(out).toContain('<h3 id="payments-title" class="m-0 text-base font-semibold text-ink">Fare payment</h3>');
     expect(out).not.toContain('role="region"');
-    expect(out).toContain('Record a payment made');
+    expect(out).toContain('Record payment made');
   });
 
   it('a failed read still names the section and says so', () => {

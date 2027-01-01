@@ -17,7 +17,7 @@ import { toItineraryEditorView, toItineraryListView } from '../dto';
 type Staff = Pick<StaffContext, 'supabase'>;
 export const ITINERARIES_NOT_INSTALLED = 'not_installed' as const;
 type Load<T> = Promise<T | null | typeof ITINERARIES_NOT_INSTALLED>;
-const RETRY = 'Could not load the itinerary. Please retry.';
+const RETRY = 'Itinerary did not load. Try again.';
 
 function refused(error: unknown): boolean {
   return error instanceof ItineraryCommandError && (error.code === 'not_authorized' || error.code === 'not_found' || error.code === 'deal_removed');
