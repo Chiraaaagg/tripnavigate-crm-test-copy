@@ -176,7 +176,8 @@ async function timeRulesAlone(): Promise<void> {
   await db.query(`select set_config('request.jwt.claims', $1, true)`, [JSON.stringify(claimsFor(OWNER))]);
   for (const fn of ['can_read_deal', 'can_read_booking', 'can_read_service_rows', 'can_edit_booking_draft', 'can_confirm_booking', 'can_read_deal_commercial',
     'can_read_booking_evidence', 'deal_services_scope', 'id_proof_can_edit', 'id_proof_viewer_role', 'deal_progress_json', 'deal_current_version']) {
-    const sql = `select authz.${fn}($1::uuid)`;
+    // This one also takes the departments to count; null is every department, as the panel asks for a Sales owner.
+    const sql = `select authz.${fn}($1::uuid${fn === 'deal_progress_json' ? ', null::text[]' : ''})`;
     const warm: number[] = [];
     const cold: number[] = [];
     for (let i = 0; i < 12; i += 1) warm.push(await timed(sql, [DEAL]));

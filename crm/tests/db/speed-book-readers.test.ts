@@ -6,6 +6,7 @@ import {
 } from './b1-support';
 import { IDENTITY, PASSPORT, VISA } from './b11-support';
 import { FILE_BEGIN_SQL, FILE_FINISH_SQL, formHelpers, line } from './booking-form-support';
+import { financeHelpers } from './finance-support';
 import { READERS, SERVICES_READER, installPreviousReaders } from './speed-book-readers-support';
 
 /**
@@ -30,6 +31,7 @@ afterAll(async () => {
 
 const h = formHelpers(() => db);
 const { one, owner } = h;
+const { setEnvironment } = financeHelpers(() => db);
 const LONG = 240_000;
 
 const FLIGHT: Actor = { userId: U.movedStaff };
@@ -421,7 +423,11 @@ describe('Book now readers answer exactly as before (speed part E)', () => {
       const deal = await h.insertRealDeal('UC_AD0SLH');
       const p = await h.readyPackage(OWNER, deal, ['hotel']);
       await h.confirm(OWNER, p.versionId, p.hash);
+      // Accounts commands refuse an imported Deal in the test environment (finance_gate_issue: not_configured), so
+      // the return itself runs as it does live; everything compared below is read in the test environment again.
+      await setEnvironment('operational');
       await one(ACCOUNTS, 'select public.accounts_review_return($1, $2, $3) as r', [p.versionId, 'Synthetic return: the room type is wrong', rid()]);
+      await setEnvironment('test');
       expect(read(await same('imported Deal, returned', deal), PANEL)).toMatchObject({ canRevise: true, dealNotActive: false, serviceItemsEnabled: true });
       await withChange(() => owner(`update public.deals set source_stage_id = 'LOSE' where id = $1`, [deal]), async () => {
         expect(read(await same('imported Deal, returned, then lost', deal), PANEL)).toMatchObject({ canRevise: false, dealNotActive: true, serviceItemsEnabled: true });
