@@ -163,7 +163,7 @@ async function signInAndEnrol(context: BrowserContext, email: string): Promise<P
 
 // Accessible names from luna-batch5-props.md and Mercury DA-300 to DA-314; the results block by its slot
 // (the section "Search results" contains the table region "Deal search results", Echo-B M1).
-const searchBox = (p: Page, noun: 'deals' | 'leads') => p.getByRole('searchbox', { name: `Search ${noun}`, exact: true });
+const searchBox = (p: Page, noun: 'deals' | 'leads') => p.getByRole('searchbox', { name: noun === 'deals' ? 'Search Deals' : 'Search Leads', exact: true });
 const results = (p: Page) => p.locator('[data-slot="search-results"]');
 const resultRows = (p: Page) => results(p).getByRole('row');
 

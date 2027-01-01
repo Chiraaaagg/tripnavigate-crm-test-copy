@@ -11,6 +11,7 @@ import { Input } from '@/components/ui/input';
 import { Notice } from '@/components/ui/notice';
 import { Select } from '@/components/ui/select';
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { VISA_TEXT } from '@/modules/visa/contracts';
 import { formOf, VF, type VisaWorkActions } from './actions';
 import { applicantChips, Chips } from './bits';
 import { normalisePassport, PASSPORT_PATTERN, whenText } from './format';
@@ -99,7 +100,7 @@ function PassportLine({ a, working }: { a: VisaApplicant; working: boolean }) {
   if (a.passport) {
     return <span className="font-mono text-[0.8125rem] tracking-wide text-copy">{a.passport.number ? `Passport ${a.passport.number}` : 'Passport no. not recorded'}</span>;
   }
-  return <span className="text-[0.8125rem] text-quiet">{working ? 'Passport no. not recorded' : 'Passport shown to the assigned executive'}</span>;
+  return <span className="text-[0.8125rem] text-quiet">{working ? 'Passport no. not recorded' : VISA_TEXT.passportHidden}</span>;
 }
 
 /*

@@ -139,11 +139,11 @@ test.describe('Visa build preview states', () => {
     }
   });
 
-  test('V2/§10.4: non-assignee rows show "Passport shown to the assigned executive", not a masked number', async ({ page }) => {
+  test('V2/§10.4: non-assignee rows show "Passport shown to the colleague who took the task", not a masked number', async ({ page }) => {
     test.skip(!has('visa-manager-work'), 'No visa-manager-work state.');
     await open(page, 'visa-manager-work');
     const text = await pageText(page);
-    expect(text).toContain('Passport shown to the assigned executive');
+    expect(text).toContain('Passport shown to the colleague who took the task');
     expect(text).not.toMatch(/[•*xX]{3,}\d{2,4}/);
   });
 
@@ -286,7 +286,7 @@ test.describe('Visa queue (R3 work-queue pattern)', () => {
     const open702 = table.getByRole('row').filter({ hasText: 'SYN-JOD-702' });
     await expect(open702.getByRole('button', { name: /^Take\b/ })).toHaveCount(1);
     await expect(open702.getByRole('link', { name: /^(Take|Review and take)\b/ })).toHaveCount(0);
-    await expect(open702).not.toContainText('Take this task');
+    await expect(open702.getByText('Take task')).toHaveCount(1);
     const colleague = table.getByRole('row').filter({ hasText: 'SYN-JOD-703' });
     await expect(colleague).toContainText('Synthetic Visa Two works on this task');
     await expect(colleague.getByRole('link', { name: /^(Continue|Take|Review and take)/ })).toHaveCount(0);

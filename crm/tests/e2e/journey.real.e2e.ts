@@ -339,6 +339,8 @@ test.describe('real stack browser journey (T15)', () => {
       newSecret = await enrolTotpViaUi(user.page, 'user1-recovery');
       await expect(user.page).toHaveURL(/\/account-recovery/);
       await expect(user.page.getByRole('heading', { level: 1 })).toHaveText('Set up a new authenticator');
+      // First set-up has the same heading, so this line is what tells the person that the old one is gone.
+      await expect(user.page.locator('main')).toContainText('Old authenticator removed. Set up a new one.');
       await shot(user.page, 'user1-recovery-awaiting-registration');
       await user.page.getByRole('button', { name: 'Get code' }).click();
       const code = user.page.getByTestId('confirmation-code');
@@ -883,7 +885,7 @@ test.describe('real stack browser journey (T15)', () => {
         const row = await openActions();
         await row.getByLabel('Reason for reset').fill('Synthetic journey: lost phone, result write fails');
         await row.getByRole('button', { name: 'Start authenticator reset' }).click();
-        await expect(row).toContainText('Result not known', { timeout: 30_000 });
+        await expect(row).toContainText('the result is not known', { timeout: 30_000 });
         expect((await caseRow()).status).toBe('provider_pending');
         await fault(FAULTS.providerResult, false);
         const fresh = await openActions();
@@ -977,7 +979,7 @@ test.describe('real stack browser journey (T15)', () => {
         await fault(FAULTS.cleanupResult, true);
         const row = await openActions();
         await row.getByRole('button', { name: `Try removal again for ${person.name}` }).click();
-        await expect(row).toContainText('Result not known', { timeout: 30_000 });
+        await expect(row).toContainText('the result is not known', { timeout: 30_000 });
         await fault(FAULTS.cleanupResult, false);
         const c = await caseRow();
         expect(c.cleanup_error, 'the earlier failure is still the last recorded result').toMatch(/^plan_lookup/);

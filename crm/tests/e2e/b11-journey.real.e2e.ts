@@ -405,7 +405,7 @@ test.describe('B1.1 browser-only fresh-Deal journey (real local stack)', () => {
       // payment reference; the reported cash payment carries none, so Accounts types the reference.
       await form.getByRole('group', { name: 'Proof of payment' }).getByLabel('Payment reference', { exact: true }).fill(`SYNB11CASH${tag}`);
       await form.getByRole('button', { name: 'Record receipt' }).click();
-      await expect(claims).toContainText('Payment status: Checked', { timeout: 30_000 });
+      await expect(claims).toContainText('Payment status: Verified', { timeout: 30_000 });
       // One person recorded and checked it (no "Verify receipt" left for anyone).
       const receipt = await db(async (client) => (await client.query<{ id: string; status: string; recorded_by: string; verified_by: string | null }>(
         `select r.id, r.status, r.recorded_by, r.verified_by from public.customer_payment_claims c

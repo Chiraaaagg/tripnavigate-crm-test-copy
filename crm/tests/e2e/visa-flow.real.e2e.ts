@@ -451,7 +451,7 @@ test.describe('Visa and Passport desk: real end-to-end flow (Visa build)', () =>
         // DC3: the queue has no description; a task nobody holds has one "Take" button that takes it and opens Work.
         await expect(page.locator('main')).not.toContainText('Visa and passport tasks from accepted bookings.');
         const stickerRow = page.getByRole('region', { name: 'Visa and passport tasks' }).getByRole('row').filter({ hasText: b.dealRef }).filter({ hasText: 'France' });
-        await expect(stickerRow).not.toContainText('Take this task');
+        await expect(stickerRow).not.toContainText('Visa takes this task');
         await expect(stickerRow.getByText('Take task')).toHaveCount(1);
         await stickerRow.getByRole('button', { name: /^Take\b/ }).click();
         await expect.poll(() => taskStatus(b.sticker), { timeout: 30_000 }).toBe('in_progress');
@@ -477,7 +477,7 @@ test.describe('Visa and Passport desk: real end-to-end flow (Visa build)', () =>
         await M.page.goto(taskUrl(b.sticker));
         await expect(M.page.locator('main')).toContainText('View only. Visa does this work.');
         check('1 · Manager sees no Take or Edit', (await M.page.locator('main').getByRole('button', { name: /^(Take task|Edit)/ }).count()) === 0, 'read-only');
-        await expect(M.page.locator('main')).toContainText('Passport shown to the assigned executive');
+        await expect(M.page.locator('main')).toContainText('Passport shown to the colleague who took the task');
         await a11y(M.page, 'Manager task view');
       });
 
@@ -545,7 +545,7 @@ test.describe('Visa and Passport desk: real end-to-end flow (Visa build)', () =>
         await page.goto(taskUrl(b.sticker));
         const appt = page.getByRole('region', { name: /^Appointment/ }).first();
         for (const name of ['Synthetic Visa One', 'Synthetic Visa Two', 'Synthetic Visa Three']) await apptRow(page, name).getByRole('checkbox').check();
-        await expect(appt).toContainText(/3 of \d chosen/);
+        await expect(appt).toContainText(/3 of \d selected/);
         const confirm = page.getByRole('button', { name: 'Mark as applied' }).first();
         await confirm.click();
         const d = dialog(page);
@@ -826,7 +826,7 @@ test.describe('Visa and Passport desk: real end-to-end flow (Visa build)', () =>
         await expect.poll(async () => (await q<{ n: number }>('select count(*)::int as n from public.visa_result_notices where deal_id = $1 and seen_at is null', [b.dealId]))[0]!.n,
           { timeout: 30_000 }).toBe(0);
         await SO.page.goto(`/app/deals/${b.dealId}?tab=history`);
-        await expect(SO.page.locator('main')).toContainText('Visa');
+        await expect(SO.page.locator('main')).toContainText('Visa and passport');
         await expect(SO.page.locator('main')).toContainText(/Applied together: 3 passengers/);
         const S2 = await signIn(browser, 'sales2', secrets.sales2);
         contexts.push(S2.context);

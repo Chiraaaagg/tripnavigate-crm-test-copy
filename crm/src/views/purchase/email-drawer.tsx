@@ -220,7 +220,7 @@ export function SupplierEmailDrawer(props: EmailDrawerProps) {
       await navigator.clipboard.writeText(draftAsText({ to: to.trim(), cc: ccList, subject, body }));
       setCopied('Draft copied. Paste it into your email.');
     } catch {
-      setCopied('Your browser did not allow copying. Choose the message and copy it by hand.');
+      setCopied('Your browser did not allow copying. Select the message and copy it by hand.');
     }
   };
 
@@ -230,7 +230,7 @@ export function SupplierEmailDrawer(props: EmailDrawerProps) {
       await navigator.clipboard.writeText(draftAsWhatsApp(body));
       setCopied(PURCHASE_BUILD_TEXT.whatsappCopied);
     } catch {
-      setCopied('Your browser did not allow copying. Choose the message and copy it by hand.');
+      setCopied('Your browser did not allow copying. Select the message and copy it by hand.');
     }
   };
 

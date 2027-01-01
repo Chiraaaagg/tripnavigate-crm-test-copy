@@ -259,7 +259,7 @@ test.describe('R3 Purchase queue pattern', () => {
     // Declutter DC3: "Take" on the row (the gallery has no take action, so the fallback opens the task); no repeated words.
     const open1 = table.getByRole('row').filter({ hasText: 'Example Lake Palace, Udaipur' });
     await expect(open1.getByRole('link', { name: 'Take task Example Lake Palace, Udaipur' })).toBeVisible();
-    await expect(open1).not.toContainText('Take this task');
+    await expect(open1.getByText('Take task')).toHaveCount(1);
     await expect(open1).not.toContainText('Open to take');
     // One status badge per row: the package and trip facts are words, never a second badge.
     for (const row of await table.getByRole('row').all()) expect(await row.locator('[data-kind]').count()).toBeLessThanOrEqual(1);

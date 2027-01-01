@@ -96,7 +96,7 @@ export function AccountRecoveryView({
       );
     case 'awaiting_reenrollment':
       return (
-        <AuthCard title="Set up authenticator">
+        <AuthCard title="Set up a new authenticator">
           <RecoverySteps status={recovery.status} />
           <div className="message info" role="status">
             Old authenticator removed. Set up a new one.

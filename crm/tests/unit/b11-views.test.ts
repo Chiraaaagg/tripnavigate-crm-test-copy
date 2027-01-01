@@ -86,7 +86,7 @@ describe('book-fields', () => {
     expect(lines).toEqual([
       'The details lock and each team gets a task for its service.',
       'Nothing is booked or paid yet, and the customer is not contacted.',
-      `Tasks: ${tasksSentence(items, false)}`,
+      `Tasks: ${tasksSentence(items, false)}.`,
     ]);
   });
 

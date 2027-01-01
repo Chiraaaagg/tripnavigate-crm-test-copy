@@ -426,7 +426,7 @@ export const VISA_NOTICE_TEXT = {
   approved: 'Visa approved for {name}',
   rejected: 'Visa rejected for {name}',
   unnamed: 'the passenger',
-  ack: 'OK, seen',
+  ack: 'Mark seen',
 } as const;
 
 // ---------------------------------------------------------------------------
