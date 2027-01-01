@@ -108,14 +108,14 @@ function openLink(userId: string, tokens: RealtimeTokenSource) {
 }
 
 /** Joins with the plain library and returns the server's answer about the table subscription. */
-async function rawAnswer(userId: string, token: string | null, timeoutMs: number): Promise<string | null> {
+async function rawAnswer(userId: string, token: string | null, timeoutMs: number): Promise<{ status: string; message: string } | null> {
   const client = createClient(env!.url, env!.publishableKey, { auth: { persistSession: false, autoRefreshToken: false } });
-  let answer: string | null = null;
+  let answer: { status: string; message: string } | null = null;
   if (token) await client.realtime.setAuth(token);
   client
     .channel(`raw-${randomUUID()}`)
-    .on('system', {}, (m: { extension?: string; status?: string }) => {
-      if (m.extension === 'postgres_changes' || m.status === 'error') answer ??= m.status ?? null;
+    .on('system', {}, (m: { extension?: string; status?: string; message?: string }) => {
+      if (m.extension === 'postgres_changes' || m.status === 'error') answer ??= { status: m.status ?? '', message: m.message ?? '' };
     })
     .on('postgres_changes', rowsOf(userId), () => undefined)
     .subscribe();
@@ -138,12 +138,12 @@ describe.skipIf(!enabled)('the live link against a real Realtime service', () =>
     // `supabase db reset` ran just before and restarts Realtime: wait until it serves table
     // subscriptions at all. The tests below keep their own short limits.
     const started = Date.now();
-    let answer: string | null = null;
-    while (answer !== 'ok' && Date.now() - started < 90_000) {
+    let answer: Awaited<ReturnType<typeof rawAnswer>> = null;
+    while (answer?.status !== 'ok' && Date.now() - started < 90_000) {
       answer = await rawAnswer(anna.id, anna.session.access_token, 15_000);
-      if (answer !== 'ok') await sleep(1_000);
+      if (answer?.status !== 'ok') await sleep(1_000);
     }
-    expect(answer, 'Realtime serves table subscriptions').toBe('ok');
+    expect(answer, 'Realtime serves table subscriptions').toMatchObject({ status: 'ok' });
     console.info(`Realtime ready after ${Date.now() - started} ms`);
   }, 180_000);
 
@@ -189,7 +189,10 @@ describe.skipIf(!enabled)('the live link against a real Realtime service', () =>
   });
 
   it('the old fault: a join without a staff token is refused in a system message', async () => {
-    expect(await rawAnswer(anna.id, null, 15_000)).toBe('error');
+    const answer = await rawAnswer(anna.id, null, 15_000);
+    console.info(`Realtime refused the join without a token: ${JSON.stringify(answer)}`);
+    // Any other error must not pass for this one.
+    expect(answer).toMatchObject({ status: 'error', message: expect.stringContaining('invalid column for filter') });
   });
 
   it('a token of another person never counts as live, and the server sends that person nothing', async () => {
@@ -201,11 +204,13 @@ describe.skipIf(!enabled)('the live link against a real Realtime service', () =>
     try {
       await expect.poll(() => wrong.statuses, { timeout: 10_000 }).toEqual(['CHANNEL_ERROR']);
       await expect.poll(() => control.statuses, { timeout: 10_000 }).toEqual(['SUBSCRIBED']);
-      await expect.poll(() => unchecked.statuses.length, { timeout: 10_000 }).toBeGreaterThan(0);
+      // It must be up, or "0 events" below would prove nothing.
+      await expect.poll(() => unchecked.statuses, { timeout: 10_000 }).toEqual(['SUBSCRIBED']);
       await notify(anna.id);
       await expect.poll(() => control.seen.events, { timeout: 10_000 }).toBe(1);
       await sleep(2_000);
       expect(unchecked.seen.events).toBe(0);
+      expect(unchecked.statuses).toEqual(['SUBSCRIBED']);
       expect(wrong.seen.events).toBe(0);
       expect(wrong.statuses).toEqual(['CHANNEL_ERROR']);
     } finally {
