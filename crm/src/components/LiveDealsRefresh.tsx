@@ -3,7 +3,8 @@
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { type LiveMode, startLiveRefresh } from '@/modules/deals/live-refresh';
-import { acquireRealtimeTokens, openRealtimeLink } from '@/modules/notices/realtime-link';
+import { acquireRealtimeTokens, createRealtimeLinks } from '@/modules/notices/realtime-link';
+import { useTabPerson } from '@/views/notices/person';
 
 /** A click on an internal link counts as a pending navigation for this long (it ends earlier when the page changes). */
 const NAVIGATION_GRACE_MS = 10_000;
@@ -37,6 +38,7 @@ export function LiveDealsRefresh({
   dealId?: string;
 }) {
   const router = useRouter();
+  const userId = useTabPerson();
   const [mode, setMode] = useState<LiveMode>('connecting');
   // Time of the last internal link click / history move: a refresh while that
   // navigation loads would re-render THIS page and cancel it.
@@ -62,7 +64,8 @@ export function LiveDealsRefresh({
 
   useEffect(() => {
     // GET /api/realtime-token, not a Server Action (actions run one at a time per client).
-    const tokens = acquireRealtimeTokens();
+    const tokens = userId ? acquireRealtimeTokens(userId) : null;
+    const links = tokens ? createRealtimeLinks({ supabaseUrl, supabasePublishableKey, tokens: tokens.source }) : null;
     const stop = startLiveRefresh({
       refresh: () => router.refresh(),
       isBusy: () => Date.now() - navigatingSince.current < NAVIGATION_GRACE_MS,
@@ -76,11 +79,9 @@ export function LiveDealsRefresh({
       },
       onMode: setMode,
       subscribe: ({ onChange, onStatus }) =>
-        openRealtimeLink({
-          supabaseUrl,
-          supabasePublishableKey,
+        // Person not known (yet): no link; after the connect timeout the timed refreshes start.
+        links?.open({
           topic: dealId ? `deal-${dealId}` : 'deals',
-          tokens: tokens.source,
           bind: (channel) => {
             channel
               .on(
@@ -99,13 +100,13 @@ export function LiveDealsRefresh({
               .on('postgres_changes', { event: '*', schema: 'public', table: 'deal_list_changes' }, () => onChange());
           },
           onStatus,
-        }),
+        }) ?? (() => undefined),
     });
     return () => {
       stop();
-      tokens.release();
+      tokens?.release();
     };
-  }, [router, supabaseUrl, supabasePublishableKey, dealId]);
+  }, [router, supabaseUrl, supabasePublishableKey, dealId, userId]);
 
   return (
     <p className={`live-indicator ${mode}`} role="status" aria-live="polite">

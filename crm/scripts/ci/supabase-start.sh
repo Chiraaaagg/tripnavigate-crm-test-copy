@@ -8,15 +8,17 @@
 # rolls the stack back and exits 1. This wrapper adds a slower outer retry
 # (wait 30 s, then 90 s) so a short burst of rate limiting does not fail the job.
 #
-# Not started (the tests never use them): realtime, imgproxy, edge-runtime,
-# logflare, vector, supavisor, and Studio with its postgres-meta. Leaving out
+# Not started (the tests never use them): imgproxy, edge-runtime, logflare,
+# vector, supavisor, and Studio with its postgres-meta. Realtime is started only
+# with START_REALTIME=1 (tests/supabase/realtime-link.real.test.ts). Leaving out
 # Studio and postgres-meta saves two image pulls per job; `supabase gen types
 # --local` and `supabase db lint` talk to Postgres directly.
 #
 # Usage (from crm/): bash scripts/ci/supabase-start.sh
 set -uo pipefail
 
-excluded='realtime,imgproxy,edge-runtime,logflare,vector,supavisor,studio,postgres-meta'
+excluded='imgproxy,edge-runtime,logflare,vector,supavisor,studio,postgres-meta'
+if [ "${START_REALTIME:-}" != '1' ]; then excluded="realtime,$excluded"; fi
 waits=(0 30 90)
 
 for attempt in 1 2 3; do

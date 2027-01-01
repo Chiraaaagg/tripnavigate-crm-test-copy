@@ -63,10 +63,11 @@ afterEach(() => {
 
 describe('requests per hour', () => {
   it.each([
-    ['visible, live link up', {}, 0, 0],
-    ['hidden, live link up', { hidden: true, leader: true }, 0, 0],
+    ['visible, live link up: the 5-minute safety read', {}, 12, 12],
+    ['hidden, live link up, sound leader: the safety read', { hidden: true, leader: true }, 12, 12],
+    ['hidden, live link up, not the leader', { hidden: true }, 0, 0],
     ['visible, live link down', { link: false }, 115, 125],
-    ['hidden, live link down, sound leader', { hidden: true, leader: true, link: false }, 11, 12],
+    ['hidden, live link down, sound leader', { hidden: true, leader: true, link: false }, 30, 30],
     ['hidden, live link down, not the leader', { hidden: true, link: false }, 0, 0],
   ] as const)('%s', async (_name, options, min, max) => {
     const t = tab(options);
@@ -89,7 +90,7 @@ describe('requests per hour', () => {
     t.live.stop();
   });
 
-  it('reads failing in a hidden tab: three early retries, then only the leader, once per 5 minutes', async () => {
+  it('reads failing in a hidden tab: three early retries, then only the leader, once per 2 minutes', async () => {
     const other = tab({ hidden: true });
     other.env.answer = 'down';
     await vi.advanceTimersByTimeAsync(5 * MIN);
@@ -99,9 +100,47 @@ describe('requests per hour', () => {
     leader.env.answer = 'down';
     await vi.advanceTimersByTimeAsync(5 * MIN);
     const n = await leader.during(HOUR);
-    expect(n).toBeGreaterThanOrEqual(10);
-    expect(n).toBeLessThanOrEqual(12);
+    expect(n).toBeGreaterThanOrEqual(25);
+    expect(n).toBeLessThanOrEqual(31);
     leader.live.stop();
+  });
+});
+
+describe('a live link that delivers nothing', () => {
+  it('a notice nobody was told about is read within about 5 minutes, as a full read', async () => {
+    const t = tab();
+    await vi.advanceTimersByTimeAsync(MIN);
+    const before = t.reads.length;
+    expect(t.mode()).toBe('live');
+    expect(await t.during(5 * MIN)).toBe(1);
+    expect(t.reads[before]!.afterSeq).toBeNull();
+    t.live.stop();
+  });
+
+  it('events that do arrive put the safety read off', async () => {
+    const t = tab();
+    await vi.advanceTimersByTimeAsync(4 * MIN);
+    t.h().onChange();
+    await vi.advanceTimersByTimeAsync(2_000);
+    expect(await t.during(4 * MIN)).toBe(0);
+    t.live.stop();
+  });
+
+  it('the session ends while the link stays up: noticed in about 5 minutes, and then the link is closed', async () => {
+    const t = tab();
+    await vi.advanceTimersByTimeAsync(MIN);
+    t.env.answer = 'session';
+    await vi.advanceTimersByTimeAsync(5 * MIN + 10_000);
+    expect(t.mode()).toBe('ended');
+    t.live.stop();
+  });
+
+  it('a hidden leader without the link: urgent notices wait at most about 2 minutes, also with inexact timers', async () => {
+    const t = tab({ hidden: true, leader: true, link: false });
+    await vi.advanceTimersByTimeAsync(HOUR);
+    const gaps = t.reads.slice(1).map((r, i) => r.at - t.reads[i]!.at);
+    expect(Math.max(...gaps)).toBeLessThanOrEqual(NOTICE_HIDDEN_POLL_MS);
+    t.live.stop();
   });
 });
 
@@ -130,7 +169,7 @@ describe('events, visibility and the link', () => {
     t.live.stop();
   });
 
-  it('the link is opened again after 5 s, 15 s, 1 min, 2 min, then every 5 min; when it is back: live, one full read, no poll', async () => {
+  it('the link is opened again after 5 s, 15 s, 1 min, 2 min, then every 5 min; when it is back: live, one full read, then only the safety read', async () => {
     expect([1, 2, 3, 4, 5, 9].map(linkRetryDelay)).toEqual([5_000, 15_000, MIN, 2 * MIN, 5 * MIN, 5 * MIN]);
     const t = tab({ link: false });
     await vi.advanceTimersByTimeAsync(4 * MIN);
@@ -140,7 +179,7 @@ describe('events, visibility and the link', () => {
     await vi.advanceTimersByTimeAsync(5 * MIN);
     expect(t.modes).toEqual(['connecting', 'polling', 'live']);
     expect(t.reads[t.reads.length - 1]!.afterSeq).toBeNull();
-    expect(await t.during(HOUR)).toBe(0);
+    expect(await t.during(HOUR)).toBe(12);
     // A link that held starts again with the short wait.
     const opened = t.opened();
     t.h().onStatus('CHANNEL_ERROR');
@@ -149,7 +188,7 @@ describe('events, visibility and the link', () => {
     t.live.stop();
   });
 
-  it('a hidden tab that becomes the leader reads at its next tick when 5 minutes have passed', async () => {
+  it('a hidden tab that becomes the leader reads at its next tick when 2 minutes have passed', async () => {
     const t = tab({ hidden: true, link: false });
     await vi.advanceTimersByTimeAsync(20 * MIN);
     t.env.leader = true;

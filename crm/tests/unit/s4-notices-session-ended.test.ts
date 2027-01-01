@@ -248,11 +248,12 @@ describe('S4 notices: ended mode', () => {
     h.channel.handlers[1]!.onStatus('SUBSCRIBED');
     await vi.advanceTimersByTimeAsync(0);
     expect(h.last()).toMatchObject({ mode: 'live', stale: false });
-    // Live again: no poll (speed plan A3), and no probe timer is left.
-    const before = h.reads.length;
+    // Live again: only the 5-minute safety read (speed plan A3), and no probe timer is left.
+    const first = h.reads.length;
     await vi.advanceTimersByTimeAsync(2 * HOUR);
-    expect(h.reads.length).toBe(before);
-    expect(vi.getTimerCount()).toBe(0);
+    expect(h.reads.slice(first).map((r) => r.afterSeq)).toEqual(Array(24).fill(null));
+    expect(vi.getTimerCount(), 'the one timer of the safety read').toBe(1);
+    const before = h.reads.length;
     // The link drops: a full catch-up read, then the 30 s poll (read after latestSeq) is back.
     h.channel.handlers[1]!.onStatus('CHANNEL_ERROR');
     await vi.advanceTimersByTimeAsync(NOTICE_POLL_MS);

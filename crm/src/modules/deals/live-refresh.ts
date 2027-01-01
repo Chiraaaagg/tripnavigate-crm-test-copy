@@ -15,7 +15,9 @@
  *                           15 s, 1 min, 2 min, then every 5 min); when it is
  *                           back, one debounced catch-up refresh
  * Live mode also refreshes every SAFETY_REFRESH_MS, because a viewer who LOSES
- * access to a deal (owner changed in Bitrix) receives no event for it.
+ * access to a deal (owner changed in Bitrix) receives no event for it. A repeated
+ * SUBSCRIBED while live (the server subscribes again after a token renewal) is
+ * followed by one debounced refresh.
  *
  * A hidden tab never refreshes and never opens the link again. What was due is
  * remembered and happens once, as soon as the tab is visible; the waits then
@@ -196,7 +198,11 @@ export function startLiveRefresh(options: LiveRefreshOptions): () => void {
     }
     clear(connectTimer);
     connectTimer = null;
-    if (mode === 'live') return;
+    if (mode === 'live') {
+      // The server subscribed again (new token): a change in between sent no event.
+      onChange();
+      return;
+    }
     const returned = mode === 'polling';
     liveSince = now();
     setMode('live');

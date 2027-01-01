@@ -117,7 +117,7 @@ describe('9.4 live catch-up', () => {
   }
   const inbox = (latestSeq: number | null) => ({ enabled: true, unreadCount: 0, urgentCount: 0, latestSeq, soundOn: false, items: [] });
 
-  it('first page on start and on every (re)subscribe; no poll while live; after-seq every 30 s once the link is down; focus re-reads the first page', async () => {
+  it('first page on start and on every (re)subscribe; no 30 s poll while live; after-seq every 30 s once the link is down; focus re-reads the first page', async () => {
     const t = fakeTimers();
     const reads: Array<number | null> = [];
     let status: ((s: 'SUBSCRIBED' | 'CLOSED') => void) | null = null;

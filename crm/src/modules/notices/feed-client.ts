@@ -12,12 +12,15 @@ import { parseNoticeHistory, parseNoticeInbox } from './validate';
 
 export const NOTICE_FEED_PATH = '/api/notices';
 
+/** A request without an answer counts as failed after this long; otherwise it would hold up every later one. */
+export const NOTICE_FETCH_TIMEOUT_MS = 10_000;
+
 type Fetch = (input: string, init?: RequestInit) => Promise<Response>;
 
 async function get<T>(path: string, parse: (v: unknown) => T | null, fetcher: Fetch): Promise<NoticeActionResult<T>> {
   let res: Response;
   try {
-    res = await fetcher(path, { method: 'GET', cache: 'no-store', credentials: 'same-origin', headers: { Accept: 'application/json' } });
+    res = await fetcher(path, { method: 'GET', cache: 'no-store', credentials: 'same-origin', headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(NOTICE_FETCH_TIMEOUT_MS) });
   } catch {
     return { ok: false, code: 'failed', message: NOTICE_TEXT.outOfDate };
   }
@@ -54,7 +57,7 @@ export type RealtimeSessionAnswer = { ok: true; token: string; expiresInMs: numb
  */
 export async function fetchRealtimeSession(fetcher: Fetch = defaultFetch): Promise<RealtimeSessionAnswer> {
   try {
-    const res = await fetcher(REALTIME_TOKEN_PATH, { method: 'GET', cache: 'no-store', credentials: 'same-origin', headers: { Accept: 'application/json' } });
+    const res = await fetcher(REALTIME_TOKEN_PATH, { method: 'GET', cache: 'no-store', credentials: 'same-origin', headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(NOTICE_FETCH_TIMEOUT_MS) });
     if (!res.ok) return { ok: false, reason: res.status === 401 ? 'refused' : 'failed' };
     const body = (await res.json()) as { accessToken?: unknown; expiresAt?: unknown } | null;
     const token = body?.accessToken;

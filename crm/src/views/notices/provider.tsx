@@ -6,13 +6,14 @@ import { isShownUrgent, isUnread, noticeText, type NoticeInboxDTO, type NoticeIt
 import { fetchNoticeHistory, fetchNoticeInbox } from '@/modules/notices/feed-client';
 import { groupNotices, type GroupedNotices } from '@/modules/notices/group';
 import { NoticeSessionEnded, startNoticeLive, startNoticeReadOkSignal, type NoticeLiveHandle, type NoticeReadOkSignal } from '@/modules/notices/live';
-import { acquireRealtimeTokens, openRealtimeLink } from '@/modules/notices/realtime-link';
+import { acquireRealtimeTokens, createRealtimeLinks } from '@/modules/notices/realtime-link';
 import { announcement, decideSound } from '@/modules/notices/sound-policy';
 import { askPopupPermission, popupAlreadyAsked, popupPermission, popupsSupported, showPopups } from '@/modules/notices/popup-browser';
 import { decidePopup, nextPoppedSeq, type PopupPermission } from '@/modules/notices/popup-policy';
 import { audioUnlocked, isSoundLeader, lastPlayedAt, playTone, startSoundLeader, unlockAudio } from './sound';
 import { createDeviceAlertsClient } from '@/modules/notices/push-client';
 import type { DeviceAlertsApi } from './device-alerts-types';
+import { setTabPerson } from './person';
 import type { NoticeHistory, NoticesConfig } from './types';
 
 /*
@@ -20,9 +21,10 @@ import type { NoticeHistory, NoticesConfig } from './types';
  * in the sidebar (desktop) and the top bar (phone). Track C's live state
  * machine does the reading: Realtime on this person's staff_notices rows
  * (payload ignored, a debounced re-read through notice_inbox, which re-checks
- * access), a full re-read on every (re)subscribe and tab focus, a 30-second
- * poll only while that link is down and the tab is visible (hidden: the sound
- * and pop-up leader alone, every 5 minutes), and on failure the last list plus "Notices may be out of date —
+ * access), a full re-read on every (re)subscribe and tab focus, a safety read
+ * after 5 minutes without one, a 30-second poll only while that link is down
+ * and the tab is visible (hidden: the sound and pop-up leader alone, every
+ * 2 minutes), and on failure the last list plus "Notices may be out of date —
  * retrying" with retries after 5 s, 15 s, 60 s, then every 60 s. New notices
  * are announced to screen readers (urgent assertively, at most one every
  * 10 s) and play a sound when the person turned it on (sound-policy).
@@ -203,7 +205,11 @@ function NoticesHost({ config }: { config: NoticesConfig }) {
   useEffect(() => {
     if (!hasApi || preview) return;
     startSoundLeader();
-    const tokens = acquireRealtimeTokens();
+    const rt = rtRef.current;
+    const tokens = rt ? acquireRealtimeTokens(rt.userId) : null;
+    // One client for as long as this bell is mounted. Never joins without a valid token of this person;
+    // SUBSCRIBED only when the server confirmed the table subscription.
+    const links = rt && tokens ? createRealtimeLinks({ supabaseUrl: rt.supabaseUrl, supabasePublishableKey: rt.supabasePublishableKey, tokens: tokens.source }) : null;
     let newest: number | null = null;
     let readOk: NoticeReadOkSignal | null = null;
     const handle = startNoticeLive({
@@ -243,14 +249,9 @@ function NoticesHost({ config }: { config: NoticesConfig }) {
         }));
       },
       subscribe: ({ onChange, onStatus }) => {
-        const rt = rtRef.current;
-        if (!rt || !rtKey) throw new Error('no realtime');
-        // Never joins without a valid token; SUBSCRIBED only when the server confirmed the table subscription.
-        return openRealtimeLink({
-          supabaseUrl: rt.supabaseUrl,
-          supabasePublishableKey: rt.supabasePublishableKey,
+        if (!rt || !links) throw new Error('no realtime');
+        return links.open({
           topic: `notices-${rt.userId}`,
-          tokens: tokens.source,
           bind: (channel) => {
             channel.on('postgres_changes', { event: '*', schema: 'public', table: 'staff_notices', filter: `recipient_user_id=eq.${rt.userId}` }, () => onChange());
           },
@@ -275,9 +276,16 @@ function NoticesHost({ config }: { config: NoticesConfig }) {
       readOk = null;
       handle.stop();
       live.current = null;
-      tokens.release();
+      tokens?.release();
     };
   }, [hasApi, preview, rtKey, onArrived]);
+
+  // The Deals live link checks its token against the same person.
+  const personId = rt?.userId ?? null;
+  useEffect(() => {
+    setTabPerson(personId);
+    return () => setTabPerson(null);
+  }, [personId]);
 
   // After a reload audio is locked: the first click anywhere turns sound back on.
   useEffect(() => {

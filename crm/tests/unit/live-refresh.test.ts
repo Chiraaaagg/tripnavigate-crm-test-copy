@@ -63,6 +63,18 @@ describe('live deal refresh', () => {
     stop();
   });
 
+  it('a repeated SUBSCRIBED while live (token renewed, the server subscribed again) refreshes once; the first never does', () => {
+    const stop = start();
+    handlers.onStatus('SUBSCRIBED');
+    vi.advanceTimersByTime(DEBOUNCE_MS * 2);
+    expect(refresh).not.toHaveBeenCalled();
+    handlers.onStatus('SUBSCRIBED');
+    vi.advanceTimersByTime(DEBOUNCE_MS);
+    expect(refresh).toHaveBeenCalledTimes(1);
+    expect(modes).toEqual(['connecting', 'live']);
+    stop();
+  });
+
   it('never refreshes from the payload itself: the change handler takes no data', () => {
     start();
     handlers.onStatus('SUBSCRIBED');

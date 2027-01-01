@@ -12,24 +12,27 @@ import type { NoticeInboxDTO, NoticeItemDTO } from './contracts';
  *   Realtime event (debounced 1 s)                   -> read after latestSeq;
  *       when that brings no new rows the event was a read / done / resolve
  *       elsewhere, so a full first-page read follows
- *   live -> no poll at all: events drive the reads
+ *   live -> events drive the reads. A link can be confirmed and still deliver
+ *       nothing (stalled change stream, session no longer valid), so there is one
+ *       full safety read when 5 min passed without any read: in a visible tab,
+ *       and among hidden tabs only in the one that leads the sound
  *   Realtime closed / error / not subscribed in 10 s -> polling mode: a full
  *       read catches up, then a read after latestSeq every 30 s while the tab
  *       is visible. The link is opened again after 5 s, 15 s, 1 min, 2 min,
  *       then every 5 min; when it is back, mode 'live' and a full read
  *   polling mode in a hidden tab -> only the tab that leads the sound and the
- *       pop-ups reads, once per 5 min, and only that tab opens the link again.
+ *       pop-ups reads, once per 2 min, and only that tab opens the link again.
  *       news() (another tab saw new notices) makes it read at once. Every other
  *       hidden tab waits until it is visible
  *   a failed read keeps the last list, sets `stale` ("Notices may be out of
  *       date — retrying") and retries after 5 s, 15 s, 60 s, then every 60 s;
  *       any success clears it. In a hidden tab only the three early retries
- *       run everywhere; after them only the leader tries, once per 5 min
+ *       run everywhere; after them only the leader tries, once per 2 min
  * Reads never overlap: a read requested while one runs is queued (the full
  * kind wins).
- *   notices switched off (a read answers enabled: false) -> the 30 s poll stops;
+ *   notices switched off (a read answers enabled: false) -> the timed reads stop;
  *       only a Realtime event, a (re)subscribe, focus / visible or refresh()
- *       reads again, and a read that answers enabled: true restarts the poll
+ *       reads again, and a read that answers enabled: true restarts them
  *
  * Session ended (S4 contract 2.6 item 9). The reader throws NoticeSessionEnded
  * when the server refuses the read because the session is over (401).
@@ -60,7 +63,9 @@ export const NOTICE_CONNECT_TIMEOUT_MS = 10_000;
 export const NOTICE_RETRY_MS = [5_000, 15_000, 60_000] as const;
 export const NOTICE_RETRY_STEADY_MS = 60_000;
 /** Polling mode in a hidden tab: the leader tab reads this often, the others not at all. */
-export const NOTICE_HIDDEN_POLL_MS = 300_000;
+export const NOTICE_HIDDEN_POLL_MS = 120_000;
+/** Live mode: a full read when nothing was read for this long. */
+export const NOTICE_LIVE_READ_MS = 300_000;
 /** Waits before the Realtime link is opened again, then every NOTICE_LINK_RETRY_STEADY_MS. */
 export const NOTICE_LINK_RETRY_MS = [5_000, 15_000, 60_000, 120_000] as const;
 export const NOTICE_LINK_RETRY_STEADY_MS = 300_000;
@@ -133,7 +138,7 @@ export interface NoticeLiveHandle {
   refresh(): void;
   /** Another tab read notices successfully: while ended, probe now (or once the 10 s spacing allows). */
   sessionOk(): void;
-  /** Another tab just saw new notices: a hidden leader without the live link reads now instead of at its 5-minute read. */
+  /** Another tab just saw new notices: a hidden leader without the live link reads now instead of at its 2-minute read. */
   news(): void;
   stop(): void;
 }
@@ -208,18 +213,22 @@ export function startNoticeLive(options: NoticeLiveOptions): NoticeLiveHandle {
   // sessionOk() while a probe is too recent: one probe as soon as the 10 s spacing allows.
   let soonTimer: unknown = null;
 
-  // A hidden tab reads on its own only when it leads the sound, and then once per 5 min.
-  const hiddenReadDue = () => isLeader() && now() - lastReadAt >= NOTICE_HIDDEN_POLL_MS;
+  // Timers are never exact: half a tick of slack, so a read is not put off by a whole tick.
+  const unreadFor = (ms: number) => now() - lastReadAt >= ms - NOTICE_POLL_MS / 2;
+  // Without the link a hidden tab reads on its own only when it leads the sound, and then once per 2 min.
+  const hiddenReadDue = () => isLeader() && unreadFor(NOTICE_HIDDEN_POLL_MS);
 
-  // The poll runs only without the live link and while notices are on. In a hidden
-  // tab the same timer keeps ticking, but a tick makes a request only when it is due.
+  function pollTick() {
+    if (state.mode === 'live') {
+      if ((!isHidden() || isLeader()) && unreadFor(NOTICE_LIVE_READ_MS)) schedule('full');
+    } else if (!isHidden() || hiddenReadDue()) schedule('after');
+  }
+
+  // The timer runs with and without the live link while notices are on; a tick
+  // makes a request only when one is due.
   function updatePoll() {
-    const on = !stopped && state.mode === 'polling' && noticesOn;
-    if (on && poll === null) {
-      poll = timers.setInterval(() => {
-        if (!isHidden() || hiddenReadDue()) schedule('after');
-      }, NOTICE_POLL_MS);
-    }
+    const on = !stopped && (state.mode === 'polling' || state.mode === 'live') && noticesOn;
+    if (on && poll === null) poll = timers.setInterval(pollTick, NOTICE_POLL_MS);
     if (!on && poll !== null) {
       timers.clearInterval(poll);
       poll = null;
