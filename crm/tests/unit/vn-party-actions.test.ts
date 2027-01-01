@@ -144,7 +144,7 @@ describe('Add customer', () => {
       customer_party_get: { data: record({ partyType: 'personal' }) },
     });
     upload.mockResolvedValue({ error: { message: 'boom' } });
-    expect(await parties.createPartyAction(null, fd)).toMatchObject({ ok: true, message: expect.stringMatching(/The ID file could not be uploaded; the customer was added without it/) });
+    expect(await parties.createPartyAction(null, fd)).toMatchObject({ ok: true, message: expect.stringMatching(/ID file could not be uploaded\. The customer was added without it\./) });
   });
   it('business without a GST answer is refused with the field; a database refusal maps hint keys', async () => {
     expect(await parties.createPartyAction(null, form({ ...personal, partyType: 'business' }))).toMatchObject({ ok: false, fields: ['gstStatus'] });

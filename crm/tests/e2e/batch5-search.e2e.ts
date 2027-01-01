@@ -248,7 +248,7 @@ test.describe('Leads search box (DA-300 to DA-315)', () => {
 
   test('not authorized and error: the reason in words, words kept, list stays', async ({ page }) => {
     for (const [state, words] of [
-      ['b5-leads-search-not-authorized', 'No access to the leads list, so not searched. Ask your Super Admin.'],
+      ['b5-leads-search-not-authorized', 'No access to the Leads list, so not searched. Ask your Super Admin.'],
       ['b5-leads-search-error', 'Search did not finish. Try again.'],
     ] as const) {
       await open(page, state);

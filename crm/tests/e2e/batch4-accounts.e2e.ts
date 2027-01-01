@@ -52,7 +52,7 @@ test.describe('Packages to approve (DA-274, R4, declutter DC4)', () => {
     await expect(chips.getByRole('link')).toHaveCount(3);
     await expect(page.getByRole('main')).not.toContainText('Receipts to verify');
     await expect(page.getByRole('main')).not.toContainText('second Accounts person');
-    await expect(page.getByRole('table')).toContainText('3 deals · Waiting for Accounts');
+    await expect(page.getByRole('table')).toContainText('3 Deals · Waiting for Accounts');
     await expect(page.getByRole('main')).not.toContainText('Why are the amounts separate?');
     await pillsHaveIconAndWord(page);
   });

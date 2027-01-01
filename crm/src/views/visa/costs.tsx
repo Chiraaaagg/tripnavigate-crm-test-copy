@@ -48,7 +48,7 @@ export function VisaCostsCard({ ws }: { ws: VisaWorkspace }) {
         ) : (
           <Table label={`${title} table`} stackOnMobile wrapperClassName="rounded-b-card">
             <TableCaption className="caption-top border-b border-line py-3 text-left font-medium text-copy max-sm:block">
-              {plural(cs.travellers.length, 'passenger')} · Company paid {inr(cs.companyTotalPaise, '₹0.00')} · Customer paid directly {inr(cs.customerDirectTotalPaise, '₹0.00')}
+              {plural(cs.travellers.length, 'name')} on record · Company paid {inr(cs.companyTotalPaise, '₹0.00')} · Customer paid directly {inr(cs.customerDirectTotalPaise, '₹0.00')}
             </TableCaption>
             <TableHeader>
               <TableRow className="hover:bg-transparent">

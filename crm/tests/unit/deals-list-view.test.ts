@@ -83,7 +83,7 @@ describe('DealsListScreen (Batch 1)', async () => {
     expect(row1.map((c) => /data-label="([^"]*)"/.exec(c)?.[1])).toEqual(['Reference', 'Customer and trip', 'Stage', 'Sales owner']);
     expect(out).not.toContain('Why you can see it');
     expect(out).not.toContain('data-slot="row-details"');
-    expect(out).not.toContain('You see this deal because');
+    expect(out).not.toMatch(/You see this deal because/i);
   });
 
   it('services columns only when the projection loaded; a failure is one honest notice', () => {
@@ -175,7 +175,7 @@ describe('DealsListScreen (Batch 1)', async () => {
     const filtered = html({ ...none, filters: { ...base.filters, chips: base.filters.chips.map((c) => ({ ...c, current: c.filter === 'owned' })) } });
     expect(filtered).toContain('Nothing matches this filter');
     expect(filtered).toContain('No Deal you can see matches this filter.');
-    expect(filtered).not.toContain('under All deals');
+    expect(filtered).not.toMatch(/under All deals/i);
     expect(filtered).toContain('Clear filters');
     const later = html({ rows: [], pager: { from: 0, to: 0, total: 107, previousHref: '/app/deals?page=3', nextHref: null } });
     expect(later).toContain('That was the last page');

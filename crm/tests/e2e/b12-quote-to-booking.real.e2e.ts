@@ -458,6 +458,7 @@ test.describe('B1.2 Lead to booking journey, no quotation (real local stack)', (
       'Came from Lead',
       'From lead',
       'from lead',
+      'from Lead',
       'sellingTotal',
       'estimatedMargin',
       'amountPaise',
@@ -474,7 +475,7 @@ test.describe('B1.2 Lead to booking journey, no quotation (real local stack)', (
       await sales.goto(`/app/deals/${dealId}?tab=overview`);
       const bitrixRow = sales.locator('main [data-slot="overview-bitrix"]');
       await expect(bitrixRow).toContainText(`Deal #${sourceDealId}`);
-      await expect(bitrixRow).toContainText(`from lead BXL-${sourceLeadId}`);
+      await expect(bitrixRow).toContainText(`from Lead BXL-${sourceLeadId}`);
       await expect(bitrixRow.getByRole('link', { name: `BXL-${sourceLeadId}` })).toHaveAttribute('href', `/app/leads/${leadId}`);
       await sales.goto(`/app/deals/${dealId}?tab=money`);
       await expect(sales.locator('main')).toContainText('₹30,000.00');

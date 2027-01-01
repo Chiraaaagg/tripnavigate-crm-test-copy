@@ -498,7 +498,7 @@ export const OWNER_CANDIDATES = [
 
 export const DEAL_DRAFTS: SubjectReferralDraftsVM = {
   heading: 'Referral drafts',
-  note: 'Only one quotation per deal can be accepted. Close the others as duplicates.',
+  note: WORK_TEXT.subjectDraftsNote,
   rows: [
     { referralDraftId: DRAFT_ID, reference: 'TD-301', customerName: 'Sample Customer Mehra', href: referralDraftHref(DRAFT_ID), state: STATE_LINKED, ownerName: 'Synthetic Sales Jodhpur', quotationCount: 1, hasAccepted: true },
     { referralDraftId: 'rd2', reference: 'TD-303', customerName: 'Sample Customer Mehra (wife)', href: referralDraftHref('rd2'), state: STATE_LINKED, ownerName: null, quotationCount: 2, hasAccepted: false },

@@ -452,6 +452,7 @@ test.describe('Visa and Passport desk: real end-to-end flow (Visa build)', () =>
         await expect(page.locator('main')).not.toContainText('Visa and passport tasks from accepted bookings.');
         const stickerRow = page.getByRole('region', { name: 'Visa and passport tasks' }).getByRole('row').filter({ hasText: b.dealRef }).filter({ hasText: 'France' });
         await expect(stickerRow).not.toContainText('Take this task');
+        await expect(stickerRow.getByText('Take task')).toHaveCount(1);
         await stickerRow.getByRole('button', { name: /^Take\b/ }).click();
         await expect.poll(() => taskStatus(b.sticker), { timeout: 30_000 }).toBe('in_progress');
         await expect(page).toHaveURL(new RegExp(`/app/visa/${b.sticker}\\?tab=work$`), { timeout: 30_000 });

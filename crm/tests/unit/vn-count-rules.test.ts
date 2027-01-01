@@ -29,6 +29,6 @@ describe('count rule on the Customer & trip card', () => {
 
   it('typed counts must add up to the total (from the Deal or typed)', () => {
     expect(countsProblem(v('5', '3', '3', '0'), false)).toMatch(/add up to 6/);
-    expect(countsProblem(v('4', '4', '1', '0'), true)).toMatch(/Correct/);
+    expect(countsProblem(v('4', '4', '1', '0'), true)).toMatch(/If the Deal total is wrong, correct it in Bitrix/);
   });
 });

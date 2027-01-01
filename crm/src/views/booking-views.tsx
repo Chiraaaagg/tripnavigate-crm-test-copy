@@ -347,7 +347,7 @@ function BookingFactsList({ booking }: { booking: BookingPanelView }) {
         <p className="hint mt-1 mb-0">The Deal selling price is shown separately, under the Deal.</p>
       </section>
       <section aria-labelledby="facts-notes">
-        <h3 id="facts-notes">Notes for Purchase</h3>
+        <h3 id="facts-notes">Remarks for Purchase</h3>
         <dl className="facts">
           <dt>Inclusions</dt>
           <dd className="prewrap">{f?.inclusions ?? 'None'}</dd>

@@ -280,7 +280,7 @@ test.describe('Booking form on a real local stack', () => {
       await car.getByRole('radio', { name: 'Full trip' }).click();
       await car.getByLabel('Vehicle', { exact: true }).selectOption('Innova');
       await car.getByLabel('Number of vehicles').fill('2');
-      await car.getByLabel(/Our cost \(per vehicle\)/).fill('25000');
+      await car.getByLabel(/Our cost \(per vehicle, per day\)/).fill('25000');
       await car.getByLabel('Route', { exact: true }).fill('Udaipur sightseeing');
       await car.getByLabel('Tour start').fill('2026-12-01');
       await car.getByLabel('Tour end').fill('2026-12-07');

@@ -125,7 +125,8 @@ function DetailsTab({ ws, idProofs }: { ws: VisaWorkspace; idProofs?: ReactNode 
   const notes = v?.notes ?? p?.notes;
   if (notes) facts.push(['Requirements from Sales', notes]);
   facts.push(['From', `Accepted version ${ws.versionNo}${ws.confirmedAt ? ` · ${formatIst(ws.confirmedAt)}` : ''}`]);
-  facts.push(['Passengers', ws.status.code === 'not_taken' ? 'Shown when the task is taken' : ws.applicants.length ? ws.applicants.map(nameOf).join(', ') : 'None came with this task']);
+  // Everybody with an application on this task, removed passengers too. The summary's "Passengers" counts the current ones only.
+  facts.push(['Names on record', ws.status.code === 'not_taken' ? 'Shown when the task is taken' : ws.applicants.length ? ws.applicants.map(nameOf).join(', ') : 'None came with this task']);
   return (
     <div className="flex flex-col gap-5">
       <Card>

@@ -474,7 +474,7 @@ test.describe('Bitrix provenance and sync administration (preview gallery, synth
     await expect(page.getByRole('button', { name: 'Try again Bitrix deal #900201' })).toBeVisible();
     await page.goto('/preview/integration-reason-codes');
     const ignored = page.getByRole('table', { name: /need attention/ });
-    for (const text of ['pipeline this CRM does not take', 'at a Bitrix stage the CRM does not take', 'before the start date (from 00:00 India time)', 'older version']) {
+    for (const text of ['pipeline this CRM does not take', 'at a Bitrix stage the CRM does not take', 'before the start date, so it stays in Bitrix. The start date begins at 00:00 India time.', 'older version']) {
       await expect(ignored).toContainText(text);
     }
     await expect(ignored.getByRole('button')).toHaveCount(0);

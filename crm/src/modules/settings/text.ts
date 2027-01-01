@@ -230,7 +230,7 @@ export const SYNC_SCOPE_TEXT = {
   section: 'Incoming Deals',
   untickWarning: 'Unticking hides its Deals from everyone. Hidden Deals are kept and come back if you tick again.',
   dateLabel: 'Deals created from',
-  dateHint: 'Uses the Bitrix creation date. A later date hides older Deals from everyone. An earlier date brings them back.',
+  dateHint: 'Uses the Bitrix creation date, from 00:00 India time. A later date hides older Deals from everyone. An earlier date brings them back.',
   autoSync: 'Automatic updates from Bitrix',
   reviewButton: 'Review changes',
   counting: 'Counting the Deals…',

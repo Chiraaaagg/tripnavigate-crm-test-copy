@@ -215,7 +215,7 @@ test.describe('DC1 Deal page', () => {
     await expect(header(page).locator('[data-slot="deal-next"]')).toHaveText(/^Next: [A-Z].*\.$/);
     // The live refresh stays mounted inside a hidden wrapper, so its words are in textContent; check
     // the text a person sees or hears (innerText skips the hidden wrapper) and that the wrapper is hidden.
-    await expect.poll(() => header(page).innerText()).not.toMatch(/· You|Stage|From lead|Details|Starts the booking form|Live updates/);
+    await expect.poll(() => header(page).innerText()).not.toMatch(/· You|Stage|[Ff]rom [Ll]ead|Details|Starts the booking form|Live updates/);
     await expect(header(page).locator('details')).toHaveCount(0);
     await expect(header(page).locator('[data-slot="deal-live"]')).toHaveCount(1);
     await expect(header(page).locator('[data-slot="deal-live"]')).toBeHidden();
