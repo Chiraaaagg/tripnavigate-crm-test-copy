@@ -46,9 +46,12 @@ begin
       select jsonb_build_object('display_name', p.display_name, 'work_email', p.work_email, 'status', p.status)
       from public.staff_profiles p
       where p.user_id = v_uid),
+    -- Oldest first: the page frame shows the first one as the person's main role
+    -- when none is at a head office, so the order must not vary between calls.
     'memberships', (
       select coalesce(jsonb_agg(jsonb_build_object(
-        'legal_entity_id', m.legal_entity_id, 'branch_id', m.branch_id, 'role_code', m.role_code)), '[]'::jsonb)
+        'legal_entity_id', m.legal_entity_id, 'branch_id', m.branch_id, 'role_code', m.role_code)
+        order by m.created_at, m.id), '[]'::jsonb)
       from public.memberships m
       where m.user_id = v_uid and m.status = 'active'),
     'branches', (

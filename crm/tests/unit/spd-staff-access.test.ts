@@ -128,6 +128,21 @@ describe('parseStaffAccess fails closed', () => {
     expect(parsed).toEqual({ session: expect.objectContaining({ state: 'session_revoked' }), own: null, lists: null });
   });
 
+  it.each([
+    ['expires_at', ''],
+    ['expires_at', undefined],
+    ['starts_at', ''],
+    ['starts_at', null],
+  ])('a grant whose %s is %j is an error, not a grant without a limit', (field, value) => {
+    const [grant] = answer().accessGrants;
+    const parsed = parseStaffAccess({ ...answer(), accessGrants: [{ ...grant, [field]: value }] }, USER);
+    expect(parsed?.lists).toBeNull();
+  });
+
+  it('a grant with expires_at null has no end date', () => {
+    expect(parseStaffAccess(answer(), USER)?.lists?.accessGrants[0]?.expires_at).toBeNull();
+  });
+
   it('a profile without a row is null, not an error; an unknown scope is an error', () => {
     expect(parseStaffAccess({ ...answer(), profile: null }, USER)?.own).toEqual({ profile: null, memberships: answer().memberships });
     const odd = { ...answer(), rolePermissions: [{ role_code: 'sales', permission_code: 'deal.read', scope: 'everything' }] };

@@ -53,7 +53,7 @@ const session = (state: string) => ({ state, sessionMaxAgeSeconds: 43200, policy
 /** Parts of the my_staff_access() answer to leave out or break; the gate must fail closed on each. */
 type Broken = 'profile' | 'memberships' | 'branches' | 'legalEntities' | 'roles' | 'rolePermissions' | 'accessGrants';
 
-function seed(opts: { claims?: boolean; cookie?: boolean; state?: string; rpcError?: string; answerFor?: string | null; factors?: number; profile?: 'active' | 'inactive' | null; memberships?: number; missing?: Broken; notAList?: Broken }) {
+function seed(opts: { claims?: boolean; cookie?: boolean; state?: string; rpcError?: string; errorWithAnswer?: string; answerFor?: string | null; factors?: number; profile?: 'active' | 'inactive' | null; memberships?: number; missing?: Broken; notAList?: Broken }) {
   cookieNames = opts.cookie === false ? [] : ['sb-ref-auth-token'];
   getClaims.mockResolvedValue({ data: opts.claims === false ? null : { claims: { sub: USER, aal: 'aal2' } } });
   getAal.mockResolvedValue({ data: { currentLevel: 'aal1', nextLevel: (opts.factors ?? 1) > 0 ? 'aal2' : 'aal1' } });
@@ -73,6 +73,10 @@ function seed(opts: { claims?: boolean; cookie?: boolean; state?: string; rpcErr
   }
   if (opts.missing) delete answer[opts.missing];
   if (opts.notAList) answer[opts.notAList] = 'unexpected';
+  if (opts.errorWithAnswer) {
+    rpc.mockResolvedValue({ data: answer, error: { code: opts.errorWithAnswer, message: 'x' } });
+    return;
+  }
   rpc.mockResolvedValue(opts.rpcError ? { data: null, error: { code: opts.rpcError, message: 'x' } } : { data: answer, error: null });
 }
 
@@ -89,6 +93,7 @@ const CASES: Array<[string, Parameters<typeof seed>[0], Outcome]> = [
   ['database: inactive', { state: 'inactive' }, { kind: 'redirect', to: '/access-inactive' }],
   ['database: no_membership', { state: 'no_membership' }, { kind: 'redirect', to: '/access-inactive' }],
   ['access read failed (timeout)', { rpcError: '57014' }, { kind: 'throw', message: 'Could not verify your session. Please retry.' }],
+  ['an error next to a complete, valid answer', { errorWithAnswer: '57014' }, { kind: 'throw', message: 'Could not verify your session. Please retry.' }],
   ['access function not installed', { rpcError: 'PGRST202' }, { kind: 'throw', message: 'Could not verify your session. Please retry.' }],
   ['unknown session state', { state: 'allowed' }, { kind: 'throw', message: 'Could not verify your session. Please retry.' }],
   ['answer for another person', { answerFor: 'a0000000-0000-4000-8000-000000000002' }, { kind: 'throw', message: 'Could not verify your session. Please retry.' }],

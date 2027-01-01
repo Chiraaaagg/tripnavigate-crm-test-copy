@@ -120,8 +120,9 @@ const AccessListsSchema = z.object({
       permission_code: z.string(),
       legal_entity_id: z.string(),
       branch_id: z.string().nullable(),
-      starts_at: z.string(),
-      expires_at: z.string().nullable(),
+      // Never '': the gate reads an empty expiry as "no expiry". Only null means that.
+      starts_at: z.string().min(1),
+      expires_at: z.string().min(1).nullable(),
     }),
   ),
 });

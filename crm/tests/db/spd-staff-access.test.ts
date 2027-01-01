@@ -9,6 +9,8 @@ import {
   asOwner,
   createTestDb,
   expectDbError,
+  insertFactor,
+  insertSession,
   resetActor,
   setActor,
 } from '../helpers/db';
@@ -94,15 +96,36 @@ async function expectAllowed(): Promise<Access> {
   return access;
 }
 
-async function addRole(userId: string, branch: string, role: string): Promise<void> {
+/** Runs one change as the database owner. */
+async function owner(sql: string, params: unknown[] = []): Promise<void> {
   await resetActor(db);
-  await db.query(
+  await db.query(sql, params);
+}
+
+/** Branch codes are unique across the two fixture companies. */
+async function addRole(userId: string, branch: string, role: string): Promise<void> {
+  await owner(
     `insert into public.memberships (user_id, legal_entity_id, branch_id, role_code, status)
-     select $1, b.legal_entity_id, b.id, $3, 'active'
-     from public.branches b join public.legal_entities e on e.id = b.legal_entity_id
-     where e.code = 'HOLIDAY_CHACHA' and b.code = $2`,
+     select $1, b.legal_entity_id, b.id, $3, 'active' from public.branches b where b.code = $2`,
     [userId, branch, role],
   );
+}
+
+/** The second synthetic company is disabled in the fixtures, so its person has no access until this. */
+const setCompanyB = (status: 'enabled' | 'disabled') =>
+  owner(`update public.legal_entities set status = $1 where code = 'SYNTHETIC_B'`, [status]);
+
+/** One call and the eight calls agree for this request, and the state is the expected one. */
+async function expectSame(actor: Actor & { userId: string }, state: string): Promise<Access> {
+  await setActor(db, actor);
+  const now = await myAccess();
+  const before = await eightCalls(actor.userId);
+  expect(now.userId).toBe(actor.userId);
+  expect(now.session).toEqual(before.session);
+  expect(now.session.state).toBe(state);
+  if (state === 'ok') expect(sorted(now)).toEqual(sorted(before));
+  else await expectRefused(state);
+  return now;
 }
 
 describe('one call equals the eight calls', () => {
@@ -125,8 +148,10 @@ describe('one call equals the eight calls', () => {
       }
       expect(states).toMatchObject({
         salesDelhiA: 'ok', salesDelhiB: 'ok', purchaseJodhpur: 'ok', managerDelhi: 'ok', accountsJodhpur: 'ok',
-        adminJodhpur: 'ok', salesEntityB: 'ok', visaJodhpur: 'ok', flightJodhpur: 'ok', managerFlightDelhi: 'ok',
+        adminJodhpur: 'ok', visaJodhpur: 'ok', flightJodhpur: 'ok', managerFlightDelhi: 'ok',
         formerStaff: 'inactive', movedStaff: 'no_membership', invitedStaff: 'onboarding_incomplete',
+        // Their company is disabled in the fixtures.
+        salesEntityB: 'no_membership',
       });
     });
   });
@@ -151,8 +176,8 @@ describe('one call equals the eight calls', () => {
       expect(admin.accessGrants).toHaveLength(0);
 
       // Another company: its own entity and branches only.
-      await setActor(db, { userId: U.salesEntityB });
-      const entityB = await expectAllowed();
+      await setCompanyB('enabled');
+      const entityB = await expectSame({ userId: U.salesEntityB }, 'ok');
       const mine = entityB.memberships![0]!;
       expect(entityB.legalEntities!.map((e) => e.id)).toEqual([mine.legal_entity_id]);
       expect(entityB.branches!.map((b) => b.id)).toContain(mine.branch_id);
@@ -173,6 +198,115 @@ describe('one call equals the eight calls', () => {
       expect(access.session).toEqual(await one('select public.my_session_status() as r'));
       expect(access.session.recovery).toBeDefined();
       await expectRefused('recovery_pending');
+    });
+  });
+});
+
+describe('one call equals the eight calls in the less common cases', () => {
+  it('a person in two companies, one of them switched off', async () => {
+    await asOwner(db, async () => {
+      await addRole(U.salesDelhiA, 'SB1', 'sales');
+      const off = await expectSame({ userId: U.salesDelhiA }, 'ok');
+      // Their own membership rows stay readable; the switched-off company and its branch do not.
+      expect(off.memberships).toHaveLength(2);
+      expect(off.legalEntities).toHaveLength(1);
+      await setCompanyB('enabled');
+      const on = await expectSame({ userId: U.salesDelhiA }, 'ok');
+      expect(on.legalEntities).toHaveLength(2);
+      expect(on.branches!.length).toBe(off.branches!.length + 1);
+    });
+  });
+
+  it('a person in two branches, one of them disabled; then both', async () => {
+    await asOwner(db, async () => {
+      await addRole(U.salesDelhiA, 'AMD', 'sales');
+      await owner(`update public.branches set status = 'disabled' where code = 'AMD'`);
+      expect((await expectSame({ userId: U.salesDelhiA }, 'ok')).memberships).toHaveLength(2);
+      await owner(`update public.branches set status = 'disabled' where code = 'DEL'`);
+      await expectSame({ userId: U.salesDelhiA }, 'no_membership');
+    });
+  });
+
+  it('a grant that starts tomorrow is in both answers with its dates (the app leaves it out)', async () => {
+    await asOwner(db, async () => {
+      await owner(
+        `insert into public.access_grants (user_id, permission_code, legal_entity_id, reason, granted_by, starts_at, expires_at)
+         select $1, 'deal.read', e.id, 'SYNTHETIC test: starts tomorrow', $2, now() + interval '1 day', now() + interval '2 days'
+         from public.legal_entities e where e.code = 'HOLIDAY_CHACHA'`, [U.salesDelhiA, U.adminJodhpur]);
+      const { accessGrants } = await expectSame({ userId: U.salesDelhiA }, 'ok');
+      expect(accessGrants).toHaveLength(1);
+      expect(Date.parse(accessGrants![0]!.starts_at as string)).toBeGreaterThan(Date.now());
+    });
+  });
+
+  it('after a completed recovery: the approved authenticator works, another one does not', async () => {
+    await asOwner(db, async () => {
+      const userId = U.salesDelhiA;
+      const ago = (seconds: number) => new Date(Date.now() - seconds * 1000).toISOString();
+      const asService = () => setActor(db, { userId: null, role: 'service_role' });
+
+      await setActor(db, { userId: U.adminJodhpur });
+      const { caseId } = await one<{ caseId: string }>(
+        `select public.begin_mfa_recovery($1, 'Lost phone, verified by callback') as r`, [userId]);
+      await asService();
+      await db.query('select public.record_mfa_recovery_provider_result($1, true, null)', [caseId]);
+      // The provider step finished an hour ago; the new authenticator was added after it.
+      await owner(
+        `update public.mfa_recovery_cases set opened_at = opened_at - interval '1 hour',
+           provider_completed_at = provider_completed_at - interval '1 hour' where id = $1`, [caseId]);
+      await owner(
+        `update public.staff_security_state set sessions_valid_after = sessions_valid_after - interval '1 hour' where user_id = $1`, [userId]);
+      const approved = await insertFactor(db, { userId, createdAt: ago(3000) });
+      const approvedSession = await insertSession(db, { userId, factorId: approved });
+      await setActor(db, { userId, amr: amrAt(2700), sessionId: approvedSession });
+      const { confirmation_code: code } = await one<{ confirmation_code: string }>('select public.register_my_recovery_factor() as r');
+      await setActor(db, { userId: U.adminJodhpur });
+      const done = await one<{ status: string }>(
+        `select public.confirm_mfa_recovery($1, 'SYNTHETIC_TEST_CALLBACK', $2, 'callback on file number') as r`, [caseId, code]);
+      expect(done.status).toBe('completed');
+      await asService();
+      await db.query('select public.record_mfa_recovery_cleanup_result($1, true, null)', [caseId]);
+
+      await expectSame({ userId, amr: amrAt(-2), sessionId: approvedSession }, 'ok');
+      await resetActor(db);
+      const unapproved = await insertFactor(db, { userId });
+      const unapprovedSession = await insertSession(db, { userId, factorId: unapproved });
+      await expectSame({ userId, amr: amrAt(-2), sessionId: unapprovedSession }, 'session_expired');
+      await expectSame({ userId, amr: amrAt(-2) }, 'session_expired');
+    });
+  });
+
+  it('a signed-in account without a staff profile', async () => {
+    await asOwner(db, async () => {
+      await expectSame({ userId: 'a0000000-0000-4000-8000-0000000000ff' }, 'no_membership');
+    });
+  });
+
+  it('a signed-in token that names no person', async () => {
+    await asOwner(db, async () => {
+      await resetActor(db);
+      await db.query(`select set_config('request.jwt.claims', $1, true)`, [
+        JSON.stringify({ role: 'authenticated', aal: 'aal2', amr: amrAt(60) }),
+      ]);
+      await db.exec('set local role authenticated');
+      const access = await myAccess();
+      expect(access.userId).toBeNull();
+      expect(access.session).toEqual(await one('select public.my_session_status() as r'));
+      await expectRefused('no_session');
+    });
+  });
+
+  it('memberships come oldest first, and by id when added together', async () => {
+    await asOwner(db, async () => {
+      await owner(
+        `insert into public.memberships (id, user_id, legal_entity_id, branch_id, role_code, status, created_at)
+         select v.id::uuid, $1, b.legal_entity_id, b.id, v.role, 'active', now() + v.age::interval
+         from (values ('f0000000-0000-4000-8000-000000000001', 'JDH', 'manager', '1 day'),
+                      ('10000000-0000-4000-8000-000000000001', 'AMD', 'accounts', '1 day'),
+                      ('20000000-0000-4000-8000-000000000001', 'AMD', 'manager', '-900 days')) as v(id, branch, role, age)
+         join public.branches b on b.code = v.branch`, [U.salesDelhiA]);
+      const { memberships } = await expectSame({ userId: U.salesDelhiA }, 'ok');
+      expect(memberships!.map((m) => m.role_code)).toEqual(['manager', 'sales', 'accounts', 'manager']);
     });
   });
 });
@@ -203,8 +337,7 @@ describe('refused at the very next call', () => {
   it('after the only role is removed; with two roles, only the removed one is gone', async () => {
     await asOwner(db, async () => {
       const removeRole = async (role: string) => {
-        await resetActor(db);
-        await db.query(
+        await owner(
           `update public.memberships set status = 'inactive', deactivated_at = now() where user_id = $1 and role_code = $2`,
           [U.salesDelhiB, role]);
         await setActor(db, { userId: U.salesDelhiB });
@@ -221,12 +354,10 @@ describe('refused at the very next call', () => {
 
   it('after the company is switched off', async () => {
     await asOwner(db, async () => {
+      await setCompanyB('enabled');
       await setActor(db, { userId: U.salesEntityB });
       await expectAllowed();
-      await resetActor(db);
-      await db.query(
-        `update public.legal_entities set status = 'disabled'
-         where id in (select legal_entity_id from public.memberships where user_id = $1)`, [U.salesEntityB]);
+      await setCompanyB('disabled');
       await setActor(db, { userId: U.salesEntityB });
       await expectRefused('no_membership');
     });
@@ -237,8 +368,7 @@ describe('refused at the very next call', () => {
       await setActor(db, { userId: U.accountsJodhpur });
       const before = (await expectAllowed()).accessGrants!.length;
       expect(before).toBeGreaterThan(0);
-      await resetActor(db);
-      await db.query(
+      await owner(
         `update public.access_grants set revoked_at = now(), revoked_by = $2, revocation_reason = 'test: revoked'
          where user_id = $1 and revoked_at is null`, [U.accountsJodhpur, U.adminJodhpur]);
       await setActor(db, { userId: U.accountsJodhpur });

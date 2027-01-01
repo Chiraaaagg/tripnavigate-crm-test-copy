@@ -3,10 +3,13 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 /**
  * Speed work part B: the proxy and the access check verify each token with the
- * project's PUBLIC signing keys. The installed auth library already shares
- * those keys between clients of one server process for 10 minutes, so the app
- * adds no key store of its own. These tests pin what the app relies on, so a
- * library update that changes it is noticed. Every token is still verified.
+ * project's PUBLIC signing keys. Within one loaded copy of the installed auth
+ * library, all clients of the project share those keys for 10 minutes, so the
+ * app adds no key store of its own. Limits: another loaded copy (a second
+ * server instance, or a separate bundle in the same one) has its own keys, and
+ * clients that start together before the first answer each fetch them. These
+ * tests pin what the app relies on, so a library update that changes it is
+ * noticed. Every token is still verified.
  */
 
 const b64 = (value: unknown) => Buffer.from(typeof value === 'string' ? value : JSON.stringify(value)).toString('base64url');
@@ -58,7 +61,7 @@ function project(name: string) {
 const KEYS = '/auth/v1/.well-known/jwks.json';
 
 describe('public signing keys in the installed auth library', () => {
-  it('are fetched once for many clients, and each token is still checked', async () => {
+  it('once fetched, serve every later client of this library copy, and each token is still checked', async () => {
     const p = project('spd-shared');
     for (const sub of ['one', 'two', 'three']) {
       const { data } = await p.client().auth.getClaims(await token(keyA, sub));
@@ -72,6 +75,16 @@ describe('public signing keys in the installed auth library', () => {
     const refused = await p.client().auth.getClaims(forged);
     expect(refused.data).toBeNull();
     expect(refused.error).not.toBeNull();
+  });
+
+  it('are fetched by each client that starts before the first answer, then no more', async () => {
+    const p = project('spd-cold');
+    const t = await token(keyA, 'one');
+    const answers = await Promise.all([1, 2, 3].map(() => p.client().auth.getClaims(t)));
+    expect(answers.map((a) => a.data?.claims.sub)).toEqual(['one', 'one', 'one']);
+    expect(p.requested).toEqual([KEYS, KEYS, KEYS]);
+    await p.client().auth.getClaims(t);
+    expect(p.requested).toHaveLength(3);
   });
 
   it('are fetched again at once for an unknown key id', async () => {

@@ -1,5 +1,7 @@
-import type { SupabaseClient } from '@supabase/supabase-js';
-import { afterAll, describe, expect, it } from 'vitest';
+import { createServerClient } from '@supabase/ssr';
+import type { Session, SupabaseClient } from '@supabase/supabase-js';
+import pg from 'pg';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { parseStaffAccess } from '@/modules/identity/session-policy';
 import { FIXTURE_EMAILS, FIXTURE_USERS } from '../helpers/db';
 import { createRealStack, resolveRealStackEnv, waitPastBarrierSecond } from '../helpers/real-stack';
@@ -12,6 +14,9 @@ import { createRealStack, resolveRealStackEnv, waitPastBarrierSecond } from '../
  *
  * Uses only people that the recovery suite does not deactivate or block. The
  * sign-out test ends with a new sign-in, so the person stays usable.
+ *
+ * The unit tests replace React's cache(), so that one page asks only once is
+ * counted here, on the running production build.
  */
 
 const env = resolveRealStackEnv();
@@ -47,6 +52,65 @@ function sorted(value: Record<string, unknown>): Record<string, unknown> {
     Object.entries(value).map(([name, part]) => [name, Array.isArray(part) ? [...part].sort((a, b) => key(a).localeCompare(key(b))) : part]),
   );
 }
+
+/** The session cookies the app itself would set for this session, as a Cookie header. */
+async function sessionCookies(session: Session): Promise<string> {
+  const jar = new Map<string, string>();
+  const client = createServerClient(env!.url, env!.publishableKey, {
+    cookies: {
+      getAll: () => [...jar].map(([name, value]) => ({ name, value })),
+      setAll: (all) => {
+        for (const { name, value } of all) {
+          if (value) jar.set(name, value);
+          else jar.delete(name);
+        }
+      },
+    },
+  });
+  const { error } = await client.auth.setSession(session);
+  if (error) throw error;
+  expect(jar.size, 'session cookies were set').toBeGreaterThan(0);
+  return [...jar].map(([name, value]) => `${name}=${value}`).join('; ');
+}
+
+describe.skipIf(!stack)('one page render makes one access call (running app)', () => {
+  let db: pg.Client;
+  beforeAll(async () => {
+    const url = process.env.TEST_DATABASE_URL?.trim() ?? '';
+    if (!['localhost', '127.0.0.1'].includes(new URL(url).hostname)) throw new Error('local database only');
+    db = new pg.Client({ connectionString: url });
+    await db.connect();
+    await db.query('create extension if not exists pg_stat_statements with schema extensions');
+  });
+  afterAll(async () => {
+    await db?.end();
+  });
+
+  /** Data API calls of one database function so far. */
+  async function callsOf(fn: string): Promise<number> {
+    const { rows } = await db.query<{ n: string }>(
+      `select coalesce(sum(calls), 0)::text as n from extensions.pg_stat_statements
+        where query ilike '%"' || $1 || '"%' and query not ilike '%pg_stat_statements%'`, [fn]);
+    return Number(rows[0]!.n);
+  }
+
+  it.each(['/app', '/app/deals'])('%s', async (path) => {
+    const { client, session } = await stack!.signInAal2(FIXTURE_EMAILS.salesDelhiA, FIXTURE_USERS.salesDelhiA);
+
+    // The counter itself works: one direct call counts as one.
+    const start = await callsOf('my_staff_access');
+    expect((await client.rpc('my_staff_access')).error).toBeNull();
+    expect(await callsOf('my_staff_access'), 'the call counter counts').toBe(start + 1);
+
+    const cookie = await sessionCookies(session);
+    const before = await callsOf('my_staff_access');
+    const page = await fetch(new URL(path, env!.appBaseUrl), { headers: { cookie }, redirect: 'manual' });
+    const html = await page.text(); // to the end: the page streams
+    expect(page.status).toBe(200);
+    expect(html).toContain('</html>');
+    expect(await callsOf('my_staff_access')).toBe(before + 1);
+  });
+});
 
 describe.skipIf(!stack)('my_staff_access over the real Data API', () => {
   it.each(['salesDelhiA', 'purchaseJodhpur', 'accountsJodhpur', 'adminJodhpur'] as const)('%s: one call equals the eight calls', async (name) => {
