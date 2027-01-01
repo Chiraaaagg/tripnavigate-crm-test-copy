@@ -1,7 +1,7 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { type Ref, useActionState, useEffect, useRef } from 'react';
+import { useActionState, useEffect, useId, useRef } from 'react';
 import { useFormStatus } from 'react-dom';
 import { Button } from '@/components/ui/button';
 import { guard, type DecisionAction, type UiResult } from '../accounts/supplier-forms';
@@ -28,10 +28,17 @@ export const QUEUE_TAKE_TEXT = {
   pending: 'Taking…',
 } as const;
 
-function TakeSubmit({ context, ref }: { context: string; ref: Ref<HTMLButtonElement> }) {
+function TakeSubmit({ context, refusal, refusalId }: { context: string; refusal: UiResult | null; refusalId: string }) {
   const { pending } = useFormStatus();
+  const button = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    // The busy button is disabled, so the browser drops its focus. Once a refusal is in and the button works again,
+    // give the focus back, unless the person moved on. The button then reads the refusal out, also when a second
+    // press is refused in the same words, which the alert alone does not announce.
+    if (refusal && !pending && (!document.activeElement || document.activeElement === document.body)) button.current?.focus();
+  }, [refusal, pending]);
   return (
-    <Button ref={ref} type="submit" variant="primary" size="sm" loading={pending} className="min-h-9 max-sm:w-full">
+    <Button ref={button} type="submit" variant="primary" size="sm" loading={pending} aria-describedby={refusal ? refusalId : undefined} className="min-h-9 max-sm:w-full">
       {pending ? QUEUE_TAKE_TEXT.pending : QUEUE_TAKE_TEXT.label}
       <span className="sr-only"> {context}</span>
     </Button>
@@ -59,18 +66,14 @@ export function QueueTakeButton({
     if (result.ok) router.push(workHref);
     return result;
   }, null);
-  const button = useRef<HTMLButtonElement>(null);
-  useEffect(() => {
-    // The busy button is disabled, so the browser drops its focus. After a refusal, give it back (unless the person moved on).
-    if (state && !state.ok && (!document.activeElement || document.activeElement === document.body)) button.current?.focus();
-  }, [state]);
+  const refusalId = useId();
   return (
     <form action={run} noValidate aria-label={`Take ${context}`} className="flex flex-col items-start gap-1.5 max-sm:w-full max-sm:items-end">
       <input type="hidden" name={fieldName} value={taskId} />
       <input type="hidden" name="openTask" value="1" />
-      <TakeSubmit context={context} ref={button} />
+      <TakeSubmit context={context} refusal={state && !state.ok ? state : null} refusalId={refusalId} />
       {state && !state.ok ? (
-        <p role="alert" className="m-0 max-w-64 text-sm text-status-danger">
+        <p id={refusalId} role="alert" className="m-0 max-w-64 text-sm text-status-danger">
           {state.message}
         </p>
       ) : state?.ok ? (

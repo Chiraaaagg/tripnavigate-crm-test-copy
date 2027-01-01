@@ -3,6 +3,7 @@ import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
+import ts from 'typescript';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 /**
@@ -37,6 +38,14 @@ vi.mock('@/modules/flight/money-forms', async (original) => ({
   parseFareFieldsForm: () => ({ ok: true, value: { dealId: DEAL, requestId: REQUEST, fields: {} } }),
 }));
 vi.mock('next/navigation', async (original) => ({ ...(await original<typeof import('next/navigation')>()), useRouter: () => ({ push: vi.fn() }) }));
+
+/** Set to show the Take button as it is after this answer. */
+const answered = vi.hoisted(() => ({ state: null as unknown }));
+vi.mock('react', async (original) => {
+  const react = await original<typeof import('react')>();
+  const useActionState = (...args: Parameters<typeof react.useActionState>) => (answered.state ? [answered.state, () => undefined, false] : react.useActionState(...args));
+  return { ...react, useActionState };
+});
 
 const booking = await import('@/modules/fulfilment/server/actions');
 const oldFlight = await import('@/modules/fulfilment/server/flight-actions');
@@ -164,6 +173,20 @@ describe('Take on a queue row (openTask=1)', () => {
     expect(html).toContain('<input type="hidden" name="openTask" value="1"/>');
     expect(html).toContain(`<input type="hidden" name="taskId" value="${TASK}"/>`);
     expect(html.replace(/<script[\s\S]*?<\/script>/g, '').replace(/<[^>]+>/g, '')).toBe('Take Synthetic Hotel');
+    expect(html).not.toContain('aria-describedby');
+  });
+
+  it('after a refusal the button is described by the message in its row', () => {
+    answered.state = { ok: false, code: 'task_conflict', message: 'Synthetic refusal' };
+    try {
+      const html = renderToStaticMarkup(createElement(QueueTakeButton, { taskId: TASK, context: 'Synthetic Hotel', action: (async () => ({ ok: true })) as never, workHref: '/x' }));
+      const id = html.match(/<button[^>]*aria-describedby="([^"]+)"/)?.[1];
+      expect(id).toBeTruthy();
+      expect(html).toContain(`<p id="${id}" role="alert"`);
+      expect(html).toMatch(/role="alert"[^>]*>Synthetic refusal</);
+    } finally {
+      answered.state = null;
+    }
   });
 });
 
@@ -258,6 +281,111 @@ describe('which desk actions still use revalidatePath()', () => {
   });
 });
 
+describe('every converted action still refreshes', () => {
+  const HELPER = /\b(?:refreshAfterChange|refreshAfterMoneyChange|revalidateVisa)\([^;]*\);/g;
+  /** A call that is a statement of its own, so not behind an `if` on a refusal code. */
+  const OWN_LINE = /^ +(?:refreshAfterChange|refreshAfterMoneyChange|revalidateVisa)\([^;]*\);$/m;
+
+  /** Refresh calls expected in each action: the success (and a stored or failed upload), plus one when a refusal means the page is old. */
+  const CALLS: Record<string, Record<string, number>> = {
+    'src/modules/fulfilment/server/actions.ts': { uploadBookingEvidenceAction: 2, removeBookingEvidenceAction: 1, claimPurchaseTaskAction: 2 },
+    'src/modules/fulfilment/server/flight-actions.ts': { claimFlightTaskAction: 2 },
+    'src/modules/fulfilment/server/department-actions.ts': {
+      saveDepartmentCostAction: 2, submitExpenseRecordAction: 2, uploadDepartmentEvidenceAction: 2, removeDepartmentEvidenceAction: 1,
+    },
+    'src/modules/flight/server/actions.ts': {
+      claimFlightGroupAction: 2, takeFlightGroupFromQueueAction: 2, reassignFlightGroupAction: 2, applyFlightBookingChangeAction: 2,
+      saveFlightScreenshotSectorsAction: 2, fillFlightSectorBlanksAction: 2, submitFlightChangeAction: 2, decideFlightChangeAction: 2,
+      withdrawFlightChangeAction: 2, acknowledgeFlightChangeAction: 1, correctFlightTicketAction: 2, completeFlightGroupAction: 2,
+      uploadFlightETicketAction: 2, fillTravellerNameAction: 2,
+    },
+    'src/modules/flight/server/money-actions.ts': {
+      confirmFlightTicketsAction: 2, requestFlightFareApprovalAction: 1, decideFlightFareApprovalAction: 2, withdrawFlightFareApprovalAction: 1,
+      saveFlightDirectPaymentAction: 2, createFlightPaymentRequestAction: 2, cancelFlightPaymentRequestAction: 2, uploadFlightSupplierFileAction: 2,
+      saveFlightSupplierInvoiceAction: 1,
+    },
+    'src/modules/procurement/server/actions.ts': {
+      updateSupplierAction: 2, addBeneficiaryAction: 1, addQuoteAction: 1, withdrawQuoteAction: 1, proposeCostAction: 2, uploadPurchaseEvidenceAction: 2,
+      removePurchaseEvidenceAction: 1, confirmSupplierAction: 2, verifySupplierAction: 2, approveBeneficiaryAction: 2, approveOverBudgetAction: 2,
+      releaseTaskAction: 2, reassignTaskAction: 2, moveFinishedTaskAction: 2, recordRateRequestAction: 1, sendBookingRequestAction: 2,
+      openTripCancellationAction: 2, setCancellationChargeAction: 2, sendCancellationChargesAction: 2, decideCancellationAction: 2,
+    },
+    'src/modules/visa/server/actions.ts': {
+      claimVisaTaskAction: 2, saveVisaRowAction: 2, addVisaDocumentAction: 2, removeVisaDocumentAction: 2, confirmVisaTravellerAction: 2,
+      applyVisaApplicationsAction: 2, decideVisaApplicationAction: 2, setVisaHandoverAction: 2, markVisaDeliveredAction: 2, withdrawVisaApplicationAction: 2,
+      reapplyVisaApplicationAction: 2, sendVisaFeeAction: 2, saveVisaOtherCostAction: 2, acknowledgeVisaNoticeAction: 1,
+    },
+    'src/modules/visa/server/evidence.ts': { uploadVisaDocumentFileAction: 2, uploadVisaEvidenceAction: 1 },
+  };
+
+  /** Actions with no call to the helper, and why. */
+  const EXCEPTIONS: Record<string, string> = {
+    openBookingDraftAction: 'booking status change, keeps revalidatePath()',
+    saveBookingDraftAction: 'booking status change, keeps revalidatePath()',
+    confirmBookingAction: 'booking status change, keeps revalidatePath()',
+    previewFlightFaresAction: 'reads only, saves nothing',
+    createFlightSupplierAction: 'supplier set-up, keeps revalidatePath()',
+    updateFlightSupplierAction: 'supplier set-up, keeps revalidatePath()',
+    addFlightSupplierBeneficiaryAction: 'supplier set-up, keeps revalidatePath()',
+    createSupplierAction: 'goes on to a new page, keeps revalidatePath()',
+    decideGoAheadAction: 'hidden area, keeps revalidatePath()',
+    setSupplierEmailSendingAction: 'Super Admin switch, keeps revalidatePath()',
+  };
+
+  const problems = (text: string, expected: Record<string, number>): string[] => {
+    const found: string[] = [];
+    const seen = new Set<string>();
+    for (const body of text.split(/^export async function /m).slice(1)) {
+      const name = body.slice(0, body.search(/[(<]/));
+      seen.add(name);
+      const calls = (body.match(HELPER) ?? []).length;
+      if (name in EXCEPTIONS) {
+        if (calls > 0) found.push(`${name}: listed as an exception, but it calls the helper`);
+      } else if (calls !== expected[name]) found.push(`${name}: ${calls} refresh calls, expected ${expected[name] ?? 'an entry in CALLS or EXCEPTIONS'}`);
+      else if (!OWN_LINE.test(body)) found.push(`${name}: refreshes only after a refusal`);
+    }
+    for (const name of Object.keys(expected)) if (!seen.has(name)) found.push(`${name}: not in the file`);
+    return found;
+  };
+
+  it.each(Object.keys(CALLS))('%s', (file) => {
+    expect(problems(source(file), CALLS[file]!)).toEqual([]);
+  });
+
+  it.each(Object.keys(CALLS))('deleting any one refresh call fails this check: %s', (file) => {
+    const text = source(file);
+    const calls = [...text.matchAll(HELPER)].filter((m) => m.index > text.indexOf('export async function '));
+    expect(calls.length).toBe(Object.values(CALLS[file]!).reduce((a, b) => a + b, 0));
+    for (const call of calls) {
+      const without = text.slice(0, call.index) + text.slice(call.index + call[0].length);
+      expect(problems(without, CALLS[file]!), `without the call at ${call.index}`).toHaveLength(1);
+    }
+  });
+
+  it('the helpers themselves call refresh()', () => {
+    for (const file of [...Object.keys(CALLS).filter((f) => !f.includes('/visa/')), 'src/modules/visa/server/results.ts']) {
+      expect(source(file), file).toMatch(/(?:function refreshAfter(?:Money)?Change\(\): void|export const revalidateVisa: [^\n]*=> void = \(\) =>) \{\n  refresh\(\);\n\}/);
+    }
+  });
+});
+
+/** Every `prefetch` prop, or `prefetch` value in an object that may be spread into one, except an explicit false. */
+function prefetchSettings(name: string, text: string): string[] {
+  if (!/\bprefetch\b/.test(text)) return [];
+  const file = ts.createSourceFile(name, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+  const found: string[] = [];
+  const visit = (node: ts.Node) => {
+    const value = ts.isJsxAttribute(node)
+      ? node.initializer && ts.isJsxExpression(node.initializer) ? node.initializer.expression : node.initializer
+      : ts.isPropertyAssignment(node) ? node.initializer : undefined;
+    const named = (ts.isJsxAttribute(node) || ts.isPropertyAssignment(node) || ts.isShorthandPropertyAssignment(node)) && node.name.getText() === 'prefetch';
+    if (named && value?.kind !== ts.SyntaxKind.FalseKeyword) found.push(`${name}: ${node.getText()}`);
+    ts.forEachChild(node, visit);
+  };
+  visit(file);
+  return found;
+}
+
 describe('why refresh() is enough', () => {
   const require = createRequire(import.meta.url);
   const next = (file: string) => readFileSync(require.resolve(`next/dist/${file}`), 'utf8');
@@ -284,12 +412,25 @@ describe('why refresh() is enough', () => {
     const files = readdirSync(`${root}src`, { recursive: true, encoding: 'utf8' }).filter((f) => /\.tsx?$/.test(f)).map((f) => `src/${f}`);
     expect(files.length).toBeGreaterThan(500);
     const using = (pattern: RegExp) => [...files, 'next.config.ts'].filter((f) => pattern.test(source(f)));
-    expect(using(/prefetch=\{true\}|<Link[^>]*\sprefetch[\s>]|router\.prefetch\(/)).toEqual([]);
+    expect(files.filter((f) => f.endsWith('.tsx')).flatMap((f) => prefetchSettings(f, source(f)))).toEqual([]);
+    expect(using(/router\.prefetch\(/)).toEqual([]);
     expect(using(/staleTimes|cacheComponents|unstable_cache\(|^\s*['"]use cache/m)).toEqual([]);
     expect(source('src/app/app/layout.tsx')).toMatch(/export const dynamic = 'force-dynamic'/);
     // No page below it (approvals and the Accounts lists included) sets a caching rule of its own.
     const own = files.filter((f) => f.startsWith('src/app/app/') && /export const (dynamic|revalidate|fetchCache)\b/.test(source(f)));
     expect(own).toEqual(['src/app/app/layout.tsx']);
+  });
+
+  it.each([
+    ['<Link href="/a" prefetch>x</Link>', 1],
+    ['<Link onClick={() => go()} prefetch={true}>x</Link>', 1],
+    ['<Link prefetch={fast} href="/a" />', 1],
+    ['<Link prefetch="auto" href="/a" />', 1],
+    ['<Link {...{ prefetch: true }} href="/a" />', 1],
+    ['<Link prefetch={false} href="/a" />', 0],
+    ['<Link href="/a">prefetch</Link>', 0],
+  ])('the prefetch check on %s finds %i', (jsx, count) => {
+    expect(prefetchSettings('synthetic.tsx', `const x = ${jsx};`)).toHaveLength(count);
   });
 
   it('a redirect answer carries the whole target page, and the browser uses it without asking again', () => {
