@@ -500,7 +500,7 @@ test.describe('Batch 3: referral draft page', () => {
     const main = page.locator('main');
     await expect(main.locator('[data-slot="draft-auto-close"]')).toContainText('paused');
     await expect(main.locator('[data-slot="draft-auto-close"]')).not.toContainText(/\d{4}/);
-    await expect(main.locator('header')).toContainText('Sales owner: Synthetic Sales Jodhpur');
+    await expect(main.locator('header')).toContainText('Owner: Synthetic Sales Jodhpur');
     await main.getByRole('button', { name: 'Change owner' }).click();
     const dialog = page.getByRole('dialog', { name: 'Change the owner of this draft' });
     await expect(dialog).toContainText('New owner must work in Sales in Jodhpur.');
@@ -511,7 +511,7 @@ test.describe('Batch 3: referral draft page', () => {
     await dialog.getByRole('button', { name: 'Change owner' }).click();
     await expect(dialog).toBeHidden();
     await expect(main.locator('[data-slot="draft-result"]')).toContainText('Owner changed. The reason is recorded with your name.');
-    await expect(main.locator('header')).toContainText('Sales owner: Synthetic Sales Jodhpur B');
+    await expect(main.locator('header')).toContainText('Owner: Synthetic Sales Jodhpur B');
   });
 
   test('link tab: a failed candidate read says so; a locked link never invites removing it; ready to book opens the quotation', async ({ page }) => {

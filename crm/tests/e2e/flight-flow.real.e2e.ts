@@ -532,7 +532,7 @@ test.describe('Flight department: real end-to-end flow (Flight build)', () => {
         await expect.poll(async () => db(async (c) => (await c.query<{ n: number }>(
           `select count(*)::int as n from public.flight_sectors where task_id = $1 and origin = 'screenshot' and status = 'active'`, [pkg.flightTasks[1]])).rows[0]!.n),
         { timeout: 30_000 }).toBe(1);
-        await page.getByRole('button', { name: /^Missing details of .*DEL → GOI/ }).first().click();
+        await page.getByRole('button', { name: /^Fill missing details of .*DEL → GOI/ }).first().click();
         await page.getByRole('group', { name: 'Missing flight details' }).getByLabel('Flight no.', { exact: true }).fill('AI 883');
         await page.getByRole('button', { name: 'Save details' }).click();
         await expect.poll(async () => db(async (c) => (await c.query<{ n: number }>(

@@ -390,7 +390,7 @@ export function submitDialogLines(view: Pick<BookNowView, 'items' | 'visaPasspor
       .replaceAll('{taskCount}', String(taskCount))
       .replaceAll('{taskNoun}', taskCount === 1 ? 'task' : 'tasks'),
   );
-  lines.splice(2, 0, `Tasks: ${tasksSentence(view.items, view.visaPassportTasksEnabled)}`);
+  lines.splice(2, 0, `Tasks: ${tasksSentence(view.items, view.visaPassportTasksEnabled)}.`);
   return lines;
 }
 

@@ -49,7 +49,7 @@ describe('LeadsListScreen', () => {
     expect(heads).toEqual(['Customer and trip', 'Status', 'Source', 'Owner', 'Branch', 'Created']);
     expect(html).not.toContain('Why you can see it');
     expect(html).not.toContain('data-slot="row-details"');
-    expect(html).not.toContain('You see this lead because');
+    expect(html).not.toMatch(/You see this lead because/i);
   });
 
   it('unknown status names its Bitrix code in the cell; a named source shows the Bitrix name as plain words', () => {
@@ -69,7 +69,7 @@ describe('LeadsListScreen', () => {
     expect(html).not.toMatch(/Leads from Bitrix|Bitrix Leads come in/);
     expect(html).not.toContain('data-slot="freshness"');
     expect(html).not.toContain('Bitrix data updated');
-    expect(html).not.toContain('Sorted by Bitrix lead number');
+    expect(html).not.toMatch(/Sorted by Bitrix lead number/i);
     expect(html).toMatch(/data-tone="warning"[^>]*>.*?Not updated from Bitrix for over a day/);
     expect(html).toContain('(160)');
     expect(html).toContain('Counts include all pages.');
@@ -143,7 +143,7 @@ describe('LeadWorkspaceView', () => {
     expect(labels).toEqual(['Source', 'Created', 'Branch', 'Bitrix Lead']);
     expect(html).toContain('#700601');
     expect(html).toContain('CRM form');
-    expect(html).not.toContain('You see this lead because');
+    expect(html).not.toMatch(/You see this lead because/i);
   });
 
   it('an old ?tab=quotations or ?tab=bitrix address still shows Overview; a missing Overview says so', () => {

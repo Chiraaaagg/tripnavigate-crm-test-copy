@@ -301,7 +301,7 @@ export default function UiGalleryPage() {
                         <option value="family">Family</option>
                       </Select>
                     </Field>
-                    <Field htmlFor="g-notes" label="Notes for Purchase" optional>
+                    <Field htmlFor="g-notes" label="Remarks for Purchase" optional>
                       <Textarea id="g-notes" defaultValue="Ground-floor room preferred for a sample traveller." rows={3} />
                     </Field>
                     <ChoiceGroup id="g-meals" legend="Meals included">

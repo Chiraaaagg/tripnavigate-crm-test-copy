@@ -172,7 +172,7 @@ describe('Take on a queue row (openTask=1)', () => {
     const html = renderToStaticMarkup(createElement(QueueTakeButton, { taskId: TASK, context: 'Synthetic Hotel', action: (async () => ({ ok: true })) as never, workHref: '/x' }));
     expect(html).toContain('<input type="hidden" name="openTask" value="1"/>');
     expect(html).toContain(`<input type="hidden" name="taskId" value="${TASK}"/>`);
-    expect(html.replace(/<script[\s\S]*?<\/script>/g, '').replace(/<[^>]+>/g, '')).toBe('Take Synthetic Hotel');
+    expect(html.replace(/<script[\s\S]*?<\/script>/g, '').replace(/<[^>]+>/g, '')).toBe('Take task Synthetic Hotel');
     expect(html).not.toContain('aria-describedby');
   });
 

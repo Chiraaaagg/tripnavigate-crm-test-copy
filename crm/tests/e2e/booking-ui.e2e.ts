@@ -164,7 +164,7 @@ test.describe('hotel booking panel wording and structure', () => {
       page.getByText('Only the Sales owner, assigned Sales and the Manager see proof files. Purchase never does.'),
     ).toBeVisible();
     await expect(page.getByLabel('File', { exact: true })).toHaveAccessibleDescription(/PDF, JPG, PNG or WebP, up to 4 MB/);
-    await expect(page.getByRole('list', { name: 'Proof files' }).getByRole('listitem')).toContainText('Upload not finished');
+    await expect(page.getByRole('list', { name: 'Proof files' }).getByRole('listitem')).toContainText('Upload failed');
     await expect(page.getByRole('button', { name: 'Remove synthetic-bill.jpg' })).toBeVisible();
     await page.goto('/preview/booking-upload-failed');
     await expect(page.locator('main').getByRole('alert')).toContainText('The proof was not accepted and does not count. Remove it if listed, then upload again.');
@@ -615,7 +615,7 @@ test.describe('Phase 3.5: long booking form on a phone', () => {
     const needs = section('Rooms and passengers');
     await expect(needs).toHaveAttribute('open');
     await expect(needs.locator('summary')).toContainText('1 to add');
-    await expect(section('Notes for Purchase')).toHaveAttribute('open');
+    await expect(section('Remarks for Purchase')).toHaveAttribute('open');
   });
 
   test('keyboard: Enter on a section summary opens it and the fields follow in order', async ({ page }) => {

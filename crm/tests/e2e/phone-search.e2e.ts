@@ -295,7 +295,7 @@ for (const list of ['leads', 'deals'] as const) {
     test('LS-1 hint; MI-1 and MI-2 on submit without a request, words kept, focus stays', async ({ page }) => {
       await open(page, state);
       const box = page.getByRole('searchbox', { name: `Search ${list}` });
-      await expect(box).toHaveAccessibleDescription(TEXT.ls1(list));
+      await expect(box).toHaveAccessibleDescription(TEXT.ls1(capital));
       await expect(box).toHaveAttribute('inputmode', 'search');
       const posts = recordPosts(page);
       for (const [words, text] of [
@@ -306,7 +306,7 @@ for (const list of ['leads', 'deals'] as const) {
         await listSearch(page, list, words);
         await expect(page.locator('main [data-slot="search-error"]'), words).toHaveText(text);
         await expect(box, words).toHaveAttribute('aria-invalid', 'true');
-        await expect(box, words).toHaveAccessibleDescription(`${text} ${TEXT.ls1(list)}`);
+        await expect(box, words).toHaveAccessibleDescription(`${text} ${TEXT.ls1(capital)}`);
         await expect(box, words).toBeFocused();
         await expect(box, words).toHaveValue(words);
         await expect(announce(page), words).toHaveText(text);

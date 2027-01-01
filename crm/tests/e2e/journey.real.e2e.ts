@@ -339,6 +339,8 @@ test.describe('real stack browser journey (T15)', () => {
       newSecret = await enrolTotpViaUi(user.page, 'user1-recovery');
       await expect(user.page).toHaveURL(/\/account-recovery/);
       await expect(user.page.getByRole('heading', { level: 1 })).toHaveText('Set up a new authenticator');
+      // First set-up has the same heading, so this line is what tells the person that the old one is gone.
+      await expect(user.page.locator('main')).toContainText('Old authenticator removed. Set up a new one.');
       await shot(user.page, 'user1-recovery-awaiting-registration');
       await user.page.getByRole('button', { name: 'Get code' }).click();
       const code = user.page.getByTestId('confirmation-code');

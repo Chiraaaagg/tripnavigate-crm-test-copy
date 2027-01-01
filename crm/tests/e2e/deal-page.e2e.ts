@@ -215,7 +215,7 @@ test.describe('Deal page: header (P-HEADER)', () => {
     // Line 1 of the record header: the way back, then the Deal reference.
     await expect(header.locator('p').first()).toContainText('BX-900420');
     await expect(header).toContainText('Sales owner: You');
-    await expect(header).not.toContainText(/Stage|Quote sent|From lead|BXL-700311|Details/);
+    await expect(header).not.toContainText(/Stage|Quote sent|[Ff]rom [Ll]ead|BXL-700311|Details/);
     await expect(header.locator('details')).toHaveCount(0);
     await expect(header.getByRole('link', { name: 'BXL-700311' })).toHaveCount(0);
     // The Next line is a sentence with no "· You" after it.
@@ -350,7 +350,7 @@ test.describe('Deal page: tabs (P-TABS)', () => {
     await open(page, 'ws-deal-purchase');
     const tabs = page.getByRole('navigation', { name: 'Deal sections' });
     await expect(tabs.getByRole('link')).toHaveText(['Overview', 'Services and tasks', 'Documents', 'History']);
-    await expect(page.locator('[data-slot="deal-header"]')).not.toContainText('From lead');
+    await expect(page.locator('[data-slot="deal-header"]')).not.toContainText(/from lead/i);
     await open(page, 'ws-deal-noprice');
     await expect(page.getByRole('navigation', { name: 'Deal sections' }).getByRole('link')).toHaveText(['Overview', 'Services and tasks', 'Documents', 'Messages', 'History']);
     // Without price access the Overview has no money summary at all.
@@ -399,7 +399,7 @@ test.describe('Deal page: tab content', () => {
     expect(await lead.evaluate((a) => getComputedStyle(a).textDecorationLine)).toBe('underline');
     // Gone with the fold: branch, created date, why visible, sync times and the lock note.
     await expect(overview.locator('details, summary')).toHaveCount(0);
-    await expect(overview).not.toContainText(/Why you can see this deal|Last checked with Bitrix|Last change received|Change them there/);
+    await expect(overview).not.toContainText(/Why you can see this [Dd]eal|Last checked with Bitrix|Last change received|Change them there/);
     await expect(overview.getByRole('button')).toHaveCount(0);
     await open(page, 'deal-detail-bitrix');
     await expect(page.getByRole('region', { name: 'Overview' })).toContainText('Not taken');

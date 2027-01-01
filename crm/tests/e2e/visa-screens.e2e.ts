@@ -139,11 +139,11 @@ test.describe('Visa build preview states', () => {
     }
   });
 
-  test('V2/§10.4: non-assignee rows show "Passport shown to the assigned executive", not a masked number', async ({ page }) => {
+  test('V2/§10.4: non-assignee rows show "Passport shown to the colleague who took the task", not a masked number', async ({ page }) => {
     test.skip(!has('visa-manager-work'), 'No visa-manager-work state.');
     await open(page, 'visa-manager-work');
     const text = await pageText(page);
-    expect(text).toContain('Passport shown to the assigned executive');
+    expect(text).toContain('Passport shown to the colleague who took the task');
     expect(text).not.toMatch(/[•*xX]{3,}\d{2,4}/);
   });
 
