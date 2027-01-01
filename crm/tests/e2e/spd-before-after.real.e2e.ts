@@ -74,6 +74,15 @@ import {
  *   - dbMs: working time of all those statements added up. Calls that ran at
  *     the same time are added, so it can be more than the time on the clock.
  *
+ *   - byName (JSON) and the SPD-DETAIL lines: the same numbers per function or
+ *     table, statements inside a function included, with `blocks`: the 8 kB
+ *     database pages it touched, found in memory or not.
+ *   Time is clock time of the statement, so it also holds waiting for the
+ *   processor or for a lock. Blocks do not grow while a statement waits. Same
+ *   calls and blocks with more ms: it waited. More blocks: it did more work,
+ *   which can also be a fresh database connection that loads its catalogue and
+ *   plans first. Blocks do not show work that only calculates.
+ *
  * HOW ACCESS-CHECK CALLS ARE COUNTED
  *   Older code: one check is my_session_status plus seven table reads, 8 calls.
  *   Newer code: one check is my_staff_access, 1 call (it runs
@@ -99,7 +108,8 @@ import {
  *   - "Extra wait at N ms per call in a row". pg_stat_statements has no order
  *     and no overlap, so calls that wait for each other cannot be counted.
  *
- * Output: one console line per action starting with SPD-MEASURE, and
+ * Output: one console line per action starting with SPD-MEASURE, one more per
+ * save starting with SPD-DETAIL, and
  * test-results/real-journey/spd-before-after.json with every single run.
  */
 
@@ -130,20 +140,31 @@ interface Counter {
   query: string;
   calls: number;
   ms: number;
+  blocks: number;
 }
 type Counters = Map<string, Counter>;
 
 async function readCounters(): Promise<Counters> {
   return db(async (c) => {
-    const { rows } = await c.query<{ id: string; query: string; calls: string; ms: string }>(
-      `select r.rolname || ':' || s.queryid::text as id, s.query, s.calls::text as calls, s.total_exec_time::text as ms
+    const { rows } = await c.query<{ id: string; query: string; calls: string; ms: string; blocks: string }>(
+      `select r.rolname || ':' || s.queryid::text as id, s.query, s.calls::text as calls, s.total_exec_time::text as ms,
+              (s.shared_blks_hit + s.shared_blks_read)::text as blocks
          from extensions.pg_stat_statements s join pg_roles r on r.oid = s.userid
         where s.toplevel and r.rolname = any($1::text[]) and s.dbid = (select oid from pg_database where datname = current_database())`,
       [DATA_API_ROLES],
     );
-    return new Map(rows.map((r) => [r.id, { query: r.query, calls: Number(r.calls), ms: Number(r.ms) }]));
+    return new Map(rows.map((r) => [r.id, { query: r.query, calls: Number(r.calls), ms: Number(r.ms), blocks: Number(r.blocks) }]));
   });
 }
+
+interface Share {
+  calls: number;
+  ms: number;
+  blocks: number;
+}
+/** Names for the statements that are not a request of their own. */
+const SET_UP_LINE = '(set_config line)';
+const OTHER = '(begin, commit, other)';
 
 interface DbWork {
   calls: number;
@@ -151,31 +172,42 @@ interface DbWork {
   accessChecks: number;
   accessCalls: number;
   dbMs: number;
-  byName: Record<string, number>;
+  blocks: number;
+  byName: Record<string, Share>;
 }
 
 function dbWork(before: Counters, after: Counters): DbWork {
   let calls = 0;
   let answered = 0;
   let dbMs = 0;
-  const byName: Record<string, number> = {};
+  let blocks = 0;
+  const byName: Record<string, Share> = {};
   for (const [id, now] of after) {
     const was = before.get(id);
     const n = now.calls - (was?.calls ?? 0);
     if (n <= 0) continue;
-    dbMs += now.ms - (was?.ms ?? 0);
+    const ms = now.ms - (was?.ms ?? 0);
+    const touched = now.blocks - (was?.blocks ?? 0);
+    dbMs += ms;
+    blocks += touched;
+    let name = OTHER;
     if (/pgrst_source/i.test(now.query)) {
       // The function or table the request names first: "public"."booking_form_get"( ... ), "public"."branches"."id" ...
-      const name = /"public"\."([a-z0-9_]+)"/.exec(now.query)?.[1] ?? 'other';
+      name = /"public"\."([a-z0-9_]+)"/.exec(now.query)?.[1] ?? 'other';
       answered += n;
-      byName[name] = (byName[name] ?? 0) + n;
     } else if (/set_config\s*\(/i.test(now.query)) {
       calls += n;
+      name = SET_UP_LINE;
     }
+    const share = (byName[name] ??= { calls: 0, ms: 0, blocks: 0 });
+    share.calls += n;
+    share.ms += ms;
+    share.blocks += touched;
   }
-  const sets = Math.min(...ACCESS_SET.map((name) => byName[name] ?? 0));
-  const single = byName[ACCESS_ONE] ?? 0;
-  return { calls, answered, accessChecks: sets + single, accessCalls: sets * ACCESS_SET.length + single, dbMs: Math.round(dbMs * 10) / 10, byName };
+  for (const share of Object.values(byName)) share.ms = Math.round(share.ms * 10) / 10;
+  const sets = Math.min(...ACCESS_SET.map((name) => byName[name]?.calls ?? 0));
+  const single = byName[ACCESS_ONE]?.calls ?? 0;
+  return { calls, answered, accessChecks: sets + single, accessCalls: sets * ACCESS_SET.length + single, dbMs: Math.round(dbMs * 10) / 10, blocks, byName };
 }
 
 // ---------------------------------------------------------------------------
@@ -311,6 +343,8 @@ interface Run {
 interface Action {
   name: string;
   startOn?: 'click' | 'keydown';
+  /** Also prints the SPD-DETAIL line: calls, time and blocks per function or table. */
+  detail?: boolean;
   /** Brings the page to the place where the action starts. Not measured. */
   prepare: (run: number) => Promise<void>;
   /** The click or the typing. */
@@ -327,6 +361,18 @@ const median = (xs: number[]) => {
   return s.length % 2 === 1 ? s[mid]! : Math.round(((s[mid - 1]! + s[mid]!) / 2) * 10) / 10;
 };
 const spread = (xs: number[]) => ({ median: median(xs), slowest: Math.max(...xs) });
+
+/** Median calls, time and blocks per function or table over the kept runs (0 in a run without it), most time first. */
+function detailLine(action: string, kept: Run[]): string {
+  const names = [...new Set(kept.flatMap((r) => Object.keys(r.total.byName)))];
+  const rows = names.map((name) => {
+    const of = (key: keyof Share) => median(kept.map((r) => r.total.byName[name]?.[key] ?? 0));
+    return { name, calls: of('calls'), ms: of('ms'), blocks: of('blocks') };
+  });
+  rows.sort((a, b) => b.ms - a.ms);
+  const all = `all: ${median(kept.map((r) => r.total.dbMs))} ms, ${median(kept.map((r) => r.total.blocks))} blocks`;
+  return `SPD-DETAIL ${BRANCH} | ${action} | ${[all, ...rows.map((r) => `${r.name}: ${r.calls}, ${r.ms} ms, ${r.blocks} blocks`)].join('; ')}`;
+}
 
 /** Adds one action to the JSON file. Playwright empties the folder at the start of a run, so the file is always of this run. */
 function store(action: string, entry: Record<string, unknown>) {
@@ -389,6 +435,7 @@ async function measure(w: Watched, a: Action): Promise<void> {
       accessChecks: of((r) => r.total.accessChecks),
       accessCalls: of((r) => r.total.accessCalls),
       dbMs: of((r) => r.total.dbMs),
+      blocks: of((r) => r.total.blocks),
       requests: { action: of((r) => r.requests.action), page: of((r) => r.requests.page), prefetch: of((r) => r.requests.prefetch), other: of((r) => r.requests.other) },
       lateGets: of((r) => r.lateGets),
       held: of((r) => r.held),
@@ -413,6 +460,7 @@ async function measure(w: Watched, a: Action): Promise<void> {
         `not quiet ${summary.notQuiet}`,
       ].join(' | '),
     );
+    if (a.detail) console.log(detailLine(a.name, kept));
   });
 }
 
@@ -447,6 +495,7 @@ const savePassenger = (w: Watched, role: string, dealId: string): Action => {
   return {
     name: `${role}: save a passenger in Book now`,
     startOn: 'keydown',
+    detail: true,
     prepare: async (run) => {
       await expect(box(run)).toBeVisible();
       await footerSettled(w.page);
@@ -577,6 +626,7 @@ test.describe('Speed work: staff actions before and after @measurement', () => {
       const drawer = page.getByRole('dialog', { name: 'Add hotel stay' });
       await measure(sales, {
         name: 'Sales: save a hotel in Book now',
+        detail: true,
         // The form is filled before the window: the hotel search asks the server while the person types.
         prepare: async (run) => {
           await main.getByRole('button', { name: 'Add hotel', exact: true }).click();
