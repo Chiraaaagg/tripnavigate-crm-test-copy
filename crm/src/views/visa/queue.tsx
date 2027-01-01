@@ -203,7 +203,7 @@ export function VisaQueuePage({
   const filtered = !!(m.q || m.only);
   return (
     <div className="font-sans text-base text-copy">
-      <PageHeader eyebrow="Visa and passport tasks" title="Visa and passport tasks" />
+      <PageHeader eyebrow="Visa" title="Visa and passport tasks" />
       {!canTake ? (
         <div className="mb-4">
           <InternalTaskLine>View only. The Visa desk takes and works on these tasks.</InternalTaskLine>
@@ -354,7 +354,7 @@ export function VisaQueueLoading() {
 export function VisaQueueError() {
   return (
     <div className="font-sans text-base text-copy">
-      <PageHeader eyebrow="Visa and passport tasks" title="Visa and passport tasks" />
+      <PageHeader eyebrow="Visa" title="Visa and passport tasks" />
       <Card role="alert">
         <p className="m-0 px-4.5 py-4 text-copy">Tasks did not load. Nothing changed. Reload the page.</p>
       </Card>

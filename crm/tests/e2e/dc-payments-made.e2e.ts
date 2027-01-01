@@ -167,7 +167,7 @@ test.describe('Payments made card', () => {
 
   test('switch Off: the holder sees the button disabled with one plain line', async ({ page }) => {
     await open(page, 'dc-pm-purchase-switch-off');
-    const button = card(page).getByRole('button', { name: 'Record payment' });
+    const button = card(page).getByRole('button', { name: 'Record payment made' });
     await expect(button).toBeDisabled();
     await expect(button).toHaveAttribute('aria-disabled', 'true');
     await expect(button).toHaveAccessibleDescription('Recording payments made is not switched on yet.');
@@ -284,7 +284,7 @@ test.describe('Record a payment made (drawer)', () => {
     await drawer.getByLabel('Amount (₹)').fill('10000');
     await drawer.getByLabel('Paid on').fill(pastDay());
     await drawer.getByLabel('How it was paid').selectOption({ label: 'Cheque' });
-    await drawer.getByLabel('Proof of payment').setInputFiles({ name: 'synthetic-slip.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4\n% synthetic payment slip\n%%EOF\n') });
+    await drawer.getByLabel('Payment proof').setInputFiles({ name: 'synthetic-slip.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4\n% synthetic payment slip\n%%EOF\n') });
     await drawer.getByRole('button', { name: 'Save payment' }).click();
     await expect(drawer.getByRole('status')).toContainText('Payment recorded.');
   });

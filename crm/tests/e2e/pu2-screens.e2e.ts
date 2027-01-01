@@ -285,7 +285,7 @@ test('Home: "Checks before travel due" opens the task at the card; hidden at 0',
   await open(page, 'pu2-home-pretour');
   const main = page.getByRole('main');
   await expect(main).toContainText('Checks before travel due');
-  await expect(main.getByRole('link', { name: /Open the task/ })).toHaveAttribute('href', /\/app\/purchase\/[0-9a-f-]+\?tab=work#work-pretour$/);
+  await expect(main.getByRole('link', { name: /Open task/ })).toHaveAttribute('href', /\/app\/purchase\/[0-9a-f-]+\?tab=work#work-pretour$/);
   await open(page, 'pb-home-purchase');
   await expect(page.getByRole('main')).not.toContainText('Checks before travel due');
 });

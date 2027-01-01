@@ -1008,7 +1008,7 @@ export const WORKFLOW_SETTING_LABEL: Record<WorkflowSettingKey, { title: string;
   // S-03 / DA-257 (copy-catalogue §16.13): plain names, also used in APPROVAL NEEDED messages.
   service_items_enabled: {
     title: 'Book now (service list)',
-    detail: 'On lists each sold service and creates 1 task per service.',
+    detail: 'On makes new bookings list each sold service, with 1 task per service. Off uses the old single hotel booking.',
   },
   intake_prompt_enabled: {
     title: 'Count of won Deals with no booking (on Home)',
@@ -1024,19 +1024,19 @@ export const WORKFLOW_SETTING_LABEL: Record<WorkflowSettingKey, { title: string;
     title: 'Referral drafts',
     // DA-239 (copy-catalogue §16.12).
     detail:
-      'Lets Sales and Managers start quotations for customers not in Bitrix yet. A draft unchanged for 90 days closes, and nothing is deleted.',
+      'Lets Sales and Managers start quotations for customers not in Bitrix yet. Only the owner and the Manager can open a draft until it is linked. A draft unchanged for 90 days closes, and nothing is deleted.',
   },
   // Redesign leftovers item 1 (plan section 3.1).
   deals_work_filters: {
     title: 'Deals list filters',
     detail:
-      'On adds Needs booking, Drafts, Missing details and Returned filters to Deals. Off removes those filters.',
+      'On gives Sales and Managers the filters Needs booking, Drafts, Missing details and Returned on the Deals list. Off shows only All, Mine and Assigned to you.',
   },
   // Redesign leftovers item 2 (phone-search-contract.md section 9, ST-1 to ST-3).
   phone_search: {
     title: 'Search by mobile',
     detail:
-      "On lets staff find records they can open by full 10-digit mobile number. Limit is 30 searches an hour each, and the number never shows. Off removes mobile number search.",
+      "On lets staff find records they can open by full 10-digit mobile number. Each person gets 30 searches an hour, and the number never shows. Off leaves search by reference, Bitrix number, and Customer and trip.",
   },
   // Redesign leftovers item 3 (plan section 5; the tour words are in src/modules/walkthrough/tours.ts).
   staff_walkthrough: {
@@ -1081,7 +1081,7 @@ export const WORKFLOW_SETTING_LABEL: Record<WorkflowSettingKey, { title: string;
   prefill_auto_fill: {
     title: 'Fill from Bitrix',
     detail:
-      'On fills empty booking fields from Bitrix once, marked “From Bitrix”.',
+      'On fills empty booking fields from Bitrix once, marked “From Bitrix”. Billing, GSTIN and ID consent are never filled. Needs “Bitrix trip details” on.',
   },
 };
 
@@ -2219,7 +2219,7 @@ export const CHANGE_CLASS_LABEL: Record<ChangeClass, { title: string; rule: stri
   },
   internal_only: {
     title: 'Internal budget only',
-    rule: 'Only the Purchase or Flight budget changed. The customer does not need to accept again.',
+    rule: 'Only the Purchase or Flight budget changed. The customer never sees it, so they need not accept again.',
   },
 };
 
@@ -3275,23 +3275,23 @@ export const B12_SWITCH_TEXT: Record<B12SwitchKey, { title: string; detail: stri
   bitrix_trip_facts_read: {
     title: 'Bitrix trip details',
     // DA-174
-    detail: 'Reads booking details from Bitrix and writes nothing to Bitrix.',
+    detail: 'Reads Booking Notes, passenger count, tour dates, Customer Type and contact from Bitrix. Nothing is written to Bitrix. “Fill from Bitrix” needs this on.',
     // S-12 / DA-257: "Staff still choose" is false while the fill switch is on.
     onNote: 'Reads Bitrix trip details from now on and writes nothing to Bitrix.',
-    offNote: 'Bitrix trip facts are no longer read. Values already used stay as they are.',
+    offNote: 'Bitrix trip details are no longer read. Values already used stay.',
   },
   lead_intake_unowned: {
     // S-13 / DA-257
     title: 'Bring in Leads whose Bitrix owner is not a CRM salesperson',
-    detail: 'On: Leads whose Bitrix owner is not in the CRM come in.',
+    detail: 'On brings in Leads whose Bitrix owner is not a CRM salesperson. They wait for a Sales owner. Off skips them.',
     onNote: 'Leads whose Bitrix owner is not in the CRM now come in.',
     offNote: 'New Leads with no Sales owner are skipped, and existing Leads stay.',
   },
   bitrix_id_proof_copy: {
     // S-14 / DA-257
     title: 'Copy ID proofs',
-    detail: 'Copies new ID proofs to Bitrix and never deletes files there.',
-    onNote: 'New ID proofs are now copied to the Bitrix Deal.',
+    detail: 'Copies each new ID proof to the “Aadhar and Passports” field of the Bitrix Deal. It only adds files. Older proofs are not copied. Switching on closes any open automatic stops.',
+    onNote: 'New ID proofs are now copied to the Bitrix Deal. Any open automatic stops are now closed.',
     offNote: 'Copying is off. Nothing more goes to Bitrix, and files already there stay.',
   },
 };

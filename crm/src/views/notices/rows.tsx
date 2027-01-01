@@ -160,7 +160,7 @@ export function NoticeRow({
           ) : null}
           {failed ? (
             <span role="alert" className="text-sm font-medium text-status-danger">
-              {NOTICE_TEXT.couldNotSave}.
+              {NOTICE_TEXT.couldNotSave}
             </span>
           ) : null}
         </div>

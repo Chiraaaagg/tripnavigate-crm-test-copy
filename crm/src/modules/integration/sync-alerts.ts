@@ -73,8 +73,8 @@ function istTime(iso: string | null): string {
 /** Plain subject and text (no HTML, no secrets, no customer data). */
 export function buildAlertEmail(item: SyncAlertItem, adminUrl: string | null): { subject: string; text: string } {
   const link = adminUrl
-    ? `Open the Bitrix sync page: ${adminUrl}`
-    : 'Open the Bitrix sync page in the CRM (Admin, then Bitrix sync).';
+    ? `Open the Bitrix connection page: ${adminUrl}`
+    : 'Open the Bitrix connection page in the CRM (Settings, then Bitrix connection).';
   if (item.kind === 'stopped') {
     return {
       subject: 'TripNavigate CRM: Bitrix sync stopped',

@@ -254,7 +254,7 @@ describe('Company accounts page', () => {
     expect(out).toContain('id="dest-next-d1"');
     expect(out.indexOf('Company accounts summary')).toBeLessThan(out.indexOf('Account details'));
     expect(out).toContain('Add company account</button>');
-    expect(out).not.toContain('aria-label="Add a company account"');
+    expect(out).not.toContain('aria-label="Add company account"');
     // Masked values only.
     expect(out).toContain('XXXX6789');
   });

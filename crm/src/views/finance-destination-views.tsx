@@ -368,7 +368,7 @@ export function CompanyDestinationsView({
             icon={Landmark}
             headingLevel={2}
             title="No company accounts yet"
-            description="Add the first bank account or UPI ID with “Add a company account” at the top. Receipts can select it once a different Accounts person approves it."
+            description="Add the first bank account or UPI ID with “Add company account” at the top. Receipts can select it once a different Accounts person approves it."
           />
         </div>
       ) : (
@@ -381,7 +381,7 @@ export function CompanyDestinationsView({
       )}
 
       <p className="m-0 mb-6 font-sans text-sm text-quiet">
-        Account numbers and UPI IDs are masked on this page. “Show full details” opens one version; each opening is recorded with your name and the time. Approval
+        Account numbers and UPI IDs are masked on this page. “Show details” opens one version; each opening is recorded with your name and the time. Approval
         confirms the company details as entered. It does not check that the bank account belongs to the company, and it is not a payment.
       </p>
 

@@ -504,7 +504,7 @@ test.describe('Phone search through the real stack and a fake Bitrix on loopback
       await test.step('(a) Sales, Leads list box: the same Lead, by the plain number, matched by mobile number', async () => {
         const asked = fake.requests.length;
         await sales.goto('/app/leads');
-        await sales.getByRole('searchbox', { name: 'Search leads', exact: true }).fill(SALES_MOBILE);
+        await sales.getByRole('searchbox', { name: 'Search Leads', exact: true }).fill(SALES_MOBILE);
         await sales.getByRole('button', { name: 'Search', exact: true }).click();
         const results = sales.locator('[data-slot="search-results"]');
         await expect(results).toBeVisible({ timeout: 30_000 });

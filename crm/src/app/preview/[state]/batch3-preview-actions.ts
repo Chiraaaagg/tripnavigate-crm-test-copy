@@ -50,7 +50,7 @@ export async function previewReferralCreateAction(_prev: unknown, fd: FormData):
     referralDraftId: 'rd000000-0000-4000-8000-000000000302',
     referralReference: 'TD-302',
     href: '/preview/b3-draft-overview',
-    createdText: 'Referral draft TD-302 created with its first quotation. Nothing is sent and nothing is in Bitrix.',
+    createdText: 'Referral draft TD-302 made with its first quotation. Nothing is sent and nothing is in Bitrix.',
     possibleDuplicates: [{ reference: 'TD-301', href: referralDraftHref('rd000000-0000-4000-8000-000000000301') }],
   };
   return settle({ ok: true, data, message: data.createdText });
@@ -70,7 +70,7 @@ export async function previewReferralLinkAction(_prev: unknown, fd: FormData): P
 
 /** Link refused (DA-65 words) so the preview shows the choice kept with the reason. */
 export async function previewReferralLinkRefusedAction(): Promise<Result> {
-  return settle({ ok: false, code: 'deal_already_linked', message: 'That deal already has an accepted quotation.' });
+  return settle({ ok: false, code: 'deal_already_linked', message: 'That Deal already has an accepted quotation.' });
 }
 
 /** Remove link: reason and a 10–500 character note, else the named fields. */

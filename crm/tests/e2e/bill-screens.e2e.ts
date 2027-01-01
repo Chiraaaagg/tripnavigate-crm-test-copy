@@ -151,7 +151,7 @@ test.describe('Pilot check, Deal bills card, Settings', () => {
     await expect(panel(page).getByText('Release it on the Deal’s Customer documents card')).toBeVisible();
     await open(page, 'b6-bills-deal-documents');
     const card = main(page).locator('#customer-documents');
-    await expect(card.getByRole('heading', { name: 'Customer documents' })).toBeVisible();
+    await expect(card.getByRole('heading', { name: 'Customer bills' })).toBeVisible();
     await expect(card.getByRole('button', { name: /^Release/ }).first()).toBeVisible();
   });
 

@@ -136,13 +136,13 @@ export function NoticeBell({ id, placement = 'top' }: { id: string; placement?: 
               ) : (
                 <RefreshCw aria-hidden="true" className="mt-0.5 size-3.5 shrink-0 text-status-warning motion-safe:animate-spin" />
               )}
-              {state.sessionEnded ? NOTICE_ERROR_TEXT.session : `${NOTICE_TEXT.outOfDate}. Your work lists and Home counts are not affected.`}
+              {state.sessionEnded ? NOTICE_ERROR_TEXT.session : `${NOTICE_TEXT.outOfDate} Your work lists and Home counts are not affected.`}
             </p>
           ) : null}
           {state.audioLocked && inbox.soundOn && !state.otherPerson ? (
             <p className="m-0 flex items-start gap-2 border-b border-line bg-wash px-4 py-2 text-sm text-copy">
               <VolumeX aria-hidden="true" className="mt-0.5 size-3.5 shrink-0 text-quiet" />
-              {NOTICE_TEXT.soundUnlock}.
+              {NOTICE_TEXT.soundUnlock}
             </p>
           ) : null}
           {state.otherPerson ? null : (
@@ -190,7 +190,7 @@ function Inbox({ onHistory, close }: { onHistory: () => void; close: () => void 
               size="sm"
               onClick={() =>
                 void ctx.markAllRead().then((ok) => {
-                  setAllMsg(ok ? 'All normal notices marked read. Urgent ones stay until opened or Done.' : `${NOTICE_TEXT.couldNotSave}.`);
+                  setAllMsg(ok ? 'All normal notices marked read. Urgent ones stay until opened or Done.' : NOTICE_TEXT.couldNotSave);
                   // The button may leave the list: keep focus inside the panel.
                   requestAnimationFrame(() => document.querySelector<HTMLElement>('[data-notice-heading]')?.focus());
                 })
@@ -283,7 +283,7 @@ function SoundSettings() {
         </h3>
         <p className="m-0 text-copy">Urgent notices play 3 notes, new tasks 1 soft tone, others none.</p>
         <div className="flex flex-wrap gap-2">
-          <Button variant="secondary" onClick={() => void ctx.setSound(!on).then((ok) => setMsg(ok ? (on ? 'Sound turned off.' : 'Sound turned on.') : `${NOTICE_TEXT.couldNotSave}.`))}>
+          <Button variant="secondary" onClick={() => void ctx.setSound(!on).then((ok) => setMsg(ok ? (on ? 'Sound turned off.' : 'Sound turned on.') : NOTICE_TEXT.couldNotSave))}>
             {on ? <VolumeX aria-hidden="true" /> : <Volume2 aria-hidden="true" />}
             {on ? 'Switch sound off' : 'Switch sound on'}
           </Button>
@@ -300,7 +300,7 @@ function SoundSettings() {
         <p className="m-0 text-copy">{NOTICE_TEXT.popupsLimits} They show the reference, never names or amounts.</p>
         <PopupStateLine popupsOn={popupsOn} permission={perm} />
         <div className="flex flex-wrap gap-2">
-          <Button variant="secondary" onClick={() => void ctx.setPopups(!popupsOn).then((ok) => setMsg(ok ? (popupsOn ? 'Pop-ups turned off.' : 'Pop-ups turned on.') : `${NOTICE_TEXT.couldNotSave}.`))}>
+          <Button variant="secondary" onClick={() => void ctx.setPopups(!popupsOn).then((ok) => setMsg(ok ? (popupsOn ? 'Pop-ups turned off.' : 'Pop-ups turned on.') : NOTICE_TEXT.couldNotSave))}>
             {popupsOn ? <BellOff aria-hidden="true" /> : <BellRing aria-hidden="true" />}
             {popupsOn ? 'Switch pop-ups off' : 'Switch pop-ups on'}
           </Button>
@@ -337,7 +337,7 @@ function PopupStateLine({ popupsOn, permission }: { popupsOn: boolean; permissio
     permission === 'unsupported'
       ? { icon: MonitorX, text: `${NOTICE_TEXT.popupsUnsupported}.` }
       : permission === 'denied'
-        ? { icon: CircleSlash, text: `${NOTICE_TEXT.popupsBlocked}.` }
+        ? { icon: CircleSlash, text: NOTICE_TEXT.popupsBlocked }
         : !popupsOn
           ? { icon: BellOff, text: 'Pop-ups off, but urgent notices still show in the bell with sound.' }
           : permission === 'granted'

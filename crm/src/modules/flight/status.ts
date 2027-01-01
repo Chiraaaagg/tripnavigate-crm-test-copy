@@ -21,13 +21,23 @@ export interface FlightStatusInput {
   required: number;
 }
 
-/** "Waiting" / "In progress · x of y tickets" (or "· flight details not typed yet" when y = 0) / "All tickets confirmed" / "Done · ticket issued". */
+/** "Waiting" / "In progress · x of y tickets" (or "· flight details missing" when y = 0) / "All tickets confirmed" / "Done · ticket issued". */
 export function flightStatusText(status: FlightStatusInput): string {
   if (status.code === 'in_progress') {
     if (!status.required) return FLIGHT_STATUS_WORD.in_progress_untyped;
     return FLIGHT_STATUS_WORD.in_progress.replace('{x}', String(status.confirmed)).replace('{y}', String(status.required));
   }
   return FLIGHT_STATUS_WORD[status.code];
+}
+
+/** The status as the screens show it: the app's words for a known code, the database's text only for an unknown one. */
+export function flightStatusWords(status: FlightStatusInput & { text: string }): string {
+  return status.code in FLIGHT_STATUS_WORD ? flightStatusText(status) : status.text;
+}
+
+/** The database's made-up name of an unnamed passenger ("Traveller 2") in the app's word; a real name stays as it is. */
+export function flightPassengerName(name: string): string {
+  return name.replace(/^Traveller (\d+)$/, 'Passenger $1');
 }
 
 /** The status code the database derives from a task's stored status and ticket pairs. */

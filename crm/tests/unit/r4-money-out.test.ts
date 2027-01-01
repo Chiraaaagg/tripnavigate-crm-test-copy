@@ -263,8 +263,8 @@ describe('Money out tab strip under the header', () => {
       createElement(AccountsGoAheadPage, { rows: [goAhead(), goAhead({ requestId: uuid(2), status: 'approved', canDecide: false })], tab: 'to_check', decideAction: noop, sectionViewer: ACCOUNTS }),
     );
     const strip = html.slice(html.indexOf('Money out sections'), html.indexOf('</nav>', html.indexOf('Money out sections')));
-    expect(strip).toContain('Hotel go-ahead');
-    expect(strip).toMatch(/Hotel go-ahead.*?1/s);
+    expect(strip).toContain('Hotel approvals');
+    expect(strip).toMatch(/Hotel approvals.*?1/s);
     expect(strip).not.toContain('count not known');
   });
 });
@@ -285,7 +285,7 @@ describe('Company funding: approval rows', () => {
   });
 });
 
-describe('Hotel go-ahead: approval rows', () => {
+describe('Hotel approvals: approval rows', () => {
   const page = (rows: AccountsGoAheadRow[]) => renderToStaticMarkup(createElement(AccountsGoAheadPage, { rows, tab: 'to_check', decideAction: noop }));
 
   it('Give go-ahead on the row with the same fields; booking review not approved: Give go-ahead disabled with the reason, Return still possible', () => {

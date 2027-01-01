@@ -16,7 +16,7 @@ import { createRealStack, resolveRealStackEnv, type SignedIn } from '../helpers/
  * privileged client factory returns the stack's service-role client, and
  * revalidatePath is a no-op.
  *
- *   - "Send to Accounts" with a file reports the payment and stores the file in
+ *   - "Report payment" with a file reports the payment and stores the file in
  *     the private bucket finance-evidence (status stored);
  *   - finish with no object in Storage leaves the row failed;
  *   - the download handler answers 302 to a signed URL that serves the bytes
@@ -167,7 +167,7 @@ function reportForm(file: Blob | null): FormData {
 }
 
 describe.skipIf(!enabled)('BN3 proof of a reported payment on the real stack', () => {
-  it('"Send to Accounts" with a file reports the payment and stores the file in the private bucket', async () => {
+  it('"Report payment" with a file reports the payment and stores the file in the private bucket', async () => {
     actor = owner;
     const state = await claimActions.reportPaymentClaimAction(null, reportForm(new Blob([PDF], { type: 'application/pdf' })));
     expect(state).toEqual({ status: 'ok', message: CLAIM_PROOF_TEXT.sentWithProof });

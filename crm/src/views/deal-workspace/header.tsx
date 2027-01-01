@@ -52,7 +52,7 @@ const STATUS_LOOK: Record<DealStatusWord, { tone: StatusTone; icon: LucideIcon }
   'Not taken': { tone: 'neutral', icon: Hourglass },
   'In progress': { tone: 'info', icon: PencilLine },
   'Confirmed by supplier': { tone: 'success', icon: CircleCheck },
-  Completed: { tone: 'success', icon: CircleCheck },
+  Done: { tone: 'success', icon: CircleCheck },
   'Waiting for Visa': { tone: 'neutral', icon: Hourglass },
   'Booking submitted': { tone: 'neutral', icon: Send },
 };
@@ -105,7 +105,7 @@ export function DealWorkspaceHeader({
   startBookingForm?: ReactNode;
   live?: ReactNode;
   currentTab?: DealTab;
-  /** Issues batch 6 (contract 10.5): the "Completed" chip, after the status badge (absent = nothing). */
+  /** Issues batch 6 (contract 10.5): the "Done" chip, after the status badge (absent = nothing). */
   statusExtra?: ReactNode;
 }) {
   const primary = header.primary;

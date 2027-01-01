@@ -3,6 +3,7 @@
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 import { type FormState, fieldValue } from '@/lib/forms';
+import { isUnknownOutcomeText, UNKNOWN_RESULT_TEXT } from '@/lib/unknown-outcome';
 import { inviteStaff } from '@/modules/access/server/invite';
 import { requireStaff } from '@/modules/identity/server/session';
 import { adminBitrixClient, bitrixErrorText, getBitrixUser } from './bitrix-admin';
@@ -35,11 +36,11 @@ function errorText(error: { code?: string; message?: string }): string {
       }
       return error.message ? `${error.message.charAt(0).toUpperCase()}${error.message.slice(1)}.` : 'The request is not valid.';
     default:
-      return 'The change could not be saved. Try again.';
+      return UNKNOWN_RESULT_TEXT;
   }
 }
 
-const dealsText = (n: number) => `${n} deal${n === 1 ? '' : 's'}`;
+const dealsText = (n: number) => `${n} Deal${n === 1 ? '' : 's'}`;
 
 const LinkInput = z.object({ userId: z.uuid(), bitrixUserId: z.string().regex(/^[1-9][0-9]{0,17}$/) });
 
@@ -123,7 +124,13 @@ export async function addStaffFromBitrixAction(_prev: FormState, formData: FormD
   revalidatePath(STAFF_PATH);
   revalidatePath(SYNC_PATH);
   if (error) {
-    return { status: 'error', message: `Invitation sent to ${person.email}, but linking failed: ${errorText(error)}` };
+    const reason = errorText(error);
+    return {
+      status: 'error',
+      message: isUnknownOutcomeText(reason)
+        ? `Invitation sent to ${person.email}, but the Bitrix link is not confirmed. Reload to check before you try again.`
+        : `Invitation sent to ${person.email}, but linking failed: ${reason}`,
+    };
   }
   return {
     status: 'success',

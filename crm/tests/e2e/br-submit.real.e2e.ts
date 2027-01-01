@@ -101,7 +101,7 @@ test.describe('Fix batch 1: journey to a stored Submit and the Accounts queue @b
     await test.step('step 3: price, Bill To, payment plan, acceptance', async () => {
       await gotoStep(rec, page, /Price and Bill To/, /\/book\/finish/, 'step 2 → step 3');
       const price = main.locator('section#price');
-      await price.getByLabel('Adult purchase per person, rupees').fill('20000');
+      await price.getByLabel('Adult cost per person, rupees').fill('20000');
       await price.getByLabel('Adult markup per person, rupees').fill('2000');
       await pillIs(page, 'pill-price', /^saved$/, 30_000);
       const paise = await db(async (c) => (await c.query<{ t: string | null }>(`select c.selling_total_paise::text as t from public.booking_version_commercials c join public.booking_versions v on v.id = c.version_id where v.deal_id = $1 and v.status = 'draft'`, [deal.id])).rows[0]?.t ?? null);

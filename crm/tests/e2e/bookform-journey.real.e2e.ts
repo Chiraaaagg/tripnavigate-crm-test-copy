@@ -327,13 +327,13 @@ test.describe('Booking form on a real local stack', () => {
       await steps.getByRole('button', { name: /Price and Bill To/ }).click();
       const price = main.locator('section#price');
       await price.getByLabel('Child with bed: people').fill('1');
-      await price.getByLabel('Adult purchase per person, rupees').fill('20000');
+      await price.getByLabel('Adult cost per person, rupees').fill('20000');
       await price.getByLabel('Adult markup per person, rupees').fill('1234.56');
-      await expect(price.getByLabel('Adult final sale per person, rupees')).toHaveValue('21234.56');
-      await price.getByLabel('Child with bed purchase per person, rupees').fill('10000');
-      await price.getByLabel('Child with bed final sale per person, rupees').fill('12000');
+      await expect(price.getByLabel('Adult selling price per person, rupees')).toHaveValue('21234.56');
+      await price.getByLabel('Child with bed cost per person, rupees').fill('10000');
+      await price.getByLabel('Child with bed selling price per person, rupees').fill('12000');
       await expect(price.getByLabel('Child with bed markup per person, rupees')).toHaveValue('2000.00');
-      await price.getByLabel('Infant purchase per person, rupees').fill('0');
+      await price.getByLabel('Infant cost per person, rupees').fill('0');
       await price.getByLabel('Infant markup per person, rupees').fill('0');
       await expect(price).toContainText('₹54,469.12');
       const sellingTotal = () => db(async (client) => (await client.query<{ t: string | null }>(
@@ -342,10 +342,10 @@ test.describe('Booking form on a real local stack', () => {
       await expect(sales.locator('#pill-price')).toHaveAttribute('data-state', 'saved', { timeout: 30_000 });
       // Echo B-H1: change one amount; it saves again without a reload.
       await price.getByLabel('Adult markup per person, rupees').fill('1300');
-      await expect(price.getByLabel('Adult final sale per person, rupees')).toHaveValue('21300.00');
+      await expect(price.getByLabel('Adult selling price per person, rupees')).toHaveValue('21300.00');
       await expect.poll(sellingTotal, { timeout: 30_000 }).toBe('5460000');
       await sales.reload();
-      await expect(main.locator('section#price').getByLabel('Adult final sale per person, rupees')).toHaveValue(/^21300(\.00)?$/);
+      await expect(main.locator('section#price').getByLabel('Adult selling price per person, rupees')).toHaveValue(/^21300(\.00)?$/);
     });
 
     await test.step('step 3: Bill To business without GST, with a reason; saved and reloaded', async () => {

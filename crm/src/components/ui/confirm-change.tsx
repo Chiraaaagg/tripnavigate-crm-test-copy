@@ -2,6 +2,7 @@
 
 import { useActionState, useEffect, useId, useRef, useState, type ReactNode, type SubmitEvent } from 'react';
 import { HandForm } from '@/components/hand-form';
+import { refusalTitle } from '@/lib/unknown-outcome';
 import {
   AlertDialog,
   AlertDialogBody,
@@ -202,7 +203,7 @@ export function ConfirmChange<R extends ConfirmResult>({
             <AlertDialogBody>
               {refused ? (
                 <div ref={refusalRef} tabIndex={-1} className="outline-none">
-                  <Notice tone="danger" role="alert" title="Not changed">
+                  <Notice tone="danger" role="alert" title={refusalTitle(refused, 'Not changed')}>
                     <p>{refused.message ?? 'The change was refused.'}</p>
                     {mode !== 'none' ? <p>Your typed reason is still in the box.</p> : null}
                   </Notice>

@@ -268,7 +268,7 @@ export function PaymentsMadeCard({
             {/* aria-disabled, not disabled: the button stays focusable so keyboard and screen reader users
                 reach it and hear the reason (the UnavailableAction pattern). type="button" outside a form does nothing. */}
             <Button type="button" variant="secondary" aria-disabled="true" aria-describedby={offLineId}>
-              Record payment
+              Record payment made
             </Button>
             <p id={offLineId} className="m-0 text-sm text-copy">
               {PAYMENTS_MADE_OFF_TEXT}

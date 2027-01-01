@@ -4,6 +4,7 @@ import { VISA_ERROR_STATES, VISA_ERROR_TEXT, visaNotReadyText } from '@/modules/
 import { DealVisaHistorySchema, VisaApplicantSchema, VisaCostSummarySchema, VisaHomeCountsSchema, VisaQueueTaskSchema, VisaWorkspaceSchema } from '@/modules/visa/dto';
 import {
   parseVisaQueueShow,
+  visaAddedAfterCompletionText,
   visaApplicantChips,
   visaDealHistoryTitle,
   visaHandoverCell,
@@ -12,7 +13,9 @@ import {
   visaQueueCounts,
   visaQueueFilter,
   visaStepViews,
+  visaTaskStatusText,
 } from '@/modules/visa/status';
+import { statusWords } from '@/views/visa/bits';
 import { feePaidByText } from '@/views/visa/labels';
 import { visaRowNext } from '@/views/visa/queue';
 import type { VisaWorkspace } from '@/views/visa/types';
@@ -134,6 +137,30 @@ describe('display words', () => {
     expect(visaStepViews([{ key: 'take', label: 'Task taken', met: 0, of: 1, done: false }])[0]!.word).toBe('Now');
   });
 
+  it('task status: the app’s word of the code and step wins over the database’s text', () => {
+    const cases = [
+      [{ code: 'not_taken', step: null, text: 'Database words' }, 'Not taken'],
+      [{ code: 'in_progress', step: 'ready', text: 'Documents and date pending' }, 'Waiting for documents and date'],
+      [{ code: 'in_progress', step: 'applied', text: 'Database words' }, 'Not applied yet'],
+      [{ code: 'in_progress', step: 'decision', text: 'Database words' }, 'Waiting for decision'],
+      [{ code: 'in_progress', step: 'handover', text: 'Handover pending' }, 'Handover not done'],
+      [{ code: 'completed', step: null, text: 'Completed' }, 'Done'],
+      // No word for this step: the database's text shows.
+      [{ code: 'in_progress', step: null, text: 'In progress' }, 'In progress'],
+      [{ code: 'in_progress', step: 'new_step', text: 'Words of a newer database' }, 'Words of a newer database'],
+    ] as const;
+    for (const [status, word] of cases) {
+      expect(visaTaskStatusText(status as never), status.text).toBe(word);
+      expect(statusWords(status as never), status.text).toBe(word);
+    }
+  });
+
+  it('passengers added after completion: one and several', () => {
+    expect(visaAddedAfterCompletionText(0)).toBeNull();
+    expect(visaAddedAfterCompletionText(1)).toBe('1 passenger added after completion has no visa application');
+    expect(visaAddedAfterCompletionText(3)).toBe('3 passengers added after completion have no visa application');
+  });
+
   it('applicant chips and visa line', () => {
     expect(visaApplicantChips(applicant({ ready: true, notReady: [] }))).toEqual(['Ready']);
     expect(visaApplicantChips(applicant({ removed: true, travellerChanged: { was: 'A', now: 'B' } }))).toEqual(['Not applied', 'Removed from the booking', 'Passenger changed']);
@@ -168,7 +195,7 @@ describe('display words', () => {
     expect(visaQueueCounts(tasks)).toEqual({ not_taken: 1, mine: 1, all: 3 });
     expect(visaQueueFilter(tasks, 'mine')).toHaveLength(1);
     expect(visaNoticeText({ outcome: 'approved', travellerName: 'Synthetic Traveller' })).toBe('Visa approved for Synthetic Traveller');
-    expect(visaNoticeText({ outcome: 'rejected', travellerName: null })).toBe('Visa rejected for the traveller');
+    expect(visaNoticeText({ outcome: 'rejected', travellerName: null })).toBe('Visa rejected for the passenger');
   });
 });
 

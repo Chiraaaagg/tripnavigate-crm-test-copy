@@ -76,7 +76,7 @@ function ChecklistLines({ items, stepHrefs, tone }: { items: BookChecklistItem[]
                 <span className="sr-only"> ({BOOK_STEP_LABEL[item.step]})</span>
               </a>
               {': '}
-              {item.travellerSeqs.length > 0 ? `traveller ${item.travellerSeqs.join(', ')}: ` : ''}
+              {item.travellerSeqs.length > 0 ? `passenger ${item.travellerSeqs.join(', ')}: ` : ''}
               {item.text}
             </span>
           </li>

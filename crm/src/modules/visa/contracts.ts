@@ -376,6 +376,7 @@ export const VISA_TEXT = {
   managerBanner: 'View only. Visa does this work.',
   passportHidden: 'Passport shown to the colleague who took the task',
   applicantsAfterTake: 'Passengers appear when the task is taken.',
+  oneAddedAfterCompletion: '1 passenger added after completion has no visa application',
   addedAfterCompletion: '{n} passengers added after completion have no visa application',
   bookingChanged: 'Booking version {n} changed this task',
   salesBlankHint: 'Sales did not set this on the booking.',

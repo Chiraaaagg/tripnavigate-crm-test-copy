@@ -140,7 +140,7 @@ test.describe('Home: content and permissions', () => {
     await expect(page.locator('main header')).not.toContainText(/\d+ things? needs?/);
     // Declutter: short row names; "missing details" is part of the one drafts row.
     await expect(rowLabels(page)).toHaveText(['Booking drafts to finish', 'Confirmed Deals needing a booking']);
-    await expect(needs(page)).not.toContainText('(your deals');
+    await expect(needs(page)).not.toContainText(/\(your deals/i);
     await expect(needs(page)).not.toContainText('missing details');
     const buttons = needs(page).locator('tbody').getByRole('link');
     // Visible words named for the count, then the screen-reader-only row label (text content reads both).
@@ -202,7 +202,7 @@ test.describe('Home: content and permissions', () => {
     // Department costs row (a hidden area). Both payment rows open Customer payments.
     await expect(rowLabels(page)).toHaveText(['Packages to approve', 'Reported payments to check', 'Receipts to verify']);
     await expect(quiet(page)).toHaveCount(0);
-    await expect(needs(page)).not.toContainText('Department costs');
+    await expect(needs(page)).not.toContainText('Desk costs');
     await expect(needs(page).getByRole('link', { name: /^Check 2 receipts\W+Receipts to verify$/ })).toHaveAttribute('href', '/app/accounts/claims');
     await expect(needs(page).getByRole('link', { name: /^Check 1 payment\W+Reported payments to check$/ })).toHaveAttribute('href', '/app/accounts/claims');
     await expect(needs(page).getByRole('link', { name: /^Review 4 packages\W+Packages to approve$/ })).toHaveAttribute('href', '/app/accounts');
@@ -302,8 +302,10 @@ test.describe('Home: row buttons and the menu gate (pure functions, no page)', (
     expect(homeRowButtonText(row({ key: 'waitingForMe', count: 4, href: '/app/accounts', label: 'Packages to approve' }))).toBe('Review 4 packages');
     expect(homeRowButtonText(row({ key: 'waitingForMe', count: 7, label: 'Waiting for you across your roles' }))).toBe('Open 7 waiting');
     // A row that opens one record keeps its words: the count may cover more than that record.
-    expect(homeRowButtonText(row({ key: 'salesFlightChangesToDecide', count: 2, href: '/app/deals/d1?tab=services', action: 'Open the deal' }))).toBe('Open the deal');
-    expect(homeRowButtonText(row({ key: 'purchaseBookingChanged', count: 3, href: '/app/purchase/t1', action: 'Open the oldest' }))).toBe('Open the oldest');
+    expect(homeRowButtonText(row({ key: 'salesFlightChangesToDecide', count: 2, href: '/app/deals/d1?tab=services', action: 'Open Deal', opensOne: true }))).toBe('Open Deal');
+    expect(homeRowButtonText(row({ key: 'purchaseBookingChanged', count: 3, href: '/app/purchase/t1', action: 'Open oldest', opensOne: true }))).toBe('Open oldest');
+    // Without one record behind it, the same row is named for the count.
+    expect(homeRowButtonText(row({ key: 'visaHandoverPending', count: 3, href: '/app/visa', action: 'Open my tasks', opensOne: false }))).toMatch(/3/);
   });
 
   test('with the menu flags, Home keeps only rows whose address the menu offers (sections.ts mayOpenAddress)', () => {

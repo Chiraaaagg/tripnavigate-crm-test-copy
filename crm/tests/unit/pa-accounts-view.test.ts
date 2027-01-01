@@ -123,7 +123,7 @@ describe('To pay', () => {
     expect(html).toContain('Do not pay');
     expect(html).toContain('The trip was cancelled after approval. The Manager can return this request.');
     expect(html).not.toContain('A/c 000123456789');
-    const tick = html.match(/<input[^>]*aria-label="Select SP-2026-900017"[^>]*>/)?.[0] ?? '';
+    const tick = html.match(/<input[^>]*aria-label="Choose SP-2026-900017"[^>]*>/)?.[0] ?? '';
     expect(tick).toMatch(/\saria-disabled="true"/);
   });
 
@@ -132,7 +132,7 @@ describe('To pay', () => {
     expect(html).toContain('Synthetic Holder 1');
     expect(html).toContain('A/c 000123456789');
     expect(html).toContain('IFSC SYNB0001234');
-    const tick = html.match(/<input[^>]*aria-label="Select SP-2026-900011"[^>]*>/)?.[0] ?? '';
+    const tick = html.match(/<input[^>]*aria-label="Choose SP-2026-900011"[^>]*>/)?.[0] ?? '';
     expect(tick).toContain('type="checkbox"');
     // The class list carries Tailwind aria-disabled: variants; the attribute itself must be absent.
     expect(tick).not.toMatch(/\saria-disabled=/);
@@ -144,7 +144,7 @@ describe('To pay', () => {
     expect(html).toContain(PA_ACCOUNTS_TEXT.bankToCheck);
     expect(html).toContain(`href="${paSupplierBankHref(uuid(402)).replace(/&/g, '&amp;')}"`);
     expect(html).toContain(PA_ACCOUNTS_TEXT.checkBank);
-    const tick = html.match(/<input[^>]*aria-label="Select SP-2026-900012"[^>]*>/)?.[0] ?? '';
+    const tick = html.match(/<input[^>]*aria-label="Choose SP-2026-900012"[^>]*>/)?.[0] ?? '';
     expect(tick).toContain('aria-disabled="true"');
     const describedBy = tick.match(/aria-describedby="([^"]+)"/)?.[1];
     expect(describedBy).toBeTruthy();
@@ -155,7 +155,7 @@ describe('To pay', () => {
     const html = render();
     expect(html).toContain(PA_ACCOUNTS_TEXT.noBank);
     expect(html).toContain(PA_ACCOUNTS_TEXT.noBankLine);
-    const tick = html.match(/<input[^>]*aria-label="Select SP-2026-900013"[^>]*>/)?.[0] ?? '';
+    const tick = html.match(/<input[^>]*aria-label="Choose SP-2026-900013"[^>]*>/)?.[0] ?? '';
     expect(tick).toContain('aria-disabled="true"');
   });
 

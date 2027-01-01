@@ -287,9 +287,9 @@ test.describe('B1.1 browser-only fresh-Deal journey (real local stack)', () => {
     await test.step('step 3: per-person price, Bill To, a reported cash payment and the plan (each card saves itself)', async () => {
       const main = sales.locator('main');
       const price = main.locator('section#price');
-      await price.getByLabel('Adult purchase per person, rupees').fill('40000');
+      await price.getByLabel('Adult cost per person, rupees').fill('40000');
       await price.getByLabel('Adult markup per person, rupees').fill('7500');
-      await expect(price.getByLabel('Adult final sale per person, rupees')).toHaveValue('47500.00');
+      await expect(price.getByLabel('Adult selling price per person, rupees')).toHaveValue('47500.00');
       await expect(price).toContainText('₹95,000');
       await expect.poll(() => db(async (client) => (await client.query<{ t: string | null }>(
         `select c.selling_total_paise::text as t from public.booking_version_commercials c join public.booking_versions v on v.id = c.version_id
@@ -315,11 +315,11 @@ test.describe('B1.1 browser-only fresh-Deal journey (real local stack)', () => {
       await claim.getByLabel('Amount (₹)').fill('0');
       await claim.getByLabel('Paid on').fill(istToday());
       await claim.getByLabel('Paid by').fill('Synthetic Journey Customer');
-      await claim.getByRole('button', { name: 'Send to Accounts' }).click();
+      await claim.getByRole('button', { name: 'Report payment' }).click();
       await expect(claim).toContainText('Check the marked fields. What you typed is still here.', { timeout: 30_000 });
       await expect(claim.getByLabel('Payment mode')).toHaveValue('cash');
       await claim.getByLabel('Amount (₹)').fill('30000');
-      await claim.getByRole('button', { name: 'Send to Accounts' }).click();
+      await claim.getByRole('button', { name: 'Report payment' }).click();
       await expect(main).toContainText('Reported · not verified', { timeout: 30_000 });
       await expect.poll(() => db(async (client) => (await client.query<{ mode: string }>('select mode from public.customer_payment_claims where deal_id = $1', [dealId])).rows.map((r) => r.mode).join(',')), { timeout: 30_000 }).toBe('cash');
 

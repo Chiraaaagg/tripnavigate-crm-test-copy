@@ -37,7 +37,7 @@ export default async function SignedOutPage({
           <strong>Error: </strong>CRM access is closed on all your devices. Sign-out on your other
           devices was not confirmed.
           <ul className="mb-0">
-            <li>Sign in again and use “Sign out of all devices” again, or</li>
+            <li>Sign in again and use “Sign out everywhere” again, or</li>
             <li>contact a Super Admin.</li>
           </ul>
         </div>

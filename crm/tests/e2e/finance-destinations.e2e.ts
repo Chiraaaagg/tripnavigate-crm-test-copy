@@ -200,7 +200,7 @@ test.describe('Company accounts panel', () => {
   test('retire needs a reason and says it is immediate', async ({ page }) => {
     await open(page, 'finance-destinations');
     const upi = card(page, 'Counter UPI');
-    await upi.getByText('Close account').click();
+    await upi.locator('summary').filter({ hasText: 'Close account' }).click();
     const form = upi.getByRole('form', { name: 'Retire Counter UPI' });
     await expect(form).toContainText('Takes effect now and cannot be undone.');
     await expect(form.getByLabel('Reason')).toHaveAttribute('minlength', '10');
@@ -266,7 +266,7 @@ test.describe('Receipts and company accounts', () => {
     ]);
     await record.getByRole('radio', { name: /UPI/ }).check();
     await expect(select).toHaveValue('c5000000-0000-4000-8000-000000000051');
-    await expect(select).toHaveAccessibleDescription(/Only one company UPI ID is in use, so it is selected/);
+    await expect(select).toHaveAccessibleDescription(/Only one company UPI ID is in use, so it is chosen/);
     await record.getByRole('radio', { name: /Cash/ }).check();
     await expect(record.getByLabel('Company account')).toHaveCount(0);
     await record.getByRole('radio', { name: /Cheque/ }).check();
@@ -319,7 +319,7 @@ test.describe('Receipts and company accounts', () => {
     await expect(record.getByLabel('Amount received (₹)')).toHaveValue('750');
     await expect(record.getByLabel('Payer name')).toHaveValue('Synthetic Payer Q');
     await expect(select).toHaveValue('');
-    await expect(select).toHaveAccessibleDescription(/was replaced or retired. Choose the company bank account again/);
+    await expect(select).toHaveAccessibleDescription(/was replaced or closed\. Choose the company bank account again/);
     // UPI has exactly one account; after the refusal it is not pre-selected either.
     await record.getByRole('radio', { name: /UPI/ }).check();
     await record.getByRole('button', { name: 'Record receipt', exact: true }).click();

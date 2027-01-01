@@ -37,7 +37,7 @@ import { TOURS } from '@/modules/walkthrough/tours';
  *     Take button; flight.3 drops "Payment needed"; visa.4 drops the Accounts
  *     fee review. Manager, Accounts and Purchase are at version 3, Flight and
  *     Visa at version 2.
- *   - The notes' variants: "Find a Deal", "Needs booking" off, work filters
+ *   - The notes' variants: "Find Deal", "Needs booking" off, work filters
  *     off, Manager step 4 left out for a person who also holds Sales.
  *   - Tours per role and role combination (roles from the session).
  *   - Due rules: first time, new version, offered once more after 'later',
@@ -177,9 +177,9 @@ describe('wording: every card equals the approved text', () => {
 });
 
 describe('wording variants from the notes', () => {
-  it('Everyone 3: "Find a Deal" for a person who may not open Leads; same text', () => {
+  it('Everyone 3: "Find Deal" for a person who may not open Leads; same text', () => {
     const step = resolved('everyone', ctx(['purchase'], { canSeeLeads: false })).steps.find((s) => s.id === 'everyone.3')!;
-    expect(step.title).toBe('Find a Deal');
+    expect(step.title).toBe('Find Deal');
     expect(step.text).toBe(APPROVED.find(([id]) => id === 'everyone.3')![2]);
   });
 
@@ -221,9 +221,9 @@ describe('wording variants from the notes', () => {
       expect(text, id).toBe(changed[id] ?? approved[2]);
       expect(text, id).not.toMatch(/mobile/);
     }
-    // Both variants of Everyone 3 together: "Find a Deal" and the text without the number.
+    // Both variants of Everyone 3 together: "Find Deal" and the text without the number.
     expect(off('everyone', ['purchase'], { canSeeLeads: false }).steps.find((s) => s.id === 'everyone.3')).toMatchObject({
-      title: 'Find a Deal',
+      title: 'Find Deal',
       text: changed['everyone.3'],
     });
   });

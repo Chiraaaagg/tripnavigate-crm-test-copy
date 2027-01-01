@@ -209,7 +209,7 @@ describe('Purchase chips and rows', () => {
     const html = render(PurchaseQueuePage, { queue: { tasks: [mine, other, done, open] }, canTakeTasks: true, show: 'all', flags, query: { q: 'Udaipur', chip: null, sort: 'deal' } });
     expect(html).not.toContain('/app/purchase/payments');
     expect(html).not.toContain('Payment requests');
-    expect(html).not.toContain('from submitted bookings');
+    expect(html).not.toMatch(/from submitted bookings|Issue tickets outside the CRM|after Sales submits/);
     expect(html).toContain('>Who<');
     expect(html).not.toContain('>Taken by<');
     expect(html).toContain('placeholder="Deal, hotel, supplier, place"');

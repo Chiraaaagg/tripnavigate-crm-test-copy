@@ -697,7 +697,7 @@ export const SUPPLIER_CONFIRM_SUCCESS_TEXT =
 
 /** Shown where a beneficiary is listed (P4-D4). */
 export const BENEFICIARY_NOTICE =
-  'Payments held until another Manager approves the bank details.';
+  'Payments held until another Manager approves the bank details. Accounts pays only to approved details, and the CRM never sends money.';
 
 export const BENEFICIARY_STATUS_LABEL: Record<BeneficiaryStatus, string> = {
   unverified: 'not approved',
@@ -996,7 +996,7 @@ export const PRETOUR_TEXT = {
   },
   // Home (Purchase)
   homeRowLabel: 'Checks before travel due',
-  homeOpenTask: 'Open the task',
+  homeOpenTask: 'Open task',
   homeOpenMine: 'Open my tasks',
   homeTaskHref: (taskId: string) => `/app/purchase/${taskId}?tab=work#work-pretour`,
   homeMineHref: '/app/purchase?show=mine&chip=pretour',
@@ -1006,7 +1006,7 @@ export const PRETOUR_TEXT = {
   deal: {
     hotelDone: (date: string) => `Reconfirmed with the hotel on ${date}`,
     hotelDue: (dueOn: string) => `Hotel reconfirmation due ${dueOn}`,
-    hotelMissed: 'Not reconfirmed before check-in',
+    hotelMissed: 'Not reconfirmed',
     driverDone: (driverName: string, driverMobile: string, vehicleNumber: string) => `Driver: ${driverName}, ${driverMobile}, ${vehicleNumber}`,
     driverDue: (dueOn: string) => `Driver details due ${dueOn}`,
     driverMissed: 'Driver details not saved before the transfer',

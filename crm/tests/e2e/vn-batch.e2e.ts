@@ -82,7 +82,7 @@ test.describe('Customer & trip from the Bitrix Deal (items 1 and 2)', () => {
     await expect(card.getByLabel('Trip type', { exact: true })).not.toHaveAttribute('readonly', '');
     // The Deal gave a total but no split: the counts are asked, the total stays the Deal's.
     await expect(card.getByRole('spinbutton', { name: 'Adults' })).toBeVisible();
-    await expect(card.locator('#bf-pax-total')).toContainText('Total: 4 (from the Deal)');
+    await expect(card.locator('#bf-pax-total')).toContainText('Total: 4 from the Deal.');
   });
 
   test('a split that does not add up is refused in words and the typed counts stay', async ({ page }) => {
@@ -523,6 +523,9 @@ test.describe('Fix round (Echo-B M2, L1, L2, L5; Echo-A M1, L6)', () => {
     await page.getByRole('button', { name: 'Check file' }).click();
     await expect(main(page)).toContainText('Choose the branch the customers belong to, or Whole company.');
     await expect(page.getByLabel('Customers belong to')).toBeFocused();
+    // The message points at the branch, never at the file.
+    await expect(main(page).getByRole('alert').getByRole('link')).toHaveCount(1);
+    await expect(main(page).getByRole('alert').getByRole('link', { name: 'Branch' })).toHaveAttribute('href', '#import-branch');
     await page.getByLabel('Customers belong to').selectOption('company');
     await page.getByRole('button', { name: 'Check file' }).click();
     await expect(main(page)).toContainText('For the whole company (every branch)');
@@ -547,8 +550,8 @@ test.describe('Bitrix trip details switch (owner answer 3)', () => {
     await card.getByRole('button', { name: 'Change Bitrix trip details' }).click();
     const dialog = page.getByRole('alertdialog', { name: 'Switch Bitrix trip details on?' });
     await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeFocused();
-    await expect(dialog.getByLabel('Why are you changing it?')).toHaveAccessibleDescription(/Leave empty, or write 10 to 500 characters/);
-    await dialog.getByLabel('Why are you changing it?').fill('Owner approved trip details on 24 Oct.');
+    await expect(dialog.getByLabel('Reason for change')).toHaveAccessibleDescription(/Leave empty, or write 10 to 500 characters/);
+    await dialog.getByLabel('Reason for change').fill('Owner approved trip details on 24 Oct.');
     await dialog.getByRole('button', { name: 'Switch Bitrix trip details on' }).click();
     await expect(dialog).toHaveCount(0);
     await expect(card.locator('[data-slot="trip-details-result"]')).toContainText('The reason is recorded');
@@ -557,7 +560,7 @@ test.describe('Bitrix trip details switch (owner answer 3)', () => {
   test('a state that could not be read is Unknown, never Off; no change control without the right', async ({ page }) => {
     await open(page, 'vn-trip-details-unknown');
     const badge = main(page).locator('[data-slot="status-badge"]');
-    await expect(badge).toContainText('Unknown');
+    await expect(badge).toContainText('Bitrix trip details: Not known');
     await expect(badge).not.toContainText('Off');
     await expect(main(page)).toContainText('shown as Not known, not as Off');
     await open(page, 'vn-trip-details-viewer');

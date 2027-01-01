@@ -391,7 +391,7 @@ function ChangeEditor({ f, dealKind, actions, mode, onCancel, onDone }: { f: Wor
       onDone={(s: UiResult) => onDone(s.ok ? s.message : '')}
       onSubmit={(e) => {
         const errs: typeof errors = { ...checked.errors };
-        if (seqs.length === 0) errs.travellers = kind === 'added_extra' ? 'Choose at least one traveller for this extra flight.' : 'Choose at least one traveller who moves.';
+        if (seqs.length === 0) errs.travellers = kind === 'added_extra' ? 'Choose at least one passenger for this extra flight.' : 'Choose at least one passenger who moves.';
         const len = remark.trim().length;
         if (len < 3 || len > 300) errs.remark = 'Write a remark of 3 to 300 characters (why the change).';
         setErrors(errs);
@@ -608,7 +608,7 @@ function PassengerItineraryDialog({
           }}
           onSubmit={(e) => {
             const errs: Record<string, string> = {};
-            if (!seq) errs.traveller = 'Choose the traveller.';
+            if (!seq) errs.traveller = 'Choose the passenger.';
             if (seq && rows.length === 0) errs.rows = 'Add at least one flight.';
             checked.forEach((c, i) => {
               const k = Object.keys(c.errors)[0] as SectorKey | undefined;

@@ -46,7 +46,7 @@ const OPTIONS = HOTEL_REQUEST_SUGGESTIONS.map((s) => ({ value: s, label: s }));
 const RATE_ROWS = [
   { qty: 'rooms', rate: 'roomRate', label: 'Rooms', one: 'room', post: ['rooms', 'roomRateRupees'] },
   { qty: 'extra', rate: 'extraRate', label: 'Extra beds', one: 'extra bed', post: ['extraBeds', 'extraBedRateRupees'] },
-  { qty: 'nobed', rate: 'nobedRate', label: 'No bed', one: 'no-bed guest', post: ['childrenWithoutBed', 'noBedRateRupees'] },
+  { qty: 'nobed', rate: 'nobedRate', label: 'No bed', one: 'no-bed passenger', post: ['childrenWithoutBed', 'noBedRateRupees'] },
 ] as const;
 
 export function HotelEditor({ env }: { env: EditorEnv }) {

@@ -50,7 +50,7 @@ describe('hotelBreakup', () => {
     expect(b.lines.map((l) => [l.label, l.quantityText, l.totalPaise])).toEqual([
       ['Deluxe twin room', '4 rooms', '10400000'],
       ['Extra bed', '1 bed', '600000'],
-      ['Passenger without bed', '2 guests', null],
+      ['Passenger without bed', '2 passengers', null],
     ]);
     // A line without a rate makes the total unknown, never a false sum.
     expect(b.totalPaise).toBeNull();

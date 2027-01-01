@@ -230,7 +230,7 @@ function RequestRow({
         </p>
       ) : null}
       {r.status === 'returned' && r.resubmittedAs ? <p className="m-0 text-sm text-quiet">{S.returned.sentAgain(r.resubmittedAs)}</p> : null}
-      {r.note ? <p className="m-0 text-sm whitespace-pre-wrap text-quiet">Note: {r.note}</p> : null}
+      {r.note ? <p className="m-0 text-sm whitespace-pre-wrap text-quiet">Remarks: {r.note}</p> : null}
       {(r.status === 'pending' && r.canCancel) || showResubmit ? (
         <div className="flex flex-wrap gap-2">
           {r.status === 'pending' && r.canCancel ? (

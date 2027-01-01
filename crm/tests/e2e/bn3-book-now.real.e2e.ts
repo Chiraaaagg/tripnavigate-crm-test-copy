@@ -285,7 +285,7 @@ test.describe('BN3 Book now journey (real local stack)', () => {
 
     await test.step('price and Bill To save themselves', async () => {
       const price = main.locator('section#price');
-      await price.getByLabel('Adult purchase per person, rupees').fill('40000');
+      await price.getByLabel('Adult cost per person, rupees').fill('40000');
       await price.getByLabel('Adult markup per person, rupees').fill('7500');
       await expect(price).toContainText('₹47,500');
       // As every other journey does: Bill To starts after the price save (and the page refresh after it) has
@@ -334,8 +334,8 @@ test.describe('BN3 Book now journey (real local stack)', () => {
       await claim.getByLabel('Payment mode').selectOption('cash');
       await claim.getByLabel('Paid on').fill(istToday());
       await claim.getByLabel('Paid by').fill('Synthetic BN3 Customer');
-      await claim.getByLabel('Proof of payment (optional)').setInputFiles({ name: PROOF_FILE, mimeType: 'application/pdf', buffer: syntheticPdf(`Synthetic advance proof ${ref}`) });
-      await claim.getByRole('button', { name: 'Send to Accounts' }).click();
+      await claim.getByLabel('Payment proof (optional)').setInputFiles({ name: PROOF_FILE, mimeType: 'application/pdf', buffer: syntheticPdf(`Synthetic advance proof ${ref}`) });
+      await claim.getByRole('button', { name: 'Report payment' }).click();
       await expect(main).toContainText('Sent to Accounts with proof. It is not money until Accounts verifies it.', { timeout: 60_000 });
       await expect(main.getByRole('list', { name: 'Proof files' }).getByRole('link', { name: PROOF_FILE })).toBeVisible({ timeout: 30_000 });
       const proofs = await db(async (client) => (await client.query<{ status: string; uploaded_by: string }>(

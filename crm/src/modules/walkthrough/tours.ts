@@ -105,7 +105,7 @@ export const TOURS: Readonly<Record<TourKey, TourData>> = {
         title: 'Find Deal or Lead',
         text: 'Type a reference, Bitrix number, customer and trip, or full mobile number. You see only what you can open, and numbers stay hidden.',
         variants: [
-          { if: 'cannot_see_leads', title: 'Find a Deal' },
+          { if: 'cannot_see_leads', title: 'Find Deal' },
           { if: 'phone_search_off', text: 'Type a reference, Bitrix number, or customer and trip. You see only what you can open, and numbers stay hidden.' },
         ],
       },

@@ -114,10 +114,10 @@ export const RETIRED_ACCOUNTS_SECTIONS: ReadonlyArray<AccountsSection & { key: R
     key: 'money-out',
     label: 'Money out',
     tabs: [
-      { href: '/app/accounts/go-ahead', label: 'Hotel go-ahead', visible: accounts },
+      { href: '/app/accounts/go-ahead', label: 'Hotel approvals', visible: accounts },
       { href: '/app/accounts/supplier-invoices', label: 'Supplier invoices', visible: accounts },
       { href: '/app/accounts/funding', label: 'Company funding', visible: accounts },
-      { href: '/app/accounts/expenses', label: 'Department costs', visible: accounts },
+      { href: '/app/accounts/expenses', label: 'Desk costs', visible: accounts },
     ],
   },
   {

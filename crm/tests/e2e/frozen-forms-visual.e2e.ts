@@ -115,7 +115,8 @@ const DIALOGS: OpenedDialog[] = [
     open: (p) => openFrom(p, main(p).getByRole('button', { name: 'Details for passenger 1' }), 'Passenger details') },
   // Declutter (entry DC): 'booknow-correct-trip-details' removed (trip facts are changed on the Deal).
   { name: 'booknow-id-proof', state: 'bookform-vn-deal--travellers',
-    open: (p) => openFrom(p, main(p).getByRole('button', { name: 'Upload ID proof for Sample Traveller A' }), /ID proof · Sample Traveller A/) },
+    // Old and new word: this file also runs on the base (main) to take the "before" pictures.
+    open: (p) => openFrom(p, main(p).getByRole('button', { name: /^(Attach|Upload) ID proof for Sample Traveller A$/ }), /ID proof · Sample Traveller A/) },
   // Issues batch 4 (entry BN3): 'booknow-add-hotel', 'booknow-add-flight' and 'booknow-add-car' removed (City
   // search and Room category list, Airline search with the locked code, the per-day car and the pickup filled
   // from the flight change these drawers on purpose; covered by bn3-places.e2e.ts and bn3-flight-car.e2e.ts).

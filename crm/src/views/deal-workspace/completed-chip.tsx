@@ -3,7 +3,7 @@ import { StatusBadge } from '@/components/ui/badge';
 import { dateText } from '../b11/book-fields';
 
 /*
- * "Completed" beside the Deal status (issues batch 6, contract sections 7.3
+ * "Done" beside the Deal status (issues batch 6, contract sections 7.3
  * and 10.6; owner Q11 a, 16 December 2026): every active service of the Deal
  * has a task and every such task is done. Read from public.deal_completion,
  * which carries no money, so every reader of the Deal may see it. Nothing is
@@ -20,10 +20,10 @@ export interface DealCompletionView {
   openServices: number;
 }
 
-/** "Completed on 21 Dec 2026" or "Completed". */
+/** "Done on 21 Dec 2026" or "Done". */
 export function completedText(c: Pick<DealCompletionView, 'completedAt'>): string {
   const on = dateText(c.completedAt);
-  return on ? `Completed on ${on}` : 'Completed';
+  return on ? `Done on ${on}` : 'Done';
 }
 
 /** Null until the Deal is completed (a reopened Deal shows nothing). */
@@ -33,8 +33,8 @@ export function CompletedChip({ completion, showDate = false }: { completion: De
   return (
     <span data-slot="deal-completed" className="inline-flex">
       <StatusBadge tone="success" icon={CircleCheck}>
-        {showDate ? full : 'Completed'}
-        <span className="sr-only">{showDate ? '' : ` (${full.replace(/^Completed/, '').trim() || 'date not known'})`}. All tasks done</span>
+        {showDate ? full : 'Done'}
+        <span className="sr-only">{showDate ? '' : ` (${full.replace(/^Done/, '').trim() || 'date not known'})`}. All tasks done</span>
       </StatusBadge>
     </span>
   );

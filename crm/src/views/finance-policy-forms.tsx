@@ -3,6 +3,7 @@
 import { unstable_rethrow } from 'next/navigation';
 import { type ReactNode, useActionState, useId, useState } from 'react';
 import { SubmitButton } from '@/components/SubmitButton';
+import { refusalPrefix } from '@/lib/unknown-outcome';
 import {
   FINANCE_ERROR_TEXT,
   type DestinationVersionDetail,
@@ -149,7 +150,7 @@ export const FIN_FIELD = {
   upiId: 'upiId',
 } as const;
 
-const UNEXPECTED = 'Could not check if this was saved. Reload the page to check before you try again.';
+const UNEXPECTED = 'Save not confirmed. Reload the page to check before you try again.';
 
 interface UiState extends FinanceActionState {
   /** Values typed before the last submit, restored after an error. */
@@ -220,7 +221,7 @@ export function FinanceResult({ state }: { state: FinanceActionState }) {
   if (state.status === 'error') {
     return (
       <div className="message error" role="alert">
-        <strong>Not saved: </strong>
+        <strong>{refusalPrefix(state)}</strong>
         {state.message ?? 'Check the highlighted fields.'}
       </div>
     );

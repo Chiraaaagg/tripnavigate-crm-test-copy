@@ -176,9 +176,9 @@ test.describe('Booking form prices and Bill To', () => {
     await open(page, 'bookform-owner--finish');
     const table = main(page).locator('section#price');
     for (const name of ['Adult', 'Child with bed', 'Child without bed', 'Infant']) await expect(table.getByRole('group', { name })).toBeVisible();
-    const purchase = table.getByLabel('Adult purchase per person, rupees');
+    const purchase = table.getByLabel('Adult cost per person, rupees');
     const markup = table.getByLabel('Adult markup per person, rupees');
-    const sale = table.getByLabel('Adult final sale per person, rupees');
+    const sale = table.getByLabel('Adult selling price per person, rupees');
     await purchase.fill('12000');
     await expect(markup).toHaveValue('5000');
     await expect(sale).toHaveValue('17000.00');
@@ -213,10 +213,10 @@ test.describe('Booking form prices and Bill To', () => {
     await open(page, 'bookform-refused--finish');
     const table = main(page).locator('section#price');
     await expect(table.getByRole('button', { name: 'Save prices' })).toHaveCount(0);
-    await table.getByLabel('Adult final sale per person, rupees').fill('17000');
+    await table.getByLabel('Adult selling price per person, rupees').fill('17000');
     // The card saves itself (change 2); the stand-in refuses it.
     await expect(page.locator('#pill-price')).toHaveAttribute('data-state', 'fix');
-    await expect(table.getByLabel('Adult final sale per person, rupees')).toHaveValue('17000');
+    await expect(table.getByLabel('Adult selling price per person, rupees')).toHaveValue('17000');
   });
 
   test('customer list: similar names stay apart, explicit selection fills Bill To, nothing is stored in the browser', async ({ page }) => {
@@ -260,7 +260,7 @@ test.describe('Booking form prices and Bill To', () => {
   test('a legacy total stays as typed and no per-person prices are invented', async ({ page }) => {
     await open(page, 'bookform-legacy--finish');
     await expect(main(page)).toContainText('Total typed before per-person prices: ₹1,20,000. It stays as it is.');
-    await expect(main(page).getByLabel('Adult purchase per person, rupees')).toHaveValue('');
+    await expect(main(page).getByLabel('Adult cost per person, rupees')).toHaveValue('');
   });
 
   test('"Before you submit" opens step 3 with the reason; an item opens the right step (change 9)', async ({ page }) => {

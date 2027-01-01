@@ -45,7 +45,7 @@ export const INTERNAL_TASK_TEXT = 'Internal task. The hotel is not booked yet.';
 
 const EVIDENCE_STATUS_TEXT: Record<EvidenceStatus, string> = {
   stored: 'Stored',
-  pending_upload: 'Upload failed',
+  pending_upload: 'Upload not finished',
   failed: 'Upload failed',
   removed: 'Removed',
 };
@@ -102,7 +102,7 @@ export function HotelBookingPanel({ booking, preview }: { booking: BookingPanelV
     if (booking.canEdit) who = <WhoActs roles={['Sales']}>You</WhoActs>;
     next = booking.canEdit ? 'add the hotel details and upload the customer’s acceptance proof' : `${confirmers} adds the hotel details`;
   } else if (gateIssue) {
-    who = <WhoActs roles={['Admin']}>A Super Admin</WhoActs>;
+    who = <WhoActs roles={['Super Admin']}>A Super Admin</WhoActs>;
     next = `${ISSUE_TEXT[gateIssue]} Your draft is saved.`;
   } else if (state === 'draft_needs_repair') {
     if (booking.canEdit) who = <WhoActs roles={['Sales']}>You</WhoActs>;

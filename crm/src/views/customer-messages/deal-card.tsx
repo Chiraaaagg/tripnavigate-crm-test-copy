@@ -10,7 +10,7 @@ import type { DeskResult } from '@/views/accounts-desk/desk-kit';
 import { whenText } from '@/views/accounts-desk/labels';
 import { CustomerLanguageFields } from './language-fields';
 import { ChannelOffBox, EmailOverrideField, OffReasonField } from './prefs-fields';
-import { CHANNEL_LABEL, PREFS_FIELD, TYPE_LABEL, messageStatusAt, messageStatusWord } from './labels';
+import { CHANNEL_LABEL, PREFS_FIELD, TYPE_LABEL, messageStatusAt, messageStatusShort, messageStatusWord } from './labels';
 import type { CustomerMessageRow, DealCustomerMessages } from './types';
 
 /*
@@ -68,7 +68,7 @@ export function DealCustomerMessagesCard({
   const d = data;
   const p = d.prefs;
   const last = d.messages[0];
-  const summary = d.messages.length === 0 ? 'No messages yet' : `${d.messages.length} ${d.messages.length === 1 ? 'message' : 'messages'}, latest ${messageStatusWord(last!).label.split(' — ')[0]!.toLowerCase()}`;
+  const summary = d.messages.length === 0 ? 'No messages yet' : `${d.messages.length} ${d.messages.length === 1 ? 'message' : 'messages'}, latest ${messageStatusShort(last!)}`;
   return (
     <Frame description={summary}>
       {!d.contactConfirmed ? (
@@ -103,7 +103,7 @@ export function DealCustomerMessagesCard({
 
       <dl className="m-0 grid grid-cols-1 gap-x-6 gap-y-3 sm:grid-cols-2">
         <Fact label="WhatsApp" value={p.whatsappMasked ?? 'No number'} state={p.whatsappOff ? 'Off on this Deal' : p.optedOut ? 'Stopped by customer' : 'On'} on={!p.whatsappOff && !p.optedOut} />
-        <Fact label="E-mail" value={p.emailMasked ?? 'No e-mail address'} state={p.emailOff ? 'Off on this Deal' : 'On'} on={!p.emailOff} />
+        <Fact label="Email" value={p.emailMasked ?? 'No email address'} state={p.emailOff ? 'Off on this Deal' : 'On'} on={!p.emailOff} />
       </dl>
 
       {d.can.editPrefs ? (

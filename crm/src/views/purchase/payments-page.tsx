@@ -161,7 +161,7 @@ export function PurchasePaymentsPage({
   return (
     <div className="font-sans text-base text-copy">
       <PageHeader
-        eyebrow="Purchase tasks"
+        eyebrow="Purchase"
         title="Payment requests"
         description="Accounts approves up to ₹50,000 per supplier per Deal, and the Manager above that. Approval is not payment, as Accounts pays and records it."
       />

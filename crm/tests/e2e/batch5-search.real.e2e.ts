@@ -226,7 +226,7 @@ test.describe('Batch 5 search across Leads and Deals (real local stack)', () => 
       await search(sales, hidden.reference);
       // The no-result line repeats the typed words, so check rows, never the whole page text.
       await expect(resultRows(sales)).toHaveCount(0);
-      await expect(results(sales)).toContainText('No deal you can see');
+      await expect(results(sales)).toContainText('No Deal you can see');
       await expect(sales.locator('main')).not.toContainText('(head office)');
     });
 

@@ -35,7 +35,7 @@ export const MONEY_RULES_TEXT = {
   cashPayerDay: 'Cash per payer per day',
   cashTrip: 'Cash per trip',
   cashOff: 'Cash off (₹0.00)',
-  ceilings: 'Legal ceilings',
+  ceilings: 'Legal limits',
   ceilingsLine: 'Set by the owner after the CA confirms the law. Read only here, and money rules must stay within them.',
   cashCeiling: 'Cash limit ceiling',
   receiptCeiling: 'Receipt maximum ceiling',

@@ -209,7 +209,7 @@ test.describe('Record payments dialog', () => {
   test('the refused-row state links the message to the field', async ({ page }) => {
     await open(page, 'pa-accounts-record-bulk-error');
     const dialog = page.getByRole('dialog', { name: 'Record 2 payments' });
-    const link = dialog.getByRole('link', { name: /^Row 2 \(SP-2026-900012\): Enter the bank reference/ });
+    const link = dialog.getByRole('link', { name: /^Row 2 \(SP-2026-900012\): Type the bank reference/ });
     await expect(link).toBeVisible();
     await link.click();
     await expect(dialog.getByRole('group', { name: /^SP-2026-900012/ }).getByLabel('Bank reference')).toBeFocused();
@@ -223,7 +223,7 @@ test.describe('Paid', () => {
     await expect(main).toContainText('Payments recorded in the last 90 days.');
     await expect(main.getByRole('link', { name: /^Proof file/ }).first()).toHaveAttribute('href', /^\/app\/purchase\/files\/payment-made\/[0-9a-f-]{36}$/);
     await expect(main).toContainText('None');
-    await main.getByRole('button', { name: /^Cancel entry/ }).first().click();
+    await main.getByRole('button', { name: /^Cancel this entry/ }).first().click();
     // The shared confirm dialog (ConfirmChange) is an alert dialog.
     const dialog = page.getByRole('alertdialog', { name: 'Cancel this recorded payment?' });
     await expect(dialog).toContainText('For payments recorded by mistake only. The request returns to To pay.');

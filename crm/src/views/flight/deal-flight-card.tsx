@@ -2,6 +2,7 @@ import { FileCheck, Plane, UserX } from 'lucide-react';
 import { Card, CardBody, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { cn, focusRing } from '@/components/ui/cn';
 import { Notice } from '@/components/ui/notice';
+import { flightPassengerName } from '@/modules/flight/status';
 import { formatIst } from '../deal-labels';
 import type { DealFlightActions } from './actions';
 import { FlightStatusBadge } from './bits';
@@ -29,7 +30,7 @@ function Lines({ rows, empty = 'No flights' }: { rows: SectorSummary[]; empty?: 
       {rows.map((r, i) => (
         <li key={i} className="m-0 wrap-anywhere">
           {sectorLine(r)}
-          {r.travellers?.length ? <span className="text-quiet"> · {r.travellers.join(', ')}</span> : null}
+          {r.travellers?.length ? <span className="text-quiet"> · {r.travellers.map(flightPassengerName).join(', ')}</span> : null}
         </li>
       ))}
     </ul>
@@ -76,10 +77,10 @@ export function DealFlightCard({
                   </h3>
                   <p className="m-0 text-sm">
                     {p.kind === 'passenger_itinerary'
-                      ? `New itinerary for ${p.travellers.join(', ')} only. The others keep their flights.`
+                      ? `New itinerary for ${p.travellers.map(flightPassengerName).join(', ')} only. The others keep their flights.`
                       : p.kind === 'added_extra'
-                        ? `Passengers on this extra flight: ${p.travellers.join(', ')}`
-                        : `Passengers who move: ${p.travellers.join(', ')}`}
+                        ? `Passengers on this extra flight: ${p.travellers.map(flightPassengerName).join(', ')}`
+                        : `Passengers who move: ${p.travellers.map(flightPassengerName).join(', ')}`}
                   </p>
                   <div className="grid gap-3 md:grid-cols-2">
                     <div>
@@ -141,7 +142,7 @@ export function DealFlightCard({
                 {f.unnamedCount > 0 ? (
                   <Notice tone="warning" icon={UserX}>
                     <p>
-                      {plural(f.unnamedCount, 'traveller')} not named yet{summary.nameFill?.slots.length && actions?.fillName ? ' : fill in the names above' : viewerIsSalesOwner ? ' : name them in the booking' : ''}. No ticket until named.
+                      {plural(f.unnamedCount, 'passenger')} not named yet{summary.nameFill?.slots.length && actions?.fillName ? ' : fill in the names above' : viewerIsSalesOwner ? ' : name them in the booking' : ''}. No ticket until named.
                     </p>
                   </Notice>
                 ) : null}

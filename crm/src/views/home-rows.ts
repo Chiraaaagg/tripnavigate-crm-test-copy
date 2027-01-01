@@ -32,6 +32,8 @@ export interface HomeRow {
   count: number;
   href: string;
   action: string;
+  /** The button opens one record, so it shows `action` as it is and never the count (homeRowButtonText). */
+  opensOne?: boolean;
   icon: LucideIcon;
 }
 
@@ -130,11 +132,11 @@ const ROW_BUTTON: Partial<Record<HomeRow['key'], readonly [string, string, strin
   flightDealsNotTaken: ['Open', 'task'],
   flightBookingChanged: ['Review', 'change'],
   flightChangesDecided: ['Open', 'decision'],
-  flightTravellersNamed: ['Open', 'traveller'],
+  flightTravellersNamed: ['Open', 'passenger'],
   flightReadyToFinish: ['Finish', 'ticket'],
   salesFlightChangesToDecide: ['Decide', 'change'],
-  salesTravellersToName: ['Name', 'traveller'],
-  visaApplicantsWaitingResult: ['Open', 'traveller'],
+  salesTravellersToName: ['Name', 'passenger'],
+  visaApplicantsWaitingResult: ['Open', 'passenger'],
   visaHandoverPending: ['Finish', 'handover'],
   visaTravellerChanged: ['Review', 'change'],
   salesVisaResultsToSee: ['Open', 'result'],
@@ -162,12 +164,12 @@ const WAITING_BUTTON: Record<string, readonly [string, string, string?]> = {
 
 /**
  * The words on a waiting row's button, named for the count. A row that opens
- * one record ("Open the deal", "Open the task", "Open the oldest") keeps its
+ * one record (`opensOne`: "Open Deal", "Open task", "Open oldest") keeps its
  * words: the count may cover more than that one record. A row with no entry
  * says "Open 3 waiting".
  */
-export function homeRowButtonText(row: Pick<HomeRow, 'key' | 'count' | 'href' | 'action' | 'label'>): string {
-  if (row.action.startsWith('Open the ')) return row.action;
+export function homeRowButtonText(row: Pick<HomeRow, 'key' | 'count' | 'href' | 'action' | 'label' | 'opensOne'>): string {
+  if (row.opensOne) return row.action;
   const path = row.href.split(/[?#]/)[0]!;
   const words = row.key === 'waitingForMe' && row.label !== HOME_ROW_LABEL.acrossRoles ? WAITING_BUTTON[path] : ROW_BUTTON[row.key];
   if (!words) return `Open ${plural(row.count, 'waiting', 'waiting')}`;
@@ -272,6 +274,7 @@ export function supplierPaymentRows(
       count: counts.purchaseReturned,
       href: paTaskHref(counts.purchaseReturnedTaskId),
       action: PA_HOME_TEXT.purchaseReturnedButton,
+      opensOne: true,
       icon: icons.returned,
     });
   }

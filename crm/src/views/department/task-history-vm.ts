@@ -114,7 +114,7 @@ function visaTitle(e: Event): string {
   if (kind === 'applied' && extra.clubSize && extra.clubSize > 1) return VISA_APPLIED_TOGETHER_TITLE.replace('{n}', String(extra.clubSize));
   const base = VISA_TASK_HISTORY_TITLE[kind];
   const method = kind === 'handover_set' && extra.method ? `: ${VISA_HANDOVER_LABEL[extra.method]}` : '';
-  return `${base}${method}${e.applicantSeq ? ` · traveller ${e.applicantSeq}` : ''}`;
+  return `${base}${method}${e.applicantSeq ? ` · passenger ${e.applicantSeq}` : ''}`;
 }
 
 /** Visa kinds whose note is a reason the reader may see (contract 11.1 History tab). */

@@ -19,7 +19,7 @@ describe('Deals list route wiring', () => {
     const element = Loading();
     expect(element.type).toBe(DealsListLoading);
     const html = renderToStaticMarkup(element);
-    expect(html).toContain('Loading deals…');
+    expect(html).toContain('Loading Deals…');
     expect(html.match(/<h1[\s>]/g)).toHaveLength(1);
   });
 
@@ -111,10 +111,10 @@ describe('DealsListScreen (Batch 1)', async () => {
 
   it('true pager: range of the total, previous and next keep the given addresses', () => {
     const out = html();
-    expect(out).toContain('51–51 of 107 deals');
+    expect(out).toContain('51–51 of 107 Deals');
     expect(out).toContain('href="/app/deals?page=1"');
     expect(out).toContain('href="/app/deals?page=3"');
-    expect(html({ pager: { from: 1, to: 1, total: null, previousHref: null, nextHref: null } })).toContain('1–1 of the deals you can see (total not known)');
+    expect(html({ pager: { from: 1, to: 1, total: null, previousHref: null, nextHref: null } })).toContain('1–1 of the Deals you can see (total not known)');
   });
 
   it('just the title: no line under it, no freshness line; the live refresh stays mounted but out of sight', () => {
@@ -147,8 +147,8 @@ describe('DealsListScreen (Batch 1)', async () => {
     expect(out).toContain('Synthetic Sales B');
     expect(out).toContain('Someone else');
     // The names-off hint lived on the freshness line, which is gone (declutter): nobody is told it on the list.
-    expect(out).not.toContain('Bitrix names are off');
-    expect(html({ namesSwitchable: true })).not.toContain('Bitrix names are off');
+    expect(out).not.toMatch(/Bitrix names (are )?off/);
+    expect(html({ namesSwitchable: true })).not.toMatch(/Bitrix names (are )?off/);
     expect(out).not.toMatch(/\sstyle="/);
     expect(out).not.toContain('₹');
   });

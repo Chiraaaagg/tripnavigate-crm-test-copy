@@ -340,10 +340,10 @@ const DEPT: Record<string, { viewer: ShellViewer; path: string; render: () => Re
         <IdProofCopyAlertsCard
           retryAction={previewCopyRetriedAction as unknown as B11Action}
           alerts={{
-            manualChecks: [{ jobId: 'cj000000-0000-4000-8000-000000000009', bitrixDealId: '50402', reasonText: null, readBackAttempts: 2, updatedAt: '2026-10-12T09:40:00.000Z', statusText: 'Check the Bitrix deal by hand: the CRM could not tell whether the file arrived.' }],
+            manualChecks: [{ jobId: 'cj000000-0000-4000-8000-000000000009', bitrixDealId: '50402', reasonText: null, readBackAttempts: 2, updatedAt: '2026-10-12T09:40:00.000Z', statusText: 'The CRM stopped after 5 tries. The Super Admin checks Bitrix and tries again.' }],
             stops: [
-            { stopId: 's1', jobId: 'j1', bitrixDealId: '50417', reasonText: 'Files that were on the Bitrix deal before are gone. Copying stopped for safety; the Super Admin must check Bitrix first.', openedAt: '2026-10-12T09:30:00.000Z', acknowledgedAt: null, open: true },
-            { stopId: 's0', jobId: 'j0', bitrixDealId: '50391', reasonText: 'Files that were on the Bitrix deal before are gone. Copying stopped for safety; the Super Admin must check Bitrix first.', openedAt: '2026-10-10T07:00:00.000Z', acknowledgedAt: '2026-10-10T11:00:00.000Z', open: false },
+            { stopId: 's1', jobId: 'j1', bitrixDealId: '50417', reasonText: 'Files on the Bitrix Deal are gone, so copying stopped. Super Admin must check Bitrix first.', openedAt: '2026-10-12T09:30:00.000Z', acknowledgedAt: null, open: true },
+            { stopId: 's0', jobId: 'j0', bitrixDealId: '50391', reasonText: 'Files on the Bitrix Deal are gone, so copying stopped. Super Admin must check Bitrix first.', openedAt: '2026-10-10T07:00:00.000Z', acknowledgedAt: '2026-10-10T11:00:00.000Z', open: false },
             ],
           }}
         />

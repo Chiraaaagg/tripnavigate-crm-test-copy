@@ -87,9 +87,9 @@ export function DirectPaymentDrawer({ batch, ctx, actions }: { batch: MoneyBatch
           onSubmit={(e) => {
             const errs: Record<string, string> = {};
             if (!mode) errs.mode = 'Choose how you paid.';
-            if (!paidOn) errs.paidOn = 'Enter the date you paid.';
+            if (!paidOn) errs.paidOn = 'Type the date you paid.';
             else if (paidOn > todayInIndia()) errs.paidOn = 'The date cannot be in the future.';
-            if (!proofId) errs.proof = 'Attach the payment proof first.';
+            if (!proofId) errs.proof = 'Upload the payment proof first.';
             setErrors(errs);
             const first = Object.keys(errs)[0];
             if (first) {

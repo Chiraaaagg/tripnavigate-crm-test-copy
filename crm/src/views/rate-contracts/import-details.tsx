@@ -161,7 +161,7 @@ export function RateSheetImportDetails({ sheet: x }: { sheet: RateSheetImportSum
         <p>Each contract stays a draft until another Manager approves it. An import never changes active contracts.</p>
       </Notice>
       {warnings.some(([, n]) => n > 0) ? (
-        <Notice tone="warning" title="Warnings to check">
+        <Notice tone="warning" title="Warnings to check (they do not stop the import)">
           <ul className="m-0 flex list-disc flex-col gap-0.5 pl-5">
             {warnings
               .filter(([, n]) => n > 0)

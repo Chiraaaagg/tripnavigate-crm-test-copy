@@ -342,7 +342,7 @@ describe('DealsListScreen with work filters', async () => {
     expect(out).toContain('data-slot="work-list-more"');
     expect(out).toContain(`href="${more.replace(/&/g, '&amp;')}"`);
     expect(out).toContain('Show more<span class="sr-only"> waiting Deals</span>');
-    expect(out).toContain('1 deal shown, longest waiting first');
+    expect(out).toContain('1 Deal shown, longest waiting first');
     expect(out).toContain('Order: longest waiting first');
     expect(out).not.toContain('data-slot="list-pager"');
     expect(out).not.toContain('Newest first');
@@ -356,12 +356,12 @@ describe('DealsListScreen with work filters', async () => {
     const out = html(props('returned', { rows: [], workList: { moreHref: null, startHref: null } }));
     expect(out).toContain(NOTHING_WAITING_TEXT);
     expect(out).toContain('No Deal is in Returned for you right now.');
-    expect(out).toContain('Show all deals');
+    expect(out).toContain('Show all Deals');
     expect(out).not.toContain('Nothing matches this filter');
   });
 
   it('a work list that did not load: All with one line, the chips still offered', () => {
-    const out = html(props('all', { notice: 'Drafts did not load. Showing all deals you can see instead. Reload to try again; nothing is affected.' }));
+    const out = html(props('all', { notice: 'Drafts did not load. Showing all Deals.' }));
     expect(out).toContain('data-slot="work-filter-notice"');
     expect(out).toContain('Drafts did not load.');
     expect(out).toMatch(/aria-current="page" data-filter="all"/);

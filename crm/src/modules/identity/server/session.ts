@@ -3,7 +3,7 @@ import { redirect } from 'next/navigation';
 import { cache } from 'react';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import type { ViewerAccess } from '@/modules/access/policy';
-import type { SessionStatus } from '../contracts';
+import { COMPANY_NOT_KNOWN, type SessionStatus } from '../contracts';
 import {
   type AuthSnapshot,
   ROUTES,
@@ -198,7 +198,7 @@ const decideStaff = cache(async (): Promise<StaffDecision> => {
     ...(sessionId ? { sessionId } : {}),
     memberships: memberships.map((m) => ({
       legalEntityId: m.legal_entity_id,
-      legalEntityName: entityById.get(m.legal_entity_id)?.legal_name ?? 'Company not known',
+      legalEntityName: entityById.get(m.legal_entity_id)?.legal_name ?? COMPANY_NOT_KNOWN,
       branchId: m.branch_id,
       branchName: branchById.get(m.branch_id)?.name ?? 'Branch not known',
       isHeadOffice: Boolean(branchById.get(m.branch_id)?.is_head_office),

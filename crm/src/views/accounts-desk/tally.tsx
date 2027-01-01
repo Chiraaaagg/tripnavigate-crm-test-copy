@@ -192,7 +192,7 @@ function ExceptionsLine({ daily }: { daily: TallyCsvView['daily'] }) {
       <p className="m-0 text-sm text-quiet">
         {owner?.set ? (
           <>
-            Exception owner: <strong className="text-ink">{owner.isYou ? 'you' : (owner.name ?? 'an Accounts colleague')}</strong>.
+            Problem owner: <strong className="text-ink">{owner.isYou ? 'you' : (owner.name ?? 'an Accounts colleague')}</strong>.
           </>
         ) : (
           <>No exception owner set: every Accounts person gets the exception notices.</>

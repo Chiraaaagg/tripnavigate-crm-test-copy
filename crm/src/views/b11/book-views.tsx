@@ -71,7 +71,7 @@ function OwnerLine({ ownerText }: { ownerText: string | null | undefined }) {
   if (ownerText === null) {
     return (
       <StatusBadge tone="warning" icon={Hourglass}>
-        Waiting for owner
+        Waiting for Sales owner
       </StatusBadge>
     );
   }

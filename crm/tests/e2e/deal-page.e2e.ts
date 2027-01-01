@@ -214,7 +214,7 @@ test.describe('Deal page: header (P-HEADER)', () => {
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Synthetic honeymoon, Andaman (6 nights)');
     // Line 1 of the record header: the way back, then the Deal reference.
     await expect(header.locator('p').first()).toContainText('BX-900420');
-    await expect(header).toContainText('Owner: You');
+    await expect(header).toContainText('Sales owner: You');
     await expect(header).not.toContainText(/Stage|Quote sent|From lead|BXL-700311|Details/);
     await expect(header.locator('details')).toHaveCount(0);
     await expect(header.getByRole('link', { name: 'BXL-700311' })).toHaveCount(0);
@@ -246,12 +246,12 @@ test.describe('Deal page: header (P-HEADER)', () => {
       await expect(pill.locator('svg[aria-hidden="true"]'), state).toHaveCount(1);
     }
     await open(page, 'ws-deal-state-waiting-owner-stale');
-    await expect(page.locator('[data-slot="deal-header"]')).not.toContainText('Owner:');
+    await expect(page.locator('[data-slot="deal-header"]')).not.toContainText(/Owner:/i);
     const late = page.getByRole('main').getByRole('note').filter({ hasText: 'Not updated from Bitrix for over a day' });
     await expect(late).toContainText('Check the stage in Bitrix before you rely on it.');
     await expect(late.locator('svg[aria-hidden="true"]')).toHaveCount(1);
     await open(page, 'deal-page-purchase-stale');
-    await expect(page.locator('[data-slot="deal-header"]')).toContainText('Owner: Synthetic Sales Delhi C');
+    await expect(page.locator('[data-slot="deal-header"]')).toContainText('Sales owner: Synthetic Sales Delhi C');
   });
 
   test('exactly one primary action per booking state (copy §16.3); none when the viewer does not act next', async ({ page }) => {
@@ -330,8 +330,20 @@ test.describe('Deal page: tabs (P-TABS)', () => {
     const overview = await (await page.request.get('/preview/ws-deal-sales')).text();
     expect(overview).toContain('id="deal-overview-heading"');
     expect(overview).not.toMatch(/deal-money-heading|deal-history-heading|deal-documents-heading/);
-    // A price reader's Overview shows at most the two money summary lines (R2); never the margin or a "Selling price" row.
-    expect(overview).not.toMatch(/estimatedMargin|Estimated margin|Selling price/);
+    // A price reader's Overview shows at most the two money summary lines (R2), worded "Selling price:" and "Dues:"
+    // (they were "Selling total:" and "Still to pay:"). Never the margin, and never a separate "Selling price" row or
+    // column: those have no colon, so they still fail here.
+    expect(overview).not.toMatch(/estimatedMargin|Estimated margin|Selling price(?!: )/);
+    await open(page, 'ws-deal-sales');
+    const summary = page.getByRole('main').locator('[data-slot="overview-money"]');
+    await expect(summary).toHaveCount(1);
+    await expect(summary.getByText(/^Selling price: /)).toHaveCount(1);
+    await expect(summary.getByText(/^Dues: /)).toHaveCount(1);
+    const inSummary = (await summary.innerText()).match(/selling price/gi) ?? [];
+    const onPage = (await page.getByRole('main').innerText()).match(/selling price/gi) ?? [];
+    expect(inSummary).toHaveLength(1);
+    expect(onPage, 'the selling price is named only in the money summary').toHaveLength(1);
+    expect(await page.getByRole('main').innerText()).not.toMatch(/margin/i);
   });
 
   test('Purchase and Sales without price access have no Money tab; Purchase has no Messages tab and no From lead', async ({ page }) => {
@@ -341,6 +353,9 @@ test.describe('Deal page: tabs (P-TABS)', () => {
     await expect(page.locator('[data-slot="deal-header"]')).not.toContainText('From lead');
     await open(page, 'ws-deal-noprice');
     await expect(page.getByRole('navigation', { name: 'Deal sections' }).getByRole('link')).toHaveText(['Overview', 'Services and tasks', 'Documents', 'Messages', 'History']);
+    // Without price access the Overview has no money summary at all.
+    await expect(page.locator('[data-slot="overview-money"]')).toHaveCount(0);
+    await expect(page.getByRole('main')).not.toContainText(/Selling price:|Dues:/);
   });
 
   test('old ?tab=quotations opens Documents, with no quotation or itinerary card (DC1)', async ({ page }) => {
@@ -472,7 +487,7 @@ test.describe('Deal page: money and proof per role', () => {
       await open(page, state);
       const main = page.getByRole('main');
       await expect(main, state).not.toContainText('₹');
-      await expect(main, state).not.toContainText(/estimated margin|selling|payment proof|proof the customer accepted/i);
+      await expect(main, state).not.toContainText(/estimated margin|selling|payment proof|proof the customer accepted|customer acceptance proof/i);
       await expect(main.locator('#hotel-booking'), state).toHaveCount(0);
       await expect(page.getByRole('navigation', { name: 'Deal sections' }).getByRole('link', { name: 'Money' }), state).toHaveCount(0);
       // The raw page source carries no amount either (nothing hidden only by CSS).
@@ -603,7 +618,7 @@ test.describe('Deal page: R2 tabs and actions', () => {
     const dialog = page.getByRole('dialog', { name: 'Report payment' });
     await expect(dialog).toBeVisible();
     await dialog.getByLabel('Amount (₹)').fill('5000');
-    await dialog.getByRole('button', { name: 'Send to Accounts' }).click();
+    await dialog.getByRole('button', { name: 'Report payment' }).click();
     const alert = dialog.getByRole('alert');
     await expect(alert).toBeVisible();
     await expect(alert).toBeFocused();

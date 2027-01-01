@@ -173,7 +173,7 @@ test('Accounts records a payment: the proof upload names the payment request, th
   await page.getByText('Record payment').first().click();
   const form = page.getByRole('form', { name: 'Record that this supplier was paid?' }).first();
   await form.getByLabel('Paid on').fill('2026-11-01');
-  await form.getByLabel(/Bank reference|Cheque number/).fill('SYNUTR0042');
+  await form.getByLabel('Reference or UTR').fill('SYNUTR0042');
   await form.getByLabel('Payment proof').setInputFiles(PDF);
   await form.getByRole('button', { name: 'Record payment' }).click();
   // The preview upload refuses a payment proof without its payment request id (as the server does).
@@ -249,7 +249,7 @@ test.describe('R3 Purchase queue pattern', () => {
   test('rows: one status badge plus one plain fact, the Next step words and one row button', async ({ page }) => {
     await open(page, 'pb-queue');
     const table = page.getByRole('table', { name: /tasks/ });
-    await expect(table.getByRole('columnheader')).toHaveText(['What', 'Dates', 'Approved budget', 'Status', 'Next step', 'Who', 'Deal']);
+    await expect(table.getByRole('columnheader')).toHaveText(['What', 'Dates', 'Budget', 'Status', 'Next step', 'Who', 'Deal']);
     const mine = table.getByRole('row').filter({ hasText: 'Synthetic Fort Retreat, Jaisalmer' });
     await expect(mine).toContainText(/6–\u2060?8\sNov\s2026/);
     await expect(mine).toContainText('2 nights · 4 rooms · 8 adults, 1 child');
@@ -269,8 +269,8 @@ test.describe('R3 Purchase queue pattern', () => {
     await open(page, 'pb-queue-manager');
     const main = page.locator('main');
     await expect(main).not.toContainText('Purchase colleagues take these tasks. You can follow progress here.');
-    // Issues batch 5 (QU5, contract 4.1): the Manager's tabs are New tasks · Completed · All.
-    await expect(main.getByRole('navigation', { name: 'Purchase task filters' }).getByRole('link')).toHaveText([/^New tasks/, /^Completed/, /^All/]);
+    // Issues batch 5 (QU5, contract 4.1): the Manager's tabs are New tasks · Done · All.
+    await expect(main.getByRole('navigation', { name: 'Purchase task filters' }).getByRole('link')).toHaveText([/^New tasks/, /^Done/, /^All/]);
     await expect(main.getByRole('link', { name: /^(Take|Open to take|Continue)/ })).toHaveCount(0);
   });
 });

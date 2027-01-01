@@ -412,9 +412,11 @@
       "deletes": []
     },
     "WORDS": {
-      "note": "Screen words (owner-approved word rules and word list of 1 January 2027; docs implementation/wording-2027-01-01/, word-list.md and build-slices.md, slice 2). Only displayed words change in the approved forms and the shared parts they import. One layout exception: src/views/flight/confirm-tickets.tsx shows the fare request number as small text beside the 'Use approved fares' button. Every field, step, validation, saved value and recovery behaviour stays.",
+      "note": "Screen words (owner-approved word rules and word list of 1 January 2027; docs implementation/wording-2027-01-01/, word-list.md and build-slices.md, slice 2). Only displayed words change in the approved forms and the shared parts they import. One layout exception: src/views/flight/confirm-tickets.tsx shows the fare request number as small text beside the 'Use approved fares' button. Every field, step, validation, saved value and recovery behaviour stays. When the result of a save is not known, a form says so (\"Save not confirmed\", \"Result not known\") and no longer says \"Not saved\" or \"Nothing was saved\" beside it; which result is unknown is decided by src/lib/unknown-outcome.ts from the code and message the server already returns.",
       "allow": [
         "src/components/ui/airport-combobox.tsx",
+        "src/components/ui/record-header.tsx",
+        "src/components/ui/save-status.tsx",
         "src/components/ui/search-combobox.tsx",
         "src/components/ui/status.tsx",
         "src/components/ui/stepper.tsx",
@@ -475,6 +477,7 @@
         "src/views/flight/history-tab.tsx",
         "src/views/flight/invoices.tsx",
         "src/views/flight/itinerary.tsx",
+        "src/views/flight/kit.tsx",
         "src/views/flight/labels.ts",
         "src/views/flight/money.tsx",
         "src/views/flight/name-fill.tsx",

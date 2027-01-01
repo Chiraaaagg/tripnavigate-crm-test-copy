@@ -151,7 +151,7 @@ test.describe('Deals work filters: lists', () => {
     await expect(main.locator('[data-slot="list-pager"]')).toHaveCount(0);
     const more = page.getByRole('navigation', { name: 'More waiting Deals' }).getByRole('link', { name: 'Show more waiting Deals' });
     await expect(more).toHaveAttribute('href', /^\/app\/deals\?filter=drafts&after=[A-Za-z0-9_-]+$/);
-    await expect(main).toContainText('6 deals shown, longest waiting first');
+    await expect(main).toContainText('6 Deals shown, longest waiting first');
     await expect(main.getByRole('link', { name: 'Back to first page' })).toHaveCount(0);
   });
 
@@ -166,13 +166,13 @@ test.describe('Deals work filters: lists', () => {
     await open(page, 'deals-work-empty');
     const status = page.getByRole('main').getByRole('status').filter({ hasText: 'Nothing waiting' });
     await expect(status).toContainText('No Deal is in Returned for you right now.');
-    await expect(status.getByRole('link', { name: 'Show all deals' })).toHaveAttribute('href', '/app/deals');
+    await expect(status.getByRole('link', { name: 'Show all Deals' })).toHaveAttribute('href', '/app/deals');
   });
 
   test('a work list that did not load: All with one line, the pager back', async ({ page }) => {
     await open(page, 'deals-work-failed');
     const main = page.getByRole('main');
-    await expect(main.locator('[data-slot="work-filter-notice"]')).toContainText('Drafts did not load. Showing all deals you can see instead.');
+    await expect(main.locator('[data-slot="work-filter-notice"]')).toContainText('Drafts did not load. Showing all Deals.');
     await expect(chipNav(page).locator('[aria-current="page"]')).toContainText('All');
     await expect(main.locator('[data-slot="list-pager"]')).toHaveCount(1);
   });

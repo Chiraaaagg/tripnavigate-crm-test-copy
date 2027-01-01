@@ -122,7 +122,7 @@ const FIELD_WORD: Record<string, string> = {
   nights: 'Nights',
   city: 'City',
   notes: 'Remarks',
-  note: 'Remarks',
+  note: 'Note',
   pax: 'Passengers',
   checkIn: 'Check-in',
   checkOut: 'Check-out',

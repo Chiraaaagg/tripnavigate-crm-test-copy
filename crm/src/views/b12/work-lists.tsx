@@ -377,7 +377,7 @@ export function WorkQuotationTable({ rows, id, caption }: { rows: WorkQuotationR
                 <span className="mt-0.5 block text-sm text-quiet">
                   {r.reference} · version {r.versionNo}
                   {/* DA-209: the owner is labelled, so it is not read as the customer or the creator. */}
-                  {r.ownerIsYou ? ' · Owner: you' : r.ownerName ? ` · Owner: ${r.ownerName}` : ''}
+                  {r.ownerIsYou ? ' · Sales owner: you' : r.ownerName ? ` · Sales owner: ${r.ownerName}` : ''}
                 </span>
                 {facts ? <span className="mt-0.5 block text-sm wrap-anywhere text-copy">{facts}</span> : null}
               </TableCell>
@@ -453,7 +453,7 @@ export function WorkItineraryTable({ rows, id, caption }: { rows: WorkItineraryR
               </Link>
               <span className="mt-0.5 block text-sm text-quiet">
                 {r.basisText}
-                {r.ownerName ? ` · Owner: ${r.ownerName === 'You' ? 'you' : r.ownerName}` : ''}
+                {r.ownerName ? ` · Sales owner: ${r.ownerName === 'You' ? 'you' : r.ownerName}` : ''}
               </span>
             </TableCell>
             <TableCell label="Status" className="align-top">

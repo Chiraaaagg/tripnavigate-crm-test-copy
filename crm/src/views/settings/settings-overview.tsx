@@ -51,7 +51,7 @@ export function SettingsOverviewView({ rows, tabs }: { rows: OverviewRowVM[]; ta
                     {row.label}
                   </Link>
                 </TableCell>
-                <TableCell label="State">
+                <TableCell label="Status">
                   {row.state.tone === 'none' ? (
                     <span className="text-quiet">
                       <span aria-hidden="true">—</span>

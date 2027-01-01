@@ -41,6 +41,21 @@ const STATUS_LOOK: Record<ImportStatus, { word: string; tone: StatusTone }> = {
   expired: { word: 'Out of date · check file again', tone: 'neutral' },
 };
 const FILE_MAX = '2 MB';
+const IMPORT_FIELD_ID = { file: 'import-file', branchId: 'import-branch' } as const;
+
+export interface ImportCheckProblem {
+  /** The field the problem belongs to: the one to mark and focus. */
+  field: keyof typeof IMPORT_FIELD_ID;
+  message: string;
+}
+
+/** What stops "Check file" before anything is sent, or null. */
+export function importCheckProblem(fileName: string | null, branchMissing: boolean): ImportCheckProblem | null {
+  if (!fileName) return { field: 'file', message: 'Choose the CSV file first.' };
+  if (!/\.csv$/i.test(fileName)) return { field: 'file', message: 'Use a CSV file (in Excel: File, Save As, CSV UTF-8).' };
+  if (branchMissing) return { field: 'branchId', message: 'Choose the branch the customers belong to, or Whole company.' };
+  return null;
+}
 
 export function ImportView({
   kind,
@@ -71,7 +86,7 @@ export function ImportView({
   const w = KIND_WORD[kind];
   const [validateState, validateAction] = useB11Action(actions.validate);
   const [checking, startCheck] = useTransition();
-  const [local, setLocal] = useState<string | null>(null);
+  const [local, setLocal] = useState<ImportCheckProblem | null>(null);
   const [applying, setApplying] = useState(!!previewApply);
   const [applyText, setApplyText] = useState<string | null>(null);
   const fromAction = validateState?.ok ? ((validateState as { data?: { summary?: ImportSummaryView } }).data?.summary ?? null) : null;
@@ -82,19 +97,10 @@ export function ImportView({
   const onCheck = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const file = (e.currentTarget.elements.namedItem('file') as HTMLInputElement | null)?.files?.[0];
-    if (!file) {
-      setLocal('Choose the CSV file first.');
-      requestAnimationFrame(() => document.getElementById('import-file')?.focus());
-      return;
-    }
-    if (!/\.csv$/i.test(file.name)) {
-      setLocal('Use a CSV file (in Excel: File, Save As, CSV UTF-8).');
-      requestAnimationFrame(() => document.getElementById('import-file')?.focus());
-      return;
-    }
-    if (kind === 'customer' && branchChoice && !branch) {
-      setLocal('Choose the branch the customers belong to, or Whole company.');
-      requestAnimationFrame(() => document.getElementById('import-branch')?.focus());
+    const problem = importCheckProblem(file?.name ?? null, kind === 'customer' && !!branchChoice && !branch);
+    if (problem) {
+      setLocal(problem);
+      requestAnimationFrame(() => document.getElementById(IMPORT_FIELD_ID[problem.field])?.focus());
       return;
     }
     setLocal(null);
@@ -118,10 +124,10 @@ export function ImportView({
         <CardBody>
           <form onSubmit={onCheck} noValidate aria-label={`Check ${w.one} file`} className="flex flex-col gap-3">
             <ResultBox
-              result={local ? ({ ok: false, code: 'invalid_input', message: local, fields: [local.startsWith('Choose the customers') ? 'branchId' : 'file'] } as UiResult) : validateState && !validateState.ok ? validateState : null}
+              result={local ? ({ ok: false, code: 'invalid_input', message: local.message, fields: [local.field] } as UiResult) : validateState && !validateState.ok ? validateState : null}
               fields={[
-                { field: 'file', id: 'import-file', label: 'CSV file' },
-                { field: 'branchId', id: 'import-branch', label: 'Branch' },
+                { field: 'file', id: IMPORT_FIELD_ID.file, label: 'CSV file' },
+                { field: 'branchId', id: IMPORT_FIELD_ID.branchId, label: 'Branch' },
               ]}
             />
             <input type="hidden" name="kind" value={kind} />

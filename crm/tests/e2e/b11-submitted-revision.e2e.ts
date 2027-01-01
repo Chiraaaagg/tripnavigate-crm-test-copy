@@ -108,7 +108,7 @@ test.describe('B1.1 revision (fix a returned booking)', () => {
     await expect(page.locator('main').getByRole('button', { name: /^Remove / }).first()).toBeVisible();
     await open(page, 'bookform-revision--stay');
     const main = page.locator('main');
-    await expect(main).toContainText('While fixing a returned booking you can change services but not add or remove them.');
+    await expect(main).toContainText('In a returned booking you can change services but not add or remove them.');
     await expect(main.getByRole('button', { name: /^Remove / })).toHaveCount(0);
     await expect(main.getByRole('group', { name: 'Choose services' }).locator('button[aria-pressed="false"]:not([disabled])')).toHaveCount(0);
   });
@@ -120,7 +120,7 @@ test.describe('B1.1 revision (fix a returned booking)', () => {
       await expect(section.getByRole('radio', { name: label })).toHaveCount(1);
     }
     await expect(section.getByRole('radio', { name: /Change the customer will notice/ })).toHaveAccessibleDescription(/Upload the customer’s acceptance of the changed booking/);
-    await expect(section).toContainText('Changed since version 1: 2 fields.');
+    await expect(section).toContainText('Changed since version 1: 2 fields, each marked “Was:”.');
   });
 
   test('a weaker change type than the changes allow is refused in words', async ({ page }) => {

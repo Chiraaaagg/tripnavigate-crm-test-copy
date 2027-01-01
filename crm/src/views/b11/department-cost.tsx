@@ -381,7 +381,7 @@ export function AccountsExpensesView({
 }) {
   return (
     <div className="font-sans text-base text-copy">
-      <PageHeader eyebrow="Accounts" title="Department costs" description={EXPENSE_TEXT.callout} />
+      <PageHeader eyebrow="Accounts" title="Desk costs" description={EXPENSE_TEXT.callout} />
       <Tabs label="Cost filters" items={(Object.keys(EXPENSE_FILTER_LABEL) as AccountsExpenseFilter[]).map((f) => ({ href: hrefs[f], label: EXPENSE_FILTER_LABEL[f], current: f === filter, count: f === filter ? page.totalCount : undefined }))} className="mb-4" />
       {page.items.length === 0 ? (
         <div className="rounded-card border border-line bg-card shadow-card">

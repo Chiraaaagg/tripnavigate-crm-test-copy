@@ -96,7 +96,7 @@ test.describe('B1.2 traveller identity proof', () => {
     await open(page, 'b11-submitted-sales');
     const card = page.getByRole('region', { name: 'Passenger ID proofs' });
     await expect(card).toContainText('ID proof needed for Sample Traveller B');
-    await expect(card).not.toContainText('before you can submit');
+    await expect(card).not.toContainText(/before you (can )?submit/i);
     await expect(card.getByRole('form', { name: 'Upload ID proof for Sample Traveller B' })).toBeVisible();
   });
 

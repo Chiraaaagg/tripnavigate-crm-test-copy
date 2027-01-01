@@ -173,11 +173,12 @@ test.describe('B1.1 Visa & Passport desk (now the Visa build screens)', () => {
   test('approved: handover pending; rejected: Apply again; completed: closed', async ({ page }) => {
     // Was: "Record documents returned" / "Record that the customer was informed" / "This applicant is closed." (old steps).
     await open(page, 'b11-visa-task-issued');
-    await expect(page.locator('main')).toContainText('Handover pending');
+    await expect(page.locator('main')).toContainText('Handover not done');
     await open(page, 'b11-visa-task-refused');
     await expect(page.locator('main').getByRole('button', { name: /Apply again/ }).first()).toBeVisible();
     await open(page, 'b11-visa-task-returned');
-    await expect(page.locator('main')).toContainText('Completed');
+    // The status chip of the task itself: a finished step also says "Done".
+    await expect(page.locator('[data-slot="record-header"] [data-slot="status-badge"]')).toHaveText(/^Task status:\s*Done$/);
   });
 
   test('a company-paid fee is a cost, never a payment', async ({ page }) => {

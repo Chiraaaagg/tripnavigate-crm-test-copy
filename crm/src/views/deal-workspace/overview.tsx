@@ -124,7 +124,7 @@ export function DealOverviewTab({ overview }: { overview: DealOverviewVM }) {
             ) : (
               <SummaryRow label="Source">
                 <span className="wrap-anywhere" data-slot="overview-bitrix">
-                  Test record (not from Bitrix)
+                  Test record
                   {leadLink ? (
                     <>
                       {' '}

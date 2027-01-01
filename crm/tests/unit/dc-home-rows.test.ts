@@ -249,9 +249,11 @@ describe('purchaseChangeRows (purchase_home_counts; issues batch 2, PU2 item 21)
   it('"Checks before travel due" opens the earliest task at the pre-tour card, else my Purchase tasks on the chip', () => {
     const rows = purchaseChangeRows({ purchaseBookingChanged: 0, purchaseBookingChangedTaskId: null, purchasePretourDue: 2, purchasePretourTaskId: T1 }, purchase);
     expect(shape(rows)).toEqual([['purchasePretourDue', 'Checks before travel due', 2, `/app/purchase/${T1}?tab=work#work-pretour`]]);
-    expect(rows.map(homeRowButtonText)).toEqual(['Open the task']);
+    expect(rows.map(homeRowButtonText)).toEqual(['Open task']);
     const mine = purchaseChangeRows({ purchaseBookingChanged: 0, purchaseBookingChangedTaskId: null, purchasePretourDue: 1, purchasePretourTaskId: null }, purchase);
     expect(shape(mine)).toEqual([['purchasePretourDue', 'Checks before travel due', 1, '/app/purchase?show=mine&chip=pretour']]);
+    // Without one task behind the row, the button is named for the count.
+    expect(mine.map(homeRowButtonText)).toEqual(['Open 1 task']);
   });
 
   it('hidden at 0, at null and on an older read without the keys; the booking-changed row is unchanged beside it', () => {

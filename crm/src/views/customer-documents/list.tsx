@@ -87,7 +87,7 @@ export function DocumentsListView({
     <div className="flex flex-col gap-5 font-sans">
       <PageHeader
         eyebrow="Accounts"
-        title="Customer documents"
+        title="Bills"
         description={
           manager
             ? `Released bills of ${viewer.branchNames.join(', ') || 'your branches'} to view. Only Accounts releases, replaces and cancels them.`
@@ -395,7 +395,7 @@ function DocRowView({ d, manager, release }: { d: DocListRow; manager: boolean; 
 export function DocumentsListLoading() {
   return (
     <div className="flex flex-col gap-4 font-sans">
-      <h1 className="sr-only">Customer documents</h1>
+      <h1 className="sr-only">Bills</h1>
       <p role="status" aria-live="polite" className="m-0 text-sm font-medium text-quiet">
         Loading customer documents…
       </p>
@@ -417,7 +417,7 @@ export function DocumentsListLoading() {
 export function DocumentsNoAccess() {
   return (
     <div className="font-sans">
-      <PageHeader title="Customer documents" />
+      <PageHeader title="Bills" />
       <Card>
         <CardBody>
           <p className="m-0">Bills are for Accounts and Managers. Ask your Super Admin for access.</p>

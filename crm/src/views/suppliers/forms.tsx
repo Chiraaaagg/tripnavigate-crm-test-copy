@@ -11,6 +11,7 @@ import { Notice } from '@/components/ui/notice';
 import { SearchCombobox } from '@/components/ui/search-combobox';
 import { Select } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
+import { refusalTitle } from '@/lib/unknown-outcome';
 import type { DecisionAction } from '@/views/accounts/supplier-forms';
 import { DeskDialog, DeskResultLine, refusalMessage, useDeskCommand, useRefusedControl, type DeskResult } from '@/views/accounts-desk/desk-kit';
 import { duplicateText, KIND_LABEL, SERVICE_LABEL } from './labels';
@@ -215,7 +216,7 @@ export function SupplierDetailsForm({
     <form ref={setForm} noValidate onSubmit={onSubmit} aria-label={mode === 'create' ? 'Add supplier' : `Edit ${supplier?.name ?? 'supplier'}`} className="flex flex-col gap-4">
       {refused ? (
         <div id={summaryId}>
-          <ErrorSummary title="Nothing was saved" description={refusalMessage(refused)} focusOnMount={!target} items={target ? [{ fieldId: target.id, text: `Check: ${target.label}` }] : []}>
+          <ErrorSummary title={refusalTitle(refused, 'Nothing was saved')} description={refusalMessage(refused)} focusOnMount={!target} items={target ? [{ fieldId: target.id, text: `Check: ${target.label}` }] : []}>
             <p className="m-0 mt-[0.25rem] text-sm">What you typed is still here.</p>
           </ErrorSummary>
         </div>
@@ -303,7 +304,7 @@ export function SupplierDetailsForm({
           <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
             {textField('contactName', 'Contact person', { maxLength: 120, optional: true })}
             {textField('contactPhone', 'Phone', { maxLength: 40, optional: true, inputMode: 'tel' })}
-            {textField('contactEmail', 'E-mail', { maxLength: 254, optional: true, inputMode: 'email' })}
+            {textField('contactEmail', 'Email', { maxLength: 254, optional: true, inputMode: 'email' })}
           </div>
         </fieldset>
       ) : (
@@ -409,7 +410,7 @@ export function ContactDialog({
               <Field htmlFor={`${base}-phone`} label="Phone" optional>
                 <Input id={`${base}-phone`} name="phone" defaultValue={contact?.phone ?? ''} maxLength={40} inputMode="tel" autoComplete="off" />
               </Field>
-              <Field htmlFor={`${base}-email`} label="E-mail" optional>
+              <Field htmlFor={`${base}-email`} label="Email" optional>
                 <Input id={`${base}-email`} name="email" defaultValue={contact?.email ?? ''} maxLength={254} type="email" autoComplete="off" />
               </Field>
               <PrimaryChoice id={`${base}-isPrimary`} initial={contact?.isPrimary ?? !hasPrimary} lockedOn={!!contact?.isPrimary} />

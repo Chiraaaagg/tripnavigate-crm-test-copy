@@ -138,12 +138,12 @@ export function AccountsSettingsView({
                 <ActionSwitchRow
                   id={`acc-${e.entityId}-documents`}
                   rowKey="customer_documents"
-                  name="Customer documents"
-                  changeName={`Customer documents for ${e.entityName}`}
+                  name="Customer bills"
+                  changeName={`Customer bills for ${e.entityName}`}
                   effect="Accounts drafts and releases bills. Sales owners and Managers download them."
                   more={<p className="m-0">Keep off until the company’s CA confirms document names and numbering.</p>}
                   state={onOffState(e.customerDocumentsEnabled)}
-                  change={switchChange(`Customer documents for ${e.entityName}`, e.customerDocumentsEnabled ?? null, actions.setCustomerDocuments, e.entityId, {
+                  change={switchChange(`Customer bills for ${e.entityName}`, e.customerDocumentsEnabled ?? null, actions.setCustomerDocuments, e.entityId, {
                     on: 'Accounts can draft and release Advance Invoices, Invoices and Credit Notes. Keep it off until the CA confirms the names and numbering.',
                     off: 'No new bills are drafted or released, and released bills stay.',
                   })}
@@ -232,7 +232,7 @@ function OwnerRow({ entity, action, preview }: { entity: AccountsCompanySettings
         </div>
         <div className="flex shrink-0 flex-wrap items-center gap-3 sm:justify-end">
           <span id={`${id}-state`}>
-            {current ? <Status kind="on" label={current.name} srPrefix="Exception owner: " /> : <Status kind="off" label="Nobody · all Accounts staff are told" srPrefix="Exception owner: " />}
+            {current ? <Status kind="on" label={current.name} srPrefix="Problem owner: " /> : <Status kind="off" label="Nobody · all Accounts staff are told" srPrefix="Problem owner: " />}
           </span>
           <ExistingActionChange
             title={`Problem owner for ${entity.entityName}`}

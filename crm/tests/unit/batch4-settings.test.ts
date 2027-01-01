@@ -118,7 +118,7 @@ describe('Visa count (DA-258, lead rulings: shown first, not enforced; confirm d
   it('counts, zero, skipped, unreadable', () => {
     expect(visaPreviewModel({ switchState: 'off', wouldCreate: 3, skipped: 1, deals: 2 })).toEqual({
       state: 'counted', wouldCreate: 3, skipped: 1, deals: 2, canConfirm: true,
-      lines: ['Switching on now makes 3 Visa and passport tasks on 2 deals. Each sold service with no task gets one.', '1 services on removed or lost Deals get no task.'],
+      lines: ['Switching on now makes 3 Visa and passport tasks on 2 Deals. Each sold service with no task gets one.', '1 services on removed or lost Deals get no task.'],
     });
     expect(visaPreviewModel({ switchState: 'off', wouldCreate: 0, skipped: 0, deals: 0 }).lines).toEqual(['Switching on now makes no tasks, as no sold visa or passport service is waiting.']);
     for (const load of [null, 'not_installed', 'error'] as const) expect(visaPreviewModel(load)).toMatchObject({ state: 'uncounted', canConfirm: false });

@@ -58,16 +58,16 @@ accessibilitySuite('B1.2 quotations: accessibility', STATES);
 cspSuite('B1.2 quotations: production style policy', STATES);
 
 test.describe('B1.2 quotations: forms (stand-in actions)', () => {
-  test('draft: nothing red until "Check and mark ready"; the server not-ready list then links into the closed part and focuses the field', async ({ page }) => {
+  test('draft: nothing red until "Mark ready"; the server not-ready list then links into the closed part and focuses the field', async ({ page }) => {
     await open(page, 'b12-quote-draft');
     const main = page.locator('main');
     await expect(main).not.toContainText('To finish (');
     await expect(main.locator('[data-slot="page-error-summary"]')).toHaveCount(0);
     // Warnings never block; the internal ones carry an "Internal" tag (price readers only).
-    await expect(main.getByRole('link', { name: /Worth checking: The line prices do not add up to the quoted total/ })).toBeVisible();
+    await expect(main.getByRole('link', { name: /Worth checking: Line prices do not add up to the quoted total/ })).toBeVisible();
     for (const id of ['details', 'contact', 'services', 'narrative', 'money', 'plan']) await expect(page.locator(`section#${id}`)).toHaveCount(1);
     // Enabled (keyboard and screen readers can always press it); the database still decides (stand-in answers not_ready).
-    await main.getByRole('button', { name: 'Check and mark ready' }).click();
+    await main.getByRole('button', { name: 'Mark ready' }).click();
     const summary = page.locator('#quote-check-summary');
     await expect(summary).toBeFocused();
     await expect(summary).not.toHaveAttribute('role', 'alert');
@@ -88,7 +88,7 @@ test.describe('B1.2 quotations: forms (stand-in actions)', () => {
     const destination = page.locator('#q-details-destination');
     await destination.fill('Ubud only');
     await expect(page.locator('section#details')).toContainText('Not saved yet');
-    await page.getByRole('button', { name: 'Save trip and travellers' }).click();
+    await page.getByRole('button', { name: 'Save trip and passengers' }).click();
     const alert = page.locator('section#details').getByRole('alert');
     await expect(alert).toContainText('Some details are missing or not valid.');
     await expect(alert.getByRole('link', { name: 'End date: on or after the start' })).toHaveAttribute('href', '#q-details-tripEnd');
@@ -170,10 +170,10 @@ test.describe('B1.2 quotations: read-only states', () => {
     await open(page, 'b12-quote-sent');
     const main = page.locator('main');
     await expect(main).toContainText('Quotation status: Shared with customer');
-    await expect(main).toContainText('Owner: Synthetic Sales Jodhpur');
+    await expect(main).toContainText('Sales owner: Synthetic Sales Jodhpur');
     await expect(main).toContainText('Next: wait for the customer’s written answer (valid until 19 Oct 2026)');
     await pillsHaveIconAndWord(page);
-    await expect(main.getByRole('list', { name: 'Versions of this quotation' })).toContainText('Replaced by a newer version · cannot be accepted');
+    await expect(main.getByRole('list', { name: 'Versions of this quotation' })).toContainText('Old version · cannot be accepted');
   });
 
   test('money: unit words, typed total, GST as applicable with no amount, mismatch only as a warning', async ({ page }) => {
@@ -258,7 +258,7 @@ test.describe('B1.2 quotations: read-only states', () => {
     await expect(placeholders(doc)).toHaveCount(1);
     await expect(placeholders(doc)).toHaveText(['Room type']);
     await expect(doc).toContainText('₹68,100 per person');
-    await expect(doc).toContainText('total for 3 passengers');
+    await expect(doc).toContainText('total for 3 travellers');
     await expect(doc).toContainText('GST as applicable. Quotation — not a tax invoice.');
     await expect(doc).toContainText('₹2,04,300');
     for (const word of [/cost/i, /margin/i, /supplier/i, /budget/i]) await expect(doc).not.toContainText(word);
@@ -318,9 +318,9 @@ test.describe('Batch 2 quotation: one primary per state, focus and guard', () =>
     }
   });
 
-  test('Check and mark ready succeeds: the page says so', async ({ page }) => {
+  test('Mark ready succeeds: the page says so', async ({ page }) => {
     await open(page, 'b2-quote-draft-saving');
-    await page.locator('main').getByRole('button', { name: 'Check and mark ready' }).click();
+    await page.locator('main').getByRole('button', { name: 'Mark ready' }).click();
     await expect(page.locator('main').getByRole('status').filter({ hasText: 'Marked ready to share.' })).toBeVisible();
   });
 
@@ -364,7 +364,7 @@ test.describe('Batch 2 quotation editor (QU-02..QU-05)', () => {
     const toggle = page.locator('section#details').getByRole('button', { name: /1\. Trip/ });
     await toggle.click({ force: true });
     await expect(page.locator('#details-body')).toBeVisible();
-    await main.getByRole('button', { name: 'Check and mark ready' }).click();
+    await main.getByRole('button', { name: 'Mark ready' }).click();
     const summary = page.locator('#quote-check-summary');
     await expect(summary).toBeFocused();
     await expect(summary.getByRole('listitem').first()).toHaveText('Trip: changes not saved yet');
@@ -392,7 +392,7 @@ test.describe('Batch 2 quotation editor (QU-02..QU-05)', () => {
     await open(page, 'b12-quote-draft');
     await page.locator('section#money').getByRole('button', { name: /5\. Prices/ }).click();
     const internal = page.getByRole('group', { name: 'Internal — never printed, not on the customer copy' }).first();
-    await expect(internal.getByLabel(/Our cost ₹ \(internal\)/)).toBeVisible();
+    await expect(internal.getByLabel(/^Cost ₹ \(internal\)/)).toBeVisible();
     await expect(internal.getByLabel(/Remark \(internal\)/)).toBeVisible();
   });
 
@@ -433,7 +433,7 @@ test.describe('Batch 2 quotation editor (QU-02..QU-05)', () => {
     await expect(main.locator('[data-slot="quote-share-line"]')).toContainText('Version 2 marked as shared by WhatsApp on 12 Oct 2026.');
     await open(page, 'r2-quote-copy-draft');
     await expect(main.getByRole('button', { name: 'Mark as shared' })).toHaveCount(0);
-    await expect(main.locator('[data-slot="quote-share-line"]')).toContainText('Not ready to share yet. Press “Check and mark ready” on the quotation first');
+    await expect(main.locator('[data-slot="quote-share-line"]')).toContainText('Not ready to share. Press “Mark ready” on the quotation first');
     // Only the document is printed: no app frame, header, switch or checks.
     await page.emulateMedia({ media: 'print' });
     await expect(page.locator('#quote-document')).toBeVisible();

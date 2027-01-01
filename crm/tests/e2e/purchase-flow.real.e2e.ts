@@ -865,7 +865,7 @@ test.describe('Purchase department: real end-to-end flow (Purchase build, declut
         await dlg.getByLabel('Paid on').fill(istToday());
         await dlg.getByLabel('How it was paid').selectOption({ label: 'Bank transfer' });
         await dlg.getByLabel('Reference').fill(`UTRPM${stamp}`);
-        await dlg.getByLabel('Proof of payment').setInputFiles(pdf('payment-proof'));
+        await dlg.getByLabel('Payment proof').setInputFiles(pdf('payment-proof'));
         await dlg.getByRole('button', { name: 'Save payment' }).click();
         await expect(dlg.getByRole('status')).toContainText('Payment recorded.', { timeout: 30_000 });
         await noLeakOnPage(page, 'Payments made drawer after save');

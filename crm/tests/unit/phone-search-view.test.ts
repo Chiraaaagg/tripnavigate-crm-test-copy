@@ -99,10 +99,10 @@ describe('words the screens use (contract section 9, exact)', () => {
 
   it('lists: LS-1 On, today\'s hint Off; the views read the one source', () => {
     expect(P.listHint('deals')).toBe(
-      'Search deals by reference, Bitrix number, Customer and trip, or full mobile number. Not by email.',
+      'Search Deals by reference, Bitrix number, Customer and trip, or full mobile number. Not by email.',
     );
     expect(VIEW_SEARCH_TEXT).toBe(SEARCH_TEXT);
-    expect(SEARCH_TEXT.hint('leads')).toBe('Search leads by reference, Bitrix number, or Customer and trip. Not by phone or email.');
+    expect(SEARCH_TEXT.hint('leads')).toBe('Search Leads by reference, Bitrix number, or Customer and trip. Not by phone or email.');
     expect(SEARCH_TEXT.placeholder).toBe('Customer or BX number');
   });
 
@@ -116,7 +116,7 @@ describe('words the screens use (contract section 9, exact)', () => {
       '3 matches by mobile number.',
       'Showing the first 20 matches by mobile number.',
     ]);
-    expect(P.noResultsTitle('deals')).toBe('No deal you can see has this mobile number.');
+    expect(P.noResultsTitle('deals')).toBe('No Deal you can see has this mobile number.');
     expect(P.noResultsTitleFind).toBe('Nothing you can see has this mobile number.');
     expect(P.noResultsBody).toBe(
       'Checks the full number in bookings, WhatsApp contacts and Bitrix Leads.',

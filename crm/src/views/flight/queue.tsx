@@ -7,6 +7,7 @@ import { QueueToolbar, type QueueChip } from '@/components/ui/queue-toolbar';
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { dateRangeText, plural } from '@/lib/format';
 import { parseTab } from '@/lib/parse-tab';
+import { flightStatusWords } from '@/modules/flight/status';
 import type { DecisionAction } from '../accounts/supplier-forms';
 import { QueueNothingMatches, QueueRowButton } from '../department/queue-parts';
 import {
@@ -34,7 +35,7 @@ import type { FlightQueueGroup, FlightQueueView } from './types';
  * Flight queue (contract 9.1 / 11.1; UX redesign R3, C2): one row per Deal,
  * in the shared work-queue pattern (design plan 1.2): pill tabs Not taken ·
  * Mine · All with counts, one toolbar row (search, filter chips, sort), rows
- * What · Dates · Approved budget · Status · Next step · Who · Deal, and one
+ * What · Dates · Budget · Status · Next step · Who · Deal, and one
  * row button when the viewer can act. A Deal with two or more flights keeps
  * its native disclosure ("Show N flights"). Everything filters, searches and
  * sorts the rows the database already returned (flight_queue under the
@@ -206,7 +207,7 @@ export function FlightQueuePage({
   const filtered = !!(m.q || m.only);
   return (
     <div className="font-sans text-base text-copy">
-      <PageHeader eyebrow="Flight tasks" title="Flight tasks" />
+      <PageHeader eyebrow="Flight" title="Flight tasks" />
       <QueueShowTabs basePath={base} show={m.current} canTakeTasks={canTakeTasks} counts={m.counts} label="Flight task filters" keep={{ q: m.q, sort: m.sort }} variant="pill" />
       <QueueToolbar
         action={base}
@@ -235,7 +236,7 @@ export function FlightQueuePage({
               <TableRow className="hover:bg-transparent">
                 <TableHead>What</TableHead>
                 <TableHead>Dates</TableHead>
-                <TableHead numeric>Approved budget</TableHead>
+                <TableHead numeric>Budget</TableHead>
                 <TableHead data-tour="queue-status" data-tour-fallback="queue-first-row">Status</TableHead>
                 <TableHead data-tour="queue-next-step" data-tour-fallback="queue-first-row">
                   Next step
@@ -291,7 +292,7 @@ function FlightRow({
                       {f.route}
                     </Link>
                     <span className="block text-quiet">
-                      {f.firstDate ? shortDate(f.firstDate) : 'Date not typed yet'} · {f.status.required > 0 ? `${f.status.confirmed} of ${f.status.required} tickets` : f.status.text}
+                      {f.firstDate ? shortDate(f.firstDate) : 'Date not typed yet'} · {f.status.required > 0 ? `${f.status.confirmed} of ${f.status.required} tickets` : flightStatusWords(f.status)}
                     </span>
                   </li>
                 ))}
@@ -304,7 +305,7 @@ function FlightRow({
       </TableCell>
       <TableCell label="Dates" className="align-top">
         <span className="block whitespace-nowrap">{from ? dateRangeText(from, to) : onlyScreenshots ? 'From screenshot' : 'Date not typed yet'}</span>
-        {typeof g.travellerCount === 'number' ? <span className="block text-sm text-quiet">{plural(g.travellerCount, 'traveller')}</span> : null}
+        {typeof g.travellerCount === 'number' ? <span className="block text-sm text-quiet">{plural(g.travellerCount, 'passenger')}</span> : null}
       </TableCell>
       <TableCell label="Budget" numeric className="align-top whitespace-nowrap">
         {budgetText(g.budgetPaise)}

@@ -130,9 +130,9 @@ describe('phone texts (T-U-8, contract section 9)', () => {
     expect(t.findHint).toBe('Reference, Bitrix number, customer and trip, or a full mobile number.');
     expect(t.findKeys).toBe('Arrow keys move, Enter opens.');
     expect(t.listHint('deals')).toBe(
-      'Search deals by reference, Bitrix number, Customer and trip, or full mobile number. Not by email.',
+      'Search Deals by reference, Bitrix number, Customer and trip, or full mobile number. Not by email.',
     );
-    expect(t.listHint('leads')).toContain('Search leads by reference, Bitrix number');
+    expect(t.listHint('leads')).toContain('Search Leads by reference, Bitrix number');
     expect(t.incomplete).toBe('Type the full 10-digit mobile number.');
     expect(t.invalid).toBe('This is not a 10-digit Indian mobile number. Check the digits.');
     expect(t.matched).toBe('Matched by mobile number');
@@ -141,8 +141,8 @@ describe('phone texts (T-U-8, contract section 9)', () => {
     expect(t.found(1, false)).toBe('1 match by mobile number.');
     expect(t.found(4, false)).toBe('4 matches by mobile number.');
     expect(t.found(20, true)).toBe('Showing the first 20 matches by mobile number.');
-    expect(t.noResultsTitle('deals')).toBe('No deal you can see has this mobile number.');
-    expect(t.noResultsTitle('leads')).toBe('No lead you can see has this mobile number.');
+    expect(t.noResultsTitle('deals')).toBe('No Deal you can see has this mobile number.');
+    expect(t.noResultsTitle('leads')).toBe('No Lead you can see has this mobile number.');
     expect(t.noResultsTitleFind).toBe('Nothing you can see has this mobile number.');
     expect(t.noResultsBody).toBe(
       'Checks the full number in bookings, WhatsApp contacts and Bitrix Leads.',
@@ -162,7 +162,7 @@ describe('phone texts (T-U-8, contract section 9)', () => {
     expect(searchMessage('lead', 'too_short')).toBe(SEARCH_TEXT.tooShort);
     expect(searchMessage('deal', 'unexpected')).toBe(SEARCH_TEXT.failed);
     expect(SEARCH_TEXT.hint('deals')).toBe(
-      'Search deals by reference, Bitrix number, or Customer and trip. Not by phone or email.',
+      'Search Deals by reference, Bitrix number, or Customer and trip. Not by phone or email.',
     );
     expect(SEARCH_TEXT.placeholder).toBe('Customer or BX number');
   });
@@ -175,7 +175,7 @@ describe('Settings › Features: the phone_search switch row (contract section 9
     expect(WORKFLOW_SWITCH_KEYS.indexOf('phone_search')).toBe(6);
     expect(SWITCH_WORDS.phone_search.title).toBe('Search by mobile');
     expect(SWITCH_WORDS.phone_search.on).toBe(
-      "Staff can find a Deal or Lead by full 10-digit mobile number. They get only records they can open, 30 searches an hour.",
+      "Staff can find a Deal or Lead by full 10-digit mobile number. They get only records they can open, and the number never shows. Lead numbers are checked in Bitrix, read only. Each person gets 30 searches an hour.",
     );
     expect(SWITCH_WORDS.phone_search.off).toBe('Search works by reference, Bitrix number and Customer and trip only.');
     expect(WORKFLOW_SETTING_LABEL.phone_search.title).toBe(SWITCH_WORDS.phone_search.title);

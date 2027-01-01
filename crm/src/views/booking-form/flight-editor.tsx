@@ -11,6 +11,7 @@ import { Input } from '@/components/ui/input';
 import { MoneyInput } from '@/components/ui/money-input';
 import { SegmentedControl } from '@/components/ui/segmented-control';
 import { SuggestMultiSelect, type SuggestItem } from '@/components/ui/suggest-multiselect';
+import { isUnknownOutcome } from '@/lib/unknown-outcome';
 import {
   FLIGHT_PREFERENCE_SUGGESTIONS,
   REQUEST_ITEMS_MAX,
@@ -273,7 +274,7 @@ export function FlightEditor({ env, start }: { env: EditorEnv; start: FlightEdit
         fd.set('fileId', fileId);
         if (file?.rowVersion !== undefined) fd.set('fileRowVersion', String(file.rowVersion));
         const rr = await queue.run(() => call(env.fileActions.remove, fd));
-        if (!rr.ok) failed.push(`${file?.fileName ?? 'A screenshot'} was not removed: ${refusalReason(rr)}`);
+        if (!rr.ok) failed.push(`${file?.fileName ?? 'A screenshot'}${isUnknownOutcome(rr) ? '' : ' was not removed'}: ${refusalReason(rr)}`);
       }
       const left: File[] = [];
       for (const file of newFiles) {
@@ -286,7 +287,7 @@ export function FlightEditor({ env, start }: { env: EditorEnv; start: FlightEdit
         fd.set('file', file);
         const rr = await queue.run(() => call(env.fileActions.upload, fd));
         if (!rr.ok) {
-          failed.push(`${file.name} was not uploaded: ${refusalReason(rr)}`);
+          failed.push(`${file.name}${isUnknownOutcome(rr) ? '' : ' was not uploaded'}: ${refusalReason(rr)}`);
           left.push(file);
         }
       }

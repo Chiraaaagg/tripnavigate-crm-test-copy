@@ -239,15 +239,15 @@ test.describe('Booking reliability investigation: journey @investigation', () =>
     let totalRupees = 0;
     await rec.run(page, '13 step 3: package price', async () => {
       const price = main.locator('section#price');
-      await price.getByLabel('Adult purchase per person, rupees').fill('20000');
+      await price.getByLabel('Adult cost per person, rupees').fill('20000');
       await price.getByLabel('Adult markup per person, rupees').fill('2000');
       const childBed = price.getByLabel('Child with bed: people');
       if (await childBed.count()) {
         await childBed.fill('1');
-        await price.getByLabel('Child with bed purchase per person, rupees').fill('10000');
+        await price.getByLabel('Child with bed cost per person, rupees').fill('10000');
         await price.getByLabel('Child with bed markup per person, rupees').fill('1000');
       }
-      const infant = price.getByLabel('Infant purchase per person, rupees');
+      const infant = price.getByLabel('Infant cost per person, rupees');
       if (await infant.count()) {
         await infant.fill('0');
         await price.getByLabel('Infant markup per person, rupees').fill('0');

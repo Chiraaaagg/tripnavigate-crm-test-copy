@@ -6,6 +6,7 @@ import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { cn, focusRing } from '@/components/ui/cn';
 import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { isUnknownOutcome } from '@/lib/unknown-outcome';
 import { EVIDENCE_MIME_TYPES, ID_PROOF_TEXT, type BookTravellerView } from '@/modules/fulfilment/contracts';
 import { ID_PROOF_FIELD } from '@/modules/fulfilment/b11-forms';
 import { guard } from '../booking-forms';
@@ -106,8 +107,10 @@ export function IdProofDialog({
         if (!r.ok) {
           // Say exactly what happened to each file; the failed and untried files stay chosen.
           const untried = files.slice(i + 1).map((x) => x.name);
+          // A lost answer is not a refusal: the file may be stored, so nothing says "not uploaded".
+          const unknown = isUnknownOutcome(r);
           setProblem(
-            [attached.length > 0 ? `Uploaded: ${attached.join(', ')}.` : 'Nothing was uploaded.', `Not uploaded: ${file.name} (${refusalReason(r)})`, untried.length > 0 ? `Not tried yet: ${untried.join(', ')}.` : '', 'Files not uploaded are still chosen. Fix the problem and upload again.']
+            [attached.length > 0 ? `Uploaded: ${attached.join(', ')}.` : unknown ? '' : 'Nothing was uploaded.', unknown ? `${file.name}: ${refusalReason(r)}` : `Not uploaded: ${file.name} (${refusalReason(r)})`, untried.length > 0 ? `Not tried yet: ${untried.join(', ')}.` : '', unknown ? '' : 'Files not uploaded are still chosen. Fix the problem and upload again.']
               .filter(Boolean)
               .join(' '),
           );

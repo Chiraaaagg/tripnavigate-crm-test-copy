@@ -8,6 +8,7 @@ import { Drawer, DrawerBody, DrawerClose, DrawerContent, DrawerDescription, Draw
 import { Field, fieldDescribedBy } from '@/components/ui/field';
 import { Notice } from '@/components/ui/notice';
 import { Textarea } from '@/components/ui/textarea';
+import { refusalPrefix } from '@/lib/unknown-outcome';
 import { guard, useRequestId, type DecisionAction, type UiResult } from '../accounts/supplier-forms';
 import { RowDecision, type RowReturn } from '../department/row-decision';
 
@@ -258,7 +259,7 @@ function ApprovalDetailsDrawer({
         {refused ? (
           <Notice tone="danger" role="alert">
             <p>
-              <strong>Not saved: </strong>
+              <strong>{refusalPrefix(refused)}</strong>
               {refused.message}
             </p>
           </Notice>

@@ -173,7 +173,7 @@ test.describe('B1.2 itineraries', () => {
   test('print page layout: the document only, no environment banner, skip link or staff shell', async ({ page }) => {
     await open(page, 'b12-itin-print');
     await expect(page.locator('#print-document')).toBeVisible();
-    await expect(page.getByRole('note', { includeHidden: true }).filter({ hasText: 'environment: synthetic data only' })).toBeHidden();
+    await expect(page.getByRole('note', { includeHidden: true }).filter({ hasText: /environment(: synthetic|, test) data only/ })).toBeHidden();
     await expect(page.getByRole('link', { name: 'Skip to main content', includeHidden: true })).toBeHidden();
     await expect(page.getByRole('navigation', { name: 'Main' })).toHaveCount(0);
   });

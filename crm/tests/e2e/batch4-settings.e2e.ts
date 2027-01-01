@@ -260,7 +260,7 @@ test.describe('Switch rows (DA-253 to DA-256, R1 C6)', () => {
     await row.getByRole('button', { name: 'Change Visa and passport tasks' }).click();
     const dialog = page.getByRole('alertdialog', { name: 'Switch Visa and passport tasks on?' });
     const count = dialog.locator('[data-slot="visa-count"]');
-    await expect(count).toContainText('Switching on now makes 4 Visa and passport tasks on 3 deals. Each sold service with no task gets one.');
+    await expect(count).toContainText('Switching on now makes 4 Visa and passport tasks on 3 Deals. Each sold service with no task gets one.');
     await expect(count).toContainText('1 services on removed or lost Deals get no task.');
     await dialog.getByLabel('Why are you changing it?').fill('Owner APPROVE: start the Visa desk (synthetic).');
     await dialog.getByRole('button', { name: 'Switch Visa and passport tasks on' }).click();
@@ -360,7 +360,7 @@ test.describe('Each switch posts the same fields as before (R1)', () => {
     const cases: Array<[string, string, readonly string[], boolean]> = [
       ['tally_export', `Change Tally export for ${co}`, OLD_FIELDS.tallyExport, true],
       ['exception_owner', `Change Problem owner for ${co}`, OLD_FIELDS.owner, false],
-      ['customer_documents', `Change Customer documents for ${co}`, OLD_FIELDS.documents, true],
+      ['customer_documents', `Change Customer bills for ${co}`, OLD_FIELDS.documents, true],
       ['refunds', `Change Refunds for ${co}`, OLD_FIELDS.refunds, true],
       ['auto_drafts', `Change Automatic drafts for ${co}`, OLD_FIELDS.autoBills, true],
       ['auto_release', `Change Automatic release for ${co}`, OLD_FIELDS.autoBills, true],
@@ -492,7 +492,7 @@ test.describe('Bitrix connection: switches and which deals come in (DA-257, DA-2
     await expect(page.getByRole('region', { name: 'Incoming Deals' })).toContainText('Only staff who manage the Bitrix connection can change this.');
     await open(page, 'settings-bitrix-sync-auto-unknown');
     const auto = page.getByRole('region', { name: 'Incoming Deals' });
-    await expect(auto).toContainText('Automatic updates: Unknown');
+    await expect(auto).toContainText('Automatic updates: Not known');
     await expect(auto).not.toContainText('Automatic updates: Off');
     // Echo-A L4: no default when Unknown; Review asks for a choice first.
     const group = auto.getByRole('group', { name: 'Automatic updates from Bitrix' });
@@ -547,7 +547,7 @@ test.describe('Read-only areas (DA-261, DA-262)', () => {
     await pillsHaveIconAndWord(page);
     await open(page, 'settings-health-unknown');
     const u = page.locator('main');
-    await expect(u).toContainText('Booking health: Unknown');
+    await expect(u).toContainText('Booking health: Not known');
     await expect(u).toContainText('Nothing is assumed fine');
     await expect(u).not.toContainText('Receiving Deals');
     await expect(u).toContainText('Online PDF maker');

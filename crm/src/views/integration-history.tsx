@@ -43,7 +43,7 @@ export function primaryCopy(item: InboxItemView): ProblemCopy | null {
   if (!base) return null;
   // Retries used up: nothing happens on its own any more, so an admin always acts.
   if (item.status === 'dead_letter' && base.roles.length === 0) {
-    return { ...base, roles: ['Admin'], actor: 'A Super Admin', repair: `Check that Bitrix is up, then press Try again.` };
+    return { ...base, roles: ['Super Admin'], actor: 'A Super Admin', repair: `Check that Bitrix is up, then press Try again.` };
   }
   return copyForObject(base, item.sourceObject);
 }

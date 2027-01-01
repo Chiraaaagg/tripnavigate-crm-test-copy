@@ -65,7 +65,7 @@ test.describe('Bitrix connection: four sub-tabs', () => {
     await expect(page.getByRole('heading', { name: 'Needs attention' })).toHaveCount(0);
     await open(page, 'r1-bitrix-status-problems');
     await expect(page.locator('[data-slot="bitrix-details"]')).toHaveAttribute('open', '');
-    await expect(page.locator('[data-slot="bitrix-cleanup-pointer"]')).toContainText('2 items need attention and 2 deals are waiting for an owner.');
+    await expect(page.locator('[data-slot="bitrix-cleanup-pointer"]')).toContainText('2 items need attention and 2 Deals are waiting for a Sales owner.');
     await expect(page.getByRole('link', { name: 'Open Clean-up' })).toHaveAttribute('href', '/app/admin/integration?tab=cleanup');
     await expect(sectionLinks(page, 'Bitrix connection').filter({ hasText: 'Clean-up' })).toContainText('4');
   });
@@ -84,7 +84,7 @@ test.describe('Bitrix connection: four sub-tabs', () => {
 
   test('Clean-up: zero counts on one line; counts as a list and rows with Retry when something is open', async ({ page }) => {
     await open(page, 'r1-bitrix-cleanup');
-    await expect(page.locator('[data-slot="open-sync-work-line"]')).toHaveText('Nothing open: 0 waiting, 0 processing, 0 to review, 0 failed, 0 stopped.');
+    await expect(page.locator('[data-slot="open-sync-work-line"]')).toHaveText('Nothing open: 0 waiting, 0 in progress, 0 to review, 0 failed, 0 stopped.');
     await expect(page.getByRole('heading', { name: 'Deals without owner' })).toBeVisible();
     await open(page, 'r1-bitrix-cleanup-attention');
     await expect(page.locator('[data-slot="open-sync-work-line"]')).toHaveCount(0);
@@ -112,7 +112,7 @@ test.describe('Which deals come in: one confirm dialog with the effect and a req
     await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeFocused();
     await expect(dialog).toContainText('Hides 12 Deals from everyone now.');
     await expect(dialog).toContainText('Pipelines removed: Synthetic corporate pipeline');
-    await expect(dialog).toContainText('Who is affected: Everyone: it changes which deals are in the CRM.');
+    await expect(dialog).toContainText('Who is affected: Everyone: it changes which Deals are in the CRM.');
     await expect(dialog).toContainText("Get the owner's APPROVE first and write it in the reason.");
     await expect(dialog).toContainText('This review is valid for 10 minutes.');
     // Required: an empty reason is refused here and nothing is sent.
@@ -175,7 +175,7 @@ test.describe('Customer messages: its own area, nine-by-two grid, English only (
     const grid = page.getByRole('region', { name: 'Customer message switches' });
     await expect(grid.locator('tbody tr')).toHaveCount(8);
     await expect(grid.locator('[data-type="refund_paid"]')).toHaveCount(0);
-    await expect(grid.getByRole('columnheader')).toHaveText(['Message', 'E-mail', 'WhatsApp']);
+    await expect(grid.getByRole('columnheader')).toHaveText(['Message', 'Email', 'WhatsApp']);
     const cell = grid.locator('[data-cell="e_ticket-whatsapp"]');
     await expect(cell.locator('[data-slot="status-badge"]')).toContainText('Off');
     const blocked = cell.getByRole('button', { name: 'Switch on: E-ticket by WhatsApp' });
@@ -183,13 +183,13 @@ test.describe('Customer messages: its own area, nine-by-two grid, English only (
     await expect(cell).toContainText('WhatsApp has not approved this text yet. Set its status on the Texts tab.');
     // Hotel voucher: the English text is approved; only the unused second text holds the switch (database rule A7).
     await expect(grid.locator('[data-cell="hotel_voucher-whatsapp"]')).toContainText('The CRM team must remove that check.');
-    await expect(grid.locator('[data-cell="e_ticket-email"]').getByRole('button', { name: 'Switch on: E-ticket by E-mail' })).not.toHaveAttribute('aria-disabled', 'true');
+    await expect(grid.locator('[data-cell="e_ticket-email"]').getByRole('button', { name: 'Switch on: E-ticket by Email' })).not.toHaveAttribute('aria-disabled', 'true');
   });
 
   test('a switch posts the same fields as before (entityId, type, channel, enabled, expectedRowVersion, requestId, reason)', async ({ page }) => {
     await open(page, 'acc3-messages-settings-switch-open');
     await waitForHydration(page);
-    const dialog = page.getByRole('dialog', { name: 'Switch on: E-ticket by E-mail' });
+    const dialog = page.getByRole('dialog', { name: 'Switch on: E-ticket by Email' });
     await expect(dialog).toBeVisible();
     const hidden = await dialog.locator('input[type="hidden"]').evaluateAll((all) => Object.fromEntries(all.map((i) => [(i as HTMLInputElement).name, (i as HTMLInputElement).value])));
     expect(Object.keys(hidden).sort()).toEqual(['channel', 'enabled', 'entityId', 'expectedRowVersion', 'requestId', 'type']);
@@ -218,7 +218,7 @@ test.describe('Customer messages: its own area, nine-by-two grid, English only (
     await expect(page.getByText('SYN-JOD-101')).toBeVisible();
     await open(page, 'acc3-messages-settings-setup');
     await expect(page.locator('#cmsg-timer-switch-state')).toContainText('Off');
-    await expect(page.getByRole('region', { name: 'Sending set-up' })).toContainText('Not set up');
+    await expect(page.getByRole('region', { name: 'Sending setup' })).toContainText('Not set up');
   });
 
   test('Book now and the Deal card form: no language box; the form posts language=en', async ({ page }) => {

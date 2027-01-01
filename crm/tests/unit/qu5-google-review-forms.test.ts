@@ -132,7 +132,7 @@ describe('refusal words', () => {
     expect(googleReviewRefusalText('not_found')).toBe('This review is not marked as received. Reload the page.');
     expect(googleReviewRefusalText('version_changed')).toBe('Someone changed this just now. Reload the page and try again.');
     expect(googleReviewRefusalText('invalid_input')).toBe('Check the highlighted field and try again.');
-    expect(googleReviewRefusalText('failed')).toBe('Not saved. Try again.');
+    expect(googleReviewRefusalText('failed')).toBe('Save not confirmed. Reload the page to check before you try again.');
     expect(googleReviewRefusalText('wrong_state', 'something_else')).toBe('Not saved. Try again.');
   });
 

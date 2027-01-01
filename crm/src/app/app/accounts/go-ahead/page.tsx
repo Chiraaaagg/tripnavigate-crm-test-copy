@@ -6,7 +6,7 @@ import { loadAccountsGoAheadList } from '@/modules/procurement/server/queries';
 import { AccountsGoAheadPage, parseGoAheadTab } from '@/views/accounts/supplier-go-ahead';
 import { accountsSectionViewer } from '../section-viewer';
 
-export const metadata: Metadata = { title: 'Hotel go-ahead requests' };
+export const metadata: Metadata = { title: 'Hotel approvals' };
 
 /**
  * Accounts · Hotel go-ahead requests (Purchase build, owner decision 1).

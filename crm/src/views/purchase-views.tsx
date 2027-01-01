@@ -69,7 +69,7 @@ import { pretourChipMatches, pretourRowText } from './purchase/pretour-vm';
  * List (design plan 1.2, C2; declutter DC3; QU5): pill tabs New tasks · My tasks · Completed · All
  * (no Payment requests tab: supplier payments are recorded on each task), one
  * toolbar row (search, status chips, sort "Soonest travel first"), one row per
- * task: What · Dates · Approved budget · Status (one badge + one plain fact) ·
+ * task: What · Dates · Budget · Status (one badge + one plain fact) ·
  * Next step (words + one row button; "Take" takes the task in the row) · Who ·
  * Deal. Search, chips and sort work only on the rows the database already
  * returned (`?show=&q=&chip=&sort=`).
@@ -331,7 +331,7 @@ export function PurchaseQueuePage({
   const noun = `${allHotel ? 'hotel ' : ''}${rows.length === 1 ? 'task' : 'tasks'}`;
   return (
     <div className="font-sans text-base text-copy">
-      <PageHeader eyebrow="Purchase tasks" title="Purchase tasks" />
+      <PageHeader eyebrow="Purchase" title="Purchase tasks" />
       <QueueShowTabs
         basePath={base}
         show={current}
@@ -374,7 +374,7 @@ export function PurchaseQueuePage({
                 <TableHead className="px-3">What</TableHead>
                 <TableHead className="px-3">Dates</TableHead>
                 <TableHead className="px-3" numeric>
-                  Approved budget
+                  Budget
                 </TableHead>
                 <TableHead className="min-w-40 px-3" data-tour="queue-status" data-tour-fallback="queue-first-row">
                   Status

@@ -174,7 +174,7 @@ export const FLIGHT_PROGRESS_LABEL = {
   approvals: 'Approvals',
   tickets: 'Confirm tickets',
   payment: 'Pay supplier',
-  etickets: 'Attach e-tickets',
+  etickets: 'Upload e-tickets',
   done: 'Flight done',
 } as const;
 

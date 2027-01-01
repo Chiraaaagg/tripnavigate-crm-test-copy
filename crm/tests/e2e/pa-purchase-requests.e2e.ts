@@ -126,7 +126,7 @@ test.describe('PA Purchase: Payment requests card', () => {
     await dialog.getByRole('button', { name: 'Back' }).click();
     await expect(dialog).toHaveCount(0);
     await card.getByRole('button', { name: /^Withdraw request/ }).click();
-    await page.getByRole('alertdialog').getByRole('button', { name: 'Cancel request' }).click();
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Withdraw request' }).click();
     await expect(card.getByRole('status').filter({ hasText: 'Payment request cancelled. Nothing was paid.' })).toBeVisible();
   });
 
@@ -148,7 +148,7 @@ test.describe('PA Purchase: Payment requests card', () => {
 });
 
 test.describe('PA supplier: Bank details card', () => {
-  test('Purchase sees the last 4 digits only and no "Mark as checked"', async ({ page }) => {
+  test('Purchase sees the last 4 digits only and no "Mark checked"', async ({ page }) => {
     await openReady(page, 'pa-bank-to-check-purchase');
     const card = page.getByRole('region', { name: 'Bank details' });
     await expect(card).toContainText('Accounts to check');
@@ -165,7 +165,7 @@ test.describe('PA supplier: Bank details card', () => {
     await card.getByRole('button', { name: 'Mark checked' }).click();
     const dialog = page.getByRole('alertdialog', { name: 'Mark these bank details as checked?' });
     await expect(dialog).toContainText('Check them against the supplier’s cancelled cheque or bank letter first.');
-    await dialog.getByRole('button', { name: 'Mark as checked' }).click();
+    await dialog.getByRole('button', { name: 'Mark checked' }).click();
     await expect(card.getByRole('status').filter({ hasText: 'Bank details checked.' })).toBeVisible();
   });
 

@@ -31,12 +31,12 @@ import type {
  * permission; these functions only turn codes into the frozen words.
  */
 
-/** Task status words: the database's text when present, else the frozen word of its code and step. */
+/** Task status words: the app's word of the code and step; the database's text only when the app has no word for them. */
 export function visaTaskStatusText(status: VisaTaskStatusDTO): string {
-  if (status.text.trim() !== '') return status.text;
   if (status.code === 'not_taken') return VISA_TASK_STATUS_WORD.not_taken;
   if (status.code === 'completed') return VISA_TASK_STATUS_WORD.completed;
-  return status.step ? VISA_TASK_STATUS_WORD[status.step] : VISA_TASK_STATUS_WORD.ready;
+  const word = status.step ? VISA_TASK_STATUS_WORD[status.step] : undefined;
+  return word ?? (status.text.trim() || VISA_TASK_STATUS_WORD.ready);
 }
 
 export interface VisaStepView {
@@ -203,7 +203,8 @@ export function visaDealHistoryTitle(e: Pick<DealVisaHistoryEventDTO, 'kind' | '
   return VISA_DEAL_HISTORY_TITLE[e.kind];
 }
 
-/** "{n} travellers added after completion have no visa application" (VL12); null for 0. */
+/** "{n} passengers added after completion have no visa application" (VL12), "1 passenger … has" for one; null for 0. */
 export function visaAddedAfterCompletionText(n: number): string | null {
-  return n > 0 ? VISA_TEXT.addedAfterCompletion.replace('{n}', String(n)) : null;
+  if (n <= 0) return null;
+  return n === 1 ? VISA_TEXT.oneAddedAfterCompletion : VISA_TEXT.addedAfterCompletion.replace('{n}', String(n));
 }

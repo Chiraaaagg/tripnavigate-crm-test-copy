@@ -402,7 +402,7 @@ export function BookingDraftEditor(props: DraftEditorProps) {
         )}
         {section(
           'rooms',
-          'Rooms and travellers',
+          'Rooms and passengers',
           roomsRecap,
           <>
             {field('rooms', 'Rooms', { type: 'number', min: L.rooms.min, max: L.rooms.max, inputMode: 'numeric' })}
@@ -447,7 +447,7 @@ export function BookingDraftEditor(props: DraftEditorProps) {
         )}
         {section(
           'notes',
-          'Notes for Purchase (optional)',
+          'Remarks for Purchase (optional)',
           notesRecap,
           <>
             {field('inclusions', 'Inclusions (optional)', { textarea: true, maxLength: L.inclusions, autoCapitalize: 'sentences', wide: true })}

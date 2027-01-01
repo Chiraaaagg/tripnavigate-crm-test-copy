@@ -16,12 +16,12 @@ const STATUS_LOOK: Record<VisaTaskStatus['code'], { tone: StatusTone; icon: Luci
   completed: { tone: 'success', icon: CircleCheck },
 };
 
-/** Status words: the server's text, else contract 8 words from the code and step. */
+/** Status words: contract 8 words from the code and step; the server's text only when the app has no word for them. */
 export function statusWords(s: VisaTaskStatus): string {
-  if (s.text) return s.text;
   if (s.code === 'not_taken') return 'Not taken';
   if (s.code === 'completed') return 'Done';
-  return s.step ? STEP_STATUS_TEXT[s.step] : 'In progress';
+  const word = s.step ? STEP_STATUS_TEXT[s.step] : undefined;
+  return word ?? (s.text || 'In progress');
 }
 
 export function VisaStatusBadge({ status, label = 'Task status' }: { status: VisaTaskStatus; label?: string }) {

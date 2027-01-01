@@ -101,7 +101,7 @@ test.describe('B1 intake: structure and wording', () => {
       await expect(page.getByRole('region', { name }), name).toBeVisible();
     }
     await expect(page.getByRole('region', { name: 'What Bitrix sent' })).toContainText('Typed in CRM');
-    await expect(page.getByRole('region', { name: 'Passengers' })).toContainText('The services need 2 travellers.');
+    await expect(page.getByRole('region', { name: 'Passengers' })).toContainText('The services need 2 passengers.');
     await expect(page.getByRole('region', { name: 'Services sold' })).toContainText('Service 4');
   });
 
@@ -173,11 +173,11 @@ test.describe('B1 intake: structure and wording', () => {
     await expect(train).toContainText('on hold · not handled in the CRM yet');
     await select.selectOption('transfer');
     await expect(add.getByLabel('Route')).toBeVisible();
-    await expect(add.getByLabel('Pick-up time')).toHaveAttribute('type', 'time');
+    await expect(add.getByLabel('Pickup time')).toHaveAttribute('type', 'time');
     await select.selectOption('flight');
-    await expect(add.getByLabel('From (airport code) · segment 1')).toBeVisible();
+    await expect(add.getByLabel('From (airport code) · sector 1')).toBeVisible();
     await add.getByRole('button', { name: 'Add sector' }).click();
-    await expect(add.getByLabel('To (airport code) · segment 2')).toBeVisible();
+    await expect(add.getByLabel('To (airport code) · sector 2')).toBeVisible();
   });
 
   test('assignee may edit but not confirm; reader sees facts only and proof hidden', async ({ page }) => {
@@ -269,7 +269,7 @@ test.describe('B1 intake: keyboard path and confirm dialog', () => {
     await page.keyboard.press('Tab');
     await expect(page.getByLabel('Type · passenger 1')).toBeFocused();
     await page.keyboard.press('Tab');
-    await expect(page.getByRole('button', { name: 'Remove traveller 1' })).toBeFocused();
+    await expect(page.getByRole('button', { name: 'Remove passenger 1' })).toBeFocused();
 
     const trigger = page.getByRole('button', { name: 'Review and save' });
     await trigger.focus();

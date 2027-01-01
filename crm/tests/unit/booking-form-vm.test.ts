@@ -144,7 +144,7 @@ describe('booking form view model: commercial editor', () => {
     expect(flight!.estimate).toEqual({ estimate: null, totalPaise: null });
     expect(flight!.files).toEqual([expect.objectContaining({ fileId: FILE, downloadHref: `/app/deals/${DEAL}/book/files/${FILE}`, canRemove: true })]);
     expect(vm.coverage).toEqual({ nights: 5, covered: 3, missing: ['2026-12-13', '2026-12-14'], outside: [] });
-    expect(vm.statusLine).toEqual({ state: 'Draft · version 1', owner: 'Owner: You', next: 'Next: review and submit (step 3)' });
+    expect(vm.statusLine).toEqual({ state: 'Draft · version 1', owner: 'Sales owner: You', next: 'Next: review and submit (step 3)' });
   });
 });
 

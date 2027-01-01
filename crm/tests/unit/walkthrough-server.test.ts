@@ -121,9 +121,9 @@ describe('loadWalkthrough and the switch reader', () => {
       "Search by reference, Bitrix number, customer and trip, or full mobile number.");
   });
 
-  it('a Purchase person is told "Find a Deal" (no Leads)', async () => {
+  it('a Purchase person is told "Find Deal" (no Leads)', async () => {
     const w = await loadWalkthrough(fakeStaff(ON(), ['purchase']).staff);
-    expect(w.tours.find((t) => t.key === 'everyone')!.steps.find((s) => s.id === 'everyone.3')!.title).toBe('Find a Deal');
+    expect(w.tours.find((t) => t.key === 'everyone')!.steps.find((s) => s.id === 'everyone.3')!.title).toBe('Find Deal');
     expect(w.tours.map((t) => t.key)).toEqual(['everyone', 'purchase']);
   });
 });

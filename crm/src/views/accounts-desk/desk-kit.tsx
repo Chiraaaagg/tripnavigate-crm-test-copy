@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogBody, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { ErrorSummary } from '@/components/ui/error-summary';
 import { Notice } from '@/components/ui/notice';
+import { refusalPrefix, refusalTitle } from '@/lib/unknown-outcome';
 import { guard, useRequestId, type DecisionAction, type UiResult } from '@/views/accounts/supplier-forms';
 
 /*
@@ -94,7 +95,7 @@ export function DeskResultLine({ state, okTitle = 'Done', failTitle = 'Not saved
   ) : (
     <Notice tone="danger" role="alert" id={id}>
       <p>
-        <strong>{failTitle}: </strong>
+        <strong>{refusalPrefix(state, failTitle)}</strong>
         {refusalMessage(state)}
       </p>
     </Notice>
@@ -235,7 +236,7 @@ export function DeskDialog({
               <div id={summaryId}>
                 {/* The named field takes focus; without one the summary does. */}
                 <ErrorSummary
-                  title="Nothing was saved"
+                  title={refusalTitle(refused, 'Nothing was saved')}
                   description={refusalMessage(refused)}
                   focusOnMount={!controlFor(form, refusedField(refused))}
                   items={target ? [{ fieldId: target.id, text: `Check: ${target.label}` }] : []}

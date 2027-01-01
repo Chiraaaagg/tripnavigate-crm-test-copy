@@ -236,7 +236,7 @@ export function factsSummary(facts: ServiceFacts): string {
     }
     case 'activity': {
       const f = facts.facts;
-      return [f.city, f.date ? shortDate(f.date) : '', f.participants ? plural(f.participants, 'participant', 'participants') : ''].filter(Boolean).join(' · ');
+      return [f.city, f.date ? shortDate(f.date) : '', f.participants ? plural(f.participants, 'passenger', 'passengers') : ''].filter(Boolean).join(' · ');
     }
     case 'flight': {
       const f = facts.facts;

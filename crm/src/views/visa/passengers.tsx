@@ -407,7 +407,7 @@ function EditRow({ ctx, a, draft, setDraft, onClose }: { ctx: WorkCtx; a: VisaAp
         </span>
       </TableCell>
       <TableCell className="align-top text-sm">
-        {got.length ? <ul className="m-0 flex list-none flex-col gap-1 p-0" aria-label={`Received documents of ${who}`}>{got.map(tick)}</ul> : <span className="text-quiet">{a.documents.length ? 'None yet' : 'No document list set'}</span>}
+        {got.length ? <ul className="m-0 flex list-none flex-col gap-1 p-0" aria-label={`Documents received of ${who}`}>{got.map(tick)}</ul> : <span className="text-quiet">{a.documents.length ? 'None yet' : 'No document list set'}</span>}
       </TableCell>
       <TableCell className="align-top text-sm">
         {missing.length ? <ul className="m-0 flex list-none flex-col gap-1 p-0" aria-label={`Documents missing for ${who}`}>{missing.map(tick)}</ul> : <span className="text-quiet">{a.documents.length ? 'None' : 'Add the documents'}</span>}

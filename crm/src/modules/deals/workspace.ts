@@ -242,7 +242,7 @@ function taskWord(item: ReadableItem): DealStatusWord {
   const status = item.task!.status;
   if (status === 'not_started') return 'Not taken';
   if (status === 'in_progress') return 'In progress';
-  if (status === 'completed') return 'Completed';
+  if (status === 'completed') return 'Done';
   // DA-318: Flight too (the CRM records a supplier confirmation, never an issued ticket).
   return 'Confirmed by supplier';
 }
@@ -592,7 +592,7 @@ export function buildDealOverview(
     })),
     tripText: tripText(services?.trip),
     // Absent for Purchase and Flight (the services DTO omits travellers for them).
-    travellersText: travellers && travellers.length > 0 ? (travellers.length === 1 ? '1 traveller' : `${travellers.length} travellers`) : null,
+    travellersText: travellers && travellers.length > 0 ? (travellers.length === 1 ? '1 passenger' : `${travellers.length} passengers`) : null,
     services: items.filter((i) => i.state !== 'cancelled').sort((a, b) => a.itemNo - b.itemNo).map(overviewService),
     ...(progressText ? { servicesProgressText: progressText } : {}),
     ...(money ? { money } : {}),

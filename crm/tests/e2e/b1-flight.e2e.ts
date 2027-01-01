@@ -86,7 +86,7 @@ test.describe('B1 Flight queue', () => {
     // Flight build (11.1): one row per Deal; the caption counts flight rows (wording not frozen).
     const table = page.getByRole('table', { name: /flight/i });
     // R3 (C2): the shared work-queue columns (route and flights under What, travellers under Dates, Who = taken by).
-    await expect(table.getByRole('columnheader')).toHaveText(['What', 'Dates', 'Approved budget', 'Status', 'Next step', 'Who', 'Deal']);
+    await expect(table.getByRole('columnheader')).toHaveText(['What', 'Dates', 'Budget', 'Status', 'Next step', 'Who', 'Deal']);
     // Flight build: the new grouped-queue fixture (Track C) carries an approved budget of ₹18,000.00 and a "Budget not set" row.
     await expect(table).toContainText('₹18,000.00');
     await expect(table).toContainText('Budget not set');
@@ -204,7 +204,7 @@ test.describe('B1 Purchase: service type and facts per type', () => {
     // Declutter DC3 (Purchase task header): the "Internal task — …" line is removed, and (integration, fixes-desks.md
     // "Take text") so is the take help sentence; the Take button stays.
     await expect(page.locator('main')).not.toContainText('Internal task');
-    await expect(page.locator('main')).not.toContainText('Shows colleagues you are handling it');
+    await expect(page.locator('main')).not.toContainText(/Shows colleagues you (are handling|have) it/);
     await expect(page.getByRole('button', { name: 'Take task' })).toBeVisible();
   });
 });

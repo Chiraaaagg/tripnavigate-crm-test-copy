@@ -58,7 +58,7 @@ export const PAYMENT_MADE_FORM_TEXT = {
   choose: 'Choose',
   reference: 'Reference',
   referenceHint: 'Bank, UPI or cheque number.',
-  proof: 'Proof of payment',
+  proof: 'Payment proof',
   proofHint: 'Payment proof: PDF, JPG, PNG or WebP, up to 4 MB.',
   proofRule: 'Add a proof file or a payment reference.',
   proofUploaded: 'Proof uploaded. Press “Save payment” again to finish.',

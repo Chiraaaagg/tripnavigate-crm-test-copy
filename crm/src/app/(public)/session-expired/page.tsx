@@ -16,7 +16,7 @@ export default async function SessionExpiredPage() {
       <p>Sessions end for security when:</p>
       <ul>
         <li>you were inactive, or the session reached its time limit;</li>
-        <li>you, on any device, chose “Sign out of all devices”;</li>
+        <li>you, on any device, chose “Sign out everywhere”;</li>
         <li>your Super Admin started an authenticator reset for your account;</li>
         <li>your account was deactivated.</li>
       </ul>

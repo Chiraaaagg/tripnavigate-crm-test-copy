@@ -69,7 +69,9 @@ export const GOOGLE_REVIEW_REFUSAL_TEXT = {
   not_received: 'This review is not marked as received. Reload the page.',
   version_changed: 'Someone changed this just now. Reload the page and try again.',
   invalid_input: 'Check the highlighted field and try again.',
-  failed: 'Not saved. Try again.',
+  refused: 'Not saved. Try again.',
+  /** No clear answer from the database: the mark may be stored, so this never says "Not saved". */
+  failed: 'Save not confirmed. Reload the page to check before you try again.',
 } as const;
 
 export function googleReviewRefusalText(code: GoogleReviewRefusal, hint?: string | null): string {
@@ -86,7 +88,7 @@ export function googleReviewRefusalText(code: GoogleReviewRefusal, hint?: string
       if (hint === 'booking_not_confirmed') return GOOGLE_REVIEW_REFUSAL_TEXT.booking_not_confirmed;
       if (hint === 'already_received') return GOOGLE_REVIEW_REFUSAL_TEXT.already_received;
       if (hint === 'not_received') return GOOGLE_REVIEW_REFUSAL_TEXT.not_received;
-      return GOOGLE_REVIEW_REFUSAL_TEXT.failed;
+      return GOOGLE_REVIEW_REFUSAL_TEXT.refused;
     default:
       return GOOGLE_REVIEW_REFUSAL_TEXT.failed;
   }

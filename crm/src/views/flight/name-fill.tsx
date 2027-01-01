@@ -68,7 +68,7 @@ function NameFillForm({ dealId, versionId, seq, type, action, initialState }: { 
       onSubmit={(e) => {
         const errs: typeof errors = {};
         const n = name.trim();
-        if (n.length < 1) errs.name = 'Type the traveller’s full name as on their ID.';
+        if (n.length < 1) errs.name = 'Type the passenger’s full name as on their ID.';
         else if (n.length > 120) errs.name = 'Keep the name under 120 characters.';
         if (!pax) errs.type = 'Choose adult, child or infant.';
         setErrors(errs);

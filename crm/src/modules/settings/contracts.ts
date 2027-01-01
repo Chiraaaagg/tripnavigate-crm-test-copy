@@ -61,7 +61,7 @@ export const SETTINGS_AREA_LINE: Record<SettingsCategory, string> = {
   accounts: 'Bill and refund switches, Tally file, Tally mapping and Tally problem owners.',
   bitrix: 'Bitrix status, incoming Deals and Leads, and the Bitrix switches.',
   features: 'Switch CRM features on or off for every branch.',
-  messages: 'Customer booking messages, all in English',
+  messages: 'Booking messages customers get by email and WhatsApp. Every message is in English.',
   imports: 'Import hotels, customers and suppliers from a CSV file. Check first, then import.',
   health: 'Bookings, PDFs, email alerts and Bitrix updates, read only.',
 };

@@ -10,6 +10,7 @@ import { BlockedButton, CommandButton, DialogAction } from '@/views/accounts-des
 import type { DeskResult } from '@/views/accounts-desk/desk-kit';
 import { whenText } from '@/views/accounts-desk/labels';
 import { CHANNEL_LABEL, SEND_STATE_WORD, boardingPassDue } from './labels';
+import { flightPassengerName } from '@/modules/flight/status';
 import { BOARDING_PASS_NOT_LINKED_TEXT, VOUCHER_READY_TEXT } from '@/modules/customer-messages/contracts';
 import type { TaskCustomerFiles } from '@/modules/customer-messages/dto';
 import type { BoardingPassSlot, ChannelSendState, TaskCustomerMessageStatus, VoucherFile } from './types';
@@ -392,7 +393,7 @@ export function TaskBoardingPassPanel({ data, upload, preview }: { data: TaskCus
             return (
               <li key={key} className="m-0 flex flex-col gap-2 py-3 first:pt-0">
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                  <p className="m-0 font-semibold wrap-anywhere text-ink">{s.passengerName}</p>
+                  <p className="m-0 font-semibold wrap-anywhere text-ink">{flightPassengerName(s.passengerName)}</p>
                   <p className="m-0 text-sm text-quiet">{s.sectorLabel}</p>
                   {s.evidenceId === null ? <StatusBadge tone="neutral">Not uploaded</StatusBadge> : null}
                 </div>
@@ -402,13 +403,13 @@ export function TaskBoardingPassPanel({ data, upload, preview }: { data: TaskCus
                     <ChannelStates taskId={data.taskId} evidenceId={s.evidenceId} email={s.email} whatsapp={s.whatsapp} />
                   </>
                 ) : block ? (
-                  <BlockedButton label="Upload boarding pass" reason={block} ariaLabel={`Upload boarding pass: ${s.passengerName}, ${s.sectorLabel}`} />
+                  <BlockedButton label="Upload boarding pass" reason={block} ariaLabel={`Upload boarding pass: ${flightPassengerName(s.passengerName)}, ${s.sectorLabel}`} />
                 ) : (
                   <DialogAction
                     buttonLabel="Upload boarding pass"
                     buttonVariant={data.due ? 'primary' : 'secondary'}
-                    ariaLabel={`Upload boarding pass: ${s.passengerName}, ${s.sectorLabel}`}
-                    title={`Boarding pass: ${s.passengerName}`}
+                    ariaLabel={`Upload boarding pass: ${flightPassengerName(s.passengerName)}, ${s.sectorLabel}`}
+                    title={`Boarding pass: ${flightPassengerName(s.passengerName)}`}
                     description={`${s.sectorLabel}. It goes to the customer as soon as it is saved.`}
                     primaryLabel="Upload and send"
                     pendingLabel="Uploading…"

@@ -140,7 +140,7 @@ function ProofFile({ dealId, file, canRemove, removeAction, retryCopyAction }: {
             noValidate
             onSubmit={(e) => {
               // Soft removal (the stored file is kept for the record), but still ask first.
-              if (!window.confirm(`Remove ${file.fileName} from this traveller’s ID proof?`)) e.preventDefault();
+              if (!window.confirm(`Remove ${file.fileName} from this passenger’s ID proof?`)) e.preventDefault();
             }}
           >
             <input type="hidden" name="dealId" value={dealId} />

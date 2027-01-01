@@ -340,7 +340,7 @@ describe('S4 notices: the provider maps a session refusal and exposes the ended 
     const line = src.slice(start, src.indexOf('</p>', start));
     // One status element: the session text replaces the retrying text inside it.
     expect(line.match(/<p /g)).toHaveLength(1);
-    expect(line).toMatch(/\{state\.sessionEnded \? NOTICE_ERROR_TEXT\.session : `\$\{NOTICE_TEXT\.outOfDate\}\. Your work lists and Home counts are not affected\.`\}/);
+    expect(line).toMatch(/\{state\.sessionEnded \? NOTICE_ERROR_TEXT\.session : `\$\{NOTICE_TEXT\.outOfDate\} Your work lists and Home counts are not affected\.`\}/);
     // The spinning refresh icon is only in the not-ended branch.
     expect(line).toMatch(/\{state\.sessionEnded \? \(\s*<TriangleAlert [^>]*\/>\s*\) : \(\s*<RefreshCw [^>]*motion-safe:animate-spin[^>]*\/>\s*\)\}/);
     expect(line.slice(line.indexOf('<TriangleAlert'), line.indexOf('/>', line.indexOf('<TriangleAlert')))).not.toContain('animate-spin');

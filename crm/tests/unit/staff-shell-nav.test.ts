@@ -365,7 +365,7 @@ describe('homeRows: "What needs you" shows only counts that apply (plan T4; decl
     expect(href('flightChangesDecided')).toBe('/app/flight?show=mine&only=change_decision');
     expect(href('flightReadyToFinish')).toBe('/app/flight?show=mine&only=ready');
     expect(precise.find((r) => r.key === 'flightReadyToFinish')?.label).toBe('Tickets to mark done');
-    expect(precise.find((r) => r.key === 'salesFlightChangesToDecide')).toMatchObject({ href: '/app/deals/d-one?tab=services', action: 'Open the Deal' });
+    expect(precise.find((r) => r.key === 'salesFlightChangesToDecide')).toMatchObject({ href: '/app/deals/d-one?tab=services', action: 'Open Deal' });
     expect(precise.find((r) => r.key === 'salesTravellersToName')).toMatchObject({ href: '/app/deals', action: 'Open Deals' });
     // Contract Addendum 2 (R3): Flight sees the travellers Sales has named; the row shows only when there is one.
     const named = (n: number) => flightRows({ flightDealsNotTaken: 0, flightDealsMine: 0, flightBookingChanged: 0, flightChangesDecided: 0, flightReadyToFinish: 0,

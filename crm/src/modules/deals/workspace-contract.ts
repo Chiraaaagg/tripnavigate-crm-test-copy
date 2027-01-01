@@ -237,7 +237,7 @@ export type DealStatusWord =
   | 'Not taken'
   | 'In progress'
   | 'Confirmed by supplier'
-  | 'Completed'
+  | 'Done'
   | 'Waiting for Visa'
   | 'Booking submitted';
 

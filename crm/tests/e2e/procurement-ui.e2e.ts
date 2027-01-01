@@ -99,7 +99,7 @@ test.describe('Phase 4 wording and boundaries', () => {
     for (const state of states.filter((s) => s.startsWith('procurement'))) {
       await open(page, state);
       const text = (await page.getByRole('main').innerText()).toLowerCase();
-      for (const word of ['selling', 'margin', 'customer accept', 'booking total agreed']) expect(text, `${state}: ${word}`).not.toContain(word);
+      for (const word of ['selling', 'margin', 'customer accept', 'booking total agreed', 'agreed booking total', 'customer’s acceptance', 'acceptance proof']) expect(text, `${state}: ${word}`).not.toContain(word);
     }
   });
 
@@ -393,7 +393,10 @@ test.describe('R3 Suppliers register (queue pattern, add in a drawer; declutter 
     const form = drawer.getByRole('form', { name: 'Add supplier' });
     // Same field names as before (Addendum L3).
     for (const name of ['name', 'supplierKind', 'city', 'stateCode', 'gstin', 'pan']) await expect(form.locator(`[name="${name}"]`).first()).toBeAttached();
-    await expect(drawer.getByRole('button', { name: 'Add supplier' })).toBeVisible();
+    // One button adds; the drawer's X says what it closes, so the two names never read the same.
+    await expect(drawer.getByRole('button', { name: 'Add supplier', exact: true })).toHaveCount(1);
+    await expect(drawer.getByRole('button', { name: 'Add supplier', exact: true })).toBeVisible();
+    await expect(drawer.getByRole('button', { name: 'Close: Add supplier', exact: true })).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(drawer).toHaveCount(0);
     await expect(button).toBeFocused();
@@ -453,7 +456,7 @@ test.describe('Supplier page (declutter DC3: no verify or bank parts; Payments m
 
   test('after adding, "Supplier added." has no verify words', async ({ page }) => {
     await open(page, 'acc2-supplier-page-created');
-    await expect(page.getByRole('status').filter({ hasText: 'Supplier added, not verified.' })).toBeVisible();
+    await expect(page.getByRole('status').filter({ hasText: 'Supplier added.' })).toBeVisible();
     await expect(page.getByRole('main')).not.toContainText('Not verified');
   });
 });

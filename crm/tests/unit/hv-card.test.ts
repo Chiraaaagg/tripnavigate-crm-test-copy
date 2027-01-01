@@ -27,7 +27,7 @@ import { DealHotelVoucherSendResultSchema } from '@/modules/customer-messages/dt
  * 16 December 2026): the pure helpers behind the Deal page "Hotel vouchers"
  * card, the Purchase "Customer voucher" panel words per state of the
  * `sales_sends_voucher` switch, the read-only price-per-service table and the
- * "Completed" chip. Synthetic values only.
+ * "Done" chip. Synthetic values only.
  */
 
 const hotel = (over: Partial<DealHotelVoucherRow> = {}): DealHotelVoucherRow => ({
@@ -280,8 +280,8 @@ describe('Price per service table and Completed chip', () => {
     expect(serviceShortName('Sample cab')).toBe('Sample cab');
   });
 
-  it('writes the completed date, or just "Completed"', () => {
-    expect(completedText({ completedAt: '2026-12-26T09:00:00Z' })).toMatch(/^Completed on .*26.*Dec/);
-    expect(completedText({ completedAt: null })).toBe('Completed');
+  it('writes the completed date, or just "Done"', () => {
+    expect(completedText({ completedAt: '2026-12-26T09:00:00Z' })).toMatch(/^Done on .*26.*Dec/);
+    expect(completedText({ completedAt: null })).toBe('Done');
   });
 });

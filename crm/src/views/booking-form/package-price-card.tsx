@@ -31,7 +31,7 @@ import { SectionBody, SectionCard } from './parts';
 
 type Amount = 'purchase' | 'markup' | 'sale';
 const AMOUNTS: ReadonlyArray<{ key: Amount; label: string; head: string; post: string }> = [
-  { key: 'purchase', label: 'Purchase', head: 'Cost per person', post: 'pricePurchaseRupees' },
+  { key: 'purchase', label: 'Cost', head: 'Cost per person', post: 'pricePurchaseRupees' },
   { key: 'markup', label: 'Markup', head: 'Markup per person', post: 'priceMarkupRupees' },
   { key: 'sale', label: 'Selling price', head: 'Selling price per person', post: 'priceSaleRupees' },
 ];

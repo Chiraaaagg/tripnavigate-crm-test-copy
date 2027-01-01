@@ -54,7 +54,7 @@ describe('B1.2 switches', () => {
         switches: [
           { key: 'bitrix_trip_facts_read', title: B12_SWITCH_TEXT.bitrix_trip_facts_read.title, detail: expect.any(String), on: false },
           { key: 'lead_intake_unowned', title: B12_SWITCH_TEXT.lead_intake_unowned.title, detail: expect.any(String), on: false },
-          { key: 'bitrix_id_proof_copy', title: B12_SWITCH_TEXT.bitrix_id_proof_copy.title, detail: expect.stringContaining('never deletes files there'), on: false, openStops: 0 },
+          { key: 'bitrix_id_proof_copy', title: B12_SWITCH_TEXT.bitrix_id_proof_copy.title, detail: expect.stringContaining('closes any open automatic stops'), on: false, openStops: 0 },
         ],
         readOnly: [{ key: 'pdf_render_online', title: 'Online PDF maker', detail: expect.any(String), on: false, howToChange: 'Changed in the hosting settings with the owner’s approval, not here.' }],
       });
@@ -76,7 +76,7 @@ describe('B1.2 switches', () => {
       expect((await loadB12Switches(staff))!.switches.find((s) => s.key === 'bitrix_id_proof_copy')).toMatchObject({ on: false, openStops: 1 });
 
       const on = await setB12SwitchAction(null, switchForm('bitrix_id_proof_copy', 'on'));
-      expect(on).toEqual({ ok: true, data: { key: 'bitrix_id_proof_copy', changed: true, on: true }, message: expect.stringContaining('New ID proofs are now copied to the Bitrix Deal') });
+      expect(on).toEqual({ ok: true, data: { key: 'bitrix_id_proof_copy', changed: true, on: true }, message: expect.stringContaining('open automatic stops are now closed') });
       expect((await loadB12Switches(staff))!.switches.find((s) => s.key === 'bitrix_id_proof_copy')).toMatchObject({ on: true, openStops: 0 });
       expect(await setB12SwitchAction(null, switchForm('bitrix_id_proof_copy', 'on'))).toMatchObject({ ok: true, data: { changed: false }, message: B12_SWITCH_ACTION_TEXT.unchanged.replace('{state}', 'on') });
       expect(await setB12SwitchAction(null, switchForm('bitrix_id_proof_copy', 'off'))).toMatchObject({ ok: true, data: { on: false }, message: expect.stringContaining('Copying is off') });

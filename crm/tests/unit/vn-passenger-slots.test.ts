@@ -22,7 +22,7 @@ describe('countIssues', () => {
   it('refuses a smaller split and names the Deal when the total comes from it', () => {
     const [issue] = countIssues({ total: 5, adults: 2, children: 2, infants: 0 }, { totalFromDeal: true });
     expect(issue).toMatchObject({ code: 'split_under_total' });
-    expect(issue!.text).toContain('If the Deal total is wrong, use Correct.');
+    expect(issue!.text).toContain('If the Deal total is wrong, correct it in Bitrix.');
   });
   it('asks for adults, the total and whole numbers in range', () => {
     expect(countIssues({ total: 5, adults: null, children: 2, infants: 0 })[0]).toMatchObject({ code: 'split_incomplete', field: 'adults' });

@@ -79,7 +79,7 @@ test.describe('DC4 Packages to approve', () => {
     await open(page, 'dc-accounts-queue-switch-off');
     const main = page.getByRole('main');
     await expect(main).toContainText('Approve each package once.');
-    await expect(main).not.toContainText('Approve each package once');
+    await expect(main).not.toContainText('for all its hotels');
     const row = main.getByRole('table').getByRole('row').filter({ hasText: 'SYN-DEL-001' });
     await expect(row.getByRole('cell').nth(1)).toHaveText('—');
   });
@@ -217,7 +217,7 @@ test.describe('DC4 Accounts view of a Deal: Receipts', () => {
     await dialog.getByLabel('Payer name').fill('Synthetic Payer Q');
     await dialog.getByRole('form', { name: 'Record receipt' }).getByRole('button', { name: 'Record receipt' }).click();
     const notice = dialog.getByRole('status').filter({ hasText: 'Recorded, not verified' });
-    await expect(notice).toContainText('Upload the proof on the receipt, then press Verify.');
+    await expect(notice).toContainText('Upload the proof on the receipt, then verify it.');
   });
 
   test('nothing recorded and nothing reported: plain empty state, no reported-payments section', async ({ page }) => {

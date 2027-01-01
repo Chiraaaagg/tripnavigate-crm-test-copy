@@ -79,12 +79,12 @@ test.describe('DC1 Home', () => {
     await open(page, 'home-sales');
     await expect(page.locator('main header')).toContainText('2 lists have work waiting for you.');
     await expect(needs(page).locator('tbody tr td:first-child')).toHaveText(['Booking drafts to finish', 'Returned by Accounts']);
-    await expect(main(page)).not.toContainText('(your deals');
+    await expect(main(page)).not.toContainText(/\(your deals/i);
     await expect(main(page)).not.toContainText(/quotation/i);
     await expect(page.getByText('What this CRM does not do yet')).toHaveCount(0);
     await open(page, 'home-accounts');
     await expect(needs(page).locator('tbody tr td:first-child')).toHaveText(['Packages to approve', 'Reported payments to check', 'Receipts to verify']);
-    await expect(main(page)).not.toContainText('Department costs');
+    await expect(main(page)).not.toContainText('Desk costs');
     for (const href of await main(page).getByRole('link').evaluateAll((as) => as.map((a) => a.getAttribute('href') ?? ''))) {
       expect(href).not.toMatch(/^\/app\/(quotations|itineraries|accounts\/(go-ahead|supplier-payments|funding|expenses|dues))/);
     }
@@ -117,7 +117,7 @@ test.describe('DC1 Leads list and Lead page', () => {
     const chips = main(page).getByRole('navigation', { name: 'Filter Leads' }).getByRole('link');
     await expect(chips.nth(0)).toContainText(/^All/);
     await expect(chips.nth(1)).toContainText(/^Mine/);
-    const table = page.getByRole('table', { name: '1–2 of 2 leads' });
+    const table = page.getByRole('table', { name: '1–2 of 2 Leads' });
     await expect(table.getByRole('columnheader')).toHaveText(['Customer and trip', 'Status', 'Source', 'Owner', 'Branch', 'Created']);
     await expect(table.locator('summary')).toHaveCount(0);
     await expect(table).toContainText('Status not recognised (Bitrix code NEW)');
@@ -156,7 +156,7 @@ test.describe('DC1 Deals list', () => {
     const chips = main(page).getByRole('navigation', { name: 'Filter Deals' });
     await expect(chips.getByRole('link', { name: /^All \(107\)/ })).toHaveAttribute('aria-current', 'page');
     await expect(chips.getByRole('link', { name: /^Mine \(12\)/ })).toHaveAttribute('href', '/app/deals?filter=owned');
-    const table = page.getByRole('table', { name: '1–5 of 107 deals' });
+    const table = page.getByRole('table', { name: '1–5 of 107 Deals' });
     await expect(table.getByRole('columnheader')).toHaveText(['Reference', 'Customer and trip', 'Stage', 'Owner']);
     await expect(table.locator('summary')).toHaveCount(0);
     await expect(table).toContainText('Stage not recognised (Bitrix code C1:UC_SYN7)');

@@ -69,12 +69,12 @@ export const DONE_CHECKLIST: Array<{ token: string; label: string }> = [
 ];
 
 export const PROGRESS_LABEL: Record<ProgressKey, string> = {
-  take: 'Take',
+  take: 'Take task',
   approvals: 'Approvals',
   tickets: 'Confirm tickets',
   // DC3: the step links to the "Payments made" card.
   payment: 'Payments',
-  etickets: 'Attach e-tickets',
+  etickets: 'Upload e-tickets',
   done: 'Flight done',
 };
 

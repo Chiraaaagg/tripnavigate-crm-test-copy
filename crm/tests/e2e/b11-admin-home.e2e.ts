@@ -28,7 +28,7 @@ test.describe('B1.1 Home counts', () => {
     const work = page.getByRole('region', { name: 'What needs you', exact: true });
     await expect(work).toContainText('Reported payments to check');
     // Declutter: Department costs is a hidden area, so it has no Home row.
-    await expect(work).not.toContainText('Department costs');
+    await expect(work).not.toContainText('Desk costs');
     await expect(work).not.toContainText('Visa and passport tasks');
   });
 });
@@ -58,7 +58,7 @@ test.describe('B1.1 workflow switches and Won-only intake', () => {
     await expect(card).toContainText('Would be hidden (no CRM work)');
     await card.getByText(/Kept for CRM work/).click();
     await expect(card).toContainText('SYN-JOD-102 · Stage PREPARATION · booking started, reported payment');
-    const remove = card.getByRole('button', { name: 'Remove 24 deals' });
+    const remove = card.getByRole('button', { name: 'Remove 24 Deals' });
     await expect(remove).toBeDisabled();
     await card.getByLabel('Type REMOVE to confirm').fill('REMOVE');
     await expect(remove).toBeEnabled();

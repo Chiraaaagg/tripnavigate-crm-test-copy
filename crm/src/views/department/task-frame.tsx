@@ -244,7 +244,7 @@ export function TaskFilesPanel({ files }: { files: TaskFilesVM }) {
   const idProofs: FileLine[] =
     proofs && proofs !== 'error' && proofs !== 'refused'
       ? proofs.travellers.flatMap((t) =>
-          t.idProofs.map((f) => ({ key: f.fileId, href: f.downloadHref, name: f.fileName, meta: `ID proof of ${t.fullName || `traveller ${t.seq}`} · ${f.sizeLabel}` })),
+          t.idProofs.map((f) => ({ key: f.fileId, href: f.downloadHref, name: f.fileName, meta: `ID proof of ${t.fullName || `passenger ${t.seq}`} · ${f.sizeLabel}` })),
         )
       : [];
   const total = purchase.length + flight.length + department.length + idProofs.length;

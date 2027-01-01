@@ -68,13 +68,13 @@ export const OFFICIAL_REF_FIELD_TEXT: Record<string, string> = {
   note: 'Type a note of up to 300 characters.',
 };
 
-/** Pilot list reasons (prototype 72-billing.js). */
+/** Pilot list reasons (prototype 72-billing.js). The words go into the CSV file, so they stay as they are. */
 export const PILOT_EXTRA_REASONS = ['other_service', 'deal_not_in_crm', 'before_pilot', 'other'] as const;
 export type PilotExtraReason = (typeof PILOT_EXTRA_REASONS)[number];
 export const PILOT_EXTRA_REASON_TEXT: Record<PilotExtraReason, string> = {
   other_service: 'Train, bus, insurance or miscellaneous',
   deal_not_in_crm: 'Deal not in the CRM',
-  before_pilot: 'Booked before the trial',
+  before_pilot: 'Booked before the pilot',
   other: 'Other',
 };
 

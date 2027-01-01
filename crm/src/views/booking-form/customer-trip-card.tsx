@@ -207,9 +207,9 @@ export function customerFirstFieldId(v: CustomerValues, deal: DealTripFactsView 
   return F.contactName;
 }
 
-/** "3 travellers (2 adults, 1 child)" */
+/** "3 passengers (2 adults, 1 child)" */
 export function travellersText(a: number, c: number, i: number) {
-  return `${plural(a + c + i, 'traveller', 'travellers')} (${plural(a, 'adult', 'adults')}${c ? `, ${plural(c, 'child', 'children')}` : ''}${i ? `, ${plural(i, 'infant', 'infants')}` : ''})`;
+  return `${plural(a + c + i, 'passenger', 'passengers')} (${plural(a, 'adult', 'adults')}${c ? `, ${plural(c, 'child', 'children')}` : ''}${i ? `, ${plural(i, 'infant', 'infants')}` : ''})`;
 }
 
 /** A Deal-sent value: a labelled, grey, read-only field. The value posts through its own hidden input. */

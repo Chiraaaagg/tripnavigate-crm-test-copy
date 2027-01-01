@@ -3,6 +3,7 @@
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 import { type FormState, fieldValue } from '@/lib/forms';
+import { UNKNOWN_RESULT_TEXT } from '@/lib/unknown-outcome';
 import { requireStaff } from '@/modules/identity/server/session';
 import { asRpcClient } from '../commands';
 import {
@@ -51,7 +52,7 @@ const StageId = z.string().regex(/^[A-Za-z0-9_:.-]{1,50}$/);
 function refusalMessage(error: unknown): string {
   return error instanceof WonOnlyCommandError
     ? wonOnlyRefusalText(error.refusal)
-    : 'This did not work, and nothing changed. Try again.';
+    : UNKNOWN_RESULT_TEXT;
 }
 
 const dealsText = (n: number) => `${n} Deal${n === 1 ? '' : 's'}`;

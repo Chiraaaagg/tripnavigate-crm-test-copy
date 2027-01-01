@@ -39,8 +39,8 @@ test.describe('unauthenticated routing', () => {
   test('session-ended page covers expiry and revocation without claiming instant provider deletion', async ({ page }) => {
     await page.goto('/session-expired');
     const main = page.locator('main');
-    await expect(main).toContainText('Sign out of all devices');
-    await expect(main).toContainText('Authenticator reset');
+    await expect(main).toContainText('Sign out everywhere');
+    await expect(main).toContainText('started an authenticator reset');
     await expect(main).toContainText('deactivated');
   });
 
@@ -65,14 +65,14 @@ test.describe('unauthenticated routing', () => {
     const alert = page.locator('main').getByRole('alert');
     await expect(alert).toContainText('CRM access is closed on all your devices');
     await expect(alert).toContainText('Sign-out on your other devices was not confirmed');
-    await expect(alert).toContainText('Sign out of all devices');
+    await expect(alert).toContainText('Sign out everywhere');
   });
 
   test('an unconfirmed local sign-out never claims the person signed out', async ({ page }) => {
     await page.goto('/signed-out?provider=failed');
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Sign-out not confirmed');
     const alert = page.locator('main').getByRole('alert');
-    await expect(alert).toContainText('this browser may still be signed in');
+    await expect(alert).toContainText('This browser may still be signed in');
     await expect(page.locator('main')).not.toContainText('Signed out on');
   });
 
@@ -348,7 +348,7 @@ test.describe('staff security screens (preview gallery, synthetic props)', () =>
       'Error: More than one new authenticator was added. Contact your administrator.',
     );
     await page.goto('/preview/account-recovery-completed');
-    await expect(page.locator('main')).toContainText('sign in again with your password and new authenticator');
+    await expect(page.locator('main')).toContainText('Sign in again with your password and new authenticator.');
     await expect(page.getByRole('button', { name: 'Sign in again' })).toBeVisible();
   });
 
@@ -443,7 +443,7 @@ test.describe('Bitrix provenance and sync administration (preview gallery, synth
     await expect(glance.getByRole('definition').nth(1)).toHaveText('42 ✓');
     await expect(glance).toContainText('Last run: 3 fetched, 1 new, 2 updated');
     const openWork = page.getByRole('region', { name: 'Bitrix updates waiting' });
-    await expect(openWork).toContainText('Waiting to process1');
+    await expect(openWork).toContainText('Waiting1');
     await expect(openWork).not.toContainText('Done');
     const check = page.getByRole('button', { name: 'Check Bitrix now' });
     await expect(check).toBeVisible();
@@ -464,7 +464,7 @@ test.describe('Bitrix provenance and sync administration (preview gallery, synth
       'rate limit',
       'could not read',
       'internal error',
-      'already used by another deal',
+      'already used by another Deal',
       'Next automatic try:',
       'Stopped · tried too many times',
       '8 of 8',

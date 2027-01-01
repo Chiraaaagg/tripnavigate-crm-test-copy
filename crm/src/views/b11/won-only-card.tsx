@@ -222,7 +222,7 @@ export function WonOnlyCard({
                 <TextField id="won-only-confirm" name="confirm" label={`Type ${PRUNE_CONFIRM_PHRASE} to confirm`} value={confirm} onChange={setConfirm} maxLength={20} />
                 <div>
                   <PendingButton pendingLabel="Removing…" variant="danger" disabled={confirm.trim() !== PRUNE_CONFIRM_PHRASE}>
-                    Remove {dryResult.pruned.count} {dryResult.pruned.count === 1 ? 'deal' : 'deals'}
+                    Remove {dryResult.pruned.count} {dryResult.pruned.count === 1 ? 'Deal' : 'Deals'}
                   </PendingButton>
                 </div>
               </form>

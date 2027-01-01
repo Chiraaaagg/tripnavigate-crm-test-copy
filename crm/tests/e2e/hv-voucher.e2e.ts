@@ -10,7 +10,7 @@ import { COMMERCIAL_WORDS, accessibilitySuite, axe, cspSuite, open, pillsHaveIco
  * reason per database gate code, switch Off shows files only, read only for
  * Accounts, each send outcome), the Purchase "Customer voucher" panel with
  * the `sales_sends_voucher` switch On and Off and the Off drain, the
- * read-only "Price per service" table and the "Completed" chip. Synthetic
+ * read-only "Price per service" table and the "Done" chip. Synthetic
  * view models and stand-in actions that read and write nothing: interaction
  * evidence only.
  */
@@ -187,7 +187,7 @@ test.describe('Purchase: Customer voucher panel', () => {
 
   test('switch Off: today’s words; a ready file with no message shows "Ready, not sent" and sends again', async ({ page }) => {
     await open(page, 'b6-vouchers-purchase-off');
-    await expect(main(page)).toContainText('Upload the hotel voucher, check it, then press “Ready for customer”.');
+    await expect(main(page)).toContainText('Upload the voucher, check it, then press “Ready for customer”.');
     await expect(main(page).getByText('Ready, not sent')).toHaveCount(0);
     await open(page, 'b6-vouchers-purchase-drain');
     const drain = main(page).locator('[data-slot="voucher-not-sent"]');
@@ -242,12 +242,12 @@ test.describe('Read-only Price per service table', () => {
   });
 });
 
-test.describe('Completed chip', () => {
+test.describe('Done chip', () => {
   test('a completed Deal shows the chip with icon and word; an open one shows none', async ({ page }) => {
     await open(page, 'b6-completed-chip');
     const chips = main(page).locator('[data-slot="deal-completed"]');
-    await expect(chips.first()).toContainText('Completed');
-    await expect(chips.nth(1)).toContainText(/Completed on .*26.*Dec/);
+    await expect(chips.first()).toContainText('Done');
+    await expect(chips.nth(1)).toContainText(/Done on .*26.*Dec/);
     await pillsHaveIconAndWord(page);
     await open(page, 'b6-completed-open');
     await expect(main(page).locator('[data-slot="deal-completed"]')).toHaveCount(0);

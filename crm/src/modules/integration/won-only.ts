@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { UNKNOWN_RESULT_TEXT } from '@/lib/unknown-outcome';
 import type { RpcClient, RpcError } from './commands';
 import type { BitrixPipeline } from './bitrix/directory';
 import type { IntakeConfig } from './intake-config';
@@ -222,6 +223,6 @@ export function wonOnlyRefusalText(refusal: WonOnlyRefusal): string {
     case 'not_installed':
       return 'This database does not have “Won Deals only” yet. Nothing changed.';
     default:
-      return 'This did not work, and nothing changed. Try again.';
+      return UNKNOWN_RESULT_TEXT;
   }
 }

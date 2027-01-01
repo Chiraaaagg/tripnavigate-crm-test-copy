@@ -11,6 +11,7 @@ import { MoneyInput } from '@/components/ui/money-input';
 import { Notice } from '@/components/ui/notice';
 import { Select } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
+import { refusalTitle } from '@/lib/unknown-outcome';
 import type { DecisionAction } from '@/views/accounts/supplier-forms';
 import { DeskResultLine, refusalMessage, useDeskCommand, useRefusedControl, type DeskResult } from '@/views/accounts-desk/desk-kit';
 import { dateText, lineProblems, paiseToRupees, type LineDraft } from './format';
@@ -52,7 +53,7 @@ function FormTop({ cmd, form, summaryId, okTitle, local }: { cmd: ReturnType<typ
         </ErrorSummary>
       ) : refused ? (
         <div id={summaryId}>
-          <ErrorSummary title="Nothing was saved" description={refusalMessage(refused)} focusOnMount={!target} items={target ? [{ fieldId: target.id, text: `Check: ${target.label}` }] : []}>
+          <ErrorSummary title={refusalTitle(refused, 'Nothing was saved')} description={refusalMessage(refused)} focusOnMount={!target} items={target ? [{ fieldId: target.id, text: `Check: ${target.label}` }] : []}>
             <p className="m-0 mt-[0.25rem] text-sm">What you typed is still here.</p>
           </ErrorSummary>
         </div>

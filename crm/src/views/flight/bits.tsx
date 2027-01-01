@@ -1,6 +1,7 @@
 import { Ban, CircleCheck, CircleDashed, FileWarning, Hourglass, PencilLine, RefreshCw, Undo2, UserX, HandCoins, type LucideIcon } from 'lucide-react';
 import { StatusBadge, type StatusTone } from '@/components/ui/badge';
 import { cn } from '@/components/ui/cn';
+import { flightStatusWords } from '@/modules/flight/status';
 import { CHANGE_STATUS_LABEL, PAYMENT_STATE_LABEL, PROGRESS_LABEL } from './labels';
 import type { ChangeStatus, FlightQueueChips, FlightStatus, PaymentState, ProgressStep } from './types';
 
@@ -22,7 +23,7 @@ export function FlightStatusBadge({ status, label = 'Flight status' }: { status:
   return (
     <StatusBadge tone={look.tone} icon={look.icon} wrap>
       <span className="sr-only">{label}: </span>
-      {status.text}
+      {flightStatusWords(status)}
     </StatusBadge>
   );
 }

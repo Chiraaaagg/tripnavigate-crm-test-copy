@@ -71,7 +71,7 @@ export function countIssues(c: PassengerCounts, opts: { totalFromDeal?: boolean 
   }
   if (issues.length > 0) return issues;
   const sum = (adults ?? 0) + (children ?? 0) + (infants ?? 0);
-  const fix = opts.totalFromDeal ? `Counts must add up to ${total}. If the Deal total is wrong, use Correct.` : `Change the counts so they add up to ${total}.`;
+  const fix = opts.totalFromDeal ? `Counts must add up to ${total}. If the Deal total is wrong, correct it in Bitrix.` : `Change the counts so they add up to ${total}.`;
   if (sum > total) {
     issues.push({ code: 'split_over_total', field: 'adults', text: `Adults, children and infants add up to ${sum}, but the trip has ${plural(total, 'passenger', 'passengers')}. ${fix}` });
   } else if (adults === null) {

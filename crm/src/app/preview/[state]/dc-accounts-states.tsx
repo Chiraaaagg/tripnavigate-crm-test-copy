@@ -24,7 +24,7 @@ const OFF: DcAccountsSwitches = { packageSingleApproval: false, receiptOnePerson
 
 async function previewCheckedAction(): Promise<FinanceActionState> {
   'use server';
-  return { status: 'ok', message: 'Receipt R-2026-27-000009 recorded and checked. It counts as customer money.' };
+  return { status: 'ok', message: 'Receipt R-2026-27-000009 recorded and verified. It counts as customer money.' };
 }
 
 async function previewUploadFailedAction(): Promise<FinanceActionState> {
@@ -32,7 +32,7 @@ async function previewUploadFailedAction(): Promise<FinanceActionState> {
   return {
     status: 'ok',
     code: 'upload_failed',
-    message: 'Receipt R-2026-27-000009 recorded. The proof file could not be uploaded, so the receipt is not checked yet. Upload the proof on the receipt, then press Verify.',
+    message: 'Receipt R-2026-27-000009 recorded. Proof did not upload, so the receipt is not verified. Upload the proof on the receipt, then verify it.',
   };
 }
 

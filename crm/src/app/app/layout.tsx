@@ -5,6 +5,7 @@ import { financeEnabledEntityIds } from '@/modules/finance/server/queries';
 import { isDraftSaveRender } from '@/modules/fulfilment/server/b11-results';
 import { markAllNoticesReadAction, markNoticeAction, setNoticePopupsAction, setNoticeSoundAction } from '@/modules/notices/server/actions';
 import { listPushDevicesAction, registerPushDeviceAction, removeCurrentPushDeviceAction, removePushDeviceAction, sendPushTestAction } from '@/modules/notices/server/push-actions';
+import { knownCompanyName } from '@/modules/identity/contracts';
 import { requireStaff } from '@/modules/identity/server/session';
 import { searchDealsAction, searchLeadsAction, searchPhoneAction } from '@/modules/search/server/actions';
 import { loadPhoneSearchEnabled } from '@/modules/search/server/phone-switch';
@@ -61,8 +62,8 @@ export default async function StaffLayout({ children }: { children: ReactNode })
         primaryRole: primary?.roleName ?? '',
         primaryBranch: primary?.branchName ?? '',
         // Account panel (FP-004): the person's own memberships, already loaded by requireStaff. R1 (N6): with the
-        // company name (requireStaff's 'Unknown entity' placeholder is left out, so the frame falls back to the company).
-        memberships: staff.memberships.map((m) => ({ roleName: m.roleName, branchName: m.branchName, isHeadOffice: m.isHeadOffice, companyName: m.legalEntityName === 'Unknown entity' ? undefined : m.legalEntityName })),
+        // company name (requireStaff's COMPANY_NOT_KNOWN placeholder is left out, so the frame falls back to the company).
+        memberships: staff.memberships.map((m) => ({ roleName: m.roleName, branchName: m.branchName, isHeadOffice: m.isHeadOffice, companyName: knownCompanyName(m.legalEntityName) })),
         ...flags,
         ...accountsDeskLinks(staff, financeEntities),
         canSeeSupplierPayments,

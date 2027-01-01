@@ -85,7 +85,7 @@ export function ChangeRequestFields({
         </ChoiceGroup>
       ) : null}
       {kind === 'remove_service' && pickedBooked ? (
-        <Field htmlFor={`${id}-charge`} label="Customer charge (₹)" hint="What the customer pays for removing this booked service. Type 0 if nothing is charged.">
+        <Field htmlFor={`${id}-charge`} label="Customer charge (₹)" hint="What the customer pays for removing this booked service. The Manager sees it before approving. Type 0 if nothing is charged.">
           <MoneyInput id={`${id}-charge`} name="customerChargeRupees" required defaultValue={defaults.customerChargeRupees} aria-describedby={`${id}-charge-hint`} />
         </Field>
       ) : null}

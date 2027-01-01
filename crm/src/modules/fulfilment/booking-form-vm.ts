@@ -483,7 +483,7 @@ export function statusLineOf(view: Pick<BookNowView, 'version'>, ownerText: stri
   const state = v ? `${v.status === 'draft' ? 'Draft' : BOOK_VERSION_STATUS_LABEL[v.status]} · version ${v.versionNo}` : 'Not started';
   const blocking = checklist.filter((i) => i.blocking).length;
   const next = v?.status !== 'draft' ? null : blocking > 0 ? `Next: finish ${blocking} ${blocking === 1 ? 'thing' : 'things'} (marked in the steps)` : 'Next: review and submit (step 3)';
-  return { state, owner: ownerText ? `Owner: ${ownerText}` : null, next };
+  return { state, owner: ownerText ? `Sales owner: ${ownerText}` : null, next };
 }
 
 export interface BookingFormVMInput {

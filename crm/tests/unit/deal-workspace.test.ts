@@ -321,7 +321,7 @@ describe('one primary action per Deal state (copy §16.3)', () => {
       expect(ownTaskWord(services('confirmed', [{ department: 'purchase', status: 'not_started', mine: true }]))).toBe('Not taken');
       expect(ownTaskWord(services('confirmed', [{ department: 'purchase', status: 'supplier_confirmed', mine: true }]))).toBe('Confirmed by supplier');
       expect(ownTaskWord(services('confirmed', [{ department: 'flight', status: 'supplier_confirmed', mine: true }]))).toBe('Confirmed by supplier');
-      expect(ownTaskWord(services('confirmed', [{ department: 'visa', status: 'completed', mine: true }]))).toBe('Completed');
+      expect(ownTaskWord(services('confirmed', [{ department: 'visa', status: 'completed', mine: true }]))).toBe('Done');
       expect(
         ownTaskWord(
           services('confirmed', [
@@ -438,7 +438,7 @@ describe('overview (no money)', () => {
     const overview = buildDealOverview(salesDeal, services);
     expect(overview.team).toEqual([{ kindLabel: 'Purchase', isYou: false }]);
     expect(overview.tripText).toBe('Goa · 12 Nov 2026 to 15 Nov 2026');
-    expect(overview.travellersText).toBe('2 travellers');
+    expect(overview.travellersText).toBe('2 passengers');
     expect(overview.bitrix).toEqual({ sourceDealId: '9411', stage: { code: 'C2:WON', name: null, labelState: 'switched_off' } });
     expect(JSON.stringify(overview)).not.toMatch(/₹|selling|margin/i);
   });

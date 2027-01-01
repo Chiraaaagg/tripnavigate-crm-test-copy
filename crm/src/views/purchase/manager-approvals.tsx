@@ -363,7 +363,7 @@ export function ManagerApprovalsPage({
 }) {
   return (
     <div className="font-sans text-base text-copy">
-      <PageHeader eyebrow="Approvals" title="Approvals" tour="approvals-heading" description={APPROVALS_PAGE_DESCRIPTION} />
+      <PageHeader eyebrow="Manager" title="Approvals" tour="approvals-heading" description={APPROVALS_PAGE_DESCRIPTION} />
       <Tabs
         label={QU5_APPROVALS_TEXT.tabsLabel}
         className="mb-4"
@@ -790,7 +790,7 @@ function FlightChargesTable({ dealReference, rows }: { dealReference: string; ro
 export function ApprovalsNotForYouView() {
   return (
     <div className="font-sans text-base text-copy">
-      <PageHeader eyebrow="Approvals" title="Approvals" />
+      <PageHeader eyebrow="Manager" title="Approvals" />
       <Notice tone="locked" role="status">
         Only a Manager approves here
       </Notice>

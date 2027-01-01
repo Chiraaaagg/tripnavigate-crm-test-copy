@@ -9,6 +9,7 @@ import { Input } from '@/components/ui/input';
 import { MoneyInput } from '@/components/ui/money-input';
 import { Notice } from '@/components/ui/notice';
 import { Select } from '@/components/ui/select';
+import { refusalPrefix } from '@/lib/unknown-outcome';
 import { guard, Submit, type DecisionAction, type UiResult } from '@/views/accounts/supplier-forms';
 import { todayInIndia } from '@/views/accounts/supplier-kit';
 import { HandForm } from '@/components/hand-form';
@@ -179,7 +180,7 @@ function InvoiceDrawer({ suppliers, actions, dealId }: { suppliers: Array<{ supp
               {state && !state.ok ? (
                 <Notice tone="danger" role="alert">
                   <p>
-                    <strong>Not saved: </strong>
+                    <strong>{refusalPrefix(state)}</strong>
                     {messageOf(state)}
                   </p>
                 </Notice>

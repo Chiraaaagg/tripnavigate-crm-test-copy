@@ -5,6 +5,7 @@ import type {
   NextSectionNeedingInput,
   SaveRunReport,
 } from './book-flow-contract';
+import { UNKNOWN_SAVE_WORD } from '@/lib/unknown-outcome';
 import { BOOK_SECTION_LABEL, BOOK_SECTION_STEP, BOOK_SECTIONS, type BookChecklistItem, type BookNowView, type BookSection, type BookStep } from './contracts';
 
 /*
@@ -156,7 +157,9 @@ export function saveReportText(r: SaveRunReport): string {
   if (r.blocked.length > 0) return `You have unsaved changes in: ${r.blocked.join(', ')}. Save or undo them first.`;
   if (r.outcome === 'nothing_to_save') return 'Nothing to save.';
   if (r.outcome === 'all_saved') return `Saved: ${r.saved.join(', ')}.`;
-  const parts = [r.saved.length > 0 ? `Saved: ${r.saved.join(', ')}.` : 'Nothing was saved.', `Not saved: ${r.refused?.label ?? 'nothing'} (reason shown there).`];
+  const unknown = r.refused?.unknown === true;
+  const parts = r.saved.length > 0 ? [`Saved: ${r.saved.join(', ')}.`] : unknown ? [] : ['Nothing was saved.'];
+  parts.push(`${unknown ? UNKNOWN_SAVE_WORD : 'Not saved'}: ${r.refused?.label ?? 'nothing'} (reason shown there).`);
   if (r.skipped.length > 0) parts.push(`Not saved because an earlier part failed: ${r.skipped.join(', ')}.`);
   return parts.join(' ');
 }

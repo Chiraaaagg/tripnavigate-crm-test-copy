@@ -397,7 +397,7 @@ function ReportClaimForm({
       {v.mode === 'cheque' ? <Notice tone="info">A cheque counts only after the bank clears it.</Notice> : null}
       <div>
         <PendingButton pendingLabel="Sending…" variant="secondary">
-          Send to Accounts
+          Report payment
         </PendingButton>
       </div>
     </HandForm>

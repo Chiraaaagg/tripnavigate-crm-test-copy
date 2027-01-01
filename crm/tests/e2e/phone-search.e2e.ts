@@ -362,7 +362,7 @@ for (const list of ['leads', 'deals'] as const) {
         await listSearch(page, 'deals', MANY);
         await expect(page.locator('main [data-slot="search-count"]')).toHaveText('Showing the first 20 matches by mobile number.');
         await expect(page.getByRole('region', { name: region }).locator('tbody tr')).toHaveCount(20);
-        await expect(page.getByRole('button', { name: 'Show more deals' })).toHaveCount(0);
+        await expect(page.getByRole('button', { name: 'Show more Deals' })).toHaveCount(0);
       });
     }
 

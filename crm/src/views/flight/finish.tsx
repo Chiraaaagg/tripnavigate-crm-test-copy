@@ -67,7 +67,7 @@ function whyTexts(ws: FlightWorkspace): Record<string, string> {
   const changedNames = flights.flatMap((f) => f.sectors.flatMap((s) => s.travellers.filter((t) => t.ticket?.travellerChanged).map((t) => name(t.seq))));
   return {
     booking_changed: `Sales sent a new booking for ${flights.filter((f) => f.bookingChanged).map((f) => f.title).join(', ') || 'a flight'}. Review it.`,
-    travellers_unnamed: `${plural(flights.reduce((n, f) => n + f.unnamedCount, 0), 'traveller')} not named yet. Sales has been told.`,
+    travellers_unnamed: `${plural(flights.reduce((n, f) => n + f.unnamedCount, 0), 'passenger')} not named yet. Sales has been told.`,
     traveller_without_flight: `Not on a flight yet: ${without.join(', ') || 'a passenger'}.`,
     change_pending: pending.length ? pending.map((c) => `${c.deciderKind === 'flight_owner' ? 'You' : (c.deciderName ?? (c.deciderKind === 'sales_owner' ? 'Sales' : 'The Manager'))} still has to decide change ${c.changeNo}`).join('; ') + '.' : 'A change is waiting for a decision.',
     tickets_pending: pendingPairs.length ? `Still waiting: ${pendingPairs.slice(0, 6).join(', ')}${pendingPairs.length > 6 ? ` and ${pendingPairs.length - 6} more` : ''}.` : 'Every flight needs its passengers ticketed.',

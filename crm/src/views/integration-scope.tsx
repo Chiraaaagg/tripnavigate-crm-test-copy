@@ -78,7 +78,7 @@ interface ScopeState extends Health {
 
 /** Headline state of the import list, most serious first. Never reads as healthy while records failed or wait. */
 export function intakeScopeState(scope: IntakeScopeView, configured: boolean, now: number): ScopeState {
-  const admin: HandoffRole[] = ['Admin'];
+  const admin: HandoffRole[] = ['Super Admin'];
   const m = scope.manifest;
   if (!m) {
     return {
@@ -94,7 +94,7 @@ export function intakeScopeState(scope: IntakeScopeView, configured: boolean, no
       },
     };
   }
-  const plural = OBJECT_PLURAL[m.sourceObject].toLowerCase();
+  const plural = OBJECT_PLURAL[m.sourceObject];
   if (m.status === 'closed') {
     return {
       tone: 'warn',
@@ -326,7 +326,7 @@ export function IntakeScopeUnavailable() {
           The import list did not load, but Lead import is unchanged.
         </p>
         <ProblemNextLine
-          copy={{ sentence: '', roles: ['Admin'], actor: 'A Super Admin', repair: 'Reload this page. Then check your Super Admin access in the company that owns Bitrix.' }}
+          copy={{ sentence: '', roles: ['Super Admin'], actor: 'A Super Admin', repair: 'Reload this page. Then check your Super Admin access in the company that owns Bitrix.' }}
         />
       </div>
     </section>

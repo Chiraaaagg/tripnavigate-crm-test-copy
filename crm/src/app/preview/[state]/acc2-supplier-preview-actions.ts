@@ -36,7 +36,7 @@ export async function acc2SupContactOk(): Promise<Result> {
   return settle({ ok: true, message: 'Synthetic preview: contact saved.' });
 }
 export async function acc2SupContactRefused(): Promise<Result> {
-  return settle({ ok: false, code: 'invalid_input', message: 'Give a phone number or an e-mail address.', field: 'phone' });
+  return settle({ ok: false, code: 'invalid_input', message: 'Give a phone number or an email address.', field: 'phone' });
 }
 export async function acc2SupRemoveOk(): Promise<Result> {
   return settle({ ok: true, message: 'Synthetic preview: contact removed.' });

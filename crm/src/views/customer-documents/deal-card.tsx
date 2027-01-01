@@ -85,11 +85,11 @@ export function DealCustomerDocumentsCard({
       <Card id="customer-documents">
         <section aria-labelledby="cdoc-heading">
           <CardHeader>
-            <CardTitle id="cdoc-heading">Customer documents</CardTitle>
+            <CardTitle id="cdoc-heading">Customer bills</CardTitle>
           </CardHeader>
           <CardBody>
             <Notice tone="warning" role="status">
-              <p>Customer documents did not load. Nothing was changed. Reload the page.</p>
+              <p>Customer bills did not load. Nothing was changed. Reload the page.</p>
             </Notice>
           </CardBody>
         </section>
@@ -101,7 +101,7 @@ export function DealCustomerDocumentsCard({
   const issued = docs.documents.filter((d) => d.status === 'released' || d.status === 'replaced' || d.status === 'cancelled');
   const c = accounts ? docs.candidates : null;
   const candidateCount = c ? c.advances.length + (c.invoice ? 1 : 0) + c.creditNotes.length : 0;
-  const offBlock = docs.enabled ? null : 'Customer documents are not switched on yet.';
+  const offBlock = docs.enabled ? null : 'Customer bills are not switched on yet.';
   const held = accounts ? drafts.filter((d) => d.autoState === 'held').length : 0;
   const fixLinks: HoldFixLinks = { billingHref: billingHref ?? null, reviewHref: reviewHref ?? null };
   const summary = [
@@ -118,14 +118,14 @@ export function DealCustomerDocumentsCard({
       <section aria-labelledby="cdoc-heading">
         <CardHeader>
           <div className="min-w-0">
-            <CardTitle id="cdoc-heading">Customer documents</CardTitle>
+            <CardTitle id="cdoc-heading">Customer bills</CardTitle>
             <CardDescription>{summary || 'Advance Invoices, Invoice and Credit Notes for this Deal.'}</CardDescription>
           </div>
           <FileText aria-hidden="true" className="size-4 text-faint" />
         </CardHeader>
         <CardBody className="flex flex-col gap-5">
           {!docs.enabled ? (
-            <Notice tone="info" title="Customer documents off">
+            <Notice tone="info" title="Customer bills off">
               <p>{accounts ? 'Drafts start once a Super Admin switches on customer documents in Settings.' : 'Released documents will show here once Accounts start issuing them.'}</p>
             </Notice>
           ) : null}

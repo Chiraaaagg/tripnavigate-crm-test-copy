@@ -21,7 +21,7 @@ on:
         description: 'Run only this job (all = the full run)'
         type: choice
         default: all
-        options: [all, checks, browser-e2e, supabase-integration, real-browser-journey]
+        options: [all, checks, browser-e2e, supabase-integration, real-browser-journey, frozen-forms-visual]
       files:
         description: 'Playwright test files for browser-e2e or real-browser-journey, space separated (empty = all files of that job)'
         type: string
@@ -627,7 +627,7 @@ jobs:
     name: Frozen forms pictures (pull request against its base, zero tolerance)
     # Also on a manual run, compared against main (owner, 18 November 2026:
     # the public test copy runs no pull requests).
-    if: github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.only == 'all')
+    if: github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && (inputs.only == 'all' || inputs.only == 'frozen-forms-visual'))
     runs-on: ubuntu-latest
     timeout-minutes: 60
     defaults:

@@ -119,7 +119,7 @@ describe('Deal page line (section 5.5)', () => {
     expect(pretourDealLineText(row({ state: 'done', doneAt: DONE_AT }))).toBe('Reconfirmed with the hotel on 18 Dec 2026');
     expect(pretourDealLineText(row({ state: 'upcoming' }))).toBe('Hotel reconfirmation due 17 Dec 2026');
     expect(pretourDealLineText(row({ state: 'due' }))).toBe('Hotel reconfirmation due 17 Dec 2026');
-    expect(pretourDealLineText(row({ state: 'missed' }))).toBe('Not reconfirmed before check-in');
+    expect(pretourDealLineText(row({ state: 'missed' }))).toBe('Not reconfirmed');
   });
 
   it('transfer: the driver only once saved for the current date', () => {
@@ -131,7 +131,7 @@ describe('Deal page line (section 5.5)', () => {
 
   it('renders one read-only line, no button', () => {
     const html = renderToStaticMarkup(createElement(DealPretourLine, { row: row({ state: 'missed' }) }));
-    expect(html).toContain('Not reconfirmed before check-in');
+    expect(html).toContain('Not reconfirmed');
     expect(html).not.toContain('<button');
     expect(html).toContain('aria-hidden="true"');
   });

@@ -133,7 +133,7 @@ function LeadsEmpty({ filters, pager }: { filters: ListFiltersVM<LeadListFilter>
  * list's own shapes (ListLoading), so the page does not jump when it arrives.
  */
 export function LeadsListLoading() {
-  return <ListLoading title="Leads" noun="leads" />;
+  return <ListLoading title="Leads" noun="Leads" />;
 }
 
 /**
@@ -151,7 +151,7 @@ export function LeadsListScreen({ rows, filters, pager, search }: LeadsListScree
       ) : (
         <Card>
           <Table stackOnMobile label="Leads table" wrapperClassName="rounded-card" id="leads-table">
-            <TableCaption className="sr-only">{pagerRangeText(pager, 'leads')}</TableCaption>
+            <TableCaption className="sr-only">{pagerRangeText(pager, 'Leads')}</TableCaption>
             <LeadsTableHeader />
             <TableBody>
               {rows.map((lead) => (
@@ -159,11 +159,11 @@ export function LeadsListScreen({ rows, filters, pager, search }: LeadsListScree
               ))}
             </TableBody>
           </Table>
-          <ListPager pager={pager} noun="leads" label="Lead pages" />
+          <ListPager pager={pager} noun="Leads" label="Lead pages" />
         </Card>
       )}
       {rows.length === 0 && (pager.previousHref || pager.nextHref) ? (
-        <ListPager pager={pager} noun="leads" label="Lead pages" className="mt-3 rounded-card border border-line bg-card" />
+        <ListPager pager={pager} noun="Leads" label="Lead pages" className="mt-3 rounded-card border border-line bg-card" />
       ) : null}
     </>
   );

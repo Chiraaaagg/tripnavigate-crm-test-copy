@@ -65,7 +65,7 @@ export function dealsHref(page: number, sort: DealsPaging['sort'] = 'id_desc'): 
  * deals…" line, the toolbar row (search, chips, order) and table rows.
  */
 export function DealsListLoading() {
-  return <ListLoading title="Deals" noun="deals" withOrder />;
+  return <ListLoading title="Deals" noun="Deals" withOrder />;
 }
 
 // ===========================================================================
@@ -226,7 +226,7 @@ function DealsEmpty({ filters, pager, emptyFor, workList }: Pick<DealsListScreen
           headingLevel={2}
           title={NOTHING_WAITING_TEXT}
           description={`No Deal is in ${current.label} for you right now.`}
-          action={back('Show all deals')}
+          action={back('Show all Deals')}
         />
       </Card>
     );
@@ -288,7 +288,7 @@ function WorkListFooter({ shown, workList }: { shown: number; workList: NonNulla
       ) : (
         <span aria-hidden="true" />
       )}
-      <span className="text-sm text-quiet tabular-nums">{`${plural(shown, 'deal')} shown, ${WORK_ORDER_TEXT.toLowerCase()}`}</span>
+      <span className="text-sm text-quiet tabular-nums">{`${plural(shown, 'Deal')} shown, ${WORK_ORDER_TEXT.toLowerCase()}`}</span>
       {workList.moreHref ? (
         <Link href={workList.moreHref} className={button} data-slot="work-list-show-more">
           Show more
@@ -349,14 +349,14 @@ export function DealsListScreen({
       <>
         <DealsEmpty filters={filters} pager={pager} emptyFor={emptyFor} workList={workList} />
         {!workList && (pager.previousHref || pager.nextHref) ? (
-          <ListPager pager={pager} noun="deals" label="Deal pages" className="mt-3 rounded-card border border-line bg-card" />
+          <ListPager pager={pager} noun="Deals" label="Deal pages" className="mt-3 rounded-card border border-line bg-card" />
         ) : null}
       </>
     ) : (
       <Card>
         <Table stackOnMobile label="Deals table" wrapperClassName="rounded-card" id="deals-table">
           <TableCaption className="sr-only">
-            {workList ? `${plural(rows.length, 'deal')} shown, ${WORK_ORDER_TEXT.toLowerCase()}` : pagerRangeText(pager, 'deals')}
+            {workList ? `${plural(rows.length, 'Deal')} shown, ${WORK_ORDER_TEXT.toLowerCase()}` : pagerRangeText(pager, 'Deals')}
           </TableCaption>
           <DealsTableHeader showServices={showServices} />
           {/* Staff walkthrough: the first row is the target, picked by data-tour-at so the row markup stays the shared list row. */}
@@ -384,7 +384,7 @@ export function DealsListScreen({
             })}
           </TableBody>
         </Table>
-        {workList ? <WorkListFooter shown={rows.length} workList={workList} /> : <ListPager pager={pager} noun="deals" label="Deal pages" />}
+        {workList ? <WorkListFooter shown={rows.length} workList={workList} /> : <ListPager pager={pager} noun="Deals" label="Deal pages" />}
       </Card>
     );
   return (

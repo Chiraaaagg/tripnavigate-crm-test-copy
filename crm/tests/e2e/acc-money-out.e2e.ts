@@ -149,7 +149,7 @@ test.describe('Accounts · Money out: page layout and accessibility', () => {
   // The frame's own strip (R1) was removed at R4 integration, so the page's strip is the only one.
   test('the Money out tab strip sits under the page heading, current page marked', async ({ page }) => {
     for (const [state, current] of [
-      ['pm-accounts-go-ahead', 'Hotel go-ahead'],
+      ['pm-accounts-go-ahead', 'Hotel approvals'],
       // Batch 3: Supplier payments left the retired Money out strip (its own Accounts section now).
       ['pm-accounts-supplier-invoices', 'Supplier invoices'],
       ['pm-accounts-funding', 'Company funding'],

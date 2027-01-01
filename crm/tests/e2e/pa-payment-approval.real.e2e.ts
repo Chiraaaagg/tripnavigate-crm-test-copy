@@ -486,7 +486,7 @@ test.describe('Supplier payment approval: real journey (issues batch 3)', () => 
         await expect(card).toContainText(ACCOUNT);
         await card.getByRole('button', { name: 'Mark checked' }).click();
         const confirm = page.getByRole('alertdialog', { name: 'Mark these bank details as checked?' });
-        await confirm.getByRole('button', { name: 'Mark as checked' }).click();
+        await confirm.getByRole('button', { name: 'Mark checked' }).click();
         await expect(page.getByText('Bank details checked.')).toBeVisible({ timeout: 30_000 });
 
         const refs = [await refOf(req.first!), await refOf(req.second!)];

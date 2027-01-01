@@ -74,7 +74,7 @@ export function FlightQueuePage({
   const counts = queueTabCounts(all, takeableTabRules());
   return (
     <div className="font-sans text-base text-copy">
-      <PageHeader eyebrow="Flight tasks" title="Flight tasks" description={FLIGHT_QUEUE_NOTE} />
+      <PageHeader eyebrow="Flight" title="Flight tasks" description={FLIGHT_QUEUE_NOTE} />
       <div className="mb-4">
         <InternalTaskLine>Customer prices and proof files are never shown here.</InternalTaskLine>
       </div>
@@ -94,7 +94,7 @@ export function FlightQueuePage({
                 <TableHead>Route</TableHead>
                 <TableHead>Sectors</TableHead>
                 <TableHead>Passengers</TableHead>
-                <TableHead>Approved budget</TableHead>
+                <TableHead>Budget</TableHead>
                 <TableHead>Status</TableHead>
                 <TableHead>Taken by</TableHead>
                 <TableHead>Deal</TableHead>

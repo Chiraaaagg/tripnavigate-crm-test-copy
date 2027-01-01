@@ -3,6 +3,7 @@
 import { useActionState, useEffect, useRef, type ReactNode, type SubmitEvent } from 'react';
 import { HandForm } from '@/components/hand-form';
 import { Notice } from '@/components/ui/notice';
+import { refusalPrefix } from '@/lib/unknown-outcome';
 import { guard, Hidden, useRequestId, type DecisionAction, type UiResult } from '@/views/accounts/supplier-forms';
 import { FLIGHT_PURCHASE_HOLDER_HINT, FLIGHT_PURCHASE_HOLDER_TEXT } from '@/modules/flight/money-contracts';
 import { FF } from './actions';
@@ -38,7 +39,7 @@ export function FlightResult({ state, okTitle = 'Done', failTitle = 'Not saved' 
   ) : (
     <Notice tone="danger" role="alert">
       <p>
-        <strong>{failTitle}: </strong>
+        <strong>{refusalPrefix(state, failTitle)}</strong>
         {messageOf(state)}
       </p>
     </Notice>

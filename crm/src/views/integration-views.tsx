@@ -279,7 +279,7 @@ function CleanupPointer({ status }: { status: IntegrationStatusView }) {
   if (rows === 0 && waiting === 0) return null;
   const parts = [
     rows > 0 ? `${rows} ${rows === 1 ? 'item needs' : 'items need'} attention` : null,
-    waiting > 0 ? `${waiting} ${waiting === 1 ? 'deal is' : 'deals are'} waiting for a Sales owner` : null,
+    waiting > 0 ? `${waiting} ${waiting === 1 ? 'Deal is' : 'Deals are'} waiting for a Sales owner` : null,
   ].filter(Boolean);
   return (
     <p className="mb-0" data-slot="bitrix-cleanup-pointer">

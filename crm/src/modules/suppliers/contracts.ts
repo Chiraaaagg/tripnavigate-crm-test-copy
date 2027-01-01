@@ -49,7 +49,7 @@ export const SUPPLIER_HISTORY_FIELD_LABEL: Record<string, string> = {
   city: 'City',
   contact_name: 'Contact name',
   contact_phone: 'Contact phone',
-  contact_email: 'Contact e-mail',
+  contact_email: 'Contact email',
   payment_terms: 'Payment terms',
   status: 'Status',
   verification_status: 'Verification',

@@ -156,7 +156,7 @@ test.describe('choices stay as shown after a reply', () => {
     await section.getByRole('button', { name: /1\. Trip/ }).click();
     const scope = page.locator('#q-details-tripScope');
     const chosen = await chooseOther(scope);
-    const save = section.getByRole('button', { name: 'Save trip and travellers' });
+    const save = section.getByRole('button', { name: 'Save trip and passengers' });
     await pressAndWait(page, save);
     await expect(section.getByRole('alert')).toContainText('Some details are missing or not valid.');
     await expect(scope).toHaveValue(chosen);
@@ -234,7 +234,7 @@ test.describe('choices stay as shown after a reply', () => {
     await expect(mode).toHaveValue('bank_transfer');
     await mode.selectOption('cash');
     await form.getByLabel('Amount (₹)').fill('5000');
-    const report = form.getByRole('button', { name: 'Send to Accounts' });
+    const report = form.getByRole('button', { name: 'Report payment' });
     await pressAndWait(page, report);
     await expect(form.getByRole('alert').first()).toBeVisible();
     await expect(mode).toHaveValue('cash');

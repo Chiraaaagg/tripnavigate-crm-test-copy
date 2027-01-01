@@ -83,7 +83,7 @@ describe('DealWorkspaceView header (P-HEADER)', () => {
     expect(h1).toHaveLength(1);
     expect(h1[0]!.replace(/<[^>]+>/g, '')).toBe('Synthetic Goa trip');
     expect(headerOf(html)).toContain('D-0001');
-    expect(html).toMatch(/Owner: <span[^>]*>Synthetic Sales A<\/span>/);
+    expect(html).toMatch(/Sales owner: <span[^>]*>Synthetic Sales A<\/span>/);
     expect(html).toMatch(/<svg[^>]*aria-hidden="true"[^>]*>[\s\S]*?<span class="sr-only">Booking status: <\/span>Booking in progress/);
     // Declutter DC1: the stage and the "Details" fold left the header (the stage is on Overview).
     expect(headerOf(html)).not.toMatch(/Stage|Details|<details/);
@@ -116,7 +116,7 @@ describe('DealWorkspaceView header (P-HEADER)', () => {
   it('waiting for an owner is a status pill with a word, not a name', () => {
     const html = render({ workspace: ws({ header: { owner: { kind: 'waiting' } } }) });
     expect(html).toMatch(/data-tone="warning"[^>]*>.*?Waiting for Sales owner/);
-    expect(html).not.toContain('Owner:');
+    expect(html).not.toMatch(/owner:/i);
   });
 
   it('test record, late Bitrix update, lost deal and returned booking say so in words', () => {
@@ -125,7 +125,7 @@ describe('DealWorkspaceView header (P-HEADER)', () => {
         header: { testRecord: true, bitrixLate: true, lostInBitrix: true, returnNotice: { reviewedAt: null, reason: 'Synthetic reason', reasonHidden: false } },
       }),
     });
-    expect(html).toMatch(/data-tone="warning"[^>]*>.*?Test record \(not from Bitrix\)/);
+    expect(html).toMatch(/data-tone="warning"[^>]*>.*?Test record/);
     expect(html).toContain('Not updated from Bitrix for over a day. Check the stage in Bitrix before you rely on it.');
     // Echo M6 / copy L-14: the repair step stays with the late warning, as one Next line.
     expect(html).toContain('<span class="font-semibold text-ink">Next:</span> a Super Admin checks the Bitrix connection.');
@@ -142,7 +142,7 @@ describe('DealWorkspaceView header (P-HEADER)', () => {
       live: createElement('p', { role: 'status' }, 'Live'),
     });
     const header = headerOf(html);
-    expect(header).not.toMatch(/From lead|from lead|\/app\/leads\/l1/);
+    expect(header).not.toMatch(/from lead|\/app\/leads\/l1/i);
     expect(html).toContain('href="/app/leads/l1"');
     expect(header).toMatch(/<div hidden="" data-slot="deal-live"><p role="status">Live<\/p><\/div>/);
     expect(header).not.toMatch(/<span[^>]*><p role="status">/);

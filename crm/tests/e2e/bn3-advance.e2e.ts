@@ -131,7 +131,7 @@ test.describe('Report a payment with a proof file', () => {
   test('the file box is optional, named and described; a wrong file is refused before sending', async ({ page }) => {
     await open(page, 'bn3-advance-plan');
     await main(page).locator('details#sec-claim > summary').click();
-    const file = main(page).getByLabel('Proof of payment (optional)');
+    const file = main(page).getByLabel('Payment proof (optional)');
     await expect(file).toHaveAttribute('type', 'file');
     await expect(file).toHaveAttribute('accept', 'application/pdf,image/jpeg,image/png,image/webp');
     await expect(main(page)).toContainText('Only Sales on this Deal, the Manager and Accounts can open it.');
@@ -140,15 +140,15 @@ test.describe('Report a payment with a proof file', () => {
     await expect(file).toHaveAttribute('aria-invalid', 'true');
   });
 
-  test('"Send to Accounts" with a file answers "with the proof"', async ({ page }) => {
+  test('"Report payment" with a file answers "with the proof"', async ({ page }) => {
     await open(page, 'bn3-advance-plan');
     await main(page).locator('details#sec-claim > summary').click();
     const card = main(page).locator('details#sec-claim');
     await card.getByLabel('Payment mode').selectOption('cash');
     await card.getByLabel('Amount (₹)').fill('10000');
     await card.getByLabel('Paid by').fill('Sample Customer A');
-    await card.getByLabel('Proof of payment (optional)').setInputFiles(pdf());
-    await card.getByRole('button', { name: 'Send to Accounts' }).click();
+    await card.getByLabel('Payment proof (optional)').setInputFiles(pdf());
+    await card.getByRole('button', { name: 'Report payment' }).click();
     await expect(card).toContainText('Sent to Accounts with proof. It is not money until Accounts verifies it.', { timeout: 15_000 });
   });
 
@@ -156,8 +156,8 @@ test.describe('Report a payment with a proof file', () => {
     await open(page, 'bn3-advance-proof-failed');
     await main(page).locator('details#sec-claim > summary').click();
     const card = main(page).locator('details#sec-claim');
-    await card.getByLabel('Proof of payment (optional)').setInputFiles(pdf());
-    await card.getByRole('button', { name: 'Send to Accounts' }).click();
+    await card.getByLabel('Payment proof (optional)').setInputFiles(pdf());
+    await card.getByRole('button', { name: 'Report payment' }).click();
     await expect(card).toContainText('Sent to Accounts, but the proof did not upload. Upload it again on the payment below.', { timeout: 15_000 });
   });
 });

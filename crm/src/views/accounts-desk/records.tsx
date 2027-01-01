@@ -187,7 +187,7 @@ function DailyCheckCard({ daily }: { daily: DailyCheck | 'error' }) {
           ) : (
             <>
               <p className="m-0 text-copy">
-                <span className="font-medium text-quiet">Exception owner: </span>
+                <span className="font-medium text-quiet">Problem owner: </span>
                 {daily.exceptionOwner.set ? (
                   <>
                     <strong className="text-ink">{daily.exceptionOwner.isYou ? 'You' : (daily.exceptionOwner.name ?? 'An Accounts colleague')}</strong>

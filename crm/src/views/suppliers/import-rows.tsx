@@ -59,7 +59,7 @@ export function SupplierImportDetails({ supplier: x }: { supplier: SupplierImpor
         Supplier rows
       </h3>
       {anyWarning ? (
-        <Notice tone="warning" title="Warnings to check">
+        <Notice tone="warning" title="Warnings to check (they do not stop the import)">
           <ul className="m-0 flex list-disc flex-col gap-0.5 pl-5">
             {counts
               .filter(([, n]) => n > 0)

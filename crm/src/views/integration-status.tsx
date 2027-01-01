@@ -70,13 +70,13 @@ export const AUTOMATIC = 'Nobody yet. The CRM tries again on its own.';
 export const REASON_COPY: Record<IntakeReasonCode, ProblemCopy> = {
   not_configured: {
     sentence: 'Not copied. Incoming Deals were off or not set up then.',
-    roles: ['Admin'],
+    roles: ['Super Admin'],
     actor: 'A Super Admin',
     repair: 'Finish the incoming Deals setup on the server, then press Try again.',
   },
   environment_unset: {
     sentence: 'Not copied. The server was not set up when this Deal arrived.',
-    roles: ['Admin'],
+    roles: ['Super Admin'],
     actor: 'A Super Admin',
     repair: 'Set the environment on the server, then press Try again.',
   },
@@ -100,25 +100,25 @@ export const REASON_COPY: Record<IntakeReasonCode, ProblemCopy> = {
   },
   unmapped_owner: {
     sentence: 'The responsible person in Bitrix is not linked to CRM staff.',
-    roles: ['Admin'],
+    roles: ['Super Admin'],
     actor: 'A Super Admin',
     repair: 'Link their Bitrix user to their CRM staff, then press Try again.',
   },
   owner_not_in_pilot_branch: {
     sentence: 'The responsible person is not active staff of the trial branch.',
-    roles: ['Admin'],
+    roles: ['Super Admin'],
     actor: 'A Super Admin',
     repair: 'Add them to the trial branch or move the Bitrix Deal. Then press Try again.',
   },
   invalid_source_data: {
     sentence: 'Bitrix sent this Deal with a missing or too long title, or a wrong Deal number.',
-    roles: ['Sales', 'Admin'],
+    roles: ['Sales', 'Super Admin'],
     actor: 'The Sales owner fixes it in Bitrix. A Super Admin tries again',
     repair: 'Correct the title in Bitrix, then press Try again.',
   },
   source_deal_not_found: {
     sentence: 'Bitrix says this Deal does not exist or the CRM cannot read it.',
-    roles: ['Admin'],
+    roles: ['Super Admin'],
     actor: 'A Super Admin',
     repair: 'Check the Deal in Bitrix. If it exists, check the CRM\'s Bitrix access and Try again.',
   },
@@ -130,7 +130,7 @@ export const REASON_COPY: Record<IntakeReasonCode, ProblemCopy> = {
   },
   reference_conflict: {
     sentence: 'The CRM reference this Bitrix Deal needs is already used by another Deal.',
-    roles: ['Admin'],
+    roles: ['Super Admin'],
     actor: 'A Super Admin, with the CRM team',
     repair: 'Find the CRM Deal with that reference and fix the duplicate, then press Try again.',
   },
@@ -145,7 +145,7 @@ export const REASON_COPY: Record<IntakeReasonCode, ProblemCopy> = {
   outside_manifest_scope: {
     sentence:
       'Not copied. Bitrix now shows a different source or a date outside the approved list.',
-    roles: ['Admin'],
+    roles: ['Super Admin'],
     actor: 'A Super Admin, with the owner',
     repair:
       'Check the record in Bitrix. If the source changed by mistake, fix it and press Try again. If it is outside the approved list, leave it in Bitrix.',
@@ -153,7 +153,7 @@ export const REASON_COPY: Record<IntakeReasonCode, ProblemCopy> = {
   scope_changed: {
     sentence:
       'The CRM has this record under another company or branch, so the update was held. The CRM record did not change.',
-    roles: ['Admin'],
+    roles: ['Super Admin'],
     actor: 'A Super Admin, with the owner',
     repair:
       'Ask the owner which branch this record belongs to. Fix the setup, then press Try again. The CRM never moves a record to another company or branch.',
@@ -168,14 +168,22 @@ export const REASON_COPY: Record<IntakeReasonCode, ProblemCopy> = {
   },
 };
 
+/** Another word for "Deal" and "Deals" in a sentence; "Incoming Deals" is the name of the setup and stays. */
+function swapDealWord(text: string, word: 'Lead' | 'record'): string {
+  return text.replace(/\b(incoming )?deal(s?)\b/gi, (found: string, name: string | undefined, plural: string, at: number) => {
+    if (name) return found;
+    const startsSentence = at === 0 || /[.?!] $/.test(text.slice(0, at));
+    return `${word === 'record' && startsSentence ? 'Record' : word}${plural}`;
+  });
+}
+
 /**
  * Phase 6: the copy above names a "deal". For a Bitrix Lead row the same
  * sentence names a "lead", so staff never read a Lead as a Deal.
  */
 export function copyForObject(copy: ProblemCopy, sourceObject: SourceObject | undefined): ProblemCopy {
   if (sourceObject !== 'lead') return copy;
-  const swap = (text: string) =>
-    text.replace(/\bdeals\b/g, 'leads').replace(/\bdeal\b/g, 'lead').replace(/\bDeals\b/g, 'Leads').replace(/\bDeal\b/g, 'Lead');
+  const swap = (text: string) => swapDealWord(text, 'Lead');
   return { ...copy, sentence: swap(copy.sentence), actor: swap(copy.actor), repair: swap(copy.repair) };
 }
 
@@ -205,20 +213,20 @@ export const ERROR_COPY: Record<IntakeErrorCode, ProblemCopy> = {
   },
   provider_auth_failed: {
     sentence: 'Bitrix rejected the CRM’s access credential, so no Deal can be read.',
-    roles: ['Admin'],
+    roles: ['Super Admin'],
     actor: 'A Super Admin with Bitrix access',
     repair: 'The CRM team needs to fix the Bitrix login.',
     teamDetail: 'Save a new Bitrix webhook, then try the stopped Deals again.',
   },
   provider_bad_response: {
     sentence: 'Bitrix sent a reply the CRM could not read.',
-    roles: ['Admin'],
+    roles: ['Super Admin'],
     actor: 'A Super Admin',
     repair: 'Try again once. If it fails, send the Bitrix Deal number to the CRM team.',
   },
   internal_error: {
     sentence: 'The CRM hit an internal error while copying this Deal. Details are in the server log.',
-    roles: ['Admin'],
+    roles: ['Super Admin'],
     actor: 'A Super Admin, with the CRM team',
     repair: 'Send the Bitrix Deal number to the CRM team and try again after they fix it.',
   },
@@ -230,13 +238,13 @@ export const ERROR_COPY: Record<IntakeErrorCode, ProblemCopy> = {
  */
 export const UNKNOWN_REASON_COPY: ProblemCopy = {
   sentence: 'The CRM recorded a reason this page cannot explain yet.',
-  roles: ['Admin'],
+  roles: ['Super Admin'],
   actor: 'A Super Admin, with the CRM team',
   repair: 'Ask the CRM team what this reason means before pressing Try again.',
 };
 export const UNKNOWN_ERROR_COPY: ProblemCopy = {
   sentence: 'The CRM recorded an error this page cannot explain yet.',
-  roles: ['Admin'],
+  roles: ['Super Admin'],
   actor: 'A Super Admin, with the CRM team',
   repair: 'Ask the CRM team what this error means before pressing Try again.',
 };
@@ -628,7 +636,7 @@ function plural(n: number, one: string, many: string): string {
 /** Page-level problems, most urgent first. Empty means nothing needs a person. */
 export function syncProblems(status: IntegrationStatusView, now: number): SyncProblem[] {
   const out: SyncProblem[] = [];
-  const admin: HandoffRole[] = ['Admin'];
+  const admin: HandoffRole[] = ['Super Admin'];
   if (status.enabledConfigCount > 1) {
     out.push({
       key: 'multiple-configs',
@@ -704,7 +712,7 @@ export function syncProblems(status: IntegrationStatusView, now: number): SyncPr
       key: 'dead-letter',
       tone: 'danger',
       copy: {
-        sentence: `${plural(dead, 'deal', 'deals')} stopped after using all tries and will not be tried again on ${dead === 1 ? 'its' : 'their'} own.`,
+        sentence: `${plural(dead, 'Deal', 'Deals')} stopped after using all tries and will not be tried again on ${dead === 1 ? 'its' : 'their'} own.`,
         roles: admin,
         actor: 'A Super Admin',
         repair: 'Fix the cause shown on each row under Needs attention, then press Try again.',
@@ -717,7 +725,7 @@ export function syncProblems(status: IntegrationStatusView, now: number): SyncPr
       key: 'needs-review',
       tone: 'warn',
       copy: {
-        sentence: `${plural(review, 'deal needs', 'deals need')} a person to fix something before ${review === 1 ? 'it' : 'they'} can be copied.`,
+        sentence: `${plural(review, 'Deal needs', 'Deals need')} a person to fix something before ${review === 1 ? 'it' : 'they'} can be copied.`,
         roles: admin,
         actor: 'A Super Admin',
         repair: 'Read each row under Needs attention, fix the cause, then press Try again.',
@@ -730,7 +738,7 @@ export function syncProblems(status: IntegrationStatusView, now: number): SyncPr
       key: 'failed',
       tone: 'warn',
       copy: {
-        sentence: `${plural(failed, 'deal', 'deals')} failed and will be tried again automatically.`,
+        sentence: `${plural(failed, 'Deal', 'Deals')} failed and will be tried again automatically.`,
         roles: [],
         actor: AUTOMATIC,
         repair: 'Nothing to do yet. Rows that run out of tries need a Super Admin.',
@@ -742,7 +750,7 @@ export function syncProblems(status: IntegrationStatusView, now: number): SyncPr
 
 /** Phase 6: with an import list the inbox holds Leads and Deals, so page-level problems say "record". */
 export function asRecords(problem: SyncProblem): SyncProblem {
-  const swap = (text: string) => text.replace(/\bdeals\b/g, 'records').replace(/\bdeal\b/g, 'record');
+  const swap = (text: string) => swapDealWord(text, 'record');
   const { copy } = problem;
   return { ...problem, copy: { ...copy, sentence: swap(copy.sentence), repair: swap(copy.repair) } };
 }

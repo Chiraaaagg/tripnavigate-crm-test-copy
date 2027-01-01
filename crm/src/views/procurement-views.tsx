@@ -68,7 +68,7 @@ export function SupplierListPage({ suppliers, entities }: { suppliers: SupplierS
   return (
     <div className="font-sans text-base text-copy">
       <TaskBackLink href="/app/purchase">Back to Purchase tasks</TaskBackLink>
-      <PageHeader eyebrow="Purchase tasks" title="Suppliers" description="Details stay “not verified” until a Manager verifies them. Any later Purchase change marks them not verified again." />
+      <PageHeader eyebrow="Purchase" title="Suppliers" description="Details stay “not verified” until a Manager verifies them. Any later Purchase change marks them not verified again." />
       <Card>
         {suppliers.length === 0 ? (
           <EmptyState icon={Building2} headingLevel={2} title="No suppliers yet" description={canAdd ? 'Add the first supplier below.' : 'Purchase colleagues add suppliers here.'} />

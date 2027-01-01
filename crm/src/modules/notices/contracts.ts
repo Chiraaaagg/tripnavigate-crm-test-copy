@@ -264,7 +264,7 @@ export const NOTICE_ERROR_TEXT: Record<NoticeErrorCode | 'session', string> = {
 /** Bell texts (section 9.4). */
 export const NOTICE_TEXT = {
   outOfDate: 'Notices may be old. Trying again.',
-  couldNotSave: 'Could not save. Try again.',
+  couldNotSave: 'Save not confirmed. Try again.',
   empty: 'No notices',
   urgentLabel: 'Urgent',
   markAllRead: 'Mark all read',
@@ -707,7 +707,7 @@ export const PUSH_ERROR_STATES: Record<PushErrorCode, string> = {
 };
 
 /** Section 13 staff messages (not_ready = the D4 limit of 3 test alerts in 10 minutes). */
-export const PUSH_ERROR_TEXT: Record<PushErrorCode | 'session' | 'failed' | 'unsupported' | 'blocked' | 'not_configured', string> = {
+export const PUSH_ERROR_TEXT: Record<PushErrorCode | 'session' | 'failed' | 'unknown' | 'unsupported' | 'blocked' | 'not_configured', string> = {
   push_off: 'Alerts on devices are not switched on yet.',
   push_too_many_devices: 'You already have 10 devices. Remove one first.',
   not_ready: 'You sent 3 test alerts in the last 10 minutes. Try again later.',
@@ -715,7 +715,10 @@ export const PUSH_ERROR_TEXT: Record<PushErrorCode | 'session' | 'failed' | 'uns
   not_found: 'This device is no longer on your list. Reload the list.',
   invalid_input: NOTICE_ERROR_TEXT.invalid_input,
   session: NOTICE_ERROR_TEXT.session,
-  failed: NOTICE_TEXT.couldNotSave,
+  /** The browser refused before anything was sent. */
+  failed: 'Alerts did not turn on. Try again.',
+  /** The server call gave no clear answer. */
+  unknown: 'Result not known. Reload to check.',
   unsupported: 'This browser does not support alerts.',
   blocked: 'Blocked by this browser. Allow notifications for this site in the browser settings, then try again.',
   not_configured: 'Alerts are not set up on this server yet.',

@@ -132,7 +132,8 @@ describe('DC1 Deal Overview', () => {
   it('a test record names itself in the Source row; Team keeps kind words, never staff names', () => {
     const overview = ws({ tab: 'overview', deal: { ...salesDeal, source: undefined, assignments: [{ kind: 'purchase', isYou: false }] } }).overview!;
     const html = renderToStaticMarkup(createElement(DealOverviewTab, { overview }));
-    expect(html).toContain('Test record (not from Bitrix)');
+    expect(html).toContain('Test record');
+    expect(html).not.toContain('not from Bitrix');
     expect(html).toContain('a colleague');
   });
 });

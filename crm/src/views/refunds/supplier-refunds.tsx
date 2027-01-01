@@ -102,7 +102,7 @@ export function SupplierRefundsList({
                     {actions && rc.status === 'verified' && rc.canCancel !== false ? (
                       <DialogAction
                         buttonLabel="Cancel record"
-                        ariaLabel={`Cancel this record: ${inr(rc.amountPaise)} received ${dayText(rc.receivedOn)}`}
+                        ariaLabel={`Cancel record: ${inr(rc.amountPaise)} received ${dayText(rc.receivedOn)}`}
                         buttonVariant="ghost"
                         blockedReason={off}
                         title="Cancel this supplier refund?"

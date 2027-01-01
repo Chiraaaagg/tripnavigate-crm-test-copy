@@ -10,6 +10,7 @@ import { RecordHeader } from '@/components/ui/record-header';
 import { Skeleton } from '@/components/ui/skeleton';
 import type { DepartmentTaskTabsVM, TaskHistoryVM } from '@/modules/settings/contracts';
 import { VISA_TEXT } from '@/modules/visa/contracts';
+import { visaAddedAfterCompletionText } from '@/modules/visa/status';
 import { formatIst } from '../deal-labels';
 import { defaultTaskTab } from '../department/task-default-tab';
 import { TaskHistoryPanel, TaskTabsNav } from '../department/task-frame';
@@ -207,7 +208,7 @@ export interface VisaTaskPageProps {
   history?: TaskHistoryVM | null;
   /** Details tab: ID proofs card (assignee only). */
   idProofs?: ReactNode;
-  /** Work tab: the shared "Payments made" card ("Fees for all travellers"), after the passenger tables. */
+  /** Work tab: the shared "Payments made" card ("Fees, all passengers"), after the passenger tables. */
   paymentsMade?: ReactNode;
   /** Preview gallery only. */
   preview?: { popup?: Popup | null; claimState?: VisaResult | null; editId?: string | null; selected?: string[]; seed?: PopupSeed };
@@ -243,7 +244,7 @@ export function VisaTaskPage({ ws, tabs, actions, history, idProofs, paymentsMad
       <BookingChanges ws={ws} />
       {ws.status.code === 'completed' && ws.addedAfterCompletion > 0 ? (
         <Notice tone="warning" className="mb-4">
-          {VISA_TEXT.addedAfterCompletion.replace('{n}', String(ws.addedAfterCompletion)).replace(/^1 travellers added after completion have/, '1 traveller added after completion has')}.
+          {visaAddedAfterCompletionText(ws.addedAfterCompletion)}.
         </Notice>
       ) : null}
       <SummaryCard ws={ws} />

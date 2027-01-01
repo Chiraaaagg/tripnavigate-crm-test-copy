@@ -304,7 +304,7 @@ test.describe('Accounts Phase 3 preview states', () => {
     await word(/^acc3-bills-deal-held/, /Held · /);
     // acc3-bills-settings-unknown: the values could not be read; it says so, shows Not known and offers no change (R1 rows).
     await word(/^acc3-bills-settings(?!-unknown$)/, /[Aa]utomatic release/);
-    await word(/^acc3-bills-settings-unknown$/, /Last change did not load/);
+    await word(/^acc3-bills-settings-unknown$/, /did not load, so it shows Not known and cannot change/);
     expect(misses).toEqual([]);
   });
 

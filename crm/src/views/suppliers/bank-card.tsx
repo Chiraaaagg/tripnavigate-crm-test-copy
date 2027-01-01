@@ -23,6 +23,7 @@ import { Input } from '@/components/ui/input';
 import { Notice } from '@/components/ui/notice';
 import { SummaryList, SummaryRow } from '@/components/ui/summary-list';
 import { dayText } from '@/lib/format';
+import { refusalTitle } from '@/lib/unknown-outcome';
 import { PA_BANK_CARD_ID, PA_BANK_HOLDER_MAX, PA_BANK_NAME_MAX, PA_BANK_TEXT, PA_FIELD, type PaBankCard } from '@/modules/payment-approval/contracts';
 import { normaliseAccountNumber, normaliseIfsc } from '@/modules/payment-approval/forms';
 import { guard, Hidden, ResultLine, Submit, useRequestId, type DecisionAction, type UiResult } from '../accounts/supplier-forms';
@@ -387,7 +388,7 @@ function CheckBankButton({ supplierId, revisionNo, action, initialOpen = false }
             <AlertDialogBody>
               {state && !state.ok ? (
                 <div ref={refusalRef} tabIndex={-1} className="outline-none">
-                  <Notice tone="danger" role="alert" title="Not changed">
+                  <Notice tone="danger" role="alert" title={refusalTitle(state, 'Not changed')}>
                     <p>{state.message}</p>
                   </Notice>
                 </div>

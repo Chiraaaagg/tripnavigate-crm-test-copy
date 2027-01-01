@@ -97,7 +97,7 @@ const STAGE_PILL: Record<IntakeStage, { tone: StatusTone; icon: typeof Clock }> 
 
 const EVIDENCE_STATUS_TEXT: Record<EvidenceStatus, string> = {
   stored: 'Stored',
-  pending_upload: 'Upload failed',
+  pending_upload: 'Upload not finished',
   failed: 'Upload failed',
   removed: 'Removed',
 };
@@ -228,7 +228,7 @@ export function IntakeScreen({ view, ownerText = null, actions, preview }: Intak
             {ownerText !== undefined ? (
               ownerText === null ? (
                 <StatusBadge tone="warning" icon={Hourglass}>
-                  Waiting for owner
+                  Waiting for Sales owner
                 </StatusBadge>
               ) : (
                 <span className="inline-flex max-w-full min-w-0 items-center gap-1.5 wrap-break-word text-copy">
@@ -373,7 +373,7 @@ function TravellersCard({
             <CardTitle id="intake-travellers-heading">Passengers</CardTitle>
             <CardDescription>
               Names as they must appear on tickets and vouchers.{' '}
-              {needed > 0 ? `The services need ${needed} ${needed === 1 ? 'traveller' : 'travellers'}.` : ''}
+              {needed > 0 ? `The services need ${needed} ${needed === 1 ? 'passenger' : 'passengers'}.` : ''}
             </CardDescription>
           </div>
           <Users aria-hidden="true" className="size-4 shrink-0 text-faint" />
