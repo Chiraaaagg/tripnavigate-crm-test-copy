@@ -305,7 +305,7 @@ function FlightRow({
       </TableCell>
       <TableCell label="Dates" className="align-top">
         <span className="block whitespace-nowrap">{from ? dateRangeText(from, to) : onlyScreenshots ? 'From screenshot' : 'Date not typed yet'}</span>
-        {typeof g.travellerCount === 'number' ? <span className="block text-sm text-quiet">{plural(g.travellerCount, 'traveller')}</span> : null}
+        {typeof g.travellerCount === 'number' ? <span className="block text-sm text-quiet">{plural(g.travellerCount, 'passenger')}</span> : null}
       </TableCell>
       <TableCell label="Budget" numeric className="align-top whitespace-nowrap">
         {budgetText(g.budgetPaise)}

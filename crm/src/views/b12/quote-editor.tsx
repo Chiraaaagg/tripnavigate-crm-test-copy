@@ -170,7 +170,7 @@ function DetailsSection({ version: v, actions, reloadHref, today }: EditorProps)
     { field: QFIELD.childrenWithBed, id: id('childrenWithBed'), label: 'Children with a bed: 0 to 100' },
     { field: QFIELD.childrenNoBed, id: id('childrenNoBed'), label: 'Children without a bed: 0 to 100' },
     { field: QFIELD.infants, id: id('infants'), label: 'Infants: 0 to 100' },
-    { field: QFIELD.paxRemarks, id: id('paxRemarks'), label: 'Remarks about the travellers (up to 500 characters)' },
+    { field: QFIELD.paxRemarks, id: id('paxRemarks'), label: 'Remarks about the passengers (up to 500 characters)' },
     { field: QFIELD.requirementsNote, id: id('requirementsNote'), label: 'What the customer asked for (up to 4,000 characters)' },
     { field: QFIELD.validUntil, id: id('validUntil'), label: 'Valid until: today or later' },
   ];
@@ -193,18 +193,18 @@ function DetailsSection({ version: v, actions, reloadHref, today }: EditorProps)
           <TextField id={id('tripStart')} name={QFIELD.tripStart} label="Start date" type="date" {...pfStart} value={x.tripStart} onChange={(val) => set('tripStart', val)} error={e(QFIELD.tripStart)} disabled={!editable} />
           <TextField id={id('tripEnd')} name={QFIELD.tripEnd} label="End date" type="date" {...pfEnd} value={x.tripEnd} onChange={(val) => set('tripEnd', val)} error={e(QFIELD.tripEnd)} min={x.tripStart || undefined} disabled={!editable} />
         </Fieldset>
-        <Fieldset legend="Travellers" description="Adults and children are counted for the per-person price; infants are not." columns={2}>
+        <Fieldset legend="Passengers" description="Adults and children are counted for the per-person price; infants are not." columns={2}>
           <TextField id={id('adults')} name={QFIELD.adults} label="Adults" type="number" min={0} max={100} value={x.adults} onChange={(val) => set('adults', val)} error={e(QFIELD.adults)} disabled={!editable} />
           <TextField id={id('childrenWithBed')} name={QFIELD.childrenWithBed} label="Children with a bed" type="number" min={0} max={100} optional value={x.childrenWithBed} onChange={(val) => set('childrenWithBed', val)} error={e(QFIELD.childrenWithBed)} disabled={!editable} />
           <TextField id={id('childrenNoBed')} name={QFIELD.childrenNoBed} label="Children without a bed" type="number" min={0} max={100} optional value={x.childrenNoBed} onChange={(val) => set('childrenNoBed', val)} error={e(QFIELD.childrenNoBed)} disabled={!editable} />
           <TextField id={id('infants')} name={QFIELD.infants} label="Infants" type="number" min={0} max={100} optional value={x.infants} onChange={(val) => set('infants', val)} error={e(QFIELD.infants)} disabled={!editable} />
-          <AreaField id={id('paxRemarks')} name={QFIELD.paxRemarks} label="Remarks about the travellers" optional rows={2} maxLength={500} value={x.paxRemarks} onChange={(val) => set('paxRemarks', val)} error={e(QFIELD.paxRemarks)} disabled={!editable} className="sm:col-span-2" />
+          <AreaField id={id('paxRemarks')} name={QFIELD.paxRemarks} label="Remarks about the passengers" optional rows={2} maxLength={500} value={x.paxRemarks} onChange={(val) => set('paxRemarks', val)} error={e(QFIELD.paxRemarks)} disabled={!editable} className="sm:col-span-2" />
         </Fieldset>
         <AreaField id={id('requirementsNote')} name={QFIELD.requirementsNote} label="What the customer asked for" {...pfNote} optional rows={3} maxLength={QUOTATION_CONTENT_LIMITS.requirementsNote} value={x.requirementsNote} onChange={(val) => set('requirementsNote', val)} error={e(QFIELD.requirementsNote)} disabled={!editable} />
         <div className="max-w-xs">
           <TextField id={id('validUntil')} name={QFIELD.validUntil} label="Valid until" type="date" optional min={today} hint="Set to 7 days after the quotation was made. Change it before you share it if needed." value={x.validUntil} onChange={(val) => set('validUntil', val)} error={e(QFIELD.validUntil)} disabled={!editable} />
         </div>
-        <SaveRow label="Save trip and travellers" dirty={f.dirty} editable={editable} />
+        <SaveRow label="Save trip and passengers" dirty={f.dirty} editable={editable} />
       </HandForm>
     </SectionCard>
   );
@@ -860,7 +860,7 @@ function TierTotalForm({ version: v, actions, reloadHref, tier, order, ownSave =
           </span>
         </p>
       ) : null}
-      {tier.perPersonPaise && tier.showPerPerson ? <p className="m-0 text-sm text-quiet">Printed as: {inr0(tier.perPersonPaise)} per person ({tier.payingTravellers} paying travellers).</p> : null}
+      {tier.perPersonPaise && tier.showPerPerson ? <p className="m-0 text-sm text-quiet">Printed as: {inr0(tier.perPersonPaise)} per person ({tier.payingTravellers} paying passengers).</p> : null}
       {near && tier.quotedTotalPaise ? (
         <p className="m-0 text-sm text-quiet">
           {QUOTATION_TEXT.perPersonNotExact

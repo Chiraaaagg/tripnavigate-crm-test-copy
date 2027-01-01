@@ -12,6 +12,7 @@ import { MoneyInput } from '@/components/ui/money-input';
 import { Notice } from '@/components/ui/notice';
 import { SaveStatus } from '@/components/ui/save-status';
 import { useChangeMode } from './change-mode-context';
+import { isUnknownOutcome } from '@/lib/unknown-outcome';
 import { BOOK_RELIABILITY_TEXT, EVIDENCE_MIME_TYPES } from '@/modules/fulfilment/contracts';
 import type { BookingFormVM } from '@/modules/fulfilment/booking-form-vm';
 import { formatInr, isIsoDate, paiseToRupeesText, rupeesToPaise } from '@/modules/fulfilment/booking-form-model';
@@ -284,7 +285,7 @@ export function OkCard({ view, actions, onRecord = false }: { view: BookNowView;
     if (r.ok) {
       router.refresh();
       toast('Customer’s OK uploaded.');
-    } else setProblem(r.code === 'upload_failed' ? 'Upload did not finish and the file is not saved. Try again.' : refusalReason(r));
+    } else setProblem(r.code === 'upload_failed' && !isUnknownOutcome(r) ? 'Upload did not finish and the file is not saved. Try again.' : refusalReason(r));
   };
   const remove = async (id: string) => {
     const fd = new FormData();

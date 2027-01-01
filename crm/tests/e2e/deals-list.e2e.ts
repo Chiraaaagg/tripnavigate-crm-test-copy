@@ -85,7 +85,7 @@ test.describe('Deals list: layout', () => {
   test('desktop: a captioned table with four column headers (owner instead of "why you can see it"; declutter: no Details column)', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await open(page, 'deals-mixed');
-    const table = page.getByRole('table', { name: '1–5 of 107 deals' });
+    const table = page.getByRole('table', { name: '1–5 of 107 Deals' });
     await expect(table).toBeVisible();
     await expect(table.getByRole('columnheader')).toHaveText(['Reference', 'Customer and trip', 'Stage', 'Owner']);
     await expect(table.getByRole('columnheader').first()).toBeVisible();
@@ -168,7 +168,7 @@ test.describe('Deals list: content, links and status words', () => {
   test('pager: page count and next link keep the order', async ({ page }) => {
     await open(page, 'deals-mixed');
     const pager = page.getByRole('navigation', { name: 'Deal pages' });
-    await expect(pager).toContainText('1–5 of 107 deals');
+    await expect(pager).toContainText('1–5 of 107 Deals');
     await expect(pager.getByRole('link', { name: 'Next page' })).toHaveAttribute('href', '/app/deals?page=2');
     await expect(pager.getByRole('link', { name: 'Next page' })).toHaveAttribute('rel', 'next');
     await expect(pager.getByRole('link', { name: /^Previous/ })).toHaveCount(0);
@@ -200,7 +200,7 @@ test.describe('Deals list: content, links and status words', () => {
     await expect(status).toContainText('That was the last page');
     const pager = main.getByRole('navigation', { name: 'Deal pages' });
     await expect(pager).toBeVisible();
-    await expect(pager).toContainText('No deals on this page (107 in total)');
+    await expect(pager).toContainText('No Deals on this page (107 in total)');
     await expect(pager.getByRole('link', { name: 'Previous page' })).toHaveAttribute('href', '/app/deals?page=3');
     await expect(pager.getByRole('link', { name: /^Next/ })).toHaveCount(0);
     // Not inside the live region: the status announces only the message.
@@ -286,9 +286,9 @@ test.describe('Deals list: Batch 1 chips, search and the page header', () => {
     await expect(box).toHaveAttribute('placeholder', 'Name, trip or reference');
     await box.fill('kerala');
     await expect(page.getByRole('table').getByRole('row')).toHaveCount(2); // header + one match
-    await expect(page.getByRole('main').getByRole('status').filter({ hasText: '1 of 5 deals on this page match.' })).toBeVisible();
+    await expect(page.getByRole('main').getByRole('status').filter({ hasText: '1 of 5 Deals on this page match.' })).toBeVisible();
     await box.fill('no such trip');
-    await expect(page.getByRole('main')).toContainText('No match on this page. Try Next page, or find the deal in Bitrix.');
+    await expect(page.getByRole('main')).toContainText('No match on this page. Try Next page, or find the Deal in Bitrix.');
     await box.fill('');
     await expect(page.getByRole('table').getByRole('row')).toHaveCount(6);
   });
@@ -311,7 +311,7 @@ test.describe('Deals list: Batch 1 chips, search and the page header', () => {
     await expect(page.getByRole('main').getByRole('status')).toContainText('Nothing matches this filter');
     await expect(page.getByRole('main').getByRole('link', { name: 'Clear filters' })).toHaveAttribute('href', '/app/deals');
     await open(page, 'deals-accounts-empty');
-    await expect(page.getByRole('main').getByRole('status')).toContainText('Your Deal work is in Accounts.');
+    await expect(page.getByRole('main').getByRole('status')).toContainText('No Deals here, as your Deal work is in Accounts.');
     await open(page, 'deals-super-admin-empty');
     await expect(page.getByRole('main').getByRole('status')).toContainText('you see only Deals you have access to');
   });
@@ -360,7 +360,7 @@ test.describe('Deals list: loading state', () => {
     await open(page, 'deals-loading');
     // UX redesign R2: the shapes follow the list's own layout, including the toolbar row.
     await expect(page.locator('main [data-slot="list-toolbar-loading"]')).toHaveCount(1);
-    await expect(page.getByRole('status').filter({ hasText: 'Loading deals…' })).toBeVisible();
+    await expect(page.getByRole('status').filter({ hasText: 'Loading Deals…' })).toBeVisible();
     // One level-1 heading, from DealsListLoading itself (the route loading file renders only that).
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Deals');
     await expect(page.getByRole('table')).toHaveCount(0);

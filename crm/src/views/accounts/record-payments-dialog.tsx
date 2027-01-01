@@ -9,6 +9,7 @@ import { Field, fieldDescribedBy } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { Notice } from '@/components/ui/notice';
 import { Select } from '@/components/ui/select';
+import { refusalTitle } from '@/lib/unknown-outcome';
 import { formatPaise } from '@/modules/deals/dto';
 import {
   PA_FIELD,
@@ -297,7 +298,7 @@ function RecordPaymentsForm({
           <div id={summaryId} tabIndex={-1} className="outline-none">
             <ErrorSummary
               key={tick}
-              title={T.nothingSaved}
+              title={refusalTitle(problem, T.nothingSaved)}
               focusOnMount={false}
               items={problem.rowIndex !== null && problem.field ? [{ fieldId: fieldId(problem.rowIndex, problem.field), text: summaryLine }] : []}
             >

@@ -676,10 +676,10 @@ test.describe('Visa and Passport desk: real end-to-end flow (Visa build)', () =>
         await page.reload();
         await decisionChoice(page, 'Synthetic Visa One', /Approved/);
         const ap = dialog(page);
-        await expect(ap.getByLabel('Customer e-mail')).toHaveValue('');
+        await expect(ap.getByLabel('Customer email')).toHaveValue('');
         await expect(ap).toContainText('Record where you sent the e-visa. The CRM does not send it.');
         await ap.getByLabel(/Proof|visa document/i).first().setInputFiles(pdf('evisa'));
-        await ap.getByLabel('Customer e-mail').fill(EVISA_EMAIL);
+        await ap.getByLabel('Customer email').fill(EVISA_EMAIL);
         await a11y(page, 'Approve e-visa popup', { include: '[role="dialog"]' });
         await ap.getByRole('button', { name: 'Save approval' }).click();
         await expect.poll(async () => (await current(b.evisa, 1)).closed_reason, { timeout: 30_000 }).toBe('evisa_sent');
@@ -711,7 +711,7 @@ test.describe('Visa and Passport desk: real end-to-end flow (Visa build)', () =>
         await page.reload();
         await decisionChoice(page, 'Synthetic Visa Two', /Approved/);
         await dialog(page).getByLabel(/Proof|visa document/i).first().setInputFiles(pdf('evisa-2'));
-        await dialog(page).getByLabel('Customer e-mail').fill(EVISA_EMAIL);
+        await dialog(page).getByLabel('Customer email').fill(EVISA_EMAIL);
         await dialog(page).getByRole('button', { name: 'Save approval' }).click();
         await expect.poll(() => taskStatus(b.evisa), { timeout: 30_000 }).toBe('completed');
       });

@@ -109,7 +109,7 @@ function issueOwner(code: BookingIssueCode): IntakeChecklistOwner {
 function withNumbers(base: string, itemNos: number[], travellerSeqs: number[]): string {
   const parts: string[] = [];
   if (itemNos.length > 0) parts.push(`service ${itemNos.join(', ')}`);
-  if (travellerSeqs.length > 0) parts.push(`traveller ${travellerSeqs.join(', ')}`);
+  if (travellerSeqs.length > 0) parts.push(`passenger ${travellerSeqs.join(', ')}`);
   return parts.length === 0 ? base : `${base} (${parts.join('; ')})`;
 }
 

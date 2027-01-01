@@ -84,7 +84,7 @@ test.describe('B1.1 Accounts: payments reported by Sales on the deal page (declu
     await open(page, 'b11-accounts-claim-own-record');
     const section = page.getByRole('region', { name: 'Reported payments' });
     await expect(section.getByRole('button', { name: 'Record receipt' })).toHaveCount(0);
-    await expect(section).toContainText('another Accounts person must handle it');
+    await expect(section).toContainText('You reported this payment or sell this Deal. Another Accounts person must handle it.');
   });
 
   test('handled payments show their receipt and stop offering actions', async ({ page }) => {
@@ -146,7 +146,7 @@ test.describe('B1.1 Accounts: lists', () => {
     await expect(page.getByRole('form', { name: 'Return cost' }).getByLabel('Reason for returning')).toBeVisible();
     await open(page, 'b11-accounts-expense-own');
     await expect(page.locator('main').getByRole('button', { name: 'Accept expense' })).toHaveCount(0);
-    await expect(page.locator('main')).toContainText('another Accounts person must review it');
+    await expect(page.locator('main')).toContainText('You recorded or sent this cost. Another Accounts person must review it.');
     await open(page, 'b11-accounts-expense-returned');
     await expect(page.locator('main')).toContainText('The receipt shows a different amount');
   });

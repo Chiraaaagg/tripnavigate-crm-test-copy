@@ -96,13 +96,13 @@ function rowOf(html: string, reference: string): string {
 
 describe('Batch 5 search words (Mercury DA-300 to DA-319, exact)', () => {
   it('box, hint, placeholder and button', () => {
-    expect(SEARCH_TEXT.label('leads')).toBe('Search leads');
-    expect(SEARCH_TEXT.label('deals')).toBe('Search deals');
+    expect(SEARCH_TEXT.label('leads')).toBe('Search Leads');
+    expect(SEARCH_TEXT.label('deals')).toBe('Search Deals');
     expect(SEARCH_TEXT.placeholder).toBe('Customer or BX number');
     expect(SEARCH_TEXT.hint('deals')).toBe(
-      'Search deals by reference, Bitrix number, or Customer and trip. Not by phone or email.',
+      'Search Deals by reference, Bitrix number, or Customer and trip. Not by phone or email.',
     );
-    expect([SEARCH_TEXT.submit, SEARCH_TEXT.submitting, SEARCH_TEXT.searching('leads')]).toEqual(['Search', 'Searching…', 'Searching leads…']);
+    expect([SEARCH_TEXT.submit, SEARCH_TEXT.submitting, SEARCH_TEXT.searching('leads')]).toEqual(['Search', 'Searching…', 'Searching Leads…']);
     expect(SEARCH_TEXT.tooShort).toBe('Type at least 2 characters to search.');
   });
 
@@ -111,8 +111,8 @@ describe('Batch 5 search words (Mercury DA-300 to DA-319, exact)', () => {
     expect(SEARCH_TEXT.found(1, 'goa', false)).toBe('1 match for “goa”.');
     expect(SEARCH_TEXT.found(22, 'goa', false)).toBe('22 matches for “goa”.');
     expect(SEARCH_TEXT.caption('goa', 'deals')).toBe('Deals matching “goa”');
-    expect(SEARCH_TEXT.noResultsTitle('zz', 'leads', false)).toBe('No lead you can see has a number starting with “zz”.');
-    expect(SEARCH_TEXT.noResultsBody('goa', 'deals', true)).toBe('Search checks reference, Bitrix number, Customer and trip only. Check the spelling, or find the deal in Bitrix.');
+    expect(SEARCH_TEXT.noResultsTitle('zz', 'leads', false)).toBe('No Lead you can see has a number starting with “zz”.');
+    expect(SEARCH_TEXT.noResultsBody('goa', 'deals', true)).toBe('Search checks reference, Bitrix number, Customer and trip only. Check the spelling, or find the Deal in Bitrix.');
     for (const n of [0, 1, 20, 21]) for (const more of [true, false]) expect(SEARCH_TEXT.found(n, 'x', more)).not.toMatch(/\bof\b|total/i);
   });
 
@@ -120,8 +120,8 @@ describe('Batch 5 search words (Mercury DA-300 to DA-319, exact)', () => {
     expect(SEARCH_TEXT.referencesOnly('ab')).toBe('2 characters search references and Bitrix numbers only. Type 3 or more to search Customer and trip too.');
     expect(SEARCH_TEXT.referencesOnly('91')).toBe(SEARCH_TEXT.referencesOnly('ab'));
     expect(SEARCH_TEXT.referencesOnly('9100')).toBe('Numbers search references and Bitrix numbers only.');
-    expect(SEARCH_TEXT.noResultsBody('zz', 'leads', false)).toBe('Type 3 characters to also search Customer and trip, or find the lead in Bitrix.');
-    expect(SEARCH_TEXT.noResultsBody('98765', 'deals', false)).toBe('Numbers search references and Bitrix numbers only. Check the reference, or find the deal in Bitrix.');
+    expect(SEARCH_TEXT.noResultsBody('zz', 'leads', false)).toBe('Type 3 characters to also search Customer and trip, or find the Lead in Bitrix.');
+    expect(SEARCH_TEXT.noResultsBody('98765', 'deals', false)).toBe('Numbers search references and Bitrix numbers only. Check the reference, or find the Deal in Bitrix.');
     expect(SEARCH_TEXT.noResultsBody('a@b.in', 'deals', false)).not.toMatch(/Type 3 (or more|characters)/);
   });
 
@@ -135,14 +135,14 @@ describe('Batch 5 search words (Mercury DA-300 to DA-319, exact)', () => {
     expect(searchMessage('deal', 'not_authorized')).toBe(SEARCH_TEXT.notAuthorized('deals'));
     expect(searchMessage('lead', 'unexpected')).toBe(SEARCH_TEXT.failed);
     expect(SEARCH_TEXT.notInstalled('leads').startsWith(searchMessage('lead', 'not_installed'))).toBe(true);
-    expect(searchMessage('lead', 'not_installed')).toBe('Searching all leads is not installed in this CRM yet.');
+    expect(searchMessage('lead', 'not_installed')).toBe('Searching all Leads is not installed in this CRM yet.');
   });
 
   it('refusals keep the words and say what is still true', () => {
-    expect(SEARCH_TEXT.notInstalled('leads')).toBe('Searching all leads is not installed in this CRM yet. This box searches this page only.');
-    expect(SEARCH_TEXT.notAuthorized('deals')).toBe('No access to the deals list, so not searched. Ask your Super Admin.');
+    expect(SEARCH_TEXT.notInstalled('leads')).toBe('Searching all Leads is not installed in this CRM yet. This box searches this page only.');
+    expect(SEARCH_TEXT.notAuthorized('deals')).toBe('No access to the Deals list, so not searched. Ask your Super Admin.');
     expect(SEARCH_TEXT.failed).toBe('Search did not finish. Try again.');
-    expect(SEARCH_TEXT.moreFailed('leads')).toBe('More matches did not load. Press Show more leads again.');
+    expect(SEARCH_TEXT.moreFailed('leads')).toBe('More matches did not load. Press Show more Leads again.');
     expect(SEARCH_TEXT.cleared).toBe('Search cleared');
     expect(SEARCH_TEXT.dealsNoServices).toBe('Open the Deal to see its services and progress.');
   });

@@ -195,7 +195,7 @@ export async function saveTravellersAction(_prev: Prev<TravellersSaveResult>, fo
     const result = await dealTravellersSave(asRpcClient(staff.supabase), { dealId, expectedRowVersion, travellers });
     revalidateDeal(dealId);
     const n = travellers.length;
-    return { ok: true, data: result, message: n === 0 ? 'Passenger list cleared.' : `${n} ${n === 1 ? 'traveller' : 'travellers'} saved.` };
+    return { ok: true, data: result, message: n === 0 ? 'Passenger list cleared.' : `${n} ${n === 1 ? 'passenger' : 'passengers'} saved.` };
   } catch (error) {
     if (isCode(error, 'version_changed') || isCode(error, 'traveller_identity_locked')) revalidateDeal(dealId);
     return passengerStopFailure(error) ?? failFrom(error);

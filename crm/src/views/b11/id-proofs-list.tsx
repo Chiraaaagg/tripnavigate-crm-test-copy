@@ -88,7 +88,7 @@ export function TravellerIdProofsCard({
                             {f.fileName} <span className="text-sm text-quiet">· {f.sizeLabel} · uploaded {dateText(f.storedAt)}</span>
                           </span>
                           <a className={cn(buttonVariants({ variant: 'secondary', size: 'sm' }), 'min-h-11')} href={f.downloadHref} rel="noopener">
-                            Open<span className="sr-only"> ID proof of {t.fullName || `traveller ${t.seq}`}: {f.fileName}</span>
+                            Open<span className="sr-only"> ID proof of {t.fullName || `passenger ${t.seq}`}: {f.fileName}</span>
                           </a>
                         </li>
                       ))}

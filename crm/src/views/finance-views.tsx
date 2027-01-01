@@ -350,7 +350,7 @@ export function AccountsQueueView({
       {page.hasMore ? (
         <Notice tone="warning" role="status" className="mb-3">
           <p>
-            Showing {items.length} of {total} {total === 1 ? 'deal' : 'deals'} under “{label}”, with more on Next page.
+            Showing {items.length} of {total} {total === 1 ? 'Deal' : 'Deals'} under “{label}”, with more on Next page.
           </p>
         </Notice>
       ) : null}
@@ -360,7 +360,7 @@ export function AccountsQueueView({
             icon={ListEnd}
             headingLevel={2}
             title="No more Deals after this point"
-            description={`${total > 0 ? `${total} ${total === 1 ? 'deal' : 'deals'} under “${label}”. ` : ''}Go back to the first page to see them.`}
+            description={`${total > 0 ? `${total} ${total === 1 ? 'Deal' : 'Deals'} under “${label}”. ` : ''}Go back to the first page to see them.`}
           />
         </Card>
       ) : items.length === 0 ? (
@@ -371,7 +371,7 @@ export function AccountsQueueView({
         <div className="table-scroll" role="region" aria-label={`Packages to approve · ${label}`} tabIndex={0}>
           <table className="stack-table fin-queue">
             <caption>
-              {partial ? `Showing ${items.length} of ${total} ${total === 1 ? 'deal' : 'deals'}` : `${items.length} ${items.length === 1 ? 'deal' : 'deals'}`} · {label}
+              {partial ? `Showing ${items.length} of ${total} ${total === 1 ? 'Deal' : 'Deals'}` : `${items.length} ${items.length === 1 ? 'Deal' : 'Deals'}`} · {label}
             </caption>
             <thead>
               <tr>

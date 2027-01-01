@@ -127,7 +127,7 @@ export function LateRecordNotice({ thing }: { thing: 'deal' | 'lead' }) {
   return (
     <Notice tone="warning" icon={Clock}>
       <p>
-        {LATE_TEXT}. Check the {thing === 'deal' ? 'stage' : 'lead'} in Bitrix before you rely on it.
+        {LATE_TEXT}. Check the {thing === 'deal' ? 'stage' : 'Lead'} in Bitrix before you rely on it.
       </p>
       <p className="text-sm">
         <span className="font-semibold text-ink">Next:</span> a Super Admin checks the Bitrix connection.

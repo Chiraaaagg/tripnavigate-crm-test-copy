@@ -15,7 +15,7 @@ import { BOOK_RELIABILITY_TEXT } from '@/modules/fulfilment/contracts';
 import { dateText } from '../b11/book-fields';
 import { DraftSyncProvider, SaveRulesProvider, useDraftSync, useSectionForm, type SaveRules } from '../b11/draft-sync';
 import { PrefillInlineProvider } from '../b11/prefill-inline';
-import { AUTOSAVE_LABEL, AUTOSAVE_TARGET, SaveQueueProvider, useKeepFocus, useSaveQueue, type AutosaveKey } from './autosave-queue';
+import { AUTOSAVE_LABEL, AUTOSAVE_TARGET, SaveQueueProvider, useKeepFocus, unsavedCardsText, useSaveQueue, type AutosaveKey } from './autosave-queue';
 import { ClaimCard, OkCard, PlanCard, ReviewCard, SUBMIT_TRIGGER_ID, SubmitCard } from './before-submit';
 import { BillToCard } from './bill-to-card';
 import { countsOf, CustomerTripCard, customerInitial, customerIssues, travellersText, type CustomerValues } from './customer-trip-card';
@@ -213,7 +213,7 @@ function ScreenBody({ vm, view, actions, links, ownerText, vn, refreshFailed = f
             ...(servicePrices ? {} : { label: READY_LABEL['package-price'] }),
           },
         }
-      : { 'package-price': { done: !vm.prices || (liveTotal.settled && total !== null && cards.price?.state !== 'fix'), why: liveTotal.gap ?? (!countsSaved ? 'Finish step 1 first' : 'Type the final sale per person') } }),
+      : { 'package-price': { done: !vm.prices || (liveTotal.settled && total !== null && cards.price?.state !== 'fix'), why: liveTotal.gap ?? (!countsSaved ? 'Finish step 1 first' : 'Type the selling price per person') } }),
     'bill-to': { done: cards.billTo?.state !== 'fix' && cards.billTo?.state !== 'saving', why: cards.billTo?.reason ?? 'Choose who gets the bill' },
     'payment-plan': { done: cards.plan?.state !== 'fix' && cards.plan?.state !== 'saving', why: cards.plan?.reason ?? 'Instalments must add up to the total' },
     'customer-ok': { done: true, why: 'Upload the customer’s yes' },
@@ -240,9 +240,10 @@ function ScreenBody({ vm, view, actions, links, ownerText, vn, refreshFailed = f
   };
 
   // Footer: what is not saved, in words, with a link to the first card to fix.
-  const fixes = (Object.entries(cards) as Array<[AutosaveKey, { state: string }]>).filter(([, s]) => s.state === 'fix');
+  const fixes = (Object.entries(cards) as Array<[AutosaveKey, { state: string; reason: string | null }]>).filter(([, s]) => s.state === 'fix');
   // The footer names the price card the page shows ("Price per service" on a booking priced per service).
   const cardLabel = (k: AutosaveKey) => (k === 'price' && perService ? SP_TEXT.title : AUTOSAVE_LABEL[k]);
+  const fixesText = unsavedCardsText(fixes.map(([k, s]) => ({ label: cardLabel(k), reason: s.reason })));
   const saving = queue.pending > 0 || Object.values(cards).some((s) => s?.state === 'saving');
   const goFix = (key: AutosaveKey) => {
     const target = AUTOSAVE_TARGET[key];
@@ -396,7 +397,7 @@ function ScreenBody({ vm, view, actions, links, ownerText, vn, refreshFailed = f
       <div data-slot="step-footer" className="fixed inset-x-0 bottom-0 z-40 flex items-center justify-between gap-4 border-t border-line bg-card/97 px-8 py-3 max-lg:px-5 max-sm:flex-col max-sm:items-stretch max-sm:gap-2 max-sm:px-3.5 max-sm:py-2.5 lg:left-64">
         {/* Only the save state is announced, when it changes (not every keystroke). */}
         <span className="sr-only" aria-live="polite">
-          {!editable ? '' : fixes.length > 0 ? `Not saved: ${fixes.map(([k]) => cardLabel(k)).join(', ')}` : saving ? '' : 'All changes saved'}
+          {!editable ? '' : fixes.length > 0 ? fixesText : saving ? '' : 'All changes saved'}
         </span>
         <p className="m-0 min-w-0 text-sm text-quiet">
           Step {stepIndex + 1} of 3 ·{' '}
@@ -404,7 +405,7 @@ function ScreenBody({ vm, view, actions, links, ownerText, vn, refreshFailed = f
             'View only'
           ) : fixes.length > 0 ? (
             <>
-              Not saved: {fixes.map(([k]) => cardLabel(k)).join(', ')} ·{' '}
+              {fixesText} ·{' '}
               <button type="button" onClick={() => goFix(fixes[0]![0])} className={cn('cursor-pointer border-0 bg-transparent p-0 font-semibold text-brand-strong hover:underline', focusRing)}>
                 Go to fix
               </button>

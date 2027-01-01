@@ -39,7 +39,7 @@ export interface RecordHeaderProps {
   status?: ReactNode;
   /** The owner's name. */
   owner?: ReactNode;
-  /** Word before the owner's name (default "Owner"). */
+  /** Word before the owner's name (default "Sales owner"). */
   ownerLabel?: string;
   next?: { text: ReactNode; button?: NextButton } | null;
   /** When the viewer cannot act: who does ("Purchase confirms the hotel."). Shown when `next` is absent. */

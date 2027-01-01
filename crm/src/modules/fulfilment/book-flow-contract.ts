@@ -100,7 +100,7 @@ export interface SaveRunReport {
   /** Labels of the forms saved in this run, in order. */
   saved: string[];
   /** The first refusal; null when none. */
-  refused: { label: string; partId: BookSection | QuotationSection; fieldId: string | null; message: string } | null;
+  refused: { label: string; partId: BookSection | QuotationSection; fieldId: string | null; message: string; /** The answer was lost: the part may be stored, so no text says "not saved". */ unknown?: boolean } | null;
   /** Labels of changed forms not tried because an earlier one was refused. */
   skipped: string[];
   /** Forms that cannot be saved for you (a chosen file not attached, a half-added service): the run does not start. */

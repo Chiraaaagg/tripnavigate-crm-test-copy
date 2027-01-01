@@ -3,6 +3,7 @@
 import { BellOff, BellRing, CircleCheck, CircleSlash, Laptop, MonitorX, Smartphone, Send, Trash2 } from 'lucide-react';
 import { useCallback, useEffect, useId, useState } from 'react';
 import { Button } from '@/components/ui/button';
+import { refusalPrefix } from '@/lib/unknown-outcome';
 import type { DeviceAlertsApi, DeviceAlertsPreview, PushDeviceRow, PushDeviceState } from './device-alerts-types';
 import { DEVICE_ALERT_TEXT, deviceStateLine, deviceStateWord, deviceSummary, effectiveDeviceState, testBlockedReason, turnOnBlockedReason } from './device-alerts-words';
 
@@ -55,10 +56,10 @@ export function DeviceAlertsSection({ api, pushEnabled, preview }: { api: Device
     setBusy(key);
     try {
       const r = await fn();
-      setMsg(r.ok ? { ok: true, text: r.message ?? okText } : { ok: false, text: r.message ?? 'Not saved. Try again.' });
+      setMsg(r.ok ? { ok: true, text: r.message ?? okText } : { ok: false, text: r.message ?? 'Try again.' });
       if (r.ok && !preview) await reload();
     } catch {
-      setMsg({ ok: false, text: 'Not saved. Try again.' });
+      setMsg({ ok: false, text: 'Result not known. Reload to check.' });
     } finally {
       setBusy(null);
     }
@@ -190,7 +191,7 @@ export function DeviceAlertsSection({ api, pushEnabled, preview }: { api: Device
 
       {msg ? (
         <p role={msg.ok ? 'status' : 'alert'} className="m-0 text-sm text-copy">
-          <strong>{msg.ok ? 'Done: ' : 'Not saved: '}</strong>
+          <strong>{msg.ok ? 'Done: ' : refusalPrefix({ message: msg.text })}</strong>
           {msg.text}
         </p>
       ) : (

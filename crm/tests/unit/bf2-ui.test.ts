@@ -89,7 +89,7 @@ describe('step 2 rules', () => {
     expect(unnamedLine(5, 3)).toBe('2 passengers not named yet. Name them in step 1.');
     expect(unnamedLine(3, 3)).toBeNull();
     expect(travText([1, 2, 3], 3)).toBe('All 3 passengers');
-    expect(travText([1], 3)).toBe('1 traveller');
+    expect(travText([1], 3)).toBe('1 passenger');
   });
   it('requests read "for <name>" and fall back to the stored text', () => {
     expect(requestText({ requestItems: [{ text: 'Baby cot', forSeq: 3 }, { text: 'Early check-in', forSeq: null }] }, 'specialRequests', travellers)).toBe('Baby cot (Child C), Early check-in');

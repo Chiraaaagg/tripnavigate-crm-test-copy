@@ -115,7 +115,7 @@ export function renderDealsFiltersState(state: string): ReactNode | null {
       return page({
         filter: 'all',
         items: WAITING,
-        notice: `${DEAL_FILTER_LABEL.drafts} did not load. Showing all deals you can see instead. Reload to try again; nothing is affected.`,
+        notice: `${DEAL_FILTER_LABEL.drafts} did not load. Showing all Deals.`,
       });
     case 'deals-work-no-intake':
       // The intake prompt switch is off: no "Needs booking" chip.

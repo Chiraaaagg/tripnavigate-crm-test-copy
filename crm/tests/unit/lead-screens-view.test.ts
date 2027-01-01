@@ -73,7 +73,7 @@ describe('LeadsListScreen', () => {
     expect(html).toMatch(/data-tone="warning"[^>]*>.*?Not updated from Bitrix for over a day/);
     expect(html).toContain('(160)');
     expect(html).toContain('Counts include all pages.');
-    expect(html).toContain('1–1 of 160 leads');
+    expect(html).toContain('1–1 of 160 Leads');
     expect(html).toContain('href="/app/leads?page=2"');
   });
 
@@ -158,7 +158,7 @@ describe('LeadWorkspaceView', () => {
 
   it('late warning under the title', () => {
     expect(record(workspace({ header: { ...workspace().header, bitrixLate: true } }))).toContain(
-      'Not updated from Bitrix for over a day. Check the lead in Bitrix before you rely on it.',
+      'Not updated from Bitrix for over a day. Check the Lead in Bitrix before you rely on it.',
     );
   });
 

@@ -86,7 +86,7 @@ test.describe('B1-3: Book now survives failed reads (fix batch 1) @br', () => {
     await footerSettled(page);
     await gotoStep(rec, page, /Price and Bill To/, /\/book\/finish/, 'step 1 → step 3');
     const price = main.locator('section#price');
-    await price.getByLabel('Adult purchase per person, rupees').fill('20000');
+    await price.getByLabel('Adult cost per person, rupees').fill('20000');
     await price.getByLabel('Adult markup per person, rupees').fill('2000');
     await pillIs(page, 'pill-price', /^saved$/, 30_000);
     await footerSettled(page);

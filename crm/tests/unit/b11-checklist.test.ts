@@ -71,7 +71,7 @@ describe('mergeBookChecklist', () => {
       'missing_acceptance_proof',
       'stage_not_confirmed',
     ]);
-    expect(merged.find((i) => i.code === 'identity_missing')).toMatchObject({ step: 'finish', section: 'identity', travellerSeqs: [2], text: `${CHECKLIST_TEXT.identity_missing} (traveller 2)` });
+    expect(merged.find((i) => i.code === 'identity_missing')).toMatchObject({ step: 'finish', section: 'identity', travellerSeqs: [2], text: `${CHECKLIST_TEXT.identity_missing} (passenger 2)` });
     expect(merged.find((i) => i.code === 'visa_waiting_for_launch')).toMatchObject({ blocking: false, owner: 'admin', text: `${CHECKLIST_TEXT.visa_waiting_for_launch} (service 3)` });
     expect(merged.find((i) => i.code === 'stage_not_confirmed')).toMatchObject({ owner: 'bitrix', step: 'finish', section: 'review', blocking: true });
   });

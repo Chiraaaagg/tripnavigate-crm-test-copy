@@ -285,7 +285,7 @@ test.describe('BN3 Book now journey (real local stack)', () => {
 
     await test.step('price and Bill To save themselves', async () => {
       const price = main.locator('section#price');
-      await price.getByLabel('Adult purchase per person, rupees').fill('40000');
+      await price.getByLabel('Adult cost per person, rupees').fill('40000');
       await price.getByLabel('Adult markup per person, rupees').fill('7500');
       await expect(price).toContainText('₹47,500');
       // As every other journey does: Bill To starts after the price save (and the page refresh after it) has

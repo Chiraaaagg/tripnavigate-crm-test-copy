@@ -187,7 +187,7 @@ test.describe('Purchase: Customer voucher panel', () => {
 
   test('switch Off: today’s words; a ready file with no message shows "Ready, not sent" and sends again', async ({ page }) => {
     await open(page, 'b6-vouchers-purchase-off');
-    await expect(main(page)).toContainText('Upload the hotel voucher, check it, then press “Ready for customer”.');
+    await expect(main(page)).toContainText('Upload the voucher, check it, then press “Ready for customer”.');
     await expect(main(page).getByText('Ready, not sent')).toHaveCount(0);
     await open(page, 'b6-vouchers-purchase-drain');
     const drain = main(page).locator('[data-slot="voucher-not-sent"]');

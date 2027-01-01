@@ -94,7 +94,7 @@ export function intakeScopeState(scope: IntakeScopeView, configured: boolean, no
       },
     };
   }
-  const plural = OBJECT_PLURAL[m.sourceObject].toLowerCase();
+  const plural = OBJECT_PLURAL[m.sourceObject];
   if (m.status === 'closed') {
     return {
       tone: 'warn',

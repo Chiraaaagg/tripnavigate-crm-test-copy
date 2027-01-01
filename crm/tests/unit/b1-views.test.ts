@@ -122,7 +122,7 @@ describe('service labels', () => {
     expect(factsSummary(hotel)).toBe('Havelock · 14 Nov → 18 Nov · 1 room');
     expect(factsSummary(flight)).toBe('DEL → IXZ · 14 Nov, IXZ → DEL · 20 Nov · 2 passengers');
     expect(factsSummary(transfer)).toBe('14 Nov · Sedan · 3 passengers');
-    expect(factsSummary(activity)).toBe('Havelock · 16 Nov · 4 participants');
+    expect(factsSummary(activity)).toBe('Havelock · 16 Nov · 4 passengers');
     for (const facts of [hotel, flight, transfer, activity]) {
       const text = factsLines(facts).flat().join(' ');
       expect(text).not.toMatch(/₹|selling/i);

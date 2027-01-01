@@ -59,7 +59,7 @@ test.describe('PA Manager approvals: Supplier payments', () => {
     const dialog = page.getByRole('alertdialog', { name: 'Return this payment request?' });
     await expect(dialog).toBeVisible();
     await dialog.getByRole('button', { name: 'Return request' }).click();
-    await expect(dialog).toContainText('at least 10 characters');
+    await expect(dialog).toContainText('Reason is missing. Write 10 characters or more.');
     await dialog.getByRole('textbox').fill('The cab is not booked yet (synthetic).');
     await dialog.getByRole('button', { name: 'Return request' }).click();
     await expect(row.getByRole('status')).toContainText('Payment request returned with your reason.');

@@ -47,9 +47,9 @@ export function diffSummaryLines(diff: BookingDiffDTO): string[] {
   if (diff.entryMode.old !== diff.entryMode.new) {
     lines.push(diff.entryMode.new === 'screenshot' ? 'Sales now sent this flight as a screenshot' : 'Sales now typed this flight');
   }
-  if (diff.passengers.added.length) lines.push(`${n(diff.passengers.added.length, 'traveller', 'travellers')} added`);
-  if (diff.passengers.removed.length) lines.push(`${n(diff.passengers.removed.length, 'traveller', 'travellers')} removed`);
-  if (diff.passengers.renamed.length) lines.push(`${n(diff.passengers.renamed.length, 'traveller', 'travellers')} renamed`);
+  if (diff.passengers.added.length) lines.push(`${n(diff.passengers.added.length, 'passenger', 'passengers')} added`);
+  if (diff.passengers.removed.length) lines.push(`${n(diff.passengers.removed.length, 'passenger', 'passengers')} removed`);
+  if (diff.passengers.renamed.length) lines.push(`${n(diff.passengers.renamed.length, 'passenger', 'passengers')} renamed`);
   const i = diff.impact;
   if (i.ticketsOnRemoved) lines.push(`${n(i.ticketsOnRemoved, 'ticket is', 'tickets are')} on a flight that is no longer booked`);
   if (i.ticketsOfRemovedTravellers) lines.push(`${n(i.ticketsOfRemovedTravellers, 'ticket belongs', 'tickets belong')} to a removed passenger`);

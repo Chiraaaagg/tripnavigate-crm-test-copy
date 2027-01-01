@@ -712,7 +712,7 @@ export function syncProblems(status: IntegrationStatusView, now: number): SyncPr
       key: 'dead-letter',
       tone: 'danger',
       copy: {
-        sentence: `${plural(dead, 'deal', 'deals')} stopped after using all tries and will not be tried again on ${dead === 1 ? 'its' : 'their'} own.`,
+        sentence: `${plural(dead, 'Deal', 'Deals')} stopped after using all tries and will not be tried again on ${dead === 1 ? 'its' : 'their'} own.`,
         roles: admin,
         actor: 'A Super Admin',
         repair: 'Fix the cause shown on each row under Needs attention, then press Try again.',
@@ -725,7 +725,7 @@ export function syncProblems(status: IntegrationStatusView, now: number): SyncPr
       key: 'needs-review',
       tone: 'warn',
       copy: {
-        sentence: `${plural(review, 'deal needs', 'deals need')} a person to fix something before ${review === 1 ? 'it' : 'they'} can be copied.`,
+        sentence: `${plural(review, 'Deal needs', 'Deals need')} a person to fix something before ${review === 1 ? 'it' : 'they'} can be copied.`,
         roles: admin,
         actor: 'A Super Admin',
         repair: 'Read each row under Needs attention, fix the cause, then press Try again.',
@@ -738,7 +738,7 @@ export function syncProblems(status: IntegrationStatusView, now: number): SyncPr
       key: 'failed',
       tone: 'warn',
       copy: {
-        sentence: `${plural(failed, 'deal', 'deals')} failed and will be tried again automatically.`,
+        sentence: `${plural(failed, 'Deal', 'Deals')} failed and will be tried again automatically.`,
         roles: [],
         actor: AUTOMATIC,
         repair: 'Nothing to do yet. Rows that run out of tries need a Super Admin.',

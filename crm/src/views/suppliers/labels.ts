@@ -59,7 +59,7 @@ const FIELD_WORD: Record<string, string> = {
   city: 'City',
   contact_name: 'Contact person',
   contact_phone: 'Contact phone',
-  contact_email: 'Contact e-mail',
+  contact_email: 'Contact email',
   payment_terms: 'Payment terms',
   status: 'Status',
   verification_status: 'Verification',

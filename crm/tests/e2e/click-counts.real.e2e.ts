@@ -115,7 +115,7 @@ async function expectClosed(page: Page, paths: string[], menuNames: string[] = [
 /** Home → Deals → search the reference → open the Deal (the "today" way to reach a known Deal). */
 async function openDealBySearch(c: Counter, page: Page, reference: string) {
   await c.click(menu(page, 'Deals'), 'menu Deals');
-  await c.fill(page.getByRole('searchbox', { name: 'Search deals' }), reference, 'Deal reference');
+  await c.fill(page.getByRole('searchbox', { name: 'Search Deals' }), reference, 'Deal reference');
   await c.click(page.getByRole('button', { name: 'Search', exact: true }), 'Search');
   await c.click(page.getByRole('link', { name: new RegExp(reference) }).first(), `open Deal ${reference}`);
   await expect(page).toHaveURL(/\/app\/deals\/[0-9a-f-]{36}/);
@@ -146,8 +146,8 @@ test('R1 Super Admin switches a customer message on', async ({ browser }) => {
   await c.click(menu(page, 'Settings'), 'menu Settings');
   await c.click(page.getByRole('navigation', { name: 'Settings sections' }).getByRole('link', { name: 'Features', exact: true }), 'Settings tab Features');
   await c.click(page.getByRole('link', { name: 'Open Customer messages' }), 'Open Customer messages');
-  await c.click(page.getByRole('button', { name: 'Switch on: Booking confirmed by E-mail' }), 'Switch on (Booking confirmed, E-mail)');
-  const dialog = page.getByRole('dialog', { name: 'Switch on: Booking confirmed by E-mail' });
+  await c.click(page.getByRole('button', { name: 'Switch on: Booking confirmed by Email' }), 'Switch on (Booking confirmed, Email)');
+  const dialog = page.getByRole('dialog', { name: 'Switch on: Booking confirmed by Email' });
   await c.fill(dialog.getByLabel('Reason'), REASON, 'Reason');
   await c.click(dialog.getByRole('button', { name: 'Switch on', exact: true }), 'Switch on (confirm)');
   await expect(page.getByRole('status').filter({ hasText: /Saved/ }).first()).toBeVisible();

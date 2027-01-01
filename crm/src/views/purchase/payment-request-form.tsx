@@ -23,6 +23,7 @@ import { Notice } from '@/components/ui/notice';
 import { Select } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import { rupeesToPaise } from '@/lib/money';
+import { refusalTitle } from '@/lib/unknown-outcome';
 import { formatPaise } from '@/modules/deals/dto';
 import { paiseToRupeesInput } from '@/modules/fulfilment/forms';
 import {
@@ -375,7 +376,7 @@ export function CancelRequestButton({
             <AlertDialogBody>
               {state && !state.ok ? (
                 <div ref={refusalRef} tabIndex={-1} className="outline-none">
-                  <Notice tone="danger" role="alert" title="Not changed">
+                  <Notice tone="danger" role="alert" title={refusalTitle(state, 'Not changed')}>
                     <p>{state.message}</p>
                   </Notice>
                 </div>

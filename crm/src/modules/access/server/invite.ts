@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { getAppConfig, isInviteRecipientAllowed } from '@/lib/config';
 import type { FormState } from '@/lib/forms';
 import { createSupabaseAdminClient } from '@/lib/supabase/admin';
+import { UNKNOWN_RESULT_TEXT } from '@/lib/unknown-outcome';
 import type { StaffContext } from '@/modules/identity/server/session';
 
 /** Invite core shared by staff-actions.ts and the Bitrix "Add staff" action (not a server action itself). */
@@ -26,7 +27,7 @@ export function dbErrorMessage(error: { code?: string; message?: string }): stri
       // Check violations carry table, constraint or id names; never show them.
       return 'The request is not valid for this person, branch or role.';
     default:
-      return 'The request could not be completed. Try again.';
+      return UNKNOWN_RESULT_TEXT;
   }
 }
 
@@ -108,7 +109,7 @@ export async function inviteStaff(
   }
   const deliveryId = (requested.data as { deliveryId?: unknown } | null)?.deliveryId;
   if (typeof deliveryId !== 'string') {
-    return { state: { status: 'error', message: 'The request could not be completed. Try again.' }, userId: null };
+    return { state: { status: 'error', message: UNKNOWN_RESULT_TEXT }, userId: null };
   }
 
   const admin = createSupabaseAdminClient();

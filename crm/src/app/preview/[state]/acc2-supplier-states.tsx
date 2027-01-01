@@ -174,7 +174,7 @@ const states: Record<string, () => ReactNode> = {
   'acc2-supplier-page-contacts': () => page(purchaseViewer, SUP_MASTER, 'contacts'),
   'acc2-supplier-page-contact-add': () => page(purchaseViewer, SUP_MASTER, 'contacts', { preview: { contactOpen: true } }),
   'acc2-supplier-page-contact-refused': () =>
-    page(purchaseViewer, SUP_MASTER, 'contacts', { actions: { ...ACTIONS, saveContact: act(A.acc2SupContactRefused) }, preview: { contactOpen: true, contactState: refusal('invalid_input', 'Give a phone number or an e-mail address.', 'phone') } }),
+    page(purchaseViewer, SUP_MASTER, 'contacts', { actions: { ...ACTIONS, saveContact: act(A.acc2SupContactRefused) }, preview: { contactOpen: true, contactState: refusal('invalid_input', 'Give a phone number or an email address.', 'phone') } }),
   'acc2-supplier-page-contact-remove': () => page(purchaseViewer, SUP_MASTER, 'contacts', { preview: { removeContactOpen: true } }),
   'acc2-supplier-page-contacts-manager': () => page(managerViewer, SUP_MASTER_MANAGER, 'contacts', { actions: null, who: 'manager' }),
   'acc2-supplier-page-contacts-empty': () => page(purchaseViewer, { ...SUP_MASTER, contacts: [], primaryContact: null }, 'contacts'),

@@ -208,7 +208,7 @@ export interface VisaTaskPageProps {
   history?: TaskHistoryVM | null;
   /** Details tab: ID proofs card (assignee only). */
   idProofs?: ReactNode;
-  /** Work tab: the shared "Payments made" card ("Fees for all travellers"), after the passenger tables. */
+  /** Work tab: the shared "Payments made" card ("Fees, all passengers"), after the passenger tables. */
   paymentsMade?: ReactNode;
   /** Preview gallery only. */
   preview?: { popup?: Popup | null; claimState?: VisaResult | null; editId?: string | null; selected?: string[]; seed?: PopupSeed };

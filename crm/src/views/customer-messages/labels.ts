@@ -45,7 +45,7 @@ export const TYPE_WHEN: Record<MessageType, string> = {
 /** Held back between 21:00 and 08:00 India time (LD5). */
 export const QUIET_HOURS_TYPES: readonly MessageType[] = ['booking_confirmed', 'hotel_voucher', 'visa_status', 'trip_reminder', 'booking_changed'];
 
-export const CHANNEL_LABEL: Record<Channel, string> = { email: 'E-mail', whatsapp: 'WhatsApp' };
+export const CHANNEL_LABEL: Record<Channel, string> = { email: 'Email', whatsapp: 'WhatsApp' };
 export const LANGUAGE_LABEL: Record<Language, string> = { en: 'English', hi: 'Hindi' };
 
 export const SKIP_REASON_TEXT: Record<SkipReason, string> = {

@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { getAppConfig, isInviteRecipientAllowed } from '@/lib/config';
 import { type FormState, fieldValue } from '@/lib/forms';
 import { createSupabaseAdminClient } from '@/lib/supabase/admin';
+import { UNKNOWN_RESULT_TEXT } from '@/lib/unknown-outcome';
 import { requireStaff } from '@/modules/identity/server/session';
 import { dbErrorMessage, inviteStaff, providerErrorCode } from './invite';
 
@@ -90,7 +91,7 @@ export async function sendStaffEmailAction(_prev: FormState, formData: FormData)
   if (error) return { status: 'error', message: dbErrorMessage(error) };
   const deliveryId = (data as { deliveryId?: unknown } | null)?.deliveryId;
   if (typeof deliveryId !== 'string') {
-    return { status: 'error', message: 'The request could not be completed. Try again.' };
+    return { status: 'error', message: UNKNOWN_RESULT_TEXT };
   }
 
   // The address comes from the database (RLS: administrators of that person only).

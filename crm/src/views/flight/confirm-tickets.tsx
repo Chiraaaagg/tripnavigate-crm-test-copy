@@ -387,8 +387,8 @@ function ConfirmDialog({
     lines.forEach((l, i) => {
       const who = l.seq ? (travellers.get(l.seq)?.fullName ?? `Line ${i + 1}`) : `Line ${i + 1}`;
       const at = (k: string, m: string) => (e[`${i}-${k}`] = `${who}: ${m}`);
-      if (!l.seq) at('seq', 'choose the traveller.');
-      else if (lines.findIndex((x) => x.seq === l.seq) !== i) at('seq', 'this traveller is already on another line.');
+      if (!l.seq) at('seq', 'choose the passenger.');
+      else if (lines.findIndex((x) => x.seq === l.seq) !== i) at('seq', 'this passenger is already on another line.');
       if (!l.crsType) at('crs', 'choose the CRS type.');
       if (l.crsType && l.crsType !== 'airline_direct' && !PNR_PATTERN.test(normalizePnr(l.crsPnr))) at('crsPnr', 'CRS PNR is 5 to 8 letters or digits.');
       if (!PNR_PATTERN.test(normalizePnr(l.airlinePnr))) at('airlinePnr', 'Airline PNR is 5 to 8 letters or digits.');

@@ -222,7 +222,7 @@ export function visaPreviewModel(load: VisaTaskPreview | null | 'not_installed' 
   if (load === null || typeof load !== 'object') return { state: 'uncounted', lines: [SETTINGS_TEXT.visaUncounted], canConfirm: false };
   const lines =
     load.wouldCreate > 0
-      ? [fill(SETTINGS_TEXT.visaCount, { n: load.wouldCreate, tasks: load.wouldCreate === 1 ? 'task' : 'tasks', deals: load.deals, dealsWord: load.deals === 1 ? 'deal' : 'deals' })]
+      ? [fill(SETTINGS_TEXT.visaCount, { n: load.wouldCreate, tasks: load.wouldCreate === 1 ? 'task' : 'tasks', deals: load.deals, dealsWord: load.deals === 1 ? 'Deal' : 'Deals' })]
       : [SETTINGS_TEXT.visaCountZero];
   if (load.skipped > 0) lines.push(fill(SETTINGS_TEXT.visaSkipped, { skipped: load.skipped }));
   return { state: 'counted', wouldCreate: load.wouldCreate, skipped: load.skipped, deals: load.deals, lines, canConfirm: true };

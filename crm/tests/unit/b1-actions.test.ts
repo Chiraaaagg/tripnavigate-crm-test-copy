@@ -165,7 +165,7 @@ describe('saveTravellersAction', () => {
   it('sends the traveller set with seq and maps traveller_identity_locked', async () => {
     rpcReplies({ deal_travellers_save: { data: { rowVersion: 6, contentHash: HASH } } });
     const result = await intake.saveTravellersAction(null, form({ dealId: DEAL, rowVersion: '5', travellerName: ['Synthetic Adult', 'Synthetic Child'], travellerType: ['adult', 'child'] }));
-    expect(result).toEqual({ ok: true, data: { rowVersion: 6, contentHash: HASH }, message: '2 travellers saved.' });
+    expect(result).toEqual({ ok: true, data: { rowVersion: 6, contentHash: HASH }, message: '2 passengers saved.' });
     expect(rpc).toHaveBeenCalledWith('deal_travellers_save', {
       p_deal_id: DEAL,
       p_expected_row_version: 5,

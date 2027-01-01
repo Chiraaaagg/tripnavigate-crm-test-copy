@@ -309,15 +309,17 @@ test.describe('Batch 3: New quotation / New itinerary (QN, IN)', () => {
     await expect(form.getByLabel('Customer name')).toHaveValue('Sample Customer Bose');
   });
 
-  test('switch Off: no referral form, DA-78 line; Unknown: "could not check", never Off', async ({ page }) => {
+  test('switch Off: no referral form, DA-78 line; Unknown: "Could not check", never Off', async ({ page }) => {
     await open(page, 'b3-new-quotation-off');
     const main = page.locator('main');
     await expect(main.getByRole('form', { name: 'New referral quotation' })).toHaveCount(0);
     await expect(main).toContainText('Referral drafts are off, so you cannot start one. Old drafts keep working.');
     await open(page, 'b3-new-quotation-unknown');
     await expect(main.getByRole('form', { name: 'New referral quotation' })).toHaveCount(0);
-    await expect(main).toContainText('could not check');
+    await expect(main).toContainText('Could not check');
+    await expect(main).toContainText('Referral draft switch is not known, so you cannot start one.');
     await expect(main).not.toContainText('switched off');
+    await expect(main).not.toContainText('Referral drafts are off');
   });
 
   test('New itinerary: "For a quotation or deal" and the referral itinerary form', async ({ page }) => {
@@ -359,10 +361,10 @@ test.describe('Batch 3: referral draft page', () => {
     await open(page, 'b3-draft-overview');
     await page.getByRole('button', { name: 'Close draft' }).click();
     const dialog = page.getByRole('dialog', { name: 'Close this draft?' });
-    await dialog.getByLabel(/^Remarks/).fill('Customer went quiet');
+    await dialog.getByLabel(/^Note/).fill('Customer went quiet');
     await dialog.getByRole('button', { name: 'Close draft' }).click();
     await expect(dialog.getByRole('alert')).toBeVisible();
-    await expect(dialog.getByLabel(/^Remarks/)).toHaveValue('Customer went quiet');
+    await expect(dialog.getByLabel(/^Note/)).toHaveValue('Customer went quiet');
     await dialog.getByLabel('Customer not going ahead').check();
     await dialog.getByRole('button', { name: 'Close draft' }).click();
     await expect(dialog).toBeHidden();
@@ -383,7 +385,7 @@ test.describe('Batch 3: referral draft page', () => {
     await expect(radios).toHaveCount(3);
     for (const r of await radios.all()) await expect(r).not.toBeChecked();
     await expect(form.getByRole('radio', { name: /D-5090/ })).toBeDisabled();
-    await expect(form).toContainText('That deal already has an accepted quotation.');
+    await expect(form).toContainText('That Deal already has an accepted quotation.');
     await expect(form).toContainText('Made from the linked lead');
     // Pressing without a choice asks for one (no dialog).
     await form.getByRole('button', { name: 'Link to the chosen deal' }).click();
@@ -398,7 +400,7 @@ test.describe('Batch 3: referral draft page', () => {
     await expect(form.getByRole('button', { name: 'Link to D-5109' })).toBeFocused();
     // Lead / Deal switch and the search are plain links and a GET form.
     await expect(page.getByRole('group', { name: 'Link to a lead or a deal' }).getByRole('link', { name: 'Lead' })).toHaveAttribute('href', /tab=link&kind=lead$/);
-    await expect(page.getByRole('search', { name: 'Find Deal' })).toHaveAttribute('method', 'get');
+    await expect(page.getByRole('search', { name: 'Find a deal' })).toHaveAttribute('method', 'get');
     await form.getByRole('button', { name: 'Link to D-5109' }).click();
     await page.getByRole('dialog').getByRole('button', { name: 'Link', exact: true }).click();
     // As in the real app the action redirects back: the form is gone, the link is listed and the result shows outside any form (Echo-B M1).
@@ -407,7 +409,7 @@ test.describe('Batch 3: referral draft page', () => {
     await expect(page.getByRole('form', { name: 'Link to a Bitrix deal' })).toHaveCount(0);
     await expect(page.locator('main')).toContainText('This draft is already linked to deal D-5109. Remove the wrong link first to link another.');
     // As the route: no candidate read once a deal is linked (Echo N2), so no search either.
-    await expect(page.getByRole('search', { name: 'Find Deal' })).toHaveCount(0);
+    await expect(page.getByRole('search', { name: 'Find a deal' })).toHaveCount(0);
     await expect(page.locator('main [data-slot="referral-link"]').first()).toContainText('Active link: Deal D-5109');
   });
 
@@ -417,7 +419,7 @@ test.describe('Batch 3: referral draft page', () => {
     await form.getByRole('radio', { name: /D-5110/ }).check();
     await form.getByRole('button', { name: 'Link to D-5110' }).click();
     await page.getByRole('dialog').getByRole('button', { name: 'Link', exact: true }).click();
-    await expect(form.getByRole('alert')).toContainText('That deal already has an accepted quotation.');
+    await expect(form.getByRole('alert')).toContainText('That Deal already has an accepted quotation.');
     await expect(form.getByRole('radio', { name: /D-5110/ })).toBeChecked();
   });
 
@@ -437,12 +439,12 @@ test.describe('Batch 3: referral draft page', () => {
     await main.getByRole('button', { name: 'Remove this link to D-5109' }).click();
     const dialog = page.getByRole('dialog', { name: 'Remove the link to D-5109?' });
     await dialog.getByLabel('Wrong customer').check();
-    await dialog.getByLabel(/^Remarks/).fill('too short');
+    await dialog.getByLabel(/^Note/).fill('too short');
     await dialog.getByRole('button', { name: 'Remove link' }).click();
     await expect(dialog.getByRole('alert').getByRole('link', { name: /Note: 10 to 500 characters/ })).toBeVisible();
     await expect(dialog.getByLabel('Wrong customer')).toBeChecked();
     await expect(dialog).toContainText('Sales on D-5109 lose access to this draft at once. The link stays in History.');
-    await dialog.getByLabel(/^Remarks/).fill('Linked the brother’s deal by mistake.');
+    await dialog.getByLabel(/^Note/).fill('Linked the brother’s deal by mistake.');
     await dialog.getByRole('button', { name: 'Remove link' }).click();
     await expect(dialog).toBeHidden();
     await expect(main.getByRole('status').filter({ hasText: 'Link to D-5109 removed. You can link the right record now.' })).toBeVisible();
@@ -485,7 +487,7 @@ test.describe('Batch 3: referral draft page', () => {
     await main.getByRole('button', { name: 'Remove this link to D-5109' }).click();
     const dialog = page.getByRole('dialog', { name: 'Remove the link to D-5109?' });
     await dialog.getByLabel('Wrong customer').check();
-    await dialog.getByLabel(/^Remarks/).fill('Linked the wrong family by mistake.');
+    await dialog.getByLabel(/^Note/).fill('Linked the wrong family by mistake.');
     await dialog.getByRole('button', { name: 'Remove link' }).click();
     await expect(main.getByRole('status').filter({ hasText: 'Link to D-5109 removed.' })).toBeVisible();
     await expect(main).toContainText('This draft is closed. Reopen it to make changes.');
@@ -516,12 +518,12 @@ test.describe('Batch 3: referral draft page', () => {
     await open(page, 'b3-draft-link-load-error');
     const main = page.locator('main');
     await expect(main).toContainText('Leads and Deals did not load. Reload the page to try again.');
-    await expect(main.getByRole('search', { name: 'Find Deal' })).toBeVisible();
+    await expect(main.getByRole('search', { name: 'Find a deal' })).toBeVisible();
     await open(page, 'b3-draft-link-locked');
     await expect(main).toContainText('The link cannot be removed: a quotation from this draft is already tied to that deal for booking.');
     await expect(main).not.toContainText('Remove the wrong link first');
     await expect(main.getByRole('button', { name: /Remove this link/ })).toHaveCount(0);
-    await expect(main.getByRole('search', { name: 'Find Deal' })).toHaveCount(0);
+    await expect(main.getByRole('search', { name: 'Find a deal' })).toHaveCount(0);
     await open(page, 'b3-draft-ready-to-book');
     await expect(main.getByRole('link', { name: 'Open TQ-7003 to start booking' })).toHaveAttribute('href', /\/app\/quotations\//);
     expect(await primaries(page)).toBe(1);
@@ -552,7 +554,7 @@ test.describe('Batch 3: referral draft page', () => {
 test.describe('Batch 3: Deal section, referral quotation, referral itinerary, Home', () => {
   test('Deal page: "Referral drafts for this deal" with the one-accepted note (DA-71)', async ({ page }) => {
     await open(page, 'b3-deal-referral-drafts');
-    const section = page.getByRole('region', { name: 'Referral drafts' });
+    const section = page.getByRole('region', { name: 'Referral drafts', exact: true });
     await expect(section).toContainText('Only 1 quotation per Deal can be accepted, so close the others.');
     await expect(section.getByRole('link', { name: 'TD-301 · Sample Customer Mehra' })).toHaveAttribute('href', /\/app\/quotations\/drafts\//);
     await expect(section).toContainText('Another staff member');

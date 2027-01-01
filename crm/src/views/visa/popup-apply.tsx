@@ -174,7 +174,7 @@ export function ApplyPopup({ ctx, list, open, onOpenChange, returnFocusId, seed 
     <VisaPopup
       open={open}
       onOpenChange={onOpenChange}
-      title={many ? 'Mark as applied' : 'Mark as applied'}
+      title="Mark as applied"
       description={many ? `${plural(list.length, 'passenger')} applied together` : nameOf(list[0]!)}
       formId={ids('form')}
       primaryLabel={many ? 'Mark as applied' : 'Save as applied'}

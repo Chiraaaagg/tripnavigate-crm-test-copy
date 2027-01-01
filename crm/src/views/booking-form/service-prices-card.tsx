@@ -9,6 +9,7 @@ import { MoneyInput } from '@/components/ui/money-input';
 import { Notice } from '@/components/ui/notice';
 import { SaveStatus } from '@/components/ui/save-status';
 import { Select } from '@/components/ui/select';
+import { isUnknownOutcomeText } from '@/lib/unknown-outcome';
 import type { BookingFormServiceItemView } from '@/modules/fulfilment/booking-form-contract';
 import {
   formatInr,
@@ -550,7 +551,8 @@ export function PricePerServiceCard({
             <div role={reasonRole(save) ?? 'status'} className="mb-3.5 flex gap-2.5 rounded-control border border-status-danger-line bg-status-danger-tint px-3.5 py-3 text-sm text-status-danger-strong">
               <CircleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
               <p id="why-price" className="m-0">
-                <b>{SP_TEXT.notSaved}</b> {reason}
+                {isUnknownOutcomeText(reason) ? null : <b>{SP_TEXT.notSaved} </b>}
+                {reason}
               </p>
             </div>
           ) : null}

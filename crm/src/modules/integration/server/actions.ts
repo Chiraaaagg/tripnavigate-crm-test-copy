@@ -4,6 +4,7 @@ import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 import { type FormState, fieldValue } from '@/lib/forms';
 import { createSupabaseAdminClient } from '@/lib/supabase/admin';
+import { UNKNOWN_RESULT_TEXT } from '@/lib/unknown-outcome';
 import { requireStaff } from '@/modules/identity/server/session';
 import { createBitrixClient } from '../bitrix/client';
 import { BitrixConfigError, getIntegrationEnv, resolveBitrixRestTarget } from '../bitrix/config';
@@ -39,7 +40,7 @@ export async function retryInboxItemAction(_prev: FormState, formData: FormData)
     if (state === 'P0002' || state === '22023' || state === '23514') {
       return { status: 'error', message: 'This item cannot be tried again. It may already be waiting or done.' };
     }
-    return { status: 'error', message: 'This could not be saved. Try again.' };
+    return { status: 'error', message: UNKNOWN_RESULT_TEXT };
   }
   revalidatePath(ADMIN_PATH);
   return {
@@ -67,7 +68,7 @@ export async function runReconcileNowAction(_prev: FormState, _formData: FormDat
     if (state === '55000') {
       return { status: 'error', message: 'The Bitrix connection is not set up or is off. Nothing checked.' };
     }
-    return { status: 'error', message: 'The check could not be authorized. Try again.' };
+    return { status: 'error', message: 'The check did not start. Try again.' };
   }
   if (!request.allowed) {
     const minutes = Math.max(1, Math.ceil(request.retryAfterSeconds / 60));
@@ -130,7 +131,7 @@ export async function runReconcileNowAction(_prev: FormState, _formData: FormDat
   }).catch(() => null);
   revalidatePath(ADMIN_PATH);
   if (!summary) {
-    return { status: 'error', message: 'The Bitrix update did not finish. Waiting Deals stay waiting. Try again.' };
+    return { status: 'error', message: 'The Bitrix update did not finish, so some Deals may still wait. Reload to check before you try again.' };
   }
   if (summary.reconcileError) {
     return {

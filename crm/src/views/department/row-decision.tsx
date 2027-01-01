@@ -6,6 +6,7 @@ import { ApprovalRowActions, ApproveSubmit } from '@/components/ui/approval-row-
 import { Button } from '@/components/ui/button';
 import { ConfirmChange } from '@/components/ui/confirm-change';
 import { Notice } from '@/components/ui/notice';
+import { refusalPrefix } from '@/lib/unknown-outcome';
 import { guard, type DecisionAction, type UiResult } from '../accounts/supplier-forms';
 
 /*
@@ -176,7 +177,7 @@ export function RowDecision({
       {refused ? (
         <Notice tone="danger" role="alert">
           <p>
-            <strong>Not saved: </strong>
+            <strong>{refusalPrefix(refused)}</strong>
             {refused.message}
           </p>
         </Notice>

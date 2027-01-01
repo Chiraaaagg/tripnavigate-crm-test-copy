@@ -592,7 +592,7 @@ export function buildDealOverview(
     })),
     tripText: tripText(services?.trip),
     // Absent for Purchase and Flight (the services DTO omits travellers for them).
-    travellersText: travellers && travellers.length > 0 ? (travellers.length === 1 ? '1 traveller' : `${travellers.length} travellers`) : null,
+    travellersText: travellers && travellers.length > 0 ? (travellers.length === 1 ? '1 passenger' : `${travellers.length} passengers`) : null,
     services: items.filter((i) => i.state !== 'cancelled').sort((a, b) => a.itemNo - b.itemNo).map(overviewService),
     ...(progressText ? { servicesProgressText: progressText } : {}),
     ...(money ? { money } : {}),

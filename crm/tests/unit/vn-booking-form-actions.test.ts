@@ -127,7 +127,7 @@ describe('customer card: count rule (owner item 2)', () => {
     rpcReplies({ booking_form_get: formGet() });
     const r = await actions.saveBookingCustomerAction(null, form({ ...customer, children: '3' }));
     expect(r).toMatchObject({ ok: false, code: 'invalid_input', fields: ['adults'] });
-    expect(r.ok ? '' : r.message).toMatch(/add up to 6, but the trip has 5 passengers.*use Correct.*Nothing on this card was saved/);
+    expect(r.ok ? '' : r.message).toMatch(/add up to 6, but the trip has 5 passengers\. Counts must add up to 5\. If the Deal total is wrong, correct it in Bitrix\. Nothing on this card was saved\./);
     expect(rpc.mock.calls.map((c) => c[0])).toEqual(['booking_form_get']);
     rpcReplies({ booking_form_get: formGet() });
     expect(await actions.saveBookingCustomerAction(null, form({ ...customer, adults: '1' }))).toMatchObject({ ok: false, fields: ['adults'] });

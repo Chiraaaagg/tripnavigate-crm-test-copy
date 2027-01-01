@@ -142,7 +142,7 @@ export function DealFlightCard({
                 {f.unnamedCount > 0 ? (
                   <Notice tone="warning" icon={UserX}>
                     <p>
-                      {plural(f.unnamedCount, 'traveller')} not named yet{summary.nameFill?.slots.length && actions?.fillName ? ' : fill in the names above' : viewerIsSalesOwner ? ' : name them in the booking' : ''}. No ticket until named.
+                      {plural(f.unnamedCount, 'passenger')} not named yet{summary.nameFill?.slots.length && actions?.fillName ? ' : fill in the names above' : viewerIsSalesOwner ? ' : name them in the booking' : ''}. No ticket until named.
                     </p>
                   </Notice>
                 ) : null}

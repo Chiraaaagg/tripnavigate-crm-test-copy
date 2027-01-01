@@ -177,7 +177,8 @@ test.describe('B1.1 Visa & Passport desk (now the Visa build screens)', () => {
     await open(page, 'b11-visa-task-refused');
     await expect(page.locator('main').getByRole('button', { name: /Apply again/ }).first()).toBeVisible();
     await open(page, 'b11-visa-task-returned');
-    await expect(page.locator('main')).toContainText('Done');
+    // The status chip of the task itself: a finished step also says "Done".
+    await expect(page.locator('[data-slot="record-header"] [data-slot="status-badge"]')).toHaveText(/^Task status:\s*Done$/);
   });
 
   test('a company-paid fee is a cost, never a payment', async ({ page }) => {

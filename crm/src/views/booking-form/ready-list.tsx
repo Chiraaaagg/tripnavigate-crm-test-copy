@@ -122,7 +122,7 @@ export const DEFAULT_WHY: Record<ReadyKey, string> = {
   passengers: 'Finish step 1',
   'id-proofs': 'Upload ID proof on step 1',
   services: 'Finish step 2',
-  'package-price': 'Type the final sale per person',
+  'package-price': 'Type the selling price per person',
   'service-prices': 'Add the price for each service',
   'separate-prices': 'Type the price of each separately billed service',
   'bill-to': 'Choose who gets the bill',
@@ -279,7 +279,7 @@ export function ReadyList({ items, onGo, checklistMissing = false }: { items: re
                   </span>
                   <span className="min-w-0 flex-1">
                     <span className="block font-semibold text-ink group-hover:underline">{it.label}</span>
-                    <span className="sr-only">: not done </span>
+                    <span className="sr-only">: not done. </span>
                     <span className="block text-sm text-quiet">{it.why}</span>
                   </span>
                   <span className="inline-flex shrink-0 items-center gap-1 text-sm font-semibold text-brand-strong">

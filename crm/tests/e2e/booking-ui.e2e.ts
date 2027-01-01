@@ -176,7 +176,7 @@ test.describe('hotel booking panel wording and structure', () => {
   test('booking total field only when the DTO carries it; otherwise "hidden for your role"', async ({ page }) => {
     await page.goto('/preview/booking-draft-ready');
     await expect(page.getByLabel('Agreed booking total')).toHaveValue('52000.00');
-    await expect(page.getByLabel('Agreed booking total')).toHaveAccessibleDescription(/not the deal selling price/);
+    await expect(page.getByLabel('Agreed booking total')).toHaveAccessibleDescription(/not the Deal selling price/);
     await page.goto('/preview/booking-draft-ready-assignee');
     await expect(page.getByLabel('Agreed booking total')).toHaveCount(0);
     const hiddenTotal = page
@@ -344,7 +344,7 @@ test.describe('booking health', () => {
     await expect(page.getByRole('region', { name: 'Bookings and tasks' })).toContainText('Drafts needing details3');
     await page.goto('/preview/booking-health-unknown');
     const main = page.locator('main');
-    await expect(main).toContainText('Booking health: Unknown');
+    await expect(main).toContainText('Booking health: Not known');
     await expect(main).toContainText('Nothing is assumed fine');
     await expect(main).not.toContainText('Real bookings: on');
     await page.goto('/preview/booking-health-environment-unset');
@@ -532,7 +532,7 @@ test.describe('Phase 3.5: who acts next', () => {
     // An open task: Purchase takes it; the header says nobody has taken it yet.
     await page.goto('/preview/purchase-task-open');
     await expect(page.locator('main [data-slot="next-step"] p')).toContainText('Next: take this task');
-    await expect(page.locator('main')).toContainText('Taken by: Not taken yet');
+    await expect(page.locator('main')).toContainText('Taken by: Not taken');
     await page.goto('/preview/purchase-task-mine');
     await expect(page.locator('main [data-slot="next-step"] p')).toContainText('Next: save the supplier’s confirmation');
     await page.goto('/preview/booking-health-off');
@@ -547,7 +547,11 @@ test.describe('Phase 3.5: deal selling price vs booking total', () => {
   test('the booking total stays on Services and tasks; the Money tab shows no deal value', async ({ page }) => {
     await page.goto('/preview/booking-draft-ready');
     await expect(page.locator('summary', { hasText: 'Money for this booking' })).toContainText('Booking total ₹52000.00');
-    await expect(page.locator('#hotel-booking')).not.toContainText(/Deal selling price|Deal value/);
+    // The help line under "Agreed booking total" names the Deal selling price to say this box is not it. Exactly that
+    // line is allowed, once; a label, a row or an amount for the Deal's price still fails.
+    const pieces = ((await page.locator('#hotel-booking').textContent()) ?? '').replace(/\s+/g, ' ').split('in rupees, not the Deal selling price. Purchase never sees it.');
+    expect(pieces).toHaveLength(2);
+    expect(pieces.join(' ')).not.toMatch(/Deal selling price|Deal value/i);
     await page.goto('/preview/booking-draft-ready-money');
     await expect(page.getByRole('region', { name: /Deal value/ })).toHaveCount(0);
     await expect(page.getByRole('region', { name: 'Money' })).not.toContainText(/Deal value|Estimated margin|Test figures/);
@@ -608,7 +612,7 @@ test.describe('Phase 3.5: long booking form on a phone', () => {
     await expect(stay.locator('summary')).toContainText('Synthetic Lakeside Hotel, Udaipur · 14 Nov → 17 Nov');
     await page.goto('/preview/booking-draft-needs-repair');
     await page.waitForLoadState('networkidle');
-    const needs = section('Rooms and travellers');
+    const needs = section('Rooms and passengers');
     await expect(needs).toHaveAttribute('open');
     await expect(needs.locator('summary')).toContainText('1 to add');
     await expect(section('Notes for Purchase')).toHaveAttribute('open');

@@ -88,7 +88,7 @@ test.describe('Trip facts from the Bitrix Deal (change 1, declutter)', () => {
     await expect(main(page).getByRole('button', { name: 'Correct' })).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Refresh from Bitrix' })).toHaveCount(0);
     await expect(main(page)).not.toContainText('From Bitrix');
-    await expect(main(page)).not.toContainText('Need another traveller?');
+    await expect(main(page)).not.toContainText(/Need another (traveller|passenger)\?/);
   });
 
   test('without Deal values the trip fields are ordinary inputs and there is no note', async ({ page }) => {

@@ -9,6 +9,7 @@ import { Input } from '@/components/ui/input';
 import { Notice } from '@/components/ui/notice';
 import { Select } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
+import { refusalPrefix } from '@/lib/unknown-outcome';
 import {
   PAYMENT_MODE_LABEL,
   RECORD_PAYMENT_DIALOG_TEXT,
@@ -78,7 +79,7 @@ export function ResultLine({ state }: { state: UiResult | null }) {
   ) : (
     <Notice tone="danger" role="alert">
       <p>
-        <strong>Not saved: </strong>
+        <strong>{refusalPrefix(state)}</strong>
         {state.message}
       </p>
     </Notice>

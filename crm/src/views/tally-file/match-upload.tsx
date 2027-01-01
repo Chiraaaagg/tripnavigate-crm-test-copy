@@ -7,6 +7,7 @@ import { Button, buttonVariants } from '@/components/ui/button';
 import { ErrorSummary } from '@/components/ui/error-summary';
 import { Field } from '@/components/ui/field';
 import { Notice } from '@/components/ui/notice';
+import { refusalTitle } from '@/lib/unknown-outcome';
 import { refusalMessage, useDeskCommand, type DeskResult } from '@/views/accounts-desk/desk-kit';
 import { Hidden, type DecisionAction } from '@/views/accounts/supplier-forms';
 import { applySummary, matchBatchHref, MATCH_WORDS } from './labels';
@@ -56,7 +57,7 @@ export function TallyMatchUpload({ entityId, action, initialState = null }: { en
       </div>
       <Hidden fields={{ [TF_FIELD.entityId]: entityId, requestId: cmd.requestId }} />
       {refused ? (
-        <ErrorSummary title="The file was not checked" description={refused} focusOnMount={false} items={[{ fieldId: fileId, text: 'Check: Day Book file' }]} />
+        <ErrorSummary title={local ? 'The file was not checked' : refusalTitle(cmd.state, 'The file was not checked')} description={refused} focusOnMount={false} items={[{ fieldId: fileId, text: 'Check: Day Book file' }]} />
       ) : null}
       <div className="flex flex-wrap items-end gap-3">
         <Field htmlFor={fileId} label="Day Book file (XML)" hint="Up to 4 MB and 5,000 vouchers." className="min-w-0 flex-1">

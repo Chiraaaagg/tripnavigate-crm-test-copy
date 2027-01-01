@@ -137,7 +137,7 @@ describe('payload, refusals, labels, editor view', () => {
   it('difference labels are words from the path (never values)', () => {
     expect(differenceLabel('stays[1].hotelName')).toBe('Stay 2 · hotel');
     expect(differenceLabel('activities[0]')).toBe('Activity 1');
-    expect(differenceLabel('party.adults')).toBe('Travellers · adults');
+    expect(differenceLabel('party.adults')).toBe('Passengers · adults');
     expect(differenceLabel('startDate')).toBe('Start date');
   });
 

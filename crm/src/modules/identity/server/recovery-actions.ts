@@ -5,6 +5,7 @@ import { redirect } from 'next/navigation';
 import { z } from 'zod';
 import { type FormState, fieldValue } from '@/lib/forms';
 import { createSupabaseAdminClient } from '@/lib/supabase/admin';
+import { UNKNOWN_RESULT_TEXT } from '@/lib/unknown-outcome';
 import type { RecoveryCase } from '../contracts';
 import { ROUTES } from '../session-policy';
 import { requireSignedIn, requireStaff } from './session';
@@ -40,7 +41,7 @@ function dbMessage(error: { code?: string; message?: string }): string {
     case '54000':
       return error.message ?? 'Too many attempts. Wait and try again.';
     default:
-      return 'The request could not be completed. Try again.';
+      return UNKNOWN_RESULT_TEXT;
   }
 }
 
@@ -119,7 +120,7 @@ export async function beginMfaRecoveryAction(_prev: FormState, formData: FormDat
   });
   if (error) return { status: 'error', message: dbMessage(error) };
   const recovery = asRecoveryCase(data);
-  if (!recovery) return { status: 'error', message: 'The request could not be completed. Try again.' };
+  if (!recovery) return { status: 'error', message: UNKNOWN_RESULT_TEXT };
   return runProviderStep(recovery);
 }
 
@@ -142,7 +143,7 @@ export async function resumeMfaRecoveryProviderAction(_prev: FormState, formData
   }
   const recovery = asRecoveryCase(data);
   if (!recovery || recovery.caseId !== caseId.data) {
-    return { status: 'error', message: 'The request could not be completed. Reload the Staff page.' };
+    return { status: 'error', message: 'Result not known. Reload the Staff page to check.' };
   }
   return runProviderStep(recovery);
 }
@@ -181,7 +182,7 @@ async function runProviderStep(recovery: RecoveryCase): Promise<FormState> {
       status: 'error',
       message:
         `All of this person's existing sessions are blocked, but removing their old authenticator failed (${failure}). ` +
-        'They stay blocked until the reset finishes. Use "Try removal again" on the Staff page.',
+        'They stay blocked until the reset finishes. You can try again: use "Try removal again" on the Staff page.',
     };
   }
   return {
@@ -262,7 +263,7 @@ async function finishRecoveryCleanup(caseId: string): Promise<FormState> {
     return {
       status: 'error',
       message: `Reset confirmed, but removing the person's other authenticators failed (${failure}). ` +
-        'Access is not confirmed, so they stay blocked. Use "Try removal again" on the Staff page.',
+        'Access is not confirmed, so they stay blocked. You can try again: use "Try removal again" on the Staff page.',
     };
   }
   return {
@@ -296,7 +297,7 @@ export async function registerRecoveryFactorAction(_prev: FormState, _formData: 
   }
   const code = result?.confirmation_code;
   if (typeof code !== 'string') {
-    return { status: 'error', message: 'The request could not be completed. Try again.' };
+    return { status: 'error', message: UNKNOWN_RESULT_TEXT };
   }
   return {
     status: 'success',

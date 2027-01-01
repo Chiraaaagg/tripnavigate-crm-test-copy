@@ -209,7 +209,7 @@ test.describe('Record payments dialog', () => {
   test('the refused-row state links the message to the field', async ({ page }) => {
     await open(page, 'pa-accounts-record-bulk-error');
     const dialog = page.getByRole('dialog', { name: 'Record 2 payments' });
-    const link = dialog.getByRole('link', { name: /^Row 2 \(SP-2026-900012\): Enter the bank reference/ });
+    const link = dialog.getByRole('link', { name: /^Row 2 \(SP-2026-900012\): Type the bank reference/ });
     await expect(link).toBeVisible();
     await link.click();
     await expect(dialog.getByRole('group', { name: /^SP-2026-900012/ }).getByLabel('Bank reference')).toBeFocused();

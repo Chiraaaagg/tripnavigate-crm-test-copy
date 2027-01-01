@@ -385,7 +385,7 @@ export function PassengersCard({
     const known = view.travellers.map((t) => t.seq);
     const ok = await saveNow();
     if (!ok) {
-      setRowNote({ key: d.key, text: 'Passengers were not saved, so the ID proof cannot be uploaded yet. See the reason under the card.' });
+      setRowNote({ key: d.key, text: 'Passengers must be saved before the ID proof can be uploaded. See the reason under the card.' });
       return;
     }
     if (row && row.seq !== null) setProofFor(row.seq);
@@ -573,7 +573,7 @@ export function PassengersCard({
           <p id="warn-passengers" className="m-0 flex items-start gap-1.5 px-5 pb-3 text-sm font-medium text-status-warning max-sm:px-4">
             <TriangleAlert aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
             <span>
-              {unnamedCount === 1 ? '1 traveller' : `${unnamedCount} travellers`} not named yet
+              {unnamedCount === 1 ? '1 passenger' : `${unnamedCount} passengers`} not named yet
             </span>
           </p>
         ) : null}

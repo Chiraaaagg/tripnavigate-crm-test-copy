@@ -90,7 +90,7 @@ test.describe('Imported deals: provenance wording', () => {
   // Declutter (3 December 2026): no row Details on the list, so the fallback names the Bitrix code in the cell.
   test('deal list shows the stage name or the fallback with its code, late rows in words; no row Details', async ({ page }) => {
     await open(page, 'intake-deals-sales');
-    const table = page.getByRole('table', { name: '1–3 of 3 deals' });
+    const table = page.getByRole('table', { name: '1–3 of 3 Deals' });
     await expect(table).toContainText('Quote sent');
     await expect(table).toContainText('Stage not recognised (Bitrix code C1:UC_SYN42)');
     await expect(table.locator('[data-slot="status-badge"]', { hasText: 'Not updated from Bitrix for over a day' })).toBeVisible();
@@ -195,9 +195,9 @@ test.describe('Sync problems: plain sentences, who acts next and the repair', ()
     // S-26: the runbook steps stay, behind "Details for the CRM team".
     await expect(problems.first().locator('details')).toContainText('Save a new Bitrix webhook');
     for (const text of [
-      '2 deals stopped after using all tries and will not be tried again on their own.',
-      '2 deals need a person to fix something before they can be copied.',
-      '1 deal failed and will be tried again automatically.',
+      '2 Deals stopped after using all tries and will not be tried again on their own.',
+      '2 Deals need a person to fix something before they can be copied.',
+      '1 Deal failed and will be tried again automatically.',
     ]) {
       await expect(problems.filter({ hasText: text })).toHaveCount(1);
     }
@@ -230,7 +230,7 @@ test.describe('Sync problems: plain sentences, who acts next and the repair', ()
     await open(page, 'intake-sync-worker-down');
     const panel = page.getByRole('region', { name: 'What needs fixing' });
     await expect(panel).toContainText('Background updates have not run since 3 Oct 2026');
-    await expect(panel).toContainText('so new Bitrix deals wait and are not copied.');
+    await expect(panel).toContainText('so new Bitrix Deals wait and are not copied.');
     await expect(panel).toContainText('Next: the CRM team restarts background updates');
     await expect(page.getByRole('main')).not.toContainText('Receiving Deals');
   });
@@ -260,14 +260,14 @@ test.describe('Sync problems: plain sentences, who acts next and the repair', ()
       'not active staff of the trial branch',
       'missing or too long title, or a wrong Deal number',
       'does not exist or the CRM cannot read it',
-      'older version of a deal',
-      'already used by another deal',
+      'older version of a Deal',
+      'already used by another Deal',
       'did not answer within 10 seconds',
       'Bitrix was unavailable',
       'rate limit',
       'rejected the CRM’s access credential',
       'reply the CRM could not read',
-      'internal error while copying this deal',
+      'internal error while copying this Deal',
     ]) {
       await expect(table).toContainText(text);
     }
@@ -281,7 +281,7 @@ test.describe('Sync problems: plain sentences, who acts next and the repair', ()
 
   test('keyboard: Retry is reachable by Tab and names the Bitrix deal', async ({ page }) => {
     await open(page, 'intake-sync-problems');
-    const retry = page.getByRole('button', { name: 'Try again Bitrix deal #900401' });
+    const retry = page.getByRole('button', { name: 'Try again Bitrix Deal #900401' });
     await expect(retry).toBeVisible();
     for (let i = 0; i < 60; i++) {
       await page.keyboard.press('Tab');

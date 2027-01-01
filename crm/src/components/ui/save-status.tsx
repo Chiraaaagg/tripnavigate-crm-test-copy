@@ -1,4 +1,5 @@
 import { cn } from './cn';
+import { isUnknownOutcomeText, UNKNOWN_SAVE_WORD } from '@/lib/unknown-outcome';
 
 /*
  * Save status pill of a card that saves itself (Book now v2, change 2).
@@ -36,7 +37,7 @@ export function SaveStatus({ state, reason, id, label, text, className }: { stat
     >
       <span aria-hidden="true" className={cn('size-1.75 rounded-full bg-current', state === 'saving' && 'animate-ui-pulse motion-reduce:animate-none')} />
       {label ? <span className="sr-only">{label}: </span> : null}
-      {text ?? SAVE_STATE_TEXT[state]}
+      {text ?? (state === 'fix' && isUnknownOutcomeText(reason) ? UNKNOWN_SAVE_WORD : SAVE_STATE_TEXT[state])}
     </span>
   );
 }

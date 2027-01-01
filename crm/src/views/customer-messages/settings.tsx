@@ -317,7 +317,7 @@ function PilotTab({ d, actions, preview }: TabProps) {
       <Card id="cmsg-pilot">
         <SwitchRow
           id="cmsg-pilot-only"
-          name="Only pilot Deals get messages"
+          name="Only trial Deals get messages"
           effect={d.pilotOnly ? 'When on, only the Deals below get messages.' : 'Off: every Deal gets the messages that are switched on.'}
           state={d.pilotOnly ? 'on' : 'off'}
           change={
@@ -449,7 +449,7 @@ function SetupTab({ d, actions, preview }: TabProps) {
           </div>
         ) : null}
       </Card>
-      <SettingsCard id="cmsg-keys" title="Sending set-up" description="Shows only whether each key is saved, never its value." icon={<KeyRound aria-hidden="true" className="size-4 text-faint" />}>
+      <SettingsCard id="cmsg-keys" title="Sending setup" description="Shows only whether each key is saved, never its value." icon={<KeyRound aria-hidden="true" className="size-4 text-faint" />}>
         <ul className="m-0 flex list-none flex-col gap-2 p-0">
           {d.providers.map((p) => (
             <li key={p.key} className="m-0 flex flex-wrap items-center justify-between gap-2">

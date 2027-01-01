@@ -50,13 +50,13 @@ test.describe('Leads search box (DA-300 to DA-315)', () => {
   test('idle: label, visible hint, max length, list as today; the Search button is the one primary', async ({ page }) => {
     await open(page, 'b5-leads-search');
     const main = page.locator('main');
-    const box = main.getByRole('searchbox', { name: 'Search leads' });
+    const box = main.getByRole('searchbox', { name: 'Search Leads' });
     await expect(box).toHaveAttribute('maxlength', '60');
     await expect(box).toHaveAttribute('placeholder', 'Customer or BX number');
     await expect(box).toHaveAccessibleDescription(
-      'Search leads by reference, Bitrix number, or Customer and trip. Not by phone or email.',
+      'Search Leads by reference, Bitrix number, or Customer and trip. Not by phone or email.',
     );
-    await expect(main.getByRole('search', { name: 'Search leads' })).toHaveCount(1);
+    await expect(main.getByRole('search', { name: 'Search Leads' })).toHaveCount(1);
     await expect(main.getByRole('button', { name: 'Search', exact: true })).toHaveCount(1);
     await expect(main.getByRole('button', { name: 'Clear search' })).toHaveCount(0);
     await expect(main.getByRole('region', { name: 'Leads table' }).locator('tbody tr')).toHaveCount(8);
@@ -102,7 +102,7 @@ test.describe('Leads search box (DA-300 to DA-315)', () => {
     // DA-308: with All chosen, only the first sentence; the chips step aside while results show (Echo-B L4, L5).
     await expect(main.locator('[data-slot="search-filters-note"]')).toHaveText('Filters do not apply to search results.');
     await expect(main.getByRole('navigation', { name: 'Filter Leads' })).toHaveCount(0);
-    await expect(main).not.toContainText(/of \d+ (leads|matches)/);
+    await expect(main).not.toContainText(/of \d+ (Leads|matches)/);
     // The list is replaced by the results; the first found row is the same lead with the same markup.
     await expect(main.getByRole('region', { name: 'Leads table' })).toHaveCount(0);
     // Server-rendered text joins carry empty comment markers; the markup is otherwise identical.
@@ -121,12 +121,12 @@ test.describe('Leads search box (DA-300 to DA-315)', () => {
     await search(page, 'leads', 'goa');
     const results = page.getByRole('region', { name: 'Lead search results' });
     await expect(results.locator('tbody tr')).toHaveCount(20);
-    await page.getByRole('button', { name: 'Show more leads' }).click();
+    await page.getByRole('button', { name: 'Show more Leads' }).click();
     await expect(results.locator('tbody tr')).toHaveCount(22);
     await expect(results.locator('[data-slot="row-link"]').nth(20)).toBeFocused();
     await expect(page.locator('[data-slot="search-count"]')).toHaveText('22 matches for “goa”.');
     await expect(status(page)).toHaveText('22 matches for “goa”.');
-    await expect(page.getByRole('button', { name: 'Show more leads' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Show more Leads' })).toHaveCount(0);
   });
 
   test('a list refresh keeps the results and the typed words', async ({ page }) => {
@@ -175,21 +175,21 @@ test.describe('Leads search box (DA-300 to DA-315)', () => {
     await expect(main.locator('[data-slot="search-count"]')).toHaveText('1 match for “9100”.');
     await expect(main).toContainText('Numbers search references and Bitrix numbers only.');
     await search(page, 'leads', '12345');
-    await expect(main.getByRole('heading', { name: 'No lead you can see has a number starting with “12345”.' })).toBeVisible();
-    await expect(main).toContainText('Numbers search references and Bitrix numbers only. Check the reference, or find the lead in Bitrix.');
+    await expect(main.getByRole('heading', { name: 'No Lead you can see has a number starting with “12345”.' })).toBeVisible();
+    await expect(main).toContainText('Numbers search references and Bitrix numbers only. Check the reference, or find the Lead in Bitrix.');
   });
 
   test('no results (3+ characters and 2 characters) and the two-character note', async ({ page }) => {
     await open(page, 'b5-leads-search');
     const main = page.locator('main');
     await search(page, 'leads', 'zzz');
-    await expect(main.getByRole('heading', { name: 'No lead you can see matches “zzz”.', level: 3 })).toBeVisible();
-    await expect(main).toContainText('Search checks reference, Bitrix number, Customer and trip only. Check the spelling, or find the lead in Bitrix.');
+    await expect(main.getByRole('heading', { name: 'No Lead you can see matches “zzz”.', level: 3 })).toBeVisible();
+    await expect(main).toContainText('Search checks reference, Bitrix number, Customer and trip only. Check the spelling, or find the Lead in Bitrix.');
     await expect(main).toContainText('Filters do not apply to search results.');
-    await expect(status(page)).toContainText('No lead you can see matches “zzz”.');
+    await expect(status(page)).toContainText('No Lead you can see matches “zzz”.');
     await search(page, 'leads', 'zz');
-    await expect(main.getByRole('heading', { name: 'No lead you can see has a number starting with “zz”.' })).toBeVisible();
-    await expect(main).toContainText('Type 3 characters to also search Customer and trip, or find the lead in Bitrix.');
+    await expect(main.getByRole('heading', { name: 'No Lead you can see has a number starting with “zz”.' })).toBeVisible();
+    await expect(main).toContainText('Type 3 characters to also search Customer and trip, or find the Lead in Bitrix.');
     await expect(main).not.toContainText('2 characters search references');
     await search(page, 'leads', '91');
     await expect(main.locator('[data-slot="search-count"]')).toHaveText('1 match for “91”.');
@@ -206,7 +206,7 @@ test.describe('Leads search box (DA-300 to DA-315)', () => {
     const box = await search(page, 'leads', 'goa');
     await expect(page.locator('[data-slot="search-submit"]')).toHaveText('Searching…');
     await expect(page.locator('[data-slot="search-submit"]')).toHaveAttribute('aria-busy', 'true');
-    await expect(status(page)).toHaveText('Searching leads…');
+    await expect(status(page)).toHaveText('Searching Leads…');
     await expect(box).toHaveValue('goa');
     // Presses while searching are ignored (Echo-B L2): one search only.
     await box.press('Enter');
@@ -221,10 +221,10 @@ test.describe('Leads search box (DA-300 to DA-315)', () => {
   test('Show more fails: the matches stay, the button stays, the failure is said', async ({ page }) => {
     await open(page, 'b5-leads-search-more-fails');
     await search(page, 'leads', 'goa');
-    const more = page.getByRole('button', { name: 'Show more leads' });
+    const more = page.getByRole('button', { name: 'Show more Leads' });
     await more.click();
-    await expect(page.locator('main')).toContainText('More matches did not load. Press Show more leads again.');
-    await expect(status(page)).toHaveText('More matches did not load. Press Show more leads again.');
+    await expect(page.locator('main')).toContainText('More matches did not load. Press Show more Leads again.');
+    await expect(status(page)).toHaveText('More matches did not load. Press Show more Leads again.');
     await expect(page.getByRole('region', { name: 'Lead search results' }).locator('tbody tr')).toHaveCount(20);
     await expect(more).toBeVisible();
   });
@@ -233,15 +233,15 @@ test.describe('Leads search box (DA-300 to DA-315)', () => {
     await open(page, 'b5-leads-search-not-installed');
     await search(page, 'leads', 'goa');
     const main = page.locator('main');
-    await expect(main).toContainText('Searching all leads is not installed in this CRM yet. This box searches this page only.');
+    await expect(main).toContainText('Searching all Leads is not installed in this CRM yet. This box searches this page only.');
     const box = main.getByRole('searchbox', { name: 'Search this page' });
     await expect(box).toHaveValue('goa');
     await expect(box).toHaveAttribute('placeholder', 'Name, trip or reference');
-    await expect(main).toContainText('4 of 8 leads on this page match.');
+    await expect(main).toContainText('4 of 8 Leads on this page match.');
     await expect(main.getByRole('region', { name: 'Leads table' }).locator('tbody tr:visible')).toHaveCount(4);
     await expect(main.getByRole('button', { name: 'Search', exact: true })).toHaveCount(0);
     await box.fill('nothing like it');
-    await expect(main).toContainText('No match on this page. Try Next page, or find the lead in Bitrix.');
+    await expect(main).toContainText('No match on this page. Try Next page, or find the Lead in Bitrix.');
     await main.getByRole('button', { name: 'Clear search' }).click();
     await expect(main.getByRole('region', { name: 'Leads table' }).locator('tbody tr:visible')).toHaveCount(8);
   });
@@ -295,7 +295,7 @@ test.describe('Leads list: toolbar, row link and loading (UX redesign R2)', () =
     await open(page, 'b5-leads-search');
     const toolbar = page.locator('main [data-slot="list-toolbar"]');
     await expect(toolbar).toHaveCount(1);
-    const box = toolbar.getByRole('searchbox', { name: 'Search leads' });
+    const box = toolbar.getByRole('searchbox', { name: 'Search Leads' });
     const chips = toolbar.getByRole('navigation', { name: 'Filter Leads' });
     await expect(box).toBeVisible();
     await expect(chips).toBeVisible();
@@ -316,7 +316,7 @@ test.describe('Leads list: toolbar, row link and loading (UX redesign R2)', () =
   test('loading: announced once, one h1, the list\'s own shapes, still under reduced motion', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await open(page, 'leads-loading');
-    await expect(page.getByRole('status').filter({ hasText: 'Loading leads…' })).toBeVisible();
+    await expect(page.getByRole('status').filter({ hasText: 'Loading Leads…' })).toBeVisible();
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Leads');
     await expect(page.getByRole('table')).toHaveCount(0);
     await expect(page.locator('main [data-slot="list-toolbar-loading"]')).toHaveCount(1);
@@ -333,14 +333,14 @@ test.describe('Deals search box', () => {
     const main = page.locator('main');
     const order = main.getByRole('group', { name: 'Order of Deals' });
     await expect(order).toBeVisible();
-    await expect(main.getByRole('searchbox', { name: 'Search deals' })).toHaveAccessibleDescription(/Search deals by reference, Bitrix number/);
+    await expect(main.getByRole('searchbox', { name: 'Search Deals' })).toHaveAccessibleDescription(/Search Deals by reference, Bitrix number/);
     await search(page, 'deals', 'goa');
     const results = main.getByRole('region', { name: 'Deal search results' });
     await expect(results.locator('tbody tr')).toHaveCount(20);
     await expect(results.getByRole('columnheader')).toHaveText(['Reference', 'Customer and trip', 'Stage', 'Owner']);
     await expect(main).toContainText('Open the Deal to see its services and progress.');
     await expect(order).toHaveCount(0);
-    await main.getByRole('button', { name: 'Show more deals' }).click();
+    await main.getByRole('button', { name: 'Show more Deals' }).click();
     await expect(results.locator('tbody tr')).toHaveCount(22);
     await main.getByRole('button', { name: 'Clear search' }).click();
     await expect(main.getByRole('group', { name: 'Order of Deals' })).toBeVisible();
@@ -350,11 +350,11 @@ test.describe('Deals search box', () => {
   test('not installed and error on Deals', async ({ page }) => {
     await open(page, 'b5-deals-search-not-installed');
     await search(page, 'deals', 'goa');
-    await expect(page.locator('main')).toContainText('Searching all deals is not installed in this CRM yet. This box searches this page only.');
+    await expect(page.locator('main')).toContainText('Searching all Deals is not installed in this CRM yet. This box searches this page only.');
     await expect(page.getByRole('searchbox', { name: 'Search this page' })).toHaveValue('goa');
     await open(page, 'b5-deals-search-error');
     const box = await search(page, 'deals', 'goa');
-    await expect(page.locator('main')).toContainText('Search did not finish. Nothing was changed.');
+    await expect(page.locator('main')).toContainText('Search did not finish. Try again.');
     await expect(box).toHaveValue('goa');
   });
 });
@@ -381,7 +381,7 @@ test.describe('Search states: accessibility after interaction', () => {
         await open(page, c.state);
         await search(page, c.list, c.words);
         await expect(page.locator('[data-slot="search-announce"]')).not.toHaveText('');
-        await expect(page.locator('[data-slot="search-announce"]')).not.toHaveText(/^Searching (leads|deals)…$/);
+        await expect(page.locator('[data-slot="search-announce"]')).not.toHaveText(/^Searching (Leads|Deals)…$/);
         expect(await page.getByRole('heading', { level: 1 }).count(), `${c.name}: h1`).toBe(1);
         if (size.width < 1440) await noHorizontalScroll(page, `${c.name} at ${size.width}`);
         if (size.width !== 640) expect(await axe(page), `${c.name} at ${size.width}`).toEqual([]);
@@ -391,7 +391,7 @@ test.describe('Search states: accessibility after interaction', () => {
 
   test('keyboard: Tab reaches the box, Search and Clear search with a visible focus ring', async ({ page }) => {
     await open(page, 'b5-leads-search');
-    const box = page.getByRole('searchbox', { name: 'Search leads' });
+    const box = page.getByRole('searchbox', { name: 'Search Leads' });
     await box.focus();
     await box.fill('goa');
     await page.keyboard.press('Tab');
@@ -416,13 +416,13 @@ test.describe('Search under the production style policy', () => {
     const page = await context.newPage();
     await open(page, 'b5-leads-search');
     await search(page, 'leads', 'goa');
-    await page.getByRole('button', { name: 'Show more leads' }).click();
+    await page.getByRole('button', { name: 'Show more Leads' }).click();
     await expect(page.getByRole('region', { name: 'Lead search results' }).locator('tbody tr')).toHaveCount(22);
     await page.getByRole('button', { name: 'Clear search' }).click();
     await search(page, 'leads', 'a');
     await open(page, 'b5-leads-search-not-installed');
     await search(page, 'leads', 'goa');
-    await expect(page.locator('main')).toContainText('4 of 8 leads on this page match.');
+    await expect(page.locator('main')).toContainText('4 of 8 Leads on this page match.');
     await open(page, 'b5-deals-search');
     await search(page, 'deals', 'goa');
     await expect(page.getByRole('region', { name: 'Deal search results' })).toBeVisible();

@@ -424,8 +424,8 @@ const states: Record<string, () => ReactNode> = {
   'flight-deal-name-fill': () => nameFillState([{ seq: 4, type: 'adult' }, { seq: 5, type: 'child' }]),
   'flight-deal-name-fill-type-unknown': () => nameFillState([{ seq: 4, type: null }]),
   'flight-deal-name-fill-refused': () =>
-    nameFillState([{ seq: 4, type: 'adult' }], act(A.flFillNameRefusedAction), { ok: false, code: 'name_already_set', message: 'This traveller already has a name. Reload the page to see it.' }),
-  'flight-deal-name-fill-success': () => nameFillState([{ seq: 4, type: 'adult' }], act(A.flFillNameAction), { ok: true, message: 'Name saved. The Flight team can now book this traveller.' }),
+    nameFillState([{ seq: 4, type: 'adult' }], act(A.flFillNameRefusedAction), { ok: false, code: 'name_already_set', message: 'This passenger already has a name. Reload the page to see it.' }),
+  'flight-deal-name-fill-success': () => nameFillState([{ seq: 4, type: 'adult' }], act(A.flFillNameAction), { ok: true, message: 'Name saved. The Flight team can now book this passenger.' }),
   'flight-deal-flights': () =>
     shell(
       salesViewer,

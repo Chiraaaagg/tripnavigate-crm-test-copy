@@ -231,7 +231,7 @@ const id = (ws: VisaWorkspace, n: number) => ws.applicants[n - 1]!.applicationId
 const APPLY_REFUSED_POPUP = { kind: 'apply' as const, ids: [id(docsStage, 1), id(docsStage, 2)] };
 const APPROVE_REFUSED_POPUP = { kind: 'approve' as const, id: id(appliedWs, 1) };
 
-/* ---------- Payments made (declutter DC3): "Fees for all travellers" ---------- */
+/* ---------- Payments made (declutter DC3): "Fees, all passengers" ---------- */
 
 const pmAct = (a: unknown) => a as DecisionAction;
 const PM_ACTIONS: PaymentsMadeActions = { upload: pmAct(A.vsPaymentMadeUpload), record: pmAct(A.vsPaymentMadeRecord), void: pmAct(A.vsPaymentMadeVoid) };
@@ -271,7 +271,7 @@ function paymentsMade(ws: VisaWorkspace, data: PaymentsMadeForTask | null, o: { 
       id="work-payments"
       taskId={ws.taskId}
       data={data}
-      agreedLabel="Fees for all travellers"
+      agreedLabel="Fees, all passengers"
       context={`${ws.serviceType === 'passport' ? 'Passport' : 'Visa'} · ${ws.dealReference}`}
       payees={[]}
       actions={PM_ACTIONS}

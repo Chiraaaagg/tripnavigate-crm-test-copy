@@ -26,7 +26,7 @@ import { appointmentRows, canManageFees, passengerRows, type Popup, type PopupSe
  * assignee (the database's can.* flags decide every control).
  *
  * Declutter DC3 (owner, 3 December 2026): the shared "Payments made" card
- * ("Fees for all travellers") sits after the passenger tables, and the fee
+ * ("Fees, all passengers") sits after the passenger tables, and the fee
  * review with Accounts is gone from this tab: no "Fix fee" / "Send fee to
  * Accounts" notices and no fee popup. The Appointment card (frozen) still
  * renders its notices from the workspace, so it gets a copy without them.

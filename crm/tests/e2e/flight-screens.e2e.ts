@@ -237,7 +237,7 @@ test.describe('Flight queue (R3 work-queue pattern)', () => {
     await open(page, 'flight-queue-search');
     expect(await dealsInOrder(page)).toEqual(['SYN-JOD-901']);
     await expect(page.getByRole('region', { name: 'Flight tasks table' })).toContainText('(of 4 on this tab)');
-    await expect(page.getByRole('search', { name: /flight tasks/ }).getByLabel('Search Flight tasks')).toHaveValue('goi');
+    await expect(page.getByRole('search', { name: /Flight tasks/ }).getByLabel('Search Flight tasks')).toHaveValue('goi');
     // A chip narrows the Mine tab (as before R3, review P3-5).
     await open(page, 'flight-queue-chip');
     expect(await dealsInOrder(page)).toEqual(['SYN-JOD-901']);
@@ -255,11 +255,11 @@ test.describe('Flight queue (R3 work-queue pattern)', () => {
     await expect(status.getByRole('link', { name: 'Clear filters' })).toHaveAttribute('href', '/app/flight?show=all');
   });
 
-  test('branch Manager: New tasks · Completed · All keeping the search, no row buttons, search still works', async ({ page }) => {
+  test('branch Manager: New tasks · Done · All keeping the search, no row buttons, search still works', async ({ page }) => {
     await open(page, 'flight-queue-manager-search');
     // Issues batch 5 (QU5, contract 4.1): the branch Manager gets tabs for the first time, without My tasks; each keeps the search.
     const tabs = page.getByRole('navigation', { name: 'Flight task filters' });
-    await expect(tabs.getByRole('link')).toHaveText([/^New tasks/, /^Completed/, /^All/]);
+    await expect(tabs.getByRole('link')).toHaveText([/^New tasks/, /^Done/, /^All/]);
     for (const link of await tabs.getByRole('link').all()) await expect(link).toHaveAttribute('href', /[?&]q=/);
     expect(await dealsInOrder(page)).toEqual(['SYN-JOD-904']);
     await open(page, 'flight-queue-manager');

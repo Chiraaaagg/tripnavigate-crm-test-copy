@@ -218,7 +218,7 @@ describe('D1: panel when off or unknown, inline when on', () => {
     expect(customer?.checkable).toEqual(['contacts.mobile']);
     expect(customer?.notices).toEqual([]);
     expect(customer?.details.notFilled).toEqual([{ field: 'contacts.email', label: 'Contact email', reasonText: PREFILL_SKIP_TEXT.no_value }]);
-    expect(trip?.fields.find((f) => f.field === 'trip.start')?.markerText).toBe('From Bitrix · saved, not checked');
+    expect(trip?.fields.find((f) => f.field === 'trip.start')?.markerText).toBe('From Bitrix, saved, not checked');
     // Booking form (lead ruling 22 Oct 2026): passive markers only, no "Use it / Keep mine" notice.
     expect(trip?.fields.find((f) => f.field === 'trip.start')?.fieldId).toBe('bf-trip-start');
     expect(trip?.notices).toEqual([]);

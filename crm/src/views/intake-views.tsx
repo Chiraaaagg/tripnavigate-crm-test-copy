@@ -373,7 +373,7 @@ function TravellersCard({
             <CardTitle id="intake-travellers-heading">Passengers</CardTitle>
             <CardDescription>
               Names as they must appear on tickets and vouchers.{' '}
-              {needed > 0 ? `The services need ${needed} ${needed === 1 ? 'traveller' : 'travellers'}.` : ''}
+              {needed > 0 ? `The services need ${needed} ${needed === 1 ? 'passenger' : 'passengers'}.` : ''}
             </CardDescription>
           </div>
           <Users aria-hidden="true" className="size-4 shrink-0 text-faint" />

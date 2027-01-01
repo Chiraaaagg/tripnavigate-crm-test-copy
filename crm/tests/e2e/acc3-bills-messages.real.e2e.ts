@@ -267,7 +267,7 @@ test('2. messages: nine types on a pilot Deal, Hindi, STOP, failure and "Send ag
   await setPrefs(deal, { emailOverride: `e2e.acc3.corrected.${stamp}@example.test` });
   await so.page.goto(ROUTES.deal(deal, 'messages'));
   await expect(so.page.getByText(/^Failed/).first()).toBeVisible();
-  await so.page.getByRole('button', { name: 'Resend Hotel voucher by E-mail' }).first().click();
+  await so.page.getByRole('button', { name: 'Resend Hotel voucher by Email' }).first().click();
   await expect.poll(async () => (await q<{ n: number }>('select count(*)::int as n from public.customer_messages where resend_of = $1', [failing.id]))[0]!.n).toBe(1);
   await messagesDueNow(deal);
   const resentStatus = async () => (await q<{ s: string }>('select status as s from public.customer_messages where resend_of = $1', [failing.id]))[0]?.s;

@@ -46,7 +46,7 @@ test.describe('B1.2 Bitrix copy of ID proofs', () => {
     await expect(items.nth(1)).toContainText('Closed · Bitrix Deal 50391');
     await expect(items.nth(1)).toContainText('when copying was switched on again');
     const checks = card.getByRole('list', { name: 'Copies to check' });
-    await expect(checks).toContainText('Bitrix deal 50402');
+    await expect(checks).toContainText('Bitrix Deal 50402');
     await expect(card).toContainText('Check the "Aadhar and Passports" field in Bitrix, then press Try again.');
     await checks.getByRole('button', { name: /Try again/ }).click();
     await expect(checks.getByRole('status').filter({ hasText: 'Copy will be tried again soon' })).toBeVisible();

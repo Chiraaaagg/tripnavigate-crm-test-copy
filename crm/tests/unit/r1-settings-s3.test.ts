@@ -73,7 +73,7 @@ describe('WhatsApp block words (D12: English only, database rule A7 unchanged)',
       pilot: [{ dealId: 'x', dealReference: 'SYN-1', addedAt: '2026-11-01T00:00:00Z' }],
       timer: { enabled: false, lastOkAt: null, queueOldestMinutes: null },
     } as Pick<AdminCustomerMessages, 'switches' | 'pilotOnly' | 'pilot' | 'timer'>;
-    expect(switchesSummary(d)).toBe('1 of 2 on · pilot list on (1 Deal) · timer off');
+    expect(switchesSummary(d)).toBe('1 of 2 on · trial list on (1 Deal) · timer off');
   });
 });
 

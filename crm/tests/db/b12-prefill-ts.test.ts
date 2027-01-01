@@ -157,7 +157,7 @@ describe('quotation prefill through the TS layer', () => {
 
       // A contact needs a mobile or an email: name alone is skipped with that reason.
       const nameOnly = await usePrefillAction(null, prefillForm('quotation_version', q.versionId, q.rowVersion, ['contacts.contactName']));
-      expect(nameOnly).toMatchObject({ ok: true, data: { applied: [], skipped: [{ field: 'contacts.contactName', reason: 'contact_needs_mobile_or_email' }] }, message: expect.stringContaining('A contact needs a mobile number or an email.') });
+      expect(nameOnly).toMatchObject({ ok: true, data: { applied: [], skipped: [{ field: 'contacts.contactName', reason: 'contact_needs_mobile_or_email' }] }, message: expect.stringContaining('A contact needs a phone number or an email.') });
       if (!nameOnly.ok) throw new Error('refused');
       const used = await usePrefillAction(null, prefillForm('quotation_version', q.versionId, nameOnly.data.rowVersion, ['requirementsNote', 'trip.start', 'contacts.contactName', 'contacts.mobile', 'contacts.companyName', 'contacts.bookingFor']));
       expect(used).toMatchObject({ ok: true });

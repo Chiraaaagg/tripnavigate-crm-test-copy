@@ -97,7 +97,7 @@ export function paxText(pax: QuoteVersionView['pax']): string {
   const kids = (pax.childrenWithBed ?? 0) + (pax.childrenNoBed ?? 0);
   if (kids) parts.push(`${kids} child${kids === 1 ? '' : 'ren'}${pax.childrenNoBed ? ` (${pax.childrenNoBed} without a bed)` : ''}`);
   if (pax.infants) parts.push(`${pax.infants} infant${pax.infants === 1 ? '' : 's'}`);
-  return parts.join(', ') || 'Travellers not entered';
+  return parts.join(', ') || 'Passengers not entered';
 }
 
 export function nightsText(start: string | null, end: string | null): string | null {

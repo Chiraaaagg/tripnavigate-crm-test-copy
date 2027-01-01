@@ -414,7 +414,7 @@ function SegmentsEditor({
                 const problem = problemFor(key(part));
                 const hint = part === 'date' ? undefined : SEGMENT_CODE_HINT;
                 return (
-                  <Field key={part} htmlFor={id(part)} label={`${SEGMENT_LABELS[part]} · segment ${i + 1}`} hint={hint} error={problem}>
+                  <Field key={part} htmlFor={id(part)} label={`${SEGMENT_LABELS[part]} · sector ${i + 1}`} hint={hint} error={problem}>
                     <Input
                       id={id(part)}
                       name={part === 'from' ? FIELD.segmentFrom : part === 'to' ? FIELD.segmentTo : FIELD.segmentDate}
@@ -614,7 +614,7 @@ export function TravellersForm({
           Save passengers
         </SubmitStatusButton>
         <span className="text-sm text-quiet" role="status">
-          {needed > 0 ? `${filled} of ${needed} the services need.` : `${filled} ${filled === 1 ? 'traveller' : 'travellers'} listed.`}
+          {needed > 0 ? `${filled} of ${needed} the services need.` : `${filled} ${filled === 1 ? 'passenger' : 'passengers'} listed.`}
         </span>
       </div>
     </form>

@@ -47,7 +47,7 @@ function FlightBlock({ f, money }: { f: WorkspaceFlight; money: FlightMoney | nu
           <div className="min-w-0">
             <CardTitle id={headingId}>{f.title}</CardTitle>
             <CardDescription>
-              Flight {f.itemNo} · {f.entryMode === 'screenshot' ? 'From screenshot' : plural(b.legs.length, 'leg')} · booking version {f.currentVersionNo}
+              Flight {f.itemNo} · {f.entryMode === 'screenshot' ? 'From screenshot' : plural(b.legs.length, 'sector')} · booking version {f.currentVersionNo}
             </CardDescription>
           </div>
           <Plane aria-hidden="true" className="size-4 text-faint" />
@@ -132,7 +132,7 @@ function FlightBlock({ f, money }: { f: WorkspaceFlight; money: FlightMoney | nu
             {f.unnamedCount > 0 ? (
               <Notice tone="warning" icon={UserX} role="status">
                 <p>
-                  {plural(f.unnamedCount, 'traveller')} not named yet. Sales was told, and no ticket comes until Sales names them.
+                  {plural(f.unnamedCount, 'passenger')} not named yet. Sales was told, and no ticket comes until Sales names them.
                 </p>
               </Notice>
             ) : null}

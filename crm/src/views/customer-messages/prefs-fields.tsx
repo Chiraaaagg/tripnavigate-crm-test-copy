@@ -28,7 +28,7 @@ export function ChannelOffBox({ id, name, defaultChecked, label }: { id: string;
 export function EmailOverrideField({ id }: { id: string }) {
   const [value, setValue] = useState('');
   return (
-    <Field htmlFor={id} label="Corrected e-mail" optional hint="Only if the booking email is wrong, else leave empty.">
+    <Field htmlFor={id} label="Corrected email" optional hint="Only if the booking email is wrong, else leave empty.">
       <Input id={id} name={value.trim() ? PREFS_FIELD.emailOverride : undefined} type="email" autoComplete="off" value={value} onChange={(e) => setValue(e.currentTarget.value)} aria-describedby={`${id}-hint`} />
     </Field>
   );

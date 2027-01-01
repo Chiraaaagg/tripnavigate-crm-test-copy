@@ -438,7 +438,7 @@ describe('overview (no money)', () => {
     const overview = buildDealOverview(salesDeal, services);
     expect(overview.team).toEqual([{ kindLabel: 'Purchase', isYou: false }]);
     expect(overview.tripText).toBe('Goa · 12 Nov 2026 to 15 Nov 2026');
-    expect(overview.travellersText).toBe('2 travellers');
+    expect(overview.travellersText).toBe('2 passengers');
     expect(overview.bitrix).toEqual({ sourceDealId: '9411', stage: { code: 'C2:WON', name: null, labelState: 'switched_off' } });
     expect(JSON.stringify(overview)).not.toMatch(/₹|selling|margin/i);
   });

@@ -103,7 +103,7 @@ export function DealCustomerMessagesCard({
 
       <dl className="m-0 grid grid-cols-1 gap-x-6 gap-y-3 sm:grid-cols-2">
         <Fact label="WhatsApp" value={p.whatsappMasked ?? 'No number'} state={p.whatsappOff ? 'Off on this Deal' : p.optedOut ? 'Stopped by customer' : 'On'} on={!p.whatsappOff && !p.optedOut} />
-        <Fact label="E-mail" value={p.emailMasked ?? 'No e-mail address'} state={p.emailOff ? 'Off on this Deal' : 'On'} on={!p.emailOff} />
+        <Fact label="Email" value={p.emailMasked ?? 'No email address'} state={p.emailOff ? 'Off on this Deal' : 'On'} on={!p.emailOff} />
       </dl>
 
       {d.can.editPrefs ? (

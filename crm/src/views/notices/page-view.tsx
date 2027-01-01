@@ -177,7 +177,7 @@ function UnreadNotices() {
               size="md"
               onClick={() =>
                 void ctx.markAllRead().then((ok) => {
-                  setAllMsg(ok ? T.markedAll : `${NOTICE_TEXT.couldNotSave}.`);
+                  setAllMsg(ok ? T.markedAll : NOTICE_TEXT.couldNotSave);
                   // The list may leave the page: move focus to the status line's section.
                   requestAnimationFrame(() => document.getElementById(MARK_ALL_STATUS_ID)?.focus());
                 })

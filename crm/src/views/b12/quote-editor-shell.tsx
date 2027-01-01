@@ -6,6 +6,7 @@ import { createContext, useContext, useEffect, useMemo, useRef, useState, type R
 import { Button } from '@/components/ui/button';
 import { Card, CardBody, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { cn, focusRing } from '@/components/ui/cn';
+import { isUnknownOutcome, UNKNOWN_OUTCOME_TITLE } from '@/lib/unknown-outcome';
 import type { ErrorSummaryVM, SaveRunReport } from '@/modules/fulfilment/book-flow-contract';
 import { saveReportText, saveRunReport } from '@/modules/fulfilment/book-flow';
 import type { PrefillUiVM } from '@/modules/fulfilment/prefill-contract';
@@ -376,17 +377,19 @@ export function SavePricesButton() {
     const pending = sync.dirtyEntries().filter((e) => e.section === 'money' && e.saveable);
     const saved: string[] = [];
     let refused: SyncedEntry | null = null;
+    let unknown = false;
     let skipped: string[] = [];
     for (const [i, entry] of pending.entries()) {
       const result = await entry.submit({ refresh: false });
       if (!result.ok) {
         refused = entry;
+        unknown = isUnknownOutcome(result);
         skipped = pending.slice(i + 1).map((e) => e.label);
         break;
       }
       saved.push(entry.label);
     }
-    const r = saveRunReport({ saved, refused: refused ? { label: refused.label, partId: 'money', fieldId: refused.targetId ?? null, message: 'not saved (the reason is shown there)' } : null, skipped });
+    const r = saveRunReport({ saved, refused: refused ? { label: refused.label, partId: 'money', fieldId: refused.targetId ?? null, message: unknown ? 'save not confirmed (the reason is shown there)' : 'not saved (the reason is shown there)', unknown } : null, skipped });
     runs.current += 1;
     setReport({ r, key: runs.current, refusedTarget: refused?.targetId ?? null });
     setBusy(false);
@@ -401,9 +404,9 @@ export function SavePricesButton() {
           id="quote-prices-summary"
           focusKey={report!.key}
           summary={{
-            title: r.saved.length > 0 ? 'Some prices were not saved' : 'Prices were not saved',
+            title: r.refused?.unknown ? UNKNOWN_OUTCOME_TITLE : r.saved.length > 0 ? 'Some prices were not saved' : 'Prices were not saved',
             items: [
-              ...(r.refused ? [{ kind: 'refused' as const, partId: 'money' as const, fieldId: report!.refusedTarget, message: `${r.refused.label}: not saved (the reason is shown there)`, href: `#${report!.refusedTarget ?? 'money'}` }] : []),
+              ...(r.refused ? [{ kind: 'refused' as const, partId: 'money' as const, fieldId: report!.refusedTarget, message: `${r.refused.label}: ${r.refused.message}`, href: `#${report!.refusedTarget ?? 'money'}` }] : []),
               ...r.skipped.map((label) => ({ kind: 'skipped' as const, partId: 'money' as const, fieldId: null, message: `${label}: not saved because an earlier part failed`, href: '#money' })),
             ],
           }}

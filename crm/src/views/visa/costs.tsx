@@ -37,7 +37,7 @@ export function VisaCostsCard({ ws }: { ws: VisaWorkspace }) {
         <CardHeader>
           <div className="min-w-0">
             <CardTitle id={`visa-costs-${ws.taskId}`}>{title}</CardTitle>
-            <CardDescription>Fees per {passport ? 'applicant' : 'traveller'}. These are costs, not the customer’s price.</CardDescription>
+            <CardDescription>Fees per passenger. These are costs, not the customer’s price.</CardDescription>
           </div>
           <FileText aria-hidden="true" className="size-4 text-faint" />
         </CardHeader>
@@ -48,11 +48,11 @@ export function VisaCostsCard({ ws }: { ws: VisaWorkspace }) {
         ) : (
           <Table label={`${title} table`} stackOnMobile wrapperClassName="rounded-b-card">
             <TableCaption className="caption-top border-b border-line py-3 text-left font-medium text-copy max-sm:block">
-              {plural(cs.travellers.length, passport ? 'applicant' : 'traveller')} · Company paid {inr(cs.companyTotalPaise, '₹0.00')} · Customer paid directly {inr(cs.customerDirectTotalPaise, '₹0.00')}
+              {plural(cs.travellers.length, 'passenger')} · Company paid {inr(cs.companyTotalPaise, '₹0.00')} · Customer paid directly {inr(cs.customerDirectTotalPaise, '₹0.00')}
             </TableCaption>
             <TableHeader>
               <TableRow className="hover:bg-transparent">
-                <TableHead>{passport ? 'Passenger' : 'Passenger'}</TableHead>
+                <TableHead>Passenger</TableHead>
                 <TableHead>{passport ? 'Service' : 'Visa'}</TableHead>
                 <TableHead numeric>Government fee</TableHead>
                 <TableHead numeric>Service fee</TableHead>

@@ -68,7 +68,7 @@ test.describe('Bitrix names card: states and change flow', () => {
     await card(page).getByRole('button', { name: 'Change Bitrix names' }).click();
     const dialog = page.getByRole('alertdialog', { name: 'Switch Bitrix names on?' });
     await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeFocused();
-    await expect(dialog).toContainText('writes nothing to Bitrix');
+    await expect(dialog).toContainText('nothing is written to Bitrix');
     // DA-139: the owner's approval comes first; the reason records it.
     await expect(dialog).toContainText("Changing this in the live CRM needs the owner's approval first. Write it in the reason.");
     await expect(dialog.getByRole('radio')).toHaveCount(0);
@@ -145,7 +145,7 @@ test.describe('Bitrix names card: states and change flow', () => {
   test('Unknown is never shown as Off and offers no change', async ({ page }) => {
     await open(page, 'names-switch-unknown');
     const badge = card(page).locator('[data-slot="status-badge"]');
-    await expect(badge).toHaveText('Bitrix names: Unknown');
+    await expect(badge).toHaveText('Bitrix names: Not known');
     await expect(badge).not.toContainText('Off');
     await expect(card(page).getByRole('note')).toContainText('shown as Not known, not as Off');
     await expect(card(page).getByRole('button')).toHaveCount(0);

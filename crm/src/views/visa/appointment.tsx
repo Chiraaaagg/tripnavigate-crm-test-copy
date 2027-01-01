@@ -253,10 +253,10 @@ export function AppointmentCard({ ctx, rows, selected, setSelected }: { ctx: Wor
                     checked={all}
                     onChange={(e) => setSelected(e.currentTarget.checked ? pickable : [])}
                   />
-                  Choose all
+                  Select all
                 </label>
                 <span className="text-sm text-quiet" role="status">
-                  {chosen.length} of {pickable.length} chosen
+                  {chosen.length} of {pickable.length} selected
                 </span>
                 <span className="ml-auto max-sm:ml-0 max-sm:w-full">
                   <Button

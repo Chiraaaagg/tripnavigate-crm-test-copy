@@ -493,7 +493,7 @@ describe('booking_form_get idProofs and limits → view; checklist', () => {
       ['id_proof_missing', 'travellers', 'passengers', true, [1, 2]],
       ['id_proof_missing_child', 'travellers', 'passengers', false, [3]],
     ]);
-    expect(merged[0]!.text).toBe(`${ISSUE_TEXT.id_proof_missing} (traveller 1, 2)`);
+    expect(merged[0]!.text).toBe(`${ISSUE_TEXT.id_proof_missing} (passenger 1, 2)`);
     // Readiness alone (no checklist) still blocks on step 1.
     expect(mergeBookChecklist(null, ['id_proof_missing'])).toMatchObject([{ code: 'id_proof_missing', step: 'travellers', section: 'passengers', blocking: true }]);
   });

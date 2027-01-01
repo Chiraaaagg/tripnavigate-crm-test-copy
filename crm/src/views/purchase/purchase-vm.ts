@@ -90,7 +90,7 @@ export function hotelBreakup(task: Pick<PurchaseTaskView, 'serviceType' | 'facts
   }
   const noBed = count(facts.childrenWithoutBed);
   if (noBed > 0) {
-    lines.push({ key: 'no_bed', label: 'Passenger without bed', quantityText: plural(noBed, 'guest', 'guests'), ratePaise: estimate.noBedRatePaise, rateUnit: 'per guest', nights, totalPaise: times(estimate.noBedRatePaise, noBed, nights) });
+    lines.push({ key: 'no_bed', label: 'Passenger without bed', quantityText: plural(noBed, 'passenger', 'passengers'), ratePaise: estimate.noBedRatePaise, rateUnit: 'per passenger', nights, totalPaise: times(estimate.noBedRatePaise, noBed, nights) });
   }
   const known = lines.every((l) => l.totalPaise !== null);
   const total = known ? lines.reduce((sum, l) => sum + BigInt(l.totalPaise!), 0n) : null;

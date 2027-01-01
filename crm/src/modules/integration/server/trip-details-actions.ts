@@ -25,7 +25,8 @@ const MESSAGE = {
   not_authorized: 'Super Admin only. Nothing changed.',
   not_configured: 'Bitrix not set up. Nothing changed.',
   not_installed: 'Setting not available yet. Nothing changed.',
-  failed: 'The setting was not saved. Try again.',
+  // No clear answer from the database: the switch may have changed.
+  failed: 'Save not confirmed. Reload the page to check before you try again.',
   unchanged: (on: boolean) => `Bitrix trip details already ${on ? 'on' : 'off'}. Nothing changed.`,
   on: 'Bitrix trip details switched on.',
   off: 'Bitrix trip details off. Values kept.',

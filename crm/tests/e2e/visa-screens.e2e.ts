@@ -56,6 +56,16 @@ async function noHorizontalScroll(page: Page, label: string) {
 }
 const pageText = async (page: Page) => (await page.locator('body').innerText()).replace(/\s+/g, ' ');
 
+/** 9 money fence, at full strength for every desk screen. */
+const MONEY_FENCE = /selling price|margin|instalment/i;
+/**
+ * `visa-book-now-drawer` is the Sales person's own Book now form (step 2), not a desk screen: nobody who only holds
+ * Visa, Flight or Purchase can open it (authz.can_edit_booking_draft). One help line there says the fare box takes our
+ * cost, "not the selling price". Exactly that line is allowed, once; any other match still fails.
+ */
+const BOOK_NOW_STATE = 'visa-book-now-drawer';
+const BOOK_NOW_COST_LINE = 'Our cost, not the selling price. For one ticket on several flights, type its total here.';
+
 /**
  * HTML reference defects the build fixes, one check each, applied to every
  * state (the text must never appear) — contract section reference in brackets.
@@ -68,7 +78,6 @@ const HTML_DEFECTS: Array<[string, RegExp]> = [
   ['V9: the invoice card is retitled (costs, not the customer price)', /Visa lines for the invoice/i],
   ['V12: passport tasks complete (no "never completes" note)', /passport tasks? (never|cannot) complete/i],
   ['6 (dead code): no appointment centre or time zone fields', /\btime ?zone\b|appointment centre/i],
-  ['9 money fence: no selling price, margin or instalment plan on any desk screen', /selling price|margin|instalment/i],
 ];
 
 test.describe('Visa build preview states', () => {
@@ -84,6 +93,9 @@ test.describe('Visa build preview states', () => {
       expect(await page.locator('h1').count()).toBe(1);
       const text = await pageText(page);
       for (const [why, pattern] of HTML_DEFECTS) expect(text, `${state}: ${why}`).not.toMatch(pattern);
+      const pieces = state === BOOK_NOW_STATE ? text.split(BOOK_NOW_COST_LINE) : [text];
+      expect(pieces.length, `${state}: the one allowed cost line`).toBe(state === BOOK_NOW_STATE ? 2 : 1);
+      expect(pieces.join(' '), `${state}: 9 money fence: no selling price, margin or instalment plan on any desk screen`).not.toMatch(MONEY_FENCE);
       // 11.1 History: no amounts, references, passport numbers or e-mails.
       if (/history/.test(state)) {
         expect(text, 'amounts in History').not.toMatch(/₹\s?\d/);
@@ -170,7 +182,7 @@ test.describe('Visa build preview states', () => {
       await open(page, 'visa-popup-approve-evisa');
       const d = page.getByRole('dialog');
       await expect(d).toContainText('Record where you sent the e-visa. The CRM does not send it.');
-      const email = d.getByLabel(/^Customer e-mail/);
+      const email = d.getByLabel(/^Customer email/);
       await expect(email).toHaveValue('');
     }
   });
@@ -335,7 +347,7 @@ test.describe('Visa desk declutter (DC3)', () => {
     await open(page, 'visa-queue');
     const main = page.locator('main');
     await expect(main).not.toContainText('Visa and passport tasks from accepted bookings.');
-    await expect(main).not.toContainText('one application per traveller');
+    await expect(main).not.toContainText(/one application per (traveller|passenger)/i);
     await expect(main.getByRole('button', { name: /^Take\b/ }).first()).toBeVisible();
     if (has('visa-queue-manager')) {
       await open(page, 'visa-queue-manager');
@@ -363,7 +375,7 @@ test.describe('Visa desk declutter (DC3)', () => {
     await expect(page.locator('main')).toContainText('Newest first.');
   });
 
-  test('Payments made sits after the passenger tables and before the costs card, as "Fees for all travellers"', async ({ page }) => {
+  test('Payments made sits after the passenger tables and before the costs card, as "Fees, all passengers"', async ({ page }) => {
     test.skip(!has('visa-work-payments'), 'No visa-work-payments state.');
     await open(page, 'visa-work-payments');
     const c = card(page);

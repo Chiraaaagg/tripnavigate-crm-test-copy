@@ -15,10 +15,9 @@ import { isPhoneLike, PHONE_SEARCH, type SearchErrorCode, type SearchKind, SEARC
 
 export type SearchNoun = 'leads' | 'deals';
 
-const ONE: Record<SearchNoun, string> = { leads: 'lead', deals: 'deal' };
-const CAPITAL: Record<SearchNoun, string> = { leads: 'Leads', deals: 'Deals' };
-/** Looked up, never interpolated as given, so a phone text can only ever say "leads" or "deals". */
-const PLURAL: Record<SearchNoun, string> = { leads: 'leads', deals: 'deals' };
+const ONE: Record<SearchNoun, string> = { leads: 'Lead', deals: 'Deal' };
+/** Looked up, never interpolated as given, so a phone text can only ever say "Leads" or "Deals". */
+const PLURAL: Record<SearchNoun, string> = { leads: 'Leads', deals: 'Deals' };
 const NOUN: Record<SearchKind, SearchNoun> = { lead: 'leads', deal: 'deals' };
 
 /**
@@ -32,8 +31,8 @@ function referencesOnlyReason(query: string): 'short' | 'number' | 'at' {
 }
 
 const TOO_SHORT = 'Type at least 2 characters to search.';
-const NOT_INSTALLED = (noun: SearchNoun) => `Searching all ${noun} is not installed in this CRM yet.`;
-const NOT_AUTHORIZED = (noun: SearchNoun) => `No access to the ${noun} list, so not searched. Ask your Super Admin.`;
+const NOT_INSTALLED = (noun: SearchNoun) => `Searching all ${PLURAL[noun]} is not installed in this CRM yet.`;
+const NOT_AUTHORIZED = (noun: SearchNoun) => `No access to the ${PLURAL[noun]} list, so not searched. Ask your Super Admin.`;
 const FAILED = 'Search did not finish. Try again.';
 
 /** A whole number between min and max for a phone text; anything else (never a typed value) becomes min. */
@@ -77,7 +76,7 @@ const PHONE_TEXT = {
   /** PH-1: find box, line above phone results. */
   matched: 'Matched by mobile number',
   /** PH-2: list results table caption. */
-  caption: (noun: SearchNoun) => `${CAPITAL[noun]} matched by mobile number`,
+  caption: (noun: SearchNoun) => `${PLURAL[noun]} matched by mobile number`,
   /** PH-3: count line and polite announcement; `more` when more than PHONE_SEARCH.maxHits matched. */
   found: (n: number, more: boolean) => {
     const count = wholeIn(n, 0, MAX_PHONE_MATCHES);
@@ -115,21 +114,21 @@ function referencesOnly(query: string): string {
 
 export const SEARCH_TEXT = {
   /** DA-300. */
-  label: (noun: SearchNoun) => `Search ${noun}`,
+  label: (noun: SearchNoun) => `Search ${PLURAL[noun]}`,
   /** DA-301. */
   placeholder: 'Customer or BX number',
   /** DA-302: visible, linked by aria-describedby. */
-  hint: (noun: SearchNoun) => `Search ${noun} by reference, Bitrix number, or Customer and trip. Not by phone or email.`,
+  hint: (noun: SearchNoun) => `Search ${PLURAL[noun]} by reference, Bitrix number, or Customer and trip. Not by phone or email.`,
   /** DA-303. */
   submit: 'Search',
   submitting: 'Searching…',
   /** DA-306 (status region). */
-  searching: (noun: SearchNoun) => `Searching ${noun}…`,
+  searching: (noun: SearchNoun) => `Searching ${PLURAL[noun]}…`,
   /** DA-304. */
   tooShort: TOO_SHORT,
   /** DA-307. */
   resultsHeading: 'Search results',
-  caption: (query: string, noun: SearchNoun) => `${CAPITAL[noun]} matching “${query}”`,
+  caption: (query: string, noun: SearchNoun) => `${PLURAL[noun]} matching “${query}”`,
   found: (n: number, query: string, more: boolean) =>
     more ? `Showing ${n} matches for “${query}”, with more available.` : n === 1 ? `1 match for “${query}”.` : `${n} matches for “${query}”.`,
   /** DA-308: the second sentence only when a filter other than All is chosen (it stays in the address, so it really comes back). */
@@ -149,9 +148,9 @@ export const SEARCH_TEXT = {
     return `${referencesOnly(query)} Check the reference, or find the ${ONE[noun]} in Bitrix.`;
   },
   /** DA-309. */
-  showMore: (noun: SearchNoun) => `Show more ${noun}`,
+  showMore: (noun: SearchNoun) => `Show more ${PLURAL[noun]}`,
   showingMore: 'Loading more…',
-  moreFailed: (noun: SearchNoun) => `More matches did not load. Press Show more ${noun} again.`,
+  moreFailed: (noun: SearchNoun) => `More matches did not load. Press Show more ${PLURAL[noun]} again.`,
   /** DA-314. */
   clear: 'Clear search',
   cleared: 'Search cleared',

@@ -287,9 +287,9 @@ test.describe('B1.1 browser-only fresh-Deal journey (real local stack)', () => {
     await test.step('step 3: per-person price, Bill To, a reported cash payment and the plan (each card saves itself)', async () => {
       const main = sales.locator('main');
       const price = main.locator('section#price');
-      await price.getByLabel('Adult purchase per person, rupees').fill('40000');
+      await price.getByLabel('Adult cost per person, rupees').fill('40000');
       await price.getByLabel('Adult markup per person, rupees').fill('7500');
-      await expect(price.getByLabel('Adult final sale per person, rupees')).toHaveValue('47500.00');
+      await expect(price.getByLabel('Adult selling price per person, rupees')).toHaveValue('47500.00');
       await expect(price).toContainText('₹95,000');
       await expect.poll(() => db(async (client) => (await client.query<{ t: string | null }>(
         `select c.selling_total_paise::text as t from public.booking_version_commercials c join public.booking_versions v on v.id = c.version_id

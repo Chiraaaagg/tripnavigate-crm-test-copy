@@ -187,7 +187,7 @@ export function ApprovePopup({ ctx, a, open, onOpenChange, returnFocusId, seed }
         <FileField id={ids('file')} label={passport ? 'Passport proof' : 'Visa proof'} hint="Required. A fee receipt does not prove issue." file={proof.file} keptName={proof.stored?.fileName} onFile={proof.setFile} error={has(ids('file')) ?? (server.has(VF.outcomeEvidenceId) || cmd.state?.ok === false && cmd.state.code === 'outcome_document_required' ? 'Upload the visa document.' : null)} />
       )}
       {effective === 'e_visa' ? (
-        <Field htmlFor={ids('email')} label="Customer e-mail" hint="Record where you sent the e-visa. The CRM does not send it." error={has(ids('email')) ?? (server.has(VF.recipientEmail) ? 'Check the email address.' : null)}>
+        <Field htmlFor={ids('email')} label="Customer email" hint="Record where you sent the e-visa. The CRM does not send it." error={has(ids('email')) ?? (server.has(VF.recipientEmail) ? 'Check the email address.' : null)}>
           <Input id={ids('email')} type="email" value={email} maxLength={200} autoComplete="off" invalid={!!has(ids('email')) || server.has(VF.recipientEmail)} aria-describedby={fieldDescribedBy(ids('email'), { hint: true, error: has(ids('email')) })} onChange={(e) => setEmail(e.currentTarget.value)} />
         </Field>
       ) : effective === 'sticker' || passport ? (
@@ -334,7 +334,7 @@ export function HandoverPopup({ ctx, a, open, onOpenChange, returnFocusId }: Pop
       <RefusalSummary state={problems.length ? null : cmd.state} />
       <PopupFacts rows={facts(ctx, a)} />
       {legacyEmail ? (
-        <Field htmlFor={ids('email')} label="Customer e-mail" hint="Record where you sent the e-visa. The CRM does not send it." error={has(ids('email')) ?? (server.has(VF.recipientEmail) ? 'Check the email address.' : null)}>
+        <Field htmlFor={ids('email')} label="Customer email" hint="Record where you sent the e-visa. The CRM does not send it." error={has(ids('email')) ?? (server.has(VF.recipientEmail) ? 'Check the email address.' : null)}>
           <Input id={ids('email')} type="email" value={email} maxLength={200} autoComplete="off" invalid={!!has(ids('email'))} aria-describedby={fieldDescribedBy(ids('email'), { hint: true, error: has(ids('email')) })} onChange={(e) => setEmail(e.currentTarget.value)} />
         </Field>
       ) : legacyTold ? (

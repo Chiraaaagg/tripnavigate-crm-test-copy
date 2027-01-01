@@ -174,7 +174,7 @@ test.describe('QU5 Packages to approve: find a deal by part of its reference', (
     await expect(result.getByRole('listitem')).toHaveCount(2);
     await expect(result).toContainText('SYN-JDH-12345 · Synthetic package to Udaipur');
     await expect(result).toContainText('Jodhpur · Package submitted');
-    await expect(result).toContainText('Jodhpur · No package submitted yet');
+    await expect(result).toContainText('Jodhpur · No package yet');
     await expect(result.getByRole('link', { name: 'Open SYN-JDH-123450' })).toHaveAttribute('href', /^\/app\/accounts\/deals\/[0-9a-f-]{36}$/);
     await expect(result).toContainText('More than 10 Deals match, so type more of the reference.');
   });

@@ -118,7 +118,7 @@ test.describe('Features: the three change-over switches', () => {
     await expect(page.locator('[data-slot="setting-row"][data-key="package_single_approval"]')).toContainText('Status: On');
     await expect(page.locator('[data-slot="setting-row"][data-key="payments_tracking"]')).toContainText('Status: Off');
     await expect(page.locator('[data-slot="setting-row"][data-key="receipt_one_person"]')).toContainText('Status: Off');
-    await expect(page.locator('[data-slot="setting-row"][data-key="package_single_approval"]')).toContainText('Accounts approves each package once');
+    await expect(page.locator('[data-slot="setting-row"][data-key="package_single_approval"]')).toContainText('Purchase books hotels only after Accounts approves the package.');
   });
 
   test('a row that could not be read says Not known, never Off, and cannot be changed', async ({ page }) => {

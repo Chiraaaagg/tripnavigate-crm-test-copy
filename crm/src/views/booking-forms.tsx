@@ -402,7 +402,7 @@ export function BookingDraftEditor(props: DraftEditorProps) {
         )}
         {section(
           'rooms',
-          'Rooms and travellers',
+          'Rooms and passengers',
           roomsRecap,
           <>
             {field('rooms', 'Rooms', { type: 'number', min: L.rooms.min, max: L.rooms.max, inputMode: 'numeric' })}

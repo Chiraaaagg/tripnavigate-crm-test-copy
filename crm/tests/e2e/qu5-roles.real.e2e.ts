@@ -213,7 +213,7 @@ test('QU5 Sales: marks the Google review as received, then undoes it', async ({ 
   const page = await signedIn(browser, 'sales');
   const c = await fromHome(page, 'Sales marks the Google review, then undoes it');
   await c.click(menu(page, 'Deals'), 'menu Deals');
-  await c.fill(page.getByRole('searchbox', { name: 'Search deals' }), reference, 'Deal reference');
+  await c.fill(page.getByRole('searchbox', { name: 'Search Deals' }), reference, 'Deal reference');
   await c.click(page.getByRole('button', { name: 'Search', exact: true }), 'Search');
   await c.click(page.getByRole('link', { name: new RegExp(escapeRe(reference)) }).first(), `open Deal ${reference}`);
   await expect(page).toHaveURL(new RegExp(`/app/deals/${dealId}`));

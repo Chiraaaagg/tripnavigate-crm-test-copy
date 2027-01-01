@@ -64,7 +64,7 @@ test.describe('B1.2 quotations: forms (stand-in actions)', () => {
     await expect(main).not.toContainText('To finish (');
     await expect(main.locator('[data-slot="page-error-summary"]')).toHaveCount(0);
     // Warnings never block; the internal ones carry an "Internal" tag (price readers only).
-    await expect(main.getByRole('link', { name: /Worth checking: The line prices do not add up to the quoted total/ })).toBeVisible();
+    await expect(main.getByRole('link', { name: /Worth checking: Line prices do not add up to the quoted total/ })).toBeVisible();
     for (const id of ['details', 'contact', 'services', 'narrative', 'money', 'plan']) await expect(page.locator(`section#${id}`)).toHaveCount(1);
     // Enabled (keyboard and screen readers can always press it); the database still decides (stand-in answers not_ready).
     await main.getByRole('button', { name: 'Mark ready' }).click();
@@ -88,7 +88,7 @@ test.describe('B1.2 quotations: forms (stand-in actions)', () => {
     const destination = page.locator('#q-details-destination');
     await destination.fill('Ubud only');
     await expect(page.locator('section#details')).toContainText('Not saved yet');
-    await page.getByRole('button', { name: 'Save trip and travellers' }).click();
+    await page.getByRole('button', { name: 'Save trip and passengers' }).click();
     const alert = page.locator('section#details').getByRole('alert');
     await expect(alert).toContainText('Some details are missing or not valid.');
     await expect(alert.getByRole('link', { name: 'End date: on or after the start' })).toHaveAttribute('href', '#q-details-tripEnd');
@@ -258,7 +258,7 @@ test.describe('B1.2 quotations: read-only states', () => {
     await expect(placeholders(doc)).toHaveCount(1);
     await expect(placeholders(doc)).toHaveText(['Room type']);
     await expect(doc).toContainText('₹68,100 per person');
-    await expect(doc).toContainText('total for 3 passengers');
+    await expect(doc).toContainText('total for 3 travellers');
     await expect(doc).toContainText('GST as applicable. Quotation — not a tax invoice.');
     await expect(doc).toContainText('₹2,04,300');
     for (const word of [/cost/i, /margin/i, /supplier/i, /budget/i]) await expect(doc).not.toContainText(word);

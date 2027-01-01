@@ -91,7 +91,7 @@ const STATE_OPEN_PAUSED: ReferralDraftStateVM = {
 const STATE_CLOSED_AUTO: ReferralDraftStateVM = {
   status: 'closed',
   closedReason: 'no_activity',
-  statusText: 'Closed after 90 days without activity',
+  statusText: 'Closed · 90 days without activity',
   autoCloseLine: WORK_TEXT.closedAutomatically.replace('{date}', '2 Oct 2026'),
   autoCloseState: 'closed',
 };
@@ -170,7 +170,7 @@ export const QUOTE_ROWS: WorkQuotationRowVM[] = [
     ownerName: 'Synthetic Sales Jodhpur',
     ownerIsYou: true,
     updatedText: '18 Oct 2026',
-    action: { kind: 'link_to_deal', label: 'Link to deal', href: `${referralDraftHref('rd000000-0000-4000-8000-000000000305')}?tab=link` },
+    action: { kind: 'link_to_deal', label: 'Link to Deal', href: `${referralDraftHref('rd000000-0000-4000-8000-000000000305')}?tab=link` },
   },
   {
     quotationId: 'q5',
@@ -431,7 +431,7 @@ export function linkStep(kind: 'deal' | 'lead' = 'deal', empty = false): Referra
         ? [
             { kind: 'deal', id: DEAL_ID, reference: 'D-5109', title: 'Sample Customer Mehra, Kerala', branchName: 'Jodhpur', flags: ['Made from the linked lead'], linkable: true, refusedText: null },
             { kind: 'deal', id: 'd0000000-0000-4000-8000-000000005110', reference: 'D-5110', title: 'Sample Customer Mehta, Munnar', branchName: 'Jodhpur', flags: [], linkable: true, refusedText: null },
-            { kind: 'deal', id: 'd0000000-0000-4000-8000-000000005090', reference: 'D-5090', title: 'Sample Customer Mehra, Goa', branchName: 'Jodhpur', flags: ['Already has an accepted quotation'], linkable: false, refusedText: 'That deal already has an accepted quotation.' },
+            { kind: 'deal', id: 'd0000000-0000-4000-8000-000000005090', reference: 'D-5090', title: 'Sample Customer Mehra, Goa', branchName: 'Jodhpur', flags: ['Already has an accepted quotation'], linkable: false, refusedText: 'That Deal already has an accepted quotation.' },
           ]
         : [{ kind: 'lead', id: 'l0000000-0000-4000-8000-000000003120', reference: 'L-3120', title: 'Sample Customer Mehra', branchName: 'Jodhpur', flags: [], linkable: true, refusedText: null }],
     emptyText: empty ? WORK_TEXT.linkNone : null,
@@ -497,7 +497,7 @@ export const OWNER_CANDIDATES = [
 ];
 
 export const DEAL_DRAFTS: SubjectReferralDraftsVM = {
-  heading: 'Referral drafts for this deal',
+  heading: 'Referral drafts',
   note: 'Only one quotation per deal can be accepted. Close the others as duplicates.',
   rows: [
     { referralDraftId: DRAFT_ID, reference: 'TD-301', customerName: 'Sample Customer Mehra', href: referralDraftHref(DRAFT_ID), state: STATE_LINKED, ownerName: 'Synthetic Sales Jodhpur', quotationCount: 1, hasAccepted: true },

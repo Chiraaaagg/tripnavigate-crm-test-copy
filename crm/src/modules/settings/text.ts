@@ -272,7 +272,7 @@ export const SYNC_SCOPE_TEXT = {
     not_installed: 'Reviewing these changes is not in this CRM yet, so they cannot be saved.',
     invalid_input: 'Check the settings marked below. Nothing was changed.',
     session: 'You were signed out. Sign in again. What you typed is still here.',
-    unexpected: 'Could not check if this was saved. Reload the page to check before you try again.',
+    unexpected: 'Save not confirmed. Reload the page to check before you try again.',
   },
   fieldError: {
     categoryIds: 'Choose at least one pipeline.',
@@ -322,7 +322,7 @@ export const SETTINGS_TAB_DESCRIPTION = {
   company: 'Company details on bills and the branches, view only.',
   money: 'Receipt and cash limits, and which payment modes are available.',
   accounts: 'Notices, bill and refund switches, Tally file, Tally mapping and Tally problem owners.',
-  bitrix: 'How the CRM reads from Bitrix: status, which deals and leads come in, and the Bitrix switches.',
+  bitrix: 'How the CRM reads from Bitrix: status, which Deals and Leads come in, and the Bitrix switches.',
   imports: 'Import hotels, customers and suppliers from a CSV file. Check first, then import.',
   features: 'Switch CRM features on or off for every branch.',
   health: 'Bookings, PDFs, email alerts and Bitrix updates, view only.',

@@ -151,7 +151,7 @@ test.describe('Phase 5A money and wording', () => {
     await expect(money).toContainText('Customer money received');
     await expect(money).toContainText('₹42,000.50');
     // Shown only because they are not zero in this fixture.
-    await expect(money).toContainText('Recorded, not verified');
+    await expect(money).toContainText('Not verified');
     await expect(money).toContainText('₹40,000.00');
     await expect(money).toContainText('Cheques not cleared');
     await expect(money).toContainText('₹50,000.00');
@@ -168,7 +168,7 @@ test.describe('Phase 5A money and wording', () => {
     }
   });
 
-  test('every receipt status has its word (declutter DC4: Received, Cheque waiting for the bank, Not checked yet)', async ({ page }) => {
+  test('every receipt status has its word (Verified, Cheque not cleared, Not verified)', async ({ page }) => {
     await open(page, 'finance-deal-detail--receipts');
     const list = receiptsTable(page);
     for (const label of [
@@ -184,9 +184,9 @@ test.describe('Phase 5A money and wording', () => {
     ]) {
       await expect(list, label).toContainText(label);
     }
-    // Receipts not checked yet come first; the old contract words are gone from this page.
+    // Receipts not verified yet come first; every older word for the same states is gone from this page.
     await expect(list.locator('tbody').first()).toContainText('Not verified');
-    for (const old of ['Awaiting verification', 'Cheque not cleared']) await expect(list, old).not.toContainText(old);
+    for (const old of ['Awaiting verification', 'Cheque awaiting bank clearance', 'Cheque waiting for the bank', 'Not checked yet']) await expect(list, old).not.toContainText(old);
   });
 
   test('blocked actions show the contract reason next to an unavailable button', async ({ page }) => {
@@ -369,7 +369,7 @@ test.describe('Phase 5A money and wording', () => {
     const form = page.getByRole('dialog', { name: 'Change rules' }).getByRole('form', { name: 'Schedule new money rules version' });
     await expect(form.getByRole('alert')).toBeVisible();
     await expect(form.getByLabel('Cash per trip (₹)')).toHaveAttribute('aria-invalid', 'true');
-    await expect(form.getByLabel('Cash per trip (₹)')).toHaveAccessibleDescription(/legal limits/);
+    await expect(form.getByLabel('Cash per trip (₹)')).toHaveAccessibleDescription(/At most ₹1,99,999\.00/);
     await expect(form.getByLabel('Reason for change')).toHaveAttribute('aria-invalid', 'true');
   });
 
@@ -445,6 +445,8 @@ test.describe('Phase 5A retry identity and review states', () => {
     await record.getByLabel('Amount received (₹)').fill('500');
     await record.getByRole('button', { name: 'Record receipt' }).click();
     await expect(record.getByRole('alert')).toContainText('Save not confirmed.');
+    // Nobody knows the outcome, so the message never claims that nothing was saved.
+    await expect(record.getByRole('alert')).not.toContainText(/not saved|nothing was saved/i);
     await expect(form.locator('input[name="requestId"]')).toHaveValue(before);
     await expect(record.getByLabel('Amount received (₹)')).toHaveValue('500');
     await record.getByRole('button', { name: 'Record receipt' }).click();

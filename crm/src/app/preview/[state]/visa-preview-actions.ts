@@ -89,7 +89,7 @@ export async function vsUploaded(): Promise<Result> {
 export async function vsEvidence(): Promise<Result> {
   return ok('Synthetic preview: file uploaded.', { evidenceId: 'e1000000-0000-4000-8000-000000009998' });
 }
-/* Declutter DC3: the shared "Payments made" card on the Work tab ("Fees for all travellers"). */
+/* Declutter DC3: the shared "Payments made" card on the Work tab ("Fees, all passengers"). */
 export async function vsPaymentMadeUpload(): Promise<Result> {
   return ok(PAYMENTS_MADE_DONE_TEXT.fileUploaded, { evidenceId: 'e1000000-0000-4000-8000-0000000009dd' });
 }

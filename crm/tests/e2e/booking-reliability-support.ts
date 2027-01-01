@@ -488,7 +488,7 @@ export async function until(cond: () => Promise<boolean>, timeout = 30_000, what
 
 export const footer = (page: Page) => page.locator('[data-slot="step-footer"] p').first();
 export const footerText = async (page: Page) => ((await footer(page).textContent({ timeout: 2_000 }).catch(() => '')) ?? '').replace(/\s+/g, ' ').trim();
-export const footerSettled = (page: Page, timeout = 30_000) => until(async () => /All changes saved|Not saved/.test(await footerText(page)), timeout, 'footer: All changes saved or Not saved');
+export const footerSettled = (page: Page, timeout = 30_000) => until(async () => /All changes saved|Not saved|Save not confirmed/.test(await footerText(page)), timeout, 'footer: All changes saved, Not saved or Save not confirmed');
 export const footerSaving = (page: Page, timeout = 10_000) => until(async () => /Saving/.test(await footerText(page)), timeout, 'footer: Saving…');
 export const pillState = (page: Page, id: string) => page.locator(`#${id}`).getAttribute('data-state', { timeout: 2_000 }).catch(() => null);
 export const pillIs = (page: Page, id: string, state: RegExp, timeout = 30_000) => until(async () => state.test((await pillState(page, id)) ?? ''), timeout, `${id} ${state}`);

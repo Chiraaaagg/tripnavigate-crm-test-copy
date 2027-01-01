@@ -140,7 +140,7 @@ test.describe('Home: content and permissions', () => {
     await expect(page.locator('main header')).not.toContainText(/\d+ things? needs?/);
     // Declutter: short row names; "missing details" is part of the one drafts row.
     await expect(rowLabels(page)).toHaveText(['Booking drafts to finish', 'Confirmed Deals needing a booking']);
-    await expect(needs(page)).not.toContainText('(your deals');
+    await expect(needs(page)).not.toContainText(/\(your deals/i);
     await expect(needs(page)).not.toContainText('missing details');
     const buttons = needs(page).locator('tbody').getByRole('link');
     // Visible words named for the count, then the screen-reader-only row label (text content reads both).

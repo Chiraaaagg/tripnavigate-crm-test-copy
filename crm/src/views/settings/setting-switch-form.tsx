@@ -20,6 +20,7 @@ import { ConfirmChange, REASON_LIMITS, type ConfirmAction, type ConfirmResult } 
 import { Field, fieldDescribedBy } from '@/components/ui/field';
 import { Notice } from '@/components/ui/notice';
 import { Textarea } from '@/components/ui/textarea';
+import { refusalTitle } from '@/lib/unknown-outcome';
 import type { SettingKey, SettingReviewVM } from '@/modules/settings/contracts';
 import type { ReasonRule } from '@/modules/settings/reason';
 import type { VisaPreviewModel } from '@/modules/settings/rows';
@@ -258,7 +259,7 @@ function VisaSwitchOn({
             <AlertDialogBody>
               {refused ? (
                 <div ref={refusalRef} tabIndex={-1} className="outline-none">
-                  <Notice tone="danger" role="alert" title="Not changed">
+                  <Notice tone="danger" role="alert" title={refusalTitle(refused, 'Not changed')}>
                     <p>{refused.message}</p>
                     <p>Your typed reason is still in the box.</p>
                   </Notice>

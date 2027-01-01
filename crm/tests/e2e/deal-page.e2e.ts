@@ -330,8 +330,20 @@ test.describe('Deal page: tabs (P-TABS)', () => {
     const overview = await (await page.request.get('/preview/ws-deal-sales')).text();
     expect(overview).toContain('id="deal-overview-heading"');
     expect(overview).not.toMatch(/deal-money-heading|deal-history-heading|deal-documents-heading/);
-    // A price reader's Overview shows at most the two money summary lines (R2); never the margin or a "Selling price" row.
-    expect(overview).not.toMatch(/estimatedMargin|Estimated margin|Selling price/);
+    // A price reader's Overview shows at most the two money summary lines (R2), worded "Selling price:" and "Dues:"
+    // (they were "Selling total:" and "Still to pay:"). Never the margin, and never a separate "Selling price" row or
+    // column: those have no colon, so they still fail here.
+    expect(overview).not.toMatch(/estimatedMargin|Estimated margin|Selling price(?!: )/);
+    await open(page, 'ws-deal-sales');
+    const summary = page.getByRole('main').locator('[data-slot="overview-money"]');
+    await expect(summary).toHaveCount(1);
+    await expect(summary.getByText(/^Selling price: /)).toHaveCount(1);
+    await expect(summary.getByText(/^Dues: /)).toHaveCount(1);
+    const inSummary = (await summary.innerText()).match(/selling price/gi) ?? [];
+    const onPage = (await page.getByRole('main').innerText()).match(/selling price/gi) ?? [];
+    expect(inSummary).toHaveLength(1);
+    expect(onPage, 'the selling price is named only in the money summary').toHaveLength(1);
+    expect(await page.getByRole('main').innerText()).not.toMatch(/margin/i);
   });
 
   test('Purchase and Sales without price access have no Money tab; Purchase has no Messages tab and no From lead', async ({ page }) => {
@@ -341,6 +353,9 @@ test.describe('Deal page: tabs (P-TABS)', () => {
     await expect(page.locator('[data-slot="deal-header"]')).not.toContainText('From lead');
     await open(page, 'ws-deal-noprice');
     await expect(page.getByRole('navigation', { name: 'Deal sections' }).getByRole('link')).toHaveText(['Overview', 'Services and tasks', 'Documents', 'Messages', 'History']);
+    // Without price access the Overview has no money summary at all.
+    await expect(page.locator('[data-slot="overview-money"]')).toHaveCount(0);
+    await expect(page.getByRole('main')).not.toContainText(/Selling price:|Dues:/);
   });
 
   test('old ?tab=quotations opens Documents, with no quotation or itinerary card (DC1)', async ({ page }) => {
