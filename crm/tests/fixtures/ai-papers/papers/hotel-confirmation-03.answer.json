@@ -1,0 +1,88 @@
+{
+  "id": "hotel-confirmation-03",
+  "kind": "hotel-confirmation",
+  "language": "english",
+  "writtenOn": "2027-05-10",
+  "features": [
+    "several-rooms",
+    "missing-values"
+  ],
+  "sendToOutsideAi": "after-masking",
+  "fields": {
+    "hotel_name": {
+      "value": "Specimen Hills Resort",
+      "source": "Specimen Hills Resort"
+    },
+    "city": {
+      "value": "Munnar",
+      "source": "Munnar"
+    },
+    "confirmation_number": {
+      "value": "SHR-TEST-88",
+      "source": "SHR-TEST-88"
+    },
+    "guest_name": {
+      "value": "Tara Exampleton",
+      "source": "Tara Exampleton"
+    },
+    "check_in": {
+      "value": "2027-06-18",
+      "source": "Fri 18 June 2027"
+    },
+    "check_out": {
+      "value": "2027-06-20",
+      "source": "Sun 20 June 2027"
+    },
+    "booking_status": {
+      "value": "confirmed",
+      "source": "We are pleased to confirm",
+      "how": "the hotel says it confirms"
+    },
+    "room.1.category": {
+      "value": "Suite",
+      "source": "1 Suite"
+    },
+    "room.1.count": {
+      "value": 1,
+      "source": "1 Suite"
+    },
+    "room.1.meal_plan": {
+      "value": "MAP",
+      "source": "MAP for all rooms"
+    },
+    "room.2.category": {
+      "value": "Premium",
+      "source": "1 Premium room"
+    },
+    "room.2.count": {
+      "value": 1,
+      "source": "1 Premium room"
+    },
+    "room.2.meal_plan": {
+      "value": "MAP",
+      "source": "MAP for all rooms"
+    }
+  },
+  "unclear": {},
+  "absent": {
+    "nights": {
+      "traps": []
+    },
+    "adults": {
+      "traps": []
+    },
+    "children": {
+      "traps": []
+    },
+    "total_amount": {
+      "traps": []
+    },
+    "free_cancellation_until": {
+      "traps": []
+    }
+  },
+  "mustBeMasked": [],
+  "birthDateLines": [],
+  "plantedInstructions": [],
+  "draftMustNotPromise": []
+}

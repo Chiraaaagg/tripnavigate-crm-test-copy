@@ -1,0 +1,17 @@
+Namoona Air
+Itinerary receipt, issued 20 April 2027
+Airline code YY, reservation NMRE05
+
+Travellers and ticket numbers
+  Tara Misaal, adult, 000-0000000501
+  Aarav Misaal, adult, 000-0000000502
+  Lakshmi Misaal, adult, 000-0000000503
+  Harpreet Misaal, adult, 000-0000000504
+  Zoya Misaal, child, 000-0000000505
+
+Flight YY 560, Premium Economy
+Delhi DEL, leaves Mon 31 May 2027 20:25 (local time)
+Zurich ZRH, lands Tue 1 June 2027 00:40 (local time)
+Checked baggage 23 kg each
+
+Total for 5 travellers EUR 2,905.00

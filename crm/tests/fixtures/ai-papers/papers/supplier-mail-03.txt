@@ -1,0 +1,16 @@
+From: desk@udaharan-ridge.example
+Subject: Booking confirmed, guest Harpreet Misaal
+Date: 4 May 2027
+
+Greetings from Hotel Udaharan Ridge, Shimla.
+
+Guest           : Harpreet Misaal
+Your ref        : TN-TEST-126
+Our booking no. : HUR-TEST-3
+From            : 6 May 2027
+To              : 10 May 2027
+Rooms           : 1
+Net payable     : Rs 38,400
+Free cancellation: not available for these dates
+
+Kindly send the rooming list.

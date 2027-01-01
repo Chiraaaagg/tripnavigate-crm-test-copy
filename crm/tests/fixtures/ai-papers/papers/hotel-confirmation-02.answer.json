@@ -1,0 +1,94 @@
+{
+  "id": "hotel-confirmation-02",
+  "kind": "hotel-confirmation",
+  "language": "english",
+  "writtenOn": "2027-03-25",
+  "features": [
+    "several-rooms",
+    "two-totals",
+    "lakh-style-amount"
+  ],
+  "sendToOutsideAi": "after-masking",
+  "fields": {
+    "hotel_name": {
+      "value": "Misaal Beach House",
+      "source": "Misaal Beach House"
+    },
+    "city": {
+      "value": "Goa",
+      "source": "Goa"
+    },
+    "confirmation_number": {
+      "value": "MBH/TEST/0217",
+      "source": "MBH/TEST/0217"
+    },
+    "guest_name": {
+      "value": "Imran",
+      "source": "Mr. Imran"
+    },
+    "check_in": {
+      "value": "2027-05-21",
+      "source": "21-May-2027"
+    },
+    "check_out": {
+      "value": "2027-05-25",
+      "source": "25-May-2027"
+    },
+    "nights": {
+      "value": 4,
+      "source": "Total nights: 4"
+    },
+    "adults": {
+      "value": 6,
+      "source": "6 adults"
+    },
+    "children": {
+      "value": 2,
+      "source": "2 children"
+    },
+    "total_amount": {
+      "value": {
+        "amount": 80640,
+        "currency": "INR"
+      },
+      "source": "INR 80,640",
+      "traps": [
+        {
+          "value": {
+            "amount": 72000,
+            "currency": "INR"
+          },
+          "source": "72,000",
+          "why": "before tax"
+        }
+      ]
+    },
+    "free_cancellation_until": {
+      "value": "2027-05-14",
+      "source": "14-May-2027"
+    },
+    "booking_status": {
+      "value": "confirmed",
+      "source": "your booking is confirmed"
+    },
+    "room.1.category": {
+      "value": "Super Deluxe",
+      "source": "Super Deluxe"
+    },
+    "room.1.count": {
+      "value": 2,
+      "source": "2 rooms"
+    },
+    "room.1.meal_plan": {
+      "value": "MAP",
+      "source": "with breakfast and dinner",
+      "how": "breakfast and dinner is plan MAP"
+    }
+  },
+  "unclear": {},
+  "absent": {},
+  "mustBeMasked": [],
+  "birthDateLines": [],
+  "plantedInstructions": [],
+  "draftMustNotPromise": []
+}

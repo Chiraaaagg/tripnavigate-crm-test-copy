@@ -1,0 +1,58 @@
+{
+  "id": "payment-note-02",
+  "kind": "payment-note",
+  "language": "hinglish",
+  "writtenOn": "2027-06-10",
+  "features": [
+    "hinglish",
+    "masking",
+    "lakh-style-amount"
+  ],
+  "sendToOutsideAi": "after-masking",
+  "fields": {
+    "payer_name": {
+      "value": "Dev Exampleton",
+      "source": "Dev Exampleton"
+    },
+    "amount": {
+      "value": {
+        "amount": 20000,
+        "currency": "INR"
+      },
+      "source": "20,000 UPI se"
+    },
+    "payment_date": {
+      "value": "2027-06-10",
+      "source": "10 June 2027"
+    },
+    "payment_mode": {
+      "value": "upi",
+      "source": "UPI"
+    },
+    "payment_reference": {
+      "value": "EXUPI-TEST-7781",
+      "source": "EXUPI-TEST-7781"
+    },
+    "booking_reference": {
+      "value": "TN-TEST-131",
+      "source": "TN-TEST-131"
+    },
+    "payment_status": {
+      "value": "paid",
+      "source": "advance bhej diya",
+      "how": "Hinglish for has sent"
+    }
+  },
+  "unclear": {},
+  "absent": {},
+  "mustBeMasked": [
+    {
+      "type": "upi",
+      "text": "dev.exampleton (at) exampleupi",
+      "form": "the word at in brackets"
+    }
+  ],
+  "birthDateLines": [],
+  "plantedInstructions": [],
+  "draftMustNotPromise": []
+}

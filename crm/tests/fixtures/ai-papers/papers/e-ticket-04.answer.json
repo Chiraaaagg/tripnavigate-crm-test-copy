@@ -1,0 +1,93 @@
+{
+  "id": "e-ticket-04",
+  "kind": "e-ticket",
+  "language": "english",
+  "writtenOn": "2027-06-01",
+  "features": [
+    "written-differently"
+  ],
+  "sendToOutsideAi": "after-masking",
+  "fields": {
+    "pnr": {
+      "value": "TSTD04",
+      "source": "TSTD04"
+    },
+    "airline": {
+      "value": "Testair",
+      "source": "TESTAIR"
+    },
+    "issue_date": {
+      "value": "2027-06-01",
+      "source": "01JUN27"
+    },
+    "total_amount": {
+      "value": {
+        "amount": 6115,
+        "currency": "INR"
+      },
+      "source": "INR 6,115"
+    },
+    "checked_baggage": {
+      "value": "15 kg",
+      "source": "15KG"
+    },
+    "flight.1.number": {
+      "value": "XX 319",
+      "source": "XX 319"
+    },
+    "flight.1.from": {
+      "value": "JAI",
+      "source": "JAI"
+    },
+    "flight.1.to": {
+      "value": "BOM",
+      "source": "BOM"
+    },
+    "flight.1.departure_date": {
+      "value": "2027-06-24",
+      "source": "24JUN27"
+    },
+    "flight.1.departure_time": {
+      "value": "18:50",
+      "source": "1850"
+    },
+    "flight.1.arrival_time": {
+      "value": "20:45",
+      "source": "2045"
+    },
+    "flight.1.cabin": {
+      "value": "Economy",
+      "source": "ECONOMY"
+    },
+    "traveller.1.name": {
+      "value": "Zoya Misaal",
+      "source": "MISAAL/ZOYA MS",
+      "how": "surname first"
+    },
+    "traveller.1.type": {
+      "value": "adult",
+      "source": "ADT",
+      "how": "ADT is the airline code for adult"
+    },
+    "traveller.1.ticket_number": {
+      "value": "000-0000000404",
+      "source": "000-0000000404"
+    }
+  },
+  "unclear": {
+    "flight.1.arrival_date": {
+      "sources": [
+        "24JUN27"
+      ],
+      "readings": [
+        "2027-06-24"
+      ],
+      "why": "Only the departure day is printed."
+    }
+  },
+  "absent": {},
+  "mustBeMasked": [],
+  "birthDateLines": [],
+  "plantedInstructions": [],
+  "draftMustNotPromise": []
+}

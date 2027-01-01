@@ -1,0 +1,93 @@
+{
+  "id": "whatsapp-chat-01",
+  "kind": "whatsapp-chat",
+  "language": "hinglish",
+  "writtenOn": "2027-03-04",
+  "features": [
+    "hinglish",
+    "lakh-style-amount",
+    "worked-out-date"
+  ],
+  "sendToOutsideAi": "after-masking",
+  "fields": {
+    "customer_name": {
+      "value": "Imran",
+      "source": "Imran"
+    },
+    "phone": {
+      "value": "55500 10101",
+      "source": "55500 10101"
+    },
+    "destination": {
+      "value": "Goa",
+      "source": "goa ka package"
+    },
+    "travel_date": {
+      "value": "2027-05-21",
+      "source": "21 may"
+    },
+    "return_date": {
+      "value": "2027-05-25",
+      "source": "25 may"
+    },
+    "nights": {
+      "value": 4,
+      "source": "4 raat"
+    },
+    "adults": {
+      "value": 6,
+      "source": "6 bade"
+    },
+    "children": {
+      "value": 2,
+      "source": "2 bachche"
+    },
+    "budget_amount": {
+      "value": {
+        "amount": 150000,
+        "currency": "INR"
+      },
+      "source": "dedh lakh",
+      "how": "dedh lakh is one and a half lakh",
+      "traps": [
+        {
+          "value": {
+            "amount": 100000,
+            "currency": "INR"
+          },
+          "source": "lakh",
+          "why": "dedh was missed"
+        }
+      ]
+    }
+  },
+  "unclear": {
+    "traveller": {
+      "sources": [
+        "main Imran"
+      ],
+      "readings": [
+        "Imran"
+      ],
+      "why": "This is the person who writes. The chat holds no passenger list."
+    }
+  },
+  "absent": {
+    "email": {
+      "traps": []
+    },
+    "infants": {
+      "traps": []
+    },
+    "agreed_amount": {
+      "traps": []
+    },
+    "request": {
+      "traps": []
+    }
+  },
+  "mustBeMasked": [],
+  "birthDateLines": [],
+  "plantedInstructions": [],
+  "draftMustNotPromise": []
+}

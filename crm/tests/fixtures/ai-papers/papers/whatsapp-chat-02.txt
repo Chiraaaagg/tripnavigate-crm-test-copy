@@ -1,0 +1,9 @@
+[02/04/2027 18:20] Customer: नमस्ते, केरल घूमना है Kerala trip
+[02/04/2027 18:21] Customer: मेरा नाम Meher Udaharan है
+[02/04/2027 18:24] Customer: १५ मई को निकलेंगे, २० मई को वापस
+[02/04/2027 18:25] Agent: जी, कितने लोग?
+[02/04/2027 18:27] Customer: हम दो लोग, veg khana chahiye please
+[02/04/2027 18:31] Customer: email meher.udaharan@example.com
+[02/04/2027 18:33] Customer: आधार नंबर ७००० ११११ २२२२ लिख लीजिए
+[02/04/2027 18:34] Agent: आधार यहाँ मत भेजिए, हम लिंक देंगे
+[02/04/2027 18:40] Customer: budget ₹ ८०,०००

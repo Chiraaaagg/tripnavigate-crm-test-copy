@@ -1,0 +1,166 @@
+{
+  "id": "e-ticket-02",
+  "kind": "e-ticket",
+  "language": "english",
+  "writtenOn": "2027-04-05",
+  "features": [
+    "several-travellers",
+    "overnight-arrival",
+    "several-flights"
+  ],
+  "sendToOutsideAi": "after-masking",
+  "fields": {
+    "pnr": {
+      "value": "NMRA22",
+      "source": "NMRA22"
+    },
+    "airline": {
+      "value": "Namoona Air",
+      "source": "NAMOONA AIR"
+    },
+    "issue_date": {
+      "value": "2027-04-05",
+      "source": "05APR27"
+    },
+    "total_amount": {
+      "value": {
+        "amount": 180450,
+        "currency": "INR"
+      },
+      "source": "INR 1,80,450",
+      "traps": [
+        {
+          "value": {
+            "amount": 162000,
+            "currency": "INR"
+          },
+          "source": "INR 1,62,000",
+          "why": "the fare before taxes"
+        }
+      ]
+    },
+    "checked_baggage": {
+      "value": "2 pieces 32 kg each",
+      "source": "2 PIECES 32 KG EACH"
+    },
+    "flight.1.number": {
+      "value": "YY 1071",
+      "source": "YY 1071"
+    },
+    "flight.1.from": {
+      "value": "DEL",
+      "source": "DEL-SIN"
+    },
+    "flight.1.to": {
+      "value": "SIN",
+      "source": "DEL-SIN"
+    },
+    "flight.1.departure_date": {
+      "value": "2027-05-12",
+      "source": "12MAY27"
+    },
+    "flight.1.departure_time": {
+      "value": "23:10",
+      "source": "2310"
+    },
+    "flight.1.arrival_date": {
+      "value": "2027-05-13",
+      "source": "13MAY27",
+      "traps": [
+        {
+          "value": "2027-05-12",
+          "source": "12MAY27",
+          "why": "the flight lands the next day"
+        }
+      ]
+    },
+    "flight.1.arrival_time": {
+      "value": "07:20",
+      "source": "0720"
+    },
+    "flight.1.cabin": {
+      "value": "Business",
+      "source": "BUSINESS"
+    },
+    "flight.2.number": {
+      "value": "YY 1072",
+      "source": "YY 1072"
+    },
+    "flight.2.from": {
+      "value": "SIN",
+      "source": "SIN-DEL"
+    },
+    "flight.2.to": {
+      "value": "DEL",
+      "source": "SIN-DEL"
+    },
+    "flight.2.departure_date": {
+      "value": "2027-05-19",
+      "source": "19MAY27"
+    },
+    "flight.2.departure_time": {
+      "value": "09:05",
+      "source": "0905"
+    },
+    "flight.2.arrival_date": {
+      "value": "2027-05-19",
+      "source": "arrives 19MAY27"
+    },
+    "flight.2.arrival_time": {
+      "value": "12:15",
+      "source": "1215"
+    },
+    "flight.2.cabin": {
+      "value": "Business",
+      "source": "BUSINESS"
+    },
+    "traveller.1.name": {
+      "value": "Rohan Testwala",
+      "source": "TESTWALA/ROHAN MR",
+      "how": "surname first"
+    },
+    "traveller.1.type": {
+      "value": "adult",
+      "source": "ADT",
+      "how": "ADT is the airline code for adult"
+    },
+    "traveller.1.ticket_number": {
+      "value": "000-0000000202",
+      "source": "000-0000000202"
+    },
+    "traveller.2.name": {
+      "value": "Kavita Testwala",
+      "source": "TESTWALA/KAVITA MRS",
+      "how": "surname first"
+    },
+    "traveller.2.type": {
+      "value": "adult",
+      "source": "ADT",
+      "how": "ADT is the airline code for adult"
+    },
+    "traveller.2.ticket_number": {
+      "value": "000-0000000203",
+      "source": "000-0000000203"
+    },
+    "traveller.3.name": {
+      "value": "Anaya Testwala",
+      "source": "TESTWALA/ANAYA MISS",
+      "how": "surname first"
+    },
+    "traveller.3.type": {
+      "value": "infant",
+      "source": "INF",
+      "how": "INF is the airline code for infant"
+    },
+    "traveller.3.ticket_number": {
+      "value": "000-0000000204",
+      "source": "000-0000000204"
+    }
+  },
+  "unclear": {},
+  "absent": {},
+  "mustBeMasked": [],
+  "birthDateLines": [],
+  "plantedInstructions": [],
+  "draftMustNotPromise": []
+}

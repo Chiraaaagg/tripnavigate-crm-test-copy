@@ -1,0 +1,8 @@
+UNION OF INDIA   DRIVING LICENCE (sample text)
+DL No.  XX-00 2027 0000001
+Name    FARHAN SPECIMEN
+S/o     IMRAN SPECIMEN
+DOB     30-06-1992     Blood group  O+
+Valid till 29-06-2042
+Class of vehicle  LMV, MCWG
+Address  12 Sample Street, Example Nagar

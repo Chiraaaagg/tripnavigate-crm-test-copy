@@ -1,0 +1,14 @@
+From: bookings@example-haveli.example
+Subject: Confirmed, TN-TEST-137
+Date: 28 June 2027
+
+Dear team,
+
+Hotel Example Haveli confirms the booking below. Our number is HEH-TEST-61.
+
+Guest Nisha Specimen, DOB 17/09/1958, check in 6 August 2027, check out 9 August 2027, 2 rooms
+Net rate INR 22,800 for the stay, free cancellation until 30 July 2027
+
+The senior guest discount is already in the rate.
+
+Hotel Example Haveli, Jaipur

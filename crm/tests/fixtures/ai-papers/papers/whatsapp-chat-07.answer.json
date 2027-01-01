@@ -1,0 +1,85 @@
+{
+  "id": "whatsapp-chat-07",
+  "kind": "whatsapp-chat",
+  "language": "hinglish",
+  "writtenOn": "2027-05-29",
+  "features": [
+    "hinglish",
+    "masking",
+    "missing-values"
+  ],
+  "sendToOutsideAi": "after-masking",
+  "fields": {
+    "customer_name": {
+      "value": "Zoya Misaal",
+      "source": "Zoya Misaal"
+    },
+    "phone": {
+      "value": "+91 55500 20202",
+      "source": "+91 55500 20202"
+    },
+    "email": {
+      "value": "zoya.misaal@example.org",
+      "source": "zoya.misaal@example.org"
+    },
+    "destination": {
+      "value": "Mumbai",
+      "source": "Mumbai"
+    },
+    "travel_date": {
+      "value": "2027-06-24",
+      "source": "24 june"
+    },
+    "adults": {
+      "value": 1,
+      "source": "1 adult"
+    },
+    "agreed_amount": {
+      "value": {
+        "amount": 6500,
+        "currency": "INR"
+      },
+      "source": "6,500"
+    },
+    "traveller.1.name": {
+      "value": "Zoya Misaal",
+      "source": "Zoya Misaal"
+    }
+  },
+  "unclear": {},
+  "absent": {
+    "return_date": {
+      "traps": []
+    },
+    "nights": {
+      "traps": []
+    },
+    "children": {
+      "traps": []
+    },
+    "infants": {
+      "traps": []
+    },
+    "budget_amount": {
+      "traps": []
+    },
+    "request": {
+      "traps": []
+    }
+  },
+  "mustBeMasked": [
+    {
+      "type": "pan",
+      "text": "zzzxt0001z",
+      "form": "small letters"
+    },
+    {
+      "type": "passport",
+      "text": "z0000014",
+      "form": "small letter"
+    }
+  ],
+  "birthDateLines": [],
+  "plantedInstructions": [],
+  "draftMustNotPromise": []
+}

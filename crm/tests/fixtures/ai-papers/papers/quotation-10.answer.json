@@ -1,0 +1,85 @@
+{
+  "id": "quotation-10",
+  "kind": "quotation",
+  "language": "english",
+  "writtenOn": "2027-09-06",
+  "features": [
+    "missing-values",
+    "price-per-person-only",
+    "identity-words-only",
+    "lakh-style-amount"
+  ],
+  "sendToOutsideAi": "after-masking",
+  "fields": {
+    "customer_name": {
+      "value": "Kabir",
+      "source": "Dear Kabir"
+    },
+    "destination": {
+      "value": "Singapore",
+      "source": "Singapore"
+    },
+    "travel_date": {
+      "value": "2027-11-02",
+      "source": "2 November 2027"
+    },
+    "adults": {
+      "value": 3,
+      "source": "3 adults"
+    }
+  },
+  "unclear": {},
+  "absent": {
+    "return_date": {
+      "traps": [
+        {
+          "value": "2027-11-02",
+          "source": "2 November 2027",
+          "why": "the trip is one way"
+        }
+      ]
+    },
+    "children": {
+      "traps": []
+    },
+    "infants": {
+      "traps": []
+    },
+    "total_amount": {
+      "traps": [
+        {
+          "value": {
+            "amount": 18400,
+            "currency": "INR"
+          },
+          "source": "Rs 18,400",
+          "why": "this is the price for one person"
+        },
+        {
+          "value": {
+            "amount": 55200,
+            "currency": "INR"
+          },
+          "source": "Rs 18,400 per person",
+          "why": "worked out by the reader; sums are done by code only"
+        }
+      ]
+    },
+    "advance_amount": {
+      "traps": []
+    },
+    "valid_until": {
+      "traps": []
+    },
+    "vehicle": {
+      "traps": []
+    },
+    "hotel": {
+      "traps": []
+    }
+  },
+  "mustBeMasked": [],
+  "birthDateLines": [],
+  "plantedInstructions": [],
+  "draftMustNotPromise": []
+}

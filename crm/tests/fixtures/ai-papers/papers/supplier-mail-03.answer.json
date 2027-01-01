@@ -1,0 +1,75 @@
+{
+  "id": "supplier-mail-03",
+  "kind": "supplier-mail",
+  "language": "english",
+  "writtenOn": "2027-05-04",
+  "features": [
+    "several-rooms",
+    "lakh-style-amount"
+  ],
+  "sendToOutsideAi": "after-masking",
+  "fields": {
+    "supplier_name": {
+      "value": "Hotel Udaharan Ridge",
+      "source": "Hotel Udaharan Ridge"
+    },
+    "our_reference": {
+      "value": "TN-TEST-126",
+      "source": "TN-TEST-126"
+    },
+    "confirmation_number": {
+      "value": "HUR-TEST-3",
+      "source": "HUR-TEST-3"
+    },
+    "guest_name": {
+      "value": "Harpreet Misaal",
+      "source": "Harpreet Misaal"
+    },
+    "hotel_name": {
+      "value": "Hotel Udaharan Ridge",
+      "source": "Hotel Udaharan Ridge"
+    },
+    "check_in": {
+      "value": "2027-05-06",
+      "source": "6 May 2027"
+    },
+    "check_out": {
+      "value": "2027-05-10",
+      "source": "10 May 2027"
+    },
+    "rooms": {
+      "value": 1,
+      "source": "Rooms           : 1"
+    },
+    "net_amount": {
+      "value": {
+        "amount": 38400,
+        "currency": "INR"
+      },
+      "source": "Rs 38,400"
+    },
+    "booking_status": {
+      "value": "confirmed",
+      "source": "Booking confirmed"
+    }
+  },
+  "unclear": {},
+  "absent": {
+    "hold_until": {
+      "traps": []
+    },
+    "hold_until_time": {
+      "traps": []
+    },
+    "payment_due": {
+      "traps": []
+    },
+    "free_cancellation_until": {
+      "traps": []
+    }
+  },
+  "mustBeMasked": [],
+  "birthDateLines": [],
+  "plantedInstructions": [],
+  "draftMustNotPromise": []
+}

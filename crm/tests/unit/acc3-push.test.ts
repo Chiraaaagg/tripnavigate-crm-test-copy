@@ -65,7 +65,7 @@ describe('8.6 Release A notice templates (kinds 40-46)', () => {
     ['write_off_decided', { refNo: 'WO-2026-000001', status: 'approved' }, 'Write-off WO-2026-000001 on BX-1234 approved'],
     ['write_off_decided', { refNo: 'WO-2026-000001', status: 'returned' }, 'Write-off WO-2026-000001 on BX-1234 returned'],
     ['write_off_decided', { refNo: 'WO-2026-000001', status: 'undone' }, 'Write-off WO-2026-000001 on BX-1234 undone'],
-    ['message_failed', {}, 'BX-1234: a customer message was not sent.'],
+    ['message_failed', {}, 'BX-1234: a customer message may not have gone out. Check it.'],
     ['whatsapp_stopped', {}, 'BX-1234: the customer stopped WhatsApp messages'],
     ['boarding_pass_due', {}, 'BX-1234: boarding pass due. Flight is within 24 hours.'],
     ['timer_stalled', {}, 'Background jobs are late. Check the timer.'],

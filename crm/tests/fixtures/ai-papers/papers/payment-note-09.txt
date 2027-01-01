@@ -1,0 +1,9 @@
+25 Nov 2027, Accounts ke liye note, TN-TEST-171
+
+Rohan Udaharan ne aaj 35,000 card se diya, ref EXPAY-TEST-97.
+Card 4000000000000004. Pehle ye do try kiye the, dono fail:
+4000.0000.0000.0005 aur 5000 0000
+0000 0006
+Baaki 1,10,000 ya to ROHAN.UDAHARAN@EXAMPLEUPI se ya 5550001234@okexample se aayega,
+ya is khate se: A/c no.00011122233345 Example Bank
+Total booking 1.45 lakh ki hai.

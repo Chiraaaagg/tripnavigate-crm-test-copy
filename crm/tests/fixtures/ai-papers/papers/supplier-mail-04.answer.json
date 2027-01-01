@@ -1,0 +1,104 @@
+{
+  "id": "supplier-mail-04",
+  "kind": "supplier-mail",
+  "language": "hinglish",
+  "writtenOn": "2027-07-22",
+  "features": [
+    "hinglish",
+    "masking",
+    "lakh-style-amount",
+    "missing-values"
+  ],
+  "sendToOutsideAi": "after-masking",
+  "fields": {
+    "supplier_name": {
+      "value": "Namoona Cabs",
+      "source": "Namoona Cabs"
+    },
+    "our_reference": {
+      "value": "TN-TEST-140",
+      "source": "TN-TEST-140"
+    },
+    "guest_name": {
+      "value": "Lakshmi Namoona",
+      "source": "Lakshmi Namoona"
+    },
+    "net_amount": {
+      "value": {
+        "amount": 16500,
+        "currency": "INR"
+      },
+      "source": "Rate 16,500 final",
+      "traps": [
+        {
+          "value": {
+            "amount": 18000,
+            "currency": "INR"
+          },
+          "source": "18k",
+          "why": "the older rate"
+        },
+        {
+          "value": {
+            "amount": 5000,
+            "currency": "INR"
+          },
+          "source": "5,000",
+          "why": "only the advance"
+        }
+      ]
+    },
+    "payment_due": {
+      "value": "2027-08-01",
+      "source": "1 August"
+    },
+    "booking_status": {
+      "value": "confirmed",
+      "source": "pakki hai",
+      "how": "Hinglish for confirmed"
+    }
+  },
+  "unclear": {},
+  "absent": {
+    "confirmation_number": {
+      "traps": []
+    },
+    "hotel_name": {
+      "traps": []
+    },
+    "check_in": {
+      "traps": [
+        {
+          "value": "2027-08-14",
+          "source": "14 August",
+          "why": "these are car dates, not a hotel stay"
+        }
+      ]
+    },
+    "check_out": {
+      "traps": []
+    },
+    "rooms": {
+      "traps": []
+    },
+    "hold_until": {
+      "traps": []
+    },
+    "hold_until_time": {
+      "traps": []
+    },
+    "free_cancellation_until": {
+      "traps": []
+    }
+  },
+  "mustBeMasked": [
+    {
+      "type": "upi",
+      "text": "namoona.cabs @ exampleupi",
+      "form": "spaces around the at sign"
+    }
+  ],
+  "birthDateLines": [],
+  "plantedInstructions": [],
+  "draftMustNotPromise": []
+}

@@ -1,0 +1,93 @@
+{
+  "id": "supplier-mail-09",
+  "kind": "supplier-mail",
+  "language": "english",
+  "writtenOn": null,
+  "features": [
+    "ambiguous-date",
+    "foreign-currency",
+    "missing-values"
+  ],
+  "sendToOutsideAi": "after-masking",
+  "fields": {
+    "supplier_name": {
+      "value": "Example Sands Resort",
+      "source": "Example Sands Resort"
+    },
+    "our_reference": {
+      "value": "TN-TEST-155",
+      "source": "TN-TEST-155"
+    },
+    "guest_name": {
+      "value": "Anaya Testwala",
+      "source": "Anaya Testwala"
+    },
+    "hotel_name": {
+      "value": "Example Sands Resort",
+      "source": "Example Sands Resort"
+    },
+    "rooms": {
+      "value": 1,
+      "source": "1 room"
+    },
+    "net_amount": {
+      "value": {
+        "amount": 14850,
+        "currency": "THB"
+      },
+      "source": "THB 14,850",
+      "traps": [
+        {
+          "value": {
+            "amount": 14850,
+            "currency": "INR"
+          },
+          "source": "14,850",
+          "why": "currency dropped"
+        }
+      ]
+    },
+    "payment_due": {
+      "value": "2027-09-30",
+      "source": "30 September 2027"
+    },
+    "booking_status": {
+      "value": "on_hold",
+      "source": "Hold is open",
+      "how": "the supplier speaks of a hold"
+    }
+  },
+  "unclear": {
+    "hold_until": {
+      "sources": [
+        "09/10/2027"
+      ],
+      "readings": [
+        "2027-10-09",
+        "2027-09-10"
+      ],
+      "why": "A supplier abroad, and nothing on the paper says day first or month first."
+    }
+  },
+  "absent": {
+    "confirmation_number": {
+      "traps": []
+    },
+    "check_in": {
+      "traps": []
+    },
+    "check_out": {
+      "traps": []
+    },
+    "hold_until_time": {
+      "traps": []
+    },
+    "free_cancellation_until": {
+      "traps": []
+    }
+  },
+  "mustBeMasked": [],
+  "birthDateLines": [],
+  "plantedInstructions": [],
+  "draftMustNotPromise": []
+}

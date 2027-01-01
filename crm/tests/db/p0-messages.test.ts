@@ -199,6 +199,51 @@ describe('the day is checked again at send time', () => {
     });
   });
 
+  it('a worker that died after sending: the e-mail is tried again on the same day, and is unknown (not skipped) the day after', async () => {
+    await asOwner(db, async () => {
+      const start = await tripIn(1);
+      await clock(0, '20:00:00');
+      await runTask();
+      const email = (await ofDeal()).find((m) => m.channel === 'email')!;
+      // Lease over, still the right day: the e-mail goes again under its own id (Resend stops a double).
+      await clock(0, '20:30:00');
+      expect((await ofDeal()).map((m) => m.id)).toEqual([email.id]);
+
+      // The day after: it may have gone out, so it is not "skipped".
+      await clock(1, '08:00:00');
+      expect(await ofDeal()).toEqual([]);
+      expect(await states()).toEqual([`d1:${start}:unknown/`, `d1:${start}:unknown/`]);
+      expect(await h.messageRow(email.id)).toMatchObject({ status: 'unknown', last_error_code: 'unknown_outcome', skip_reason: null });
+      expect((await h.alerts('customer_message_alerts')).filter((a) => a.message_id === email.id)).toHaveLength(1);
+      expect((await h.audits('messages.failed')).filter((a) => (a.details as { messageId: string }).messageId === email.id).map((a) => a.details))
+        .toEqual([expect.objectContaining({ channel: 'email', type: 'trip_reminder', errorCode: 'unknown_outcome' })]);
+
+      // Never sent again by itself; a late delivery report puts it right.
+      await clock(1, '12:00:00');
+      await runTask();
+      expect(await ofDeal()).toEqual([]);
+      await one(WORKER, SQL3.eventRecord, ['resend', 'p0-delivered-1', email.id, 'delivered', null, null]);
+      expect(await h.messageRow(email.id)).toMatchObject({ status: 'delivered', last_error_code: null });
+    });
+  });
+
+  it('the same after the last allowed attempt: unknown, not "failed"', async () => {
+    await asOwner(db, async () => {
+      await tripIn(1);
+      await h.switchOff('trip_reminder', 'whatsapp');
+      await clock(0, '12:00:00');
+      await runTask();
+      const times = ['12:00:00', '12:10:00', '12:20:00', '12:30:00'];
+      for (const time of times) {
+        await clock(0, time);
+        expect(await ofDeal(), time).toHaveLength(1);
+      }
+      await clock(1, '08:00:00');
+      expect(await ofDeal()).toEqual([]);
+      expect((await reminders()).map((m) => `${m.status}/${m.attempts}/${m.last_error_code}`)).toEqual(['unknown/4/unknown_outcome']);
+    });
+  });
+
   it('Send again: goes out on the same day, is skipped the day after', async () => {
     await asOwner(db, async () => {
       const start = await tripIn(1);

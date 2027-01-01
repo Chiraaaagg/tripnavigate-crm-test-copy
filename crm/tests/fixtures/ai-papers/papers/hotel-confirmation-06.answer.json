@@ -1,0 +1,96 @@
+{
+  "id": "hotel-confirmation-06",
+  "kind": "hotel-confirmation",
+  "language": "english",
+  "writtenOn": null,
+  "features": [
+    "ambiguous-date",
+    "foreign-currency",
+    "missing-values"
+  ],
+  "sendToOutsideAi": "after-masking",
+  "fields": {
+    "hotel_name": {
+      "value": "Namoona Cliff Hotel",
+      "source": "Namoona Cliff Hotel"
+    },
+    "city": {
+      "value": "Krabi",
+      "source": "Krabi"
+    },
+    "confirmation_number": {
+      "value": "NCH 44 TEST",
+      "source": "NCH 44 TEST"
+    },
+    "guest_name": {
+      "value": "Aarav Udaharan",
+      "source": "Aarav Udaharan"
+    },
+    "nights": {
+      "value": 4,
+      "source": "4 nights"
+    },
+    "total_amount": {
+      "value": {
+        "amount": 9600,
+        "currency": "THB"
+      },
+      "source": "THB 9,600",
+      "traps": [
+        {
+          "value": {
+            "amount": 9600,
+            "currency": "INR"
+          },
+          "source": "9,600",
+          "why": "currency dropped"
+        }
+      ]
+    },
+    "booking_status": {
+      "value": "confirmed",
+      "source": "Booking is confirmed"
+    },
+    "room.1.category": {
+      "value": "Standard",
+      "source": "Standard, 1 unit"
+    },
+    "room.1.count": {
+      "value": 1,
+      "source": "1 unit"
+    }
+  },
+  "unclear": {
+    "check_in": {
+      "sources": [
+        "05/06/2027"
+      ],
+      "readings": [
+        "2027-06-05",
+        "2027-05-06"
+      ],
+      "why": "A hotel abroad, and nothing on the paper says day first or month first."
+    }
+  },
+  "absent": {
+    "check_out": {
+      "traps": []
+    },
+    "adults": {
+      "traps": []
+    },
+    "children": {
+      "traps": []
+    },
+    "free_cancellation_until": {
+      "traps": []
+    },
+    "room.1.meal_plan": {
+      "traps": []
+    }
+  },
+  "mustBeMasked": [],
+  "birthDateLines": [],
+  "plantedInstructions": [],
+  "draftMustNotPromise": []
+}

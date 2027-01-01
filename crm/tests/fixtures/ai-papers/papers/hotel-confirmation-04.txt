@@ -1,0 +1,13 @@
+EXAMPLE CREEK HOTEL DUBAI
+CONFIRMATION LETTER
+
+Confirmation: ECH0007731T
+Booked: Mar 12, 2027
+Guest: SPECIMEN, FARHAN (MR)
+Arr: Apr 15, 2027     Dep: Apr 19, 2027     Nights: 4
+Room: 1 Premium King, BB
+Adults/Children: 2/0
+Net to agent: AED 2,180.00
+City tax (Tourism Dirham) is paid by the guest at the desk: AED 60.00
+Cancel without charge up to Apr 10, 2027.
+Reservation status: Confirmed

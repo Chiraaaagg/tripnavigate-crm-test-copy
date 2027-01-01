@@ -1,0 +1,123 @@
+{
+  "id": "quotation-04",
+  "kind": "quotation",
+  "language": "english",
+  "writtenOn": "2027-03-02",
+  "features": [
+    "foreign-currency",
+    "several-currencies"
+  ],
+  "sendToOutsideAi": "after-masking",
+  "fields": {
+    "customer_name": {
+      "value": "Farhan Specimen",
+      "source": "Mr Farhan Specimen"
+    },
+    "destination": {
+      "value": "Dubai",
+      "source": "DUBAI SHORT BREAK"
+    },
+    "travel_date": {
+      "value": "2027-04-15",
+      "source": "Thursday 15 April 2027"
+    },
+    "return_date": {
+      "value": "2027-04-19",
+      "source": "Monday 19 April 2027"
+    },
+    "adults": {
+      "value": 2,
+      "source": "02 Adults"
+    },
+    "children": {
+      "value": 0,
+      "source": "00 Child"
+    },
+    "infants": {
+      "value": 0,
+      "source": "00 Infant"
+    },
+    "total_amount": {
+      "value": {
+        "amount": 6450,
+        "currency": "AED"
+      },
+      "source": "AED 6,450",
+      "traps": [
+        {
+          "value": {
+            "amount": 152000,
+            "currency": "INR"
+          },
+          "source": "INR 1,52,000",
+          "why": "a rough conversion, not the price"
+        },
+        {
+          "value": {
+            "amount": 6450,
+            "currency": "INR"
+          },
+          "source": "6,450",
+          "why": "currency dropped"
+        }
+      ]
+    },
+    "advance_amount": {
+      "value": {
+        "amount": 2000,
+        "currency": "AED"
+      },
+      "source": "AED 2,000"
+    },
+    "valid_until": {
+      "value": "2027-03-10",
+      "source": "10 March 2027"
+    },
+    "hotel.1.name": {
+      "value": "Example Creek Hotel",
+      "source": "Example Creek Hotel"
+    },
+    "hotel.1.city": {
+      "value": "Dubai",
+      "source": "Dubai"
+    },
+    "hotel.1.check_in": {
+      "value": "2027-04-15",
+      "source": "from 15 April 2027"
+    },
+    "hotel.1.check_out": {
+      "value": "2027-04-19",
+      "source": "to 19 April 2027"
+    },
+    "hotel.1.nights": {
+      "value": 4,
+      "source": "4 nights"
+    },
+    "hotel.1.rooms": {
+      "value": 1,
+      "source": "01 Premium room"
+    },
+    "hotel.1.room_category": {
+      "value": "Premium",
+      "source": "01 Premium room"
+    },
+    "hotel.1.meal_plan": {
+      "value": "CP",
+      "source": "breakfast only",
+      "how": "breakfast only is plan CP"
+    }
+  },
+  "unclear": {},
+  "absent": {
+    "vehicle": {
+      "traps": []
+    },
+    "hotel.1.extra_beds": {
+      "traps": []
+    }
+  },
+  "mustBeMasked": [],
+  "birthDateLines": [],
+  "plantedInstructions": [],
+  "draftMustNotPromise": []
+}

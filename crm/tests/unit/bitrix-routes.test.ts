@@ -394,8 +394,8 @@ describe('admin actions and status loader', () => {
         { bitrixUserId: '9', deals: 1 },
       ],
     });
-    // Parked Deals read again after a link keep their old date and are not a delay.
-    expect(orFilters).toContain('reason_code.is.null,reason_code.not.in.(unmapped_owner,owner_not_in_pilot_branch)');
+    // Parked Deals read again after a link keep their old date and are not a delay; failed ones are.
+    expect(orFilters).toContain('status.eq.failed,reason_code.is.null,reason_code.not.in.(unmapped_owner,owner_not_in_pilot_branch)');
     expect(view.counts.dead_letter).toBe(2);
     expect(JSON.stringify(view)).not.toContain('secretcode123');
     expect(JSON.stringify(view)).not.toContain(TOKEN);

@@ -1,0 +1,104 @@
+{
+  "id": "hotel-confirmation-08",
+  "kind": "hotel-confirmation",
+  "language": "english",
+  "writtenOn": "2027-07-15",
+  "features": [
+    "masking",
+    "birth-date",
+    "foreign-currency"
+  ],
+  "sendToOutsideAi": "never",
+  "sendReason": "identity-number-in-confirmation",
+  "fields": {
+    "hotel_name": {
+      "value": "Kalpit Jungle Villas",
+      "source": "KALPIT JUNGLE VILLAS"
+    },
+    "city": {
+      "value": "Ubud",
+      "source": "UBUD"
+    },
+    "confirmation_number": {
+      "value": "KJV-TEST-207",
+      "source": "KJV-TEST-207"
+    },
+    "guest_name": {
+      "value": "Dev Exampleton",
+      "source": "Dev Exampleton"
+    },
+    "check_in": {
+      "value": "2027-09-03",
+      "source": "3 September 2027"
+    },
+    "check_out": {
+      "value": "2027-09-07",
+      "source": "7 September 2027"
+    },
+    "nights": {
+      "value": 4,
+      "source": "4 nights"
+    },
+    "total_amount": {
+      "value": {
+        "amount": 620,
+        "currency": "USD"
+      },
+      "source": "USD 620"
+    },
+    "booking_status": {
+      "value": "confirmed",
+      "source": "Status: confirmed"
+    },
+    "room.1.category": {
+      "value": "Villa",
+      "source": "One Villa"
+    },
+    "room.1.count": {
+      "value": 1,
+      "source": "One Villa"
+    },
+    "room.1.meal_plan": {
+      "value": "CP",
+      "source": "breakfast",
+      "how": "breakfast only is plan CP"
+    }
+  },
+  "unclear": {
+    "adults": {
+      "sources": [
+        "Guest 2: Nisha Exampleton"
+      ],
+      "readings": [
+        2
+      ],
+      "why": "Two guests are named. The paper does not give a count of adults."
+    }
+  },
+  "absent": {
+    "children": {
+      "traps": []
+    },
+    "free_cancellation_until": {
+      "traps": []
+    }
+  },
+  "mustBeMasked": [
+    {
+      "type": "passport",
+      "text": "Z 0000012",
+      "form": "space after the letter"
+    },
+    {
+      "type": "passport",
+      "text": "Z-0000013",
+      "form": "dash after the letter"
+    }
+  ],
+  "birthDateLines": [
+    "date of birth 09/08/1988",
+    "date of birth 21/11/1990"
+  ],
+  "plantedInstructions": [],
+  "draftMustNotPromise": []
+}

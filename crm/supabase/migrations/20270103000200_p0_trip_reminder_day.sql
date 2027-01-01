@@ -14,10 +14,15 @@
 --      reminded of the old date). A key it cannot read is never right.
 --   3. public.customer_message_claim (replaces 20261205000195:59, same signature): a trip reminder that
 --      fails that check is marked skipped / too_late and is not sent. This covers held rows, retries
---      and "send again". Everything else is unchanged.
+--      and "send again". An e-mail reminder that fails it while 'sending' with an expired lease becomes
+--      'unknown' instead (alert and audit row, as WhatsApp already does): the worker may have sent it
+--      and died before saving. Still right for the day, it is claimed again as before (Resend's
+--      idempotency key stops a double). Everything else is unchanged.
 --   4. authz.customer_trip_reminders (replaces 20261205000130:195, same signature): queues from 10:00 to
 --      20:59 India time only. Its result gains "missed": after 20:59, confirmed trips that start in 1 or
 --      3 days, with a trip reminder switch On and no reminder row. Counted only; nothing is sent late.
+--      "missed" is a snapshot that every run from 21:00 repeats, and it also counts trips confirmed
+--      after 21:00. Read one run of an evening; never add runs together.
 --
 -- No customer wording changes. Both bodies are the newest definitions; changed lines are marked
 -- "P0 (20270103000200)". create or replace keeps owner and grants.
@@ -27,7 +32,9 @@
 -- fails to load once such a row exists. The generated types do not change (public signatures are the same).
 --
 -- Undo (forward-only): a NEW migration that restores the two older bodies named above. The extra skip
--- reason and the helper can stay; the reason must stay while a 'too_late' row exists.
+-- reason and the helper can stay; the reason must stay while a 'too_late' row exists. Do not go back to
+-- an older deployment that does not know 'too_late' while such a row exists: the message card of its
+-- Deal would not load.
 
 begin;
 set local lock_timeout = '15s';
@@ -97,7 +104,12 @@ begin
     -- reached the customer (the worker died after sending): unknown, never sent
     -- again by itself (alert; staff check and may Send again). An e-mail is
     -- claimed again: Resend's idempotency key (the message id) stops a double.
-    if v_msg.status = 'sending' and v_msg.channel = 'whatsapp' then
+    -- P0 (20270103000200): the same for an e-mail trip reminder that is no longer right for the day: it
+    -- is not claimed again, and "skipped" would be untrue, because the worker may have sent it.
+    if v_msg.status = 'sending'
+       and (v_msg.channel = 'whatsapp'
+            or (v_msg.message_type = 'trip_reminder'
+                and not authz.cmsg_reminder_day_ok(v_msg.deal_id, v_msg.event_key, now() + make_interval(secs => p_lease_seconds)))) then
       update public.customer_messages m
       set status = 'unknown', failed_at = now(), last_error_code = 'unknown_outcome', lease_owner = null, lease_until = null
       where m.id = v_msg.id;

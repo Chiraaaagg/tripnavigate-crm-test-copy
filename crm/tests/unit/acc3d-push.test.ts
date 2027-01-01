@@ -76,7 +76,7 @@ describe('8.6 Release A kinds: text, links, tone', () => {
     for (const s of ['approved', 'returned', 'undone']) {
       expect(t('write_off_decided', { refNo: 'WO-2026-000001', status: s })).toBe(`Write-off WO-2026-000001 on BX-1234 ${s}`);
     }
-    expect(t('message_failed')).toBe('BX-1234: a customer message was not sent.');
+    expect(t('message_failed')).toBe('BX-1234: a customer message may not have gone out. Check it.');
     expect(t('whatsapp_stopped')).toBe('BX-1234: the customer stopped WhatsApp messages');
     expect(t('boarding_pass_due')).toBe('BX-1234: boarding pass due. Flight is within 24 hours.');
     expect(t('timer_stalled')).toBe('Background jobs are late. Check the timer.');

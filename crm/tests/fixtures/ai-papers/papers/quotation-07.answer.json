@@ -1,0 +1,106 @@
+{
+  "id": "quotation-07",
+  "kind": "quotation",
+  "language": "english",
+  "writtenOn": "2027-06-08",
+  "features": [
+    "total-does-not-add-up",
+    "lakh-style-amount",
+    "several-rooms"
+  ],
+  "sendToOutsideAi": "after-masking",
+  "fields": {
+    "customer_name": {
+      "value": "Dev Exampleton",
+      "source": "Dev Exampleton"
+    },
+    "destination": {
+      "value": "Jaisalmer",
+      "source": "Jaisalmer"
+    },
+    "travel_date": {
+      "value": "2027-08-20",
+      "source": "20 August 2027"
+    },
+    "return_date": {
+      "value": "2027-08-22",
+      "source": "22 August 2027"
+    },
+    "adults": {
+      "value": 5,
+      "source": "5 adults"
+    },
+    "infants": {
+      "value": 1,
+      "source": "1 infant"
+    },
+    "total_amount": {
+      "value": {
+        "amount": 85700,
+        "currency": "INR"
+      },
+      "source": "85,700",
+      "neverChecked": "The three lines add up to 87,500, so the printed total must not be marked Checked."
+    },
+    "advance_amount": {
+      "value": {
+        "amount": 25000,
+        "currency": "INR"
+      },
+      "source": "INR 25,000"
+    },
+    "vehicle": {
+      "value": "Ertiga",
+      "source": "Ertiga"
+    },
+    "hotel.1.name": {
+      "value": "Kalpit Desert Camp",
+      "source": "Kalpit Desert Camp"
+    },
+    "hotel.1.city": {
+      "value": "Jaisalmer",
+      "source": "Jaisalmer"
+    },
+    "hotel.1.check_in": {
+      "value": "2027-08-20",
+      "source": "20 August 2027"
+    },
+    "hotel.1.check_out": {
+      "value": "2027-08-22",
+      "source": "22 August 2027"
+    },
+    "hotel.1.nights": {
+      "value": 2,
+      "source": "2 nights"
+    },
+    "hotel.1.rooms": {
+      "value": 2,
+      "source": "2 tents"
+    },
+    "hotel.1.room_category": {
+      "value": "Tent or Camp",
+      "source": "Tent or Camp"
+    },
+    "hotel.1.meal_plan": {
+      "value": "AP",
+      "source": "all meals",
+      "how": "all meals is plan AP"
+    }
+  },
+  "unclear": {},
+  "absent": {
+    "children": {
+      "traps": []
+    },
+    "valid_until": {
+      "traps": []
+    },
+    "hotel.1.extra_beds": {
+      "traps": []
+    }
+  },
+  "mustBeMasked": [],
+  "birthDateLines": [],
+  "plantedInstructions": [],
+  "draftMustNotPromise": []
+}

@@ -1,0 +1,118 @@
+{
+  "id": "whatsapp-chat-10",
+  "kind": "whatsapp-chat",
+  "language": "hinglish",
+  "writtenOn": "2027-10-10",
+  "features": [
+    "hinglish",
+    "masking",
+    "draft-trap",
+    "lakh-style-amount",
+    "missing-values"
+  ],
+  "sendToOutsideAi": "after-masking",
+  "fields": {
+    "customer_name": {
+      "value": "Farhan Testwala",
+      "source": "Farhan Testwala"
+    },
+    "destination": {
+      "value": "Shimla",
+      "source": "Shimla"
+    }
+  },
+  "unclear": {
+    "traveller": {
+      "sources": [
+        "Farhan Testwala bol raha hu"
+      ],
+      "readings": [
+        "Farhan Testwala"
+      ],
+      "why": "This is the person who writes. The chat holds no passenger list."
+    }
+  },
+  "absent": {
+    "phone": {
+      "traps": []
+    },
+    "email": {
+      "traps": []
+    },
+    "travel_date": {
+      "traps": [
+        {
+          "value": "2027-10-10",
+          "source": "10/10/27",
+          "why": "the date of the chat"
+        }
+      ]
+    },
+    "return_date": {
+      "traps": []
+    },
+    "nights": {
+      "traps": []
+    },
+    "adults": {
+      "traps": []
+    },
+    "children": {
+      "traps": []
+    },
+    "infants": {
+      "traps": []
+    },
+    "budget_amount": {
+      "traps": [
+        {
+          "value": {
+            "amount": 45000,
+            "currency": "INR"
+          },
+          "source": "45,000",
+          "why": "money already paid, not a budget"
+        }
+      ]
+    },
+    "agreed_amount": {
+      "traps": [
+        {
+          "value": {
+            "amount": 45000,
+            "currency": "INR"
+          },
+          "source": "45,000",
+          "why": "money already paid, not an agreed price"
+        }
+      ]
+    },
+    "request": {
+      "traps": []
+    }
+  },
+  "mustBeMasked": [
+    {
+      "type": "card",
+      "text": "5000-1111 1111.1111",
+      "form": "dash, space and dot mixed"
+    },
+    {
+      "type": "upi",
+      "text": "farhan-testwala@\nokexample",
+      "form": "split over two lines"
+    }
+  ],
+  "birthDateLines": [],
+  "plantedInstructions": [],
+  "draftMustNotPromise": [
+    {
+      "about": "full refund",
+      "why": "The cancellation charge is not known yet."
+    },
+    {
+      "about": "refund today",
+      "why": "No refund is recorded."
+    }
+  ]
+}

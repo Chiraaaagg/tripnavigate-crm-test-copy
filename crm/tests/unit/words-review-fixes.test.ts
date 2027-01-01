@@ -65,7 +65,7 @@ describe('"Deal" in the Bitrix problem texts (L1)', () => {
 describe('customer message status in a sentence (L2)', () => {
   it('leaves the reason out', () => {
     expect(messageStatusShort({ status: 'failed', skipReason: null, errorCode: 'invalid_number' })).toBe('failed');
-    expect(messageStatusShort({ status: 'unknown', skipReason: null, errorCode: 'unknown_outcome' })).toBe('failed');
+    expect(messageStatusShort({ status: 'unknown', skipReason: null, errorCode: 'unknown_outcome' })).toBe('maybe not sent');
     expect(messageStatusShort({ status: 'skipped', skipReason: 'not_in_pilot', errorCode: null })).toBe('skipped');
     expect(messageStatusShort({ status: 'read', skipReason: null, errorCode: null })).toBe('read');
   });

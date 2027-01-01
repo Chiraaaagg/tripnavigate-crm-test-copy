@@ -3933,13 +3933,13 @@ isOneToOne: false
                   ]
                 },"integration_sync_schedule": {
                   Row: {
-                    "enabled": boolean,"id": boolean,"inbox_retention_days": number | null,"interval_seconds": number,"kick_enabled": boolean,"last_dispatched_at": string | null,"last_request_id": number | null,"log_retention_days": number,"updated_at": string
+                    "enabled": boolean,"id": boolean,"inbox_retention_days": number | null,"interval_seconds": number,"kick_enabled": boolean,"last_dispatched_at": string | null,"last_request_id": number | null,"log_retention_days": number,"parked_recheck_at": string | null,"updated_at": string
                   }
                   Insert: {
-                    "enabled"?: boolean,"id"?: boolean,"inbox_retention_days"?: number | null,"interval_seconds"?: number,"kick_enabled"?: boolean,"last_dispatched_at"?: string | null,"last_request_id"?: number | null,"log_retention_days"?: number,"updated_at"?: string
+                    "enabled"?: boolean,"id"?: boolean,"inbox_retention_days"?: number | null,"interval_seconds"?: number,"kick_enabled"?: boolean,"last_dispatched_at"?: string | null,"last_request_id"?: number | null,"log_retention_days"?: number,"parked_recheck_at"?: string | null,"updated_at"?: string
                   }
                   Update: {
-                    "enabled"?: boolean,"id"?: boolean,"inbox_retention_days"?: number | null,"interval_seconds"?: number,"kick_enabled"?: boolean,"last_dispatched_at"?: string | null,"last_request_id"?: number | null,"log_retention_days"?: number,"updated_at"?: string
+                    "enabled"?: boolean,"id"?: boolean,"inbox_retention_days"?: number | null,"interval_seconds"?: number,"kick_enabled"?: boolean,"last_dispatched_at"?: string | null,"last_request_id"?: number | null,"log_retention_days"?: number,"parked_recheck_at"?: string | null,"updated_at"?: string
                   }
                   Relationships: [
 
@@ -7108,13 +7108,13 @@ isOneToOne: false
                   ]
                 },"timer_settings": {
                   Row: {
-                    "enabled": boolean,"id": boolean,"last_dispatched_at": string | null,"last_ok_at": string | null,"last_request_id": number | null,"updated_at": string,"updated_by": string | null
+                    "enabled": boolean,"enabled_at": string | null,"id": boolean,"last_dispatched_at": string | null,"last_ok_at": string | null,"last_request_id": number | null,"updated_at": string,"updated_by": string | null
                   }
                   Insert: {
-                    "enabled"?: boolean,"id"?: boolean,"last_dispatched_at"?: string | null,"last_ok_at"?: string | null,"last_request_id"?: number | null,"updated_at"?: string,"updated_by"?: string | null
+                    "enabled"?: boolean,"enabled_at"?: string | null,"id"?: boolean,"last_dispatched_at"?: string | null,"last_ok_at"?: string | null,"last_request_id"?: number | null,"updated_at"?: string,"updated_by"?: string | null
                   }
                   Update: {
-                    "enabled"?: boolean,"id"?: boolean,"last_dispatched_at"?: string | null,"last_ok_at"?: string | null,"last_request_id"?: number | null,"updated_at"?: string,"updated_by"?: string | null
+                    "enabled"?: boolean,"enabled_at"?: string | null,"id"?: boolean,"last_dispatched_at"?: string | null,"last_ok_at"?: string | null,"last_request_id"?: number | null,"updated_at"?: string,"updated_by"?: string | null
                   }
                   Relationships: [
                     {
@@ -7722,6 +7722,9 @@ isOneToOne: false
                            },
 "admin_set_timer_enabled":
 { Args: { "p_enabled": boolean,"p_reason": string }; Returns: Json
+                           },
+"admin_set_timer_task_enabled":
+{ Args: { "p_enabled": boolean,"p_name": string,"p_reason": string }; Returns: Json
                            },
 "admin_set_whatsapp_template_status":
 { Args: { "p_entity": string,"p_reason": string,"p_status": string,"p_template_code": string }; Returns: Json

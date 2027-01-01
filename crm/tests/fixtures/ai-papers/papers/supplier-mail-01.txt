@@ -1,0 +1,19 @@
+From: reservations@specimen-hills.example
+To: purchase@trip-example.example
+Subject: Re: Hold request, Tara Exampleton, ref TN-TEST-118
+Date: 8 May 2027
+
+Hello team,
+
+We are holding 2 rooms for Tara Exampleton at Specimen Hills Resort.
+Check in 18 June 2027, check out 21 June 2027.
+Net rate for the full stay is INR 31,500 including tax.
+Please confirm by 12 May 2027, 6 PM. After that the rooms are released.
+
+Regards,
+Reservations
+Specimen Hills Resort, Munnar
+
+> On 5 May 2027 you wrote:
+> Your first rate of INR 36,000 is too high for 2 rooms.
+> Can you hold till 15 May 2027?

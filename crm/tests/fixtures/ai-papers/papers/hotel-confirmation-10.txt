@@ -1,0 +1,25 @@
+Hotel Beispiel am See
+Zurich (sample property)
+
+BESTÄTIGUNG / CONFIRMATION
+No. HBS-TEST-12-07
+28.04.2027
+
+Anreise / Arrival: 31.05.2027
+Abreise / Departure: 04.06.2027
+Nächte / Nights: 4
+
+Zimmer / Rooms
+  2 x Standard, Frühstück / breakfast
+  1 x Suite, Halbpension / half board
+
+Rooming list
+  Room 1: Tara Misaal, Aarav Misaal
+  Room 2: Lakshmi Misaal
+  Room 3: Harpreet Misaal, Zoya Misaal (child)
+
+Lead guest: Tara Misaal
+
+Total: EUR 2.450,00
+Status: bestätigt / confirmed
+Each guest shows a passport at check-in. Indian Aadhaar cards are not accepted as ID.

@@ -48,7 +48,7 @@ describe('customer message status words', () => {
     expect(messageStatusWord(row({ status: 'delivered' })).label).toBe('Delivered');
     expect(messageStatusWord(row({ status: 'read' })).label).toBe('Read');
     // Addendum L11: no answer from the provider; never retried by itself.
-    expect(messageStatusWord(row({ status: 'unknown', errorCode: 'unknown_outcome' }))).toEqual({ label: 'Failed · check before resending', tone: 'danger' });
+    expect(messageStatusWord(row({ status: 'unknown', errorCode: 'unknown_outcome' }))).toEqual({ label: 'Maybe not sent · check before resending', tone: 'danger' });
   });
   it('adds the reason to failed, skipped and stopped', () => {
     expect(messageStatusWord(row({ status: 'failed', errorCode: 'invalid_number' })).label).toBe('Failed: the number is not on WhatsApp');

@@ -12,7 +12,9 @@ import { type DispatchDeps, dispatchCustomerMessages } from '@/modules/customer-
 
 const ID = '7a1b2c3d-0000-4000-8000-00000000c0de';
 const DEAL = 'd0000000-0000-4000-8000-000000000001';
-const WA = { messageId: ID, phoneNumber: '5000012345', templateName: 'tn_e_ticket_en_v1', languageCode: 'en' as const, bodyValues: ['A', 'B'] };
+/** Made up for each run, as in acc3-d-push-notices.test.ts. */
+const MOBILE = `60000${String(Math.floor(Math.random() * 100000)).padStart(5, '0')}`;
+const WA = { messageId: ID, phoneNumber: MOBILE, templateName: 'tn_e_ticket_en_v1', languageCode: 'en' as const, bodyValues: ['A', 'B'] };
 
 /** Answers with each status in turn (the last one repeats). */
 function answers(...statuses: number[]) {
@@ -55,7 +57,7 @@ describe('what the sender records', () => {
     const deps: DispatchDeps = {
       worker: 'unit-worker',
       claim: async () => [{
-        id: ID, channel: 'whatsapp', type: 'e_ticket', language: 'en', templateCode: 'tn_e_ticket_en_v1', dealId: DEAL, to: '5000012345', replyTo: null,
+        id: ID, channel: 'whatsapp', type: 'e_ticket', language: 'en', templateCode: 'tn_e_ticket_en_v1', dealId: DEAL, to: MOBILE, replyTo: null,
         params: { customerName: 'Synthetic Customer', dealReference: 'SYN-DEL-001' },
         attachment: { source: 'department_evidence', id: ID, bucket: 'department-evidence', objectPath: 'e/t/x', fileName: 'ticket.pdf', mime: 'application/pdf' },
       }],

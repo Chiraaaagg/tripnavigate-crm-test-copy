@@ -221,7 +221,7 @@ describe('more parked Deals than one batch', () => {
       expect(audit!.details).toEqual({ bitrixUserId: 777, parkedDealsToCheck: 160 });
 
       const runs = await runPass(bitrix);
-      expect(runs.map((r) => r.length)).toEqual([50, 50, 50, 10, 0]); // 160 / 50, then one run that finds nothing
+      expect(runs.map((r) => r.length)).toEqual([50, 50, 50, 10]); // 160 / 50
       expect(runs.flat().sort((a, b) => a - b)).toEqual([...others, ...mine]); // each Deal once
       expect(await stored(mine)).toEqual(mine);
       expect(await stored(others)).toEqual([]);
@@ -252,7 +252,7 @@ describe('more parked Deals than one batch', () => {
       await relink(778, U.salesDelhiA);
       const runs = await runPass(bitrix);
       expect(runs[0]).toEqual([...second.slice(40), ...rest]); // not tried yet, before the 40 tried minutes ago
-      expect(runs.map((r) => r.length)).toEqual([50, 40, 0]);
+      expect(runs.map((r) => r.length)).toEqual([50, 40]);
       expect(await stored([...first, ...second, ...rest])).toEqual([...first, ...second]);
     });
   });
@@ -287,6 +287,131 @@ describe('the rest of the queue', () => {
     });
   });
 
+  it('an event that joins a re-queued Deal moves that Deal out of the last group', async () => {
+    await scenario(async () => {
+      await park(new Map(range(7000, 40).map((id) => [id, 778] as const)));
+      await relink(777);
+      await later(5);
+      await requeue();
+      expect(await event(7039)).toMatchObject({ duplicate: true }); // joins the waiting row
+      await event(8001);
+      const ids = (await claim()).map((i) => Number(i.sourceDealId));
+      expect(ids).toHaveLength(BATCH);
+      expect(ids).toEqual(expect.arrayContaining([7039, 8001]));
+    });
+  });
+
+  it('a pass marks its rows differently from staff "Try again"', async () => {
+    await scenario(async () => {
+      await park(new Map([[7001, 778], [7002, 778]]));
+      await relink(777);
+      const id = await owner<string>('select id as r from public.integration_inbox where source_deal_id = 7002');
+      await run(ADMIN, 'select public.integration_retry_inbox($1) as r', [id]);
+      await later(5);
+      await requeue();
+      expect(
+        await db.query('select source_deal_id::int as id, origin, reason_code from public.integration_inbox where source_deal_id in (7001, 7002) order by 1'),
+      ).toEqual([
+        { id: 7001, origin: 'reconcile', reason_code: 'unmapped_owner' },
+        { id: 7002, origin: 'manual_retry', reason_code: null },
+      ]);
+    });
+  });
+
+  it('a newer row that failed for good does not hide the parked Deal, and is itself never tried again', async () => {
+    await scenario(async () => {
+      const bitrix: Bitrix = new Map([[7001, 777], [7002, 778], [7003, 777]]);
+      await park(new Map([[7001, 777], [7002, 778]]));
+      for (const id of [7001, 7002, 7003]) await event(id); // 7003 was never parked
+      for (const item of await claim()) {
+        await run(SVC, `select public.integration_fail_inbox($1, $2, 'provider_bad_response', false) as r`, [item.inboxId, item.lockToken]);
+      }
+      await relink(777);
+      const runs = await runPass(bitrix);
+      expect(runs.flat()).toEqual([7001, 7002]); // once each
+      expect(await stored([7001, 7002, 7003])).toEqual([7001]);
+      expect(await inbox(7002)).toEqual([
+        { status: 'needs_review', reason_code: 'unmapped_owner', attempts: 1 },
+        { status: 'dead_letter', reason_code: null, attempts: 1 },
+      ]);
+      expect(await inbox(7003)).toEqual([{ status: 'dead_letter', reason_code: null, attempts: 1 }]);
+    });
+  });
+
+  it('a row that waits for its next try does not keep the request alive', async () => {
+    await scenario(async () => {
+      const bitrix: Bitrix = new Map([[7001, 777]]);
+      await park(bitrix);
+      await relink(777);
+      await event(8001);
+      const [item] = await claim();
+      await run(SVC, `select public.integration_fail_inbox($1, $2, 'provider_timeout', true) as r`, [item!.inboxId, item!.lockToken]);
+      await db.query(`update public.integration_inbox set next_attempt_at = now() + interval '1 day' where source_deal_id = 8001`);
+      await later(5);
+      expect(await requeue()).toBe(1);
+      await drain(bitrix);
+      await later(5);
+      await requeue();
+      expect(await asked()).toBeNull();
+      expect(await inbox(8001)).toMatchObject([{ status: 'failed' }]);
+    });
+  });
+
+  it('a parked Deal whose own event row still waits for a try keeps the request alive until that row is settled', async () => {
+    await scenario(async () => {
+      const bitrix: Bitrix = new Map([[7001, 777], [7002, 778]]);
+      await park(bitrix);
+      await relink(777);
+      await event(7001);
+      // Bitrix does not answer for 7001: its event row uses up all its tries, one per hour here.
+      let tries = 0;
+      while ((await inbox(7001))[1]!.status !== 'dead_letter') {
+        if (tries >= 8) throw new Error('the tries do not end');
+        const items = await claim();
+        for (const other of items.filter((i) => i.sourceDealId !== '7001')) await apply(other, 778);
+        const item = items.find((i) => i.sourceDealId === '7001')!;
+        await run(SVC, `select public.integration_fail_inbox($1, $2, 'provider_timeout', true) as r`, [item.inboxId, item.lockToken]);
+        tries += 1;
+        if (tries === 8) break; // all used
+        await later(5);
+        await requeue();
+        if (tries === 1) expect(await inbox(7002)).toMatchObject([{ status: 'pending' }]); // the others go on
+        expect((await inbox(7001))[0], `after try ${tries}`).toMatchObject({ status: 'needs_review' });
+        expect(await asked(), `after try ${tries}`).not.toBeNull();
+        await later(60);
+      }
+      expect(tries).toBe(8);
+      expect(await inbox(7001)).toMatchObject([{ status: 'needs_review' }, { status: 'dead_letter', attempts: 8 }]);
+      const runs = await runPass(bitrix); // ends, and only now reads the parked row
+      expect(runs).toEqual([[7001]]);
+      expect(await stored([7001, 7002])).toEqual([7001]);
+    });
+  });
+
+  it('a parked Deal with an older open row is not re-queued beside it', async () => {
+    await scenario(async () => {
+      const bitrix: Bitrix = new Map([[7001, 777]]);
+      await event(7001);
+      const [older] = await claim();
+      await run(SVC, `select public.integration_fail_inbox($1, $2, 'provider_timeout', true) as r`, [older!.inboxId, older!.lockToken]);
+      await db.query(`update public.integration_inbox set next_attempt_at = now() + interval '1 day' where source_deal_id = 7001`);
+      await later(1);
+      await event(7001);
+      await drain(bitrix); // the newer event parks
+      await relink(777);
+      await later(5);
+      expect(await requeue()).toBe(0);
+      expect(await inbox(7001)).toMatchObject([{ status: 'failed' }, { status: 'needs_review', reason_code: 'unmapped_owner' }]);
+      expect(await asked()).not.toBeNull();
+      // The older row is read at last: the parked row is then checked once, and the pass ends.
+      await later(24 * 60);
+      await drain(bitrix);
+      expect(await stored([7001])).toEqual([7001]);
+      await runPass(bitrix);
+      expect((await inbox(7001)).map((i) => i.status)).not.toContain('needs_review');
+    });
+  });
+
   it('a Deal with an open or a newer row is left alone; other review reasons are never re-queued', async () => {
     await scenario(async () => {
       const bitrix: Bitrix = new Map([7001, 7002, 7003].map((id) => [id, 778] as const));
@@ -314,7 +439,7 @@ describe('the rest of the queue', () => {
       await later(5);
       expect(await requeue()).toBe(1);
       const [item] = await claim();
-      expect(item).toMatchObject({ sourceId: '7001', attempts: 1, origin: 'manual_retry' });
+      expect(item).toMatchObject({ sourceId: '7001', attempts: 1, origin: 'reconcile' });
       await run(SVC, `select public.integration_fail_inbox($1, $2, 'provider_bad_response', false) as r`, [item!.inboxId, item!.lockToken]);
       expect(await inbox(7001)).toMatchObject([{ status: 'dead_letter', attempts: 1 }]);
       await later(5);
@@ -346,6 +471,37 @@ describe('the rest of the queue', () => {
   });
 });
 
+describe('speed', () => {
+  it('finds the parked Deals among 27,000 rows within 2 seconds, without planner statistics', async () => {
+    await scenario(async () => {
+      // 5,400 Deals with 5 rows each; the newest row of 1,191 of them is parked.
+      await db.query(
+        `insert into public.integration_inbox (portal_member_id, source_object, event_type, source_deal_id, source_ts, dedupe_key, status, reason_code,
+           received_at, processed_at, updated_at, next_attempt_at)
+         select $1, 'deal', 'ONCRMDEALUPDATE', 1000000 + d, 1700000000 + n, encode(sha256(convert_to('p0-speed-' || d || '-' || n, 'UTF8')), 'hex'),
+           case when d <= 1191 then 'needs_review' else 'processed' end, case when d <= 1191 then 'unmapped_owner' end,
+           t.at, t.at, t.at, null
+         from generate_series(1, 5400) d, generate_series(1, 5) n, lateral (select now() - make_interval(days => 40 - n) as at) t`,
+        [MEMBER],
+      );
+      const timed = async () => {
+        const start = performance.now();
+        expect(await owner('select count(*)::int as r from authz.parked_owner_deals($1)', [MEMBER])).toBe(1191); // the 50 in the queue again still count (waiting)
+        return Math.round(performance.now() - start);
+      };
+      const without = await timed();
+      await db.query('select authz.request_parked_deals_recheck()');
+      await later(5);
+      const start = performance.now();
+      expect(await requeue()).toBe(OPEN_LIMIT);
+      const handOver = Math.round(performance.now() - start);
+      await db.exec('analyze public.integration_inbox');
+      const withStatistics = await timed();
+      expect(Math.max(without, withStatistics, handOver)).toBeLessThan(2000);
+    });
+  });
+});
+
 describe('who starts a pass', () => {
   const salesRole = (status: string) =>
     db.query(
@@ -371,6 +527,36 @@ describe('who starts a pass', () => {
       expect(audit!.details).toEqual({ bitrixUserId: 777, cause: 'sales_role_active', parkedDealsToCheck: 1 });
       await runPass(bitrix);
       expect(await stored([7001])).toEqual([7001]);
+    });
+  });
+
+  it('linking a pair that is already linked asks for no pass; the owner can ask for one by SQL', async () => {
+    await scenario(async () => {
+      const bitrix: Bitrix = new Map([[7001, 777]]);
+      await park(bitrix);
+      await relink(777);
+      await db.query('update public.integration_sync_schedule set parked_recheck_at = null');
+      await link(U.salesDelhiB, 777);
+      expect(await asked()).toBeNull();
+      const links = await db.query<{ details: Record<string, unknown> }>(
+        `select details from public.audit_events where action = 'integration.bitrix_user_linked' and target_id = $1 order by id`,
+        [U.salesDelhiB],
+      );
+      // The second row is what every link command wrote before this change.
+      expect(links.slice(-2).map((l) => l.details)).toEqual([{ bitrixUserId: 777, parkedDealsToCheck: 1 }, { bitrixUserId: 777 }]);
+
+      await db.query('select authz.request_parked_deals_recheck()');
+      await runPass(bitrix);
+      expect(await stored([7001])).toEqual([7001]);
+    });
+  });
+
+  it('a save of a linked person that changes neither status, role nor branch starts nothing', async () => {
+    await scenario(async () => {
+      await relink(777);
+      await db.query('update public.integration_sync_schedule set parked_recheck_at = null');
+      await salesRole('active');
+      expect(await asked()).toBeNull();
     });
   });
 
@@ -412,18 +598,19 @@ describe('the migration', () => {
     }
   });
 
-  it('keeps who may call the three replaced functions', async () => {
+  it('keeps who may call the four replaced functions', async () => {
     const may = (role: string, f: string) => owner<boolean>('select has_function_privilege($1, $2, $3) as r', [role, f, 'execute']);
     for (const [f, allowed] of [
       ['public.integration_claim_inbox(integer, integer)', ['service_role']],
       ['public.integration_link_bitrix_user(uuid, bigint)', ['authenticated']],
+      ['public.integration_record_bitrix_event(text, text, bigint, bigint)', ['service_role']],
       ['authz.run_scheduled_bitrix_sync()', []],
     ] as Array<[string, string[]]>) {
       for (const role of ['anon', 'authenticated', 'service_role']) expect(await may(role, f), `${role} ${f}`).toBe(allowed.includes(role));
     }
   });
 
-  it('changes only the marked lines of the three functions', () => {
+  it('changes only the marked lines of the four functions', () => {
     const files = migrationFiles();
     const at = files.findIndex((f) => basename(f) === '20270103000300_p0_relink_requeue.sql');
     const bodyOf = (sql: string, name: string) => {
@@ -435,7 +622,7 @@ describe('the migration', () => {
       return sql.slice(open, sql.indexOf(quote, open)).split('\n').map((l) => l.trim());
     };
     const now = readFileSync(files[at]!, 'utf8');
-    for (const name of ['public.integration_claim_inbox', 'public.integration_link_bitrix_user', 'authz.run_scheduled_bitrix_sync']) {
+    for (const name of ['public.integration_claim_inbox', 'public.integration_link_bitrix_user', 'public.integration_record_bitrix_event', 'authz.run_scheduled_bitrix_sync']) {
       const older = files.slice(0, at).map((f) => bodyOf(readFileSync(f, 'utf8'), name)).filter((b) => b !== null).at(-1)!;
       const newer = bodyOf(now, name)!;
       // Every old line is still there, in order, except the order line and the audit line, which were extended.
@@ -444,6 +631,7 @@ describe('the migration', () => {
         {
           'public.integration_claim_inbox': ['order by coalesce(i.next_attempt_at, i.received_at), i.received_at, i.source_deal_id'],
           'public.integration_link_bitrix_user': [`'staff_profile', p_staff_user_id, null, jsonb_build_object('bitrixUserId', p_bitrix_user_id));`],
+          'public.integration_record_bitrix_event': [],
           'authz.run_scheduled_bitrix_sync': [],
         }[name],
       );

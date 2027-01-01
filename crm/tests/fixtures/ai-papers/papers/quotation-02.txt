@@ -1,0 +1,20 @@
+Trip Example Travels
+Kerala holiday for Ms. Kavita Udaharan and family
+Quote date: 20 Feb 2027
+
+Party: 4 adults
+Dates: 10 April 2027 to 14 April 2027
+
+Day wise stay
+  Munnar      Specimen Hills Resort     10 Apr to 12 Apr   2 nights   2 rooms   Premium     MAP
+  Thekkady    Hotel Misaal Spice        12 Apr to 13 Apr   1 night    2 rooms   Deluxe      CP
+  Alleppey    Kalpit Houseboats         13 Apr to 14 Apr   1 night    2 rooms   Standard    AP
+
+Cab: one Innova for the whole trip
+
+Price
+  Land package total        Rs. 1,85,000
+  Return flights            Rs. 77,400
+  Grand total               Rs. 2,62,400
+
+Pay 40% to confirm. Balance 15 days before travel.

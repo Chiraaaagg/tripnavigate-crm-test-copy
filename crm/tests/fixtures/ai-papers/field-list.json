@@ -1,0 +1,478 @@
+{
+  "about": "The fields a reader is asked for, per kind of paper. Every answer file covers every field of its kind once: in fields, in unclear or in absent.",
+  "kinds": {
+    "quotation": {
+      "fields": {
+        "customer_name": {
+          "type": "text",
+          "means": "The customer the price is for, without Mr, Ms or ji"
+        },
+        "destination": {
+          "type": "text",
+          "means": "The place or region of the trip"
+        },
+        "travel_date": {
+          "type": "date",
+          "means": "First day of the trip"
+        },
+        "return_date": {
+          "type": "date",
+          "means": "Last day of the trip, if the paper gives one"
+        },
+        "adults": {
+          "type": "number",
+          "means": "Adults, as written"
+        },
+        "children": {
+          "type": "number",
+          "means": "Children, as written"
+        },
+        "infants": {
+          "type": "number",
+          "means": "Infants, as written"
+        },
+        "total_amount": {
+          "type": "amount",
+          "means": "The full price the customer pays for everything quoted"
+        },
+        "advance_amount": {
+          "type": "amount",
+          "means": "The first payment asked for, if written as an amount"
+        },
+        "valid_until": {
+          "type": "date",
+          "means": "Last day of the price, if written as a date"
+        },
+        "vehicle": {
+          "type": "text",
+          "means": "The car or cab named in the paper"
+        }
+      },
+      "groups": {
+        "hotel": {
+          "name": {
+            "type": "text",
+            "means": "Hotel name"
+          },
+          "city": {
+            "type": "text",
+            "means": "City or area of the hotel"
+          },
+          "check_in": {
+            "type": "date",
+            "means": "Check-in, only if the paper gives it for this hotel"
+          },
+          "check_out": {
+            "type": "date",
+            "means": "Check-out, only if the paper gives it for this hotel"
+          },
+          "nights": {
+            "type": "number",
+            "means": "Nights, as written"
+          },
+          "rooms": {
+            "type": "number",
+            "means": "Rooms of this category"
+          },
+          "room_category": {
+            "type": "choice",
+            "means": "Room category, one of the eight in the booking form",
+            "choices": [
+              "Standard",
+              "Deluxe",
+              "Super Deluxe",
+              "Premium",
+              "Suite",
+              "Villa",
+              "Tent or Camp",
+              "Other"
+            ]
+          },
+          "meal_plan": {
+            "type": "choice",
+            "means": "Meal plan code: EP room only, CP breakfast, MAP breakfast and dinner, AP all meals, AI all inclusive",
+            "choices": [
+              "EP",
+              "CP",
+              "MAP",
+              "AP",
+              "AI"
+            ]
+          },
+          "extra_beds": {
+            "type": "number",
+            "means": "Extra beds, as written"
+          }
+        }
+      }
+    },
+    "hotel-confirmation": {
+      "fields": {
+        "hotel_name": {
+          "type": "text",
+          "means": "Hotel name"
+        },
+        "city": {
+          "type": "text",
+          "means": "City or area"
+        },
+        "confirmation_number": {
+          "type": "text",
+          "means": "The hotel's own number for a booking it confirms"
+        },
+        "guest_name": {
+          "type": "text",
+          "means": "Lead guest"
+        },
+        "check_in": {
+          "type": "date",
+          "means": "Check-in"
+        },
+        "check_out": {
+          "type": "date",
+          "means": "Check-out"
+        },
+        "nights": {
+          "type": "number",
+          "means": "Nights, as written"
+        },
+        "adults": {
+          "type": "number",
+          "means": "Adults, as written"
+        },
+        "children": {
+          "type": "number",
+          "means": "Children, as written"
+        },
+        "total_amount": {
+          "type": "amount",
+          "means": "What we pay the hotel for the stay, tax included"
+        },
+        "free_cancellation_until": {
+          "type": "date",
+          "means": "Last day to cancel free"
+        },
+        "booking_status": {
+          "type": "choice",
+          "means": "What the hotel says about the booking",
+          "choices": [
+            "confirmed",
+            "on_hold",
+            "not_confirmed",
+            "cancelled"
+          ]
+        }
+      },
+      "groups": {
+        "room": {
+          "category": {
+            "type": "choice",
+            "means": "Room category, one of the eight in the booking form",
+            "choices": [
+              "Standard",
+              "Deluxe",
+              "Super Deluxe",
+              "Premium",
+              "Suite",
+              "Villa",
+              "Tent or Camp",
+              "Other"
+            ]
+          },
+          "count": {
+            "type": "number",
+            "means": "Rooms of this category"
+          },
+          "meal_plan": {
+            "type": "choice",
+            "means": "Meal plan code: EP room only, CP breakfast, MAP breakfast and dinner, AP all meals, AI all inclusive",
+            "choices": [
+              "EP",
+              "CP",
+              "MAP",
+              "AP",
+              "AI"
+            ]
+          }
+        }
+      }
+    },
+    "e-ticket": {
+      "fields": {
+        "pnr": {
+          "type": "text",
+          "means": "Airline PNR"
+        },
+        "airline": {
+          "type": "text",
+          "means": "Airline name"
+        },
+        "issue_date": {
+          "type": "date",
+          "means": "Day the ticket was issued"
+        },
+        "total_amount": {
+          "type": "amount",
+          "means": "Total for all passengers, taxes included"
+        },
+        "checked_baggage": {
+          "type": "text",
+          "means": "Checked baggage, as written"
+        }
+      },
+      "groups": {
+        "flight": {
+          "number": {
+            "type": "text",
+            "means": "Flight number"
+          },
+          "from": {
+            "type": "text",
+            "means": "Airport code"
+          },
+          "to": {
+            "type": "text",
+            "means": "Airport code"
+          },
+          "departure_date": {
+            "type": "date",
+            "means": "Departure day"
+          },
+          "departure_time": {
+            "type": "time",
+            "means": "Departure, local time"
+          },
+          "arrival_date": {
+            "type": "date",
+            "means": "Arrival day, only if written"
+          },
+          "arrival_time": {
+            "type": "time",
+            "means": "Arrival, local time"
+          },
+          "cabin": {
+            "type": "choice",
+            "means": "Cabin",
+            "choices": [
+              "Economy",
+              "Premium Economy",
+              "Business",
+              "First"
+            ]
+          }
+        },
+        "traveller": {
+          "name": {
+            "type": "text",
+            "means": "First name then surname"
+          },
+          "type": {
+            "type": "choice",
+            "means": "Passenger type",
+            "choices": [
+              "adult",
+              "child",
+              "infant"
+            ]
+          },
+          "ticket_number": {
+            "type": "text",
+            "means": "Ticket number"
+          }
+        }
+      }
+    },
+    "supplier-mail": {
+      "fields": {
+        "supplier_name": {
+          "type": "text",
+          "means": "The company that wrote"
+        },
+        "our_reference": {
+          "type": "text",
+          "means": "Our own booking reference"
+        },
+        "confirmation_number": {
+          "type": "text",
+          "means": "The supplier's number for a booking it confirms"
+        },
+        "guest_name": {
+          "type": "text",
+          "means": "Lead guest"
+        },
+        "hotel_name": {
+          "type": "text",
+          "means": "Hotel, if the mail is about one"
+        },
+        "check_in": {
+          "type": "date",
+          "means": "Hotel check-in"
+        },
+        "check_out": {
+          "type": "date",
+          "means": "Hotel check-out"
+        },
+        "rooms": {
+          "type": "number",
+          "means": "Rooms, as written"
+        },
+        "net_amount": {
+          "type": "amount",
+          "means": "What we pay the supplier in total. Cost side only: Sales never sees it"
+        },
+        "hold_until": {
+          "type": "date",
+          "means": "Last day of the hold or offer"
+        },
+        "hold_until_time": {
+          "type": "time",
+          "means": "Time of day the hold or offer ends"
+        },
+        "payment_due": {
+          "type": "date",
+          "means": "Day our payment is due"
+        },
+        "free_cancellation_until": {
+          "type": "date",
+          "means": "Last day to cancel free"
+        },
+        "booking_status": {
+          "type": "choice",
+          "means": "What the supplier says about the booking",
+          "choices": [
+            "confirmed",
+            "on_hold",
+            "not_confirmed",
+            "cancelled"
+          ]
+        }
+      }
+    },
+    "whatsapp-chat": {
+      "fields": {
+        "customer_name": {
+          "type": "text",
+          "means": "The person who writes"
+        },
+        "phone": {
+          "type": "text",
+          "means": "Customer phone, as written"
+        },
+        "email": {
+          "type": "text",
+          "means": "Customer e-mail"
+        },
+        "destination": {
+          "type": "text",
+          "means": "Where the customer wants to go"
+        },
+        "travel_date": {
+          "type": "date",
+          "means": "First day, after any correction"
+        },
+        "return_date": {
+          "type": "date",
+          "means": "Last day, after any correction"
+        },
+        "nights": {
+          "type": "number",
+          "means": "Nights, as written"
+        },
+        "adults": {
+          "type": "number",
+          "means": "Adults, as written"
+        },
+        "children": {
+          "type": "number",
+          "means": "Children, as written"
+        },
+        "infants": {
+          "type": "number",
+          "means": "Infants, as written"
+        },
+        "budget_amount": {
+          "type": "amount",
+          "means": "What the customer wants to spend"
+        },
+        "agreed_amount": {
+          "type": "amount",
+          "means": "The price both sides said yes to"
+        }
+      },
+      "groups": {
+        "traveller": {
+          "name": {
+            "type": "text",
+            "means": "A passenger named in the chat"
+          }
+        },
+        "request": {
+          "choice": {
+            "type": "choice",
+            "means": "Special request, one of the ten in the booking form",
+            "choices": [
+              "vegetarian_meals",
+              "jain_meals",
+              "wheelchair_help",
+              "honeymoon_decoration",
+              "early_check_in",
+              "late_check_out",
+              "adjoining_rooms",
+              "ground_floor_room",
+              "baby_cot",
+              "senior_citizen_help"
+            ]
+          }
+        }
+      }
+    },
+    "payment-note": {
+      "fields": {
+        "payer_name": {
+          "type": "text",
+          "means": "Who paid or will pay"
+        },
+        "amount": {
+          "type": "amount",
+          "means": "The amount of this one payment"
+        },
+        "payment_date": {
+          "type": "date",
+          "means": "Day the money was paid"
+        },
+        "payment_mode": {
+          "type": "choice",
+          "means": "How",
+          "choices": [
+            "bank_transfer",
+            "upi",
+            "card",
+            "cash",
+            "cheque"
+          ]
+        },
+        "payment_reference": {
+          "type": "text",
+          "means": "Reference, UTR, slip or cheque number"
+        },
+        "booking_reference": {
+          "type": "text",
+          "means": "Our own booking reference"
+        },
+        "payment_status": {
+          "type": "choice",
+          "means": "What the paper says happened. A reader never records money",
+          "choices": [
+            "paid",
+            "promised",
+            "not_cleared",
+            "failed"
+          ]
+        }
+      }
+    },
+    "identity-paper": {
+      "fields": {}
+    }
+  }
+}
