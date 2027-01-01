@@ -13,8 +13,8 @@
 --
 -- Nothing else depends on this file; it can go live or be undone alone.
 -- Undo (forward-only): a NEW migration with the body from the lines named above.
--- supabase/rollback/20261228000900_b1r2_rollback.sql still works after this file:
--- it puts back its own, older body.
+-- supabase/rollback/20261228000900_b1r2_rollback.sql puts back its own, older body (same
+-- answers, slower); its header names this file.
 
 begin;
 set local lock_timeout = '15s';

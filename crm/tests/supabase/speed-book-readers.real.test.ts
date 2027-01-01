@@ -219,17 +219,19 @@ async function timeWithKeptPlans(state: string): Promise<void> {
   }
 }
 
-/** The measured Deal (still empty), and 300 other Deals of several Sales people, each with a booking of two services and two travellers. */
+/** The measured Deal (still empty), and 300 other Deals of two Sales people in two branches, each with a booking of two services and two travellers. */
 async function makeDeals(): Promise<void> {
   const insertDeal = `insert into public.deals (legal_entity_id, branch_id, reference, title, owner_user_id)
     select b.legal_entity_id, b.id, 'SYN-SPDM-0001', 'Synthetic speed booking, measured', $1
     from public.branches b join public.legal_entities e on e.id = b.legal_entity_id
     where e.code = 'HOLIDAY_CHACHA' and b.code = 'DEL' returning id`;
   DEAL = (await owner<{ id: string }>(insertDeal, [OWNER.userId]))[0]!.id;
-  const people = [U.salesDelhiA, U.salesDelhiB, U.salesAhmedabad];
+  // Not Sales Ahmedabad: session-recovery.real.test.ts (T10) deactivates that person for the rest of the run,
+  // and a Deal owner needs a membership that is active. An owner may sit in another branch than the Deal.
+  const people = [U.salesDelhiA, U.salesDelhiB];
   await owner(
     `insert into public.deals (legal_entity_id, branch_id, reference, title, owner_user_id)
-     select b.legal_entity_id, b.id, 'SYN-SPDR-' || lpad(g::text, 4, '0'), 'Synthetic speed booking ' || g, ($2::uuid[])[1 + g % 3]
+     select b.legal_entity_id, b.id, 'SYN-SPDR-' || lpad(g::text, 4, '0'), 'Synthetic speed booking ' || g, ($2::uuid[])[1 + g % 2]
      from generate_series(1, $1::integer) g
      join public.branches b on b.code = case when g % 3 = 2 then 'AMD' else 'DEL' end
      join public.legal_entities e on e.id = b.legal_entity_id and e.code = 'HOLIDAY_CHACHA'`, [OTHER_DEALS, people]);
@@ -281,7 +283,7 @@ describe.skipIf(!url)('Book now readers: time now and with the earlier bodies (s
 
       const p = await h.readyPackage(OWNER, DEAL);
       for (const seq of [1, 2, 3, 4]) {
-        await h.saveIdentity(OWNER, DEAL, seq, 0, { ...IDENTITY, dateOfBirth: seq === 4 ? '2017-05-17' : IDENTITY.dateOfBirth, passportNumber: `Z${1_000_000 + seq}` });
+        await h.saveIdentity(OWNER, DEAL, seq, 0, { ...IDENTITY, dateOfBirth: seq === 4 ? '2017-05-17' : IDENTITY.dateOfBirth, passportNumber: `SYNPASS${seq}` });
       }
       await owner(`analyze public.deals, public.booking_versions, public.service_items, public.service_item_facts, public.deal_travellers,
         public.service_item_travellers, public.traveller_identities, public.traveller_id_proofs, public.booking_evidence`);

@@ -9,6 +9,10 @@
 --      each fix, apply or close each change) and check that none is left.
 --   2. Check that no migration after 20261228000700 replaces a function listed below; such a
 --      function needs its newer body here first.
+--      Since 1 January 2027 two do: 20270101000220 (public.intake_checklist, a faster body with the
+--      same answers) and 20270101000300 (authz.prune_machine_logs, which also cleans the Bitrix inbox).
+--      Put the 20270101000300 body of authz.prune_machine_logs in this file first. With the old body
+--      the inbox clean-up stops without any error.
 --   3. Copy this file into supabase/migrations with a version after the newest applied one,
 --      and apply it as a new migration. Nothing in this folder is applied by itself.
 --
