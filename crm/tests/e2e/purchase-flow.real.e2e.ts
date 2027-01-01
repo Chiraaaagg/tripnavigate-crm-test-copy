@@ -130,7 +130,7 @@ const FORBIDDEN: Array<{ what: string; patterns: RegExp[] }> = [
   { what: 'selling total', patterns: moneyPatterns(SELLING_PAISE) },
   { what: 'margin', patterns: moneyPatterns(MARGIN_PAISE) },
   { what: 'customer receipt amount', patterns: moneyPatterns(RECEIPT_PAISE) },
-  { what: 'customer money signal', patterns: [/customer money has not arrived/i, /ask for company funding/i] },
+  { what: 'customer money signal', patterns: [/customer money (has not arrived|not received)/i, /ask for company funding/i] },
 ];
 
 // ---------------------------------------------------------------------------

@@ -110,9 +110,9 @@ async function signInAndEnrol(context: BrowserContext, email: string): Promise<P
 }
 
 // Booking form (owner-approved preview, 22 October 2026): three steps on one screen; each step has a
-// screen-reader heading "Step n of 3: name"; the footer saves the changed parts and moves on.
+// screen-reader heading "Step n: name"; the footer saves the changed parts and moves on.
 const STEP_NAME = { travellers: 'Customer and passengers', stay: 'Trip and services', finish: 'Price and Bill To' } as const;
-const step = (page: Page, name: string) => page.getByRole('heading', { level: 2, name: new RegExp(`^Step \\d of 3: ${name.replace(/[&]/g, '\\$&')}$`) });
+const step = (page: Page, name: string) => page.getByRole('heading', { level: 2, name: new RegExp(`^Step \\d: ${name.replace(/[&]/g, '\\$&')}$`) });
 // Book now v2: the footer only moves between steps (the cards save themselves).
 const goToStep = async (page: Page, next: string) => {
   await page.getByRole('button', { name: next === STEP_NAME.stay ? 'Go to step 2' : 'Go to step 3' }).click();

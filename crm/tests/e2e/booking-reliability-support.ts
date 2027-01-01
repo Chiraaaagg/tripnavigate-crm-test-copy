@@ -202,12 +202,12 @@ interface ProblemRow {
 
 const SURFACES: Array<{ kind: string; text: string | RegExp }> = [
   { kind: 'area-could-not-be-shown', text: 'This area did not load' },
-  { kind: 'booking-did-not-load', text: 'The booking did not load' },
+  { kind: 'booking-did-not-load', text: /(The|Hotel|old and new) booking did not load/i },
   { kind: 'booking-did-not-load-title', text: 'Booking did not load' },
   { kind: 'page-did-not-load', text: 'This page did not load' },
   { kind: 'something-went-wrong', text: 'Something went wrong' },
   { kind: 'page-not-found', text: 'Page not found' },
-  { kind: 'unknown-outcome', text: /couldn.t confirm whether it worked|could not confirm whether|Save not confirmed|could not check if this was saved|check your last save/i },
+  { kind: 'unknown-outcome', text: /couldn.t confirm whether it worked|could not confirm whether|Save not confirmed|could not confirm this|could not check if this was saved|Result not known|check your last save/i },
 ];
 
 export class Recorder {

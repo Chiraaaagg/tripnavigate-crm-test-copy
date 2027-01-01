@@ -431,7 +431,7 @@ type Outcome = { visaTells: string[]; removed: string | null; names: string[]; o
 /**
  * The Deal page, the booking page, the Visa page and the Accounts page show the new list; no old name, passport or file is left on them.
  * The Visa page alone names the earlier passenger: in the sentences of `visaTells`, in the row it keeps, marked removed, and,
- * for a removed passenger, in the "Applicants" value and in the "Visa costs per traveller" row. An earlier name anywhere
+ * for a removed passenger, in the "Names on record" value and in the "Visa costs" row. An earlier name anywhere
  * else counts as left, and an earlier passport number or file name counts as left everywhere, in these places too.
  */
 async function newListEverywhere(browser: Parameters<typeof session>[0], dealId: string, visaTaskId: string, key: string, want: Outcome) {
@@ -452,8 +452,8 @@ async function newListEverywhere(browser: Parameters<typeof session>[0], dealId:
         ...(await main.getByRole('row').filter({ hasText: VISA_APPLICANT_WORD.removed }).allTextContents()),
       ];
       if (want.removed) {
-        // The "Applicants" value and the costs row of a removed passenger: both screens are unchanged by this release.
-        const applicants = main.locator('dl > div').filter({ has: page.locator('dt', { hasText: /^Passengers$/ }) }).locator('dd');
+        // The "Names on record" value and the costs row of a removed passenger: both keep everybody who had an application here.
+        const applicants = main.locator('dl > div').filter({ has: page.locator('dt', { hasText: /^Names on record$/ }) }).locator('dd');
         const costs = main.getByRole('region', { name: 'Visa costs', exact: true }).getByRole('row').filter({ hasText: want.removed });
         const place = where === 'visa-details' ? applicants : costs;
         await expect.soft(place, `${where}: one place names the removed passenger`).toHaveCount(1);

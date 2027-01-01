@@ -107,7 +107,7 @@ test.describe('B1-3: Book now survives failed reads (fix batch 1) @br', () => {
       await expect(drawer, 'the open drawer survives the re-read').toBeVisible();
       await expect(drawer.getByLabel('Other requirements'), 'its unsaved entry is kept').toHaveValue('Synthetic unsaved drawer note');
       await expect(page.getByText(W.bookingDidNotLoad)).toHaveCount(0);
-      await expect(page.getByText('Nothing was changed')).toHaveCount(0);
+      await expect(page.getByText(/Nothing (was )?changed/i)).toHaveCount(0);
       await drawer.getByLabel('Other requirements').fill('');
       await drawer.getByRole('button', { name: 'Cancel' }).first().click();
       await expect(drawer).toBeHidden({ timeout: 10_000 });
@@ -151,7 +151,7 @@ test.describe('B1-3: Book now survives failed reads (fix batch 1) @br', () => {
       await installFault('booking_form_get');
       await page.reload();
       await expect(page.getByText(W.bookingDidNotLoad).first(), 'W4 on the "Booking did not load" page').toBeVisible({ timeout: 30_000 });
-      await expect(page.getByText('Nothing was changed'), 'the old wording is gone').toHaveCount(0);
+      await expect(page.getByText(/Nothing (was )?changed/i), 'the old wording is gone').toHaveCount(0);
       await restoreFaults('booking_form_get');
       await page.reload();
       await expect(main.locator('section#price')).toBeVisible({ timeout: 30_000 });

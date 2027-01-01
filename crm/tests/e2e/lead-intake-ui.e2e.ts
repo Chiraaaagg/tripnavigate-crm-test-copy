@@ -135,10 +135,10 @@ test.describe('Approved import list on the Bitrix sync page', () => {
   test('every scope state is named in words, never as healthy when records fail or wait', async ({ page }) => {
     const expected: Array<[string, string, string]> = [
       ['p6-sync-scope-complete', 'All 8 imported', 'Run the comparator to confirm the match'],
-      ['p6-sync-scope-failed', '2 of 8 failed', '2 of 8 approved leads failed to copy.'],
-      ['p6-sync-scope-stale', 'No Bitrix update · over 24 hours', '5 approved leads are not in the CRM yet'],
+      ['p6-sync-scope-failed', '2 of 8 failed', '2 of 8 approved Leads failed to copy.'],
+      ['p6-sync-scope-stale', 'No Bitrix update · over 24 hours', '5 approved Leads are not in the CRM yet'],
       ['p6-sync-scope-never-synced', 'No Bitrix update yet', 'nothing was copied so far'],
-      ['p6-sync-scope-closed', 'Import list closed · nothing more imported', 'No more Bitrix leads are copied.'],
+      ['p6-sync-scope-closed', 'Import list closed · nothing more imported', 'No more Bitrix Leads are copied.'],
       ['p6-sync-scope-none', 'No import list · nothing imported', 'then create the list'],
       ['p6-sync-scope-switched-off', 'List active · import is off', 'Next: if stopped on purpose, close the list too.'],
     ];
@@ -357,7 +357,7 @@ test.describe('Lead provenance and role visibility', () => {
     await open(page, 'p6-leads-purchase-denied');
     const main = page.getByRole('main');
     await expect(main).toContainText('Leads are for Sales, who handle them in Bitrix.');
-    await expect(main).not.toContainText(/BXL-|lead #|WEBFORM|CRM form|₹/);
+    await expect(main).not.toContainText(/BXL-|[Ll]ead #|WEBFORM|CRM form|₹/);
     await expect(main.getByRole('table')).toHaveCount(0);
     await expect(nav(page).getByRole('link', { name: 'Settings', exact: true })).toHaveCount(0);
 
@@ -382,7 +382,7 @@ test.describe('Lead routes: not-found, Purchase denial, navigation per role, key
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Lead not available');
     const main = page.getByRole('main');
     await expect(main.getByRole('status')).toContainText('is not in the CRM, or you have no access');
-    await expect(main).not.toContainText(/BXL-|lead #|WEBFORM|CRM form/);
+    await expect(main).not.toContainText(/BXL-|[Ll]ead #|WEBFORM|CRM form/);
     await expect(main.getByRole('link', { name: 'Back to Leads' })).toHaveAttribute('href', '/app/leads');
     await expect(nav(page).getByRole('link', { name: 'Leads' })).toHaveAttribute('aria-current', 'page');
   });
@@ -391,7 +391,7 @@ test.describe('Lead routes: not-found, Purchase denial, navigation per role, key
     await open(page, 'p6-lead-purchase-denied');
     const main = page.getByRole('main');
     await expect(main).toContainText('Leads are for Sales, who handle them in Bitrix.');
-    await expect(main).not.toContainText(/BXL-|lead #|WEBFORM|CRM form|Synthetic enquiry/);
+    await expect(main).not.toContainText(/BXL-|[Ll]ead #|WEBFORM|CRM form|Synthetic enquiry/);
     await expect(main.getByRole('link')).toHaveCount(0);
   });
 

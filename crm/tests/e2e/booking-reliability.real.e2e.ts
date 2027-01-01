@@ -198,7 +198,7 @@ test.describe('Booking reliability investigation: journey @investigation', () =>
       await car.getByRole('radio', { name: 'Full trip' }).click();
       await car.getByLabel('Vehicle', { exact: true }).selectOption('Innova');
       await car.getByLabel('Number of vehicles').fill('1');
-      await car.getByLabel(/Our cost \(per vehicle\)/).fill('12000');
+      await car.getByLabel(/Our cost \(per vehicle, per day\)/).fill('12000');
       await car.getByLabel('Route', { exact: true }).fill('Jodhpur sightseeing');
       await car.getByLabel('Tour start').fill(TRIP.start);
       await car.getByLabel('Tour end').fill(TRIP.end);

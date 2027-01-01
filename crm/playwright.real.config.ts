@@ -66,6 +66,9 @@ export default defineConfig({
   ],
   use: {
     baseURL,
+    // One action (click, fill, choose) waits at most this long. Without a limit, one name that is no longer on the
+    // screen waits until the whole test times out (up to 15 minutes). A file may set its own limit with test.use.
+    actionTimeout: 30_000,
     trace: 'retain-on-failure',
     screenshot: 'on',
     video: 'retain-on-failure',

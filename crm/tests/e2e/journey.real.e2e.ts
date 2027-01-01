@@ -929,7 +929,7 @@ test.describe('real stack browser journey (T15)', () => {
         expect(factorsBefore, 'the newly enrolled authenticator').toHaveLength(1);
         const row = stalePage.getByRole('dialog');
         await row.getByRole('button', { name: `Finish removal for ${person.name}` }).click();
-        await expect(row).toContainText('moved on since the page loaded. Nothing was changed.', { timeout: 30_000 });
+        await expect(row).toContainText('This authenticator reset has moved on. Reload the Staff page.', { timeout: 30_000 });
         const after = await withDb(async (db) => ({
           factors: (await db.query<{ id: string }>(
             `select id from auth.mfa_factors where user_id = $1 and status = 'verified' order by id`, [userId])).rows,
