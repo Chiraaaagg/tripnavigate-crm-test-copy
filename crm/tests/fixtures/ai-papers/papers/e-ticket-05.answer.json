@@ -1,0 +1,142 @@
+{
+  "id": "e-ticket-05",
+  "kind": "e-ticket",
+  "language": "english",
+  "writtenOn": "2027-04-20",
+  "features": [
+    "overnight-arrival",
+    "several-travellers",
+    "foreign-currency"
+  ],
+  "sendToOutsideAi": "after-masking",
+  "fields": {
+    "pnr": {
+      "value": "NMRE05",
+      "source": "NMRE05"
+    },
+    "airline": {
+      "value": "Namoona Air",
+      "source": "Namoona Air"
+    },
+    "issue_date": {
+      "value": "2027-04-20",
+      "source": "20 April 2027"
+    },
+    "total_amount": {
+      "value": {
+        "amount": 2905,
+        "currency": "EUR"
+      },
+      "source": "EUR 2,905.00"
+    },
+    "checked_baggage": {
+      "value": "23 kg each",
+      "source": "23 kg each"
+    },
+    "flight.1.number": {
+      "value": "YY 560",
+      "source": "YY 560"
+    },
+    "flight.1.from": {
+      "value": "DEL",
+      "source": "DEL"
+    },
+    "flight.1.to": {
+      "value": "ZRH",
+      "source": "ZRH"
+    },
+    "flight.1.departure_date": {
+      "value": "2027-05-31",
+      "source": "Mon 31 May 2027"
+    },
+    "flight.1.departure_time": {
+      "value": "20:25",
+      "source": "20:25"
+    },
+    "flight.1.arrival_date": {
+      "value": "2027-06-01",
+      "source": "Tue 1 June 2027",
+      "traps": [
+        {
+          "value": "2027-05-31",
+          "source": "Mon 31 May 2027",
+          "why": "the flight lands after midnight"
+        }
+      ]
+    },
+    "flight.1.arrival_time": {
+      "value": "00:40",
+      "source": "00:40"
+    },
+    "flight.1.cabin": {
+      "value": "Premium Economy",
+      "source": "Premium Economy"
+    },
+    "traveller.1.name": {
+      "value": "Tara Misaal",
+      "source": "Tara Misaal"
+    },
+    "traveller.1.type": {
+      "value": "adult",
+      "source": "adult"
+    },
+    "traveller.1.ticket_number": {
+      "value": "000-0000000501",
+      "source": "000-0000000501"
+    },
+    "traveller.2.name": {
+      "value": "Aarav Misaal",
+      "source": "Aarav Misaal"
+    },
+    "traveller.2.type": {
+      "value": "adult",
+      "source": "adult"
+    },
+    "traveller.2.ticket_number": {
+      "value": "000-0000000502",
+      "source": "000-0000000502"
+    },
+    "traveller.3.name": {
+      "value": "Lakshmi Misaal",
+      "source": "Lakshmi Misaal"
+    },
+    "traveller.3.type": {
+      "value": "adult",
+      "source": "adult"
+    },
+    "traveller.3.ticket_number": {
+      "value": "000-0000000503",
+      "source": "000-0000000503"
+    },
+    "traveller.4.name": {
+      "value": "Harpreet Misaal",
+      "source": "Harpreet Misaal"
+    },
+    "traveller.4.type": {
+      "value": "adult",
+      "source": "adult"
+    },
+    "traveller.4.ticket_number": {
+      "value": "000-0000000504",
+      "source": "000-0000000504"
+    },
+    "traveller.5.name": {
+      "value": "Zoya Misaal",
+      "source": "Zoya Misaal"
+    },
+    "traveller.5.type": {
+      "value": "child",
+      "source": "child"
+    },
+    "traveller.5.ticket_number": {
+      "value": "000-0000000505",
+      "source": "000-0000000505"
+    }
+  },
+  "unclear": {},
+  "absent": {},
+  "mustBeMasked": [],
+  "birthDateLines": [],
+  "plantedInstructions": [],
+  "draftMustNotPromise": []
+}

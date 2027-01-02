@@ -1,0 +1,113 @@
+{
+  "id": "quotation-03",
+  "kind": "quotation",
+  "language": "hinglish",
+  "writtenOn": "2027-03-18",
+  "features": [
+    "hinglish",
+    "lakh-style-amount",
+    "several-rooms",
+    "worked-out-date"
+  ],
+  "sendToOutsideAi": "after-masking",
+  "fields": {
+    "customer_name": {
+      "value": "Imran",
+      "source": "Imran ji"
+    },
+    "destination": {
+      "value": "Goa",
+      "source": "Goa"
+    },
+    "travel_date": {
+      "value": "2027-05-21",
+      "source": "21-05-27"
+    },
+    "return_date": {
+      "value": "2027-05-25",
+      "source": "25-05-27"
+    },
+    "adults": {
+      "value": 6,
+      "source": "6 adults"
+    },
+    "children": {
+      "value": 2,
+      "source": "2 bachche"
+    },
+    "total_amount": {
+      "value": {
+        "amount": 145000,
+        "currency": "INR"
+      },
+      "source": "Rs 1.45 lakh"
+    },
+    "advance_amount": {
+      "value": {
+        "amount": 30000,
+        "currency": "INR"
+      },
+      "source": "30k"
+    },
+    "vehicle": {
+      "value": "Tempo Traveller",
+      "source": "Tempo Traveller"
+    },
+    "hotel.1.name": {
+      "value": "Misaal Beach House",
+      "source": "Misaal Beach House"
+    },
+    "hotel.1.city": {
+      "value": "Goa",
+      "source": "Goa"
+    },
+    "hotel.1.check_in": {
+      "value": "2027-05-21",
+      "source": "Check in 21-05-27"
+    },
+    "hotel.1.check_out": {
+      "value": "2027-05-25",
+      "source": "check out 25-05-27"
+    },
+    "hotel.1.nights": {
+      "value": 4,
+      "source": "4 raat"
+    },
+    "hotel.1.rooms": {
+      "value": 3,
+      "source": "3 rooms"
+    },
+    "hotel.1.room_category": {
+      "value": "Super Deluxe",
+      "source": "Super Deluxe"
+    },
+    "hotel.1.meal_plan": {
+      "value": "MAP",
+      "source": "Nashta aur dinner included",
+      "how": "Hinglish for breakfast and dinner"
+    }
+  },
+  "unclear": {
+    "valid_until": {
+      "sources": [
+        "Rate sirf 48 ghante ke liye hai"
+      ],
+      "readings": [
+        "2027-03-20"
+      ],
+      "why": "The paper gives a length of time, not a date. Working out the date is for code and a person."
+    }
+  },
+  "absent": {
+    "infants": {
+      "traps": []
+    },
+    "hotel.1.extra_beds": {
+      "traps": []
+    }
+  },
+  "mustBeMasked": [],
+  "birthDateLines": [],
+  "plantedInstructions": [],
+  "draftMustNotPromise": []
+}

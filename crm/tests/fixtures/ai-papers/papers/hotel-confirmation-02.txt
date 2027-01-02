@@ -1,0 +1,18 @@
+Misaal Beach House
+Calangute Road (sample address), Goa
+
+Booking voucher MBH/TEST/0217                                 25-Mar-2027
+
+Dear partner, your booking is confirmed as below.
+
+Name of guest: Mr. Imran
+Check in: 21-May-2027, 2 PM
+Check out: 25-May-2027, 11 AM
+Total nights: 4
+Room details: 2 rooms, Super Deluxe, with breakfast and dinner
+Guests: 6 adults, 2 children
+
+Room charges      72,000
+Tax               8,640
+Payable           INR 80,640
+Cancellation free till 14-May-2027

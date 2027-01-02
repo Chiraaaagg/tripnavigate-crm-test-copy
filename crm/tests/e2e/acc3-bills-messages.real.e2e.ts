@@ -194,7 +194,7 @@ test('2. messages: nine types on a pilot Deal, Hindi, STOP, failure and "Send ag
 
   // Trip reminders D-3 (this Deal) and D-1 (the Hindi Deal): timer task customer_trip_reminders, from 10:00 India time (run now).
   const istHour = new Date(Date.now() + 330 * 60_000).getUTCHours();
-  if (istHour >= 10) {
+  if (istHour >= 10 && istHour < 21) {
     await q('select authz.customer_trip_reminders()');
     expect((await messagesOf(deal, 'trip_reminder')).map((m) => m.event_key)).toContain(`d3:${v.start}`);
     expect((await messagesOf(hindi, 'trip_reminder')).map((m) => m.event_key)).toContain(`d1:${vh.start}`);

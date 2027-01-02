@@ -190,7 +190,8 @@ describe('5.7 Interakt adapter (WhatsApp)', () => {
     expect(none.calls).toHaveLength(0);
     const cases: Array<[Parameters<typeof stub>[0], string]> = [
       [{ ok: false, status: 400, body: { result: false, message: 'bad request' } }, 'rejected'],
-      [{ ok: false, status: 503, body: {} }, 'provider_error'],
+      // Phase 0 (S-07): an error after Interakt took the message must not send it twice.
+      [{ ok: false, status: 503, body: {} }, 'unknown_outcome'],
       ['throw', 'unknown_outcome'],
       ['refused', 'network'],
       ['lookup', 'network'],

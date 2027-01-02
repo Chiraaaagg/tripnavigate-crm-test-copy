@@ -244,9 +244,10 @@ export async function tickUntil(check: () => Promise<boolean>, timeoutMs = 60_00
 }
 
 // ---------------------------------------------------------------- switches (17.2)
-type Saved3 = { accounts?: Record<string, unknown> | null; push?: boolean; rate?: boolean; changes?: Record<string, unknown> | null; timer?: boolean;
+type Saved3 = { accounts?: Record<string, unknown> | null; push?: boolean; rate?: boolean; changes?: Record<string, unknown> | null; timer?: boolean; billSweep?: boolean;
   pilotOnly?: boolean; switches?: Array<{ message_type: string; channel: string; enabled: boolean }>; templates?: Array<{ template_code: string; status: string }>;
   pilot?: string[] };
+const BILL_SWEEP = 'customer_documents_auto_sweep';
 const saved3: Saved3 = {};
 /** Saves the Phase 2 and Phase 3 switches (beforeAll, before any change). */
 export async function saveSwitches3(): Promise<void> {
@@ -258,6 +259,7 @@ export async function saveSwitches3(): Promise<void> {
   saved3.rate = (await q<{ r: boolean }>('select rate_contracts_enabled as r from public.procurement_settings limit 1'))[0]?.r;
   saved3.changes = (await q<Record<string, unknown>>('select changes_enabled, service_changes_enabled from public.booking_change_settings limit 1'))[0] ?? null;
   saved3.timer = (await q<{ t: boolean }>('select enabled as t from public.timer_settings limit 1'))[0]?.t;
+  saved3.billSweep = (await q<{ t: boolean }>('select enabled as t from public.timer_tasks where name = $1', [BILL_SWEEP]))[0]?.t;
   saved3.pilotOnly = (await q<{ p: boolean }>('select pilot_only as p from public.customer_message_settings where legal_entity_id = $1', [e]))[0]?.p;
   saved3.switches = await q('select message_type, channel, enabled from public.customer_message_switches where legal_entity_id = $1', [e]);
   saved3.templates = await q('select template_code, status from public.whatsapp_templates where legal_entity_id = $1', [e]);
@@ -276,6 +278,8 @@ export async function switchesOn3(opts: { autoBills?: boolean; release?: boolean
   if (opts.rateContracts) await asUser(SUPER, 'select public.admin_set_rate_contracts_enabled($1, $2) as r', [true, REASON]);
   if (opts.changes) await asUser(SUPER, 'select public.admin_set_booking_changes_enabled($1, $2) as r', [true, REASON]);
   if (opts.serviceChanges) await asUser(SUPER, 'select public.admin_set_service_changes_enabled($1, $2) as r', [true, REASON]);
+  // Phase 0 (20270103000100) holds this job Off: the bill sweep is the fallback the bill journeys wait for.
+  if (opts.autoBills) await asUser(SUPER, 'select public.admin_set_timer_task_enabled($1, $2, $3) as r', [BILL_SWEEP, true, REASON]);
   if (opts.timer) await asUser(SUPER, 'select public.admin_set_timer_enabled($1, $2) as r', [true, REASON]);
 }
 /** Every message type × channel On, templates approved (SA, audited); pilot mode stays On, `pilotDeals` added to the pilot list. */
@@ -304,6 +308,7 @@ export async function restoreSwitches3(): Promise<void> {
   await x('select public.admin_set_booking_changes_enabled($1, $2) as r', [Boolean(saved3.changes?.changes_enabled), DONE]);
   await x('select public.admin_set_service_changes_enabled($1, $2) as r', [Boolean(saved3.changes?.service_changes_enabled), DONE]);
   await x('select public.admin_set_timer_enabled($1, $2) as r', [Boolean(saved3.timer), DONE]);
+  await x('select public.admin_set_timer_task_enabled($1, $2, $3) as r', [BILL_SWEEP, Boolean(saved3.billSweep), DONE]);
   if (saved3.pilotOnly !== undefined) await x('select public.admin_set_customer_message_pilot($1, $2, $3) as r', [e, saved3.pilotOnly, DONE]);
   for (const s of saved3.switches ?? []) {
     const rv = (await q<{ v: number; on: boolean }>('select row_version as v, enabled as on from public.customer_message_switches where legal_entity_id = $1 and message_type = $2 and channel = $3',

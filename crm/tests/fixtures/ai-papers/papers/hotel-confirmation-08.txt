@@ -1,0 +1,12 @@
+KALPIT JUNGLE VILLAS, UBUD
+Booking confirmation            15 July 2027
+
+Booking number: KJV-TEST-207
+Status: confirmed
+
+Guest 1: Dev Exampleton, passport Z 0000012, date of birth 09/08/1988
+Guest 2: Nisha Exampleton, passport Z-0000013, date of birth 21/11/1990
+
+Check in 3 September 2027, check out 7 September 2027, 4 nights
+One Villa, breakfast
+Total USD 620

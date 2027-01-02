@@ -1,0 +1,17 @@
+From: frontdesk@example-creek.example
+Subject: Guarantee received TN-TEST-171
+Date: 3 November 2027
+
+Hello,
+
+Thanks, we have charged nothing yet. The card you gave as guarantee:
+  4000 000000 000001, valid to 12/29
+Booking for Rohan Udaharan is now confirmed under ECH-TEST-5150.
+Example Creek Hotel, Dubai, 3 rooms, 27 December 2027 to 30 December 2027.
+Net AED 5,310. You can cancel free until 13 December 2027.
+Balance is taken on 20 December 2027.
+Deposit refund, if any, goes back to account 0001112
+22336 at Example Bank.
+
+Front desk
+Example Creek Hotel

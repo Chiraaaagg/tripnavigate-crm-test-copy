@@ -1,0 +1,7 @@
+[29/05/27, 10:10] Customer: Zoya Misaal, Jaipur se Mumbai, 24 june
+[29/05/27, 10:11] Customer: shaam ki flight, 1 adult
+[29/05/27, 10:12] Customer: pan zzzxt0001z
+[29/05/27, 10:13] Customer: passport z0000014 bhi hai agar chahiye
+[29/05/27, 10:14] Customer: mobile +91 55500 20202, mail zoya.misaal@example.org
+[29/05/27, 10:20] Agent: 6,500 ka fare hai
+[29/05/27, 10:21] Customer: ok book

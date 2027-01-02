@@ -1,0 +1,14 @@
+Hotel Example Haveli, Jaipur
+2 June 2027
+
+Booking request received: HEH-REQ-TEST-19
+
+Thank you for choosing us. We have received your request and our team is checking
+availability. THIS IS NOT A CONFIRMATION. Please do not issue a voucher on this mail.
+
+Requested for: Meher Testwala
+Requested stay: 9 July 2027 to 11 July 2027 (2 nights)
+Requested room: 1 Deluxe, CP
+For: 2 adults and 1 child
+
+Expected charge if available: INR 9,800

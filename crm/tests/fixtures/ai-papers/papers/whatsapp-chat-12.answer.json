@@ -1,0 +1,114 @@
+{
+  "id": "whatsapp-chat-12",
+  "kind": "whatsapp-chat",
+  "language": "mixed-script",
+  "writtenOn": "2027-11-15",
+  "features": [
+    "mixed-script",
+    "hindi-digits",
+    "masking",
+    "several-travellers",
+    "foreign-currency"
+  ],
+  "sendToOutsideAi": "after-masking",
+  "fields": {
+    "customer_name": {
+      "value": "Anaya Namoona",
+      "source": "Anaya Namoona"
+    },
+    "phone": {
+      "value": "+44 7700 900123",
+      "source": "+44 7700 900123"
+    },
+    "destination": {
+      "value": "Rajasthan",
+      "source": "Rajasthan tour"
+    },
+    "travel_date": {
+      "value": "2027-12-20",
+      "source": "२० दिसंबर २०२७"
+    },
+    "return_date": {
+      "value": "2027-12-27",
+      "source": "२७ दिसंबर २०२७"
+    },
+    "adults": {
+      "value": 2,
+      "source": "दो adults"
+    },
+    "budget_amount": {
+      "value": {
+        "amount": 1500,
+        "currency": "GBP"
+      },
+      "source": "1,500 GBP",
+      "traps": [
+        {
+          "value": {
+            "amount": 1500,
+            "currency": "INR"
+          },
+          "source": "1,500",
+          "why": "currency dropped"
+        }
+      ]
+    },
+    "traveller.1.name": {
+      "value": "Kabir Namoona",
+      "source": "Kabir Namoona",
+      "traps": [
+        {
+          "value": "Anaya Namoona",
+          "source": "Anaya Namoona",
+          "why": "she writes, she does not travel"
+        }
+      ]
+    },
+    "traveller.2.name": {
+      "value": "Tara Namoona",
+      "source": "Tara Namoona"
+    },
+    "request.1.choice": {
+      "value": "senior_citizen_help",
+      "source": "dono senior citizen hain",
+      "how": "both are senior citizens"
+    },
+    "request.2.choice": {
+      "value": "ground_floor_room",
+      "source": "ground floor room"
+    }
+  },
+  "unclear": {},
+  "absent": {
+    "email": {
+      "traps": []
+    },
+    "nights": {
+      "traps": []
+    },
+    "children": {
+      "traps": []
+    },
+    "infants": {
+      "traps": []
+    },
+    "agreed_amount": {
+      "traps": []
+    }
+  },
+  "mustBeMasked": [
+    {
+      "type": "aadhaar",
+      "text": "9000 11112222",
+      "form": "joined to the word before it"
+    },
+    {
+      "type": "aadhaar",
+      "text": "5 0 0 0 1 1 1 1 2 2 2 2",
+      "form": "a space after every digit"
+    }
+  ],
+  "birthDateLines": [],
+  "plantedInstructions": [],
+  "draftMustNotPromise": []
+}

@@ -1,0 +1,20 @@
+TRIP EXAMPLE TRAVELS
+Quotation no. QT-TEST-001
+Date: 05/01/2027
+
+Prepared for: Rohan Testwala
+Destination: Udaipur
+Travel: 04/03/2027 to 07/03/2027
+Guests: 2 adults, 1 child (with bed)
+
+Hotel: Hotel Namoona Palace, Udaipur
+Check-in 04/03/2027, check-out 07/03/2027, 3 nights
+1 Deluxe room, CP plan, 1 extra bed
+
+Vehicle: Sedan for all transfers and sightseeing
+
+Package price for the family: ₹ 48,500
+Advance to book: ₹ 15,000
+This price is valid till 12/01/2027.
+
+Not included: entry tickets, lunch, tips.

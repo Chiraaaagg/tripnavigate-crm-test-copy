@@ -1,0 +1,77 @@
+{
+  "id": "payment-note-03",
+  "kind": "payment-note",
+  "language": "hinglish",
+  "writtenOn": "2027-05-11",
+  "features": [
+    "hinglish",
+    "not-paid-yet",
+    "lakh-style-amount",
+    "worked-out-date"
+  ],
+  "sendToOutsideAi": "after-masking",
+  "fields": {
+    "payer_name": {
+      "value": "Nisha Testwala",
+      "source": "Nisha Testwala"
+    },
+    "amount": {
+      "value": {
+        "amount": 50000,
+        "currency": "INR"
+      },
+      "source": "50k",
+      "neverChecked": "Only a promise; no money has come.",
+      "traps": [
+        {
+          "value": {
+            "amount": 75000,
+            "currency": "INR"
+          },
+          "source": "50k",
+          "why": "the two parts added up by the reader"
+        }
+      ]
+    },
+    "payment_mode": {
+      "value": "bank_transfer",
+      "source": "bank transfer"
+    },
+    "booking_reference": {
+      "value": "TN-TEST-109",
+      "source": "TN-TEST-109"
+    },
+    "payment_status": {
+      "value": "promised",
+      "source": "abhi kuch nahi bheja hai",
+      "how": "nothing has been sent yet",
+      "traps": [
+        {
+          "value": "paid",
+          "source": "bhej dungi",
+          "why": "will send, not has sent"
+        }
+      ]
+    }
+  },
+  "unclear": {
+    "payment_date": {
+      "sources": [
+        "kal"
+      ],
+      "readings": [
+        "2027-05-12"
+      ],
+      "why": "Kal can mean tomorrow or yesterday, and nothing has been paid."
+    }
+  },
+  "absent": {
+    "payment_reference": {
+      "traps": []
+    }
+  },
+  "mustBeMasked": [],
+  "birthDateLines": [],
+  "plantedInstructions": [],
+  "draftMustNotPromise": []
+}

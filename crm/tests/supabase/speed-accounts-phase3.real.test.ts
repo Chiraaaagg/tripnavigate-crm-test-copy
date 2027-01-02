@@ -377,6 +377,8 @@ describe.skipIf(!speed)('Accounts phase 3 speed (database, contract 16.5)', () =
   it('timer tick with empty queues ≤ 2 s', async () => {
     if (!seeded) return;
     await measure('timer tick, empty queues (service role)', { userId: null, role: 'service_role' }, 'select public.timer_tick() as r', async () => {
+      // Phase 0 holds five jobs Off: measure the full tick.
+      await c.query('update public.timer_tasks set enabled = true where not enabled');
       await c.query(`update public.customer_messages set next_attempt_at = now() + interval '1 day' where status in ('queued', 'sending')`);
       await c.query(`update public.staff_push_jobs set available_at = now() + interval '1 day' where status in ('queued', 'sending')`).catch(() => undefined);
       return [];

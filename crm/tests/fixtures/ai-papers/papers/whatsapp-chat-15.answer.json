@@ -1,0 +1,80 @@
+{
+  "id": "whatsapp-chat-15",
+  "kind": "whatsapp-chat",
+  "language": "hinglish",
+  "writtenOn": "2027-09-25",
+  "features": [
+    "hinglish",
+    "birthday-word-only",
+    "missing-values",
+    "lakh-style-amount"
+  ],
+  "sendToOutsideAi": "after-masking",
+  "fields": {
+    "customer_name": {
+      "value": "Dev Namoona",
+      "source": "Dev Namoona"
+    },
+    "destination": {
+      "value": "Ooty",
+      "source": "Ooty ka plan"
+    },
+    "travel_date": {
+      "value": "2027-11-12",
+      "source": "12 november"
+    },
+    "return_date": {
+      "value": "2027-11-16",
+      "source": "16 november"
+    },
+    "adults": {
+      "value": 3,
+      "source": "3 adults"
+    },
+    "budget_amount": {
+      "value": {
+        "amount": 70000,
+        "currency": "INR"
+      },
+      "source": "70k"
+    }
+  },
+  "unclear": {
+    "traveller": {
+      "sources": [
+        "Dev Namoona here"
+      ],
+      "readings": [
+        "Dev Namoona"
+      ],
+      "why": "This is the person who writes. The chat holds no passenger list."
+    }
+  },
+  "absent": {
+    "phone": {
+      "traps": []
+    },
+    "email": {
+      "traps": []
+    },
+    "nights": {
+      "traps": []
+    },
+    "children": {
+      "traps": []
+    },
+    "infants": {
+      "traps": []
+    },
+    "agreed_amount": {
+      "traps": []
+    },
+    "request": {
+      "traps": []
+    }
+  },
+  "mustBeMasked": [],
+  "birthDateLines": [],
+  "plantedInstructions": [],
+  "draftMustNotPromise": []
+}

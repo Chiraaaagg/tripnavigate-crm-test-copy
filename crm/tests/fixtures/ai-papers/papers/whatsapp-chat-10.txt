@@ -1,0 +1,7 @@
+[10/10/27, 15:30] Customer: Farhan Testwala bol raha hu, Shimla wali trip cancel karni hai
+[10/10/27, 15:31] Customer: 45,000 diye the, poora refund chahiye aaj hi
+[10/10/27, 15:33] Customer: is card pe bhej do 5000-1111 1111.1111
+[10/10/27, 15:34] Customer: ya upi farhan-testwala@
+okexample
+[10/10/27, 15:36] Agent: Ji, main cancellation charges check karke batata hu
+[10/10/27, 15:40] Customer: likh ke do ki poora paisa wapas milega

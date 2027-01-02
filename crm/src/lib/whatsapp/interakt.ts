@@ -84,9 +84,7 @@ export async function sendWhatsAppTemplate(
   } catch (error) {
     return { ok: false, reason: fetchFailureReason(error) };
   }
-  if (!response.ok) {
-    return { ok: false, reason: response.status >= 400 && response.status < 500 && response.status !== 429 ? 'rejected' : 'provider_error' };
-  }
+  if (!response.ok) return { ok: false, reason: refusalReason(response.status) };
   // A 2xx answer means Interakt accepted the message: never resend it, even if the body is odd.
   let body: unknown = null;
   try {
@@ -97,6 +95,17 @@ export async function sendWhatsAppTemplate(
   const o = body && typeof body === 'object' ? (body as { result?: unknown; id?: unknown }) : null;
   if (o?.result === false) return { ok: false, reason: 'rejected' };
   return { ok: true, providerId: typeof o?.id === 'string' && o.id.length >= 1 && o.id.length <= 200 ? o.id : null };
+}
+
+/**
+ * An answer that is not 2xx. 429: Interakt says it did not take the message, so the queue tries again
+ * later. Any other 4xx: refused for good. Everything else (500, 502, 504 ...): a gateway can answer
+ * with an error after Interakt took the message, and Interakt has no key that stops a double, so the
+ * outcome is unknown: never sent again by itself, staff check and may send again.
+ */
+function refusalReason(status: number): 'provider_error' | 'rejected' | 'unknown_outcome' {
+  if (status === 429) return 'provider_error';
+  return status >= 400 && status < 500 ? 'rejected' : 'unknown_outcome';
 }
 
 /**

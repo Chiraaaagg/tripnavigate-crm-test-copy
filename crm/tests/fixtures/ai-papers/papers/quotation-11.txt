@@ -1,0 +1,16 @@
+Trip Example Travels                                       4 October 2027
+Proposal for Ishaan Specimen, Andaman, 7 Dec 2027 to 12 Dec 2027, 2 adults
+
+OPTION 1
+  Hotel Namoona Bay, Port Blair, 5 nights, 1 Standard room, CP
+  Price: INR 74,000
+OPTION 2
+  Misaal Coral Resort, Havelock, 5 nights, 1 Villa, MAP
+  Price: INR 1,12,000
+
+Tell us which option you like and we will hold it.
+Booking amount for either option: INR 20,000
+
+Pay to: Trip Example Travels, Example Bank
+Account number 0001 1122 2333 41, IFSC EXAM0000001
+or UPI trip.example@okexample

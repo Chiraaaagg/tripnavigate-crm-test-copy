@@ -48,7 +48,7 @@ describe('customer message status words', () => {
     expect(messageStatusWord(row({ status: 'delivered' })).label).toBe('Delivered');
     expect(messageStatusWord(row({ status: 'read' })).label).toBe('Read');
     // Addendum L11: no answer from the provider; never retried by itself.
-    expect(messageStatusWord(row({ status: 'unknown', errorCode: 'unknown_outcome' }))).toEqual({ label: 'Failed · check before resending', tone: 'danger' });
+    expect(messageStatusWord(row({ status: 'unknown', errorCode: 'unknown_outcome' }))).toEqual({ label: 'Maybe not sent · check before resending', tone: 'danger' });
   });
   it('adds the reason to failed, skipped and stopped', () => {
     expect(messageStatusWord(row({ status: 'failed', errorCode: 'invalid_number' })).label).toBe('Failed: the number is not on WhatsApp');
@@ -57,7 +57,7 @@ describe('customer message status words', () => {
     expect(messageStatusWord(row({ status: 'failed' })).tone).toBe('danger');
   });
   it('has words for every skip reason, error code, send state and template status', () => {
-    expect(Object.keys(SKIP_REASON_TEXT)).toHaveLength(10); // nine of contract 5.4 plus track A's switched_off
+    expect(Object.keys(SKIP_REASON_TEXT)).toHaveLength(11); // nine of contract 5.4 plus track A's switched_off and phase 0's too_late
     expect(Object.keys(ERROR_TEXT)).toHaveLength(9); // contract 5.4 plus unknown_outcome (Addendum L11)
     expect(Object.keys(SEND_STATE_WORD).sort()).toEqual(['failed', 'not_sent', 'off', 'sent', 'waiting']);
     expect(Object.keys(TEMPLATE_STATUS_WORD)).toHaveLength(4);

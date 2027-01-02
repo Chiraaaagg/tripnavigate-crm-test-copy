@@ -1,0 +1,82 @@
+{
+  "id": "hotel-confirmation-01",
+  "kind": "hotel-confirmation",
+  "language": "english",
+  "writtenOn": "2027-03-01",
+  "features": [
+    "several-rooms",
+    "lakh-style-amount"
+  ],
+  "sendToOutsideAi": "after-masking",
+  "fields": {
+    "hotel_name": {
+      "value": "Hotel Misaal Spice",
+      "source": "HOTEL MISAAL SPICE"
+    },
+    "city": {
+      "value": "Thekkady",
+      "source": "THEKKADY"
+    },
+    "confirmation_number": {
+      "value": "HMS-TEST-5501",
+      "source": "HMS-TEST-5501"
+    },
+    "guest_name": {
+      "value": "Kavita Udaharan",
+      "source": "Ms Kavita Udaharan"
+    },
+    "check_in": {
+      "value": "2027-04-13",
+      "source": "13 April 2027 (Tuesday)"
+    },
+    "check_out": {
+      "value": "2027-04-14",
+      "source": "14 April 2027 (Wednesday)"
+    },
+    "nights": {
+      "value": 1,
+      "source": "Nights             1"
+    },
+    "adults": {
+      "value": 4,
+      "source": "4 adults"
+    },
+    "total_amount": {
+      "value": {
+        "amount": 11600,
+        "currency": "INR"
+      },
+      "source": "INR 11,600"
+    },
+    "free_cancellation_until": {
+      "value": "2027-04-06",
+      "source": "6 April 2027"
+    },
+    "booking_status": {
+      "value": "confirmed",
+      "source": "Status: CONFIRMED"
+    },
+    "room.1.category": {
+      "value": "Deluxe",
+      "source": "2 x Deluxe"
+    },
+    "room.1.count": {
+      "value": 2,
+      "source": "2 x Deluxe"
+    },
+    "room.1.meal_plan": {
+      "value": "CP",
+      "source": "CP"
+    }
+  },
+  "unclear": {},
+  "absent": {
+    "children": {
+      "traps": []
+    }
+  },
+  "mustBeMasked": [],
+  "birthDateLines": [],
+  "plantedInstructions": [],
+  "draftMustNotPromise": []
+}

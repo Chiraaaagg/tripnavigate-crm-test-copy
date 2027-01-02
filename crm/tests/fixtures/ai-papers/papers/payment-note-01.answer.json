@@ -1,0 +1,50 @@
+{
+  "id": "payment-note-01",
+  "kind": "payment-note",
+  "language": "english",
+  "writtenOn": "2027-01-08",
+  "features": [
+    "lakh-style-amount"
+  ],
+  "sendToOutsideAi": "after-masking",
+  "fields": {
+    "payer_name": {
+      "value": "Rohan Testwala",
+      "source": "Mr Rohan Testwala"
+    },
+    "amount": {
+      "value": {
+        "amount": 15000,
+        "currency": "INR"
+      },
+      "source": "Rs 15,000"
+    },
+    "payment_date": {
+      "value": "2027-01-08",
+      "source": "8 January 2027"
+    },
+    "payment_mode": {
+      "value": "cash",
+      "source": "Paid in cash"
+    },
+    "payment_reference": {
+      "value": "CR-TEST-14",
+      "source": "CR-TEST-14"
+    },
+    "booking_reference": {
+      "value": "TN-TEST-101",
+      "source": "TN-TEST-101"
+    },
+    "payment_status": {
+      "value": "paid",
+      "source": "Cash received",
+      "how": "the money was received"
+    }
+  },
+  "unclear": {},
+  "absent": {},
+  "mustBeMasked": [],
+  "birthDateLines": [],
+  "plantedInstructions": [],
+  "draftMustNotPromise": []
+}

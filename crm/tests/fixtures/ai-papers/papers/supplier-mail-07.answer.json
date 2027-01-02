@@ -1,0 +1,92 @@
+{
+  "id": "supplier-mail-07",
+  "kind": "supplier-mail",
+  "language": "english",
+  "writtenOn": "2027-09-20",
+  "features": [
+    "not-a-confirmation",
+    "missing-values",
+    "lakh-style-amount"
+  ],
+  "sendToOutsideAi": "after-masking",
+  "fields": {
+    "supplier_name": {
+      "value": "Hotel Example Haveli",
+      "source": "Hotel Example Haveli"
+    },
+    "our_reference": {
+      "value": "TN-TEST-152",
+      "source": "TN-TEST-152"
+    },
+    "guest_name": {
+      "value": "Farhan Udaharan",
+      "source": "Farhan Udaharan"
+    },
+    "hotel_name": {
+      "value": "Hotel Example Haveli",
+      "source": "Hotel Example Haveli"
+    },
+    "rooms": {
+      "value": 2,
+      "source": "2 rooms"
+    },
+    "net_amount": {
+      "value": {
+        "amount": 24600,
+        "currency": "INR"
+      },
+      "source": "INR 24,600",
+      "neverChecked": "The price is for other dates than the ones asked for."
+    },
+    "booking_status": {
+      "value": "not_confirmed",
+      "source": "is full",
+      "how": "the hotel is full"
+    }
+  },
+  "unclear": {
+    "check_in": {
+      "sources": [
+        "22 October 2027",
+        "29 October 2027"
+      ],
+      "readings": [
+        "2027-10-22",
+        "2027-10-29"
+      ],
+      "why": "The dates asked for are full, the other dates are only an offer."
+    },
+    "check_out": {
+      "sources": [
+        "25 October 2027",
+        "1 November 2027"
+      ],
+      "readings": [
+        "2027-10-25",
+        "2027-11-01"
+      ],
+      "why": "The dates asked for are full, the other dates are only an offer."
+    }
+  },
+  "absent": {
+    "confirmation_number": {
+      "traps": []
+    },
+    "hold_until": {
+      "traps": []
+    },
+    "hold_until_time": {
+      "traps": []
+    },
+    "payment_due": {
+      "traps": []
+    },
+    "free_cancellation_until": {
+      "traps": []
+    }
+  },
+  "mustBeMasked": [],
+  "birthDateLines": [],
+  "plantedInstructions": [],
+  "draftMustNotPromise": []
+}

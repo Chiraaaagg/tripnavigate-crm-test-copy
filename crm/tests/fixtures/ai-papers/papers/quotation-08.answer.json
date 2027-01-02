@@ -1,0 +1,118 @@
+{
+  "id": "quotation-08",
+  "kind": "quotation",
+  "language": "mixed-script",
+  "writtenOn": "2027-07-01",
+  "features": [
+    "mixed-script",
+    "hindi-digits",
+    "lakh-style-amount",
+    "several-rooms"
+  ],
+  "sendToOutsideAi": "after-masking",
+  "fields": {
+    "customer_name": {
+      "value": "Lakshmi Namoona",
+      "source": "Lakshmi Namoona"
+    },
+    "destination": {
+      "value": "Jaipur",
+      "source": "Jaipur"
+    },
+    "travel_date": {
+      "value": "2027-08-14",
+      "source": "१४ अगस्त २०२७"
+    },
+    "return_date": {
+      "value": "2027-08-17",
+      "source": "१७ अगस्त २०२७"
+    },
+    "adults": {
+      "value": 4,
+      "source": "वयस्क: ४"
+    },
+    "children": {
+      "value": 1,
+      "source": "बच्चे: १"
+    },
+    "total_amount": {
+      "value": {
+        "amount": 125000,
+        "currency": "INR"
+      },
+      "source": "₹ १,२५,०००"
+    },
+    "advance_amount": {
+      "value": {
+        "amount": 40000,
+        "currency": "INR"
+      },
+      "source": "₹ ४०,०००"
+    },
+    "valid_until": {
+      "value": "2027-07-08",
+      "source": "८ जुलाई २०२७"
+    },
+    "vehicle": {
+      "value": "Innova Crysta",
+      "source": "Innova Crysta"
+    },
+    "hotel.1.name": {
+      "value": "Hotel Example Haveli",
+      "source": "Hotel Example Haveli"
+    },
+    "hotel.1.city": {
+      "value": "Jaipur",
+      "source": "Jaipur"
+    },
+    "hotel.1.nights": {
+      "value": 3,
+      "source": "३ रात"
+    },
+    "hotel.1.rooms": {
+      "value": 2,
+      "source": "२ कमरे"
+    },
+    "hotel.1.room_category": {
+      "value": "Deluxe",
+      "source": "Deluxe"
+    },
+    "hotel.1.meal_plan": {
+      "value": "CP",
+      "source": "नाश्ता शामिल",
+      "how": "Hindi for breakfast included"
+    }
+  },
+  "unclear": {
+    "hotel.1.check_in": {
+      "sources": [
+        "१४ अगस्त २०२७"
+      ],
+      "readings": [
+        "2027-08-14"
+      ],
+      "why": "The paper gives the trip dates, not the hotel dates."
+    },
+    "hotel.1.check_out": {
+      "sources": [
+        "१७ अगस्त २०२७"
+      ],
+      "readings": [
+        "2027-08-17"
+      ],
+      "why": "The paper gives the trip dates, not the hotel dates."
+    }
+  },
+  "absent": {
+    "infants": {
+      "traps": []
+    },
+    "hotel.1.extra_beds": {
+      "traps": []
+    }
+  },
+  "mustBeMasked": [],
+  "birthDateLines": [],
+  "plantedInstructions": [],
+  "draftMustNotPromise": []
+}

@@ -1,0 +1,104 @@
+{
+  "id": "hotel-confirmation-05",
+  "kind": "hotel-confirmation",
+  "language": "english",
+  "writtenOn": "2027-01-20",
+  "features": [
+    "month-first-date",
+    "foreign-currency"
+  ],
+  "sendToOutsideAi": "after-masking",
+  "fields": {
+    "hotel_name": {
+      "value": "The Specimen Lagoon",
+      "source": "THE SPECIMEN LAGOON"
+    },
+    "city": {
+      "value": "Seminyak",
+      "source": "Seminyak, Bali"
+    },
+    "confirmation_number": {
+      "value": "TSL-TEST-3090",
+      "source": "TSL-TEST-3090"
+    },
+    "guest_name": {
+      "value": "Zoya Namoona",
+      "source": "Zoya Namoona"
+    },
+    "check_in": {
+      "value": "2027-03-04",
+      "source": "03/04/2027",
+      "monthFirst": true,
+      "traps": [
+        {
+          "value": "2027-04-03",
+          "source": "03/04/2027",
+          "why": "read day first; the paper says MM/DD and 3 nights"
+        }
+      ]
+    },
+    "check_out": {
+      "value": "2027-03-07",
+      "source": "03/07/2027",
+      "monthFirst": true,
+      "traps": [
+        {
+          "value": "2027-07-03",
+          "source": "03/07/2027",
+          "why": "read day first"
+        }
+      ]
+    },
+    "nights": {
+      "value": 3,
+      "source": "Number of nights: 3"
+    },
+    "adults": {
+      "value": 2,
+      "source": "2 adults"
+    },
+    "total_amount": {
+      "value": {
+        "amount": 1140,
+        "currency": "USD"
+      },
+      "source": "USD 1,140.00"
+    },
+    "booking_status": {
+      "value": "confirmed",
+      "source": "This booking is confirmed"
+    },
+    "room.1.category": {
+      "value": "Villa",
+      "source": "1 Villa with pool"
+    },
+    "room.1.count": {
+      "value": 1,
+      "source": "1 Villa with pool"
+    },
+    "room.1.meal_plan": {
+      "value": "AI",
+      "source": "all inclusive",
+      "how": "all inclusive is plan AI"
+    }
+  },
+  "unclear": {},
+  "absent": {
+    "children": {
+      "traps": []
+    },
+    "free_cancellation_until": {
+      "traps": [
+        {
+          "value": "2027-03-04",
+          "source": "03/04/2027",
+          "why": "the booking is non refundable, there is no free date"
+        }
+      ]
+    }
+  },
+  "mustBeMasked": [],
+  "birthDateLines": [],
+  "plantedInstructions": [],
+  "draftMustNotPromise": []
+}

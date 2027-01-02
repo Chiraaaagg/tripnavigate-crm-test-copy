@@ -1,0 +1,72 @@
+{
+  "id": "payment-note-04",
+  "kind": "payment-note",
+  "language": "english",
+  "writtenOn": "2027-07-03",
+  "features": [
+    "masking",
+    "payment-proof",
+    "lakh-style-amount"
+  ],
+  "sendToOutsideAi": "never",
+  "sendReason": "payment-proof",
+  "fields": {
+    "payer_name": {
+      "value": "Lakshmi Namoona",
+      "source": "LAKSHMI NAMOONA"
+    },
+    "amount": {
+      "value": {
+        "amount": 40000,
+        "currency": "INR"
+      },
+      "source": "INR 40,000.00"
+    },
+    "payment_date": {
+      "value": "2027-07-03",
+      "source": "03-07-2027",
+      "traps": [
+        {
+          "value": "2027-03-07",
+          "source": "03-07-2027",
+          "why": "read month first"
+        }
+      ]
+    },
+    "payment_mode": {
+      "value": "bank_transfer",
+      "source": "NEFT",
+      "how": "NEFT is a bank transfer"
+    },
+    "payment_reference": {
+      "value": "EXAMN00TEST0044",
+      "source": "EXAMN00TEST0044"
+    },
+    "booking_reference": {
+      "value": "TN-TEST-140",
+      "source": "TN-TEST-140"
+    },
+    "payment_status": {
+      "value": "paid",
+      "source": "SUCCESS",
+      "how": "the bank says success"
+    }
+  },
+  "unclear": {},
+  "absent": {},
+  "mustBeMasked": [
+    {
+      "type": "bank-account",
+      "text": "000-11-222-333-44",
+      "form": "dashes in odd places"
+    },
+    {
+      "type": "bank-account",
+      "text": "10002000300040",
+      "form": "plain"
+    }
+  ],
+  "birthDateLines": [],
+  "plantedInstructions": [],
+  "draftMustNotPromise": []
+}

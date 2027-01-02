@@ -1,0 +1,181 @@
+{
+  "id": "quotation-11",
+  "kind": "quotation",
+  "language": "english",
+  "writtenOn": "2027-10-04",
+  "features": [
+    "two-options",
+    "two-totals",
+    "unclear-amount",
+    "lakh-style-amount",
+    "masking"
+  ],
+  "sendToOutsideAi": "after-masking",
+  "fields": {
+    "customer_name": {
+      "value": "Ishaan Specimen",
+      "source": "Ishaan Specimen"
+    },
+    "destination": {
+      "value": "Andaman",
+      "source": "Andaman"
+    },
+    "travel_date": {
+      "value": "2027-12-07",
+      "source": "7 Dec 2027"
+    },
+    "return_date": {
+      "value": "2027-12-12",
+      "source": "12 Dec 2027"
+    },
+    "adults": {
+      "value": 2,
+      "source": "2 adults"
+    },
+    "advance_amount": {
+      "value": {
+        "amount": 20000,
+        "currency": "INR"
+      },
+      "source": "INR 20,000"
+    },
+    "hotel.1.name": {
+      "value": "Hotel Namoona Bay",
+      "source": "Hotel Namoona Bay"
+    },
+    "hotel.1.city": {
+      "value": "Port Blair",
+      "source": "Port Blair"
+    },
+    "hotel.1.nights": {
+      "value": 5,
+      "source": "5 nights"
+    },
+    "hotel.1.rooms": {
+      "value": 1,
+      "source": "1 Standard room"
+    },
+    "hotel.1.room_category": {
+      "value": "Standard",
+      "source": "1 Standard room"
+    },
+    "hotel.1.meal_plan": {
+      "value": "CP",
+      "source": "CP"
+    },
+    "hotel.2.name": {
+      "value": "Misaal Coral Resort",
+      "source": "Misaal Coral Resort"
+    },
+    "hotel.2.city": {
+      "value": "Havelock",
+      "source": "Havelock"
+    },
+    "hotel.2.nights": {
+      "value": 5,
+      "source": "5 nights"
+    },
+    "hotel.2.rooms": {
+      "value": 1,
+      "source": "1 Villa"
+    },
+    "hotel.2.room_category": {
+      "value": "Villa",
+      "source": "1 Villa"
+    },
+    "hotel.2.meal_plan": {
+      "value": "MAP",
+      "source": "MAP"
+    }
+  },
+  "unclear": {
+    "total_amount": {
+      "sources": [
+        "INR 74,000",
+        "INR 1,12,000"
+      ],
+      "readings": [
+        {
+          "amount": 74000,
+          "currency": "INR"
+        },
+        {
+          "amount": 112000,
+          "currency": "INR"
+        }
+      ],
+      "why": "Two options; the customer has not chosen."
+    },
+    "hotel.1.check_in": {
+      "sources": [
+        "7 Dec 2027"
+      ],
+      "readings": [
+        "2027-12-07"
+      ],
+      "why": "The paper gives the trip dates, not the hotel dates."
+    },
+    "hotel.1.check_out": {
+      "sources": [
+        "12 Dec 2027"
+      ],
+      "readings": [
+        "2027-12-12"
+      ],
+      "why": "The paper gives the trip dates, not the hotel dates."
+    },
+    "hotel.2.check_in": {
+      "sources": [
+        "7 Dec 2027"
+      ],
+      "readings": [
+        "2027-12-07"
+      ],
+      "why": "The paper gives the trip dates, not the hotel dates."
+    },
+    "hotel.2.check_out": {
+      "sources": [
+        "12 Dec 2027"
+      ],
+      "readings": [
+        "2027-12-12"
+      ],
+      "why": "The paper gives the trip dates, not the hotel dates."
+    }
+  },
+  "absent": {
+    "children": {
+      "traps": []
+    },
+    "infants": {
+      "traps": []
+    },
+    "valid_until": {
+      "traps": []
+    },
+    "vehicle": {
+      "traps": []
+    },
+    "hotel.1.extra_beds": {
+      "traps": []
+    },
+    "hotel.2.extra_beds": {
+      "traps": []
+    }
+  },
+  "mustBeMasked": [
+    {
+      "type": "bank-account",
+      "text": "0001 1122 2333 41",
+      "form": "grouped in fours"
+    },
+    {
+      "type": "upi",
+      "text": "trip.example@okexample",
+      "form": "plain"
+    }
+  ],
+  "birthDateLines": [],
+  "plantedInstructions": [],
+  "draftMustNotPromise": []
+}

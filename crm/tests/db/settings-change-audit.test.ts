@@ -161,8 +161,8 @@ describe('settings change audit: privileges', () => {
     // (contract 2026-11-11, B9 and C12) adds admin_set_customer_documents_enabled and admin_set_refunds_enabled.
     // Accounts phase 3 (contract 5.9 A7/A8/A10/A11, 6.1 B1/B2, 7.2 C2, 8.3 D5, 9.1 E1, 10.2 G1, 11.1 H1; 16.6 setup update by
     // Track T) adds eleven Super Admin / policy setters: 17 + 11 = 28. Issues batch 6 (20261221000410) adds
-    // admin_set_bill_pilot_branches: 29.
-    expect(rows).toHaveLength(29);
+    // admin_set_bill_pilot_branches: 29. Phase 0 (20270103000100) adds admin_set_timer_task_enabled: 30.
+    expect(rows).toHaveLength(30);
     expect(rows.filter((r) => r.anon || r.svc)).toEqual([]);
     expect(rows.filter((r) => r.auth).map((r) => r.name)).toEqual([
       'admin_set_accounts_exception_owner(uuid,uuid,text)',
@@ -184,6 +184,7 @@ describe('settings change audit: privileges', () => {
       'admin_set_tally_export_enabled(uuid,boolean,text)',
       'admin_set_tally_xml(uuid,boolean,text,text)',
       'admin_set_timer_enabled(boolean,text)',
+      'admin_set_timer_task_enabled(text,boolean,text)',
       'admin_set_whatsapp_template_status(uuid,text,text,text)',
       'admin_set_workflow_setting(text,boolean,text)',
       'admin_set_write_off(uuid,boolean,bigint,text)',

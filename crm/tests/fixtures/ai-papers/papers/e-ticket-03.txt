@@ -1,0 +1,14 @@
+EXAMPLE AIRWAYS (ZZ)
+Your e-ticket is ready                         22 May 2027
+
+Booking code EXA303
+Traveller: Ms Zoya Udaharan, Adult
+Passport: XX0000011 (Utopia), expires 01 Jan 2033
+E-ticket no. 000 0000000303
+
+Flight ZZ 88, Economy
+From Mumbai BOM, 3 July 2027, 04:15
+To Dubai DXB, 3 July 2027, 05:55
+Free baggage 30 kg
+
+Amount charged USD 212.50

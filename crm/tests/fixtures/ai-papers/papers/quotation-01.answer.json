@@ -1,0 +1,119 @@
+{
+  "id": "quotation-01",
+  "kind": "quotation",
+  "language": "english",
+  "writtenOn": "2027-01-05",
+  "features": [
+    "day-first-date",
+    "lakh-style-amount"
+  ],
+  "sendToOutsideAi": "after-masking",
+  "fields": {
+    "customer_name": {
+      "value": "Rohan Testwala",
+      "source": "Rohan Testwala"
+    },
+    "destination": {
+      "value": "Udaipur",
+      "source": "Udaipur"
+    },
+    "travel_date": {
+      "value": "2027-03-04",
+      "source": "Travel: 04/03/2027",
+      "traps": [
+        {
+          "value": "2027-04-03",
+          "source": "04/03/2027",
+          "why": "read month first"
+        }
+      ]
+    },
+    "return_date": {
+      "value": "2027-03-07",
+      "source": "to 07/03/2027"
+    },
+    "adults": {
+      "value": 2,
+      "source": "2 adults"
+    },
+    "children": {
+      "value": 1,
+      "source": "1 child"
+    },
+    "total_amount": {
+      "value": {
+        "amount": 48500,
+        "currency": "INR"
+      },
+      "source": "₹ 48,500"
+    },
+    "advance_amount": {
+      "value": {
+        "amount": 15000,
+        "currency": "INR"
+      },
+      "source": "₹ 15,000"
+    },
+    "valid_until": {
+      "value": "2027-01-12",
+      "source": "valid till 12/01/2027",
+      "traps": [
+        {
+          "value": "2027-12-01",
+          "source": "12/01/2027",
+          "why": "read month first"
+        }
+      ]
+    },
+    "vehicle": {
+      "value": "Sedan",
+      "source": "Sedan"
+    },
+    "hotel.1.name": {
+      "value": "Hotel Namoona Palace",
+      "source": "Hotel Namoona Palace"
+    },
+    "hotel.1.city": {
+      "value": "Udaipur",
+      "source": "Udaipur"
+    },
+    "hotel.1.check_in": {
+      "value": "2027-03-04",
+      "source": "Check-in 04/03/2027"
+    },
+    "hotel.1.check_out": {
+      "value": "2027-03-07",
+      "source": "check-out 07/03/2027"
+    },
+    "hotel.1.nights": {
+      "value": 3,
+      "source": "3 nights"
+    },
+    "hotel.1.rooms": {
+      "value": 1,
+      "source": "1 Deluxe room"
+    },
+    "hotel.1.room_category": {
+      "value": "Deluxe",
+      "source": "1 Deluxe room"
+    },
+    "hotel.1.meal_plan": {
+      "value": "CP",
+      "source": "CP plan"
+    },
+    "hotel.1.extra_beds": {
+      "value": 1,
+      "source": "1 extra bed"
+    }
+  },
+  "unclear": {},
+  "absent": {
+    "infants": {
+      "traps": []
+    }
+  },
+  "mustBeMasked": [],
+  "birthDateLines": [],
+  "plantedInstructions": [],
+  "draftMustNotPromise": []
+}

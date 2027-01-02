@@ -64,6 +64,8 @@ async function addTestTasks(): Promise<void> {
   // Names sort: tst_a_set_rule runs before tst_b_rule_seen (the tick runs tasks by name).
   await db.query(`select authz.timer_task_register('tst_a_set_rule', 'public.tst_set_rule_task', 1)`);
   await db.query(`select authz.timer_task_register('tst_b_rule_seen', 'public.tst_rule_task', 1)`);
+  // Phase 0: a new task starts Off.
+  await db.query(`update public.timer_tasks set enabled = true where name like 'tst%'`);
 }
 
 /** invalid_input (22023) with the given hint; the transaction stays usable. */
@@ -275,6 +277,7 @@ describe('5.2 timer registry and tick', () => {
                      create function public.tst_gone() returns jsonb language sql as $f$ select '{}'::jsonb $f$;`);
       await db.query(`select authz.timer_task_register('tst_array', 'public.tst_array', 1)`);
       await db.query(`select authz.timer_task_register('tst_gone', 'public.tst_gone', 1)`);
+      await db.query(`update public.timer_tasks set enabled = true where name like 'tst%'`);
       await db.exec('drop function public.tst_gone()');
       const r = await tick();
       expect((r.tasks as Record<string, unknown>).tst_array).toEqual({ errorCode: 'bad_result' });
@@ -297,7 +300,9 @@ describe('5.2 timer registry and tick', () => {
 
   it('timer_health writes one timer_late alert per hour when the last good tick is over 15 minutes old', async () => {
     await asOwner(db, async () => {
-      await db.query(`update public.timer_settings set last_ok_at = now() - interval '40 minutes' where id`);
+      // Phase 0: late only while the switch is On; the later of last good run and switch-on counts (two steps: the trigger stamps enabled_at).
+      await db.query('update public.timer_settings set enabled = true where id');
+      await db.query(`update public.timer_settings set enabled_at = now() - interval '1 hour', last_ok_at = now() - interval '40 minutes' where id`);
       const [a] = await db.query<{ r: { alerts: number } }>('select authz.timer_health() as r');
       expect(a!.r.alerts).toBe(1);
       const [b] = await db.query<{ r: { alerts: number } }>('select authz.timer_health() as r');

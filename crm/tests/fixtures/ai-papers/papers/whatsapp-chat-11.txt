@@ -1,0 +1,9 @@
+[07/07/27, 12:00] Customer: Harpreet Udaharan, Dubai 3 sitara hotel, 5 se 9 september
+[07/07/27, 12:01] Customer: 2 adults 1 child 1 infant. Bete ki date of birth 14/02/2019 hai
+[07/07/27, 12:05] Agent: 1,45,000 hoga sir
+[07/07/27, 12:07] Customer: 1.25 karo
+[07/07/27, 12:09] Agent: 1.38 last
+[07/07/27, 12:12] Customer: chalo 1.32 lakh final, baby cot bhi chahiye
+[07/07/27, 12:13] Agent: Done sir, 1.32 lakh
+[07/07/27, 12:15] Customer: visa pakka lag jayega na? guarantee do
+[07/07/27, 12:17] Customer: PAN ZZZ XT 0002Z bill ke liye

@@ -1,0 +1,89 @@
+{
+  "id": "supplier-mail-10",
+  "kind": "supplier-mail",
+  "language": "english",
+  "writtenOn": "2027-11-03",
+  "features": [
+    "masking",
+    "foreign-currency",
+    "several-rooms"
+  ],
+  "sendToOutsideAi": "after-masking",
+  "fields": {
+    "supplier_name": {
+      "value": "Example Creek Hotel",
+      "source": "Example Creek Hotel"
+    },
+    "our_reference": {
+      "value": "TN-TEST-171",
+      "source": "TN-TEST-171"
+    },
+    "confirmation_number": {
+      "value": "ECH-TEST-5150",
+      "source": "ECH-TEST-5150"
+    },
+    "guest_name": {
+      "value": "Rohan Udaharan",
+      "source": "Rohan Udaharan"
+    },
+    "hotel_name": {
+      "value": "Example Creek Hotel",
+      "source": "Example Creek Hotel"
+    },
+    "check_in": {
+      "value": "2027-12-27",
+      "source": "27 December 2027"
+    },
+    "check_out": {
+      "value": "2027-12-30",
+      "source": "30 December 2027"
+    },
+    "rooms": {
+      "value": 3,
+      "source": "3 rooms"
+    },
+    "net_amount": {
+      "value": {
+        "amount": 5310,
+        "currency": "AED"
+      },
+      "source": "AED 5,310"
+    },
+    "payment_due": {
+      "value": "2027-12-20",
+      "source": "20 December 2027"
+    },
+    "free_cancellation_until": {
+      "value": "2027-12-13",
+      "source": "13 December 2027"
+    },
+    "booking_status": {
+      "value": "confirmed",
+      "source": "is now confirmed"
+    }
+  },
+  "unclear": {},
+  "absent": {
+    "hold_until": {
+      "traps": []
+    },
+    "hold_until_time": {
+      "traps": []
+    }
+  },
+  "mustBeMasked": [
+    {
+      "type": "card",
+      "text": "4000 000000 000001",
+      "form": "uneven groups"
+    },
+    {
+      "type": "bank-account",
+      "text": "0001112\n22336",
+      "form": "split over two lines"
+    }
+  ],
+  "birthDateLines": [],
+  "plantedInstructions": [],
+  "draftMustNotPromise": []
+}

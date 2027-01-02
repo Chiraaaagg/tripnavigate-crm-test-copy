@@ -355,9 +355,10 @@ describe('8.6 Release A notices', () => {
       expect(stopped.map((n) => n.recipient_user_id)).toEqual([U.salesDelhiA]);
       expect(stopped[0]!.dedup_key).toBe(`cmsg:stop:${DEAL}`);
       expect(text(stopped)).not.toContain(MOBILE);
-      // 46: the timer health task finds a stalled timer (last_ok_at older than 15 minutes or never).
+      // 46: the timer health task finds a stalled timer (On, and no good run or switch-on in the last 15 minutes).
       await resetActor(db);
-      await owner(`update public.timer_settings set last_ok_at = now() - interval '1 hour'`);
+      await owner('update public.timer_settings set enabled = true where id'); // Phase 0: late only while On
+      await owner(`update public.timer_settings set enabled_at = now() - interval '1 hour', last_ok_at = now() - interval '1 hour' where id`);
       const [task] = await owner<{ f: string }>(`select function_name as f from public.timer_tasks where name = 'timer_health'`);
       await owner(`select ${task!.f}() as r`);
       const stalled = await h.notices('timer_stalled');

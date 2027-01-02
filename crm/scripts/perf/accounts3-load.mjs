@@ -268,6 +268,8 @@ await timedDb('Tally matching upload preview, 1,000 vouchers (stage)', 15_000, A
     return [entity, 'perf-daybook.xml', Math.random().toString(16).slice(2).padEnd(64, '0').slice(0, 64), JSON.stringify(voucherRows)];
   }, Math.min(runs, 5));
 await timedDb('Timer tick with empty queues', 2000, null, 'select public.timer_tick() as r', async () => {
+  // Phase 0 holds five jobs Off: measure the full tick.
+  await db.query('update public.timer_tasks set enabled = true where not enabled');
   // Empty queues inside the run (rolled back): nothing due.
   await db.query(`update public.customer_messages set next_attempt_at = now() + interval '1 day' where status in ('queued', 'sending')`);
   return [];

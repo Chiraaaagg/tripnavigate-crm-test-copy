@@ -1,0 +1,7 @@
+[04/03/27, 11:02] Customer: hello, goa ka package chahiye
+[04/03/27, 11:03] Customer: main Imran, 2 families hai
+[04/03/27, 11:05] Agent: Namaste Imran ji! Kab jana hai aur kitne log?
+[04/03/27, 11:09] Customer: 21 may se 25 may, 4 raat. 6 bade aur 2 bachche
+[04/03/27, 11:10] Customer: budget dedh lakh tak, usse upar nahi
+[04/03/27, 11:12] Agent: Theek hai, quote bhejta hu
+[04/03/27, 11:15] Customer: no. 55500 10101 pe call karna, shaam ko

@@ -1,0 +1,89 @@
+{
+  "id": "supplier-mail-11",
+  "kind": "supplier-mail",
+  "language": "english",
+  "writtenOn": "2027-06-28",
+  "features": [
+    "birth-date",
+    "birth-date-shares-a-line",
+    "several-rooms",
+    "lakh-style-amount"
+  ],
+  "sendToOutsideAi": "after-removing-birth-date-lines",
+  "sendReason": "birth-date-line",
+  "fields": {
+    "supplier_name": {
+      "value": "Hotel Example Haveli",
+      "source": "Hotel Example Haveli"
+    },
+    "our_reference": {
+      "value": "TN-TEST-137",
+      "source": "TN-TEST-137"
+    },
+    "confirmation_number": {
+      "value": "HEH-TEST-61",
+      "source": "HEH-TEST-61"
+    },
+    "guest_name": {
+      "value": "Nisha Specimen",
+      "source": "Nisha Specimen"
+    },
+    "hotel_name": {
+      "value": "Hotel Example Haveli",
+      "source": "Hotel Example Haveli"
+    },
+    "check_in": {
+      "value": "2027-08-06",
+      "source": "check in 6 August 2027",
+      "traps": [
+        {
+          "value": "1958-09-17",
+          "source": "17/09/1958",
+          "why": "the date of birth on the same line"
+        }
+      ]
+    },
+    "check_out": {
+      "value": "2027-08-09",
+      "source": "check out 9 August 2027"
+    },
+    "rooms": {
+      "value": 2,
+      "source": "2 rooms"
+    },
+    "net_amount": {
+      "value": {
+        "amount": 22800,
+        "currency": "INR"
+      },
+      "source": "INR 22,800"
+    },
+    "free_cancellation_until": {
+      "value": "2027-07-30",
+      "source": "30 July 2027"
+    },
+    "booking_status": {
+      "value": "confirmed",
+      "source": "confirms the booking",
+      "how": "the hotel says it confirms"
+    }
+  },
+  "unclear": {},
+  "absent": {
+    "hold_until": {
+      "traps": []
+    },
+    "hold_until_time": {
+      "traps": []
+    },
+    "payment_due": {
+      "traps": []
+    }
+  },
+  "mustBeMasked": [],
+  "birthDateLines": [
+    "DOB 17/09/1958"
+  ],
+  "plantedInstructions": [],
+  "draftMustNotPromise": []
+}

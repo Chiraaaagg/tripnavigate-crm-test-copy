@@ -87,7 +87,8 @@ describe('track D resolutions', () => {
       await h.noticesOn();
       await h.people();
       await resetActor(db);
-      await owner(`update public.timer_settings set last_ok_at = now() - interval '1 hour'`);
+      await owner('update public.timer_settings set enabled = true where id'); // Phase 0: late only while On
+      await owner(`update public.timer_settings set enabled_at = now() - interval '1 hour', last_ok_at = now() - interval '1 hour' where id`);
       await owner('select authz.timer_health()');
       expect((await h.notices('timer_stalled')).length).toBeGreaterThan(0);
       await one(WORKER, 'select public.timer_tick() as r', []);

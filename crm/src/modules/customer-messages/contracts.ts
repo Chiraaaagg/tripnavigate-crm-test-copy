@@ -48,6 +48,7 @@ export const SKIP_REASONS = [
   'template_not_approved',
   'file_missing',
   'switched_off',
+  'too_late',
 ] as const;
 export type SkipReason = (typeof SKIP_REASONS)[number];
 
@@ -107,6 +108,7 @@ export const SKIP_REASON_TEXT: Readonly<Record<SkipReason, string>> = Object.fre
   template_not_approved: 'WhatsApp has not approved this message text yet.',
   file_missing: 'The file is no longer available.',
   switched_off: 'This message was switched off before it was sent.',
+  too_late: 'Not the right day for this reminder.',
 });
 
 export const SEND_ERROR_TEXT: Readonly<Record<SendErrorCode, string>> = Object.freeze({

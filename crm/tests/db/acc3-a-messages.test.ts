@@ -706,8 +706,8 @@ describe('5.5 trip reminders (timer task)', () => {
       await owner(`select ${task!.f}() as r`);
       await owner(`select ${task!.f}() as r`);
       const rows = await h.messages(DEAL, 'trip_reminder');
-      if (hour < 10) {
-        expect(rows, 'before 10:00 IST nothing is queued').toEqual([]);
+      if (hour < 10 || hour >= 21) {
+        expect(rows, 'before 10:00 and from 21:00 IST nothing is queued').toEqual([]);
         return;
       }
       expect(rows.map((r) => r.event_key)).toEqual([`d3:${start}`, `d3:${start}`]);

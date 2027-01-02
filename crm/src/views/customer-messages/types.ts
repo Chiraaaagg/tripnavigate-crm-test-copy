@@ -29,6 +29,7 @@ export type MessageStatus = 'queued' | 'sending' | 'sent' | 'delivered' | 'read'
 
 export type SkipReason =
   | 'test_deal'
+  | 'too_late'
   | 'not_in_pilot'
   | 'no_contact'
   | 'channel_off_on_deal'

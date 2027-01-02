@@ -1,0 +1,16 @@
+TRIP EXAMPLE TRAVELS, quotation QT-TEST-006, 03/05/2027
+
+Customer: Harpreet Misaal
+Trip: Shimla, 05/06/2027 to 09/06/2027
+Adults: 2   Children: 0
+
+TOTAL: Rs 92,000
+
+Stay at Hotel Udaharan Ridge, Shimla
+In 05/06/2027   Out 09/06/2027   Nights 4
+Room type Super Deluxe   No. of rooms 1   Plan MAP
+
+Cab: Dzire, Chandigarh to Chandigarh
+
+Net payable by customer: Rs 95,200
+Prices hold until 15/05/2027

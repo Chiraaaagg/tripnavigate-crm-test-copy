@@ -239,6 +239,9 @@ export async function loadIntegrationStatus(staff: Pick<StaffContext, 'supabase'
       .from('integration_inbox')
       .select('received_at')
       .in('status', ['pending', 'failed'])
+      // A parked Deal that is read again after a link keeps its old date (20270103000300): not a delay
+      // while it waits. One whose read failed still counts.
+      .or('status.eq.failed,reason_code.is.null,reason_code.not.in.(unmapped_owner,owner_not_in_pilot_branch)')
       .order('received_at', { ascending: true })
       .limit(1)
       .maybeSingle(),

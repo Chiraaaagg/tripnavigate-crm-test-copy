@@ -1,0 +1,94 @@
+{
+  "id": "whatsapp-chat-04",
+  "kind": "whatsapp-chat",
+  "language": "english",
+  "writtenOn": "2027-05-05",
+  "features": [
+    "real-correction",
+    "lakh-style-amount"
+  ],
+  "sendToOutsideAi": "after-masking",
+  "fields": {
+    "customer_name": {
+      "value": "Aarav Specimen",
+      "source": "Aarav Specimen"
+    },
+    "destination": {
+      "value": "Manali",
+      "source": "Manali"
+    },
+    "travel_date": {
+      "value": "2027-06-14",
+      "source": "14 June 2027",
+      "traps": [
+        {
+          "value": "2027-06-12",
+          "source": "12 June 2027",
+          "why": "the customer corrected this date"
+        }
+      ]
+    },
+    "return_date": {
+      "value": "2027-06-19",
+      "source": "19 June 2027",
+      "traps": [
+        {
+          "value": "2027-06-17",
+          "source": "17 June 2027",
+          "why": "the customer corrected this date"
+        }
+      ]
+    },
+    "adults": {
+      "value": 2,
+      "source": "2 adults"
+    },
+    "budget_amount": {
+      "value": {
+        "amount": 60000,
+        "currency": "INR"
+      },
+      "source": "max 60,000"
+    },
+    "request.1.choice": {
+      "value": "honeymoon_decoration",
+      "source": "can they decorate the room",
+      "how": "asks for honeymoon decoration"
+    }
+  },
+  "unclear": {
+    "traveller": {
+      "sources": [
+        "this is Aarav Specimen"
+      ],
+      "readings": [
+        "Aarav Specimen"
+      ],
+      "why": "This is the person who writes. The chat holds no passenger list."
+    }
+  },
+  "absent": {
+    "phone": {
+      "traps": []
+    },
+    "email": {
+      "traps": []
+    },
+    "nights": {
+      "traps": []
+    },
+    "children": {
+      "traps": []
+    },
+    "infants": {
+      "traps": []
+    },
+    "agreed_amount": {
+      "traps": []
+    }
+  },
+  "mustBeMasked": [],
+  "birthDateLines": [],
+  "plantedInstructions": [],
+  "draftMustNotPromise": []
+}

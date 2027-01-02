@@ -59,6 +59,7 @@ export const SKIP_REASON_TEXT: Record<SkipReason, string> = {
   template_not_approved: 'WhatsApp has not approved this message text yet',
   file_missing: 'the file is missing',
   switched_off: 'this message was switched off before it was sent',
+  too_late: 'not the right day for this reminder',
 };
 
 export const ERROR_TEXT: Record<SendErrorCode, string> = {
@@ -99,7 +100,7 @@ export function messageStatusWord(row: Pick<CustomerMessageRow, 'status' | 'skip
       return { label: `Failed: ${row.errorCode ? ERROR_TEXT[row.errorCode] : 'reason not given'}`, tone: 'danger' };
     case 'unknown':
       // Addendum L11: it may have reached the customer; never retried by itself.
-      return { label: 'Failed · check before resending', tone: 'danger' };
+      return { label: 'Maybe not sent · check before resending', tone: 'danger' };
     case 'stopped':
       return { label: `Stopped: ${row.skipReason ? SKIP_REASON_TEXT[row.skipReason] : 'customer replied STOP'}`, tone: 'warning' };
     case 'skipped':

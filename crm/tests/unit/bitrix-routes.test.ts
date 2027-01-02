@@ -42,9 +42,13 @@ const autoSyncRpc = vi.fn(async (name?: string) =>
         error: null,
       });
 
+/** Every `.or(...)` filter sent to a stand-in table. */
+const orFilters: string[] = [];
+
 function table(result: { data?: unknown; single?: unknown; error?: unknown; count?: number }) {
   const chain: Record<string, unknown> = {};
   for (const m of ['select', 'eq', 'in', 'order', 'limit', 'not', 'gte', 'is', 'range']) chain[m] = () => chain;
+  chain.or = (filter: string) => { orFilters.push(filter); return chain; };
   chain.maybeSingle = async () => ({ data: result.single ?? result.data ?? null, error: result.error ?? null });
   chain.then = (resolve: (v: unknown) => void) =>
     resolve({ data: result.data ?? null, error: result.error ?? null, count: result.count ?? null });
@@ -54,6 +58,7 @@ function table(result: { data?: unknown; single?: unknown; error?: unknown; coun
 beforeEach(() => {
   vi.resetModules();
   vi.clearAllMocks();
+  orFilters.length = 0;
   process.env.BITRIX_EVENT_APPLICATION_TOKEN = TOKEN;
   process.env.INTAKE_WORKER_SECRET = SECRET;
   process.env.APP_ENV = 'local';
@@ -389,6 +394,8 @@ describe('admin actions and status loader', () => {
         { bitrixUserId: '9', deals: 1 },
       ],
     });
+    // Parked Deals read again after a link keep their old date and are not a delay; failed ones are.
+    expect(orFilters).toContain('status.eq.failed,reason_code.is.null,reason_code.not.in.(unmapped_owner,owner_not_in_pilot_branch)');
     expect(view.counts.dead_letter).toBe(2);
     expect(JSON.stringify(view)).not.toContain('secretcode123');
     expect(JSON.stringify(view)).not.toContain(TOKEN);

@@ -1,0 +1,16 @@
+HOTEL MISAAL SPICE, THEKKADY
+Reservation confirmation
+Issued on 1 March 2027
+
+Confirmation no.   HMS-TEST-5501
+Lead guest         Ms Kavita Udaharan
+Arrival            13 April 2027 (Tuesday)
+Departure          14 April 2027 (Wednesday)
+Nights             1
+Rooms              2 x Deluxe
+Meal plan          CP
+Occupancy          4 adults
+
+Agreed rate for the stay: INR 11,600 including tax
+Free cancellation until 6 April 2027. After that one night is charged.
+Status: CONFIRMED

@@ -1,0 +1,13 @@
+NAMOONA AIR (YY)
+SCHEDULE CHANGE, please read                     14 September 2027
+Reservation NMRH08, Lakshmi Exampleton, adult, ticket 000-0000000808
+
+Your first flight has a new time.
+
+OLD   YY 733  Jodhpur JDH to Mumbai BOM   18 Nov 2027   07:15 to 08:55
+NEW   YY 735  Jodhpur JDH to Mumbai BOM   18 Nov 2027   10:40 to 12:20
+
+Second flight, no change
+      YY 981  Mumbai BOM to Male MLE      18 Nov 2027   15:30 to 18:10
+
+Both flights Economy. Your fare stays the same.

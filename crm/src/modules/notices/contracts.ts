@@ -415,7 +415,7 @@ export function noticeText(item: Pick<NoticeItemDTO, 'kind' | 'params' | 'dealRe
     case 'write_off_decided':
       return `Write-off ${ref ?? 'request'} on ${bx} ${status === 'approved' || status === 'returned' || status === 'undone' ? status : 'decided'}`;
     case 'message_failed':
-      return `${bx}: a customer message was not sent.`;
+      return `${bx}: a customer message may not have gone out. Check it.`;
     case 'whatsapp_stopped':
       return `${bx}: the customer stopped WhatsApp messages`;
     case 'boarding_pass_due':

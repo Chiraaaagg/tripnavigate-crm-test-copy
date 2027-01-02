@@ -1,0 +1,7 @@
+[15/11/2027 10:00] Customer: Hello, Anaya Namoona from London, number +44 7700 900123
+[15/11/2027 10:02] Customer: मम्मी पापा के लिए Rajasthan tour, Udaipur aur Jodhpur
+[15/11/2027 10:03] Customer: २० दिसंबर २०२७ se २७ दिसंबर २०२७
+[15/11/2027 10:04] Customer: दो adults, naam Kabir Namoona aur Tara Namoona
+[15/11/2027 10:05] Customer: dono senior citizen hain, ground floor room chahiye
+[15/11/2027 10:07] Customer: budget 1,500 GBP approx
+[15/11/2027 10:09] Customer: papa ka aadhaar9000 11112222 hai, mummy ka 5 0 0 0 1 1 1 1 2 2 2 2
