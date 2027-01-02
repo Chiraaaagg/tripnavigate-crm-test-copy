@@ -4,8 +4,7 @@
   "language": "english",
   "writtenOn": "2027-03-12",
   "features": [
-    "foreign-currency",
-    "month-first-date"
+    "foreign-currency"
   ],
   "sendToOutsideAi": "after-masking",
   "fields": {

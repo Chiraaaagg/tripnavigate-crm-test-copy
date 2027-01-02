@@ -62,7 +62,17 @@
       "source": "adult"
     }
   },
-  "unclear": {},
+  "unclear": {
+    "flight.1.arrival_date": {
+      "sources": [
+        "22 Nov 2027"
+      ],
+      "readings": [
+        "2027-11-22"
+      ],
+      "why": "Only the day of departure is given."
+    }
+  },
   "absent": {
     "issue_date": {
       "traps": [
@@ -74,9 +84,6 @@
       ]
     },
     "checked_baggage": {
-      "traps": []
-    },
-    "flight.1.arrival_date": {
       "traps": []
     },
     "flight.1.arrival_time": {

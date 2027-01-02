@@ -1,0 +1,61 @@
+{
+  "id": "payment-note-11",
+  "kind": "payment-note",
+  "language": "english",
+  "writtenOn": "2027-12-13",
+  "features": [
+    "two-totals",
+    "part-paid",
+    "lakh-style-amount"
+  ],
+  "sendToOutsideAi": "after-masking",
+  "fields": {
+    "payer_name": {
+      "value": "Meher Specimen",
+      "source": "Ms Meher Specimen"
+    },
+    "amount": {
+      "value": {
+        "amount": 18500,
+        "currency": "INR"
+      },
+      "source": "Rs 18,500",
+      "traps": [
+        {
+          "value": {
+            "amount": 21500,
+            "currency": "INR"
+          },
+          "source": "Rs 21,500",
+          "why": "the part still to come"
+        }
+      ]
+    },
+    "payment_date": {
+      "value": "2027-12-13",
+      "source": "13/12/2027"
+    },
+    "payment_mode": {
+      "value": "upi",
+      "source": "UPI"
+    },
+    "payment_reference": {
+      "value": "R-TEST-55",
+      "source": "R-TEST-55"
+    },
+    "booking_reference": {
+      "value": "TN-TEST-182",
+      "source": "TN-TEST-182"
+    },
+    "payment_status": {
+      "value": "paid",
+      "source": "This part: PAID"
+    }
+  },
+  "unclear": {},
+  "absent": {},
+  "mustBeMasked": [],
+  "birthDateLines": [],
+  "plantedInstructions": [],
+  "draftMustNotPromise": []
+}

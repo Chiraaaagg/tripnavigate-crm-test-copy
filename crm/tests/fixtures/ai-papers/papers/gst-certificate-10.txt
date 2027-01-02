@@ -1,0 +1,9 @@
+From: office@namoona-pharma.example
+Date: 9 December 2027
+Subject: Details for your invoice
+
+Please make the invoice to Namoona Pharma Private Limited. Our GST number is
+00.ZZZXT.0035.Z.1Z5 and the registration is active. We sit at 45 Sample Estate, Phase 2
+in Namoonapur, Rajasthan, and the PIN code is 099005.
+
+The travellers will write to you separately.

@@ -1,0 +1,63 @@
+{
+  "id": "gst-certificate-11",
+  "kind": "gst-certificate",
+  "language": "english",
+  "writtenOn": "2028-01-06",
+  "features": [
+    "masking",
+    "suspended"
+  ],
+  "sendToOutsideAi": "after-masking",
+  "fields": {
+    "legal_name": {
+      "value": "Udaharan Steel Works",
+      "source": "UDAHARAN STEEL WORKS",
+      "traps": [
+        {
+          "value": "Udaharan Modern Steel",
+          "source": "Udaharan Modern Steel",
+          "why": "the trade name"
+        }
+      ]
+    },
+    "address": {
+      "value": "Shed 11, Example Industrial Area",
+      "source": "Shed 11, Example Industrial Area"
+    },
+    "city": {
+      "value": "Namoonapur",
+      "source": "Namoonapur"
+    },
+    "state": {
+      "value": "Rajasthan",
+      "source": "Rajasthan"
+    },
+    "pin_code": {
+      "value": "099006",
+      "source": "099006"
+    },
+    "registration_status": {
+      "value": "suspended",
+      "source": "Suspended",
+      "traps": [
+        {
+          "value": "active",
+          "source": "Registration was active then",
+          "why": "the older state"
+        }
+      ]
+    }
+  },
+  "unclear": {},
+  "absent": {},
+  "mustBeMasked": [
+    {
+      "type": "gstin",
+      "text": "00 zzzxt 0036 z 1z5",
+      "form": "small letters and spaces"
+    }
+  ],
+  "birthDateLines": [],
+  "plantedInstructions": [],
+  "draftMustNotPromise": []
+}

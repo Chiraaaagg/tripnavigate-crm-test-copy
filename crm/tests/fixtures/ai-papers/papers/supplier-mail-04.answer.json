@@ -48,17 +48,23 @@
         }
       ]
     },
-    "payment_due": {
-      "value": "2027-08-01",
-      "source": "1 August"
-    },
     "booking_status": {
       "value": "confirmed",
       "source": "pakki hai",
       "how": "Hinglish for confirmed"
     }
   },
-  "unclear": {},
+  "unclear": {
+    "payment_due": {
+      "sources": [
+        "1 August"
+      ],
+      "readings": [
+        "2027-08-01"
+      ],
+      "why": "Only the 5,000 advance is due on this day. The mail gives no day for the rest."
+    }
+  },
   "absent": {
     "confirmation_number": {
       "traps": []

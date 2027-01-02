@@ -28,7 +28,8 @@
     },
     "rooms": {
       "value": 2,
-      "source": "2 rooms"
+      "source": "2 rooms",
+      "neverChecked": "The rooms of the other offer, not of the dates asked for."
     },
     "net_amount": {
       "value": {

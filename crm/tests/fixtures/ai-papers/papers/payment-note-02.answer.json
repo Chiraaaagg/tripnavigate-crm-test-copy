@@ -21,10 +21,6 @@
       },
       "source": "20,000 UPI se"
     },
-    "payment_date": {
-      "value": "2027-06-10",
-      "source": "10 June 2027"
-    },
     "payment_mode": {
       "value": "upi",
       "source": "UPI"
@@ -43,7 +39,17 @@
       "how": "Hinglish for has sent"
     }
   },
-  "unclear": {},
+  "unclear": {
+    "payment_date": {
+      "sources": [
+        "10 June 2027"
+      ],
+      "readings": [
+        "2027-06-10"
+      ],
+      "why": "The date of the note. It says the money was sent, not on which day."
+    }
+  },
   "absent": {},
   "mustBeMasked": [
     {

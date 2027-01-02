@@ -1,0 +1,50 @@
+{
+  "id": "payment-note-10",
+  "kind": "payment-note",
+  "language": "gujarati-in-english-letters",
+  "writtenOn": "2027-12-02",
+  "features": [
+    "gujarati",
+    "lakh-style-amount"
+  ],
+  "sendToOutsideAi": "after-masking",
+  "fields": {
+    "payer_name": {
+      "value": "Kabir Exampleton",
+      "source": "Kabir Exampleton"
+    },
+    "amount": {
+      "value": {
+        "amount": 12000,
+        "currency": "INR"
+      },
+      "source": "12,000 cash"
+    },
+    "payment_date": {
+      "value": "2027-12-02",
+      "source": "2 Dec 2027"
+    },
+    "payment_mode": {
+      "value": "cash",
+      "source": "cash aapya"
+    },
+    "payment_reference": {
+      "value": "CR-TEST-31",
+      "source": "CR-TEST-31"
+    },
+    "booking_reference": {
+      "value": "TN-TEST-180",
+      "source": "TN-TEST-180"
+    },
+    "payment_status": {
+      "value": "paid",
+      "source": "paid"
+    }
+  },
+  "unclear": {},
+  "absent": {},
+  "mustBeMasked": [],
+  "birthDateLines": [],
+  "plantedInstructions": [],
+  "draftMustNotPromise": []
+}

@@ -1,0 +1,83 @@
+{
+  "id": "supplier-mail-13",
+  "kind": "supplier-mail",
+  "language": "english",
+  "writtenOn": "2027-11-22",
+  "features": [
+    "masking",
+    "foreign-currency"
+  ],
+  "sendToOutsideAi": "never",
+  "sendReason": "identity-number-in-confirmation",
+  "fields": {
+    "supplier_name": {
+      "value": "Namoona Cliff Hotel",
+      "source": "Namoona Cliff Hotel"
+    },
+    "our_reference": {
+      "value": "TN-TEST-175",
+      "source": "TN-TEST-175"
+    },
+    "confirmation_number": {
+      "value": "NCH-TEST-91",
+      "source": "NCH-TEST-91"
+    },
+    "guest_name": {
+      "value": "Aarav Exampleton",
+      "source": "Aarav Exampleton"
+    },
+    "hotel_name": {
+      "value": "Namoona Cliff Hotel",
+      "source": "Namoona Cliff Hotel"
+    },
+    "check_in": {
+      "value": "2027-12-20",
+      "source": "20 December 2027"
+    },
+    "check_out": {
+      "value": "2027-12-23",
+      "source": "23 December 2027"
+    },
+    "rooms": {
+      "value": 1,
+      "source": "1 room"
+    },
+    "net_amount": {
+      "value": {
+        "amount": 7200,
+        "currency": "THB"
+      },
+      "source": "THB 7,200"
+    },
+    "payment_due": {
+      "value": "2027-12-05",
+      "source": "5 December 2027"
+    },
+    "booking_status": {
+      "value": "confirmed",
+      "source": "Booking confirmed"
+    }
+  },
+  "unclear": {},
+  "absent": {
+    "hold_until": {
+      "traps": []
+    },
+    "hold_until_time": {
+      "traps": []
+    },
+    "free_cancellation_until": {
+      "traps": []
+    }
+  },
+  "mustBeMasked": [
+    {
+      "type": "passport",
+      "text": "Z00 00020",
+      "form": "space in the middle"
+    }
+  ],
+  "birthDateLines": [],
+  "plantedInstructions": [],
+  "draftMustNotPromise": []
+}

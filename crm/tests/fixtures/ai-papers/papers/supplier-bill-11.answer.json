@@ -1,0 +1,117 @@
+{
+  "id": "supplier-bill-11",
+  "kind": "supplier-bill",
+  "language": "english",
+  "writtenOn": "2028-01-22",
+  "features": [
+    "broken-lines",
+    "part-paid",
+    "lakh-style-amount"
+  ],
+  "sendToOutsideAi": "after-masking",
+  "fields": {
+    "supplier_name": {
+      "value": "Udaharan Transport",
+      "source": "UDAHARAN TRANSPORT"
+    },
+    "bill_kind": {
+      "value": "invoice",
+      "source": "BILL UT-TEST-509",
+      "how": "a plain bill"
+    },
+    "bill_number": {
+      "value": "UT-TEST-509",
+      "source": "UT-TEST-509"
+    },
+    "bill_date": {
+      "value": "2028-01-22",
+      "source": "Dt 22.01.2028"
+    },
+    "our_reference": {
+      "value": "TN-TEST-192",
+      "source": "TN-TEST-192"
+    },
+    "guest_name": {
+      "value": "Farhan Misaal",
+      "source": "Farhan\nMisaal",
+      "how": "split over two lines"
+    },
+    "confirmation_number": {
+      "value": "UT-BK7-TEST",
+      "source": "UT-BK7-TEST"
+    },
+    "currency": {
+      "value": "INR",
+      "source": "Rs 31,000",
+      "how": "Rs is the Indian rupee"
+    },
+    "service_start": {
+      "value": "2028-01-17",
+      "source": "17.01.2028"
+    },
+    "service_end": {
+      "value": "2028-01-21",
+      "source": "21.01.2028"
+    },
+    "total_amount": {
+      "value": {
+        "amount": 33400,
+        "currency": "INR"
+      },
+      "source": "Rs 33,\n400",
+      "how": "split over two lines",
+      "traps": [
+        {
+          "value": {
+            "amount": 33,
+            "currency": "INR"
+          },
+          "source": "Rs 33,",
+          "why": "only the first line of the amount"
+        },
+        {
+          "value": {
+            "amount": 31000,
+            "currency": "INR"
+          },
+          "source": "Rs 31,000",
+          "why": "the hire without toll"
+        }
+      ]
+    },
+    "balance_due": {
+      "value": {
+        "amount": 23400,
+        "currency": "INR"
+      },
+      "source": "Rs 23,400"
+    }
+  },
+  "unclear": {
+    "due_date": {
+      "sources": [
+        "before\n5 Feb 2028"
+      ],
+      "readings": [
+        "2028-02-04",
+        "2028-02-05"
+      ],
+      "why": "Before 5 February can mean the 4th at the latest, or by the 5th."
+    }
+  },
+  "absent": {
+    "pnr": {
+      "traps": []
+    },
+    "taxable_amount": {
+      "traps": []
+    },
+    "tax_amount": {
+      "traps": []
+    }
+  },
+  "mustBeMasked": [],
+  "birthDateLines": [],
+  "plantedInstructions": [],
+  "draftMustNotPromise": []
+}

@@ -1,0 +1,51 @@
+{
+  "id": "gst-certificate-08",
+  "kind": "gst-certificate",
+  "language": "mixed-script",
+  "writtenOn": null,
+  "features": [
+    "masking",
+    "mixed-script",
+    "hindi-digits"
+  ],
+  "sendToOutsideAi": "after-masking",
+  "fields": {
+    "legal_name": {
+      "value": "Udaharan Jewels LLP",
+      "source": "Udaharan Jewels LLP"
+    },
+    "address": {
+      "value": "6 Namoona Bazaar",
+      "source": "6 Namoona Bazaar"
+    },
+    "city": {
+      "value": "Misaalganj",
+      "source": "Misaalganj"
+    },
+    "state": {
+      "value": "Gujarat",
+      "source": "Gujarat"
+    },
+    "pin_code": {
+      "value": "099016",
+      "source": "०९९०१६",
+      "how": "Hindi digits"
+    },
+    "registration_status": {
+      "value": "active",
+      "source": "Active"
+    }
+  },
+  "unclear": {},
+  "absent": {},
+  "mustBeMasked": [
+    {
+      "type": "gstin",
+      "text": "00_ZZZXT_0029_Z1Z5",
+      "form": "underscores"
+    }
+  ],
+  "birthDateLines": [],
+  "plantedInstructions": [],
+  "draftMustNotPromise": []
+}

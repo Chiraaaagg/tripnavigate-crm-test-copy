@@ -1,0 +1,70 @@
+{
+  "id": "gst-certificate-06",
+  "kind": "gst-certificate",
+  "language": "english",
+  "writtenOn": null,
+  "features": [
+    "masking",
+    "two-addresses"
+  ],
+  "sendToOutsideAi": "after-masking",
+  "fields": {
+    "legal_name": {
+      "value": "Testwala Sweets",
+      "source": "Legal name: Testwala Sweets",
+      "traps": [
+        {
+          "value": "Testwala Sweets and Snacks",
+          "source": "Testwala Sweets and Snacks",
+          "why": "the trade name"
+        }
+      ]
+    },
+    "address": {
+      "value": "21 Specimen Road",
+      "source": "21 Specimen Road",
+      "traps": [
+        {
+          "value": "Godown 4, Sample Bypass",
+          "source": "Godown 4, Sample Bypass",
+          "why": "the additional place"
+        }
+      ]
+    },
+    "city": {
+      "value": "Misaalganj",
+      "source": "Misaalganj"
+    },
+    "state": {
+      "value": "Gujarat",
+      "source": "Gujarat"
+    },
+    "pin_code": {
+      "value": "099015",
+      "source": "099015",
+      "traps": [
+        {
+          "value": "099004",
+          "source": "099004",
+          "why": "the PIN code of the additional place"
+        }
+      ]
+    }
+  },
+  "unclear": {},
+  "absent": {
+    "registration_status": {
+      "traps": []
+    }
+  },
+  "mustBeMasked": [
+    {
+      "type": "gstin",
+      "text": "00 zzzxt-0027 z1z5",
+      "form": "small letters, space and dash"
+    }
+  ],
+  "birthDateLines": [],
+  "plantedInstructions": [],
+  "draftMustNotPromise": []
+}

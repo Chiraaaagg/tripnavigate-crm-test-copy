@@ -1,0 +1,103 @@
+{
+  "id": "supplier-bill-07",
+  "kind": "supplier-bill",
+  "language": "english",
+  "writtenOn": "2027-12-30",
+  "features": [
+    "part-paid",
+    "foreign-currency",
+    "month-first-date"
+  ],
+  "sendToOutsideAi": "after-masking",
+  "fields": {
+    "supplier_name": {
+      "value": "Example Creek Hotel",
+      "source": "EXAMPLE CREEK HOTEL"
+    },
+    "bill_kind": {
+      "value": "invoice",
+      "source": "TAX INVOICE"
+    },
+    "bill_number": {
+      "value": "ECH-INV-TEST-900",
+      "source": "ECH-INV-TEST-900"
+    },
+    "bill_date": {
+      "value": "2027-12-30",
+      "source": "12/30/2027",
+      "monthFirst": true
+    },
+    "our_reference": {
+      "value": "TN-TEST-171",
+      "source": "TN-TEST-171"
+    },
+    "guest_name": {
+      "value": "Rohan Udaharan",
+      "source": "Rohan Udaharan"
+    },
+    "currency": {
+      "value": "AED",
+      "source": "AED"
+    },
+    "taxable_amount": {
+      "value": {
+        "amount": 5057.14,
+        "currency": "AED"
+      },
+      "source": "AED 5,057.14"
+    },
+    "tax_amount": {
+      "value": {
+        "amount": 252.86,
+        "currency": "AED"
+      },
+      "source": "AED   252.86"
+    },
+    "total_amount": {
+      "value": {
+        "amount": 5310,
+        "currency": "AED"
+      },
+      "source": "AED 5,310.00"
+    },
+    "balance_due": {
+      "value": {
+        "amount": 0,
+        "currency": "AED"
+      },
+      "source": "AED 0.00",
+      "traps": [
+        {
+          "value": {
+            "amount": 5310,
+            "currency": "AED"
+          },
+          "source": "AED 5,310.00",
+          "why": "already paid"
+        }
+      ]
+    }
+  },
+  "unclear": {},
+  "absent": {
+    "confirmation_number": {
+      "traps": []
+    },
+    "pnr": {
+      "traps": []
+    },
+    "service_start": {
+      "traps": []
+    },
+    "service_end": {
+      "traps": []
+    },
+    "due_date": {
+      "traps": []
+    }
+  },
+  "mustBeMasked": [],
+  "birthDateLines": [],
+  "plantedInstructions": [],
+  "draftMustNotPromise": []
+}

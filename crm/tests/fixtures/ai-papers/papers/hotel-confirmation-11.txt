@@ -1,0 +1,9 @@
+EXAMPLE SANDS RESORT, PHUKET
+CANCELLATION CONFIRMATION
+Sent (MM/DD/YYYY): 10/28/2027
+
+Your confirmed booking ESR-TEST-318 is now cancelled as you asked.
+Guest: Harpreet Specimen
+Was booked: 11/05/2027 to 11/09/2027, 4 nights, 1 Suite, breakfast
+Cancellation charge: THB 0
+Original amount: THB 21,400

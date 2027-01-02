@@ -24,10 +24,6 @@
       "source": "USD 310.00",
       "neverChecked": "The card was declined, so no money came."
     },
-    "payment_date": {
-      "value": "2027-08-25",
-      "source": "25/08/2027"
-    },
     "payment_mode": {
       "value": "card",
       "source": "CARD"
@@ -54,7 +50,17 @@
     }
   },
   "unclear": {},
-  "absent": {},
+  "absent": {
+    "payment_date": {
+      "traps": [
+        {
+          "value": "2027-08-25",
+          "source": "25/08/2027",
+          "why": "the day of a declined try; no money was paid"
+        }
+      ]
+    }
+  },
   "mustBeMasked": [
     {
       "type": "card",

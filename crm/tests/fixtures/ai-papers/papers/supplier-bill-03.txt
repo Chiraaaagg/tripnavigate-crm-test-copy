@@ -1,0 +1,9 @@
+Hotel Example Haveli, Jaipur
+CREDIT NOTE no. HEH-CN-TEST-4
+Date: 19 August 2027
+
+Against invoice HEH-INV-TEST-77 dated 17 August 2027, which was for INR 21,500
+Booking: TN-TEST-140, Lakshmi Namoona
+Reason: one dinner not served
+
+Amount credited to you, tax included: INR 1,800

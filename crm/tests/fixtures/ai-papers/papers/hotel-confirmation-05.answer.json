@@ -2,7 +2,7 @@
   "id": "hotel-confirmation-05",
   "kind": "hotel-confirmation",
   "language": "english",
-  "writtenOn": "2027-01-20",
+  "writtenOn": null,
   "features": [
     "month-first-date",
     "foreign-currency"

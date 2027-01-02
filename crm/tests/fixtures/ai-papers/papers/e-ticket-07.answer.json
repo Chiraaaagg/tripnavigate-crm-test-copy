@@ -25,10 +25,6 @@
       "value": "Testair",
       "source": "TESTAIR"
     },
-    "issue_date": {
-      "value": "2027-08-09",
-      "source": "9 August 2027"
-    },
     "total_amount": {
       "value": {
         "amount": 4712,
@@ -91,7 +87,17 @@
       "source": "000-0000000707"
     }
   },
-  "unclear": {},
+  "unclear": {
+    "issue_date": {
+      "sources": [
+        "9 August 2027"
+      ],
+      "readings": [
+        "2027-08-09"
+      ],
+      "why": "The day on the paper. It does not say that the ticket was issued on it."
+    }
+  },
   "absent": {
     "checked_baggage": {
       "traps": []

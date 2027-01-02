@@ -37,8 +37,7 @@
     },
     "payment_status": {
       "value": "paid",
-      "source": "Cash received",
-      "how": "the money was received"
+      "source": "Paid in cash"
     }
   },
   "unclear": {},

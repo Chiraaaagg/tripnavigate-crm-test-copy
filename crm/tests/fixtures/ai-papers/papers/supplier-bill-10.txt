@@ -1,0 +1,14 @@
+HOTEL VZOREK, PRAHA
+FAKTURA / INVOICE HV-TEST-77
+Datum / Date: 09.05.2028
+
+Host / Guest: Harpreet Exampleton
+Rezervace / Booking: HV-88-TEST          Agent: TN-TEST-177
+Pobyt / Stay: 06.05.2028 - 09.05.2028
+
+Základ / Net          EUR 1.612,50
+DPH / VAT 12 %        EUR   193,50
+Celkem / Total        EUR 1.806,00
+Záloha / Paid         EUR   500,00
+Zbývá / To pay        EUR 1.306,00
+Splatnost / Due       23.05.2028

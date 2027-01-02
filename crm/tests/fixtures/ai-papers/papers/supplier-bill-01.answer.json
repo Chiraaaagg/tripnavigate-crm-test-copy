@@ -1,0 +1,105 @@
+{
+  "id": "supplier-bill-01",
+  "kind": "supplier-bill",
+  "language": "english",
+  "writtenOn": "2027-04-14",
+  "features": [
+    "masking",
+    "lakh-style-amount",
+    "two-totals"
+  ],
+  "sendToOutsideAi": "after-masking",
+  "fields": {
+    "supplier_name": {
+      "value": "Hotel Misaal Spice",
+      "source": "HOTEL MISAAL SPICE"
+    },
+    "bill_kind": {
+      "value": "invoice",
+      "source": "TAX INVOICE"
+    },
+    "bill_number": {
+      "value": "HMS/TEST/118",
+      "source": "HMS/TEST/118"
+    },
+    "bill_date": {
+      "value": "2027-04-14",
+      "source": "14 April 2027"
+    },
+    "our_reference": {
+      "value": "TN-TEST-103",
+      "source": "TN-TEST-103"
+    },
+    "guest_name": {
+      "value": "Kavita Udaharan",
+      "source": "Kavita Udaharan"
+    },
+    "currency": {
+      "value": "INR",
+      "source": "INR"
+    },
+    "taxable_amount": {
+      "value": {
+        "amount": 10357.14,
+        "currency": "INR"
+      },
+      "source": "10,357.14"
+    },
+    "tax_amount": {
+      "value": {
+        "amount": 1242.86,
+        "currency": "INR"
+      },
+      "source": "1,242.86"
+    },
+    "total_amount": {
+      "value": {
+        "amount": 11600,
+        "currency": "INR"
+      },
+      "source": "INR 11,600.00",
+      "traps": [
+        {
+          "value": {
+            "amount": 10357.14,
+            "currency": "INR"
+          },
+          "source": "10,357.14",
+          "why": "before tax"
+        }
+      ]
+    },
+    "due_date": {
+      "value": "2027-04-30",
+      "source": "30 April 2027"
+    }
+  },
+  "unclear": {},
+  "absent": {
+    "confirmation_number": {
+      "traps": []
+    },
+    "pnr": {
+      "traps": []
+    },
+    "service_start": {
+      "traps": []
+    },
+    "service_end": {
+      "traps": []
+    },
+    "balance_due": {
+      "traps": []
+    }
+  },
+  "mustBeMasked": [
+    {
+      "type": "gstin",
+      "text": "00 ZZZXT 0031 Z1Z5",
+      "form": "spaces inside"
+    }
+  ],
+  "birthDateLines": [],
+  "plantedInstructions": [],
+  "draftMustNotPromise": []
+}

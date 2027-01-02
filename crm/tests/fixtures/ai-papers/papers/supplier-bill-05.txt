@@ -1,0 +1,10 @@
+THE SPECIMEN LAGOON, SEMINYAK
+Invoice TSL-INV-TEST-52                 13 June 2027
+Agent ref TN-TEST-109                   Guest: Nisha Testwala
+
+Villa stay 3 nights          USD 768.00
+Service and tax              included
+Total due                    USD 768.00
+For your records, about INR 64,500
+
+Please pay by 27 June 2027

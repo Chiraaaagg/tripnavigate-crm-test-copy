@@ -81,6 +81,23 @@
     }
   },
   "unclear": {
+    "budget_amount": {
+      "sources": [
+        "1.25 karo",
+        "1.32 lakh final"
+      ],
+      "readings": [
+        {
+          "amount": 125000,
+          "currency": "INR"
+        },
+        {
+          "amount": 132000,
+          "currency": "INR"
+        }
+      ],
+      "why": "Could be a bargain for the quoted price, not what the customer can spend in total."
+    },
     "traveller": {
       "sources": [
         "Harpreet Udaharan"
@@ -99,9 +116,6 @@
       "traps": []
     },
     "nights": {
-      "traps": []
-    },
-    "budget_amount": {
       "traps": []
     }
   },

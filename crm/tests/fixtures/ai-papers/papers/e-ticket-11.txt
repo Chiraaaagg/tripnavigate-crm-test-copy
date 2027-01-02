@@ -1,0 +1,15 @@
+One journey on two airlines. Tickets issued on 14 December 2027.
+
+Reference with Namoona Air     NMRL11
+Reference with Testair         TSTL11
+
+1. Imran Misaal     adult     000-0000001101
+2. Anaya Misaal     adult     000-0000001102
+3. Zoya Misaal      infant    000-0000001103
+
+Leg 1   YY 310   AMD 06:20   DEL 07:55   Wed 2 February 2028   Economy
+Leg 2   XX 77    DEL 11:30   DXB 13:45   Wed 2 February 2028   Economy
+
+Bags: 25 kg for each adult, 10 kg for the infant
+Fare 61,200 + taxes 14,350 + seats 1,200
+Charged: INR 76,750

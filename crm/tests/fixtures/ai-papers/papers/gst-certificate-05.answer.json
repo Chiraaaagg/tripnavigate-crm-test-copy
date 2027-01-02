@@ -1,0 +1,49 @@
+{
+  "id": "gst-certificate-05",
+  "kind": "gst-certificate",
+  "language": "english",
+  "writtenOn": "2027-03-09",
+  "features": [
+    "masking",
+    "cancelled"
+  ],
+  "sendToOutsideAi": "after-masking",
+  "fields": {
+    "legal_name": {
+      "value": "Misaal Handicrafts",
+      "source": "MISAAL HANDICRAFTS"
+    },
+    "address": {
+      "value": "9 Example Lane",
+      "source": "9 Example Lane"
+    },
+    "city": {
+      "value": "Namoonapur",
+      "source": "Namoonapur"
+    },
+    "state": {
+      "value": "Rajasthan",
+      "source": "Rajasthan"
+    },
+    "pin_code": {
+      "value": "099003",
+      "source": "099003"
+    },
+    "registration_status": {
+      "value": "cancelled",
+      "source": "Cancelled suo moto"
+    }
+  },
+  "unclear": {},
+  "absent": {},
+  "mustBeMasked": [
+    {
+      "type": "gstin",
+      "text": "00ZZZXT00\n                   26Z1Z5",
+      "form": "split over two lines of a table"
+    }
+  ],
+  "birthDateLines": [],
+  "plantedInstructions": [],
+  "draftMustNotPromise": []
+}

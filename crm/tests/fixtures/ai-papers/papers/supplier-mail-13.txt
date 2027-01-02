@@ -1,0 +1,11 @@
+From: res@namoona-cliff.example
+Subject: Booking confirmed TN-TEST-175
+Date: 22 November 2027
+
+Hello,
+
+Namoona Cliff Hotel, Krabi confirms 1 room for Aarav Exampleton,
+passport Z00 00020, from 20 December 2027 to 23 December 2027.
+Our number: NCH-TEST-91. Net THB 7,200, pay by 5 December 2027.
+
+Namoona Cliff Hotel

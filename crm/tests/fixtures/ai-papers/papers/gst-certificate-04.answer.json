@@ -1,0 +1,49 @@
+{
+  "id": "gst-certificate-04",
+  "kind": "gst-certificate",
+  "language": "hinglish",
+  "writtenOn": "2027-05-16",
+  "features": [
+    "hinglish",
+    "masking",
+    "missing-values"
+  ],
+  "sendToOutsideAi": "after-masking",
+  "fields": {
+    "legal_name": {
+      "value": "Exampleton Engineers Pvt Ltd",
+      "source": "Exampleton Engineers Pvt Ltd"
+    },
+    "address": {
+      "value": "2nd floor, Udaharan Tower",
+      "source": "2nd floor, Udaharan Tower"
+    },
+    "city": {
+      "value": "Misaalganj",
+      "source": "Misaalganj"
+    },
+    "state": {
+      "value": "Gujarat",
+      "source": "Gujarat"
+    }
+  },
+  "unclear": {},
+  "absent": {
+    "pin_code": {
+      "traps": []
+    },
+    "registration_status": {
+      "traps": []
+    }
+  },
+  "mustBeMasked": [
+    {
+      "type": "gstin",
+      "text": "00ZZZXT 0025Z1Z5",
+      "form": "joined to the word before it"
+    }
+  ],
+  "birthDateLines": [],
+  "plantedInstructions": [],
+  "draftMustNotPromise": []
+}

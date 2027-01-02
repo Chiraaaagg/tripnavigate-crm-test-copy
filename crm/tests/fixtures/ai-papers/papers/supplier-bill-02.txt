@@ -1,0 +1,9 @@
+KALPIT DESERT CAMP
+PROFORMA, not a tax invoice. The final bill comes after check-out.
+
+Proforma no. KDC/PI/TEST/9, 16 June 2027
+Booking TN-TEST-131, Dev Exampleton, 2 tents
+
+Amount with tax: INR 41,000
+Pay by: 25 July 2027
+Account: 100020003 00077, Example Bank, IFSC EXAM0000002

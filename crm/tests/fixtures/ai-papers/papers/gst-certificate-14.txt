@@ -1,0 +1,10 @@
+Annexure to the certificate (sample text)
+
+(a) Name on the register : Specimen Books Limited
+(b) Office               : 3rd floor, Example Press Building
+(c) Town and State       : Misaalganj, Gujarat
+(d) Postal code          : 099020
+(e) Number               : 00 ZZZ XT 0039 Z1Z5
+(f) Present status       : Active
+
+Directors: Anaya Specimen, Imran Specimen

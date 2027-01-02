@@ -1,0 +1,10 @@
+HOTEL MISAAL SPICE, THEKKADY
+TAX INVOICE                          GSTIN 00 ZZZXT 0031 Z1Z5
+
+Invoice no. HMS/TEST/118             Date 14 April 2027
+Guest: Kavita Udaharan               Your ref: TN-TEST-103
+
+2 rooms, 1 night                     10,357.14
+GST 12%                               1,242.86
+Invoice total                     INR 11,600.00
+Payment due by 30 April 2027

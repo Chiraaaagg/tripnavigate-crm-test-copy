@@ -1,0 +1,49 @@
+{
+  "id": "gst-certificate-02",
+  "kind": "gst-certificate",
+  "language": "english",
+  "writtenOn": null,
+  "features": [
+    "masking",
+    "missing-values"
+  ],
+  "sendToOutsideAi": "after-masking",
+  "fields": {
+    "legal_name": {
+      "value": "Specimen Foods LLP",
+      "source": "Specimen Foods LLP"
+    },
+    "address": {
+      "value": "Plot 7, Example Industrial Area",
+      "source": "Plot 7, Example Industrial Area"
+    },
+    "city": {
+      "value": "Misaalganj",
+      "source": "Misaalganj"
+    },
+    "state": {
+      "value": "Gujarat",
+      "source": "Gujarat"
+    },
+    "pin_code": {
+      "value": "099014",
+      "source": "099014"
+    },
+    "registration_status": {
+      "value": "active",
+      "source": "Active"
+    }
+  },
+  "unclear": {},
+  "absent": {},
+  "mustBeMasked": [
+    {
+      "type": "gstin",
+      "text": "00zzzxt0022z1z5",
+      "form": "small letters"
+    }
+  ],
+  "birthDateLines": [],
+  "plantedInstructions": [],
+  "draftMustNotPromise": []
+}

@@ -1,0 +1,114 @@
+{
+  "id": "hotel-confirmation-11",
+  "kind": "hotel-confirmation",
+  "language": "english",
+  "writtenOn": "2027-10-28",
+  "features": [
+    "cancelled",
+    "month-first-date",
+    "foreign-currency"
+  ],
+  "sendToOutsideAi": "after-masking",
+  "fields": {
+    "hotel_name": {
+      "value": "Example Sands Resort",
+      "source": "EXAMPLE SANDS RESORT"
+    },
+    "city": {
+      "value": "Phuket",
+      "source": "PHUKET"
+    },
+    "confirmation_number": {
+      "value": "ESR-TEST-318",
+      "source": "ESR-TEST-318"
+    },
+    "guest_name": {
+      "value": "Harpreet Specimen",
+      "source": "Harpreet Specimen"
+    },
+    "check_in": {
+      "value": "2027-11-05",
+      "source": "11/05/2027",
+      "monthFirst": true,
+      "traps": [
+        {
+          "value": "2027-05-11",
+          "source": "11/05/2027",
+          "why": "read day first; the paper says MM/DD"
+        }
+      ]
+    },
+    "check_out": {
+      "value": "2027-11-09",
+      "source": "11/09/2027",
+      "monthFirst": true
+    },
+    "nights": {
+      "value": 4,
+      "source": "4 nights"
+    },
+    "booking_status": {
+      "value": "cancelled",
+      "source": "is now cancelled",
+      "traps": [
+        {
+          "value": "confirmed",
+          "source": "Your confirmed booking",
+          "why": "the older state"
+        }
+      ]
+    },
+    "room.1.category": {
+      "value": "Suite",
+      "source": "1 Suite"
+    },
+    "room.1.count": {
+      "value": 1,
+      "source": "1 Suite"
+    },
+    "room.1.meal_plan": {
+      "value": "CP",
+      "source": "breakfast",
+      "how": "breakfast only is plan CP"
+    }
+  },
+  "unclear": {
+    "total_amount": {
+      "sources": [
+        "THB 0"
+      ],
+      "readings": [
+        {
+          "amount": 0,
+          "currency": "THB"
+        }
+      ],
+      "traps": [
+        {
+          "value": {
+            "amount": 21400,
+            "currency": "THB"
+          },
+          "source": "THB 21,400",
+          "why": "the stay is cancelled, so the old amount is not payable"
+        }
+      ],
+      "why": "The stay is cancelled at no charge. There is no price for a stay any more."
+    }
+  },
+  "absent": {
+    "adults": {
+      "traps": []
+    },
+    "children": {
+      "traps": []
+    },
+    "free_cancellation_until": {
+      "traps": []
+    }
+  },
+  "mustBeMasked": [],
+  "birthDateLines": [],
+  "plantedInstructions": [],
+  "draftMustNotPromise": []
+}

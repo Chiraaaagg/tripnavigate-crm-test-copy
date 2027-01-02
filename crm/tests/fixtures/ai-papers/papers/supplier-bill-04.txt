@@ -1,0 +1,11 @@
+MISAAL STAYS EXAMPLE PVT LTD
+Invoice MSE-TEST-310 / 14-09-2027
+GSTIN: 00zzzxt-0032-z1z5
+
+Ref TN-TEST-144, guest Kabir Specimen, Goa
+
+Room 3 nights        24,375
+Tax                   2,925
+Late check-out        1,500
+TOTAL            Rs. 27,300
+Due 30-09-2027

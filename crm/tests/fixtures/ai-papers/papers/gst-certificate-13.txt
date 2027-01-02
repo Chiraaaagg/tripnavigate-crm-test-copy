@@ -1,0 +1,6 @@
+[11/01/2028 16:02] Customer: bill Exampleton Traders ke naam pe banana
+[11/01/2028 16:03] Customer: gst 00zzzxt
+0038z1z5
+[11/01/2028 16:05] Customer: sorry naam galat tha, certificate pe Exampleton Traders and Sons hai
+[11/01/2028 16:06] Customer: Namoonapur, Rajasthan 099007
+[11/01/2028 16:09] Agent: Poora address bhi bhejiye

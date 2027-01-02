@@ -18,10 +18,6 @@
       "value": "Example Airways",
       "source": "EXAMPLE AIRWAYS"
     },
-    "issue_date": {
-      "value": "2027-05-22",
-      "source": "22 May 2027"
-    },
     "total_amount": {
       "value": {
         "amount": 212.5,
@@ -78,7 +74,17 @@
       "source": "000 0000000303"
     }
   },
-  "unclear": {},
+  "unclear": {
+    "issue_date": {
+      "sources": [
+        "22 May 2027"
+      ],
+      "readings": [
+        "2027-05-22"
+      ],
+      "why": "The day on the paper. It does not say that the ticket was issued on it."
+    }
+  },
   "absent": {},
   "mustBeMasked": [
     {

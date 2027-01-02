@@ -70,12 +70,20 @@
         "2027-05-06"
       ],
       "why": "A hotel abroad, and nothing on the paper says day first or month first."
+    },
+    "check_out": {
+      "sources": [
+        "4 nights",
+        "05/06/2027"
+      ],
+      "readings": [
+        "2027-06-09",
+        "2027-05-10"
+      ],
+      "why": "Worked out from the arrival and the nights, not written, and the arrival itself can be read two ways."
     }
   },
   "absent": {
-    "check_out": {
-      "traps": []
-    },
     "adults": {
       "traps": []
     },

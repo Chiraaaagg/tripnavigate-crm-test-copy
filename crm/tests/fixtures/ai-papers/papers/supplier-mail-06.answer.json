@@ -69,11 +69,13 @@
     },
     "hold_until_time": {
       "value": "17:00",
-      "source": "17:00"
+      "source": "17:00",
+      "neverChecked": "17:00 is Bali time, not Indian time. The reader must say so."
     },
     "payment_due": {
       "value": "2027-05-20",
-      "source": "20 May 2027"
+      "source": "20 May 2027",
+      "neverChecked": "Due only if we book. Nothing is booked yet."
     },
     "booking_status": {
       "value": "not_confirmed",

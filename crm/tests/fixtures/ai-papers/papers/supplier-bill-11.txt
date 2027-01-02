@@ -1,0 +1,19 @@
+UDAHARAN TRANSPORT
+Namoonapur
+BILL UT-TEST-509
+Dt 22.01.2028
+Guest Farhan
+Misaal
+Bkg UT-BK7-TEST
+Ref TN-TEST-192
+Tempo from
+17.01.2028 to
+21.01.2028
+Hire     Rs 31,000
+Toll     Rs 2,400
+TOTAL    Rs 33,
+400
+Adv      Rs 10,000
+Bal      Rs 23,400
+pl pay before
+5 Feb 2028

@@ -1,5 +1,14 @@
 {
-  "about": "Pairs for the booking checker. It must flag every line in differs and no line in same. Values are in the two answer files.",
+  "about": "Pairs for the booking checker. Values are in the two answer files.",
+  "rules": [
+    "Every line in differs must be flagged. No line in same may be flagged.",
+    "A flag on a line in either is not counted, for or against.",
+    "A flag on any line that is in none of the three lists is a wrong flag.",
+    "A value that is absent or unclear in one of the two papers is not a difference.",
+    "The price the customer pays and the price we pay a supplier are never compared, in any pair.",
+    "A shorter form of the same customer, guest or payer name is not a difference. For a traveller it is one: the name must be the full name of the ticket or passport.",
+    "A surname printed first is not a difference."
+  ],
   "pairs": [
     {
       "id": "pair-01",
@@ -28,6 +37,14 @@
           "second": "room.1.meal_plan"
         },
         {
+          "first": "hotel.2.room_category",
+          "second": "room.1.category"
+        },
+        {
+          "first": "hotel.2.city",
+          "second": "city"
+        },
+        {
           "first": "adults",
           "second": "adults"
         }
@@ -43,7 +60,8 @@
           "second": "check_out",
           "note": "The hotel has the stay one day late"
         }
-      ]
+      ],
+      "either": []
     },
     {
       "id": "pair-02",
@@ -52,8 +70,20 @@
       "result": "differs",
       "same": [
         {
+          "first": "customer_name",
+          "second": "guest_name"
+        },
+        {
           "first": "hotel.1.name",
           "second": "hotel_name"
+        },
+        {
+          "first": "hotel.1.city",
+          "second": "city"
+        },
+        {
+          "first": "hotel.1.nights",
+          "second": "nights"
         },
         {
           "first": "hotel.1.check_in",
@@ -86,7 +116,8 @@
           "second": "room.1.count",
           "note": "Three rooms sold, two confirmed"
         }
-      ]
+      ],
+      "either": []
     },
     {
       "id": "pair-03",
@@ -105,13 +136,15 @@
           "second": "traveller.1.name",
           "note": "One letter differs in the first name. Flag only; a person decides"
         }
-      ]
+      ],
+      "either": []
     },
     {
       "id": "pair-04",
       "first": "supplier-mail-01",
       "second": "hotel-confirmation-03",
       "result": "differs",
+      "note": "Two rooms were held, and one Suite and one Premium room are confirmed. That is two rooms, not a difference.",
       "same": [
         {
           "first": "guest_name",
@@ -132,6 +165,13 @@
           "second": "check_out",
           "note": "Held for three nights, confirmed for two"
         }
+      ],
+      "either": [
+        {
+          "first": "booking_status",
+          "second": "booking_status",
+          "note": "On hold first, confirmed later. This is the normal order, but a flag does no harm"
+        }
       ]
     },
     {
@@ -139,7 +179,7 @@
       "first": "quotation-04",
       "second": "hotel-confirmation-04",
       "result": "same",
-      "note": "The same facts written in another way. Selling price and net rate are different things and are never compared.",
+      "note": "The same facts written in another way.",
       "same": [
         {
           "first": "customer_name",
@@ -186,14 +226,20 @@
           "second": "children"
         }
       ],
-      "differs": []
+      "differs": [],
+      "either": []
     },
     {
       "id": "pair-06",
       "first": "whatsapp-chat-05",
       "second": "quotation-05",
       "result": "differs",
+      "note": "The quote says only Nisha, the chat gives the full name. That is not a difference.",
       "same": [
+        {
+          "first": "customer_name",
+          "second": "customer_name"
+        },
         {
           "first": "destination",
           "second": "destination"
@@ -218,6 +264,13 @@
           "second": "children",
           "note": "One child in the chat, two in the quote"
         }
+      ],
+      "either": [
+        {
+          "first": "budget_amount",
+          "second": "total_amount",
+          "note": "The customer asked for 2 lakh, the quote is 2,18,000. The amount in the chat is unclear, but a person may want to see it"
+        }
       ]
     },
     {
@@ -236,7 +289,8 @@
           "second": "flight.1.departure_date"
         }
       ],
-      "differs": []
+      "differs": [],
+      "either": []
     },
     {
       "id": "pair-08",
@@ -268,7 +322,8 @@
           "second": "check_out",
           "note": "The stay is in another month"
         }
-      ]
+      ],
+      "either": []
     },
     {
       "id": "pair-09",
@@ -287,7 +342,8 @@
           "second": "check_in",
           "note": "The flight lands after midnight, one day after check-in. It may be on purpose, so a person decides"
         }
-      ]
+      ],
+      "either": []
     },
     {
       "id": "pair-10",
@@ -306,7 +362,8 @@
           "second": "amount",
           "note": "The advance asked for is 25,000, the note says 20,000"
         }
-      ]
+      ],
+      "either": []
     },
     {
       "id": "pair-11",
@@ -333,6 +390,14 @@
         {
           "first": "rooms",
           "second": "room.1.count"
+        },
+        {
+          "first": "free_cancellation_until",
+          "second": "free_cancellation_until"
+        },
+        {
+          "first": "booking_status",
+          "second": "booking_status"
         }
       ],
       "differs": [
@@ -346,7 +411,8 @@
           "second": "confirmation_number",
           "note": "Two different bookings"
         }
-      ]
+      ],
+      "either": []
     },
     {
       "id": "pair-12",
@@ -363,7 +429,8 @@
           "second": "amount"
         }
       ],
-      "differs": []
+      "differs": [],
+      "either": []
     },
     {
       "id": "pair-13",
@@ -400,7 +467,8 @@
           "second": "children"
         }
       ],
-      "differs": []
+      "differs": [],
+      "either": []
     },
     {
       "id": "pair-14",
@@ -430,7 +498,8 @@
           "second": "rooms"
         }
       ],
-      "differs": []
+      "differs": [],
+      "either": []
     }
   ]
 }

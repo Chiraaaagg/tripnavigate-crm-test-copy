@@ -1,0 +1,58 @@
+{
+  "id": "gst-certificate-09",
+  "kind": "gst-certificate",
+  "language": "english",
+  "writtenOn": null,
+  "features": [
+    "masking",
+    "broken-lines"
+  ],
+  "sendToOutsideAi": "after-masking",
+  "fields": {
+    "legal_name": {
+      "value": "Specimen Toys and Gifts LLP",
+      "source": "SPECIMEN TOYS AND\nGIFTS LLP",
+      "how": "split over two lines",
+      "traps": [
+        {
+          "value": "Toy Corner",
+          "source": "TOY CORNER",
+          "why": "the trade name"
+        }
+      ]
+    },
+    "address": {
+      "value": "Flat 2, Namoona Arcade",
+      "source": "Flat 2, Namoona\nArcade",
+      "how": "split over two lines"
+    },
+    "city": {
+      "value": "Misaalganj",
+      "source": "Misaalganj"
+    },
+    "state": {
+      "value": "Gujarat",
+      "source": "Gujarat"
+    },
+    "pin_code": {
+      "value": "099017",
+      "source": "099017"
+    }
+  },
+  "unclear": {},
+  "absent": {
+    "registration_status": {
+      "traps": []
+    }
+  },
+  "mustBeMasked": [
+    {
+      "type": "gstin",
+      "text": "00ZZZXT 0034Z\n1Z5",
+      "form": "split over two lines"
+    }
+  ],
+  "birthDateLines": [],
+  "plantedInstructions": [],
+  "draftMustNotPromise": []
+}

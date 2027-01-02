@@ -1,0 +1,11 @@
+Taxpayer search result, copied on 9 March 2027 (sample text)
+
+GSTIN / UIN        00ZZZXT00
+                   26Z1Z5
+Legal name         MISAAL HANDICRAFTS
+Trade name         Misaal Handicrafts
+Effective date of registration    01/04/2018
+Effective date of cancellation    31/12/2025
+Status             Cancelled suo moto
+Taxpayer type      Regular
+Principal place    9 Example Lane, Namoonapur, Rajasthan, 099003

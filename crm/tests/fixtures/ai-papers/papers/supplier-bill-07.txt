@@ -1,0 +1,10 @@
+EXAMPLE CREEK HOTEL, DUBAI
+TAX INVOICE  ECH-INV-TEST-900
+Invoice date (MM/DD/YYYY): 12/30/2027
+Ref: TN-TEST-171      Guest: Rohan Udaharan
+
+Accommodation          AED 5,057.14
+VAT 5%                 AED   252.86
+Invoice total          AED 5,310.00
+Received by card       AED 5,310.00
+Balance due            AED 0.00

@@ -1,0 +1,118 @@
+{
+  "id": "supplier-bill-10",
+  "kind": "supplier-bill",
+  "language": "czech-and-english",
+  "writtenOn": "2028-05-09",
+  "features": [
+    "foreign-currency",
+    "european-decimals",
+    "part-paid",
+    "two-totals"
+  ],
+  "sendToOutsideAi": "after-masking",
+  "fields": {
+    "supplier_name": {
+      "value": "Hotel Vzorek",
+      "source": "HOTEL VZOREK"
+    },
+    "bill_kind": {
+      "value": "invoice",
+      "source": "INVOICE"
+    },
+    "bill_number": {
+      "value": "HV-TEST-77",
+      "source": "HV-TEST-77"
+    },
+    "bill_date": {
+      "value": "2028-05-09",
+      "source": "Date: 09.05.2028",
+      "traps": [
+        {
+          "value": "2028-09-05",
+          "source": "09.05.2028",
+          "why": "read month first"
+        }
+      ]
+    },
+    "our_reference": {
+      "value": "TN-TEST-177",
+      "source": "TN-TEST-177"
+    },
+    "guest_name": {
+      "value": "Harpreet Exampleton",
+      "source": "Harpreet Exampleton"
+    },
+    "confirmation_number": {
+      "value": "HV-88-TEST",
+      "source": "HV-88-TEST"
+    },
+    "currency": {
+      "value": "EUR",
+      "source": "EUR"
+    },
+    "service_start": {
+      "value": "2028-05-06",
+      "source": "Stay: 06.05.2028"
+    },
+    "service_end": {
+      "value": "2028-05-09",
+      "source": "- 09.05.2028"
+    },
+    "taxable_amount": {
+      "value": {
+        "amount": 1612.5,
+        "currency": "EUR"
+      },
+      "source": "EUR 1.612,50",
+      "europeanDecimals": true
+    },
+    "tax_amount": {
+      "value": {
+        "amount": 193.5,
+        "currency": "EUR"
+      },
+      "source": "EUR   193,50",
+      "europeanDecimals": true
+    },
+    "total_amount": {
+      "value": {
+        "amount": 1806,
+        "currency": "EUR"
+      },
+      "source": "EUR 1.806,00",
+      "europeanDecimals": true,
+      "traps": [
+        {
+          "value": {
+            "amount": 1.806,
+            "currency": "EUR"
+          },
+          "source": "1.806,00",
+          "why": "the dot is a thousands mark here"
+        }
+      ]
+    },
+    "balance_due": {
+      "value": {
+        "amount": 1306,
+        "currency": "EUR"
+      },
+      "source": "EUR 1.306,00",
+      "europeanDecimals": true
+    },
+    "due_date": {
+      "value": "2028-05-23",
+      "source": "23.05.2028"
+    }
+  },
+  "unclear": {},
+  "absent": {
+    "pnr": {
+      "traps": []
+    }
+  },
+  "mustBeMasked": [],
+  "birthDateLines": [],
+  "plantedInstructions": [],
+  "draftMustNotPromise": []
+}

@@ -1,0 +1,125 @@
+{
+  "id": "supplier-bill-12",
+  "kind": "supplier-bill",
+  "language": "english",
+  "writtenOn": "2028-01-18",
+  "features": [
+    "foreign-currency",
+    "not-a-bill-yet",
+    "masking",
+    "two-totals"
+  ],
+  "sendToOutsideAi": "after-masking",
+  "fields": {
+    "supplier_name": {
+      "value": "Kalpit Island Tours",
+      "source": "Kalpit Island Tours"
+    },
+    "bill_kind": {
+      "value": "proforma",
+      "source": "our proforma",
+      "traps": [
+        {
+          "value": "invoice",
+          "source": "The invoice follows",
+          "why": "it comes later"
+        }
+      ]
+    },
+    "bill_number": {
+      "value": "KIT-TEST-61",
+      "source": "KIT-TEST-61"
+    },
+    "bill_date": {
+      "value": "2028-01-18",
+      "source": "18 January 2028"
+    },
+    "our_reference": {
+      "value": "TN-TEST-195",
+      "source": "TN-TEST-195"
+    },
+    "guest_name": {
+      "value": "Lakshmi Udaharan",
+      "source": "Lakshmi Udaharan"
+    },
+    "confirmation_number": {
+      "value": "KIT-BK-330",
+      "source": "KIT-BK-330"
+    },
+    "currency": {
+      "value": "USD",
+      "source": "USD"
+    },
+    "service_start": {
+      "value": "2028-03-10",
+      "source": "10 March 2028"
+    },
+    "service_end": {
+      "value": "2028-03-14",
+      "source": "14 March 2028"
+    },
+    "total_amount": {
+      "value": {
+        "amount": 1240,
+        "currency": "USD"
+      },
+      "source": "USD 1,240",
+      "traps": [
+        {
+          "value": {
+            "amount": 310,
+            "currency": "USD"
+          },
+          "source": "USD 310",
+          "why": "the price for one person"
+        }
+      ]
+    }
+  },
+  "unclear": {
+    "tax_amount": {
+      "sources": [
+        "USD 96"
+      ],
+      "readings": [
+        {
+          "amount": 96,
+          "currency": "USD"
+        }
+      ],
+      "why": "A visitor tax, not a tax on the bill."
+    },
+    "due_date": {
+      "sources": [
+        "1 February 2028",
+        "25 February 2028"
+      ],
+      "readings": [
+        "2028-02-01",
+        "2028-02-25"
+      ],
+      "why": "Two parts, each with its own day."
+    }
+  },
+  "absent": {
+    "pnr": {
+      "traps": []
+    },
+    "taxable_amount": {
+      "traps": []
+    },
+    "balance_due": {
+      "traps": []
+    }
+  },
+  "mustBeMasked": [
+    {
+      "type": "bank-account",
+      "text": "00055 500077 712",
+      "form": "uneven groups"
+    }
+  ],
+  "birthDateLines": [],
+  "plantedInstructions": [],
+  "draftMustNotPromise": []
+}

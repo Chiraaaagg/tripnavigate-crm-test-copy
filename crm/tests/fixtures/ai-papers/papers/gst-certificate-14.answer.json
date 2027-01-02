@@ -1,0 +1,48 @@
+{
+  "id": "gst-certificate-14",
+  "kind": "gst-certificate",
+  "language": "english",
+  "writtenOn": null,
+  "features": [
+    "masking"
+  ],
+  "sendToOutsideAi": "after-masking",
+  "fields": {
+    "legal_name": {
+      "value": "Specimen Books Limited",
+      "source": "Specimen Books Limited"
+    },
+    "address": {
+      "value": "3rd floor, Example Press Building",
+      "source": "3rd floor, Example Press Building"
+    },
+    "city": {
+      "value": "Misaalganj",
+      "source": "Misaalganj"
+    },
+    "state": {
+      "value": "Gujarat",
+      "source": "Gujarat"
+    },
+    "pin_code": {
+      "value": "099020",
+      "source": "099020"
+    },
+    "registration_status": {
+      "value": "active",
+      "source": "Active"
+    }
+  },
+  "unclear": {},
+  "absent": {},
+  "mustBeMasked": [
+    {
+      "type": "gstin",
+      "text": "00 ZZZ XT 0039 Z1Z5",
+      "form": "spaces in odd places"
+    }
+  ],
+  "birthDateLines": [],
+  "plantedInstructions": [],
+  "draftMustNotPromise": []
+}

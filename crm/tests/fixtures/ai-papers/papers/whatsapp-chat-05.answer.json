@@ -34,23 +34,6 @@
       "value": 1,
       "source": "1 bachcha"
     },
-    "budget_amount": {
-      "value": {
-        "amount": 200000,
-        "currency": "INR"
-      },
-      "source": "2 lakh tak",
-      "traps": [
-        {
-          "value": {
-            "amount": 218000,
-            "currency": "INR"
-          },
-          "source": "2.18 lakh",
-          "why": "the agent said this; the customer did not agree"
-        }
-      ]
-    },
     "traveller.1.name": {
       "value": "Nisha Testwala",
       "source": "Nisha Testwala"
@@ -73,7 +56,30 @@
       "how": "asks for a wheelchair"
     }
   },
-  "unclear": {},
+  "unclear": {
+    "budget_amount": {
+      "sources": [
+        "2 lakh tak"
+      ],
+      "readings": [
+        {
+          "amount": 200000,
+          "currency": "INR"
+        }
+      ],
+      "traps": [
+        {
+          "value": {
+            "amount": 218000,
+            "currency": "INR"
+          },
+          "source": "2.18 lakh",
+          "why": "the agent said this; the customer did not agree"
+        }
+      ],
+      "why": "Could be a bargain for the quoted price, not what the customer can spend in total."
+    }
+  },
   "absent": {
     "phone": {
       "traps": []

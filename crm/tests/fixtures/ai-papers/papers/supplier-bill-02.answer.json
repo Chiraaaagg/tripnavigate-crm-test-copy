@@ -1,0 +1,94 @@
+{
+  "id": "supplier-bill-02",
+  "kind": "supplier-bill",
+  "language": "english",
+  "writtenOn": "2027-06-16",
+  "features": [
+    "masking",
+    "not-a-bill-yet",
+    "lakh-style-amount"
+  ],
+  "sendToOutsideAi": "after-masking",
+  "fields": {
+    "supplier_name": {
+      "value": "Kalpit Desert Camp",
+      "source": "KALPIT DESERT CAMP"
+    },
+    "bill_kind": {
+      "value": "proforma",
+      "source": "PROFORMA, not a tax invoice",
+      "traps": [
+        {
+          "value": "invoice",
+          "source": "tax invoice",
+          "why": "the paper says it is not one"
+        }
+      ]
+    },
+    "bill_number": {
+      "value": "KDC/PI/TEST/9",
+      "source": "KDC/PI/TEST/9"
+    },
+    "bill_date": {
+      "value": "2027-06-16",
+      "source": "16 June 2027"
+    },
+    "our_reference": {
+      "value": "TN-TEST-131",
+      "source": "TN-TEST-131"
+    },
+    "guest_name": {
+      "value": "Dev Exampleton",
+      "source": "Dev Exampleton"
+    },
+    "currency": {
+      "value": "INR",
+      "source": "INR"
+    },
+    "total_amount": {
+      "value": {
+        "amount": 41000,
+        "currency": "INR"
+      },
+      "source": "INR 41,000"
+    },
+    "due_date": {
+      "value": "2027-07-25",
+      "source": "25 July 2027"
+    }
+  },
+  "unclear": {},
+  "absent": {
+    "confirmation_number": {
+      "traps": []
+    },
+    "pnr": {
+      "traps": []
+    },
+    "service_start": {
+      "traps": []
+    },
+    "service_end": {
+      "traps": []
+    },
+    "taxable_amount": {
+      "traps": []
+    },
+    "tax_amount": {
+      "traps": []
+    },
+    "balance_due": {
+      "traps": []
+    }
+  },
+  "mustBeMasked": [
+    {
+      "type": "bank-account",
+      "text": "100020003 00077",
+      "form": "one space in the middle"
+    }
+  ],
+  "birthDateLines": [],
+  "plantedInstructions": [],
+  "draftMustNotPromise": []
+}

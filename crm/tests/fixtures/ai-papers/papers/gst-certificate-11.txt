@@ -1,0 +1,12 @@
+TAXPAYER SEARCH (sample text), 6 January 2028
+
+Number              | 00 zzzxt 0036 z 1z5
+Legal Name          | UDAHARAN STEEL WORKS
+Trade Name          | Udaharan Modern Steel
+Constitution        | Partnership
+GSTIN Status        | Suspended
+Address             | Shed 11, Example Industrial Area
+City                | Namoonapur
+State               | Rajasthan
+PIN Code            | 099006
+Annual return filed | Yes, for the year before. Registration was active then.

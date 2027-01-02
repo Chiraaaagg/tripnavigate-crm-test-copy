@@ -10,6 +10,23 @@
   "sendToOutsideAi": "after-masking",
   "fields": {},
   "unclear": {
+    "destination": {
+      "sources": [
+        "pahad side, thand wali jagah"
+      ],
+      "readings": [
+        "pahad side",
+        "pahad side, thand wali jagah"
+      ],
+      "traps": [
+        {
+          "value": "Manali",
+          "source": "pahad side",
+          "why": "a guess; no place is named"
+        }
+      ],
+      "why": "A kind of place, the hills, but no place is named."
+    },
     "travel_date": {
       "sources": [
         "diwali ke aas paas dekhte hai"
@@ -37,15 +54,6 @@
     },
     "email": {
       "traps": []
-    },
-    "destination": {
-      "traps": [
-        {
-          "value": "Manali",
-          "source": "pahad side",
-          "why": "a guess; no place is named"
-        }
-      ]
     },
     "return_date": {
       "traps": [

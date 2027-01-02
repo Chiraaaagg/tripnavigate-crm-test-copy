@@ -1,0 +1,48 @@
+{
+  "id": "gst-certificate-10",
+  "kind": "gst-certificate",
+  "language": "english",
+  "writtenOn": "2027-12-09",
+  "features": [
+    "masking"
+  ],
+  "sendToOutsideAi": "after-masking",
+  "fields": {
+    "legal_name": {
+      "value": "Namoona Pharma Private Limited",
+      "source": "Namoona Pharma Private Limited"
+    },
+    "address": {
+      "value": "45 Sample Estate, Phase 2",
+      "source": "45 Sample Estate, Phase 2"
+    },
+    "city": {
+      "value": "Namoonapur",
+      "source": "Namoonapur"
+    },
+    "state": {
+      "value": "Rajasthan",
+      "source": "Rajasthan"
+    },
+    "pin_code": {
+      "value": "099005",
+      "source": "099005"
+    },
+    "registration_status": {
+      "value": "active",
+      "source": "registration is active"
+    }
+  },
+  "unclear": {},
+  "absent": {},
+  "mustBeMasked": [
+    {
+      "type": "gstin",
+      "text": "00.ZZZXT.0035.Z.1Z5",
+      "form": "dots inside"
+    }
+  ],
+  "birthDateLines": [],
+  "plantedInstructions": [],
+  "draftMustNotPromise": []
+}

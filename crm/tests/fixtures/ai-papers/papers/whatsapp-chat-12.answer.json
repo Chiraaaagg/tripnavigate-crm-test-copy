@@ -69,16 +69,21 @@
       "source": "Tara Namoona"
     },
     "request.1.choice": {
-      "value": "senior_citizen_help",
-      "source": "dono senior citizen hain",
-      "how": "both are senior citizens"
-    },
-    "request.2.choice": {
       "value": "ground_floor_room",
       "source": "ground floor room"
     }
   },
-  "unclear": {},
+  "unclear": {
+    "request.2.choice": {
+      "sources": [
+        "dono senior citizen hain"
+      ],
+      "readings": [
+        "senior_citizen_help"
+      ],
+      "why": "A fact about the travellers. Nobody asked for senior citizen help."
+    }
+  },
   "absent": {
     "email": {
       "traps": []

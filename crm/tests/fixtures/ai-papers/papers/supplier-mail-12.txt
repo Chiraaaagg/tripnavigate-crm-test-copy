@@ -1,0 +1,11 @@
+From: reservations@namoona-bay.example
+Subject: Cancelled: TN-TEST-163, Meher Exampleton
+Date: 19 October 2027
+
+Dear team,
+
+As you asked, we have cancelled the booking of Meher Exampleton at Hotel Namoona Bay,
+16 November 2027 to 19 November 2027, 1 room. It was confirmed under HNB-TEST-35.
+A cancellation charge of INR 4,200 applies. The stay itself was INR 19,500.
+
+Reservations, Hotel Namoona Bay
