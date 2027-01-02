@@ -1,0 +1,6 @@
+[01/08/27, 21:45] Customer: bhai kahin ghoomne jana hai
+[01/08/27, 21:46] Customer: pahad side, thand wali jagah
+[01/08/27, 21:47] Agent: Ji zaroor! Kab aur kitne log?
+[01/08/27, 21:52] Customer: diwali ke aas paas dekhte hai
+[01/08/27, 21:53] Customer: 5-6 log honge, abhi pakka nahi
+[01/08/27, 21:55] Customer: kitna lagega roughly?

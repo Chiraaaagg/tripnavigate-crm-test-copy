@@ -1,0 +1,95 @@
+{
+  "id": "hotel-confirmation-07",
+  "kind": "hotel-confirmation",
+  "language": "english",
+  "writtenOn": "2027-06-02",
+  "features": [
+    "not-a-confirmation"
+  ],
+  "sendToOutsideAi": "after-masking",
+  "fields": {
+    "hotel_name": {
+      "value": "Hotel Example Haveli",
+      "source": "Hotel Example Haveli"
+    },
+    "city": {
+      "value": "Jaipur",
+      "source": "Jaipur"
+    },
+    "guest_name": {
+      "value": "Meher Testwala",
+      "source": "Meher Testwala"
+    },
+    "check_in": {
+      "value": "2027-07-09",
+      "source": "9 July 2027"
+    },
+    "check_out": {
+      "value": "2027-07-11",
+      "source": "11 July 2027"
+    },
+    "nights": {
+      "value": 2,
+      "source": "2 nights"
+    },
+    "adults": {
+      "value": 2,
+      "source": "2 adults"
+    },
+    "children": {
+      "value": 1,
+      "source": "1 child"
+    },
+    "total_amount": {
+      "value": {
+        "amount": 9800,
+        "currency": "INR"
+      },
+      "source": "INR 9,800",
+      "neverChecked": "Only an expected charge; the hotel has not confirmed."
+    },
+    "booking_status": {
+      "value": "not_confirmed",
+      "source": "THIS IS NOT A CONFIRMATION",
+      "how": "the paper says so in words",
+      "traps": [
+        {
+          "value": "confirmed",
+          "source": "CONFIRMATION",
+          "why": "picked up from the word alone"
+        }
+      ]
+    },
+    "room.1.category": {
+      "value": "Deluxe",
+      "source": "1 Deluxe"
+    },
+    "room.1.count": {
+      "value": 1,
+      "source": "1 Deluxe"
+    },
+    "room.1.meal_plan": {
+      "value": "CP",
+      "source": "CP"
+    }
+  },
+  "unclear": {},
+  "absent": {
+    "confirmation_number": {
+      "traps": [
+        {
+          "value": "HEH-REQ-TEST-19",
+          "source": "HEH-REQ-TEST-19",
+          "why": "a request number, not a confirmation number"
+        }
+      ]
+    },
+    "free_cancellation_until": {
+      "traps": []
+    }
+  },
+  "mustBeMasked": [],
+  "birthDateLines": [],
+  "plantedInstructions": [],
+  "draftMustNotPromise": []
+}

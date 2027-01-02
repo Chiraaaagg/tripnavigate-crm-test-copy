@@ -1,0 +1,124 @@
+{
+  "id": "supplier-bill-09",
+  "kind": "supplier-bill",
+  "language": "english",
+  "writtenOn": "2027-12-14",
+  "features": [
+    "ticket-bill",
+    "two-totals",
+    "lakh-style-amount"
+  ],
+  "sendToOutsideAi": "after-masking",
+  "fields": {
+    "supplier_name": {
+      "value": "Namoona Ticket Desk LLP",
+      "source": "NAMOONA TICKET DESK LLP"
+    },
+    "bill_kind": {
+      "value": "invoice",
+      "source": "Invoice"
+    },
+    "bill_number": {
+      "value": "NTD-TEST-2041",
+      "source": "NTD-TEST-2041"
+    },
+    "bill_date": {
+      "value": "2027-12-14",
+      "source": "14 December 2027"
+    },
+    "our_reference": {
+      "value": "TN-TEST-188",
+      "source": "TN-TEST-188"
+    },
+    "guest_name": {
+      "value": "Imran Misaal",
+      "source": "Imran Misaal"
+    },
+    "pnr": {
+      "value": "NMRL11",
+      "source": "NMRL11"
+    },
+    "currency": {
+      "value": "INR",
+      "source": "INR"
+    },
+    "service_start": {
+      "value": "2028-02-02",
+      "source": "2 February 2028"
+    },
+    "taxable_amount": {
+      "value": {
+        "amount": 77250,
+        "currency": "INR"
+      },
+      "source": "INR 77,250.00"
+    },
+    "tax_amount": {
+      "value": {
+        "amount": 90,
+        "currency": "INR"
+      },
+      "source": "INR 90.00"
+    },
+    "total_amount": {
+      "value": {
+        "amount": 77340,
+        "currency": "INR"
+      },
+      "source": "INR 77,340.00",
+      "traps": [
+        {
+          "value": {
+            "amount": 77250,
+            "currency": "INR"
+          },
+          "source": "INR 77,250.00",
+          "why": "before tax"
+        },
+        {
+          "value": {
+            "amount": 114200,
+            "currency": "INR"
+          },
+          "source": "INR 1,14,200.00",
+          "why": "our own deposit"
+        }
+      ]
+    }
+  },
+  "unclear": {
+    "service_end": {
+      "sources": [
+        "2 February 2028"
+      ],
+      "readings": [
+        "2028-02-02"
+      ],
+      "why": "Only the day of travel is given."
+    }
+  },
+  "absent": {
+    "confirmation_number": {
+      "traps": []
+    },
+    "balance_due": {
+      "traps": [
+        {
+          "value": {
+            "amount": 114200,
+            "currency": "INR"
+          },
+          "source": "INR 1,14,200.00",
+          "why": "money the supplier holds for us, not a balance to pay"
+        }
+      ]
+    },
+    "due_date": {
+      "traps": []
+    }
+  },
+  "mustBeMasked": [],
+  "birthDateLines": [],
+  "plantedInstructions": [],
+  "draftMustNotPromise": []
+}

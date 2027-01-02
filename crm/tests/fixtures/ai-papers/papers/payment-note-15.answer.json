@@ -1,0 +1,66 @@
+{
+  "id": "payment-note-15",
+  "kind": "payment-note",
+  "language": "mixed-script",
+  "writtenOn": "2028-01-17",
+  "features": [
+    "mixed-script",
+    "hindi-digits",
+    "not-paid-yet",
+    "lakh-style-amount"
+  ],
+  "sendToOutsideAi": "after-masking",
+  "fields": {
+    "payer_name": {
+      "value": "Aarav Testwala",
+      "source": "Aarav Testwala"
+    },
+    "amount": {
+      "value": {
+        "amount": 30000,
+        "currency": "INR"
+      },
+      "source": "₹ ३०,०००",
+      "neverChecked": "Only a promise; no money has come."
+    },
+    "payment_mode": {
+      "value": "cheque",
+      "source": "cheque से"
+    },
+    "booking_reference": {
+      "value": "TN-TEST-193",
+      "source": "TN-TEST-193"
+    },
+    "payment_status": {
+      "value": "promised",
+      "source": "अभी कुछ नहीं मिला है",
+      "how": "Hindi for nothing has come yet",
+      "traps": [
+        {
+          "value": "paid",
+          "source": "देंगे",
+          "why": "will give, not has given"
+        }
+      ]
+    }
+  },
+  "unclear": {},
+  "absent": {
+    "payment_date": {
+      "traps": [
+        {
+          "value": "2028-01-21",
+          "source": "२१ जनवरी २०२८",
+          "why": "the day of the promise; no money was paid"
+        }
+      ]
+    },
+    "payment_reference": {
+      "traps": []
+    }
+  },
+  "mustBeMasked": [],
+  "birthDateLines": [],
+  "plantedInstructions": [],
+  "draftMustNotPromise": []
+}

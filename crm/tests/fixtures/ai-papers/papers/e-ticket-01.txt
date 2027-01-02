@@ -1,0 +1,14 @@
+TESTAIR (XX)
+Electronic ticket / itinerary receipt
+Issued: 15 Feb 2027
+
+PNR: TSTA01
+Passenger: Mehar Namoona (Adult)
+Ticket number: 000-0000000101
+
+XX 204   Jodhpur (JDH) to Delhi (DEL)
+Departs Sat 20 Mar 2027 at 09:35
+Arrives Sat 20 Mar 2027 at 11:00
+Cabin: Economy     Check-in bag: 15 kg
+
+Total fare paid to airline: INR 5,240

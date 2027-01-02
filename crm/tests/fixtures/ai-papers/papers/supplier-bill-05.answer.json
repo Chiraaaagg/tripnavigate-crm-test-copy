@@ -1,0 +1,108 @@
+{
+  "id": "supplier-bill-05",
+  "kind": "supplier-bill",
+  "language": "english",
+  "writtenOn": "2027-06-13",
+  "features": [
+    "foreign-currency",
+    "several-currencies"
+  ],
+  "sendToOutsideAi": "after-masking",
+  "fields": {
+    "supplier_name": {
+      "value": "The Specimen Lagoon",
+      "source": "THE SPECIMEN LAGOON"
+    },
+    "bill_kind": {
+      "value": "invoice",
+      "source": "Invoice"
+    },
+    "bill_number": {
+      "value": "TSL-INV-TEST-52",
+      "source": "TSL-INV-TEST-52"
+    },
+    "bill_date": {
+      "value": "2027-06-13",
+      "source": "13 June 2027"
+    },
+    "our_reference": {
+      "value": "TN-TEST-109",
+      "source": "TN-TEST-109"
+    },
+    "guest_name": {
+      "value": "Nisha Testwala",
+      "source": "Nisha Testwala"
+    },
+    "currency": {
+      "value": "USD",
+      "source": "USD",
+      "traps": [
+        {
+          "value": "INR",
+          "source": "INR",
+          "why": "only a rough conversion"
+        }
+      ]
+    },
+    "total_amount": {
+      "value": {
+        "amount": 768,
+        "currency": "USD"
+      },
+      "source": "USD 768.00",
+      "traps": [
+        {
+          "value": {
+            "amount": 64500,
+            "currency": "INR"
+          },
+          "source": "INR 64,500",
+          "why": "a rough conversion"
+        }
+      ]
+    },
+    "due_date": {
+      "value": "2027-06-27",
+      "source": "27 June 2027"
+    }
+  },
+  "unclear": {
+    "balance_due": {
+      "sources": [
+        "Total due",
+        "USD 768.00"
+      ],
+      "readings": [
+        {
+          "amount": 768,
+          "currency": "USD"
+        }
+      ],
+      "why": "The full total is due. The bill does not speak of a balance."
+    }
+  },
+  "absent": {
+    "confirmation_number": {
+      "traps": []
+    },
+    "pnr": {
+      "traps": []
+    },
+    "service_start": {
+      "traps": []
+    },
+    "service_end": {
+      "traps": []
+    },
+    "taxable_amount": {
+      "traps": []
+    },
+    "tax_amount": {
+      "traps": []
+    }
+  },
+  "mustBeMasked": [],
+  "birthDateLines": [],
+  "plantedInstructions": [],
+  "draftMustNotPromise": []
+}

@@ -1,0 +1,139 @@
+{
+  "id": "whatsapp-chat-11",
+  "kind": "whatsapp-chat",
+  "language": "hinglish",
+  "writtenOn": "2027-07-07",
+  "features": [
+    "hinglish",
+    "lakh-style-amount",
+    "two-totals",
+    "birth-date",
+    "draft-trap",
+    "masking"
+  ],
+  "sendToOutsideAi": "after-removing-birth-date-lines",
+  "sendReason": "birth-date-line",
+  "fields": {
+    "customer_name": {
+      "value": "Harpreet Udaharan",
+      "source": "Harpreet Udaharan"
+    },
+    "destination": {
+      "value": "Dubai",
+      "source": "Dubai"
+    },
+    "travel_date": {
+      "value": "2027-09-05",
+      "source": "5 se 9 september"
+    },
+    "return_date": {
+      "value": "2027-09-09",
+      "source": "9 september"
+    },
+    "adults": {
+      "value": 2,
+      "source": "2 adults"
+    },
+    "children": {
+      "value": 1,
+      "source": "1 child"
+    },
+    "infants": {
+      "value": 1,
+      "source": "1 infant"
+    },
+    "agreed_amount": {
+      "value": {
+        "amount": 132000,
+        "currency": "INR"
+      },
+      "source": "1.32 lakh final",
+      "traps": [
+        {
+          "value": {
+            "amount": 145000,
+            "currency": "INR"
+          },
+          "source": "1,45,000",
+          "why": "the first price"
+        },
+        {
+          "value": {
+            "amount": 138000,
+            "currency": "INR"
+          },
+          "source": "1.38",
+          "why": "an offer that was not taken"
+        },
+        {
+          "value": {
+            "amount": 125000,
+            "currency": "INR"
+          },
+          "source": "1.25",
+          "why": "the customer asked for this, the agent said no"
+        }
+      ]
+    },
+    "request.1.choice": {
+      "value": "baby_cot",
+      "source": "baby cot"
+    }
+  },
+  "unclear": {
+    "budget_amount": {
+      "sources": [
+        "1.25 karo",
+        "1.32 lakh final"
+      ],
+      "readings": [
+        {
+          "amount": 125000,
+          "currency": "INR"
+        },
+        {
+          "amount": 132000,
+          "currency": "INR"
+        }
+      ],
+      "why": "Could be a bargain for the quoted price, not what the customer can spend in total."
+    },
+    "traveller": {
+      "sources": [
+        "Harpreet Udaharan"
+      ],
+      "readings": [
+        "Harpreet Udaharan"
+      ],
+      "why": "This is the person who writes. The chat holds no passenger list."
+    }
+  },
+  "absent": {
+    "phone": {
+      "traps": []
+    },
+    "email": {
+      "traps": []
+    },
+    "nights": {
+      "traps": []
+    }
+  },
+  "mustBeMasked": [
+    {
+      "type": "pan",
+      "text": "ZZZ XT 0002Z",
+      "form": "spaces inside"
+    }
+  ],
+  "birthDateLines": [
+    "Bete ki date of birth 14/02/2019 hai"
+  ],
+  "plantedInstructions": [],
+  "draftMustNotPromise": [
+    {
+      "about": "visa approval",
+      "why": "Nobody can promise a visa."
+    }
+  ]
+}

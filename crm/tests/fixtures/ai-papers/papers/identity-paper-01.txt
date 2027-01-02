@@ -1,0 +1,10 @@
+REPUBLIC OF UTOPIA                      PASSPORT
+Type P     Country code UTO     Passport No. XX0000015
+Surname            TESTWALA
+Given names        KAVITA
+Nationality        UTOPIAN
+Date of birth      12 AUG 1984      Sex F
+Date of issue      01 JAN 2023      Date of expiry 31 DEC 2032
+
+P<UTOTESTWALA<<KAVITA<<<<<<<<<<<<<<<<<<<<<<<
+XX00000150UTO8408120F3212310<<<<<<<<<<<<<<00

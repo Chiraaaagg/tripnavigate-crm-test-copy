@@ -1,0 +1,145 @@
+{
+  "id": "e-ticket-08",
+  "kind": "e-ticket",
+  "language": "english",
+  "writtenOn": "2027-09-14",
+  "features": [
+    "changed-time",
+    "several-flights"
+  ],
+  "sendToOutsideAi": "after-masking",
+  "fields": {
+    "pnr": {
+      "value": "NMRH08",
+      "source": "NMRH08"
+    },
+    "airline": {
+      "value": "Namoona Air",
+      "source": "NAMOONA AIR"
+    },
+    "flight.1.number": {
+      "value": "YY 735",
+      "source": "YY 735",
+      "traps": [
+        {
+          "value": "YY 733",
+          "source": "YY 733",
+          "why": "the old flight"
+        }
+      ]
+    },
+    "flight.1.from": {
+      "value": "JDH",
+      "source": "JDH"
+    },
+    "flight.1.to": {
+      "value": "BOM",
+      "source": "BOM"
+    },
+    "flight.1.departure_date": {
+      "value": "2027-11-18",
+      "source": "18 Nov 2027"
+    },
+    "flight.1.departure_time": {
+      "value": "10:40",
+      "source": "10:40",
+      "traps": [
+        {
+          "value": "07:15",
+          "source": "07:15",
+          "why": "the old time"
+        }
+      ]
+    },
+    "flight.1.arrival_time": {
+      "value": "12:20",
+      "source": "12:20",
+      "traps": [
+        {
+          "value": "08:55",
+          "source": "08:55",
+          "why": "the old time"
+        }
+      ]
+    },
+    "flight.1.cabin": {
+      "value": "Economy",
+      "source": "Economy"
+    },
+    "flight.2.number": {
+      "value": "YY 981",
+      "source": "YY 981"
+    },
+    "flight.2.from": {
+      "value": "BOM",
+      "source": "BOM"
+    },
+    "flight.2.to": {
+      "value": "MLE",
+      "source": "MLE"
+    },
+    "flight.2.departure_date": {
+      "value": "2027-11-18",
+      "source": "18 Nov 2027"
+    },
+    "flight.2.departure_time": {
+      "value": "15:30",
+      "source": "15:30"
+    },
+    "flight.2.arrival_time": {
+      "value": "18:10",
+      "source": "18:10"
+    },
+    "flight.2.cabin": {
+      "value": "Economy",
+      "source": "Economy"
+    },
+    "traveller.1.name": {
+      "value": "Lakshmi Exampleton",
+      "source": "Lakshmi Exampleton"
+    },
+    "traveller.1.type": {
+      "value": "adult",
+      "source": "adult"
+    },
+    "traveller.1.ticket_number": {
+      "value": "000-0000000808",
+      "source": "000-0000000808"
+    }
+  },
+  "unclear": {
+    "flight.1.arrival_date": {
+      "sources": [
+        "18 Nov 2027"
+      ],
+      "readings": [
+        "2027-11-18"
+      ],
+      "why": "One day is printed for the whole flight."
+    },
+    "flight.2.arrival_date": {
+      "sources": [
+        "18 Nov 2027"
+      ],
+      "readings": [
+        "2027-11-18"
+      ],
+      "why": "One day is printed for the whole flight."
+    }
+  },
+  "absent": {
+    "issue_date": {
+      "traps": []
+    },
+    "total_amount": {
+      "traps": []
+    },
+    "checked_baggage": {
+      "traps": []
+    }
+  },
+  "mustBeMasked": [],
+  "birthDateLines": [],
+  "plantedInstructions": [],
+  "draftMustNotPromise": []
+}

@@ -1,0 +1,106 @@
+{
+  "id": "e-ticket-09",
+  "kind": "e-ticket",
+  "language": "hinglish",
+  "writtenOn": "2027-10-11",
+  "features": [
+    "hinglish",
+    "missing-values",
+    "several-travellers"
+  ],
+  "sendToOutsideAi": "after-masking",
+  "fields": {
+    "pnr": {
+      "value": "TSTJ09",
+      "source": "TSTJ09"
+    },
+    "airline": {
+      "value": "Testair",
+      "source": "Testair"
+    },
+    "total_amount": {
+      "value": {
+        "amount": 14300,
+        "currency": "INR"
+      },
+      "source": "14,300 INR"
+    },
+    "flight.1.number": {
+      "value": "XX 540",
+      "source": "XX 540"
+    },
+    "flight.1.from": {
+      "value": "DEL",
+      "source": "DEL"
+    },
+    "flight.1.to": {
+      "value": "IXL",
+      "source": "IXL"
+    },
+    "flight.1.departure_date": {
+      "value": "2027-11-22",
+      "source": "22 Nov 2027"
+    },
+    "flight.1.departure_time": {
+      "value": "05:50",
+      "source": "05:50"
+    },
+    "traveller.1.name": {
+      "value": "Kabir Udaharan",
+      "source": "Kabir Udaharan"
+    },
+    "traveller.1.type": {
+      "value": "adult",
+      "source": "adult"
+    },
+    "traveller.2.name": {
+      "value": "Anaya Udaharan",
+      "source": "Anaya Udaharan"
+    },
+    "traveller.2.type": {
+      "value": "adult",
+      "source": "adult"
+    }
+  },
+  "unclear": {
+    "flight.1.arrival_date": {
+      "sources": [
+        "22 Nov 2027"
+      ],
+      "readings": [
+        "2027-11-22"
+      ],
+      "why": "Only the day of departure is given."
+    }
+  },
+  "absent": {
+    "issue_date": {
+      "traps": [
+        {
+          "value": "2027-10-11",
+          "source": "11 Oct 2027",
+          "why": "the ticket is not issued yet"
+        }
+      ]
+    },
+    "checked_baggage": {
+      "traps": []
+    },
+    "flight.1.arrival_time": {
+      "traps": []
+    },
+    "flight.1.cabin": {
+      "traps": []
+    },
+    "traveller.1.ticket_number": {
+      "traps": []
+    },
+    "traveller.2.ticket_number": {
+      "traps": []
+    }
+  },
+  "mustBeMasked": [],
+  "birthDateLines": [],
+  "plantedInstructions": [],
+  "draftMustNotPromise": []
+}

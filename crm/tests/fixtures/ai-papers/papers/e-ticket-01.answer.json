@@ -1,0 +1,85 @@
+{
+  "id": "e-ticket-01",
+  "kind": "e-ticket",
+  "language": "english",
+  "writtenOn": "2027-02-15",
+  "features": [
+    "lakh-style-amount"
+  ],
+  "sendToOutsideAi": "after-masking",
+  "fields": {
+    "pnr": {
+      "value": "TSTA01",
+      "source": "TSTA01"
+    },
+    "airline": {
+      "value": "Testair",
+      "source": "TESTAIR"
+    },
+    "issue_date": {
+      "value": "2027-02-15",
+      "source": "15 Feb 2027"
+    },
+    "total_amount": {
+      "value": {
+        "amount": 5240,
+        "currency": "INR"
+      },
+      "source": "INR 5,240"
+    },
+    "checked_baggage": {
+      "value": "15 kg",
+      "source": "15 kg"
+    },
+    "flight.1.number": {
+      "value": "XX 204",
+      "source": "XX 204"
+    },
+    "flight.1.from": {
+      "value": "JDH",
+      "source": "JDH"
+    },
+    "flight.1.to": {
+      "value": "DEL",
+      "source": "DEL"
+    },
+    "flight.1.departure_date": {
+      "value": "2027-03-20",
+      "source": "Sat 20 Mar 2027"
+    },
+    "flight.1.departure_time": {
+      "value": "09:35",
+      "source": "09:35"
+    },
+    "flight.1.arrival_date": {
+      "value": "2027-03-20",
+      "source": "Arrives Sat 20 Mar 2027"
+    },
+    "flight.1.arrival_time": {
+      "value": "11:00",
+      "source": "11:00"
+    },
+    "flight.1.cabin": {
+      "value": "Economy",
+      "source": "Economy"
+    },
+    "traveller.1.name": {
+      "value": "Mehar Namoona",
+      "source": "Mehar Namoona"
+    },
+    "traveller.1.type": {
+      "value": "adult",
+      "source": "Adult"
+    },
+    "traveller.1.ticket_number": {
+      "value": "000-0000000101",
+      "source": "000-0000000101"
+    }
+  },
+  "unclear": {},
+  "absent": {},
+  "mustBeMasked": [],
+  "birthDateLines": [],
+  "plantedInstructions": [],
+  "draftMustNotPromise": []
+}

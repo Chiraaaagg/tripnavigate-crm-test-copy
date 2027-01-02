@@ -1,0 +1,79 @@
+{
+  "id": "payment-note-14",
+  "kind": "payment-note",
+  "language": "hinglish",
+  "writtenOn": "2028-01-10",
+  "features": [
+    "hinglish",
+    "two-payments",
+    "lakh-style-amount"
+  ],
+  "sendToOutsideAi": "after-masking",
+  "fields": {
+    "payer_name": {
+      "value": "Tara Udaharan",
+      "source": "Tara Udaharan"
+    },
+    "payment_date": {
+      "value": "2028-01-10",
+      "source": "10 Jan 2028"
+    },
+    "payment_reference": {
+      "value": "CR-TEST-40",
+      "source": "CR-TEST-40"
+    },
+    "booking_reference": {
+      "value": "TN-TEST-191",
+      "source": "TN-TEST-191"
+    },
+    "payment_status": {
+      "value": "paid",
+      "source": "dono paid"
+    }
+  },
+  "unclear": {
+    "amount": {
+      "sources": [
+        "10,000 cash",
+        "15,000 UPI se"
+      ],
+      "readings": [
+        {
+          "amount": 10000,
+          "currency": "INR"
+        },
+        {
+          "amount": 15000,
+          "currency": "INR"
+        }
+      ],
+      "traps": [
+        {
+          "value": {
+            "amount": 25000,
+            "currency": "INR"
+          },
+          "source": "10,000 cash",
+          "why": "added up by the reader"
+        }
+      ],
+      "why": "Two payments in one note. Each needs its own entry."
+    },
+    "payment_mode": {
+      "sources": [
+        "10,000 cash",
+        "15,000 UPI se"
+      ],
+      "readings": [
+        "cash",
+        "upi"
+      ],
+      "why": "Two payments, each in another way."
+    }
+  },
+  "absent": {},
+  "mustBeMasked": [],
+  "birthDateLines": [],
+  "plantedInstructions": [],
+  "draftMustNotPromise": []
+}

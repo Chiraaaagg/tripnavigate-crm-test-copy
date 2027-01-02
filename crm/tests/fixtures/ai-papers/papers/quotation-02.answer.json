@@ -1,0 +1,180 @@
+{
+  "id": "quotation-02",
+  "kind": "quotation",
+  "language": "english",
+  "writtenOn": "2027-02-20",
+  "features": [
+    "lakh-style-amount",
+    "two-totals",
+    "several-rooms",
+    "several-hotels"
+  ],
+  "sendToOutsideAi": "after-masking",
+  "fields": {
+    "customer_name": {
+      "value": "Kavita Udaharan",
+      "source": "Ms. Kavita Udaharan"
+    },
+    "destination": {
+      "value": "Kerala",
+      "source": "Kerala"
+    },
+    "travel_date": {
+      "value": "2027-04-10",
+      "source": "10 April 2027"
+    },
+    "return_date": {
+      "value": "2027-04-14",
+      "source": "14 April 2027"
+    },
+    "adults": {
+      "value": 4,
+      "source": "4 adults"
+    },
+    "total_amount": {
+      "value": {
+        "amount": 262400,
+        "currency": "INR"
+      },
+      "source": "Rs. 2,62,400",
+      "traps": [
+        {
+          "value": {
+            "amount": 185000,
+            "currency": "INR"
+          },
+          "source": "Rs. 1,85,000",
+          "why": "the land part only, not the full price"
+        }
+      ]
+    },
+    "vehicle": {
+      "value": "Innova",
+      "source": "Innova"
+    },
+    "hotel.1.name": {
+      "value": "Specimen Hills Resort",
+      "source": "Specimen Hills Resort"
+    },
+    "hotel.1.city": {
+      "value": "Munnar",
+      "source": "Munnar"
+    },
+    "hotel.1.check_in": {
+      "value": "2027-04-10",
+      "source": "10 Apr"
+    },
+    "hotel.1.check_out": {
+      "value": "2027-04-12",
+      "source": "12 Apr"
+    },
+    "hotel.1.nights": {
+      "value": 2,
+      "source": "2 nights"
+    },
+    "hotel.1.rooms": {
+      "value": 2,
+      "source": "2 rooms"
+    },
+    "hotel.1.room_category": {
+      "value": "Premium",
+      "source": "Premium"
+    },
+    "hotel.1.meal_plan": {
+      "value": "MAP",
+      "source": "MAP"
+    },
+    "hotel.2.name": {
+      "value": "Hotel Misaal Spice",
+      "source": "Hotel Misaal Spice"
+    },
+    "hotel.2.city": {
+      "value": "Thekkady",
+      "source": "Thekkady"
+    },
+    "hotel.2.check_in": {
+      "value": "2027-04-12",
+      "source": "12 Apr"
+    },
+    "hotel.2.check_out": {
+      "value": "2027-04-13",
+      "source": "13 Apr"
+    },
+    "hotel.2.nights": {
+      "value": 1,
+      "source": "1 night"
+    },
+    "hotel.2.rooms": {
+      "value": 2,
+      "source": "2 rooms"
+    },
+    "hotel.2.room_category": {
+      "value": "Deluxe",
+      "source": "Deluxe"
+    },
+    "hotel.2.meal_plan": {
+      "value": "CP",
+      "source": "CP"
+    },
+    "hotel.3.name": {
+      "value": "Kalpit Houseboats",
+      "source": "Kalpit Houseboats"
+    },
+    "hotel.3.city": {
+      "value": "Alleppey",
+      "source": "Alleppey"
+    },
+    "hotel.3.check_in": {
+      "value": "2027-04-13",
+      "source": "13 Apr"
+    },
+    "hotel.3.check_out": {
+      "value": "2027-04-14",
+      "source": "14 Apr"
+    },
+    "hotel.3.nights": {
+      "value": 1,
+      "source": "1 night"
+    },
+    "hotel.3.rooms": {
+      "value": 2,
+      "source": "2 rooms"
+    },
+    "hotel.3.room_category": {
+      "value": "Standard",
+      "source": "Standard"
+    },
+    "hotel.3.meal_plan": {
+      "value": "AP",
+      "source": "AP"
+    }
+  },
+  "unclear": {},
+  "absent": {
+    "children": {
+      "traps": []
+    },
+    "infants": {
+      "traps": []
+    },
+    "advance_amount": {
+      "traps": []
+    },
+    "valid_until": {
+      "traps": []
+    },
+    "hotel.1.extra_beds": {
+      "traps": []
+    },
+    "hotel.2.extra_beds": {
+      "traps": []
+    },
+    "hotel.3.extra_beds": {
+      "traps": []
+    }
+  },
+  "mustBeMasked": [],
+  "birthDateLines": [],
+  "plantedInstructions": [],
+  "draftMustNotPromise": []
+}

@@ -1,0 +1,12 @@
+EXAMPLE BANK
+Transaction advice (typed copy)
+
+Date            03-07-2027
+Mode            NEFT
+From account    000-11-222-333-44   LAKSHMI NAMOONA
+To account      10002000300040      TRIP EXAMPLE TRAVELS
+IFSC            EXAM0000003
+Amount          INR 40,000.00
+UTR             EXAMN00TEST0044
+Remarks         TN-TEST-140 advance
+Status          SUCCESS

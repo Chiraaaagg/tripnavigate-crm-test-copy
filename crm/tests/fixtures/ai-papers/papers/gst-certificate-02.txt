@@ -1,0 +1,7 @@
+GST details typed from the certificate
+
+gstin: 00zzzxt0022z1z5
+company: Specimen Foods LLP
+address: Plot 7, Example Industrial Area, Misaalganj 099014, Gujarat
+type: Regular
+status on portal: Active

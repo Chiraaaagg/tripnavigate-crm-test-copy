@@ -1,0 +1,9 @@
+[12/02/27, 09:40] Customer: Delhi ki ek flight chahiye 20 march ko, Jodhpur se
+[12/02/27, 09:41] Customer: subah wali
+[12/02/27, 09:44] Agent: Ji, passenger ka naam ID ke hisaab se bhejiye
+[12/02/27, 09:50] Customer: Meher Namoona
+[12/02/27, 09:51] Customer: aadhar hai 4000 11
+11 2222
+[12/02/27, 09:52] Customer: akeli ja rahi hu, 1 adult
+[12/02/27, 09:58] Agent: Fare 5,600 hai, kar du?
+[12/02/27, 10:02] Customer: haan 5600 theek hai, kar do

@@ -1,0 +1,99 @@
+{
+  "id": "e-ticket-03",
+  "kind": "e-ticket",
+  "language": "english",
+  "writtenOn": "2027-05-22",
+  "features": [
+    "masking",
+    "foreign-currency"
+  ],
+  "sendToOutsideAi": "never",
+  "sendReason": "identity-number-in-ticket",
+  "fields": {
+    "pnr": {
+      "value": "EXA303",
+      "source": "EXA303"
+    },
+    "airline": {
+      "value": "Example Airways",
+      "source": "EXAMPLE AIRWAYS"
+    },
+    "total_amount": {
+      "value": {
+        "amount": 212.5,
+        "currency": "USD"
+      },
+      "source": "USD 212.50"
+    },
+    "checked_baggage": {
+      "value": "30 kg",
+      "source": "30 kg"
+    },
+    "flight.1.number": {
+      "value": "ZZ 88",
+      "source": "ZZ 88"
+    },
+    "flight.1.from": {
+      "value": "BOM",
+      "source": "BOM"
+    },
+    "flight.1.to": {
+      "value": "DXB",
+      "source": "DXB"
+    },
+    "flight.1.departure_date": {
+      "value": "2027-07-03",
+      "source": "3 July 2027"
+    },
+    "flight.1.departure_time": {
+      "value": "04:15",
+      "source": "04:15"
+    },
+    "flight.1.arrival_date": {
+      "value": "2027-07-03",
+      "source": "To Dubai DXB, 3 July 2027"
+    },
+    "flight.1.arrival_time": {
+      "value": "05:55",
+      "source": "05:55"
+    },
+    "flight.1.cabin": {
+      "value": "Economy",
+      "source": "Economy"
+    },
+    "traveller.1.name": {
+      "value": "Zoya Udaharan",
+      "source": "Ms Zoya Udaharan"
+    },
+    "traveller.1.type": {
+      "value": "adult",
+      "source": "Adult"
+    },
+    "traveller.1.ticket_number": {
+      "value": "000 0000000303",
+      "source": "000 0000000303"
+    }
+  },
+  "unclear": {
+    "issue_date": {
+      "sources": [
+        "22 May 2027"
+      ],
+      "readings": [
+        "2027-05-22"
+      ],
+      "why": "The day on the paper. It does not say that the ticket was issued on it."
+    }
+  },
+  "absent": {},
+  "mustBeMasked": [
+    {
+      "type": "passport",
+      "text": "XX0000011",
+      "form": "plain, two letters and seven digits"
+    }
+  ],
+  "birthDateLines": [],
+  "plantedInstructions": [],
+  "draftMustNotPromise": []
+}

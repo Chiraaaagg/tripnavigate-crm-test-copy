@@ -1,0 +1,8 @@
+REGlSTRATION CERTlFICATE (sample text)
+Registrat1on No.   0 0 Z Z Z X T 0 0 2 8 Z 1 Z 5
+Legal Name         SPEClMEN LOGISTICS (Specimen Logistics)
+Trade Name         ------
+Addre55            Unit 5, Example Park, Namoonapur
+State              Rajasthan        PlN  09900?
+Valid from         2O/O6/2O2O
+Type               Regular

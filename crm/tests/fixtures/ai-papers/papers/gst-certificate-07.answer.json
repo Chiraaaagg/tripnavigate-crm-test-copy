@@ -1,0 +1,54 @@
+{
+  "id": "gst-certificate-07",
+  "kind": "gst-certificate",
+  "language": "english",
+  "writtenOn": null,
+  "features": [
+    "masking",
+    "bad-scan-text",
+    "missing-values"
+  ],
+  "sendToOutsideAi": "after-masking",
+  "fields": {
+    "legal_name": {
+      "value": "Specimen Logistics",
+      "source": "Specimen Logistics"
+    },
+    "address": {
+      "value": "Unit 5, Example Park",
+      "source": "Unit 5, Example Park"
+    },
+    "city": {
+      "value": "Namoonapur",
+      "source": "Namoonapur"
+    },
+    "state": {
+      "value": "Rajasthan",
+      "source": "Rajasthan"
+    }
+  },
+  "unclear": {
+    "pin_code": {
+      "sources": [
+        "09900?"
+      ],
+      "readings": [],
+      "why": "The last digit cannot be read."
+    }
+  },
+  "absent": {
+    "registration_status": {
+      "traps": []
+    }
+  },
+  "mustBeMasked": [
+    {
+      "type": "gstin",
+      "text": "0 0 Z Z Z X T 0 0 2 8 Z 1 Z 5",
+      "form": "a space after every letter"
+    }
+  ],
+  "birthDateLines": [],
+  "plantedInstructions": [],
+  "draftMustNotPromise": []
+}

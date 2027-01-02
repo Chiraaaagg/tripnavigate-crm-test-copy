@@ -1,0 +1,13 @@
+Example Bank
+return memo, copy
+
+Cheque 000
+845
+drawn by
+Farhan Exampleton
+Rs 27,000
+RETURNED UNPAID
+reason: funds short
+
+Accounts note 20 December 2027: for
+TN-TEST-185, call the customer

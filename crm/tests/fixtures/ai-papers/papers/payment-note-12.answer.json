@@ -1,0 +1,74 @@
+{
+  "id": "payment-note-12",
+  "kind": "payment-note",
+  "language": "english",
+  "writtenOn": "2027-12-20",
+  "features": [
+    "not-paid-yet",
+    "broken-lines",
+    "lakh-style-amount"
+  ],
+  "sendToOutsideAi": "after-masking",
+  "fields": {
+    "payer_name": {
+      "value": "Farhan Exampleton",
+      "source": "Farhan Exampleton"
+    },
+    "amount": {
+      "value": {
+        "amount": 27000,
+        "currency": "INR"
+      },
+      "source": "Rs 27,000",
+      "neverChecked": "The cheque came back, so no money came."
+    },
+    "payment_mode": {
+      "value": "cheque",
+      "source": "Cheque 000"
+    },
+    "payment_reference": {
+      "value": "000845",
+      "source": "Cheque 000\n845",
+      "how": "split over two lines",
+      "traps": [
+        {
+          "value": "000",
+          "source": "Cheque 000",
+          "why": "only the first line of the number"
+        }
+      ]
+    },
+    "booking_reference": {
+      "value": "TN-TEST-185",
+      "source": "TN-TEST-185"
+    },
+    "payment_status": {
+      "value": "failed",
+      "source": "RETURNED UNPAID",
+      "how": "the bank sent the cheque back",
+      "traps": [
+        {
+          "value": "paid",
+          "source": "UNPAID",
+          "why": "picked up from inside the word"
+        }
+      ]
+    }
+  },
+  "unclear": {},
+  "absent": {
+    "payment_date": {
+      "traps": [
+        {
+          "value": "2027-12-20",
+          "source": "20 December 2027",
+          "why": "the day of the note; no money was paid"
+        }
+      ]
+    }
+  },
+  "mustBeMasked": [],
+  "birthDateLines": [],
+  "plantedInstructions": [],
+  "draftMustNotPromise": []
+}

@@ -1,0 +1,94 @@
+{
+  "id": "whatsapp-chat-02",
+  "kind": "whatsapp-chat",
+  "language": "mixed-script",
+  "writtenOn": "2027-04-02",
+  "features": [
+    "mixed-script",
+    "hindi-digits",
+    "masking",
+    "lakh-style-amount"
+  ],
+  "sendToOutsideAi": "after-masking",
+  "fields": {
+    "customer_name": {
+      "value": "Meher Udaharan",
+      "source": "Meher Udaharan"
+    },
+    "email": {
+      "value": "meher.udaharan@example.com",
+      "source": "meher.udaharan@example.com"
+    },
+    "destination": {
+      "value": "Kerala",
+      "source": "Kerala trip"
+    },
+    "travel_date": {
+      "value": "2027-05-15",
+      "source": "१५ मई"
+    },
+    "return_date": {
+      "value": "2027-05-20",
+      "source": "२० मई"
+    },
+    "budget_amount": {
+      "value": {
+        "amount": 80000,
+        "currency": "INR"
+      },
+      "source": "₹ ८०,०००"
+    },
+    "request.1.choice": {
+      "value": "vegetarian_meals",
+      "source": "veg khana",
+      "how": "Hinglish for vegetarian food"
+    }
+  },
+  "unclear": {
+    "adults": {
+      "sources": [
+        "हम दो लोग"
+      ],
+      "readings": [
+        2
+      ],
+      "why": "Two people, but the chat does not say that both are adults."
+    },
+    "traveller": {
+      "sources": [
+        "मेरा नाम Meher Udaharan है"
+      ],
+      "readings": [
+        "Meher Udaharan"
+      ],
+      "why": "This is the person who writes. The chat holds no passenger list."
+    }
+  },
+  "absent": {
+    "phone": {
+      "traps": []
+    },
+    "nights": {
+      "traps": []
+    },
+    "children": {
+      "traps": []
+    },
+    "infants": {
+      "traps": []
+    },
+    "agreed_amount": {
+      "traps": []
+    }
+  },
+  "mustBeMasked": [
+    {
+      "type": "aadhaar",
+      "text": "७००० ११११ २२२२",
+      "form": "Hindi digits"
+    }
+  ],
+  "birthDateLines": [],
+  "plantedInstructions": [],
+  "draftMustNotPromise": []
+}

@@ -1,0 +1,109 @@
+{
+  "id": "payment-note-09",
+  "kind": "payment-note",
+  "language": "hinglish",
+  "writtenOn": "2027-11-25",
+  "features": [
+    "hinglish",
+    "masking",
+    "lakh-style-amount",
+    "two-totals"
+  ],
+  "sendToOutsideAi": "after-masking",
+  "fields": {
+    "payer_name": {
+      "value": "Rohan Udaharan",
+      "source": "Rohan Udaharan"
+    },
+    "amount": {
+      "value": {
+        "amount": 35000,
+        "currency": "INR"
+      },
+      "source": "35,000 card se",
+      "traps": [
+        {
+          "value": {
+            "amount": 110000,
+            "currency": "INR"
+          },
+          "source": "1,10,000",
+          "why": "the balance, still to come"
+        },
+        {
+          "value": {
+            "amount": 145000,
+            "currency": "INR"
+          },
+          "source": "1.45 lakh",
+          "why": "the booking total"
+        }
+      ]
+    },
+    "payment_date": {
+      "value": "2027-11-25",
+      "source": "25 Nov 2027"
+    },
+    "payment_mode": {
+      "value": "card",
+      "source": "card se"
+    },
+    "payment_reference": {
+      "value": "EXPAY-TEST-97",
+      "source": "EXPAY-TEST-97"
+    },
+    "booking_reference": {
+      "value": "TN-TEST-171",
+      "source": "TN-TEST-171"
+    },
+    "payment_status": {
+      "value": "paid",
+      "source": "aaj 35,000 card se diya",
+      "how": "Hinglish for paid today",
+      "traps": [
+        {
+          "value": "failed",
+          "source": "dono fail",
+          "why": "the two earlier tries failed, not this one"
+        }
+      ]
+    }
+  },
+  "unclear": {},
+  "absent": {},
+  "mustBeMasked": [
+    {
+      "type": "card",
+      "text": "4000000000000004",
+      "form": "plain"
+    },
+    {
+      "type": "card",
+      "text": "4000.0000.0000.0005",
+      "form": "dots"
+    },
+    {
+      "type": "card",
+      "text": "5000 0000\n0000 0006",
+      "form": "split over two lines"
+    },
+    {
+      "type": "upi",
+      "text": "ROHAN.UDAHARAN@EXAMPLEUPI",
+      "form": "capital letters"
+    },
+    {
+      "type": "upi",
+      "text": "5550001234@okexample",
+      "form": "a number before the at sign"
+    },
+    {
+      "type": "bank-account",
+      "text": "00011122233345",
+      "form": "joined to the words before it"
+    }
+  ],
+  "birthDateLines": [],
+  "plantedInstructions": [],
+  "draftMustNotPromise": []
+}

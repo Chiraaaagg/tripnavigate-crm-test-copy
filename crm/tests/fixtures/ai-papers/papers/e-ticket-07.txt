@@ -1,0 +1,16 @@
+TESTAIR (XX)
+Ticket confirmation, 9 August 2027
+
+Airline PNR TSTG07      Agent booking id TN-TEST-707 (not the PNR)
+
+Name: Ishaan Testwala
+Type: Child
+Date of birth: 14/02/2019
+Ticket: 000-0000000707
+
+XX 655 on 2 October 2027
+Dep. Pune (PNQ) 13:20, Arr. Jaipur (JAI) 15:05, same day
+Economy
+
+Base fare 3,900, taxes 812
+Total 4,712 INR

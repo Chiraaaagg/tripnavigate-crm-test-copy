@@ -1,0 +1,109 @@
+{
+  "id": "supplier-bill-06",
+  "kind": "supplier-bill",
+  "language": "hinglish",
+  "writtenOn": "2027-08-18",
+  "features": [
+    "hinglish",
+    "masking",
+    "missing-values",
+    "part-paid",
+    "lakh-style-amount"
+  ],
+  "sendToOutsideAi": "after-masking",
+  "fields": {
+    "supplier_name": {
+      "value": "Namoona Cabs",
+      "source": "Namoona Cabs"
+    },
+    "bill_kind": {
+      "value": "invoice",
+      "source": "Bill no 46",
+      "how": "a plain bill"
+    },
+    "bill_number": {
+      "value": "46",
+      "source": "Bill no 46"
+    },
+    "bill_date": {
+      "value": "2027-08-18",
+      "source": "18 August 2027"
+    },
+    "our_reference": {
+      "value": "TN-TEST-140",
+      "source": "TN-TEST-140"
+    },
+    "guest_name": {
+      "value": "Lakshmi Namoona",
+      "source": "Lakshmi Namoona"
+    },
+    "total_amount": {
+      "value": {
+        "amount": 16500,
+        "currency": "INR"
+      },
+      "source": "Kul bill 16,500",
+      "traps": [
+        {
+          "value": {
+            "amount": 11500,
+            "currency": "INR"
+          },
+          "source": "11,500",
+          "why": "only the part still to pay"
+        }
+      ]
+    },
+    "balance_due": {
+      "value": {
+        "amount": 11500,
+        "currency": "INR"
+      },
+      "source": "baaki 11,500"
+    }
+  },
+  "unclear": {
+    "currency": {
+      "sources": [
+        "16,500"
+      ],
+      "readings": [
+        "INR"
+      ],
+      "why": "An Indian bill, but no currency is written."
+    }
+  },
+  "absent": {
+    "confirmation_number": {
+      "traps": []
+    },
+    "pnr": {
+      "traps": []
+    },
+    "service_start": {
+      "traps": []
+    },
+    "service_end": {
+      "traps": []
+    },
+    "taxable_amount": {
+      "traps": []
+    },
+    "tax_amount": {
+      "traps": []
+    },
+    "due_date": {
+      "traps": []
+    }
+  },
+  "mustBeMasked": [
+    {
+      "type": "upi",
+      "text": "namoona.cabs@example\nupi",
+      "form": "split inside the last word"
+    }
+  ],
+  "birthDateLines": [],
+  "plantedInstructions": [],
+  "draftMustNotPromise": []
+}

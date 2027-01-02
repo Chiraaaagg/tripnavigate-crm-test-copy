@@ -1,0 +1,74 @@
+{
+  "id": "payment-note-07",
+  "kind": "payment-note",
+  "language": "english",
+  "writtenOn": "2027-08-25",
+  "features": [
+    "masking",
+    "payment-proof",
+    "not-paid-yet",
+    "foreign-currency"
+  ],
+  "sendToOutsideAi": "never",
+  "sendReason": "payment-proof",
+  "fields": {
+    "payer_name": {
+      "value": "K Specimen",
+      "source": "K SPECIMEN"
+    },
+    "amount": {
+      "value": {
+        "amount": 310,
+        "currency": "USD"
+      },
+      "source": "USD 310.00",
+      "neverChecked": "The card was declined, so no money came."
+    },
+    "payment_mode": {
+      "value": "card",
+      "source": "CARD"
+    },
+    "payment_reference": {
+      "value": "EXPAY-TEST-90",
+      "source": "EXPAY-TEST-90"
+    },
+    "booking_reference": {
+      "value": "TN-TEST-144",
+      "source": "TN-TEST-144"
+    },
+    "payment_status": {
+      "value": "failed",
+      "source": "DECLINED, NO MONEY TAKEN",
+      "how": "the card was declined",
+      "traps": [
+        {
+          "value": "paid",
+          "source": "SALE",
+          "why": "the word sale alone"
+        }
+      ]
+    }
+  },
+  "unclear": {},
+  "absent": {
+    "payment_date": {
+      "traps": [
+        {
+          "value": "2027-08-25",
+          "source": "25/08/2027",
+          "why": "the day of a declined try; no money was paid"
+        }
+      ]
+    }
+  },
+  "mustBeMasked": [
+    {
+      "type": "card",
+      "text": "6000 0000-0000 0003",
+      "form": "space and dash mixed"
+    }
+  ],
+  "birthDateLines": [],
+  "plantedInstructions": [],
+  "draftMustNotPromise": []
+}

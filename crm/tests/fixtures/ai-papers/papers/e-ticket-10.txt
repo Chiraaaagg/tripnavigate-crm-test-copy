@@ -1,0 +1,23 @@
+< Back      My trips      Share
+
+Testair
+PNR TSTK10
+Issued 6 Dec
+2027
+
+PNQ            DEL
+Pune           Delhi
+18:05          20:10
+Sat, 8 Jan
+2028
+XX 882    Economy    15 kg
+
+Traveller
+Dev
+Specimen   Adult
+Tkt 000-
+0000001001
+
+You paid
+INR 7,
+430

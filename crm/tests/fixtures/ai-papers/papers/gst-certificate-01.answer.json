@@ -1,0 +1,55 @@
+{
+  "id": "gst-certificate-01",
+  "kind": "gst-certificate",
+  "language": "english",
+  "writtenOn": null,
+  "features": [
+    "masking"
+  ],
+  "sendToOutsideAi": "after-masking",
+  "fields": {
+    "legal_name": {
+      "value": "Udaharan Textiles Private Limited",
+      "source": "UDAHARAN TEXTILES PRIVATE LIMITED",
+      "traps": [
+        {
+          "value": "Udaharan Fabrics",
+          "source": "Udaharan Fabrics",
+          "why": "the trade name"
+        }
+      ]
+    },
+    "address": {
+      "value": "14 Sample Market",
+      "source": "14 Sample Market"
+    },
+    "city": {
+      "value": "Namoonapur",
+      "source": "Namoonapur"
+    },
+    "state": {
+      "value": "Rajasthan",
+      "source": "Rajasthan"
+    },
+    "pin_code": {
+      "value": "099001",
+      "source": "099001"
+    }
+  },
+  "unclear": {},
+  "absent": {
+    "registration_status": {
+      "traps": []
+    }
+  },
+  "mustBeMasked": [
+    {
+      "type": "gstin",
+      "text": "00 ZZZXT 0021 Z1Z5",
+      "form": "spaces inside"
+    }
+  ],
+  "birthDateLines": [],
+  "plantedInstructions": [],
+  "draftMustNotPromise": []
+}

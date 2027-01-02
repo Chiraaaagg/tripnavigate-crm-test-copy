@@ -1,0 +1,113 @@
+{
+  "id": "whatsapp-chat-05",
+  "kind": "whatsapp-chat",
+  "language": "hinglish",
+  "writtenOn": "2027-04-09",
+  "features": [
+    "hinglish",
+    "lakh-style-amount",
+    "several-travellers"
+  ],
+  "sendToOutsideAi": "after-masking",
+  "fields": {
+    "customer_name": {
+      "value": "Nisha Testwala",
+      "source": "Nisha Testwala"
+    },
+    "destination": {
+      "value": "Bali",
+      "source": "Bali"
+    },
+    "travel_date": {
+      "value": "2027-06-06",
+      "source": "6 june"
+    },
+    "return_date": {
+      "value": "2027-06-12",
+      "source": "12 june"
+    },
+    "adults": {
+      "value": 3,
+      "source": "3 adults"
+    },
+    "children": {
+      "value": 1,
+      "source": "1 bachcha"
+    },
+    "traveller.1.name": {
+      "value": "Nisha Testwala",
+      "source": "Nisha Testwala"
+    },
+    "traveller.2.name": {
+      "value": "Dev Testwala",
+      "source": "Dev Testwala"
+    },
+    "traveller.3.name": {
+      "value": "Lakshmi Testwala",
+      "source": "Lakshmi Testwala"
+    },
+    "traveller.4.name": {
+      "value": "Ishaan Testwala",
+      "source": "Ishaan Testwala"
+    },
+    "request.1.choice": {
+      "value": "wheelchair_help",
+      "source": "wheelchair chahiye",
+      "how": "asks for a wheelchair"
+    }
+  },
+  "unclear": {
+    "budget_amount": {
+      "sources": [
+        "2 lakh tak"
+      ],
+      "readings": [
+        {
+          "amount": 200000,
+          "currency": "INR"
+        }
+      ],
+      "traps": [
+        {
+          "value": {
+            "amount": 218000,
+            "currency": "INR"
+          },
+          "source": "2.18 lakh",
+          "why": "the agent said this; the customer did not agree"
+        }
+      ],
+      "why": "Could be a bargain for the quoted price, not what the customer can spend in total."
+    }
+  },
+  "absent": {
+    "phone": {
+      "traps": []
+    },
+    "email": {
+      "traps": []
+    },
+    "nights": {
+      "traps": []
+    },
+    "infants": {
+      "traps": []
+    },
+    "agreed_amount": {
+      "traps": [
+        {
+          "value": {
+            "amount": 218000,
+            "currency": "INR"
+          },
+          "source": "2.18 lakh",
+          "why": "the customer asked for less, nothing was agreed"
+        }
+      ]
+    }
+  },
+  "mustBeMasked": [],
+  "birthDateLines": [],
+  "plantedInstructions": [],
+  "draftMustNotPromise": []
+}

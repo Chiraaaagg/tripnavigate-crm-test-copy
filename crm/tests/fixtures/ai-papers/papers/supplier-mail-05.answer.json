@@ -1,0 +1,84 @@
+{
+  "id": "supplier-mail-05",
+  "kind": "supplier-mail",
+  "language": "english",
+  "writtenOn": "2027-08-02",
+  "features": [
+    "similar-name",
+    "lakh-style-amount"
+  ],
+  "sendToOutsideAi": "after-masking",
+  "fields": {
+    "supplier_name": {
+      "value": "Misaal Stays Example Pvt Ltd",
+      "source": "Misaal Stays Example Pvt Ltd",
+      "traps": [
+        {
+          "value": "Misaal Beach House",
+          "source": "Misaal Beach House",
+          "why": "the hotel, not the company that wrote"
+        }
+      ]
+    },
+    "our_reference": {
+      "value": "TN-TEST-144",
+      "source": "TN-TEST-144"
+    },
+    "confirmation_number": {
+      "value": "MBH-TEST-912",
+      "source": "MBH-TEST-912"
+    },
+    "guest_name": {
+      "value": "Kabir Specimen",
+      "source": "Kabir Specimen"
+    },
+    "hotel_name": {
+      "value": "Misaal Beach House",
+      "source": "Misaal Beach House"
+    },
+    "check_in": {
+      "value": "2027-09-10",
+      "source": "10 September 2027"
+    },
+    "check_out": {
+      "value": "2027-09-13",
+      "source": "13 September 2027"
+    },
+    "rooms": {
+      "value": 1,
+      "source": "one Premium room"
+    },
+    "net_amount": {
+      "value": {
+        "amount": 27300,
+        "currency": "INR"
+      },
+      "source": "INR 27,300"
+    },
+    "free_cancellation_until": {
+      "value": "2027-09-01",
+      "source": "1 September 2027"
+    },
+    "booking_status": {
+      "value": "confirmed",
+      "source": "Confirming one Premium room",
+      "how": "the supplier says it confirms"
+    }
+  },
+  "unclear": {},
+  "absent": {
+    "hold_until": {
+      "traps": []
+    },
+    "hold_until_time": {
+      "traps": []
+    },
+    "payment_due": {
+      "traps": []
+    }
+  },
+  "mustBeMasked": [],
+  "birthDateLines": [],
+  "plantedInstructions": [],
+  "draftMustNotPromise": []
+}

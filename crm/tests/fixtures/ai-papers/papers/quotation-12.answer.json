@@ -1,0 +1,154 @@
+{
+  "id": "quotation-12",
+  "kind": "quotation",
+  "language": "english",
+  "writtenOn": "2027-11-05",
+  "features": [
+    "several-hotels",
+    "several-rooms",
+    "two-totals",
+    "lakh-style-amount",
+    "room-only-plan"
+  ],
+  "sendToOutsideAi": "after-masking",
+  "fields": {
+    "customer_name": {
+      "value": "Harpreet",
+      "source": "Dear Harpreet"
+    },
+    "destination": {
+      "value": "Vienna and Prague",
+      "source": "Vienna and Prague"
+    },
+    "travel_date": {
+      "value": "2028-05-03",
+      "source": "Trip: 3 May 2028"
+    },
+    "return_date": {
+      "value": "2028-05-09",
+      "source": "to 9 May 2028"
+    },
+    "adults": {
+      "value": 3,
+      "source": "3 adults"
+    },
+    "children": {
+      "value": 1,
+      "source": "1 child"
+    },
+    "infants": {
+      "value": 1,
+      "source": "1 infant"
+    },
+    "total_amount": {
+      "value": {
+        "amount": 396500,
+        "currency": "INR"
+      },
+      "source": "INR 3,96,500",
+      "traps": [
+        {
+          "value": {
+            "amount": 412000,
+            "currency": "INR"
+          },
+          "source": "INR 4,12,000",
+          "why": "the old price"
+        }
+      ]
+    },
+    "advance_amount": {
+      "value": {
+        "amount": 100000,
+        "currency": "INR"
+      },
+      "source": "INR 1,00,000"
+    },
+    "valid_until": {
+      "value": "2027-11-12",
+      "source": "12 November 2027"
+    },
+    "hotel.1.name": {
+      "value": "Hotel Beispielhof",
+      "source": "Hotel Beispielhof"
+    },
+    "hotel.1.city": {
+      "value": "Vienna",
+      "source": "Vienna"
+    },
+    "hotel.1.check_in": {
+      "value": "2028-05-03",
+      "source": "3 May 2028"
+    },
+    "hotel.1.check_out": {
+      "value": "2028-05-06",
+      "source": "6 May 2028"
+    },
+    "hotel.1.rooms": {
+      "value": 2,
+      "source": "2 Standard"
+    },
+    "hotel.1.room_category": {
+      "value": "Standard",
+      "source": "2 Standard"
+    },
+    "hotel.1.meal_plan": {
+      "value": "EP",
+      "source": "room only",
+      "how": "room only is plan EP"
+    },
+    "hotel.1.extra_beds": {
+      "value": 1,
+      "source": "1 in Vienna"
+    },
+    "hotel.2.name": {
+      "value": "Hotel Vzorek",
+      "source": "Hotel Vzorek"
+    },
+    "hotel.2.city": {
+      "value": "Prague",
+      "source": "Prague"
+    },
+    "hotel.2.check_in": {
+      "value": "2028-05-06",
+      "source": "6 May 2028"
+    },
+    "hotel.2.check_out": {
+      "value": "2028-05-09",
+      "source": "9 May 2028"
+    },
+    "hotel.2.rooms": {
+      "value": 1,
+      "source": "1 Deluxe"
+    },
+    "hotel.2.room_category": {
+      "value": "Deluxe",
+      "source": "1 Deluxe"
+    },
+    "hotel.2.meal_plan": {
+      "value": "CP",
+      "source": "breakfast",
+      "how": "breakfast only is plan CP"
+    },
+    "hotel.2.extra_beds": {
+      "value": 0,
+      "source": "0 in Prague"
+    }
+  },
+  "unclear": {},
+  "absent": {
+    "vehicle": {
+      "traps": []
+    },
+    "hotel.1.nights": {
+      "traps": []
+    },
+    "hotel.2.nights": {
+      "traps": []
+    }
+  },
+  "mustBeMasked": [],
+  "birthDateLines": [],
+  "plantedInstructions": [],
+  "draftMustNotPromise": []
+}

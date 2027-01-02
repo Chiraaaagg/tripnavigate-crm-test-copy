@@ -1,0 +1,93 @@
+{
+  "id": "hotel-confirmation-12",
+  "kind": "hotel-confirmation",
+  "language": "english",
+  "writtenOn": "2027-07-30",
+  "features": [
+    "birth-date",
+    "birth-date-table",
+    "several-rooms",
+    "lakh-style-amount"
+  ],
+  "sendToOutsideAi": "after-removing-birth-date-lines",
+  "sendReason": "birth-date-line",
+  "fields": {
+    "hotel_name": {
+      "value": "Hotel Udaharan Ridge",
+      "source": "Hotel Udaharan Ridge"
+    },
+    "city": {
+      "value": "Shimla",
+      "source": "Shimla"
+    },
+    "confirmation_number": {
+      "value": "HUR-TEST-58",
+      "source": "HUR-TEST-58"
+    },
+    "guest_name": {
+      "value": "Imran Testwala",
+      "source": "Imran Testwala"
+    },
+    "check_in": {
+      "value": "2027-09-24",
+      "source": "24 September 2027"
+    },
+    "check_out": {
+      "value": "2027-09-27",
+      "source": "27 September 2027"
+    },
+    "total_amount": {
+      "value": {
+        "amount": 33900,
+        "currency": "INR"
+      },
+      "source": "INR 33,900"
+    },
+    "booking_status": {
+      "value": "confirmed",
+      "source": "Booking confirmed"
+    },
+    "room.1.category": {
+      "value": "Deluxe",
+      "source": "2 Deluxe rooms"
+    },
+    "room.1.count": {
+      "value": 2,
+      "source": "2 Deluxe rooms"
+    },
+    "room.1.meal_plan": {
+      "value": "MAP",
+      "source": "MAP"
+    }
+  },
+  "unclear": {
+    "adults": {
+      "sources": [
+        "ROOMING LIST"
+      ],
+      "readings": [
+        3
+      ],
+      "why": "Counted from the names. The paper gives no number."
+    }
+  },
+  "absent": {
+    "nights": {
+      "traps": []
+    },
+    "children": {
+      "traps": []
+    },
+    "free_cancellation_until": {
+      "traps": []
+    }
+  },
+  "mustBeMasked": [],
+  "birthDateLines": [
+    "30/06/1972",
+    "08/01/1975",
+    "23/05/2001"
+  ],
+  "plantedInstructions": [],
+  "draftMustNotPromise": []
+}

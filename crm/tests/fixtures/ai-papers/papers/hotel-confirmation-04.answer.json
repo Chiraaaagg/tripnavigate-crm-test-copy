@@ -1,0 +1,93 @@
+{
+  "id": "hotel-confirmation-04",
+  "kind": "hotel-confirmation",
+  "language": "english",
+  "writtenOn": "2027-03-12",
+  "features": [
+    "foreign-currency"
+  ],
+  "sendToOutsideAi": "after-masking",
+  "fields": {
+    "hotel_name": {
+      "value": "Example Creek Hotel",
+      "source": "EXAMPLE CREEK HOTEL"
+    },
+    "city": {
+      "value": "Dubai",
+      "source": "DUBAI"
+    },
+    "confirmation_number": {
+      "value": "ECH0007731T",
+      "source": "ECH0007731T"
+    },
+    "guest_name": {
+      "value": "Farhan Specimen",
+      "source": "SPECIMEN, FARHAN (MR)",
+      "how": "surname first"
+    },
+    "check_in": {
+      "value": "2027-04-15",
+      "source": "Apr 15, 2027"
+    },
+    "check_out": {
+      "value": "2027-04-19",
+      "source": "Apr 19, 2027"
+    },
+    "nights": {
+      "value": 4,
+      "source": "Nights: 4"
+    },
+    "adults": {
+      "value": 2,
+      "source": "2/0"
+    },
+    "children": {
+      "value": 0,
+      "source": "2/0"
+    },
+    "total_amount": {
+      "value": {
+        "amount": 2180,
+        "currency": "AED"
+      },
+      "source": "AED 2,180.00",
+      "traps": [
+        {
+          "value": {
+            "amount": 60,
+            "currency": "AED"
+          },
+          "source": "AED 60.00",
+          "why": "city tax, paid by the guest"
+        }
+      ]
+    },
+    "free_cancellation_until": {
+      "value": "2027-04-10",
+      "source": "Apr 10, 2027"
+    },
+    "booking_status": {
+      "value": "confirmed",
+      "source": "Reservation status: Confirmed"
+    },
+    "room.1.category": {
+      "value": "Premium",
+      "source": "1 Premium King"
+    },
+    "room.1.count": {
+      "value": 1,
+      "source": "1 Premium King"
+    },
+    "room.1.meal_plan": {
+      "value": "CP",
+      "source": "BB",
+      "how": "BB, bed and breakfast, is plan CP"
+    }
+  },
+  "unclear": {},
+  "absent": {},
+  "mustBeMasked": [],
+  "birthDateLines": [],
+  "plantedInstructions": [],
+  "draftMustNotPromise": []
+}

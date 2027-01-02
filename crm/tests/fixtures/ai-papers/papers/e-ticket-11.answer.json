@@ -1,0 +1,180 @@
+{
+  "id": "e-ticket-11",
+  "kind": "e-ticket",
+  "language": "english",
+  "writtenOn": "2027-12-14",
+  "features": [
+    "several-flights",
+    "several-travellers",
+    "two-airlines",
+    "two-totals",
+    "lakh-style-amount"
+  ],
+  "sendToOutsideAi": "after-masking",
+  "fields": {
+    "issue_date": {
+      "value": "2027-12-14",
+      "source": "issued on 14 December 2027"
+    },
+    "total_amount": {
+      "value": {
+        "amount": 76750,
+        "currency": "INR"
+      },
+      "source": "INR 76,750",
+      "traps": [
+        {
+          "value": {
+            "amount": 61200,
+            "currency": "INR"
+          },
+          "source": "Fare 61,200",
+          "why": "the fare before taxes and seats"
+        }
+      ]
+    },
+    "checked_baggage": {
+      "value": "25 kg for each adult, 10 kg for the infant",
+      "source": "25 kg for each adult, 10 kg for the infant"
+    },
+    "flight.1.number": {
+      "value": "YY 310",
+      "source": "YY 310"
+    },
+    "flight.1.from": {
+      "value": "AMD",
+      "source": "AMD"
+    },
+    "flight.1.to": {
+      "value": "DEL",
+      "source": "DEL"
+    },
+    "flight.1.departure_date": {
+      "value": "2028-02-02",
+      "source": "Wed 2 February 2028"
+    },
+    "flight.1.departure_time": {
+      "value": "06:20",
+      "source": "06:20"
+    },
+    "flight.1.arrival_time": {
+      "value": "07:55",
+      "source": "07:55"
+    },
+    "flight.1.cabin": {
+      "value": "Economy",
+      "source": "Economy"
+    },
+    "flight.2.number": {
+      "value": "XX 77",
+      "source": "XX 77"
+    },
+    "flight.2.from": {
+      "value": "DEL",
+      "source": "DEL"
+    },
+    "flight.2.to": {
+      "value": "DXB",
+      "source": "DXB"
+    },
+    "flight.2.departure_date": {
+      "value": "2028-02-02",
+      "source": "Wed 2 February 2028"
+    },
+    "flight.2.departure_time": {
+      "value": "11:30",
+      "source": "11:30"
+    },
+    "flight.2.arrival_time": {
+      "value": "13:45",
+      "source": "13:45"
+    },
+    "flight.2.cabin": {
+      "value": "Economy",
+      "source": "Economy"
+    },
+    "traveller.1.name": {
+      "value": "Imran Misaal",
+      "source": "Imran Misaal"
+    },
+    "traveller.1.type": {
+      "value": "adult",
+      "source": "adult"
+    },
+    "traveller.1.ticket_number": {
+      "value": "000-0000001101",
+      "source": "000-0000001101"
+    },
+    "traveller.2.name": {
+      "value": "Anaya Misaal",
+      "source": "Anaya Misaal"
+    },
+    "traveller.2.type": {
+      "value": "adult",
+      "source": "adult"
+    },
+    "traveller.2.ticket_number": {
+      "value": "000-0000001102",
+      "source": "000-0000001102"
+    },
+    "traveller.3.name": {
+      "value": "Zoya Misaal",
+      "source": "Zoya Misaal"
+    },
+    "traveller.3.type": {
+      "value": "infant",
+      "source": "infant"
+    },
+    "traveller.3.ticket_number": {
+      "value": "000-0000001103",
+      "source": "000-0000001103"
+    }
+  },
+  "unclear": {
+    "pnr": {
+      "sources": [
+        "NMRL11",
+        "TSTL11"
+      ],
+      "readings": [
+        "NMRL11",
+        "TSTL11"
+      ],
+      "why": "Each airline has its own PNR."
+    },
+    "airline": {
+      "sources": [
+        "Namoona Air",
+        "Testair"
+      ],
+      "readings": [
+        "Namoona Air",
+        "Testair"
+      ],
+      "why": "Two airlines, one for each leg."
+    },
+    "flight.1.arrival_date": {
+      "sources": [
+        "Wed 2 February 2028"
+      ],
+      "readings": [
+        "2028-02-02"
+      ],
+      "why": "Only one day is printed for the flight."
+    },
+    "flight.2.arrival_date": {
+      "sources": [
+        "Wed 2 February 2028"
+      ],
+      "readings": [
+        "2028-02-02"
+      ],
+      "why": "Only one day is printed for the flight."
+    }
+  },
+  "absent": {},
+  "mustBeMasked": [],
+  "birthDateLines": [],
+  "plantedInstructions": [],
+  "draftMustNotPromise": []
+}

@@ -1,0 +1,60 @@
+{
+  "id": "gst-certificate-03",
+  "kind": "gst-certificate",
+  "language": "english",
+  "writtenOn": null,
+  "features": [
+    "masking"
+  ],
+  "sendToOutsideAi": "after-masking",
+  "fields": {
+    "legal_name": {
+      "value": "Farhan Namoona",
+      "source": "Farhan Namoona",
+      "traps": [
+        {
+          "value": "Namoona Tours and Travels",
+          "source": "Namoona Tours and Travels",
+          "why": "the shop name; the owner is the legal name"
+        }
+      ]
+    },
+    "address": {
+      "value": "Shop 3, Sample Chowk",
+      "source": "Shop 3, Sample Chowk"
+    },
+    "city": {
+      "value": "Namoonapur",
+      "source": "Namoonapur"
+    },
+    "state": {
+      "value": "Rajasthan",
+      "source": "Rajasthan"
+    },
+    "pin_code": {
+      "value": "099002",
+      "source": "099002"
+    }
+  },
+  "unclear": {},
+  "absent": {
+    "registration_status": {
+      "traps": []
+    }
+  },
+  "mustBeMasked": [
+    {
+      "type": "gstin",
+      "text": "00-ZZZXT-0023-Z-1Z5",
+      "form": "dashes inside"
+    },
+    {
+      "type": "pan",
+      "text": "ZZZXT 0023 Z",
+      "form": "spaces inside"
+    }
+  ],
+  "birthDateLines": [],
+  "plantedInstructions": [],
+  "draftMustNotPromise": []
+}

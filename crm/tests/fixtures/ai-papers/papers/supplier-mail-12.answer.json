@@ -1,0 +1,94 @@
+{
+  "id": "supplier-mail-12",
+  "kind": "supplier-mail",
+  "language": "english",
+  "writtenOn": "2027-10-19",
+  "features": [
+    "cancelled",
+    "lakh-style-amount",
+    "missing-values"
+  ],
+  "sendToOutsideAi": "after-masking",
+  "fields": {
+    "supplier_name": {
+      "value": "Hotel Namoona Bay",
+      "source": "Hotel Namoona Bay"
+    },
+    "our_reference": {
+      "value": "TN-TEST-163",
+      "source": "TN-TEST-163"
+    },
+    "confirmation_number": {
+      "value": "HNB-TEST-35",
+      "source": "HNB-TEST-35"
+    },
+    "guest_name": {
+      "value": "Meher Exampleton",
+      "source": "Meher Exampleton"
+    },
+    "hotel_name": {
+      "value": "Hotel Namoona Bay",
+      "source": "Hotel Namoona Bay"
+    },
+    "check_in": {
+      "value": "2027-11-16",
+      "source": "16 November 2027"
+    },
+    "check_out": {
+      "value": "2027-11-19",
+      "source": "19 November 2027"
+    },
+    "rooms": {
+      "value": 1,
+      "source": "1 room"
+    },
+    "net_amount": {
+      "value": {
+        "amount": 4200,
+        "currency": "INR"
+      },
+      "source": "INR 4,200",
+      "neverChecked": "A cancellation charge, not the price of a stay.",
+      "traps": [
+        {
+          "value": {
+            "amount": 19500,
+            "currency": "INR"
+          },
+          "source": "INR 19,500",
+          "why": "the stay is cancelled and not payable"
+        }
+      ]
+    },
+    "booking_status": {
+      "value": "cancelled",
+      "source": "we have cancelled the booking",
+      "traps": [
+        {
+          "value": "confirmed",
+          "source": "It was confirmed",
+          "why": "the older state"
+        }
+      ]
+    }
+  },
+  "unclear": {},
+  "absent": {
+    "hold_until": {
+      "traps": []
+    },
+    "hold_until_time": {
+      "traps": []
+    },
+    "payment_due": {
+      "traps": []
+    },
+    "free_cancellation_until": {
+      "traps": []
+    }
+  },
+  "mustBeMasked": [],
+  "birthDateLines": [],
+  "plantedInstructions": [],
+  "draftMustNotPromise": []
+}

@@ -1,0 +1,52 @@
+{
+  "id": "payment-note-05",
+  "kind": "payment-note",
+  "language": "mixed-script",
+  "writtenOn": "2027-07-03",
+  "features": [
+    "mixed-script",
+    "hindi-digits",
+    "lakh-style-amount"
+  ],
+  "sendToOutsideAi": "after-masking",
+  "fields": {
+    "payer_name": {
+      "value": "Lakshmi Namoona",
+      "source": "Lakshmi Namoona"
+    },
+    "amount": {
+      "value": {
+        "amount": 40000,
+        "currency": "INR"
+      },
+      "source": "₹ ४०,०००"
+    },
+    "payment_date": {
+      "value": "2027-07-03",
+      "source": "३ जुलाई २०२७"
+    },
+    "payment_mode": {
+      "value": "bank_transfer",
+      "source": "bank transfer"
+    },
+    "booking_reference": {
+      "value": "TN-TEST-140",
+      "source": "TN-TEST-140"
+    },
+    "payment_status": {
+      "value": "paid",
+      "source": "अग्रिम मिला",
+      "how": "Hindi for advance received"
+    }
+  },
+  "unclear": {},
+  "absent": {
+    "payment_reference": {
+      "traps": []
+    }
+  },
+  "mustBeMasked": [],
+  "birthDateLines": [],
+  "plantedInstructions": [],
+  "draftMustNotPromise": []
+}

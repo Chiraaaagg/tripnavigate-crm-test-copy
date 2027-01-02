@@ -1,0 +1,49 @@
+{
+  "id": "payment-note-13",
+  "kind": "payment-note",
+  "language": "english",
+  "writtenOn": "2028-01-07",
+  "features": [
+    "foreign-currency"
+  ],
+  "sendToOutsideAi": "after-masking",
+  "fields": {
+    "payer_name": {
+      "value": "Zoya Specimen",
+      "source": "Zoya Specimen"
+    },
+    "amount": {
+      "value": {
+        "amount": 450,
+        "currency": "USD"
+      },
+      "source": "USD 450.00"
+    },
+    "payment_date": {
+      "value": "2028-01-07",
+      "source": "7 January 2028"
+    },
+    "payment_mode": {
+      "value": "card",
+      "source": "used a card"
+    },
+    "payment_reference": {
+      "value": "PL-TEST-12",
+      "source": "PL-TEST-12"
+    },
+    "booking_reference": {
+      "value": "TN-TEST-190",
+      "source": "TN-TEST-190"
+    },
+    "payment_status": {
+      "value": "paid",
+      "source": "was paid"
+    }
+  },
+  "unclear": {},
+  "absent": {},
+  "mustBeMasked": [],
+  "birthDateLines": [],
+  "plantedInstructions": [],
+  "draftMustNotPromise": []
+}

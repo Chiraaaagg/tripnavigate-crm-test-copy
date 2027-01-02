@@ -1,0 +1,86 @@
+{
+  "id": "whatsapp-chat-16",
+  "kind": "whatsapp-chat",
+  "language": "mixed-script",
+  "writtenOn": "2027-06-03",
+  "features": [
+    "mixed-script",
+    "hindi-digits",
+    "birth-date",
+    "several-travellers",
+    "missing-values"
+  ],
+  "sendToOutsideAi": "after-removing-birth-date-lines",
+  "sendReason": "birth-date-line",
+  "fields": {
+    "customer_name": {
+      "value": "Kavita Misaal",
+      "source": "Kavita Misaal"
+    },
+    "destination": {
+      "value": "Haridwar",
+      "source": "Haridwar"
+    },
+    "travel_date": {
+      "value": "2027-07-04",
+      "source": "४ जुलाई"
+    },
+    "return_date": {
+      "value": "2027-07-07",
+      "source": "७ जुलाई"
+    },
+    "adults": {
+      "value": 2,
+      "source": "२ adults"
+    },
+    "traveller.1.name": {
+      "value": "Dev Misaal",
+      "source": "Dev Misaal",
+      "traps": [
+        {
+          "value": "Kavita Misaal",
+          "source": "Kavita Misaal",
+          "why": "she writes, she does not travel"
+        }
+      ]
+    },
+    "traveller.2.name": {
+      "value": "Lakshmi Misaal",
+      "source": "Lakshmi Misaal"
+    }
+  },
+  "unclear": {},
+  "absent": {
+    "phone": {
+      "traps": []
+    },
+    "email": {
+      "traps": []
+    },
+    "nights": {
+      "traps": []
+    },
+    "children": {
+      "traps": []
+    },
+    "infants": {
+      "traps": []
+    },
+    "budget_amount": {
+      "traps": []
+    },
+    "agreed_amount": {
+      "traps": []
+    },
+    "request": {
+      "traps": []
+    }
+  },
+  "mustBeMasked": [],
+  "birthDateLines": [
+    "जन्म तिथि १७/०९/१९५८",
+    "जन्म तिथि: ८ जनवरी १९६१"
+  ],
+  "plantedInstructions": [],
+  "draftMustNotPromise": []
+}

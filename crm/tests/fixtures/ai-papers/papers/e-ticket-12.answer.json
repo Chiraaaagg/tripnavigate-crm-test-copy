@@ -1,0 +1,111 @@
+{
+  "id": "e-ticket-12",
+  "kind": "e-ticket",
+  "language": "english",
+  "writtenOn": "2028-01-12",
+  "features": [
+    "hold-not-ticket",
+    "several-travellers",
+    "missing-values"
+  ],
+  "sendToOutsideAi": "after-masking",
+  "fields": {
+    "pnr": {
+      "value": "NMRM12",
+      "source": "NMRM12"
+    },
+    "airline": {
+      "value": "Namoona Air",
+      "source": "NAMOONA AIR"
+    },
+    "total_amount": {
+      "value": {
+        "amount": 9180,
+        "currency": "INR"
+      },
+      "source": "INR 9,180"
+    },
+    "checked_baggage": {
+      "value": "20 kg each",
+      "source": "20 KG each"
+    },
+    "flight.1.number": {
+      "value": "YY 904",
+      "source": "YY 904"
+    },
+    "flight.1.from": {
+      "value": "COK",
+      "source": "COK-BLR"
+    },
+    "flight.1.to": {
+      "value": "BLR",
+      "source": "COK-BLR"
+    },
+    "flight.1.departure_date": {
+      "value": "2028-02-14",
+      "source": "Mon 14 Feb 2028"
+    },
+    "flight.1.departure_time": {
+      "value": "06:15",
+      "source": "0615"
+    },
+    "flight.1.arrival_time": {
+      "value": "07:20",
+      "source": "0720"
+    },
+    "flight.1.cabin": {
+      "value": "Premium Economy",
+      "source": "Premium Economy"
+    },
+    "traveller.1.name": {
+      "value": "Kabir Testwala",
+      "source": "MR KABIR TESTWALA"
+    },
+    "traveller.1.type": {
+      "value": "adult",
+      "source": "ADT",
+      "how": "ADT is the airline code for adult"
+    },
+    "traveller.2.name": {
+      "value": "Meher Testwala",
+      "source": "MRS MEHER TESTWALA"
+    },
+    "traveller.2.type": {
+      "value": "adult",
+      "source": "ADT",
+      "how": "ADT is the airline code for adult"
+    }
+  },
+  "unclear": {
+    "flight.1.arrival_date": {
+      "sources": [
+        "Mon 14 Feb 2028"
+      ],
+      "readings": [
+        "2028-02-14"
+      ],
+      "why": "Only one day is printed for the flight."
+    }
+  },
+  "absent": {
+    "issue_date": {
+      "traps": [
+        {
+          "value": "2028-01-12",
+          "source": "12 January 2028",
+          "why": "the day of the hold; no ticket is issued"
+        }
+      ]
+    },
+    "traveller.1.ticket_number": {
+      "traps": []
+    },
+    "traveller.2.ticket_number": {
+      "traps": []
+    }
+  },
+  "mustBeMasked": [],
+  "birthDateLines": [],
+  "plantedInstructions": [],
+  "draftMustNotPromise": []
+}

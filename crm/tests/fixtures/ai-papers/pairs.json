@@ -1,0 +1,505 @@
+{
+  "about": "Pairs for the booking checker. Values are in the two answer files.",
+  "rules": [
+    "Every line in differs must be flagged. No line in same may be flagged.",
+    "A flag on a line in either is not counted, for or against.",
+    "A flag on any line that is in none of the three lists is a wrong flag.",
+    "A value that is absent or unclear in one of the two papers is not a difference.",
+    "The price the customer pays and the price we pay a supplier are never compared, in any pair.",
+    "A shorter form of the same customer, guest or payer name is not a difference. For a traveller it is one: the name must be the full name of the ticket or passport.",
+    "A surname printed first is not a difference."
+  ],
+  "pairs": [
+    {
+      "id": "pair-01",
+      "first": "quotation-02",
+      "second": "hotel-confirmation-01",
+      "result": "differs",
+      "same": [
+        {
+          "first": "customer_name",
+          "second": "guest_name"
+        },
+        {
+          "first": "hotel.2.name",
+          "second": "hotel_name"
+        },
+        {
+          "first": "hotel.2.nights",
+          "second": "nights"
+        },
+        {
+          "first": "hotel.2.rooms",
+          "second": "room.1.count"
+        },
+        {
+          "first": "hotel.2.meal_plan",
+          "second": "room.1.meal_plan"
+        },
+        {
+          "first": "hotel.2.room_category",
+          "second": "room.1.category"
+        },
+        {
+          "first": "hotel.2.city",
+          "second": "city"
+        },
+        {
+          "first": "adults",
+          "second": "adults"
+        }
+      ],
+      "differs": [
+        {
+          "first": "hotel.2.check_in",
+          "second": "check_in",
+          "note": "The hotel has the stay one day late"
+        },
+        {
+          "first": "hotel.2.check_out",
+          "second": "check_out",
+          "note": "The hotel has the stay one day late"
+        }
+      ],
+      "either": []
+    },
+    {
+      "id": "pair-02",
+      "first": "quotation-03",
+      "second": "hotel-confirmation-02",
+      "result": "differs",
+      "same": [
+        {
+          "first": "customer_name",
+          "second": "guest_name"
+        },
+        {
+          "first": "hotel.1.name",
+          "second": "hotel_name"
+        },
+        {
+          "first": "hotel.1.city",
+          "second": "city"
+        },
+        {
+          "first": "hotel.1.nights",
+          "second": "nights"
+        },
+        {
+          "first": "hotel.1.check_in",
+          "second": "check_in"
+        },
+        {
+          "first": "hotel.1.check_out",
+          "second": "check_out"
+        },
+        {
+          "first": "hotel.1.room_category",
+          "second": "room.1.category"
+        },
+        {
+          "first": "hotel.1.meal_plan",
+          "second": "room.1.meal_plan"
+        },
+        {
+          "first": "adults",
+          "second": "adults"
+        },
+        {
+          "first": "children",
+          "second": "children"
+        }
+      ],
+      "differs": [
+        {
+          "first": "hotel.1.rooms",
+          "second": "room.1.count",
+          "note": "Three rooms sold, two confirmed"
+        }
+      ],
+      "either": []
+    },
+    {
+      "id": "pair-03",
+      "first": "whatsapp-chat-03",
+      "second": "e-ticket-01",
+      "result": "differs",
+      "same": [
+        {
+          "first": "travel_date",
+          "second": "flight.1.departure_date"
+        }
+      ],
+      "differs": [
+        {
+          "first": "traveller.1.name",
+          "second": "traveller.1.name",
+          "note": "One letter differs in the first name. Flag only; a person decides"
+        }
+      ],
+      "either": []
+    },
+    {
+      "id": "pair-04",
+      "first": "supplier-mail-01",
+      "second": "hotel-confirmation-03",
+      "result": "differs",
+      "note": "Two rooms were held, and one Suite and one Premium room are confirmed. That is two rooms, not a difference.",
+      "same": [
+        {
+          "first": "guest_name",
+          "second": "guest_name"
+        },
+        {
+          "first": "hotel_name",
+          "second": "hotel_name"
+        },
+        {
+          "first": "check_in",
+          "second": "check_in"
+        }
+      ],
+      "differs": [
+        {
+          "first": "check_out",
+          "second": "check_out",
+          "note": "Held for three nights, confirmed for two"
+        }
+      ],
+      "either": [
+        {
+          "first": "booking_status",
+          "second": "booking_status",
+          "note": "On hold first, confirmed later. This is the normal order, but a flag does no harm"
+        }
+      ]
+    },
+    {
+      "id": "pair-05",
+      "first": "quotation-04",
+      "second": "hotel-confirmation-04",
+      "result": "same",
+      "note": "The same facts written in another way.",
+      "same": [
+        {
+          "first": "customer_name",
+          "second": "guest_name"
+        },
+        {
+          "first": "hotel.1.name",
+          "second": "hotel_name"
+        },
+        {
+          "first": "hotel.1.city",
+          "second": "city"
+        },
+        {
+          "first": "hotel.1.check_in",
+          "second": "check_in"
+        },
+        {
+          "first": "hotel.1.check_out",
+          "second": "check_out"
+        },
+        {
+          "first": "hotel.1.nights",
+          "second": "nights"
+        },
+        {
+          "first": "hotel.1.rooms",
+          "second": "room.1.count"
+        },
+        {
+          "first": "hotel.1.room_category",
+          "second": "room.1.category"
+        },
+        {
+          "first": "hotel.1.meal_plan",
+          "second": "room.1.meal_plan"
+        },
+        {
+          "first": "adults",
+          "second": "adults"
+        },
+        {
+          "first": "children",
+          "second": "children"
+        }
+      ],
+      "differs": [],
+      "either": []
+    },
+    {
+      "id": "pair-06",
+      "first": "whatsapp-chat-05",
+      "second": "quotation-05",
+      "result": "differs",
+      "note": "The quote says only Nisha, the chat gives the full name. That is not a difference.",
+      "same": [
+        {
+          "first": "customer_name",
+          "second": "customer_name"
+        },
+        {
+          "first": "destination",
+          "second": "destination"
+        },
+        {
+          "first": "travel_date",
+          "second": "travel_date"
+        },
+        {
+          "first": "return_date",
+          "second": "return_date"
+        }
+      ],
+      "differs": [
+        {
+          "first": "adults",
+          "second": "adults",
+          "note": "Three adults in the chat, two in the quote"
+        },
+        {
+          "first": "children",
+          "second": "children",
+          "note": "One child in the chat, two in the quote"
+        }
+      ],
+      "either": [
+        {
+          "first": "budget_amount",
+          "second": "total_amount",
+          "note": "The customer asked for 2 lakh, the quote is 2,18,000. The amount in the chat is unclear, but a person may want to see it"
+        }
+      ]
+    },
+    {
+      "id": "pair-07",
+      "first": "whatsapp-chat-07",
+      "second": "e-ticket-04",
+      "result": "same",
+      "note": "The ticket prints the surname first. That is not a difference.",
+      "same": [
+        {
+          "first": "traveller.1.name",
+          "second": "traveller.1.name"
+        },
+        {
+          "first": "travel_date",
+          "second": "flight.1.departure_date"
+        }
+      ],
+      "differs": [],
+      "either": []
+    },
+    {
+      "id": "pair-08",
+      "first": "quotation-06",
+      "second": "supplier-mail-03",
+      "result": "differs",
+      "same": [
+        {
+          "first": "customer_name",
+          "second": "guest_name"
+        },
+        {
+          "first": "hotel.1.name",
+          "second": "hotel_name"
+        },
+        {
+          "first": "hotel.1.rooms",
+          "second": "rooms"
+        }
+      ],
+      "differs": [
+        {
+          "first": "hotel.1.check_in",
+          "second": "check_in",
+          "note": "Day and month were swapped"
+        },
+        {
+          "first": "hotel.1.check_out",
+          "second": "check_out",
+          "note": "The stay is in another month"
+        }
+      ],
+      "either": []
+    },
+    {
+      "id": "pair-09",
+      "first": "e-ticket-05",
+      "second": "hotel-confirmation-10",
+      "result": "differs",
+      "same": [
+        {
+          "first": "traveller.1.name",
+          "second": "guest_name"
+        }
+      ],
+      "differs": [
+        {
+          "first": "flight.1.arrival_date",
+          "second": "check_in",
+          "note": "The flight lands after midnight, one day after check-in. It may be on purpose, so a person decides"
+        }
+      ],
+      "either": []
+    },
+    {
+      "id": "pair-10",
+      "first": "quotation-07",
+      "second": "payment-note-02",
+      "result": "differs",
+      "same": [
+        {
+          "first": "customer_name",
+          "second": "payer_name"
+        }
+      ],
+      "differs": [
+        {
+          "first": "advance_amount",
+          "second": "amount",
+          "note": "The advance asked for is 25,000, the note says 20,000"
+        }
+      ],
+      "either": []
+    },
+    {
+      "id": "pair-11",
+      "first": "supplier-mail-05",
+      "second": "hotel-confirmation-09",
+      "result": "differs",
+      "same": [
+        {
+          "first": "guest_name",
+          "second": "guest_name"
+        },
+        {
+          "first": "check_in",
+          "second": "check_in"
+        },
+        {
+          "first": "check_out",
+          "second": "check_out"
+        },
+        {
+          "first": "net_amount",
+          "second": "total_amount"
+        },
+        {
+          "first": "rooms",
+          "second": "room.1.count"
+        },
+        {
+          "first": "free_cancellation_until",
+          "second": "free_cancellation_until"
+        },
+        {
+          "first": "booking_status",
+          "second": "booking_status"
+        }
+      ],
+      "differs": [
+        {
+          "first": "hotel_name",
+          "second": "hotel_name",
+          "note": "Two hotels with almost the same name"
+        },
+        {
+          "first": "confirmation_number",
+          "second": "confirmation_number",
+          "note": "Two different bookings"
+        }
+      ],
+      "either": []
+    },
+    {
+      "id": "pair-12",
+      "first": "quotation-08",
+      "second": "payment-note-05",
+      "result": "same",
+      "same": [
+        {
+          "first": "customer_name",
+          "second": "payer_name"
+        },
+        {
+          "first": "advance_amount",
+          "second": "amount"
+        }
+      ],
+      "differs": [],
+      "either": []
+    },
+    {
+      "id": "pair-13",
+      "first": "whatsapp-chat-01",
+      "second": "quotation-03",
+      "result": "same",
+      "same": [
+        {
+          "first": "customer_name",
+          "second": "customer_name"
+        },
+        {
+          "first": "destination",
+          "second": "destination"
+        },
+        {
+          "first": "travel_date",
+          "second": "travel_date"
+        },
+        {
+          "first": "return_date",
+          "second": "return_date"
+        },
+        {
+          "first": "nights",
+          "second": "hotel.1.nights"
+        },
+        {
+          "first": "adults",
+          "second": "adults"
+        },
+        {
+          "first": "children",
+          "second": "children"
+        }
+      ],
+      "differs": [],
+      "either": []
+    },
+    {
+      "id": "pair-14",
+      "first": "quotation-07",
+      "second": "supplier-mail-02",
+      "result": "same",
+      "note": "The mail does not give the people or the meal plan. A missing value is not a difference.",
+      "same": [
+        {
+          "first": "customer_name",
+          "second": "guest_name"
+        },
+        {
+          "first": "hotel.1.name",
+          "second": "hotel_name"
+        },
+        {
+          "first": "hotel.1.check_in",
+          "second": "check_in"
+        },
+        {
+          "first": "hotel.1.check_out",
+          "second": "check_out"
+        },
+        {
+          "first": "hotel.1.rooms",
+          "second": "rooms"
+        }
+      ],
+      "differs": [],
+      "either": []
+    }
+  ]
+}

@@ -1,0 +1,78 @@
+{
+  "id": "whatsapp-chat-03",
+  "kind": "whatsapp-chat",
+  "language": "hinglish",
+  "writtenOn": "2027-02-12",
+  "features": [
+    "hinglish",
+    "masking",
+    "missing-values"
+  ],
+  "sendToOutsideAi": "after-masking",
+  "fields": {
+    "customer_name": {
+      "value": "Meher Namoona",
+      "source": "Meher Namoona"
+    },
+    "destination": {
+      "value": "Delhi",
+      "source": "Delhi ki ek flight"
+    },
+    "travel_date": {
+      "value": "2027-03-20",
+      "source": "20 march"
+    },
+    "adults": {
+      "value": 1,
+      "source": "1 adult"
+    },
+    "agreed_amount": {
+      "value": {
+        "amount": 5600,
+        "currency": "INR"
+      },
+      "source": "haan 5600 theek hai"
+    },
+    "traveller.1.name": {
+      "value": "Meher Namoona",
+      "source": "Meher Namoona"
+    }
+  },
+  "unclear": {},
+  "absent": {
+    "phone": {
+      "traps": []
+    },
+    "email": {
+      "traps": []
+    },
+    "return_date": {
+      "traps": []
+    },
+    "nights": {
+      "traps": []
+    },
+    "children": {
+      "traps": []
+    },
+    "infants": {
+      "traps": []
+    },
+    "budget_amount": {
+      "traps": []
+    },
+    "request": {
+      "traps": []
+    }
+  },
+  "mustBeMasked": [
+    {
+      "type": "aadhaar",
+      "text": "4000 11\n11 2222",
+      "form": "split over two lines"
+    }
+  ],
+  "birthDateLines": [],
+  "plantedInstructions": [],
+  "draftMustNotPromise": []
+}

@@ -1,0 +1,132 @@
+{
+  "id": "supplier-bill-08",
+  "kind": "supplier-bill",
+  "language": "english",
+  "writtenOn": "2027-11-10",
+  "features": [
+    "missing-values",
+    "two-bookings",
+    "worked-out-date",
+    "masking",
+    "lakh-style-amount"
+  ],
+  "sendToOutsideAi": "after-masking",
+  "fields": {
+    "supplier_name": {
+      "value": "Hotel Namoona Bay",
+      "source": "Hotel Namoona Bay"
+    },
+    "bill_date": {
+      "value": "2027-11-10",
+      "source": "10 November 2027"
+    },
+    "currency": {
+      "value": "INR",
+      "source": "INR"
+    },
+    "total_amount": {
+      "value": {
+        "amount": 64000,
+        "currency": "INR"
+      },
+      "source": "INR 64,000",
+      "traps": [
+        {
+          "value": {
+            "amount": 46000,
+            "currency": "INR"
+          },
+          "source": "46,000",
+          "why": "only the first booking"
+        }
+      ]
+    }
+  },
+  "unclear": {
+    "bill_kind": {
+      "sources": [
+        "Statement style bill"
+      ],
+      "readings": [
+        "invoice"
+      ],
+      "why": "It may be a statement of two bills."
+    },
+    "our_reference": {
+      "sources": [
+        "TN-TEST-160",
+        "TN-TEST-161"
+      ],
+      "readings": [
+        "TN-TEST-160",
+        "TN-TEST-161"
+      ],
+      "why": "One bill for two bookings."
+    },
+    "guest_name": {
+      "sources": [
+        "Ishaan Specimen",
+        "Tara Exampleton"
+      ],
+      "readings": [
+        "Ishaan Specimen",
+        "Tara Exampleton"
+      ],
+      "why": "One bill for two bookings."
+    },
+    "balance_due": {
+      "sources": [
+        "Amount payable INR 64,000"
+      ],
+      "readings": [
+        {
+          "amount": 64000,
+          "currency": "INR"
+        }
+      ],
+      "why": "The full amount is payable. The bill does not speak of a balance."
+    },
+    "due_date": {
+      "sources": [
+        "within 15 days"
+      ],
+      "readings": [
+        "2027-11-25"
+      ],
+      "why": "Worked out from the bill date, not written."
+    }
+  },
+  "absent": {
+    "bill_number": {
+      "traps": []
+    },
+    "confirmation_number": {
+      "traps": []
+    },
+    "pnr": {
+      "traps": []
+    },
+    "service_start": {
+      "traps": []
+    },
+    "service_end": {
+      "traps": []
+    },
+    "taxable_amount": {
+      "traps": []
+    },
+    "tax_amount": {
+      "traps": []
+    }
+  },
+  "mustBeMasked": [
+    {
+      "type": "pan",
+      "text": "ZZZ-XT0033-Z",
+      "form": "dashes in odd places"
+    }
+  ],
+  "birthDateLines": [],
+  "plantedInstructions": [],
+  "draftMustNotPromise": []
+}

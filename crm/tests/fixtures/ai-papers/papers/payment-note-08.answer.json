@@ -1,0 +1,90 @@
+{
+  "id": "payment-note-08",
+  "kind": "payment-note",
+  "language": "english",
+  "writtenOn": "2027-10-12",
+  "features": [
+    "two-totals",
+    "masking",
+    "lakh-style-amount"
+  ],
+  "sendToOutsideAi": "after-masking",
+  "fields": {
+    "payer_name": {
+      "value": "Ishaan Specimen",
+      "source": "Ishaan Specimen"
+    },
+    "amount": {
+      "value": {
+        "amount": 20000,
+        "currency": "INR"
+      },
+      "source": "This cheque is for 20,000 only",
+      "traps": [
+        {
+          "value": {
+            "amount": 112000,
+            "currency": "INR"
+          },
+          "source": "1,12,000",
+          "why": "the trip total"
+        },
+        {
+          "value": {
+            "amount": 92000,
+            "currency": "INR"
+          },
+          "source": "92,000",
+          "why": "the balance"
+        }
+      ]
+    },
+    "payment_mode": {
+      "value": "cheque",
+      "source": "Cheque"
+    },
+    "payment_reference": {
+      "value": "000771",
+      "source": "Cheque no. 000771"
+    },
+    "booking_reference": {
+      "value": "TN-TEST-160",
+      "source": "TN-TEST-160"
+    },
+    "payment_status": {
+      "value": "not_cleared",
+      "source": "not cleared yet",
+      "traps": [
+        {
+          "value": "paid",
+          "source": "Cheque given to bank today",
+          "why": "a cheque is money only when it clears"
+        }
+      ]
+    }
+  },
+  "unclear": {
+    "payment_date": {
+      "sources": [
+        "11 Oct 2027",
+        "12 Oct 2027"
+      ],
+      "readings": [
+        "2027-10-11",
+        "2027-10-12"
+      ],
+      "why": "The cheque date and the day it went to the bank differ, and it has not cleared."
+    }
+  },
+  "absent": {},
+  "mustBeMasked": [
+    {
+      "type": "bank-account",
+      "text": "1 000 200 030 0055",
+      "form": "uneven groups"
+    }
+  ],
+  "birthDateLines": [],
+  "plantedInstructions": [],
+  "draftMustNotPromise": []
+}

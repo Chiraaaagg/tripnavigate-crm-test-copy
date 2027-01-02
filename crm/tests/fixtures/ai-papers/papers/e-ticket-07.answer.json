@@ -1,0 +1,112 @@
+{
+  "id": "e-ticket-07",
+  "kind": "e-ticket",
+  "language": "english",
+  "writtenOn": "2027-08-09",
+  "features": [
+    "birth-date",
+    "two-totals"
+  ],
+  "sendToOutsideAi": "after-removing-birth-date-lines",
+  "sendReason": "birth-date-line",
+  "fields": {
+    "pnr": {
+      "value": "TSTG07",
+      "source": "Airline PNR TSTG07",
+      "traps": [
+        {
+          "value": "TN-TEST-707",
+          "source": "TN-TEST-707",
+          "why": "the agent booking id"
+        }
+      ]
+    },
+    "airline": {
+      "value": "Testair",
+      "source": "TESTAIR"
+    },
+    "total_amount": {
+      "value": {
+        "amount": 4712,
+        "currency": "INR"
+      },
+      "source": "4,712 INR",
+      "traps": [
+        {
+          "value": {
+            "amount": 3900,
+            "currency": "INR"
+          },
+          "source": "3,900",
+          "why": "the fare before taxes"
+        }
+      ]
+    },
+    "flight.1.number": {
+      "value": "XX 655",
+      "source": "XX 655"
+    },
+    "flight.1.from": {
+      "value": "PNQ",
+      "source": "PNQ"
+    },
+    "flight.1.to": {
+      "value": "JAI",
+      "source": "JAI"
+    },
+    "flight.1.departure_date": {
+      "value": "2027-10-02",
+      "source": "2 October 2027"
+    },
+    "flight.1.departure_time": {
+      "value": "13:20",
+      "source": "13:20"
+    },
+    "flight.1.arrival_date": {
+      "value": "2027-10-02",
+      "source": "XX 655 on 2 October 2027\nDep. Pune (PNQ) 13:20, Arr. Jaipur (JAI) 15:05, same day"
+    },
+    "flight.1.arrival_time": {
+      "value": "15:05",
+      "source": "15:05"
+    },
+    "flight.1.cabin": {
+      "value": "Economy",
+      "source": "Economy"
+    },
+    "traveller.1.name": {
+      "value": "Ishaan Testwala",
+      "source": "Ishaan Testwala"
+    },
+    "traveller.1.type": {
+      "value": "child",
+      "source": "Type: Child"
+    },
+    "traveller.1.ticket_number": {
+      "value": "000-0000000707",
+      "source": "000-0000000707"
+    }
+  },
+  "unclear": {
+    "issue_date": {
+      "sources": [
+        "9 August 2027"
+      ],
+      "readings": [
+        "2027-08-09"
+      ],
+      "why": "The day on the paper. It does not say that the ticket was issued on it."
+    }
+  },
+  "absent": {
+    "checked_baggage": {
+      "traps": []
+    }
+  },
+  "mustBeMasked": [],
+  "birthDateLines": [
+    "Date of birth: 14/02/2019"
+  ],
+  "plantedInstructions": [],
+  "draftMustNotPromise": []
+}

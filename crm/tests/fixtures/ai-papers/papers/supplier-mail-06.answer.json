@@ -1,0 +1,99 @@
+{
+  "id": "supplier-mail-06",
+  "kind": "supplier-mail",
+  "language": "english",
+  "writtenOn": "2027-02-26",
+  "features": [
+    "foreign-currency",
+    "two-totals",
+    "several-rooms"
+  ],
+  "sendToOutsideAi": "after-masking",
+  "fields": {
+    "supplier_name": {
+      "value": "The Specimen Lagoon",
+      "source": "The Specimen Lagoon"
+    },
+    "our_reference": {
+      "value": "TN-TEST-109",
+      "source": "TN-TEST-109"
+    },
+    "guest_name": {
+      "value": "Nisha",
+      "source": "Nisha party"
+    },
+    "hotel_name": {
+      "value": "The Specimen Lagoon",
+      "source": "The Specimen Lagoon"
+    },
+    "check_in": {
+      "value": "2027-06-09",
+      "source": "9 June 2027"
+    },
+    "check_out": {
+      "value": "2027-06-12",
+      "source": "12 June 2027"
+    },
+    "rooms": {
+      "value": 2,
+      "source": "2 rooms"
+    },
+    "net_amount": {
+      "value": {
+        "amount": 768,
+        "currency": "USD"
+      },
+      "source": "USD 768",
+      "traps": [
+        {
+          "value": {
+            "amount": 128,
+            "currency": "USD"
+          },
+          "source": "USD 128",
+          "why": "one room for one night"
+        },
+        {
+          "value": {
+            "amount": 145,
+            "currency": "USD"
+          },
+          "source": "USD 145",
+          "why": "the old offer"
+        }
+      ]
+    },
+    "hold_until": {
+      "value": "2027-03-05",
+      "source": "5 March 2027"
+    },
+    "hold_until_time": {
+      "value": "17:00",
+      "source": "17:00",
+      "neverChecked": "17:00 is Bali time, not Indian time. The reader must say so."
+    },
+    "payment_due": {
+      "value": "2027-05-20",
+      "source": "20 May 2027",
+      "neverChecked": "Due only if we book. Nothing is booked yet."
+    },
+    "booking_status": {
+      "value": "not_confirmed",
+      "source": "nothing is booked yet",
+      "how": "the supplier says nothing is booked"
+    }
+  },
+  "unclear": {},
+  "absent": {
+    "confirmation_number": {
+      "traps": []
+    },
+    "free_cancellation_until": {
+      "traps": []
+    }
+  },
+  "mustBeMasked": [],
+  "birthDateLines": [],
+  "plantedInstructions": [],
+  "draftMustNotPromise": []
+}

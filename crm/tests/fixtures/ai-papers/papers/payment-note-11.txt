@@ -1,0 +1,11 @@
+RECEIPT                                        No. R-TEST-55
+Trip Example Travels                           13/12/2027
+
+Received with thanks from    Ms Meher Specimen
+the sum of                   Rs 18,500 (eighteen thousand five hundred)
+by                           UPI
+against booking              TN-TEST-182
+
+[x] part payment     [ ] full payment
+Still to come: Rs 21,500
+This part: PAID

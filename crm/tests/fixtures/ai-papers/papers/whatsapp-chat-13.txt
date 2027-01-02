@@ -1,0 +1,9 @@
+[01/12/2027 19:00] Customer: Rohan Misaal. Leh group ke sab details bhej raha hu
+[01/12/2027 19:01] Customer: 4 adults, 18 december se 22 december
+[01/12/2027 19:04] Customer: Rohan Misaal, Aadhaar No 2000 11113333, PAN Z Z Z X T 0 0 0 6 Z
+[01/12/2027 19:05] Customer: Nisha Misaal, aadhaar 2000_1111_2222, pan Zzzxt0007z
+[01/12/2027 19:06] Customer: Kabir Misaal, aadhaar 8000  1111  2222, PAN ZZZXT
+0005Z
+[01/12/2027 19:08] Customer: Meher Misaal ka passport Z.0000019, voter id xxx 0000006, licence xx00-2027-0000002
+[01/12/2027 19:10] Agent: Sir ID number chat mein mat bhejiye
+[01/12/2027 19:12] Customer: sabko jain khana chahiye

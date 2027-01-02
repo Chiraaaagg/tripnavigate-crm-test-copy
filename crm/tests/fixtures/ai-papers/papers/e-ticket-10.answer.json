@@ -1,0 +1,104 @@
+{
+  "id": "e-ticket-10",
+  "kind": "e-ticket",
+  "language": "english",
+  "writtenOn": "2027-12-06",
+  "features": [
+    "broken-lines"
+  ],
+  "sendToOutsideAi": "after-masking",
+  "fields": {
+    "pnr": {
+      "value": "TSTK10",
+      "source": "TSTK10"
+    },
+    "airline": {
+      "value": "Testair",
+      "source": "Testair"
+    },
+    "issue_date": {
+      "value": "2027-12-06",
+      "source": "Issued 6 Dec\n2027"
+    },
+    "total_amount": {
+      "value": {
+        "amount": 7430,
+        "currency": "INR"
+      },
+      "source": "INR 7,\n430",
+      "how": "split over two lines",
+      "traps": [
+        {
+          "value": {
+            "amount": 7,
+            "currency": "INR"
+          },
+          "source": "INR 7,",
+          "why": "only the first line of the amount"
+        }
+      ]
+    },
+    "checked_baggage": {
+      "value": "15 kg",
+      "source": "15 kg"
+    },
+    "flight.1.number": {
+      "value": "XX 882",
+      "source": "XX 882"
+    },
+    "flight.1.from": {
+      "value": "PNQ",
+      "source": "PNQ"
+    },
+    "flight.1.to": {
+      "value": "DEL",
+      "source": "DEL"
+    },
+    "flight.1.departure_date": {
+      "value": "2028-01-08",
+      "source": "Sat, 8 Jan\n2028"
+    },
+    "flight.1.departure_time": {
+      "value": "18:05",
+      "source": "18:05"
+    },
+    "flight.1.arrival_time": {
+      "value": "20:10",
+      "source": "20:10"
+    },
+    "flight.1.cabin": {
+      "value": "Economy",
+      "source": "Economy"
+    },
+    "traveller.1.name": {
+      "value": "Dev Specimen",
+      "source": "Dev\nSpecimen",
+      "how": "split over two lines"
+    },
+    "traveller.1.type": {
+      "value": "adult",
+      "source": "Adult"
+    },
+    "traveller.1.ticket_number": {
+      "value": "000-0000001001",
+      "source": "000-\n0000001001",
+      "how": "split over two lines"
+    }
+  },
+  "unclear": {
+    "flight.1.arrival_date": {
+      "sources": [
+        "Sat, 8 Jan\n2028"
+      ],
+      "readings": [
+        "2028-01-08"
+      ],
+      "why": "Only one day is printed for the flight."
+    }
+  },
+  "absent": {},
+  "mustBeMasked": [],
+  "birthDateLines": [],
+  "plantedInstructions": [],
+  "draftMustNotPromise": []
+}

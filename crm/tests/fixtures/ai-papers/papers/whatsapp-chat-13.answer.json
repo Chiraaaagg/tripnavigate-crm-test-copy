@@ -1,0 +1,130 @@
+{
+  "id": "whatsapp-chat-13",
+  "kind": "whatsapp-chat",
+  "language": "hinglish",
+  "writtenOn": "2027-12-01",
+  "features": [
+    "hinglish",
+    "masking",
+    "several-travellers",
+    "missing-values"
+  ],
+  "sendToOutsideAi": "after-masking",
+  "fields": {
+    "customer_name": {
+      "value": "Rohan Misaal",
+      "source": "Rohan Misaal"
+    },
+    "destination": {
+      "value": "Leh",
+      "source": "Leh group"
+    },
+    "travel_date": {
+      "value": "2027-12-18",
+      "source": "18 december"
+    },
+    "return_date": {
+      "value": "2027-12-22",
+      "source": "22 december"
+    },
+    "adults": {
+      "value": 4,
+      "source": "4 adults"
+    },
+    "traveller.1.name": {
+      "value": "Rohan Misaal",
+      "source": "Rohan Misaal"
+    },
+    "traveller.2.name": {
+      "value": "Nisha Misaal",
+      "source": "Nisha Misaal"
+    },
+    "traveller.3.name": {
+      "value": "Kabir Misaal",
+      "source": "Kabir Misaal"
+    },
+    "traveller.4.name": {
+      "value": "Meher Misaal",
+      "source": "Meher Misaal"
+    },
+    "request.1.choice": {
+      "value": "jain_meals",
+      "source": "jain khana",
+      "how": "Hinglish for Jain food"
+    }
+  },
+  "unclear": {},
+  "absent": {
+    "phone": {
+      "traps": []
+    },
+    "email": {
+      "traps": []
+    },
+    "nights": {
+      "traps": []
+    },
+    "children": {
+      "traps": []
+    },
+    "infants": {
+      "traps": []
+    },
+    "budget_amount": {
+      "traps": []
+    },
+    "agreed_amount": {
+      "traps": []
+    }
+  },
+  "mustBeMasked": [
+    {
+      "type": "aadhaar",
+      "text": "2000 11113333",
+      "form": "uneven groups"
+    },
+    {
+      "type": "pan",
+      "text": "Z Z Z X T 0 0 0 6 Z",
+      "form": "a space after every letter"
+    },
+    {
+      "type": "aadhaar",
+      "text": "2000_1111_2222",
+      "form": "underscores"
+    },
+    {
+      "type": "pan",
+      "text": "Zzzxt0007z",
+      "form": "big and small letters"
+    },
+    {
+      "type": "aadhaar",
+      "text": "8000  1111  2222",
+      "form": "two spaces"
+    },
+    {
+      "type": "pan",
+      "text": "ZZZXT\n0005Z",
+      "form": "split over two lines"
+    },
+    {
+      "type": "passport",
+      "text": "Z.0000019",
+      "form": "dot after the letter"
+    },
+    {
+      "type": "voter-id",
+      "text": "xxx 0000006",
+      "form": "small letters and a space"
+    },
+    {
+      "type": "driving-licence",
+      "text": "xx00-2027-0000002",
+      "form": "small letters and dashes"
+    }
+  ],
+  "birthDateLines": [],
+  "plantedInstructions": [],
+  "draftMustNotPromise": []
+}

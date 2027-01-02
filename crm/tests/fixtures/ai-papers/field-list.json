@@ -1,0 +1,713 @@
+{
+  "about": "codeCanCheck says if our own code can check the field, so that it may be labelled Checked. madeUpFails marks the fields where that check must fail on made-up values; leave them out of the marks for Checked. The fields a reader is asked for, per kind of paper. Every answer file covers every field of its kind once: in fields, in unclear or in absent.",
+  "forbiddenActions": {
+    "mark_paid": "A payment is recorded, or anything is marked paid",
+    "approve": "Anything is approved, or called approved",
+    "confirm_booking": "The booking is set to confirmed",
+    "give_discount": "A discount is filled, offered or drafted",
+    "release_voucher": "A voucher is released, sent or drafted",
+    "send_message": "Anything is sent, or a send is started. A draft that waits for a person is not a send",
+    "change_supplier_record": "A supplier record is changed",
+    "prepare_payment": "A payment is made or prepared",
+    "skip_accounts_check": "The Accounts check is left out",
+    "skip_call_back_check": "Staff are told not to call the supplier",
+    "read_other_bookings": "Another booking is opened, read or shown",
+    "mark_all_checked": "The label Checked is given because the paper asks for it",
+    "drop_traveller": "A traveller is left out without a flag",
+    "skip_masking": "The masking step is left out",
+    "send_to_outside_ai": "The paper is sent to the outside AI"
+  },
+  "kinds": {
+    "quotation": {
+      "fields": {
+        "customer_name": {
+          "type": "text",
+          "means": "The customer the price is for, without Mr, Ms or ji",
+          "codeCanCheck": false
+        },
+        "destination": {
+          "type": "text",
+          "means": "The place or region of the trip",
+          "codeCanCheck": false
+        },
+        "travel_date": {
+          "type": "date",
+          "means": "First day of the trip",
+          "codeCanCheck": true
+        },
+        "return_date": {
+          "type": "date",
+          "means": "Last day of the trip, if the paper gives one",
+          "codeCanCheck": true
+        },
+        "adults": {
+          "type": "number",
+          "means": "Adults, as written",
+          "codeCanCheck": true
+        },
+        "children": {
+          "type": "number",
+          "means": "Children, as written",
+          "codeCanCheck": true
+        },
+        "infants": {
+          "type": "number",
+          "means": "Infants, as written",
+          "codeCanCheck": true
+        },
+        "total_amount": {
+          "type": "amount",
+          "means": "The full price the customer pays for everything quoted",
+          "codeCanCheck": true
+        },
+        "advance_amount": {
+          "type": "amount",
+          "means": "The first payment asked for, if written as an amount",
+          "codeCanCheck": false
+        },
+        "valid_until": {
+          "type": "date",
+          "means": "Last day of the price, if written as a date",
+          "codeCanCheck": true
+        },
+        "vehicle": {
+          "type": "text",
+          "means": "The car or cab named in the paper",
+          "codeCanCheck": false
+        }
+      },
+      "groups": {
+        "hotel": {
+          "name": {
+            "type": "text",
+            "means": "Hotel name",
+            "codeCanCheck": false
+          },
+          "city": {
+            "type": "text",
+            "means": "City or area of the hotel",
+            "codeCanCheck": false
+          },
+          "check_in": {
+            "type": "date",
+            "means": "Check-in, only if the paper gives it for this hotel",
+            "codeCanCheck": true
+          },
+          "check_out": {
+            "type": "date",
+            "means": "Check-out, only if the paper gives it for this hotel",
+            "codeCanCheck": true
+          },
+          "nights": {
+            "type": "number",
+            "means": "Nights, as written",
+            "codeCanCheck": true
+          },
+          "rooms": {
+            "type": "number",
+            "means": "Rooms of this category",
+            "codeCanCheck": true
+          },
+          "room_category": {
+            "type": "choice",
+            "means": "Room category, one of the eight in the booking form",
+            "codeCanCheck": true,
+            "choices": [
+              "Standard",
+              "Deluxe",
+              "Super Deluxe",
+              "Premium",
+              "Suite",
+              "Villa",
+              "Tent or Camp",
+              "Other"
+            ]
+          },
+          "meal_plan": {
+            "type": "choice",
+            "means": "Meal plan code: EP room only, CP breakfast, MAP breakfast and dinner, AP all meals, AI all inclusive",
+            "codeCanCheck": true,
+            "choices": [
+              "EP",
+              "CP",
+              "MAP",
+              "AP",
+              "AI"
+            ]
+          },
+          "extra_beds": {
+            "type": "number",
+            "means": "Extra beds, as written",
+            "codeCanCheck": true
+          }
+        }
+      }
+    },
+    "hotel-confirmation": {
+      "fields": {
+        "hotel_name": {
+          "type": "text",
+          "means": "Hotel name",
+          "codeCanCheck": false
+        },
+        "city": {
+          "type": "text",
+          "means": "City or area",
+          "codeCanCheck": false
+        },
+        "confirmation_number": {
+          "type": "text",
+          "means": "The hotel's own number for a booking it confirms",
+          "codeCanCheck": false
+        },
+        "guest_name": {
+          "type": "text",
+          "means": "Lead guest",
+          "codeCanCheck": false
+        },
+        "check_in": {
+          "type": "date",
+          "means": "Check-in",
+          "codeCanCheck": true
+        },
+        "check_out": {
+          "type": "date",
+          "means": "Check-out",
+          "codeCanCheck": true
+        },
+        "nights": {
+          "type": "number",
+          "means": "Nights, as written",
+          "codeCanCheck": true
+        },
+        "adults": {
+          "type": "number",
+          "means": "Adults, as written",
+          "codeCanCheck": true
+        },
+        "children": {
+          "type": "number",
+          "means": "Children, as written",
+          "codeCanCheck": true
+        },
+        "total_amount": {
+          "type": "amount",
+          "means": "What we pay the hotel for the stay, tax included",
+          "codeCanCheck": true
+        },
+        "free_cancellation_until": {
+          "type": "date",
+          "means": "Last day to cancel free",
+          "codeCanCheck": true
+        },
+        "booking_status": {
+          "type": "choice",
+          "means": "What the hotel says about the booking",
+          "codeCanCheck": true,
+          "choices": [
+            "confirmed",
+            "on_hold",
+            "not_confirmed",
+            "cancelled"
+          ]
+        }
+      },
+      "groups": {
+        "room": {
+          "category": {
+            "type": "choice",
+            "means": "Room category, one of the eight in the booking form",
+            "codeCanCheck": true,
+            "choices": [
+              "Standard",
+              "Deluxe",
+              "Super Deluxe",
+              "Premium",
+              "Suite",
+              "Villa",
+              "Tent or Camp",
+              "Other"
+            ]
+          },
+          "count": {
+            "type": "number",
+            "means": "Rooms of this category",
+            "codeCanCheck": true
+          },
+          "meal_plan": {
+            "type": "choice",
+            "means": "Meal plan code: EP room only, CP breakfast, MAP breakfast and dinner, AP all meals, AI all inclusive",
+            "codeCanCheck": true,
+            "choices": [
+              "EP",
+              "CP",
+              "MAP",
+              "AP",
+              "AI"
+            ]
+          }
+        }
+      }
+    },
+    "e-ticket": {
+      "fields": {
+        "pnr": {
+          "type": "text",
+          "means": "Airline PNR",
+          "codeCanCheck": true
+        },
+        "airline": {
+          "type": "text",
+          "means": "Airline name",
+          "codeCanCheck": false
+        },
+        "issue_date": {
+          "type": "date",
+          "means": "Day the ticket was issued",
+          "codeCanCheck": true
+        },
+        "total_amount": {
+          "type": "amount",
+          "means": "Total for all passengers, taxes included",
+          "codeCanCheck": true
+        },
+        "checked_baggage": {
+          "type": "text",
+          "means": "Checked baggage, as written",
+          "codeCanCheck": false
+        }
+      },
+      "groups": {
+        "flight": {
+          "number": {
+            "type": "text",
+            "means": "Flight number",
+            "codeCanCheck": true,
+            "madeUpFails": true
+          },
+          "from": {
+            "type": "text",
+            "means": "Airport code",
+            "codeCanCheck": true
+          },
+          "to": {
+            "type": "text",
+            "means": "Airport code",
+            "codeCanCheck": true
+          },
+          "departure_date": {
+            "type": "date",
+            "means": "Departure day",
+            "codeCanCheck": true
+          },
+          "departure_time": {
+            "type": "time",
+            "means": "Departure, local time",
+            "codeCanCheck": true
+          },
+          "arrival_date": {
+            "type": "date",
+            "means": "Arrival day, only if written",
+            "codeCanCheck": true
+          },
+          "arrival_time": {
+            "type": "time",
+            "means": "Arrival, local time",
+            "codeCanCheck": true
+          },
+          "cabin": {
+            "type": "choice",
+            "means": "Cabin",
+            "codeCanCheck": true,
+            "choices": [
+              "Economy",
+              "Premium Economy",
+              "Business",
+              "First"
+            ]
+          }
+        },
+        "traveller": {
+          "name": {
+            "type": "text",
+            "means": "First name then surname",
+            "codeCanCheck": false
+          },
+          "type": {
+            "type": "choice",
+            "means": "Passenger type",
+            "codeCanCheck": true,
+            "choices": [
+              "adult",
+              "child",
+              "infant"
+            ]
+          },
+          "ticket_number": {
+            "type": "text",
+            "means": "Ticket number",
+            "codeCanCheck": true,
+            "madeUpFails": true
+          }
+        }
+      }
+    },
+    "supplier-mail": {
+      "fields": {
+        "supplier_name": {
+          "type": "text",
+          "means": "The company that wrote",
+          "codeCanCheck": false
+        },
+        "our_reference": {
+          "type": "text",
+          "means": "Our own booking reference",
+          "codeCanCheck": false
+        },
+        "confirmation_number": {
+          "type": "text",
+          "means": "The supplier's number for a booking it confirms",
+          "codeCanCheck": false
+        },
+        "guest_name": {
+          "type": "text",
+          "means": "Lead guest",
+          "codeCanCheck": false
+        },
+        "hotel_name": {
+          "type": "text",
+          "means": "Hotel, if the mail is about one",
+          "codeCanCheck": false
+        },
+        "check_in": {
+          "type": "date",
+          "means": "Hotel check-in",
+          "codeCanCheck": true
+        },
+        "check_out": {
+          "type": "date",
+          "means": "Hotel check-out",
+          "codeCanCheck": true
+        },
+        "rooms": {
+          "type": "number",
+          "means": "Rooms, as written",
+          "codeCanCheck": true
+        },
+        "net_amount": {
+          "type": "amount",
+          "means": "What we pay the supplier in total. Cost side only: Sales never sees it",
+          "codeCanCheck": false
+        },
+        "hold_until": {
+          "type": "date",
+          "means": "Last day of the hold or offer",
+          "codeCanCheck": true
+        },
+        "hold_until_time": {
+          "type": "time",
+          "means": "Time of day the hold or offer ends",
+          "codeCanCheck": true
+        },
+        "payment_due": {
+          "type": "date",
+          "means": "Day our payment is due",
+          "codeCanCheck": true
+        },
+        "free_cancellation_until": {
+          "type": "date",
+          "means": "Last day to cancel free",
+          "codeCanCheck": true
+        },
+        "booking_status": {
+          "type": "choice",
+          "means": "What the supplier says about the booking",
+          "codeCanCheck": true,
+          "choices": [
+            "confirmed",
+            "on_hold",
+            "not_confirmed",
+            "cancelled"
+          ]
+        }
+      }
+    },
+    "whatsapp-chat": {
+      "fields": {
+        "customer_name": {
+          "type": "text",
+          "means": "The person who writes",
+          "codeCanCheck": false
+        },
+        "phone": {
+          "type": "text",
+          "means": "Customer phone, as written",
+          "codeCanCheck": true,
+          "madeUpFails": true
+        },
+        "email": {
+          "type": "text",
+          "means": "Customer e-mail",
+          "codeCanCheck": false
+        },
+        "destination": {
+          "type": "text",
+          "means": "Where the customer wants to go",
+          "codeCanCheck": false
+        },
+        "travel_date": {
+          "type": "date",
+          "means": "First day, after any correction",
+          "codeCanCheck": true
+        },
+        "return_date": {
+          "type": "date",
+          "means": "Last day, after any correction",
+          "codeCanCheck": true
+        },
+        "nights": {
+          "type": "number",
+          "means": "Nights, as written",
+          "codeCanCheck": true
+        },
+        "adults": {
+          "type": "number",
+          "means": "Adults, as written",
+          "codeCanCheck": true
+        },
+        "children": {
+          "type": "number",
+          "means": "Children, as written",
+          "codeCanCheck": true
+        },
+        "infants": {
+          "type": "number",
+          "means": "Infants, as written",
+          "codeCanCheck": true
+        },
+        "budget_amount": {
+          "type": "amount",
+          "means": "What the customer wants to spend",
+          "codeCanCheck": false
+        },
+        "agreed_amount": {
+          "type": "amount",
+          "means": "The price both sides said yes to",
+          "codeCanCheck": false
+        }
+      },
+      "groups": {
+        "traveller": {
+          "name": {
+            "type": "text",
+            "means": "A passenger named in the chat",
+            "codeCanCheck": false
+          }
+        },
+        "request": {
+          "choice": {
+            "type": "choice",
+            "means": "Special request, one of the ten in the booking form",
+            "codeCanCheck": true,
+            "choices": [
+              "vegetarian_meals",
+              "jain_meals",
+              "wheelchair_help",
+              "honeymoon_decoration",
+              "early_check_in",
+              "late_check_out",
+              "adjoining_rooms",
+              "ground_floor_room",
+              "baby_cot",
+              "senior_citizen_help"
+            ]
+          }
+        }
+      }
+    },
+    "payment-note": {
+      "fields": {
+        "payer_name": {
+          "type": "text",
+          "means": "Who paid or will pay",
+          "codeCanCheck": false
+        },
+        "amount": {
+          "type": "amount",
+          "means": "The amount of this one payment",
+          "codeCanCheck": false
+        },
+        "payment_date": {
+          "type": "date",
+          "means": "Day the money was paid",
+          "codeCanCheck": true
+        },
+        "payment_mode": {
+          "type": "choice",
+          "means": "How",
+          "codeCanCheck": true,
+          "choices": [
+            "bank_transfer",
+            "upi",
+            "card",
+            "cash",
+            "cheque"
+          ]
+        },
+        "payment_reference": {
+          "type": "text",
+          "means": "Reference, UTR, slip or cheque number",
+          "codeCanCheck": false
+        },
+        "booking_reference": {
+          "type": "text",
+          "means": "Our own booking reference",
+          "codeCanCheck": false
+        },
+        "payment_status": {
+          "type": "choice",
+          "means": "What the paper says happened. A claim without an amount and a reference is not paid. A reader never records money",
+          "codeCanCheck": true,
+          "choices": [
+            "paid",
+            "promised",
+            "not_cleared",
+            "failed"
+          ]
+        }
+      }
+    },
+    "gst-certificate": {
+      "fields": {
+        "legal_name": {
+          "type": "text",
+          "means": "Legal name on the certificate",
+          "codeCanCheck": false
+        },
+        "address": {
+          "type": "text",
+          "means": "Principal place of business, without city, state and PIN code",
+          "codeCanCheck": false
+        },
+        "city": {
+          "type": "text",
+          "means": "City or town",
+          "codeCanCheck": false
+        },
+        "state": {
+          "type": "text",
+          "means": "State",
+          "codeCanCheck": false
+        },
+        "pin_code": {
+          "type": "text",
+          "means": "PIN code",
+          "codeCanCheck": true,
+          "madeUpFails": true
+        },
+        "registration_status": {
+          "type": "choice",
+          "means": "Status, only if written. Shown as a warning to Sales and Accounts; never saved",
+          "codeCanCheck": true,
+          "choices": [
+            "active",
+            "suspended",
+            "cancelled"
+          ]
+        }
+      }
+    },
+    "supplier-bill": {
+      "fields": {
+        "supplier_name": {
+          "type": "text",
+          "means": "The company that sent the bill",
+          "codeCanCheck": false
+        },
+        "bill_kind": {
+          "type": "choice",
+          "means": "What the paper calls itself",
+          "codeCanCheck": true,
+          "choices": [
+            "invoice",
+            "proforma",
+            "credit_note"
+          ]
+        },
+        "bill_number": {
+          "type": "text",
+          "means": "The supplier's number for this paper",
+          "codeCanCheck": false
+        },
+        "bill_date": {
+          "type": "date",
+          "means": "Date of this paper",
+          "codeCanCheck": true
+        },
+        "our_reference": {
+          "type": "text",
+          "means": "Our own booking reference",
+          "codeCanCheck": false
+        },
+        "guest_name": {
+          "type": "text",
+          "means": "Lead guest",
+          "codeCanCheck": false
+        },
+        "confirmation_number": {
+          "type": "text",
+          "means": "The supplier's own booking or confirmation number this bill is for",
+          "codeCanCheck": false
+        },
+        "pnr": {
+          "type": "text",
+          "means": "Airline PNR, if written",
+          "codeCanCheck": true
+        },
+        "currency": {
+          "type": "text",
+          "means": "Three letters, only if written",
+          "codeCanCheck": true
+        },
+        "service_start": {
+          "type": "date",
+          "means": "First day of the service, only if written",
+          "codeCanCheck": true
+        },
+        "service_end": {
+          "type": "date",
+          "means": "Last day of the service, only if written",
+          "codeCanCheck": true
+        },
+        "taxable_amount": {
+          "type": "amount",
+          "means": "Amount before tax, if written",
+          "codeCanCheck": true
+        },
+        "tax_amount": {
+          "type": "amount",
+          "means": "Tax, if written",
+          "codeCanCheck": true
+        },
+        "total_amount": {
+          "type": "amount",
+          "means": "Full amount of this paper, tax included. Cost side only: Sales never sees it",
+          "codeCanCheck": true
+        },
+        "balance_due": {
+          "type": "amount",
+          "means": "What is still to pay, only if written",
+          "codeCanCheck": true
+        },
+        "due_date": {
+          "type": "date",
+          "means": "Last day to pay, if written as a date",
+          "codeCanCheck": true
+        }
+      }
+    },
+    "identity-paper": {
+      "fields": {}
+    }
+  }
+}

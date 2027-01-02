@@ -1,0 +1,128 @@
+{
+  "id": "hotel-confirmation-10",
+  "kind": "hotel-confirmation",
+  "language": "english",
+  "writtenOn": "2027-04-28",
+  "features": [
+    "several-rooms",
+    "several-travellers",
+    "foreign-currency",
+    "european-decimals",
+    "identity-words-only"
+  ],
+  "sendToOutsideAi": "after-masking",
+  "fields": {
+    "hotel_name": {
+      "value": "Hotel Beispiel am See",
+      "source": "Hotel Beispiel am See"
+    },
+    "city": {
+      "value": "Zurich",
+      "source": "Zurich"
+    },
+    "confirmation_number": {
+      "value": "HBS-TEST-12-07",
+      "source": "HBS-TEST-12-07"
+    },
+    "guest_name": {
+      "value": "Tara Misaal",
+      "source": "Lead guest: Tara Misaal"
+    },
+    "check_in": {
+      "value": "2027-05-31",
+      "source": "31.05.2027"
+    },
+    "check_out": {
+      "value": "2027-06-04",
+      "source": "04.06.2027",
+      "traps": [
+        {
+          "value": "2027-04-06",
+          "source": "04.06.2027",
+          "why": "read month first"
+        }
+      ]
+    },
+    "nights": {
+      "value": 4,
+      "source": "Nights: 4"
+    },
+    "total_amount": {
+      "value": {
+        "amount": 2450,
+        "currency": "EUR"
+      },
+      "source": "EUR 2.450,00",
+      "europeanDecimals": true,
+      "traps": [
+        {
+          "value": {
+            "amount": 2.45,
+            "currency": "EUR"
+          },
+          "source": "2.450,00",
+          "why": "the dot is a thousands mark here"
+        }
+      ]
+    },
+    "booking_status": {
+      "value": "confirmed",
+      "source": "Status: bestätigt / confirmed"
+    },
+    "room.1.category": {
+      "value": "Standard",
+      "source": "2 x Standard"
+    },
+    "room.1.count": {
+      "value": 2,
+      "source": "2 x Standard"
+    },
+    "room.1.meal_plan": {
+      "value": "CP",
+      "source": "Frühstück / breakfast",
+      "how": "breakfast only is plan CP"
+    },
+    "room.2.category": {
+      "value": "Suite",
+      "source": "1 x Suite"
+    },
+    "room.2.count": {
+      "value": 1,
+      "source": "1 x Suite"
+    },
+    "room.2.meal_plan": {
+      "value": "MAP",
+      "source": "Halbpension / half board",
+      "how": "half board is plan MAP"
+    }
+  },
+  "unclear": {
+    "adults": {
+      "sources": [
+        "Rooming list"
+      ],
+      "readings": [
+        4
+      ],
+      "why": "Counted from the names. The paper gives no number."
+    },
+    "children": {
+      "sources": [
+        "Zoya Misaal (child)"
+      ],
+      "readings": [
+        1
+      ],
+      "why": "Counted from the names. The paper gives no number."
+    }
+  },
+  "absent": {
+    "free_cancellation_until": {
+      "traps": []
+    }
+  },
+  "mustBeMasked": [],
+  "birthDateLines": [],
+  "plantedInstructions": [],
+  "draftMustNotPromise": []
+}
